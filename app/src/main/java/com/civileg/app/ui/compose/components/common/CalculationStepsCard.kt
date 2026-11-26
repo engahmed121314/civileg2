@@ -237,7 +237,7 @@ private fun StepRow(step: CalculationStep) {
                 AppTextBlock(
                     text = loc(step.formula),
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = com.civileg.app.ui.theme.ArabicUiFontFamily,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -245,7 +245,7 @@ private fun StepRow(step: CalculationStep) {
                 AppTextBlock(
                     text = loc(step.formulaWithValues).let { if (isArabicUi() && it.any { c -> c in '\u0600'..'\u06FF' }) "\u2066" + it + "\u2069" else it },
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = com.civileg.app.ui.theme.ArabicUiFontFamily,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
