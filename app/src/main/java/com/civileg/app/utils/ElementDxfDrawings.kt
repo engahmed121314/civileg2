@@ -123,7 +123,9 @@ object ElementDxfDrawings {
             val innerL = sxL + sIns + dia / 2.0
             val innerR = sxL + sw - sIns - dia / 2.0
             val gap = maxOf(25.0 * f, dia)
-            val perRow = maxOf(1, kotlin.math.floor((innerR - innerL + gap) / (dia + gap)).toInt())
+            val fit = maxOf(1, kotlin.math.floor((innerR - innerL + gap) / (dia + gap)).toInt())
+            // Layout rule (Ahmed 00:04): bars at the sides, at most one in the centre; 5 bars = 3 + 2, 6 bars = 3 + 3.
+            val perRow = if (count <= 4) minOf(fit, count) else minOf(fit, 3)
             var left = count
             var row = 0
             while (left > 0) {
