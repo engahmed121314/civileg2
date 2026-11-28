@@ -207,10 +207,13 @@ class SBCFooting : FootingDesign {
         // SBC 304: f'c = 0.8 × fcu (cube to cylinder)
         val fc_prime = 0.8 * fcu
         val beta = max(columnDepth, columnWidth) / min(columnDepth, columnWidth).coerceAtLeast(1.0)
+        // SBC 304 البند 22.6.5.3 (ص 183 من الطبعة المطبوعة): αs = 40 للأعمدة الداخلية
+        // (30 للطرفية، 20 للزاوية) — القيمة السابقة 4.0 خطأ في قراءة البند.
+        val alphaS = 40.0  // interior column (SBC 304 22.6.5.3)
         val vc = minOf(
             0.33 * sqrt(fc_prime),
             0.17 * (1.0 + 2.0 / beta) * sqrt(fc_prime),
-            0.083 * (2.0 + 4.0 * effectiveDepth / b0) * sqrt(fc_prime)
+            0.083 * (2.0 + alphaS * effectiveDepth / b0) * sqrt(fc_prime)
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
         val phi = 0.75
