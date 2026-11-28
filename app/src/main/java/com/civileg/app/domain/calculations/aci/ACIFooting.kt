@@ -116,9 +116,11 @@ class ACIFooting : FootingDesign {
         val Mu_x = q_factored * (L / 1000.0) * cantX * cantX / 2.0  // kN.m
         val Mu_y = q_factored * (B / 1000.0) * cantY * cantY / 2.0  // kN.m
 
-        // 10. فحص القص الأحادي عند بعد d/2 من وجه العمود (ACI 318-22.5) — factored pressure
-        val Vu_x = q_factored * (L / 1000.0) * max(cantX - d / 2000.0, 0.0)  // kN
-        val Vu_y = q_factored * (B / 1000.0) * max(cantY - d / 2000.0, 0.0)  // kN
+        // 10. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود — ACI 318-14 البند 7.4.3.2
+        // (مطابق نصاً لـ SBC 304 البند 7.4.3.2، ص 44 من الطبعة المطبوعة، المصدر المفتوح في التدقيق)؛
+        // d/2 هو مقطع قص الاختراق. استخدام d/2 يبالغ في تقدير الطلب.
+        val Vu_x = q_factored * (L / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
+        val Vu_y = q_factored * (B / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
         // One-way shear capacity: Vc = φ × 0.17√f'c × b × d (ACI 318-22.5.5.1)
         val fc_prime = 0.8 * fcu
         val vc_oneWay = 0.17 * sqrt(fc_prime)  // MPa
