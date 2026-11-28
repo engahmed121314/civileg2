@@ -208,7 +208,7 @@ class ECPTank : TankDesign {
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
 
-        val Mu = maxMoment * 1.6 // ECP 203 Clause 2-3-1: gamma_Q = 1.6 for variable water loads
+        val Mu = maxMoment * GAMMA_Q_WATER // ECP 203-2025 Eq 3-3 note (printed 3-3): 1.40 for confined liquids (tanks); the old "2-3-1" cite does not exist
         val Mu_Nmm = Mu * 1e6
 
         // معامل K
@@ -279,7 +279,7 @@ class ECPTank : TankDesign {
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203: Section 8-1 (Water-Retaining Structures)")
+        codeNotes.add("ECP 203-2025: cantilever wall, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); shear Eq 4-29 (printed 4-22)")
         codeNotes.add("Wall: Cantilever method, M = γw×h³/6")
         codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm")
         codeNotes.add("Horizontal: ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
@@ -328,7 +328,7 @@ class ECPTank : TankDesign {
         var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
 
         // تصميم التسليح العمودي (للانحناء) - K-method حسب ECP 203
-        val Mu_Nmm = maxMoment * 1.6 * 1e6
+        val Mu_Nmm = maxMoment * GAMMA_Q_WATER * 1e6
         // K-method حسب ECP 203
         val K = Mu_Nmm / (fcu * b * d * d)
         val leverArm = if (0.25 - K / 0.893 > 0) {
@@ -363,7 +363,7 @@ class ECPTank : TankDesign {
         val isCrackSafe = steelStress <= fsAllowable
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203: Section 8-1 (Circular Tank - Hoop Tension)")
+        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel printed 6-61; crack per Table 4-15 (printed 4-74)")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
@@ -421,7 +421,7 @@ class ECPTank : TankDesign {
 
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
-        val Mu_Nmm = maxMomentBase * 1.6 * 1e6
+        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203-2025 Eq 3-3 note (printed 3-3): 1.40 for tanks
 
         // K-method حسب ECP 203 البند 4-2-2-1
         val K = Mu_Nmm / (fcu * b * d * d)
