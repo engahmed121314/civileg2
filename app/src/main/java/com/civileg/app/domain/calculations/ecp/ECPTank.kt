@@ -48,6 +48,8 @@ class ECPTank : TankDesign {
             return table.last()[1]
         }
 
+        private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
+
         /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
         internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
     }
@@ -322,7 +324,8 @@ class ECPTank : TankDesign {
 
         // تصميم التسليح الحلقي
         val fs = fy / GAMMA_S
-        var asHoopRequired = maxHoopTension * 1000.0 / fs // mm²/m
+        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note, printed 3-3 — سوائل محصورة/خزانات)
+        var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
 
         // تصميم التسليح العمودي (للانحناء) - K-method حسب ECP 203
         val Mu_Nmm = maxMoment * 1.6 * 1e6
