@@ -85,18 +85,23 @@ class ECPSteelLocalBucklingTest {
     }
 
     @Test
-    fun `slender web caps Mn at 0_7FySx and stays flagged`() {
-        // Mp = 240×3.0e6/1e6 = 720.0 > 0.7FySx = 0.7×240×2.6e6/1e6 = 436.8 → cap
+    fun `slender web uses F5 with Rpg - no flag`() {
+        // λw = 243.75 > λrw = 164.54 → slender web; λf = 7.84 ≤ λpf → compact flange.
+        // aw = (1950×8)/(400×25) = 1.56 ≤ 10
+        // Rpg = 1 − (1.56/(1200 + 300×1.56))×(243.75 − 164.545) = 1 − 0.07407 = 0.92593 (F5-6)
+        // Mn = Rpg×Fy×Sx = 0.92593×240×2.6e6/1e6 = 577.78 kN.m (F5-1)
+        val rpg = SteelDesignEngine.webRpg(slenderWeb, SteelGrade.ST37)
+        assertEquals(0.92593, rpg, 1e-4)
         val mn = SteelDesignEngine.localBucklingMn(slenderWeb, SteelGrade.ST37)
-        assertEquals(436.8, mn, 0.05)
+        assertEquals(577.78, mn, 0.05)
 
         val result = SteelDesignEngine.designBeam(
             Mu = 100.0, Vu = 50.0, w_LL = 10.0, span = 10000.0,
             section = slenderWeb, grade = SteelGrade.ST37, Lb = 0.0
         )
-        assertFalse(result.assessmentComplete)
-        assertTrue(result.incompleteReasons[0].contains("Slender web"))
-        assertTrue(result.warnings[0].startsWith("NOT ASSESSED: Slender web"))
+        assertTrue(result.assessmentComplete)
+        assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
+        assertTrue(result.codeNotes.any { it.contains("F5") })
     }
 
     @Test

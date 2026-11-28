@@ -111,7 +111,7 @@ class SteelDesignEngine {
 
         // فحص الالتواء البعرضي (LTB)
         val Mn_design = if (Lb > 0) {
-            calculateLtbCapacity(Mn, Lb, section, grade, Cb)
+            calculateLtbCapacity(Mn, Lb, section, grade, Cb, webRpg(section, grade))
         } else {
             Mn // لا حاجة لفحص LTB إذا كان مدعوماً بالكامل
         }
@@ -220,7 +220,8 @@ class SteelDesignEngine {
         // فحص الالتواء البعرضي
         val ltbCheck = if (Lb > 0) {
             val ltbCapacity = calculateLtbCapacity(
-                localBucklingMn(section, grade), Lb, section, grade
+                localBucklingMn(section, grade), Lb, section, grade, Cb = 1.0,
+                rpg = webRpg(section, grade)
             )
             val phiMnlb = PHI_BENDING * ltbCapacity
             SteelCheckResult(
@@ -249,18 +250,16 @@ class SteelDesignEngine {
         if (!deflectionCheck.isSafe) warnings.add("الانحراف يتجاوز الحد المسموح")
         if (ltbCheck != null && !ltbCheck.isSafe) warnings.add("الالتواء الجانبي يتجاوز القدرة - قلّل طول الدعم الجانبي أو اختر مقطعاً أكبر")
 
-        // C-65: flexural capacity now carries the flange local-buckling reduction
-        // (AISC 360-16 F3, adopted basis). Only a slender web stays partial: the
-        // F5 bending-reduction factor is not implemented; Mn was capped at 0.7Fy·Sx.
+        // C-65/C-71: flexural capacity carries the full local-buckling treatment:
+        // F3 flange reduction (non-slender web) or F5 with Rpg (slender web).
+        // Nothing in this path is left unassessed.
         val incompleteReasons = mutableListOf<String>()
-        if (localBucklingCheck.classification.startsWith("Noncompact") || localBucklingCheck.classification.startsWith("Slender")) {
-            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2 printed pp.16.1-49/16.1-50")
-        }
         val lambdaRw = 5.70 * sqrt(E_STEEL / grade.fy)
         val lambdaWeb = (section.h - 2 * section.tf) / section.tw
         if (lambdaWeb > lambdaRw) {
-            incompleteReasons.add("Slender web (λw=${"%.0f".format(lambdaWeb)} > 5.70√(E/fy)): AISC F5 bending-reduction factor not implemented; Mn conservatively limited to 0.7Fy·Sx")
-            warnings.add("NOT ASSESSED: " + incompleteReasons.last())
+            codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6), printed p.16.1-55")
+        } else if (localBucklingCheck.classification.startsWith("Noncompact") || localBucklingCheck.classification.startsWith("Slender")) {
+            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2 printed pp.16.1-49/16.1-50")
         }
 
         return BeamDesignResult(
@@ -426,7 +425,8 @@ class SteelDesignEngine {
         Lb: Double,           // mm - طول الدعم البعرضي
         section: SectionProperties,
         grade: SteelGrade,
-        Cb: Double = 1.0
+        Cb: Double = 1.0,
+        rpg: Double = 1.0     // C-71: F5 bending reduction for slender webs (F5-2/F5-3)
     ): Double {
         val ry = section.ry
         // Lp = 1.76 × ry × √(E/Fy) (AISC 360-16 F2-5, printed p.16.1-48)
@@ -454,33 +454,55 @@ class SteelDesignEngine {
             Lb <= Lr -> {
                 // المنطقة اللدنة (Inelastic LTB) - AISC 360-16 F2-2 (printed p.16.1-47):
                 // Mn = Cb·[Mp − (Mp − 0.7Fy·Sx)·(Lb−Lp)/(Lr−Lp)] ≤ Mp
-                val Mn_Lr = 0.7 * grade.fy * section.Sx / 1e6
+                // With rpg < 1 (slender web, F5) this equals F5-3 exactly when
+                // Mn_full = Rpg·Fy·Sx.
+                val Mn_Lr = rpg * 0.7 * grade.fy * section.Sx / 1e6
                 val t = ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
                 (Cb * (Mn_full - (Mn_full - Mn_Lr) * t)).coerceAtMost(Mn_full)
             }
             else -> {
-                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts
+                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts (printed p.16.1-47)
+                // (F5-4 is the simplified conservative form; the F2 form is exact for
+                // doubly symmetric I-shapes — scaled by rpg per F5-2.)
                 val Jc = section.J * 1.0  // c=1.0 for doubly-symmetric I-shape
                 val Sxh0 = (section.Sx * h0).coerceAtLeast(1.0)
                 val LbOverRts = Lb / rts.coerceAtLeast(1.0)
                 val Fcr_ltb = Cb * PI * PI * E_STEEL / LbOverRts.pow(2) *
                     sqrt(1.0 + 0.078 * Jc / Sxh0 * LbOverRts.pow(2))
-                Fcr_ltb * section.Sx / 1e6
+                rpg * Fcr_ltb * section.Sx / 1e6
             }
         }
     }
 
     /**
-     * Nominal flexural capacity with compression-flange local buckling (C-65).
+     * Bending strength reduction factor Rpg for slender webs (C-71).
+     * AISC 360-16 F5-6 (printed p.16.1-55), adopted basis (ECP 205 text not available):
+     * Rpg = 1 − (aw/(1200 + 300·aw))×(hc/tw − 5.7√(E/Fy)) ≤ 1.0,
+     * aw = hc·tw/(bf·tf) ≤ 10 (F4-12). Returns 1.0 when the web is not slender.
+     */
+    fun webRpg(section: SectionProperties, grade: SteelGrade): Double {
+        val hc = (section.h - 2.0 * section.tf).coerceAtLeast(0.001)
+        val lambdaW = hc / section.tw
+        val lambdaRw = 5.70 * sqrt(E_STEEL / grade.fy)
+        if (lambdaW <= lambdaRw) return 1.0
+        val aw = (hc * section.tw / (section.b * section.tf).coerceAtLeast(0.001)).coerceAtMost(10.0)
+        return (1.0 - (aw / (1200.0 + 300.0 * aw)) * (lambdaW - lambdaRw)).coerceAtMost(1.0)
+    }
+
+    /**
+     * Nominal flexural capacity with local buckling (C-65) and slender-web F5 (C-71).
      * AISC 360-16, adopted basis (ECP 205 text not available; ECP 205 is AISC-based):
-     *  compact (Table B4.1b, flange case 10 λp = 0.38√(E/Fy) p.16.1-18, web case 15
+     *  Web not slender (λw ≤ 5.70√(E/Fy)):
+     *   compact (Table B4.1b, flange case 10 λp = 0.38√(E/Fy) p.16.1-18, web case 15
      *    λp = 3.76√(E/Fy) p.16.1-19): Mn = Mp = Fy·Zx (F2-1).
-     *  noncompact flange (λp < λf ≤ λr = 1.0√(E/Fy)): Mn = Mp − (Mp − 0.7Fy·Sx)·
+     *   noncompact flange (λp < λf ≤ λr = 1.0√(E/Fy)): Mn = Mp − (Mp − 0.7Fy·Sx)·
      *    (λf − λpf)/(λrf − λpf) — F3-1, printed p.16.1-49.
-     *  slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/(h/tw) limited 0.35..0.76 —
+     *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/(h/tw) limited 0.35..0.76 —
      *    F3-2, printed pp.16.1-49/16.1-50.
-     *  Slender web (λw > 5.70√(E/Fy)): the F5 bending-reduction factor is not
-     *    implemented; Mn is limited to 0.7Fy·Sx (conservative) and flagged by the caller.
+     *  Slender web (λw > 5.70√(E/Fy)): Chapter F5 (printed p.16.1-55) with Rpg (F5-6):
+     *   compact flange: Mn = Rpg·Fy·Sx (F5-1);
+     *   noncompact flange: Mn = Rpg·[Fy − 0.3Fy·(λf−λpf)/(λrf−λpf)]·Sx (F5-7/F5-8);
+     *   slender flange: Mn = Rpg·[0.9·E·kc/λf²]·Sx (F5-7/F5-9).
      */
     fun localBucklingMn(section: SectionProperties, grade: SteelGrade): Double {
         val E = E_STEEL
@@ -492,19 +514,25 @@ class SteelDesignEngine {
         val lambdaRf = 1.0 * sqrt(E / fy)
         val lambdaW = (section.h - 2.0 * section.tf) / section.tw
         val lambdaRw = 5.70 * sqrt(E / fy)
-        val mnFlange = when {
+        val hOverTw = (section.h - 2.0 * section.tf) / section.tw
+        val kc = (4.0 / sqrt(hOverTw)).coerceIn(0.35, 0.76)
+        if (lambdaW > lambdaRw) {
+            val rpg = webRpg(section, grade)
+            val fcr = when {
+                lambdaF <= lambdaPf -> fy
+                lambdaF <= lambdaRf -> fy - 0.3 * fy * (lambdaF - lambdaPf) / (lambdaRf - lambdaPf)
+                else -> 0.9 * E * kc / (lambdaF * lambdaF)
+            }
+            return rpg * fcr * Sx / 1e6
+        }
+        return when {
             lambdaF <= lambdaPf -> Mp
             lambdaF <= lambdaRf -> {
                 val m07 = 0.7 * fy * Sx / 1e6
                 Mp - (Mp - m07) * (lambdaF - lambdaPf) / (lambdaRf - lambdaPf)
             }
-            else -> {
-                val hOverTw = (section.h - 2.0 * section.tf) / section.tw
-                val kc = (4.0 / sqrt(hOverTw)).coerceIn(0.35, 0.76)
-                0.9 * E * kc * Sx / (lambdaF * lambdaF) / 1e6
-            }
+            else -> 0.9 * E * kc * Sx / (lambdaF * lambdaF) / 1e6
         }
-        return if (lambdaW > lambdaRw) minOf(mnFlange, 0.7 * fy * Sx / 1e6) else mnFlange
     }
 
     /**
