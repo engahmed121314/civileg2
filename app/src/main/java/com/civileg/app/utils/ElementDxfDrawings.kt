@@ -170,6 +170,106 @@ object ElementDxfDrawings {
         ex.notes(title, panelLeft + panelW, sheetH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", reviewNotes)
     }
 
+    /**
+     * Rectangular column sheet driven by the calc result: elevation with the starter hook into the footing, the lap zone and ties
+     * at the calc spacing, section with the bars at the corners and along the faces (never a loose bar off the faces) and a closed tie
+     * with 135 degree hooks, mark callouts (1 longitudinal, 2 tie), bar shapes panel and schedule.
+     * Values: SBC 304-CR-2018 Table 25.3.1 p.211 (90 degree hook, 12 db extension), Table 25.3.2 p.212 (tie hook), 25.5.5.1(a) p.205 (compression lap).
+     * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code page).
+     */
+    fun columnSheet(
+        title: String,
+        widthMm: Double,
+        depthMm: Double,
+        heightMm: Double,
+        coverMm: Double,
+        barDiaMm: Double,
+        barCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double,
+        fyMpa: Double,
+        reviewNotes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0)
+        val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
+        val sT = tieSpacingMm.coerceAtLeast(50.0)
+        val f = 3.0
+        val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
+        val hook = 12.0 * barDiaMm
+        val elevX = 1400.0
+        val secX = elevX + widthMm + 1800.0
+        val sw = depthMm * f
+        val secH = widthMm * f
+        // Section: width = depth direction shown horizontally
+        val H = heightMm + 900.0
+        ex.sheetFrame(secX + sw + 3000.0, H)
+        // Elevation
+        ex.addText(elevX, heightMm + 250.0, "ELEVATION", r * 0.9, "TEXT")
+        ex.rect(elevX, 0.0, widthMm, heightMm, "COLUMNS")
+        val ins = coverMm + tieDiaMm + barDiaMm / 2.0
+        ex.addLine2D(elevX + ins, 0.0, elevX + ins, heightMm, "0_REBAR_BOTTOM")
+        ex.addLine2D(elevX + widthMm - ins, 0.0, elevX + widthMm - ins, heightMm, "0_REBAR_BOTTOM")
+        // starter hooks turned outward at the foot
+        ex.addLine2D(elevX + ins, 0.0, elevX + ins - minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
+        ex.addLine2D(elevX + widthMm - ins, 0.0, elevX + widthMm - ins + minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
+        var nTies = 0
+        var y = coverMm
+        while (y <= heightMm - coverMm) {
+            ex.addLine2D(elevX + coverMm, y, elevX + widthMm - coverMm, y, "0_REBAR_STIRRUP")
+            nTies++
+            y += sT
+        }
+        if (lap > 0.0) {
+            ex.addLine2D(elevX - 180.0, heightMm, elevX - 180.0, heightMm - lap, "TEXT")
+            ex.addText(elevX - 780.0, heightMm - lap / 2.0, "LAP ${fmt(lap)}", r * 0.6, "TEXT")
+        }
+        ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
+        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", r * 0.7, "TEXT", 90.0)
+        callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
+        callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
+        // Section (width b horizontal = depthMm side, h vertical = widthMm side)
+        ex.addText(secX, secH + 250.0, "SECTION (3:1)", r * 0.9, "TEXT")
+        ex.rect(secX, 0.0, sw, secH, "COLUMNS")
+        val sc = coverMm * f
+        val sdia = tieDiaMm * f
+        val tailT = Detailing.stirrupExt(tieDiaMm) * f
+        val tie = closedStirrupPath(sw - 2.0 * sc, secH - 2.0 * sc, tailT).map { (px, py) -> px + secX + sc to py + sc }
+        ex.addPolyline(tie, "0_REBAR_STIRRUP", closed = false)
+        val bd = barDiaMm * f
+        val x0 = secX + sc + sdia + bd / 2.0
+        val x1 = secX + sw - sc - sdia - bd / 2.0
+        val y0 = sc + sdia + bd / 2.0
+        val y1 = secH - sc - sdia - bd / 2.0
+        // Corners always; the rest in symmetric pairs on the faces (one extra on the bottom face when the count is odd).
+        var a = 0 // extra bars on each horizontal face
+        var b = 0 // extra bars on each vertical face
+        var rem = barCount - 4
+        while (rem >= 2) { if ((x1 - x0) / (a + 1) >= (y1 - y0) / (b + 1)) a++ else b++; rem -= 2 }
+        val pts = ArrayList<Pair<Double, Double>>()
+        pts += x0 to y0; pts += x1 to y0; pts += x0 to y1; pts += x1 to y1
+        for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); pts += xx to y0; pts += xx to y1 }
+        for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); pts += x0 to yy; pts += x1 to yy }
+        if (rem == 1) pts += (x0 + x1) / 2.0 to y0
+        pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
+        callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r * 0.8)
+        callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r * 0.8)
+        ex.addDimensionH(secX, secX + sw, -320.0, fmt(depthMm), offset = 100.0)
+        ex.addDimensionV(0.0, secH, secX + sw + 450.0, fmt(widthMm), offset = 100.0)
+        // Shapes and schedule
+        val barLen = heightMm - coverMm
+        val shapePath = listOf(-hook to 0.0, 0.0 to 0.0, 0.0 to barLen + lap)
+        // Bar: 90 degree hook at the foot, clear height, compression lap at the head.
+        val cutL = Detailing.cutLength(listOf(hook to 0.0, 0.0 to 0.0, 0.0 to barLen + lap), barDiaMm)
+        val shapes = ArrayList<BarShape>()
+        shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL)
+        shapes += BarShape("2", closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm)), tieDiaMm, sT, nTies, closedStirrupNoLabel,
+            Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm))
+        val panelLeft = secX + sw + 1800.0
+        val panelW = 2600.0
+        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes)
+    }
+
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
     fun beamElevation(
         title: String,
