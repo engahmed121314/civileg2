@@ -329,11 +329,11 @@ class SBCShearWall : ShearWallDesign {
      * Calculate nominal concrete and steel shear capacities per SBC 304.
      * φ = 0.75 applied in designWall, not here.
      *
-     * Concrete shear (nominal, using fcu directly):
-     *   Vc = 0.24 × √(fcu + 0.1×Nu/(b×d)) × b × d
+     * Concrete shear (nominal) — SBC 304 22.5.5.1/22.5.6.1 (printed p.174):
+     *   Vc = 0.17 × (1 + Nu/(14×Ag)) × √f'c × bw × d,  f'c = 0.8 × fcu
      *
-     * Steel shear (nominal):
-     *   Vs = Asv × (fyv/γs) × d / s
+     * Steel shear (nominal; SBC has no material partial factors):
+     *   Vs = Asv × fyv × d / s
      *
      * @return Pair<VcNominal_kN, VsNominal_kN>
      */
@@ -355,18 +355,19 @@ class SBCShearWall : ShearWallDesign {
         val d = 0.8 * Lw
         val NuN = Nu * 1000.0
 
-        // Nominal concrete shear using fcu directly (SBC 304)
-        val axialStress = if (bw > 0 && d > 0) NuN / (bw * d) else 0.0
-        val fcv = sqrt(max(0.0, fcu + 0.1 * axialStress.coerceAtLeast(0.0)))
-        val Vc = 0.24 * fcv * bw * d / 1000.0  // kN (nominal)
-
-        // Maximum concrete shear (SBC 304): Vc_max = 0.5 × √fcu × b × d
-        val VcMax = 0.5 * sqrt(fcu) * bw * d / 1000.0
+        // Nominal concrete shear — SBC 304 البندان 22.5.5.1 و22.5.6.1 (ص 174 من الطبعة المطبوعة):
+        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، f'c = 0.8×fcu.
+        // الصيغة السابقة 0.24×√(fcu + 0.1Nu/bd) ليست من الكود وتبالغ ~58%؛ وVcMax المحذوف كان سطراً ميتاً.
+        val fc = 0.8 * fcu
+        val Ag = Lw * bw
+        val axialBoost = if (NuN > 0.0 && Ag > 0.0) 1.0 + NuN / (14.0 * Ag) else 1.0
+        val Vc = 0.17 * sqrt(fc) * axialBoost * bw * d / 1000.0  // kN (nominal)
 
         // Steel shear required (against nominal, φ applied separately)
         val VcFactored = PHI_SHEAR * Vc
         val VsRequired = max(0.0, Vu - VcFactored)
-        val fyvDesign = fyv / GAMMA_S
+        // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1، ص 169)
+        val fyvDesign = fyv
 
         // Select horizontal reinforcement
         val minAsvPerS = RHO_H_MIN * bw
