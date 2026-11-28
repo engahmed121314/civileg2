@@ -174,7 +174,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
-        val qcu = 0.24 * sqrt(fcu / GAMMA_C)  // ECP 203 §4-3-1-2
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19): concrete shear strength, no shear reinf
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
@@ -220,8 +220,8 @@ class ECPRetainingWall : RetainingWallDesign {
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m"),
-            WallSafetyCheck("Shear", !needStirrups, qu, 0.67 * qcu,
-                "qu=${"%.2f".format(qu)} <= ${"%.2f".format(0.67 * qcu)}")
+            WallSafetyCheck("Shear", !needStirrups, qu, qcu,
+                "qu=${"%.2f".format(qu)} <= ${"%.2f".format(qcu)}")
         )
 
         val isSafe = checks.all { it.isSafe }
