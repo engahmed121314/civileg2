@@ -16,8 +16,12 @@ class ACIRetainingWall : RetainingWallDesign {
         private const val LF_LATERAL = 1.6
         private const val COVER_EARTH = 75.0
         private const val MIN_STEEL_RATIO = 0.0018
-        private const val OT_FS_LIMIT = 2.0
-        private const val SLIDE_FS_LIMIT = 1.5
+        // رملي: انقلاب 2.0 / انزلاق 1.5 - طيني (متماسك): 2.0 / 2.0
+        // (Analysis and Proportioning of Retaining Walls, ص 11-12)
+        private const val OT_FS_GRANULAR = 2.0
+        private const val SLIDE_FS_GRANULAR = 1.5
+        private const val OT_FS_COHESIVE = 2.0
+        private const val SLIDE_FS_COHESIVE = 2.0
     }
 
     override fun designRetainingWall(input: RetainingWallInput): RetainingWallResult {
@@ -80,6 +84,10 @@ class ACIRetainingWall : RetainingWallDesign {
         val Kp = tan(Math.PI / 4 + phiRad / 2).pow(2)
         val pp = 0.5 * gamma * tFooting.pow(2) * Kp
         val slideFS = (mu * totalW + pp * 0.5) / totalPa
+
+        val otLimit = if (input.isCohesiveBackfill) OT_FS_COHESIVE else OT_FS_GRANULAR
+        val slideLimit = if (input.isCohesiveBackfill) SLIDE_FS_COHESIVE else SLIDE_FS_GRANULAR
+        val soilLabel = if (input.isCohesiveBackfill) "ردم طيني" else "ردم رملي"
 
         val ecc = abs(B / 2.0 - (momentR - momentOT) / totalW)
         val maxBP = totalW / B * (1 + 6 * ecc / B)
@@ -175,10 +183,10 @@ class ACIRetainingWall : RetainingWallDesign {
         val hb = RetainingWallDesign.selectBars(heelAs)
 
         val checks = listOf(
-            WallSafetyCheck("OT FS", otFS >= OT_FS_LIMIT, otFS, OT_FS_LIMIT,
-                "ACI: FS=${"%.2f".format(otFS)} >= ${OT_FS_LIMIT}"),
-            WallSafetyCheck("Sliding FS", slideFS >= SLIDE_FS_LIMIT, slideFS, SLIDE_FS_LIMIT,
-                "FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT}"),
+            WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
+                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel})"),
+            WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel})"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As * 0.95, AsProv, As,
