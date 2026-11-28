@@ -37,7 +37,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
     companion object {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
-        private const val PHI_FLEXURE = 0.9
+        // PHI_SHEAR لا تزال مستخدمة في القص الثاقب بالأسفل (طريقة ACI - تحتاج مراجعة منفصلة)
         private const val PHI_SHEAR = 0.75
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0
