@@ -24,11 +24,10 @@ fun flatSlabCalculationSteps(
     deflection: Double,
     allowableDeflection: Double,
     deflectionOk: Boolean,
-    punchingStuds: Boolean = false,
-    deflectionAssessed: Boolean = true
+    punchingStuds: Boolean = false
 ): List<CalculationStep> {
     val ref = when (code) {
-        DesignCode.ECP -> "ECP 203-2025 (flat slab: Eq 6-18, Table 6-5, punching Eq 4-46/4-47, Table 6-3; deflection NOT ASSESSED)"
+        DesignCode.ECP -> "ECP 203-2025 (flat slab: Eq 6-18, Table 6-5, punching Eq 4-46/4-47, Table 6-3; deflection §4-3-1)"
         DesignCode.ACI -> DesignCode.ACI.version
         DesignCode.SBC -> DesignCode.SBC.version
     }
@@ -71,13 +70,7 @@ fun flatSlabCalculationSteps(
             codeReference = ref, isPass = punchingOk,
             status = if (punchingOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
         ),
-        if (!deflectionAssessed) CalculationStep(
-            stepNumber = 6, title = "Deflection",
-            formula = "", formulaWithValues = "",
-            result = "NOT ASSESSED (no verified clause for the empirical-method deflection check)", unit = "",
-            codeReference = ref, isPass = false,
-            status = StepStatus.WARNING
-        ) else CalculationStep(
+        CalculationStep(
             stepNumber = 6, title = "Deflection",
             formula = "Δ ≤ L/250",
             formulaWithValues = "Δ = ${"%.2f".format(deflection)} mm vs ${"%.2f".format(allowableDeflection)} mm",
