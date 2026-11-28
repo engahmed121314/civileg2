@@ -100,12 +100,11 @@ object SteelFrameDesign {
         }
 
         // Calculate capacities of selected section
-        val phiB = if (code == DesignCode.SBC) 0.9 else 0.9
-        val phiV = if (code == DesignCode.SBC) 0.9 else 0.9
-        val phiC = when (code) {
-            DesignCode.SBC -> 0.9
-            else -> 0.9
-        }
+        // SBC 306/AISC 360-22: φb=φv=φc=0.90 (F1/E3/G1، ص 16.1-52/38/75)
+        // ECP 205-LRFD (2008): φb=0.85، φc=0.80 (Al-Azhar CERM جدول 5 ص 254)
+        val phiB = if (code == DesignCode.ECP) 0.85 else 0.9
+        val phiV = 0.9
+        val phiC = if (code == DesignCode.ECP) 0.80 else 0.9
 
         // Flexural capacity: Mn = φ * Fy * Zx (plastic) or φ * Fy * Sx (elastic)
         val Sx_mm3 = bestSection.effectiveSx * 1e3  // cm³ -> mm³
@@ -189,21 +188,24 @@ object SteelFrameDesign {
         code: DesignCode, fy: Double,
         warnings: MutableList<String>
     ): SteelTables.SectionProperties? {
-        val phi = 0.9
+        // معاملات المقاومة حسب الكود: AISC/SBC 0.90 - ECP 205-LRFD: انحناء 0.85 / ضغط 0.80
+        val phiB = if (code == DesignCode.ECP) 0.85 else 0.9
+        val phiV = 0.9
+        val phiC = if (code == DesignCode.ECP) 0.80 else 0.9
 
         return sections.sortedBy { it.weight }.firstOrNull { sec ->
             // Flexural check
             val Zx = sec.effectiveZx * 1e3 // cm³ -> mm³
-            val Mn = phi * fy * Zx / 1e6  // kN.m
+            val Mn = phiB * fy * Zx / 1e6  // kN.m
             val flexOk = maxM <= Mn * 1.0 // utilization ≤ 1.0
 
             // Shear check
-            val Vn = phi * 0.6 * fy * sec.depth * sec.tw / 1e3 // kN
+            val Vn = phiV * 0.6 * fy * sec.depth * sec.tw / 1e3 // kN
             val shearOk = maxV <= Vn
 
             // Simplified axial check (short column)
             val A = sec.area * 100.0 // cm² -> mm²
-            val Pn = phi * fy * A / 1e3 // kN
+            val Pn = phiC * fy * A / 1e3 // kN
             val axialOk = Pu <= Pn
 
             flexOk && shearOk && axialOk

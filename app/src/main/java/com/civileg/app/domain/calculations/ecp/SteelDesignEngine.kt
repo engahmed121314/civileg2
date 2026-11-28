@@ -12,10 +12,11 @@ import kotlin.math.*
 class SteelDesignEngine {
 
     companion object {
-        // معاملات المقاومة حسب LRFD
-        private const val PHI_BENDING = 0.9       // معامل المقاومة للانحناء
-        private const val PHI_COMPRESSION = 0.9   // معامل المقاومة للضغط
-        private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص
+        // معاملات المقاومة حسب ECP 205-LRFD (2008): انحناء 0.85، ضغط 0.80، شد خضوع 0.85 / تمزق 0.70
+        // (وليست قيم AISC 0.90) - المرجع: Khaled/Mahmoud/Salem, Al-Azhar CERM, جدول (5) ص 254
+        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD
+        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205-LRFD
+        private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص - لم يرد في المصادر المفتوحة لـ ECP 205؛ محتفظ بقيمة AISC
         private const val E_STEEL = 200000.0       // معامل مرونة الصلب MPa
         private const val G_STEEL = 76923.0        // معامل القص MPa
     }
