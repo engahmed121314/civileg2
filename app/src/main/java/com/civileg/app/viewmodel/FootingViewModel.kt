@@ -185,7 +185,7 @@ class FootingViewModel @Inject constructor(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 p.211 (90 deg hook 12 db, bend 6 db); ECP 203-2025 pages pending",
-                    "Same bars both directions (the calc gives one spacing). Column dowels and top steel NOT ASSESSED",
+                    "Same bars both directions (the calc gives one spacing)",
                     "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
                 )
             )
