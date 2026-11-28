@@ -102,8 +102,24 @@ class PostTensionedTest {
     fun `jacking stress is limited by fpk and fp01k`() {
         val input = beamInput()
         val engine = PTDesignEngine(com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS)
-        val expected = minOf(0.80 * input.fpk, 0.90 * input.fp01k)
+        // C-10: ECP 203-2025 Table 5-2 row 1 (printed p.5-7): min(0.9 fpy, 0.75 fpu);
+        // 0.80 fpu is for bridges/special structures with high quality control only.
+        // fpk=1860, fp01k=1610: min(0.75*1860, 0.90*1610) = min(1395, 1449) = 1395.
+        val expected = minOf(0.75 * input.fpk, 0.90 * input.fp01k)
+        assertEquals(1395.0, expected, 1e-9)
         assertEquals(expected, engine.jackingStress(input), 1e-6)
+    }
+
+    @Test
+    fun `C-10 ECP stress limits match Tables 5-1 and 5-2`() {
+        // ECP 203-2025 Table 5-1 (printed p.5-6) and Table 5-2 (printed p.5-7).
+        val p = com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS
+        assertEquals(0.48, p.transferCompRatio, 1e-12)      // Table 5-1 row 3-a: 0.48 fcui
+        assertEquals(0.22, p.transferTensionFactor, 1e-12)  // Table 5-1 row 3-c: 0.22 sqrt(fcui)
+        assertEquals(0.40, p.serviceCompRatio, 1e-12)       // Table 5-1 row 4-b: 0.40 fcu
+        assertEquals(0.45, p.serviceTensionFactor, 1e-12)   // Table 5-1 row 5-b: k=0.75 x fctr=0.6 sqrt(fcu)
+        assertEquals(0.75, p.jackingFpkRatio, 1e-12)        // Table 5-2 row 1: 0.75 fpu
+        assertEquals(0.90, p.jackingFp01kRatio, 1e-12)      // Table 5-2 row 1: 0.90 fpy
     }
 
     @Test
