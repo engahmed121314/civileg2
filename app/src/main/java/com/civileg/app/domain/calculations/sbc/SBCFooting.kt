@@ -14,8 +14,6 @@ class SBCFooting : FootingDesign {
     companion object {
         // SBC 304 follows ACI 318 for footing design
         // معاملات أمان ACI/SBC
-        private const val GAMMA_C = 1.5  // ACI doesn't divide f'c by gamma, but SBC uses similar approach
-        private const val GAMMA_S = 1.15
         private const val MIN_THICKNESS = 300.0  // mm
     }
     
@@ -210,7 +208,7 @@ class SBCFooting : FootingDesign {
         // SBC 304: f'c = 0.8 × fcu (cube to cylinder)
         val fc_prime = 0.8 * fcu
         val beta = max(columnDepth, columnWidth) / min(columnDepth, columnWidth).coerceAtLeast(1.0)
-        // SBC 304 البند 22.6.5.3 (ص 183 من الطبعة المطبوعة): αs = 40 للأعمدة الداخلية
+        // SBC 304 البند 22.6.5.3 (ص 177 من الطبعة المطبوعة): αs = 40 للأعمدة الداخلية
         // (30 للطرفية، 20 للزاوية) — القيمة السابقة 4.0 خطأ في قراءة البند.
         val alphaS = 40.0  // interior column (SBC 304 22.6.5.3)
         val vc = minOf(

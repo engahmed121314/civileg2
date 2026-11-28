@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 /**
  * Finding 17: SBC shear wall concrete shear per SBC 304 22.5.5.1/22.5.6.1 (printed p.174):
  * Vc = 0.17*(1 + Nu/(14*Ag))*sqrt(f'c)*bw*d, f'c = 0.8*fcu; no material partial factors on
- * the steel side (phi = 0.75 alone, Table 21.2.1 printed p.169).
+ * the steel side (phi = 0.75 alone, Table 21.2.1 printed pp.167-168).
  *
  * Hand calculation (Lw=3000, bw=200 -> d=2400, Ag=600000 mm2, fcu=25 -> f'c=20):
  *   Nu = 0:        Vc = 0.17*sqrt(20)*200*2400/1000 = 365.26 kN
