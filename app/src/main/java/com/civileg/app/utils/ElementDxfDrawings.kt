@@ -167,7 +167,11 @@ object ElementDxfDrawings {
         val panelLeft = spanMm + 500.0
         val sheetH = elevY + depthMm + 300.0
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
-        ex.notes(title, panelLeft + panelW, sheetH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", reviewNotes)
+        val termNotes = ArrayList<String>()
+        termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2 p.70: OK"
+        if (fyMpa > 0.0 && fcuMpa > 0.0) termNotes += "Anchorage at the support face: required ld ${fmt(Detailing.ld(bottomDiaMm, fyMpa, 0.8 * fcuMpa, false))} mm for the bottom bars (Table 25.4.2.2 p.212); the support width is not in the calc, so the available length is NOT CHECKED (9.7.3.8.2-3 p.70)"
+        if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3 p.69) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        ex.notes(title, panelLeft + panelW, sheetH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", reviewNotes + termNotes)
     }
 
     /**
@@ -445,7 +449,15 @@ object ElementDxfDrawings {
         shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = Detailing.withLaps(lenMain, mainDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
         shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, 0.8 * fcuMpa, false).first)
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
-        ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes)
+        val slabNotes = ArrayList<String>()
+        if (fyMpa > 0.0) {
+            val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
+            val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
+            val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
+            slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 p.48 for one-way, Table 8.6.1.1 p.61 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
+        }
+        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2 p.46); no cut-offs are drawn, so the extension rule of 7.7.3.3 p.45 (greater of d and 12 db) does not arise. Support top steel is not in the calc result, NOT ASSESSED"
+        ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
 
     /** Isolated footing section with column stub and bottom reinforcement. */
