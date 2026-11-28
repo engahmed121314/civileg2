@@ -86,13 +86,14 @@ class SBCFooting : FootingDesign {
         val q_avg = P_service / actualArea
         val ex = Mx_service / P_service
         val ey = My_service / P_service
-        val q_max_x = q_avg * (1.0 + 6.0 * ex / (roundedWidth / 1000.0))
-        val q_max_y = q_avg * (1.0 + 6.0 * ey / (roundedLength / 1000.0))
-        val q_max = max(q_max_x, q_max_y)
-        val q_min = min(
-            q_avg * (1.0 - 6.0 * ex / (roundedWidth / 1000.0)),
-            q_avg * (1.0 - 6.0 * ey / (roundedLength / 1000.0))
-        )
+        // Biaxial eccentricity: the linear (Winkler) corner pressure is the SUM of both
+        // uniaxial terms, q_avg*(1 + 6ex/B + 6ey/L); taking max(q_max_x, q_max_y) drops the
+        // second eccentricity and under-predicts the corner pressure (statics; same fix as the
+        // ECP engine on review/foundations-20261126).
+        val exTerm = 6.0 * ex / (roundedWidth / 1000.0)
+        val eyTerm = 6.0 * ey / (roundedLength / 1000.0)
+        val q_max = q_avg * (1.0 + exTerm + eyTerm)
+        val q_min = q_avg * (1.0 - exTerm - eyTerm)
         
         if (q_max > soilBearingCapacity) {
             warnings.add(String.format("SBC: q_max=%.1f kPa > SBC=%.1f kPa", q_max, soilBearingCapacity))
