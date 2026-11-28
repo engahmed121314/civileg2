@@ -441,11 +441,12 @@ class SBCFlatSlab : FlatSlabDesign {
             else -> 30.0  // edge (conservative)
         }
 
-        val sqrtFcu = sqrt(fcu)
-        // Nominal Vc expressions (using fcu directly per SBC 304)
-        val vc1 = 0.24 * sqrtFcu * bo * d
-        val vc2 = 0.16 * (1.0 + 2.0 / beta) * sqrtFcu * bo * d
-        val vc3 = 0.08 * (2.0 + alphaS * d / bo) * sqrtFcu * bo * d
+        // SBC 304 = ACI 318-14: punching on cylinder strength fc' = 0.8*fcu
+        val sqrtFc = sqrt(0.8 * fcu)
+        // Table 22.6.5.2 (printed p.183): vc = least of three expressions on sqrt(fc')
+        val vc1 = 0.33 * sqrtFc * bo * d
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrtFc * bo * d
+        val vc3 = 0.083 * (2.0 + alphaS * d / bo) * sqrtFc * bo * d
         val VcNominal = minOf(vc1, vc2, vc3) / 1000.0  // kN
 
         // Apply φ_shear = 0.75 (SBC 304)
