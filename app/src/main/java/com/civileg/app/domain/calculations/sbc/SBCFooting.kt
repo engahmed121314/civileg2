@@ -18,7 +18,6 @@ class SBCFooting : FootingDesign {
         private const val GAMMA_S = 1.15
         private const val MIN_REIN_RATIO = 0.0018  // 0.18% min for footings (ACI 318-13.3.1)
         private const val MIN_THICKNESS = 300.0  // mm
-        private const val PUNCHING_SHEAR_REDUCTION = 0.90  // SBC/ECP: approximate reduction for soil reaction within critical perimeter
     }
     
     // SBC 304 follows ACI 318 closely for footing design
@@ -133,7 +132,12 @@ class SBCFooting : FootingDesign {
         }
 
         // 8. فحص قص الاختراق
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad, loadCombination)
+        // Statics: the factored soil reaction under the critical perimeter (at d/2 from the column
+        // face) does not cross the perimeter and cannot contribute to punching; deduct it from the
+        // column load instead of the previous flat x0.90 factor, which had no code basis.
+        val punchingZoneArea = ((columnWidth + d) / 1000.0) * ((columnDepth + d) / 1000.0)  // m^2
+        val netPunchingForce = (axialLoad - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
+        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchingForce, loadCombination)
 
         // 9. تصميم التسليح في الاتجاهين
         val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT)
@@ -217,9 +221,9 @@ class SBCFooting : FootingDesign {
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
         val phi = 0.75
-        // القوة القاطعة المطبقة (خصم رد فعل التربة داخل المحيط)
-        val punchingArea = (columnWidth + 2.0 * effectiveDepth) * (columnDepth + 2.0 * effectiveDepth)
-        val V_net = punchingShearForce * PUNCHING_SHEAR_REDUCTION  // 90% تقريباً من الحمل
+        // القوة القاطعة المطبقة: يمرر إليها الحمل بعد خصم رد فعل التربة داخل محيط الاختراق
+        // (يحسب الخصم عند الاستدعاء من اعتبارات الاتزان؛ لا يوجد خصم ثابت داخل هذه الدالة)
+        val V_net = punchingShearForce
         val vp_applied = (V_net * 1000.0) / (b0 * effectiveDepth)  // MPa
 
         val capacity = phi * vc * b0 * effectiveDepth / 1000.0  // kN
