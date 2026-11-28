@@ -445,18 +445,18 @@ class ECPTank : TankDesign {
         val spacing = (1000.0 / barsPerMeter).let { floor(it / 10.0) * 10.0 } // round spacing DOWN: rounding up delivered less steel than required
         val asProvided = (1000.0 / spacing) * barArea
 
-        // فحص قص الاختراق
-        val punchingPerimeter = if (isCircular) {
-            2 * PI * (wallThickness / 1000.0 + d / 1000.0)
-        } else {
-            2 * (wallThickness / 1000.0 + d / 1000.0 + wallThickness / 1000.0 + d / 1000.0)
-        }
-        val punchingShearCapacity = 0.316 * sqrt(fcu / GAMMA_C) * (punchingPerimeter * 1000.0) * d / 1000.0 // kN; perimeter m -> mm (was 1000x too small)
-        val soilPressure = totalPressure / (L * B) // kPa
-        val criticalArea = (wallThickness / 1000.0 + d / 1000.0) * (wallThickness / 1000.0 + d / 1000.0)
-        val punchingLoad = totalPressure * L * B - soilPressure * criticalArea // kN
-
-        codeNotes.add(String.format(java.util.Locale.US, "Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict", punchingLoad, punchingShearCapacity))
+        // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
+        // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-22): qsu = 0.16*sqrt(fcu/gamma_c)
+        val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
+        val baseVu = totalPressure * shearArm  // kN/m
+        val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
+        val baseVc = qsu * 1000.0 * d / 1000.0 // kN/m (b = 1000 mm)
+        val baseShearSafe = baseVu <= baseVc
+        safetyChecks.add(TankSafetyCheck(
+            "Base One-Way Shear", baseVu, baseVc, "kN/m",
+            baseShearSafe, "ECP 203-2025 Eq 4-29 (printed 4-22): qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
+        ))
+        if (!baseShearSafe) warnings.add("ECP 203: Base one-way shear FAILED — increase base thickness")
 
         codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
 
@@ -467,7 +467,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = barDiameter, // same both ways
             tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6, // flexural steel coverage; punching surrogate is NOT ASSESSED and carries no verdict
+            isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
