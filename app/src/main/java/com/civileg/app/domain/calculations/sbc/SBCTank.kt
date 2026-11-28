@@ -236,7 +236,7 @@ class SBCTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearSafe && crackSafe && rhoActual >= MIN_RHO_ENV,
+            isSafe = shearSafe && crackSafe && rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015),
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
@@ -359,13 +359,17 @@ class SBCTank : TankDesign {
         val spacing = floor(1000.0 / barsPerMeter).coerceIn(100.0, 300.0)
         val asProvided = (1000.0 / spacing) * barArea
 
-        // فحص قص الاختراق
-        val b0 = if (isCircular) 2 * PI * (wallThickness / 1000.0 + d / 1000.0)
-            else 2.0 * (2.0 * wallThickness / 1000.0 + 2.0 * d / 1000.0)
-        val vc_punch = 0.33 * sqrt(fcPrime)
-        val punchingCap = PHI_SHEAR * vc_punch * (b0 * 1000.0) * d / 1000.0 // b0 m -> mm
-        val punchingLoad = totalPressure * L * B * 0.5
-        codeNotes.add(String.format(java.util.Locale.US, "Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict", punchingLoad, punchingCap))
+        // فحص القص في اتجاه واحد لبلاطة القاعدة عند مسافة d من وجه الحائط —
+        // SBC 304 §22.5.6.1 (printed p.174): Vc = 0.17*sqrt(fc')*b*d
+        val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
+        val baseVu = totalPressure * shearArm  // kN/m per metre strip
+        val baseVc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * b * d / 1000.0  // kN/m
+        val baseShearSafe = baseVu <= baseVc
+        safetyChecks.add(TankSafetyCheck(
+            "Base One-Way Shear", baseVu, baseVc, "kN/m",
+            baseShearSafe, "SBC 304 §22.5.6.1 (printed p.174): Vc = 0.17*sqrt(fc')*b*d at d from wall face"
+        ))
+        if (!baseShearSafe) warnings.add("SBC 304: Base one-way shear FAILED — increase base thickness")
 
         codeNotes.add(String.format("Base: %dØ%d @ %dmm (each way)", 
             barsPerMeter, barDiameter.toInt(), spacing.toInt()))
@@ -377,7 +381,7 @@ class SBCTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = barDiameter,
             tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6, // flexural steel coverage; punching surrogate carries no verdict
+            isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
