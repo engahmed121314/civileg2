@@ -282,8 +282,10 @@ object ElementDxfDrawings {
         if (nCrossSets > 0) {
             val spanOut = (if (crossAcross) widthMm else depthMm) - 2.0 * coverMm
             val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
-            val cutX = spanOut + (135.0 / 180.0) * Math.PI * rc + Detailing.stirrupExt(tieDiaMm) + 0.5 * Math.PI * rc + 12.0 * tieDiaMm
-            val pX = listOf(0.0 to 12.0 * tieDiaMm, 0.0 to 0.0, spanOut to 0.0, spanOut to Detailing.stirrupExt(tieDiaMm))
+            val ext = Detailing.stirrupExt(tieDiaMm)
+            // Centreline span, one 135 degree hook and one 90 degree hook (Tables 25.3.2 p.212: extension greater of 6 db and 75 mm), rounded up to 10 mm like mark 2.
+            val cutX = Math.ceil(((spanOut - tieDiaMm) + (135.0 / 180.0) * Math.PI * rc + ext + 0.5 * Math.PI * rc + ext) / 10.0) * 10.0
+            val pX = listOf(0.0 to ext, 0.0 to 0.0, spanOut to 0.0, spanOut to ext)
             shapes += BarShape("3", pX, tieDiaMm, sT, nTies * nCrossSets, cutMm = cutX)
         }
         val panelLeft = secX + sw + 1800.0
@@ -294,6 +296,7 @@ object ElementDxfDrawings {
         tieNotes += "Tie spacing ${fmt(sT)} mm against the limit ${fmt(maxTie)} mm (least of 16 db, 48 tie dia and the smallest column dimension, SBC 304-CR-2018 25.7.2.1(b) p.206): " + if (sT <= maxTie) "OK" else "NOT SATISFIED"
         tieNotes += "Tie diameter Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) p.206 asks at least Ø10 around bars up to Ø32: " + if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW the SBC minimum (ECP 203-2025 page pending)"
         tieNotes += "Lateral support of bars (25.7.2.3(b) p.207: no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1 p.207, Tables 25.3.1-2)" else "OK with the perimeter tie"
+        tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
         tieNotes += "Tie spacing at ends, tie zones and column cover are not given by this calc: NOT ASSESSED (10.7.6.2.1 p.79 only places the first tie within half the spacing of the footing top)"
         ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
     }
