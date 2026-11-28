@@ -28,13 +28,11 @@ import kotlin.math.*
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75
- *  - Load factors: 1.4DL + 1.6LL (SBC 304 §3-2)
+ *  - Load factors: 1.4D + 1.7L (SBC 304 Table 5.3.1, printed p.31)
  */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5
-        private const val GAMMA_S = 1.15
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
         private const val EPSILON_CU = 0.003
@@ -65,14 +63,14 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
 
         codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
         codeNotes.add("SBC 304 §6-4: Waffle Slab Design")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
-        codeNotes.add("Load: Wu = 1.4×DL + 1.6×LL (SBC 304 §3-2)")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.167): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
+        codeNotes.add("Load: Wu = 1.4D + 1.7L (SBC 304 Table 5.3.1, Eq 5.3.1b, printed p.31)")
 
         val fc = input.fcu
 
         // ── 1. Load combinations per SBC 304 §3-2 ───────────────
-        val wu = 1.4 * input.deadLoad + 1.6 * input.liveLoad
-        codeNotes.add("Wu = 1.4×DL + 1.6×LL = ${String.format("%.2f", wu)} kN/m²")
+        val wu = 1.4 * input.deadLoad + 1.7 * input.liveLoad  // Table 5.3.1 (printed p.31)
+        codeNotes.add("Wu = 1.4×DL + 1.7×LL = ${String.format("%.2f", wu)} kN/m²")
 
         // ── 2. Rib Design ───────────────────────────────────────────
         val ribDesign = designRib(
@@ -194,7 +192,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C  // cylinder strength
+        val fc = 0.8 * fcu  // SBC 304 = ACI 318-14: fc' = 0.8*fcu, no gamma_c
         val phi = PHI_FLEXURE
 
         // Effective depth
@@ -305,7 +303,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C  // cylinder strength
+        val fc = 0.8 * fcu  // SBC 304 = ACI 318-14: fc' = 0.8*fcu, no gamma_c
         val solidDepth = solidHeadSize.coerceAtMost(400.0)  // depth of solid head (mm)
         val d = solidDepth - COVER - 10.0  // effective depth
         val b = solidHeadSize  // width of solid head section
@@ -385,7 +383,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C
+        val fc = 0.8 * fcu  // fc' = 0.8*fcu
         // Critical section perimeter at d/2 from column face — SBC 304 §4-3
         val c1 = columnSize
         val c2 = columnSize
@@ -432,7 +430,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.nonNegative("providedAs", providedAs)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        val fc = fcu / GAMMA_C
+        val fc = 0.8 * fcu  // fc' = 0.8*fcu
         val Ec = 4400.0 * sqrt(fc.coerceAtLeast(1.0))
 
         // Gross moment of inertia of T-section (rib + topping flange)
