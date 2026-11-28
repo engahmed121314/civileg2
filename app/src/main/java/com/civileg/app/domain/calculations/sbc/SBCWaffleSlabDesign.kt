@@ -86,6 +86,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val axialLoad = wu * input.lx * input.ly / 1e6  // kN (total factored load)
         val columnStripMoment = wu * input.lx * input.ly / 1e6 * input.lx / 1000.0 / 32.0  // kN.m approx
         val columnShear = axialLoad  // kN (punching shear demand ≈ Vu)
+        val headDepth = input.ribHeight + input.toppingThickness  // mm (C-32 interface)
 
         // ── 4. Solid Head Design ────────────────────────────────────
         val solidHeadDesign = designSolidHead(
@@ -94,7 +95,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             ribWidth = input.ribWidth,
             columnSize = input.columnWidth,
             axialLoad = axialLoad,
-            moment = columnStripMoment
+            moment = columnStripMoment,
+            headDepth = headDepth
         )
 
         // ── 5. Punching Shear Check ──────────────────────────────────
@@ -103,7 +105,9 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             solidHeadSize = input.solidHeadSize,
             columnSize = input.columnWidth,
             axialLoad = axialLoad,
-            shear = columnShear
+            shear = columnShear,
+            headDepth = headDepth,
+            columnDepth = input.columnDepth
         )
 
         // ── 6. Deflection Check ──────────────────────────────────────
@@ -291,7 +295,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         ribWidth: Double,
         columnSize: Double,
         axialLoad: Double,
-        moment: Double
+        moment: Double,
+        headDepth: Double
     ): WaffleSlabDesign.SolidHeadDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -304,7 +309,9 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val codeNotes = mutableListOf<String>()
 
         val fc = 0.8 * fcu  // SBC 304 = ACI 318-14: fc' = 0.8*fcu, no gamma_c
-        val solidDepth = solidHeadSize.coerceAtMost(400.0)  // depth of solid head (mm)
+        // C-32: real head thickness from the caller (rib + topping); fallback 400
+        // only when the caller passes nothing (documented).
+        val solidDepth = if (headDepth > 0) headDepth else 400.0
         val d = solidDepth - COVER - 10.0  // effective depth
         val b = solidHeadSize  // width of solid head section
 
@@ -373,7 +380,9 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         solidHeadSize: Double,
         columnSize: Double,
         axialLoad: Double,
-        shear: Double
+        shear: Double,
+        headDepth: Double,
+        columnDepth: Double
     ): WaffleSlabDesign.PunchingShearCheck {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -386,10 +395,11 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val codeNotes = mutableListOf<String>()
 
         val fc = 0.8 * fcu  // fc' = 0.8*fcu
-        // Critical section perimeter at d/2 from column face — SBC 304 §4-3
+        // Critical section perimeter at d/2 from column face — SBC 304 §22.6.4.1 (printed p.177)
         val c1 = columnSize
-        val c2 = columnSize
-        val d = solidHeadSize.coerceAtMost(400.0) - COVER - 10.0  // effective depth of solid head
+        val c2 = if (columnDepth > 0) columnDepth else columnSize
+        // C-32: real head thickness (rib + topping) from the caller; fallback 400.
+        val d = (if (headDepth > 0) headDepth else 400.0) - COVER - 10.0
         val bo = 2.0 * (c1 + c2) + 4.0 * d  // perimeter of critical section at d/2
 
         val beta = max(c1, c2) / min(c1, c2).coerceAtLeast(1.0)

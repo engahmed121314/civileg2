@@ -83,13 +83,18 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         )
 
         // ── 3. Solid Head Design ────────────────────────────────────
+        // C-32: factored total tributary load + real head moment (was live-load-only, moment 0)
+        val axialLoad = wu * input.lx * input.ly / 1e6  // kN (total factored load)
+        val columnStripMoment = wu * input.lx * input.ly / 1e6 * input.lx / 1000.0 / 32.0  // kN.m approx
+        val headDepth = input.ribHeight + input.toppingThickness  // mm
         val solidHeadDesign = designSolidHead(
             fcu = input.fcu, fy = input.fy,
             solidHeadSize = input.solidHeadSize,
             ribWidth = input.ribWidth,
             columnSize = input.columnWidth,
-            axialLoad = input.liveLoad * input.lx * input.ly / 1000000.0,
-            moment = 0.0
+            axialLoad = axialLoad,
+            moment = columnStripMoment,
+            headDepth = headDepth
         )
 
         // ── 4. Punching Shear Check ──────────────────────────────────
@@ -97,8 +102,10 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
             fcu = input.fcu, fy = input.fy,
             solidHeadSize = input.solidHeadSize,
             columnSize = input.columnWidth,
-            axialLoad = input.liveLoad * input.lx * input.ly / 1000000.0,
-            shear = 0.0
+            axialLoad = axialLoad,
+            shear = axialLoad,
+            headDepth = headDepth,
+            columnDepth = input.columnDepth
         )
 
         // ── 5. Deflection Check ──────────────────────────────────────
@@ -240,40 +247,55 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         ribWidth: Double,
         columnSize: Double,
         axialLoad: Double,
-        moment: Double
+        moment: Double,
+        headDepth: Double
     ): WaffleSlabDesign.SolidHeadDesignResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val d = 200.0 - 25.0 - 10.0
-        val b = 1000.0
+        // C-32: real design (was fully hardcoded: d = 165, 8Ø16@150, providedArea = 1608,
+        // requiredArea = 1000, isSafe = true). ACI 318-14 basis (= SBC 304-CR-18 text).
+        val fc = 0.8 * fcu  // fc' = 0.8*fcu
+        val solidDepth = if (headDepth > 0) headDepth else 400.0  // rib + topping from caller
+        val d = solidDepth - 25.0 - 10.0
+        val b = solidHeadSize
+
+        // Flexure — φMn ≥ Mu, Rn/rho solution
+        val Mu = max(moment, axialLoad * columnSize / 1000.0 / 6.0) * 1e6  // N.mm
+        val Rn = if (b > 0 && d > 0) Mu / (PHI_FLEXURE * b * d * d) else 0.0
+        val m = fy / (0.85 * fc.coerceAtLeast(1.0))
+        val discriminant = 1.0 - 2.0 * m * Rn / fy.coerceAtLeast(1.0)
+        val rho = if (discriminant > 0) (1.0 - sqrt(discriminant)) / m else 0.0
+        val As = rho * b * d
+
+        // Min steel — ACI 318-14 9.6.1.2 (= SBC 304 twin, printed p.67):
+        // max(0.25√fc'/fy, 1.4/fy) × b × d
+        val minAs = max(0.25 * sqrt(fc.coerceAtLeast(1.0)) / fy, 1.4 / fy) * b * d
+        val AsProvided = maxOf(As, minAs)
+
+        val barDia = 16.0
+        val barArea = PI * barDia * barDia / 4.0
+        val nBars = ceil(AsProvided / barArea).toInt().coerceIn(4, 12)
+        val spacing = ((b - 2 * 25.0) / (nBars - 1)).toInt().coerceIn(100, 250)
 
         val flexure = RebarResult(
-            bars = 8,
-            diameter = 16,
-            spacing = 150,
-            providedArea = 1608.0,
-            requiredArea = 1000.0,
-            ratio = 0.008
+            bars = nBars,
+            diameter = barDia.toInt(),
+            spacing = spacing,
+            providedArea = nBars * barArea,
+            requiredArea = As,
+            ratio = nBars * barArea / (b * d)
         )
 
-        val punching = PunchingShearCheck(
-            vu = 100.0, vc = 200.0, isSafe = true, utilizationRatio = 0.5
+        val punching = checkPunchingShear(
+            fcu = fcu, fy = fy, solidHeadSize = solidHeadSize, columnSize = columnSize,
+            axialLoad = axialLoad, shear = axialLoad, headDepth = headDepth
         )
 
         return WaffleSlabDesign.SolidHeadDesignResult(
-            flexureReinforcement = RebarResult(
-                bars = 8,
-                diameter = 16,
-                spacing = 150,
-                providedArea = 1608.0,
-                requiredArea = 1000.0,
-                ratio = 0.008
-            ),
-            punchingShear = PunchingShearCheck(
-                vu = 100.0, vc = 200.0, isSafe = true, utilizationRatio = 0.5
-            ),
-            isSafe = true
+            flexureReinforcement = flexure,
+            punchingShear = punching,
+            isSafe = punching.isSafe && (nBars * barArea >= As)
         )
     }
 
@@ -287,22 +309,31 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         solidHeadSize: Double,
         columnSize: Double,
         axialLoad: Double,
-        shear: Double
+        shear: Double,
+        headDepth: Double,
+        columnDepth: Double
     ): WaffleSlabDesign.PunchingShearCheck {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu * 0.8
-        val bo = 4.0 * (solidHeadSize + columnSize) / 2.0
-        val d = 200.0 - 25.0 - 10.0
+        // C-32: real check (was vu = 100.0 hardcoded, meaningless perimeter).
+        // ACI 318-14 Table 22.6.5.2 (= SBC 304 twin, printed p.183): vc = least of
+        // three on √fc'; critical perimeter at d/2 — 22.6.4.1 (printed p.177),
+        // αs = 40 interior (22.6.5.3). β from the COLUMN dims, not the head.
+        val fc = 0.8 * fcu
+        val c1 = columnSize
+        val c2 = if (columnDepth > 0) columnDepth else columnSize
+        val d = (if (headDepth > 0) headDepth else 400.0) - 25.0 - 10.0
+        val bo = 2.0 * (c1 + c2) + 4.0 * d
 
-        val beta = max(columnSize, solidHeadSize) / min(solidHeadSize, columnSize).coerceAtLeast(1.0)
-        val vc1 = 0.33 * sqrt(fc) * bo * d / 1000.0
-        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc) * bo * d / 1000.0
-        val vc3 = 0.083 * (2.0 + 40.0 * d / bo) * sqrt(fc) * bo * d / 1000.0
+        val beta = max(c1, c2) / min(c1, c2).coerceAtLeast(1.0)
+        val rootF = sqrt(fc.coerceAtLeast(1.0))
+        val vc1 = 0.33 * rootF * bo * d / 1000.0
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * rootF * bo * d / 1000.0
+        val vc3 = 0.083 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * rootF * bo * d / 1000.0
         val vc = minOf(vc1, vc2, vc3) * PHI_SHEAR
 
-        val vu = 100.0
+        val vu = max(axialLoad, shear)
         val isSafe = vu <= vc
 
         return PunchingShearCheck(
@@ -327,16 +358,64 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
     ): FlatSlabDesign.DeflectionResult {
         val fc = fcu * 0.8
         val Ec = 4700.0 * sqrt(fc)
-        val Ig = 1000.0 * 300.0 * 300.0 * 300.0 / 12.0
-        val n = 200000.0 / Ec
-        val Icr = 0.35 * Ig
-        val Ie = if (n > 0) (Ig + (n - 1.0) * 0.35 * Ig) / (1.0 + 1.0) else Ig
+        // C-32: real T-section deflection (was Ig = 1000×300³/12 hardcoded,
+        // w = 10 kN/m hardcoded, invented Ie). Same verified computation as
+        // SBCWaffleSlabDesign (ACI 318-14 = SBC 304-CR-18): Branson Ie with the
+        // service moment from a geometry-based service-load estimate.
+        val bf = min(ribWidth * 4.0, span / 4.0)
+        val h = totalDepth
+        val hf = h - ribHeight
+        val bw = ribWidth
+        val flangeArea = bf * hf
+        val ribArea = bw * (h - hf)
+        val totalArea = flangeArea + ribArea
+        val yBar = if (totalArea > 0) (flangeArea * (h - hf / 2.0) + ribArea * (h - hf) / 2.0) / totalArea else h / 2.0
+        val Iflange = bf * hf * hf * hf / 12.0 + flangeArea * (h - hf / 2.0 - yBar).pow(2)
+        val Irib = bw * (h - hf).pow(3) / 12.0 + ribArea * ((h - hf) / 2.0 - yBar).pow(2)
+        val Ig = Iflange + Irib
+
+        val n = ES / Ec.coerceAtLeast(1.0)
+        val d = h - 25.0 - 10.0
+        val bEff = if (bf > bw) bf else bw
+        val aGuess = if (providedAs > 0 && n > 0) {
+            val a = bEff / 2.0
+            val bCoeff = n * providedAs
+            val cCoeff = -n * providedAs * d
+            val disc = bCoeff * bCoeff - 4.0 * a * cCoeff
+            if (disc > 0) (-bCoeff + sqrt(disc)) / (2.0 * a) else 0.4 * d
+        } else 0.4 * d
+        val Icr = if (aGuess > 0 && d > aGuess) {
+            bEff * aGuess * aGuess * aGuess / 3.0 + n * providedAs * (d - aGuess).pow(2)
+        } else 0.35 * Ig
+
+        val Mcr = if (Ig > 0 && yBar > 0 && yBar < h) {
+            (0.62 * sqrt(fc.coerceAtLeast(1.0)) * Ig / yBar) / 1e6  // kN.m
+        } else 0.0
+        val toppingThickness_m = (totalDepth - ribHeight) / 1000.0
+        val ribFraction = 0.35
+        val selfWeight = CONCRETE_UNIT_WEIGHT * (toppingThickness_m + ribFraction * ribHeight / 1000.0)
+        val superimposedDL = 3.0
+        val liveLoad = 3.0
+        val wServiceTotal = selfWeight + superimposedDL + liveLoad
+
+        val Ma = if (span > 0) {
+            wServiceTotal * (span / 1000.0).pow(2) / 16.0
+        } else 1.0
+        val ratioMaMcr = if (Mcr > 0) (Ma / Mcr).pow(3) else 1.0
+        val Ie = if (Ma >= Mcr && Icr > 0) {
+            (ratioMaMcr * Ig + (1.0 - ratioMaMcr) * Icr).coerceIn(minOf(Icr, Ig), maxOf(Icr, Ig))
+        } else Ig
+
+        val L_mm = span
+        val ribSpacingEstimate = min(4.0 * ribWidth, span / 4.0)
+        val w_kN_per_mm = wServiceTotal * (ribSpacingEstimate / 1000.0) / 1000.0
         val immediate = if (Ec > 0 && Ie > 0) {
-            5.0 * 10.0 * span * span / (48.0 * Ec * Ie) * 1000.0
+            5.0 * w_kN_per_mm * L_mm.pow(4) / (384.0 * Ec * Ie) * 1000.0
         } else 0.0
 
-        val longTerm = immediate * 2.0
-        val allowable = span / 240.0
+        val creepFactor = 2.0
+        val longTerm = immediate * creepFactor
+        val allowable = span / 240.0  // ACI 318 Table 24.2.2: L/240 total (floors)
         val ratio = longTerm / allowable
         val isSafe = longTerm <= allowable
 
