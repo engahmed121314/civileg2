@@ -173,21 +173,33 @@ class BeamViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if (!res.codeAcceptanceComplete) return null
-        val section = com.civileg.app.utils.ElementDxfDrawings.beamSection(
+        if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
+        val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
+        val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
             title = "BEAM ${lastSupportType.displayName}",
-            widthMm = res.width.toDouble(),
-            depthMm = res.depth.toDouble(),
+            widthMm = res.width,
+            depthMm = res.depth,
+            spanMm = res.span * 1000.0,
             coverMm = 50.0,
-            mainBarDiaMm = res.reinforcementBottom.diameter.toDouble(),
-            mainBarCount = res.reinforcementBottom.numBars,
+            bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
+            bottomCount = res.reinforcementBottom.numBars,
+            topDiaMm = res.reinforcementTop.diameter.toDouble(),
+            topCount = res.reinforcementTop.numBars,
             stirrupDiaMm = res.stirrups.diameter.toDouble(),
-            stirrupSpacingMm = res.stirrups.spacing.toDouble()
+            supportSpacingMm = supportSpacing,
+            midSpacingMm = res.stirrups.spacing,
+            supportZoneMm = res.stirrups.condensationZoneLength,
+            reviewNotes = listOf(
+                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                "Cover 50 mm is the page default, not a verified exposure class",
+                "Bars drawn straight: hooks, laps and anchorage not issued (ECP 203-2025 pages not located)",
+                "Stirrup tail 10 dia derived (code page pending). Support zone length from the calc when given, else L/4 derived",
+                "Detailing layout after El-Leithy 2013 beam pages; BBS NOT ISSUED"
+            )
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->
             section.exportToDxf(exporter)
-            exporter.addText(0.0, -2500.0, "BAR BENDING SCHEDULE NOT ISSUED - cutting lengths (hooks, anchorage, laps, bends) have no verified code basis", 120.0, "0_BBS_TABLE")
-            exporter.addText(0.0, -2750.0, "Section shows bar counts, diameters and stirrup spacing only. Not a complete reinforcement detail.", 100.0, "0_BBS_TABLE")
         }
     }
 

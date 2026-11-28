@@ -44,6 +44,122 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
+     * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
+     * bar shapes panel and schedule (El-Leithy 2013 beam detailing, same method as the stair sheet).
+     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
+     */
+    fun beamSheet(
+        title: String,
+        widthMm: Double,
+        depthMm: Double,
+        spanMm: Double,
+        coverMm: Double,
+        bottomDiaMm: Double,
+        bottomCount: Int,
+        topDiaMm: Double,
+        topCount: Int,
+        stirrupDiaMm: Double,
+        supportSpacingMm: Double,
+        midSpacingMm: Double,
+        reviewNotes: List<String> = emptyList(),
+        supportZoneMm: Double = 0.0
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
+        val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
+        val sSup = supportSpacingMm.coerceAtLeast(50.0)
+        val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
+        val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
+        val secBottom = 800.0
+        val elevY = secBottom + depthMm * f + 1100.0
+        ex.sheetFrame(spanMm, elevY + depthMm + 300.0)
+        // Elevation
+        ex.addText(0.0, elevY + depthMm + 150.0, "ELEVATION", r * 0.9, "TEXT")
+        ex.rect(0.0, elevY, spanMm, depthMm, "BEAMS")
+        val inset = coverMm + stirrupDiaMm
+        val yb = elevY + inset + bottomDiaMm / 2.0
+        ex.addLine2D(coverMm, yb, spanMm - coverMm, yb, "0_REBAR_BOTTOM")
+        if (topCount > 0 && topDiaMm > 0.0) {
+            val yt = elevY + depthMm - inset - topDiaMm / 2.0
+            ex.addLine2D(coverMm, yt, spanMm - coverMm, yt, "0_REBAR_TOP")
+        }
+        var x = coverMm
+        var nSt = 0
+        while (x <= spanMm - coverMm) {
+            ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
+            nSt++
+            x += if (x < zone || x > spanMm - zone) sSup else sMid
+        }
+        ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
+        ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
+        ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", r * 0.7, "TEXT")
+        ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", r * 0.7, "TEXT")
+        ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
+        callout(ex, "1", spanMm * 0.30, yb - r * 2.6 + 0.0, spanMm * 0.30, yb, r)
+        if (topCount > 0 && topDiaMm > 0.0) {
+            val yt = elevY + depthMm - inset - topDiaMm / 2.0
+            callout(ex, "2", spanMm * 0.60, elevY + depthMm + r * 2.2, spanMm * 0.60, yt, r)
+        }
+        val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
+        callout(ex, "3", sx + r * 1.5, elevY + depthMm + r * 2.2, sx, elevY + depthMm - coverMm - 10.0, r)
+        // Section A-A (3:1): layers for bars that do not fit one row
+        val sxL = 300.0
+        val sw = widthMm * f
+        val sd = depthMm * f
+        val sc = coverMm * f
+        val sdia = stirrupDiaMm * f
+        ex.addText(sxL, secBottom + sd + 150.0, "SECTION A-A (3:1)", r * 0.9, "TEXT")
+        ex.rect(sxL, secBottom, sw, sd, "BEAMS")
+        val cw = sw - 2.0 * sc
+        val ch = sd - 2.0 * sc
+        val tail = 10.0 * sdia
+        val st = closedStirrupPath(cw, ch, tail).map { (px, py) -> px + sxL + sc to py + secBottom + sc }
+        ex.addPolyline(st, "0_REBAR_STIRRUP", closed = false)
+        val sIns = sc + sdia
+        fun layers(count: Int, diaT: Double, fromBottom: Boolean) {
+            val dia = diaT * f
+            val innerL = sxL + sIns + dia / 2.0
+            val innerR = sxL + sw - sIns - dia / 2.0
+            val gap = maxOf(25.0 * f, dia)
+            val perRow = maxOf(1, kotlin.math.floor((innerR - innerL + gap) / (dia + gap)).toInt())
+            var left = count
+            var row = 0
+            while (left > 0) {
+                val n = minOf(perRow, left)
+                val yy = if (fromBottom) secBottom + sIns + dia / 2.0 + row * (dia + gap)
+                         else secBottom + sd - sIns - dia / 2.0 - row * (dia + gap)
+                for (k in 0 until n) {
+                    val xx = if (n == 1) (innerL + innerR) / 2.0 else innerL + k * (innerR - innerL) / (n - 1)
+                    ex.rebar(xx, yy, dia)
+                }
+                left -= n; row++
+            }
+        }
+        layers(bottomCount, bottomDiaMm, true)
+        if (topCount > 0 && topDiaMm > 0.0) layers(topCount, topDiaMm, false)
+        ex.addDimensionH(sxL, sxL + sw, secBottom - 320.0, fmt(widthMm), offset = 100.0)
+        ex.addDimensionV(secBottom, secBottom + sd, sxL + sw + 150.0, fmt(depthMm), offset = 100.0)
+        val rc = r * 0.8
+        callout(ex, "1", sxL - rc * 3.0, secBottom + sIns, sxL + sIns + bottomDiaMm * f / 2.0, secBottom + sIns + bottomDiaMm * f / 2.0, rc)
+        if (topCount > 0 && topDiaMm > 0.0) callout(ex, "2", sxL - rc * 3.0, secBottom + sd - sIns, sxL + sIns + topDiaMm * f / 2.0, secBottom + sd - sIns - topDiaMm * f / 2.0, rc)
+        callout(ex, "3", sxL - rc * 3.0, secBottom + sd * 0.5, sxL + sc, secBottom + sd * 0.5, rc)
+        // Shapes panel and schedule
+        val barLen = spanMm - 2.0 * coverMm
+        val shapes = ArrayList<BarShape>()
+        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount)
+        if (topCount > 0 && topDiaMm > 0.0) shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount)
+        val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
+        val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
+        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, 10.0 * stirrupDiaMm), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel)
+        val panelW = maxOf(1800.0, spanMm * 0.3)
+        val panelLeft = spanMm + 500.0
+        val sheetH = elevY + depthMm + 300.0
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        ex.notes(title, panelLeft + panelW, sheetH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", reviewNotes)
+    }
+
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
     fun beamElevation(
         title: String,
