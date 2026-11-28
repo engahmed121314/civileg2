@@ -32,7 +32,8 @@ class ECPSlab : SlabDesign {
         clearSpan: Double,
         designMoment: Double,
         designShear: Double,
-        minThickness: Double
+        minThickness: Double,
+        withSecondary: Boolean = true
     ): SlabDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -115,7 +116,19 @@ class ECPSlab : SlabDesign {
         codeNotes.add(CodeReference.ECP.SLAB_ONE_WAY)
         codeNotes.add(String.format("K = %.3f, z = %.0f mm", K, leverArm))
         codeNotes.add(String.format("As_req = %.0f mm²/m, As_prov = %.0f mm²/m", astRequired, astProvided))
-        
+
+        // Secondary (distribution) steel, ECP 203-2025 6-2-1-2-3 item 7 (printed p.6-7):
+        // not less than 1/5 of the main steel and not fewer than 4 bars/m.
+        var secProvided = 0.0; var secDia = 0.0; var secSpacing = 0.0
+        if (withSecondary && astRequired > 0) {
+            val secRequired = astRequired / 5.0
+            secDia = listOf(8.0, 10.0, 12.0).firstOrNull { PI * it * it / 4 * 4.0 >= secRequired } ?: 12.0
+            val secArea = PI * secDia * secDia / 4
+            secSpacing = min(250.0, secArea * 1000 / secRequired).coerceAtLeast(50.0)
+            secProvided = secArea * 1000 / secSpacing
+            codeNotes.add(String.format("Distribution steel >= As/5 = %.0f mm²/m, >= 4 bars/m (printed 6-7 item 7): phi%d @ %.0f mm", secRequired, secDia.toInt(), secSpacing))
+        }
+
         return SlabDesignResult(
             requiredReinforcement = astRequired,
             providedReinforcement = astProvided,
@@ -126,7 +139,10 @@ class ECPSlab : SlabDesign {
             isSafe = isShearSafe && slabThickness >= minThickness && !overReinforced,
             utilizationRatio = if (astProvided > 0) designMoment / (astProvided * fs * leverArm / 1e6) else 2.0,
             warnings = warnings,
-            codeNotes = codeNotes
+            codeNotes = codeNotes,
+            secondaryReinforcement = secProvided,
+            secondaryBarDiameter = secDia,
+            secondaryBarSpacing = secSpacing
         )
     }
 
@@ -160,39 +176,59 @@ class ECPSlab : SlabDesign {
         val tMinTwo = max(shortSpan / twoWayDiv, 80.0)
         val resultShort = designSlabStrip(
             fcu, fy, slabThickness, shortSpan,
-            MuShort, totalLoad * shortSpan / 2000.0, tMinTwo
+            MuShort, totalLoad * shortSpan / 2000.0, tMinTwo,
+            withSecondary = false   // two-way strip: the perpendicular steel is main, not distribution
         )
 
         val MuLong = coefficients.positiveLong * totalLoad * longSpan * longSpan / 1_000_000.0 // kN.m/m
         val resultLong = designSlabStrip(
             fcu, fy, slabThickness, longSpan,
-            MuLong, totalLoad * longSpan / 2000.0, tMinTwo
+            MuLong, totalLoad * longSpan / 2000.0, tMinTwo,
+            withSecondary = false
         )
-        
+
+        // C-7: negative support moments. ECP 203-2025 Eqs 6-7b/c (printed p.6-8) give
+        // ±M of equal magnitude at continuous edges; design the top steel for them.
+        val MuNegShort = coefficients.negativeShort * totalLoad * shortSpan * shortSpan / 1_000_000.0
+        val topShort = if (MuNegShort > 0) designSlabStrip(
+            fcu, fy, slabThickness, shortSpan,
+            MuNegShort, totalLoad * shortSpan / 2000.0, tMinTwo,
+            withSecondary = false
+        ) else null
+        val MuNegLong = coefficients.negativeLong * totalLoad * longSpan * longSpan / 1_000_000.0
+        val topLong = if (MuNegLong > 0) designSlabStrip(
+            fcu, fy, slabThickness, longSpan,
+            MuNegLong, totalLoad * longSpan / 2000.0, tMinTwo,
+            withSecondary = false
+        ) else null
+
         return TwoWaySlabResult(
             shortDirection = resultShort,
             longDirection = resultLong,
             momentCoefficients = coefficients,
-            isSafe = resultShort.isSafe && resultLong.isSafe
+            isSafe = resultShort.isSafe && resultLong.isSafe &&
+                (topShort?.isSafe != false) && (topLong?.isSafe != false),
+            shortDirectionTop = topShort,
+            longDirectionTop = topLong
         )
     }
 
     /**
-     * معاملات عزم الانحناء للبلاطة المصمتة ثنائية الاتجاه حسب ECP 203-2020
-     * البند ٦-١-٢-٦-٣: «طريقة مبسطة لحساب عزوم الانحناء في البلاطات المصمتة ذات الاتجاهين
-     * المعرضة لأحمال منتظمة التوزيع» — جدول (١-٦) والمعادلات [6-7a/b/c] و[6-8].
+     * معاملات عزم الانحناء للبلاطة المصمتة ثنائية الاتجاه حسب ECP 203-2025
+     * البند 6-2-1-6-3 (مطبوع 6-8): «طريقة مبسطة لحساب عزوم الانحناء في البلاطات المصمتة ذات الاتجاهين
+     * المعرضة لأحمال منتظمة التوزيع» — جدول 6-1(2أ) والمعادلات [6-7a/b/c] و[6-8].
      *
      *   M_a = α·w·a²/d   ،   M_b = β·w·b²/d
      *
-     * d = 8 للبحر بسيط الارتكاز من الناحيتين، 10 للمستمر من ناحية واحدة، 12 للمستمر من الناحيتين.
-     * α = 0.5r − 0.15  ،  β = 0.35/r²   (معادلة 6-8، مطابقة لجدول 6-1، r = b/a ≤ 2)
+     * d = 8 للبحر بسيط الارتكاز من الناحيتين (+ فقط)، 10 للمستمر من ناحية واحدة (±)،
+     * 12 للمستمر من الناحيتين (±) — معادلات 6-7a/b/c: الاستمرار يعطي عزماً سالباً
+     * مساوياً للموجب في المقدار للوحة المفردة.
+     * α = 0.5r − 0.15  ،  β = 0.35/r²   (معادلة 6-8، مطابقة لجدول 6-1(2أ)، r = b/a ≤ 2)
      *
-     * حدود الطريقة (نفس البند + البند ٦-٢-١-٦-١): بلاطات مستطيلة مرتكزة على جوانبها الأربعة
+     * حدود الطريقة (نفس البند، مطبوع 6-8): بلاطات مستطيلة مرتكزة على جوانبها الأربعة
      * ومصبوبة ميليثيا مع الكمرات، r ≤ 2 (لـ r > 2 تُصمم كبلاطة أحادية الاتجاه)،
-     * حمل حي ≤ 5 كيلونيوتن/م² (للأحمال الأكبر: جدول ٦-٣ — غير منفذ بعد).
-     * البلاطات المرتكزة على حوائط مباني تستخدم جدول ٦-١(٢أ) — غير منفذ بعد.
-     * العزوم السالبة بين البلاطات المتجاورة تُحسب بمعادلة 6-9 (خارج نطاق حاسبة اللوحة المفردة).
-     * مرجعية التوثيق: docs/CLAUSE_LOG.md بنود TW-01 إلى TW-05 (متحقق منها من PDF الكود).
+     * حمل حي ≤ 5 كيلونيوتن/م².
+     * العزوم السالبة بين البلاطات المتجاورة المتفاوتة (معادلة 6-9) خارج نطاق حاسبة اللوحة المفردة.
      */
     private fun calculateMomentCoefficients(
         aspectRatio: Double,

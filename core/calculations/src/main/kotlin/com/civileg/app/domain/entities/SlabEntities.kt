@@ -140,7 +140,14 @@ data class SlabDesignResult(
     /** Deflection/serviceability qualification. FALSE everywhere today: no
      * hordi engine performs a deflection check. The absence is explicit, not
      * a silent pass — even with a declared bond class. */
-    val serviceabilityAssessed: Boolean = false
+    val serviceabilityAssessed: Boolean = false,
+    /** Secondary/distribution reinforcement perpendicular to the main steel of a
+     * one-way slab, ECP 203-2025 6-2-1-2-3 item 7 (printed p.6-7): not less than
+     * 1/5 of the main steel and not fewer than 4 bars/m. 0.0 when not applicable
+     * (two-way strips: both directions are main steel) or not implemented. */
+    val secondaryReinforcement: Double = 0.0,
+    val secondaryBarDiameter: Double = 0.0,
+    val secondaryBarSpacing: Double = 0.0
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
