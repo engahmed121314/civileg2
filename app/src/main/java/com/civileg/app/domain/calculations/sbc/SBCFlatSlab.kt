@@ -36,10 +36,8 @@ import kotlin.math.*
 class SBCFlatSlab : FlatSlabDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5      // SBC 304 §4
-        private const val GAMMA_S = 1.15     // SBC 304 §4
-        private const val PHI_FLEXURE = 0.9  // SBC 304 flexure reduction
-        private const val PHI_SHEAR = 0.75   // SBC 304 shear reduction
+        private const val PHI_FLEXURE = 0.9  // SBC 304 Table 21.2.1 (printed p.167), tension-controlled
+        private const val PHI_SHEAR = 0.75   // SBC 304 Table 21.2.1 (printed p.167), shear
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0      // MPa (steel modulus)
         private const val CONCRETE_UNIT_WEIGHT = 25.0  // kN/m³
@@ -70,9 +68,9 @@ class SBCFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
-        codeNotes.add("SBC 304 §6-5: Flat Slab Design")
+        codeNotes.add("SBC 304: flat slab per ch.8 (two-way slabs); punching Table 22.6.5.2 (printed p.183)")
         codeNotes.add("Method: ${input.designMethod.displayName}")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.167): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
 
         // ── 1. Material checks ─────────────────────────────────────
         if (input.fcu < 25) warnings.add("SBC 304: fcu ≥ 25 MPa recommended for flat slabs")
@@ -467,7 +465,7 @@ class SBCFlatSlab : FlatSlabDesign {
             val vcMax = 1.5 * Vc  // SBC 304: max with reinforcement
             if (vu <= vcMax) {
                 val vsRequired = vu - Vc
-                val fyDesign = fy / GAMMA_S
+                val fyDesign = fy  // SBC 304: fy direct, no gamma_s (ACI 318-14 format)
                 val maxSpacing = min(0.75 * d, 300.0)
 
                 val availableStuds = listOf(10.0, 12.0, 14.0, 16.0)
@@ -496,7 +494,7 @@ class SBCFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // REINFORCEMENT DESIGN — SBC 304 K-method with fcu
+    // REINFORCEMENT DESIGN — SBC 304 with fc' = 0.8*fcu (ACI 318-14 format)
     // ══════════════════════════════════════════════════════════════
 
     override fun designReinforcement(
