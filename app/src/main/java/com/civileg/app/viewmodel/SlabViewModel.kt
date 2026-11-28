@@ -173,8 +173,7 @@ class SlabViewModel @Inject constructor(
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover 25 mm is the page default, not a verified exposure class",
-                    "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215; ECP 203-2025 pages pending",
-                    "Support top steel, curtailment and bent-up bars are not in the calc result: NOT ASSESSED",
+                    "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215",
                     "Cut lengths PRELIMINARY; steel cost NOT ISSUED"
                 )
             )

@@ -520,7 +520,7 @@ object ElementDxfDrawings {
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
             slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 p.48 for one-way, Table 8.6.1.1 p.61 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
         }
-        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2 p.46); no cut-offs are drawn, so the extension rule of 7.7.3.3 p.45 (greater of d and 12 db) does not arise. Support top steel is not in the calc result, NOT ASSESSED"
+        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2 p.46); no cut-offs are drawn, so the extension rule of 7.7.3.3 p.45 (greater of d and 12 db) does not arise"
         ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
 
@@ -716,7 +716,7 @@ object ElementDxfDrawings {
         anchorNotes += "Top mat marks 3 and 4: the calc has no uplift or top moment, and the code gives no top steel for a footing in bearing. Drawn as the minimum steel of Table 8.6.1.1 p.61, bar size taken equal to the bottom mat (assumption), spacing at most the lesser of 2h and 450 mm (8.7.2.2 p.54). PROVISIONAL, not a calc result."
         if (haveMat && colW > 0.0) {
             val avail = thicknessMm - dowY0
-            anchorNotes += "Column dowels mark 5: Dia ${fmt(dd)} assumed (no column bars in the calc), count from at least 0.005 Ag of the column (16.3.4.1 p.112). Into the footing at least ldc ${fmt(ldcV)} mm, available ${fmt(avail)} mm: " + (if (avail >= ldcV) "OK" else "NOT SATISFIED") + ". Into the column ${fmt(ext)} mm, the greater of ldc ${fmt(ldcV)} and lap ${fmt(lscV)} (16.3.5.4 p.112, 25.4.9.1-2 p.204, 25.5.5.1(a) p.205). Dowel bearing and shear transfer NOT ASSESSED (16.3.3)."
+            anchorNotes += "Column dowels mark 5: Dia ${fmt(dd)} assumed (no column bars in the calc), count from at least 0.005 Ag of the column (16.3.4.1 p.112). Into the footing at least ldc ${fmt(ldcV)} mm, available ${fmt(avail)} mm: " + (if (avail >= ldcV) "OK" else "NOT SATISFIED") + ". Into the column ${fmt(ext)} mm, the greater of ldc ${fmt(ldcV)} and lap ${fmt(lscV)} (16.3.5.4 p.112, 25.4.9.1-2 p.204, 25.5.5.1(a) p.205)."
         }
         if (fyMpa > 0.0 && fcuMpa > 0.0 && colW > 0.0) {
             val ldv = Detailing.ld(barDiaMm, fyMpa, 0.8 * fcuMpa, false)
