@@ -197,6 +197,43 @@ def stair_codes():
             adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)  # leave the PDF viewer
             shot("sc-" + tag + "-pdf-closed")
     open(f"{out}/sc-crash-log.txt", "wb").write(adb("logcat", "-b", "crash", "-d").stdout)
+def stair_beam_block():
+    """Stair supported on beams: tick the option, fill the beam and stirrup inputs, design, export the DXF."""
+    restart_app(); ensure_home()
+    log.append(("beam_stair_design_tab", tap_text(["التصميم"], "bs-d-design", exact=True)))
+    scroll_top(3)
+    ok = False
+    for _ in range(5):
+        if tap_text(["السلالم"], "bs-find"): ok = True; break
+        scroll_up(2)
+    log.append(("beam_stair_open", ok)); time.sleep(2)
+    ticked = False
+    for _ in range(8):
+        if tap_text(["السلم محمول على كمرات"], "bs-check"): ticked = True; break
+        scroll_up(1)
+    log.append(("beam_stair_tick", ticked)); time.sleep(1)
+    for label, val in (("عرض الكمرة", "250"), ("ارتفاع الكمرة", "500"), ("الغطاء الخرساني للكمرة", "25"),
+                       ("قطر الكانة", "8"), ("تباعد الكانات", "150"), ("بحر الكمرة", "3.9")):
+        got = False
+        for _ in range(4):
+            if tap_text([label], "bs-f-" + label.split()[0]):
+                adb("shell", "input", "text", val)
+                if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
+                    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
+                got = True; break
+            scroll_up(1)
+        log.append(("beam_field_" + label.split()[0], got))
+    shot("beam-stair-fields")
+    for _ in range(8):
+        if tap_text(["تصميم السلم الآن"], "bs-calc"): log.append(("beam_stair_calc", True)); break
+        scroll_up(2)
+    else: log.append(("beam_stair_calc", False))
+    time.sleep(4)
+    log.append(("beam_stair_reinf_tab", tap_text(["تسليح"], "bs-reinf", exact=True))); time.sleep(2)
+    shot("beam-stair-reinf")
+    log.append(("beam_stair_dxf_tap", tap_text(["DXF"], "bs-dxf", exact=True))); time.sleep(5)
+    shot("beam-stair-dxf-after")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
 def stair_invalid():
     """Re-open Stair, set the flight width to 0 (invalid) and press design; capture the field error and whether a result appears."""
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
@@ -568,6 +605,10 @@ if os.path.exists("tools/ci/FOOTING_ONLY"):
 if os.path.exists("tools/ci/STAIR_ONLY"):
     try:
         stair_block()
+        try:
+            stair_beam_block()
+        except Exception as e:
+            log.append(("stair_beam_exception", repr(e)))
         stair_unsupported()
         stair_codes()
         restart_app()
