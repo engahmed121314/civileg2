@@ -226,12 +226,12 @@ class ECPTank : TankDesign {
         val hSpacing = (1000.0 / hBarsPerMeter).let { floor(it / 10.0) * 10.0 } // round spacing DOWN: rounding up delivered less steel than required
 
         // فحص القص
-        val qcu = 0.24 * sqrt(fcu / GAMMA_C)  // ECP 203 §4-3-1-2
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-22): qcu = 0.16√(fcu/γc); قيمة 0.24 خاصة فقط بسقف الكانات المائلة Eq 4-39 (printed 4-23)
         val concreteShearCapacity = qcu * b * d / 1000.0
         val shearCheck = maxShear <= concreteShearCapacity
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear Capacity", maxShear, concreteShearCapacity, "kN/m",
-            shearCheck, "ECP 203: V = γw×h²/2 vs Vc = 0.24×√(fcu/γc)×b×d"
+            shearCheck, "ECP 203-2025 Eq 4-29 (printed 4-22): Vc = 0.16×√(fcu/γc)×b×d"
         ))
 
         // فحص عرض الشق
