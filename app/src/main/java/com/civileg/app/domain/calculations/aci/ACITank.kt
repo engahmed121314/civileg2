@@ -13,7 +13,7 @@ import kotlin.math.*
  *
  * الاختلافات عن ECP:
  * - f'c = 0.8 × fcu (تحويل مكعب لأسطوانة)
- * - φ = 0.90 للانحناء، 0.75 للقص (Table 21.2.1, printed p.167)
+ * - φ = 0.90 للانحناء، 0.75 للقص (Table 21.2.1, printed p.169)
  * - φ = 0.75 للقص
  * - طريقة Rn-ρ بدلاً من K-method
  * - معامل تحميل السائل: 1.4F (§5.3.7(a), printed p.30)
@@ -22,7 +22,7 @@ import kotlin.math.*
 class ACITank : TankDesign {
 
     companion object {
-        private const val PHI_FLEXURE = 0.90  // ACI 318-14 (= SBC 304-CR-18) Table 21.2.1, printed p.167 of SBC 304
+        private const val PHI_FLEXURE = 0.90  // ACI 318-14 (= SBC 304-CR-18) Table 21.2.1, printed p.169 of SBC 304
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
@@ -112,11 +112,11 @@ class ACITank : TankDesign {
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
             // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
-            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed p.31) + 5.3.7(c) (printed p.30):
+            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed p.32) + 5.3.7(c) (printed p.30):
             // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.111, "-",
-                upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1 p.31, 5.3.7(c) p.30) -> FS >= 1.111"
+                upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1 p.32, 5.3.7(c) p.30) -> FS >= 1.111"
             ))
         }
 

@@ -28,7 +28,7 @@ import kotlin.math.*
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75
- *  - Load factors: 1.4D + 1.7L (SBC 304 Table 5.3.1, printed p.31)
+ *  - Load factors: 1.4D + 1.7L (SBC 304 Table 5.3.1, printed p.32)
  */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
 
@@ -63,13 +63,13 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
 
         codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
         codeNotes.add("SBC 304 §6-4: Waffle Slab Design")
-        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.167): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
-        codeNotes.add("Load: Wu = 1.4D + 1.7L (SBC 304 Table 5.3.1, Eq 5.3.1b, printed p.31)")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
+        codeNotes.add("Load: Wu = 1.4D + 1.7L (SBC 304 Table 5.3.1, Eq 5.3.1b, printed p.32)")
 
         val fc = input.fcu
 
         // ── 1. Load combinations per SBC 304 §3-2 ───────────────
-        val wu = 1.4 * input.deadLoad + 1.7 * input.liveLoad  // Table 5.3.1 (printed p.31)
+        val wu = 1.4 * input.deadLoad + 1.7 * input.liveLoad  // Table 5.3.1 (printed p.32)
         codeNotes.add("Wu = 1.4×DL + 1.7×LL = ${String.format("%.2f", wu)} kN/m²")
 
         // ── 2. Rib Design ───────────────────────────────────────────
@@ -225,7 +225,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         // Shear per rib: Vu = wu x trib x L/2 (kN)
         val Vu = wu * tribM * spanM / 2.0
         // Vc = 1.1 x 0.17*sqrt(fc')*bw*d — SBC 304 §22.5.6.1 (printed p.174) with the two-way
-        // joist allowance of §8.8.1.5 (printed p.56); phi 0.75 (Table 21.2.1, printed p.167)
+        // joist allowance of §8.8.1.5 (printed p.56); phi 0.75 (Table 21.2.1, printed p.169)
         val vc = 1.1 * 0.17 * sqrt(fc) * ribWidth * d / 1000.0
         val phiVc = PHI_SHEAR * vc
 

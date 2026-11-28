@@ -32,8 +32,8 @@ class SBCJoistSlab : HordiSlabDesign {
 
     companion object {
         // SBC 304-CR-18 is ACI 318-14 format: phi factors only, no gamma_c/gamma_s
-        private const val PHI_FLEXURE = 0.9  // Table 21.2.1 (printed p.167), tension-controlled
-        private const val PHI_SHEAR = 0.75   // Table 21.2.1 (printed p.167), shear
+        private const val PHI_FLEXURE = 0.9  // Table 21.2.1 (printed p.169), tension-controlled
+        private const val PHI_SHEAR = 0.75   // Table 21.2.1 (printed p.169), shear
 
         // SBC 304 §9.8.1.2 (printed p.71): rib width >= 100 mm
         private const val MIN_RIB_WIDTH = 100.0
@@ -213,7 +213,7 @@ class SBCJoistSlab : HordiSlabDesign {
         val AsProvided = nBars * barArea
 
         // ── Shear Design (SBC 304-4.3) ──
-        // Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1, printed p.174) x phi 0.75 (Table 21.2.1, printed p.167)
+        // Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1, printed p.174) x phi 0.75 (Table 21.2.1, printed p.169)
         // SBC 304 §9.8.1.5 (printed p.71): for joist construction Vc may be 1.1x the 22.5 value (flat,
         // not the engine's invented spacing-gated interpolation, which had no code basis)
         val joistShearFactor = 1.1
@@ -241,7 +241,7 @@ class SBCJoistSlab : HordiSlabDesign {
         // ── Code notes ──
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
         codeNotes.add("SBC 304 §8.4: Hordi/Joist Slab Design")
-        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.167); fc' = 0.8*fcu, fy direct")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169); fc' = 0.8*fcu, fy direct")
         codeNotes.add(String.format("fcu=%.0f MPa → fcd=%.1f MPa, fsd=%.1f MPa", fcu, fc, fsd))
         codeNotes.add(String.format("beff=%.0f mm (SBC 304-8.4.5), bw=%.0f mm", beff, bw))
         codeNotes.add(String.format("d=%.0f mm, As_req=%.1f mm², As_prov=%.1f mm² (%dΦ%.0f)", d, AsReq, AsProvided, nBars, barDia))

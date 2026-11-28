@@ -36,8 +36,8 @@ import kotlin.math.*
 class SBCFlatSlab : FlatSlabDesign {
 
     companion object {
-        private const val PHI_FLEXURE = 0.9  // SBC 304 Table 21.2.1 (printed p.167), tension-controlled
-        private const val PHI_SHEAR = 0.75   // SBC 304 Table 21.2.1 (printed p.167), shear
+        private const val PHI_FLEXURE = 0.9  // SBC 304 Table 21.2.1 (printed p.169), tension-controlled
+        private const val PHI_SHEAR = 0.75   // SBC 304 Table 21.2.1 (printed p.169), shear
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0      // MPa (steel modulus)
         private const val CONCRETE_UNIT_WEIGHT = 25.0  // kN/m³
@@ -70,7 +70,7 @@ class SBCFlatSlab : FlatSlabDesign {
         codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
         codeNotes.add("SBC 304: flat slab per ch.8 (two-way slabs); punching Table 22.6.5.2 (printed p.183)")
         codeNotes.add("Method: ${input.designMethod.displayName}")
-        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.167): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
 
         // ── 1. Material checks ─────────────────────────────────────
         if (input.fcu < 25) warnings.add("SBC 304: fcu ≥ 25 MPa recommended for flat slabs")
@@ -677,7 +677,7 @@ class SBCFlatSlab : FlatSlabDesign {
     override fun getCodeName(): String = "SBC 304"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        // SBC 304 Table 5.3.1 (printed p.31), Eq (5.3.1b): U = 1.4D + 1.7L + 0.5(Lr or R)
+        // SBC 304 Table 5.3.1 (printed p.32), Eq (5.3.1b): U = 1.4D + 1.7L + 0.5(Lr or R)
         // note [1] (printed p.32): 1.2D+1.6L only with an approved special-inspection professional
         return 1.4 * deadLoad + 1.7 * liveLoad
     }
