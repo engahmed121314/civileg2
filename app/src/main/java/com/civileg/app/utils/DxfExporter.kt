@@ -433,12 +433,12 @@ class DxfExporter {
         addLine2D(bx + blockWidth * 0.55, by, bx + blockWidth * 0.55, by + blockHeight * 0.42, "TITLE")
         addLine2D(bx + blockWidth * 0.55, by + blockHeight * 0.42, bx + blockWidth * 0.55, by + blockHeight, "TITLE")
 
-        val titleHeight = (blockHeight * 0.16).coerceIn(6.0, 64.0)
-        addText(bx + blockWidth * 0.02, by + blockHeight * 0.62, title, titleHeight, "TITLE")
+        val titleHeight = (blockHeight * 0.16).coerceIn(6.0, 150.0)
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.68, title, minOf(titleHeight, blockWidth * 0.96 / (title.length.coerceAtLeast(1) * 0.62)), "TITLE")
         if (subtitle.isNotBlank()) {
-            addText(bx + blockWidth * 0.02, by + blockHeight * 0.5, subtitle, titleHeight * 0.66, "TITLE")
+            addText(bx + blockWidth * 0.02, by + blockHeight * 0.5, subtitle, minOf(titleHeight * 0.66, blockWidth * 0.96 / (subtitle.length.coerceAtLeast(1) * 0.62)), "TITLE")
         }
-        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.66, "TITLE")
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleText", titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.52, "DATE: $date", titleHeight * 0.56, "TITLE")
 

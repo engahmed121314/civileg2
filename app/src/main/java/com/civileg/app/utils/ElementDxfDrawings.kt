@@ -1232,11 +1232,11 @@ object ElementDxfDrawings {
      */
     fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
         if (shapes.isEmpty()) return
-        val th = (width / 36.0).coerceIn(22.0, 60.0)
+        val th = (width / 28.0).coerceIn(22.0, 150.0)
         ex.addText(left, top - th * 1.2, heading, th, "TEXT")
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - height, left to top - height), "DIMENSIONS", closed = true)
         val rowH = th * 1.7
-        val tableH = rowH * (shapes.size + 1) + th
+        val tableH = rowH * (shapes.size + 2) + th
         val bodyTop = top - th * 2.0
         val cellsH = (height - th * 2.0 - tableH).coerceAtLeast(shapes.size * th * 4.0)
         val cellH = cellsH / shapes.size
@@ -1288,9 +1288,11 @@ object ElementDxfDrawings {
             vals.forEachIndexed { c, v -> ex.addText(colX[c] + th * 0.4, y - rowH * 0.7, v, th * 0.7, "TEXT") }
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
+        val yTot = tTop - rowH * (shapes.size + 1)
+        ex.addText(colX[0] + th * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", th * 0.7, "TEXT")
+        ex.addText(colX[5] + th * 0.4, yTot - rowH * 0.7, String.format(java.util.Locale.US, "%.1f", totalKg), th * 0.7, "TEXT")
+        ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
-        val fy0 = tTop - rowH * (shapes.size + 1)
-        ex.addText(left + th * 0.4, fy0 - th * 1.2, "TOTAL " + String.format(java.util.Locale.US, "%.1f", totalKg) + " kg PRELIMINARY", th * 0.6, "TEXT")
     }
 
     private fun DxfExporter.notes(
@@ -1302,7 +1304,7 @@ object ElementDxfDrawings {
         summaryLines: List<String> = emptyList(),
         topGap: Double = 0.0
     ) {
-        val th = (minOf(widthMm, heightMm) / 12.0).coerceIn(15.0, 60.0)
+        val th = (widthMm / 70.0).coerceIn(15.0, 150.0)
         // Wrap each note to the sheet width. The sheet border is lowered so every line sits inside it, clear of the title block.
         val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
         val wrapped = summaryLines.flatMap { line ->
