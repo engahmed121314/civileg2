@@ -175,6 +175,7 @@ class StairViewModel @Inject constructor(
                 "Detailing layout after El-Leithy 2013 p.15, p.30 (practice, not a code requirement)",
                 "Top bars: size from ECP 203-2025 Eq. 6-2, extension L/4 derived (code page 4-2-5 pending), hook length derived (code page pending)",
                 "Landing bars: preliminary one-way strip, minimum steel ratio per ECP 6-2-1-3-2 item 1. Step bars per El-Leithy p.30, diameter not calculated",
+                "Overall height dimension = total rise + waist thickness",
                 "Final steel / cutting lengths / support anchorage unavailable",
                 currentResult.barMaterialClassification
             )
