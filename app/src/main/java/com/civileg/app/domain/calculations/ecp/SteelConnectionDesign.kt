@@ -129,18 +129,17 @@ class SteelConnectionDesign {
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
         // حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
+        // C-72: AISC 360-16 Table J3.4M (printed p.16.1-132), adopted basis
+        // (ECP 205 text not available). Values below were unsourced and too large
+        // (e.g. 16→28 vs 22, 30→47 vs 38).
         private val MIN_EDGE_DISTANCE = mapOf(
-            12.0 to 22.0,
-            14.0 to 25.0,
-            16.0 to 28.0,
-            18.0 to 31.0,
-            20.0 to 34.0,
-            22.0 to 38.0,
-            24.0 to 41.0,
-            27.0 to 44.0,
-            30.0 to 47.0,
-            33.0 to 51.0,
-            36.0 to 54.0
+            16.0 to 22.0,
+            20.0 to 26.0,
+            22.0 to 28.0,
+            24.0 to 30.0,
+            27.0 to 34.0,
+            30.0 to 38.0,
+            36.0 to 46.0
         )
 
         // ===================== جدول أحجام اللحام التفريغي الدنيا (مم) =====================
@@ -161,28 +160,34 @@ class SteelConnectionDesign {
         // حسب AISC 360-J3.6 و ECP 205-5.3
         // Fn = إجهاد القص الاسمي - يعتمد على درجة المسمار وحالة السطح
         // للحساب: φ * Fn * Ab (قص بسيط) أو φ * Fn * Ab * 2 (قص مزدوج)
+        // ===================== إجهاد القص الاسمي للمسمار Fnv (MPa) =====================
+        // C-72: AISC 360-16 Table J3.2 (printed pp.16.1-129/130), adopted basis
+        // (ECP 205 text not available). Metric values: Group A (A325) threads NOT
+        // excluded Fnv = 372, excluded 469; Group B (A490) not excluded 469 (was
+        // 457 — wrong), excluded 579. ISO metric grades adopted at the Group A
+        // ratio Fnv = 0.45×Fu (372/830 ≈ 0.45), threads not excluded.
         private fun getBoltShearStress(boltGrade: BoltGrade): Double {
-            // إجهاد القص الاسمي Fn - يكون تقريباً 0.4 * Fu للمسمار
-            // أو يمكن أخذه من جداول AISC Table J3.6
             return when (boltGrade) {
-                BoltGrade.GRADE_4_6 -> boltGrade.fu * 0.40    // Fn ≈ 160 MPa
-                BoltGrade.GRADE_8_8 -> boltGrade.fu * 0.40    // Fn ≈ 320 MPa
-                BoltGrade.GRADE_10_9 -> boltGrade.fu * 0.35   // Fn ≈ 350 MPa
-                BoltGrade.A325 -> 372.0                         // AISC Table J3.6 (السطح المسماري)
-                BoltGrade.A490 -> 457.0                         // AISC Table J3.6 (السطح المسماري)
+                BoltGrade.GRADE_4_6 -> boltGrade.fu * 0.45    // 180 MPa — adopted basis
+                BoltGrade.GRADE_8_8 -> boltGrade.fu * 0.45    // 360 MPa — adopted basis
+                BoltGrade.GRADE_10_9 -> boltGrade.fu * 0.45   // 450 MPa — adopted basis
+                BoltGrade.A325 -> 372.0                         // Table J3.2, threads not excluded
+                BoltGrade.A490 -> 469.0                         // Table J3.2, threads not excluded
             }
         }
 
-        // ===================== إجهاد الشد الاسمي للمسمار (MPa) =====================
-        // حسب AISC 360-J3.5 و ECP 205-5.4
-        // Ft = إجهاد الشد الاسمي
+        // ===================== إجهاد الشد الاسمي للمسمار Fnt (MPa) =====================
+        // C-72: AISC 360-16 Table J3.2 (printed pp.16.1-129/130), adopted basis
+        // (ECP 205 text not available). Group A (A325) Fnt = 620, Group B (A490)
+        // Fnt = 780 — both were already correct. ISO metric grades adopted at the
+        // code ratio Fnt = 0.75×Fu (620/830 ≈ 0.75, 780/1040 = 0.75).
         private fun getBoltTensionStress(boltGrade: BoltGrade): Double {
             return when (boltGrade) {
-                BoltGrade.GRADE_4_6 -> boltGrade.fu * 0.60    // Ft ≈ 240 MPa
-                BoltGrade.GRADE_8_8 -> boltGrade.fu * 0.50    // Ft ≈ 400 MPa
-                BoltGrade.GRADE_10_9 -> boltGrade.fu * 0.50   // Ft ≈ 500 MPa
-                BoltGrade.A325 -> 620.0                         // AISC Table J3.5
-                BoltGrade.A490 -> 780.0                         // AISC Table J3.5
+                BoltGrade.GRADE_4_6 -> boltGrade.fu * 0.75    // 300 MPa — adopted basis
+                BoltGrade.GRADE_8_8 -> boltGrade.fu * 0.75    // 600 MPa — adopted basis
+                BoltGrade.GRADE_10_9 -> boltGrade.fu * 0.75   // 750 MPa — adopted basis
+                BoltGrade.A325 -> 620.0                         // Table J3.2
+                BoltGrade.A490 -> 780.0                         // Table J3.2
             }
         }
 
@@ -254,8 +259,9 @@ class SteelConnectionDesign {
         if (standardEntry != null && abs(standardEntry.key - boltDiameter) < 0.1) {
             return standardEntry.value
         }
-        // حساب تقريبي: 1.5 × قطر المسمار (لكن لا تقل عن 19 مم) - AISC J3.4
-        return max(1.5 * boltDiameter, 19.0)
+        // حساب تقريبي لأقطار غير مدرجة في J3.4M: 1.25 × قطر المسمار (قاعدة الجدول
+        // للأقطار فوق 36مم، مطبّقة بأساس تبنٍّ) ولا تقل عن 19 مم
+        return max(1.25 * boltDiameter, 19.0)
     }
 
     /**
@@ -341,12 +347,10 @@ class SteelConnectionDesign {
         InputGuard.notNull("boltGrade", boltGrade)
         InputGuard.positive("boltDiameter", boltDiameter)
 
-        // اختيار المساحة المناسبة (مساحة الخيوط أو المساحة الاسمية)
-        val ab = if (includeThreadedArea) {
-            getBoltThreadedArea(boltDiameter)
-        } else {
-            getBoltArea(boltDiameter)
-        }
+        // C-72: AISC J3-1 — Rn = Fnv × Ab on the NOMINAL body area; the Fnv values
+        // for threads-not-excluded connections already carry the thread penalty, so
+        // using the threaded area double-counts it (~25% under-capacity).
+        val ab = getBoltArea(boltDiameter)
 
         // إجهاد القص الاسمي Fn
         val fn = getBoltShearStress(boltGrade)
@@ -448,8 +452,8 @@ class SteelConnectionDesign {
         InputGuard.notNull("boltGrade", boltGrade)
         InputGuard.positive("boltDiameter", boltDiameter)
 
-        // مساحة المقطع المسماري (الخيوط)
-        val ab = getBoltThreadedArea(boltDiameter)
+        // C-72: J3-1 — Fnt applies to the NOMINAL body area
+        val ab = getBoltArea(boltDiameter)
 
         // إجهاد الشد الاسمي Ft
         val ft = getBoltTensionStress(boltGrade)
@@ -697,7 +701,7 @@ class SteelConnectionDesign {
             boltDiameter = boltDiameter,
             isDoubleShear = isDoubleShear
         )
-        codeNotes.add("📌 AISC 360-J3.6: مقاومة القص = φ × Fn × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltThreadedArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
+        codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة القص = φ × Fnv × Ab = 0.75 × ${getBoltShearStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(shearCapacity * 1000).toInt()} N${if (isDoubleShear) " × 2 (قص مزدوج)" else ""}")
 
         // ===================== حساب مقاومة التحمل =====================
 
@@ -718,7 +722,7 @@ class SteelConnectionDesign {
             boltGrade = boltGrade,
             boltDiameter = boltDiameter
         )
-        codeNotes.add("📌 AISC 360-J3.5: مقاومة الشد = φ × Ft × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltThreadedArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
+        codeNotes.add("📌 AISC 360-16 Table J3.2 (adopted basis): مقاومة الشد = φ × Fnt × Ab = 0.75 × ${getBoltTensionStress(boltGrade).toInt()} × ${getBoltArea(boltDiameter).toInt()} = ${(tensionCapacity * 1000).toInt()} N")
 
         // ===================== فحص حسب نوع الوصلة =====================
 
@@ -784,7 +788,7 @@ class SteelConnectionDesign {
                         val fn = getBoltShearStress(boltGrade)
                         val fv = shearRatio * fn
                         val ftModified = getBoltTensionStress(boltGrade) * (1.0 - fv / fn)
-                        tensionCapacity = PHI_BEARING_CONNECTION * ftModified * getBoltThreadedArea(boltDiameter) / 1000.0
+                        tensionCapacity = PHI_BEARING_CONNECTION * ftModified * getBoltArea(boltDiameter) / 1000.0
                         codeNotes.add("📌 AISC 360-J3.7: مقاومة الشد المعدلة = Ft' = Ft × (1 - fv/Fn) = ${ftModified.toInt()} MPa")
                     }
                 }
