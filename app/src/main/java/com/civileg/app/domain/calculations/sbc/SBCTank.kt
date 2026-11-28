@@ -26,7 +26,9 @@ class SBCTank : TankDesign {
         private const val MIN_WALL_THICKNESS = 200.0
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25
-        private const val MIN_RHO_ENV = 0.0020
+        // Table 11.6.1 (printed p.87) cast-in-place walls, deformed bars <=16mm, fy>=420:
+        // transverse (horizontal) 0.0020, longitudinal (vertical) 0.0012 of GROSS area;
+        // fy<420 or bars >16mm: 0.0025 / 0.0015
         private const val FLUID_LOAD_FACTOR = 1.4
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
         private const val CONCRETE_COST_PER_M3 = 5000.0
@@ -174,9 +176,11 @@ class SBCTank : TankDesign {
             0.025
         }
 
-        val rhoMin = max(MIN_RHO_ENV, 1.33 * sqrt(fcPrime) / fy)
-        val rhoFinal = rho.coerceIn(rhoMin, 0.025)
-        var asRequired = rhoFinal * b * d
+        // الحد الأدنى الرأسي — Table 11.6.1 (printed p.87) من المساحة الكلية b×t
+        val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
+        val asMinVert = rhoMinVert * b * wallThickness
+        val rhoFinal = rho.coerceIn(0.0, 0.025)
+        var asRequired = max(rhoFinal * b * d, asMinVert)
 
         // أقطار حديد السوق السعودي: 14, 16, 20, 25, 32
         val barDiameter = selectBarDiameterSBC(asRequired, wallThickness)
@@ -185,8 +189,9 @@ class SBCTank : TankDesign {
         val spacing = floor(1000.0 / barsPerMeter).coerceIn(100.0, 300.0)
         val asProvided = (1000.0 / spacing) * barArea
 
-        // التسليح الأفقي
-        val asHoriz = asProvided * 0.35
+        // التسليح الأفقي — Table 11.6.1 (printed p.87): transverse 0.0020/0.0025 من المساحة الكلية
+        val rhoMinHoriz = if (fy >= 420.0) 0.0020 else 0.0025
+        val asHoriz = rhoMinHoriz * b * wallThickness
         val hBarDia = selectBarDiameterSBC(asHoriz, wallThickness)
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(asHoriz / hBarArea).toInt().coerceIn(6, 16)
@@ -210,10 +215,10 @@ class SBCTank : TankDesign {
             crackSafe, "SBC 304: fs ≤ min(0.6fy, 240MPa)"
         ))
 
-        val rhoActual = asProvided / (b * d)
+        val rhoActual = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rhoActual, MIN_RHO_ENV, "-",
-            rhoActual >= MIN_RHO_ENV, "SBC 304: Min ρ = 0.20% for environmental"
+            "Wall Reinforcement Ratio", rhoActual, if (fy >= 420.0) 0.0012 else 0.0015, "-",
+            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304 Table 11.6.1 (printed p.87): longitudinal min on gross area"
         ))
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
@@ -255,7 +260,8 @@ class SBCTank : TankDesign {
 
         // تسليح حلقي
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
-        val asMin = MIN_RHO_ENV * b * d
+        // Table 11.6.1 (printed p.87): transverse minimum on gross area
+        val asMin = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
 
         // تسليح عمودي (Rn-ρ)
@@ -338,9 +344,11 @@ class SBCTank : TankDesign {
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
         val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
         val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
-        val rhoMin = max(MIN_RHO_ENV, 1.33 * sqrt(fcPrime) / fy)
-        val rhoFinal = rho.coerceIn(rhoMin, 0.025)
-        var asRequired = rhoFinal * b * d
+        // الحد الأدنى لبلاطة القاعدة — Table 7.6.1.1 (printed p.48) من المساحة الكلية
+        val rhoMinBase = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
+        val asMinBase = rhoMinBase * b * baseThickness
+        val rhoFinal = rho.coerceIn(0.0, 0.025)
+        var asRequired = max(rhoFinal * b * d, asMinBase)
 
         val barDiameter = selectBarDiameterSBC(asRequired, baseThickness)
         val barArea = PI * barDiameter * barDiameter / 4.0
