@@ -114,9 +114,10 @@ class SBCFooting : FootingDesign {
         val Mu_x = q_factored * (roundedLength / 1000.0) * cantX * cantX / 2.0  // kN.m
         val Mu_y = q_factored * (roundedWidth / 1000.0) * cantY * cantY / 2.0  // kN.m
 
-        // 7. فحص القص الأحادي عند بعد d/2 من وجه العمود (SBC 304 / ACI 318-22.5) — factored pressure
-        val Vu_x = q_factored * (roundedLength / 1000.0) * max(cantX - d / 2000.0, 0.0)  // kN
-        val Vu_y = q_factored * (roundedWidth / 1000.0) * max(cantY - d / 2000.0, 0.0)  // kN
+        // 7. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود (SBC 304 البند 7.4.3.2، ص 44
+        // من الطبعة المطبوعة) — وليس d/2 (d/2 هو مقطع قص الاختراق). استخدام d/2 يبالغ في تقدير الطلب.
+        val Vu_x = q_factored * (roundedLength / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
+        val Vu_y = q_factored * (roundedWidth / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
         // One-way shear capacity: Vc = 0.17 × √f'c × b × d (ACI 318-22.5.5.1)
         val fc_prime = 0.8 * fcu  // SBC 304 follows ACI: f'c = 0.8 x fcu
         val vc_oneWay = 0.17 * sqrt(fc_prime)  // MPa
