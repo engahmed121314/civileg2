@@ -17,7 +17,7 @@ import org.junit.Test
  * يتأكد هذا الاختبار من أن:
  *  1. المحرك الموحد StrapFootingDesignEngine يُستدعى من جميع محركات الأكواد (ECP/ACI/SBC).
  *  2. لنفس المدخلات، تنتج جميع الأكواد نفس الأبعاد والتسليح (لأن المحرك الموحد يستخدم
- *     loadFactor = max(γD, γL) = 1.6 للجميع).
+ *     loadFactor = max(γD, γL): ECP 1.6, ACI 1.6, SBC 1.7).
  *  3. الفارق بين الأكواد يظهر في ملاحظات الكود (codeNotes) فقط.
  *  4. جميع النتائج آمنة وإيجابية.
  *  5. واجهة CalculationFactory تُحيل الطلب لجميع الأكواد الثلاثة.
@@ -55,7 +55,7 @@ class StrapFootingParityTest {
     }
 
     // ════════════════════════════════════════════════════════════════════════════
-    // 2. Unified engine → identical dimensions & steel for all codes (loadFactor = max(γD,γL) = 1.6)
+    // 2. Unified engine → identical plan dimensions for all codes (service-level sizing); factored design differs (SBC 1.7)
     // ═════════════════════════════════════════════════════════════════════════════
 
     @Test
@@ -72,8 +72,13 @@ class StrapFootingParityTest {
         // strap depth are no longer expected to equal the ACI-style engine. Statics and plan sizes still match.
         assertEquals("footing2 width must match across codes", ecp.footing2.width, aci.footing2.width, 0.001)
         assertEquals("footing2 length must match across codes", ecp.footing2.length, aci.footing2.length, 0.001)
-        assertEquals("ACI and SBC share the engine: thickness", aci.footing1.thickness, sbc.footing1.thickness, 0.001)
-        assertEquals("ACI and SBC share the engine: strap bars", aci.strapBeam.topReinforcement.numberOfBars, sbc.strapBeam.topReinforcement.numberOfBars)
+        // SBC 304 Table 5.3.1 (printed p.31): U = 1.4D + 1.7L -> the unified engine's
+        // loadFactor = max(1.4, 1.7) = 1.7, vs ACI max(1.2, 1.6) = 1.6. Factored SBC demand is
+        // 1.7/1.6 = 1.0625x the ACI one, so SBC thickness/steel can only match or exceed ACI.
+        assertTrue("SBC factored demand >= ACI (1.7 vs 1.6): thickness",
+            sbc.footing1.thickness + 1e-9 >= aci.footing1.thickness)
+        assertTrue("SBC factored demand >= ACI (1.7 vs 1.6): strap bars",
+            sbc.strapBeam.topReinforcement.numberOfBars >= aci.strapBeam.topReinforcement.numberOfBars)
         assertEquals("reactions must match across codes", ecp.reactions.first, aci.reactions.first, 0.5)
         assertEquals("reactions must match across codes", ecp.reactions.first, sbc.reactions.first, 0.5)
     }
