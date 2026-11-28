@@ -2737,9 +2737,9 @@
     <string name="sta_s1_title">الأبعاد</string>
     <string name="sta_s1_body">ارتفاع القائمة %1$d مم، عرض النائمة %2$d مم، سمك البلاطة المائلة %3$d مم (اختاره البرنامج)</string>
     <string name="sta_s2_title">الحمل المصعّد</string>
-    <string name="sta_s2_body">wu = ‏⁦%1$s⁩ كن/م²</string>
+    <string name="sta_s2_body">‏wu = ‏⁦%1$s⁩ كن/م²</string>
     <string name="sta_s3_title">عزم التصميم</string>
-    <string name="sta_s3_body">Mu = ‏⁦%1$s⁩ كن.م/م</string>
+    <string name="sta_s3_body">‏Mu = ‏⁦%1$s⁩ كن.م/م</string>
     <string name="sta_s4_title">الحديد السفلي الرئيسي</string>
     <string name="sta_s4_body">‏⁦%1$s⁩</string>
     <string name="sta_s5_title">الحديد العلوي عند الركائز</string>

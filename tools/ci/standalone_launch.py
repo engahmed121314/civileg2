@@ -119,9 +119,9 @@ def stair_block():
         adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
         scroll_top(4)
         pdf_ok = False
-        for _ in range(8):
-            if tap_text(["تقرير PDF", "PDF Report", "PDF"], "stair-pdf-find"): pdf_ok = True; break
-            scroll_up(2)
+        for _ in range(18):
+            if tap_text(["تقرير PDF", "PDF Report"], "stair-pdf-find"): pdf_ok = True; break
+            scroll_up(3)
         log.append(("stair_pdf_tap", pdf_ok)); time.sleep(8); shot("stair-pdf-after")
         adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
     except Exception as e:

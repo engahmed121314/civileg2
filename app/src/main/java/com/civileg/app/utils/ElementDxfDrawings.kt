@@ -553,9 +553,21 @@ object ElementDxfDrawings {
         var y = -th * 2.0
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
-        summaryLines.take(5).forEach { line ->
+        // Wrap each note to the sheet width so long review notes are not clipped at the border.
+        val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
+        val wrapped = summaryLines.flatMap { line ->
+            val out = mutableListOf<String>()
+            var cur = ""
+            line.split(' ').forEach { w ->
+                if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = w }
+                else cur = if (cur.isEmpty()) w else "$cur $w"
+            }
+            if (cur.isNotEmpty()) out.add(cur)
+            out
+        }
+        wrapped.take(16).forEach { line ->
             addText(0.0, y, line, th * 0.7, "TEXT")
-            y -= th * 1.4
+            y -= th * 1.3
         }
     }
 
