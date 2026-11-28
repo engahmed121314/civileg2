@@ -25,7 +25,32 @@ class ECPTank : TankDesign {
         private const val MIN_WALL_THICKNESS = 200.0 // سمك أدنى للجدران mm
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
         private const val CRACK_WIDTH_LIMIT = 0.2 // أقصى عرض شق mm
-        private const val MIN_RHO_WATER = 0.0025 // نسبة تسليح أدنى للمنشآت المائية
+        // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
+        // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
+        private val CRACK_STRESS_HG = arrayOf(
+            doubleArrayOf(10.0, 220.0), doubleArrayOf(12.0, 200.0), doubleArrayOf(18.0, 180.0),
+            doubleArrayOf(22.0, 160.0), doubleArrayOf(25.0, 140.0), doubleArrayOf(32.0, 120.0)
+        )
+        private val CRACK_STRESS_MILD = arrayOf(
+            doubleArrayOf(16.0, 140.0), doubleArrayOf(20.0, 120.0), doubleArrayOf(32.0, 100.0)
+        )
+
+        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74) مع استيفاء خطي بين أقطار الجدول */
+        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double {
+            val table = if (fy <= 300.0) CRACK_STRESS_MILD else CRACK_STRESS_HG
+            if (barDiameter <= table.first()[0]) return table.first()[1]
+            for (i in 1 until table.size) {
+                if (barDiameter <= table[i][0]) {
+                    val d1 = table[i - 1][0]; val s1 = table[i - 1][1]
+                    val d2 = table[i][0]; val s2 = table[i][1]
+                    return s1 + (s2 - s1) * (barDiameter - d1) / (d2 - d1)
+                }
+            }
+            return table.last()[1]
+        }
+
+        /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
+        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
     }
 
     override fun calculateTank(
@@ -205,11 +230,12 @@ class ECPTank : TankDesign {
         // مساحة التسليح المطلوبة
         var asRequired = Mu_Nmm / (fs * leverArm)
 
-        // الحد الأدنى للمنشآت المائية
-        val asMin = MIN_RHO_WATER * b * d
+        // الحد الأدنى للتسليح — ECP 203-2025 printed 6-61: قطاعات الشد 0.80% (طري) / 0.40% (عالي المقاومة) من مساحة الخرسانة الكلية
+        val rhoMin = minRhoTension(fy)
+        val asMin = rhoMin * b * wallThickness
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للمنشآت المائية (0.25%)")
+            codeNotes.add("تم تطبيق الحد الأدنى للتسليح (${"%.2f".format(rhoMin * 100)}% — ECP printed 6-61)")
         }
 
         // اختيار السيخ والتوزيع
@@ -243,10 +269,10 @@ class ECPTank : TankDesign {
         ))
 
         // فحص نسبة التسليح
-        val rho = asProvided / (b * d)
+        val rho = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rho, MIN_RHO_WATER, "-",
-            rho >= MIN_RHO_WATER, "Minimum reinforcement for water-retaining structures: 0.25%"
+            "Wall Reinforcement Ratio", rho, rhoMin, "-",
+            rho >= rhoMin, "ECP 203-2025 printed 6-61: min tension-member reinforcement of gross area"
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
@@ -262,7 +288,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearCheck && crackWidth <= CRACK_WIDTH_LIMIT && rho >= MIN_RHO_WATER,
+            isSafe = shearCheck && crackWidth <= CRACK_WIDTH_LIMIT && rho >= rhoMin,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
@@ -309,7 +335,8 @@ class ECPTank : TankDesign {
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
 
         // الحد الأدنى
-        val asMin = MIN_RHO_WATER * b * d
+        val rhoMin = minRhoTension(fy)
+        val asMin = rhoMin * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
         asVerticalRequired = max(asVerticalRequired, asMin * 0.6)
 
