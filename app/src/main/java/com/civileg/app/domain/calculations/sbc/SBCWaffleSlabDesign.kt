@@ -434,7 +434,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.notNull("loadCombination", loadCombination)
 
         val fc = 0.8 * fcu  // fc' = 0.8*fcu
-        val Ec = 4400.0 * sqrt(fc.coerceAtLeast(1.0))
+        val Ec = 4700.0 * sqrt(fc.coerceAtLeast(1.0))  // SBC 304 §19.2.2.1.b (printed p.151): Ec = 4700*sqrt(fc')
 
         // Gross moment of inertia of T-section (rib + topping flange)
         val bf = min(ribWidth * 4.0, span / 4.0)  // effective flange width — SBC 304 §6-2 (≈4×ribWidth typical spacing)
