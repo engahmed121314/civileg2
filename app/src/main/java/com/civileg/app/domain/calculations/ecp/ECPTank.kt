@@ -202,8 +202,8 @@ class ECPTank : TankDesign {
         // M = γw × h³ / 6 (kN.m/m)
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0
 
-        // القص الأقصى عند القاعدة
-        val maxShear = GAMMA_W * hW * hW / 2.0
+        // القص الأقصى عند القاعدة (تصميمي ×1.40 — Eq 3-3 note printed 3-3 للسوائل المحصورة)
+        val maxShear = GAMMA_W * hW * hW / 2.0 * GAMMA_Q_WATER
 
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
