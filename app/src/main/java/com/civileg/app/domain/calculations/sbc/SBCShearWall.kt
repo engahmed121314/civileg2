@@ -81,7 +81,7 @@ class SBCShearWall : ShearWallDesign {
         codeNotes.add(CodeReference.SBC.SW_SHEAR)
         codeNotes.add("SBC 304 §6-7: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
-        codeNotes.add("SBC 304 Table 21.2.1 (printed pp.167-168): φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_AXIAL - SBC 304 has no γc/γs material factors")
+        codeNotes.add("SBC 304 Table 21.2.1 (printed p.169): φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_AXIAL - SBC 304 has no γc/γs material factors")
 
         // ── Effective section properties ───────────────────────────
         val Lw = input.wallLength
@@ -264,7 +264,7 @@ class SBCShearWall : ShearWallDesign {
 
         // SBC 304 = ACI 318-14 format: no gamma_c/gamma_s. Concrete uses the Whitney block
         // stress 0.85.f'c on cylinder f'c = 0.8.fcu (22.2.2.4); steel works at fy under phi
-        // (Table 21.2.1, printed pp.167-168).
+        // (Table 21.2.1, printed p.169).
         val fcDesign = 0.85 * 0.8 * fcu
         val fsDesign = fy
         val Ag = Lw * bw
@@ -719,7 +719,7 @@ class SBCShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val fyv = input.fyv
-        val fyvDesign = fyv  // no gamma_s in SBC 304 (Table 21.2.1, printed pp.167-168)
+        val fyvDesign = fyv  // no gamma_s in SBC 304 (Table 21.2.1, printed p.169)
         val Vu = input.shearForce
 
         // Vs required against factored Vc

@@ -78,7 +78,7 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add(CodeReference.SBC.PILE_CAPACITY)
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("SBC 304 Table 21.2.1 (printed pp.167-168): φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_COMPRESSION - SBC 304 has no γc/γs material factors")
+        codeNotes.add("SBC 304 Table 21.2.1 (printed p.169): φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_COMPRESSION - SBC 304 has no γc/γs material factors")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -352,7 +352,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         val dCap = capThickness - input.cover - 20.0  // effective depth (assume 20mm bar)
         // SBC 304 is f'c-based (cylinder), same basis as ACI 318: f'c = 0.8 x cube strength.
-        // No gamma_c/gamma_s in SBC: design strength uses phi factors (Table 21.2.1, printed pp.167-168).
+        // No gamma_c/gamma_s in SBC: design strength uses phi factors (Table 21.2.1, printed p.169).
         val fc = input.fcu * 0.8
 
         // ── Pile reactions: elastic group, reactions at pile centroids (13.4.2.2, printed p.97) ──

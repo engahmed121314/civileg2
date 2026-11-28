@@ -18,8 +18,8 @@ import com.civileg.core.engineering.StrapFootingDesignEngine
 class SBCStrapFooting : StrapFootingDesign {
 
     companion object {
-        // SBC 304-CR-18 Table 5.3.1 (printed p.31), Eq (5.3.1b): U = 1.4.D + 1.7.L (+ 0.5(Lr or R)).
-        // 1.2.D + 1.6.L is allowed only with approved special inspection (note [1], printed p.31-32).
+        // SBC 304-CR-18 Table 5.3.1 (printed p.32), Eq (5.3.1b): U = 1.4.D + 1.7.L (+ 0.5(Lr or R)).
+        // 1.2.D + 1.6.L is allowed only with approved special inspection (note [1], printed p.32-32).
         private const val LF_DEAD = 1.4
         private const val LF_LIVE = 1.7
 
@@ -51,7 +51,7 @@ class SBCStrapFooting : StrapFootingDesign {
 
         // ── إضافة ملاحظات الكود السعودي ──
         val notes = result.codeNotes.toMutableList()
-        notes.add("SBC 304 Table 5.3.1 (printed p.31): γD=${LF_DEAD}, γL=${LF_LIVE}")
+        notes.add("SBC 304 Table 5.3.1 (printed p.32): γD=${LF_DEAD}, γL=${LF_LIVE}")
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)

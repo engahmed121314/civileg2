@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * SBC pile structural design: Eq 22.4.2.2 (printed pp.172-173), Po = 0.85.f'c.(Ag-As) + fy.As,
- * no gamma_c/gamma_s (Table 21.2.1, printed pp.167-168).
+ * no gamma_c/gamma_s (Table 21.2.1, printed p.169).
  *
  * Hand calculation (D=600, cover=75, tie=10, fcu=25, fy=400, axial=1000 kN, moment=0):
  *   Ag = 282743 mm2; Pu = 1.4 x 1000 = 1400 kN (Table 5.3.1(a) D alone, conservative)

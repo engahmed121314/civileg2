@@ -10,12 +10,14 @@ import org.junit.Test
  * Findings 15 (SBC/ACI) and 22 (ECP): heel moment and shear factor the soil over the
  * heel (dead) and the surcharge (live) separately; the heel shear was also reported
  * unfactored in the SBC/ACI twins.
- * ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L. ACI 318-14 5.3.1(b): 1.2.D + 1.6.L.
+ * ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L. SBC 304-CR-18 Table 5.3.1 Eq (5.3.1b)
+ * (printed p.32): 1.4.D + 1.7.L. The SBC/ACI expectations below assume worker D's load-factor
+ * constants (LF_DEAD = 1.4, LF_LIVE = 1.7) - they fail against the pre-0009 1.2/1.6 constants.
  *
  * Hand calc (shared input: H=3.0, tBase=0.4, gamma=18, q=10, heel=1.3):
  *   soil = (3.0-0.4) x 18 = 46.8 kN/m; heel^2/2 = 0.845
- *   SBC/ACI: Mu = (46.8x1.2 + 10x1.6) x 0.845 = 60.9752 kN.m/m (was 56.8x0.845x1.2 = 57.59)
- *            Vu = (46.8x1.2 + 10x1.6) x 1.3   = 93.808  kN/m  (was unfactored 73.84)
+ *   SBC/ACI: Mu = (46.8x1.4 + 10x1.7) x 0.845 = 69.7294 kN.m/m (was 56.8x0.845x1.2 = 57.59)
+ *            Vu = (46.8x1.4 + 10x1.7) x 1.3   = 107.276  kN/m  (was unfactored 73.84)
  *   ECP:     Mu = (46.8x1.4 + 10x1.6) x 0.845 = 68.8844 kN.m/m (was 67.19)
  *            Vu = (46.8x1.4 + 10x1.6) x 1.3   = 105.976 kN/m  (was 103.58)
  */
@@ -42,15 +44,15 @@ class RetainingWallHeelSurchargeTest {
     @Test
     fun sbcHeelFactorsSurchargeAsLive() {
         val r = SBCRetainingWall().designRetainingWall(input())
-        assertEquals(60.9752, r.heelMoment, 0.01)
-        assertEquals(93.808, r.heelShear, 0.01)
+        assertEquals(69.7294, r.heelMoment, 0.01)
+        assertEquals(107.276, r.heelShear, 0.01)
     }
 
     @Test
     fun aciHeelFactorsSurchargeAsLive() {
         val r = ACIRetainingWall().designRetainingWall(input())
-        assertEquals(60.9752, r.heelMoment, 0.01)
-        assertEquals(93.808, r.heelShear, 0.01)
+        assertEquals(69.7294, r.heelMoment, 0.01)
+        assertEquals(107.276, r.heelShear, 0.01)
     }
 
     @Test
