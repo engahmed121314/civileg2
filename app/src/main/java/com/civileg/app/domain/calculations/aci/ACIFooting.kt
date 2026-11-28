@@ -518,25 +518,38 @@ class ACIFooting : FootingDesign {
         val soilPressure = totalLoads / totalArea
         val effectiveDepth = raftThickness - getMinCover() - 10.0
         
-        // ACI Punching check for max column load (estimated)
-        val maxColumnLoad = totalLoads * 0.15
-        val punchingCheck = checkPunchingShear(fcu, 600.0, 600.0, effectiveDepth, maxColumnLoad, LoadCombination.DEAD_LIVE)
-        
-        val designMoment = soilPressure * (sqrt(totalArea) / 3.0).pow(2) / 10.0
-        
+        // ACI 318-14 13.3.4.3: the pressure distribution under a mat depends on the soil
+        // properties, so mat moments and punching require a plate analysis with real column
+        // loads and positions. The previous "max column load = 15% of total load" (with a fixed
+        // 600x600 column) and "moment = q.(sqrt(A)/3)^2/10" values are not from the code and are
+        // removed, not replaced by other estimates. This result covers the bearing check and the
+        // minimum mat reinforcement of 13.3.4.4 (Table 7.6.1.1/8.6.1.1) only.
         val reinforcement = flexurePerMeter(
-            fcu, fy, raftThickness, effectiveDepth, designMoment, FootingDirection.LONG
+            fcu, fy, raftThickness, effectiveDepth, 0.0, FootingDirection.LONG
         )
-        
+
+        // No column loads are known, so punching is not assessable here; it fails loud instead
+        // of passing silently (ADR-010). Overall safety is the bearing check only.
+        val punchingCheck = ShearCheckResult(
+            appliedShear = 0.0,
+            shearCapacity = 0.0,
+            isSafe = false,
+            utilizationRatio = 0.0,
+            criticalPerimeter = 0.0,
+            warnings = listOf("ACI: punching not assessable without column loads and a plate analysis (13.3.4.3)")
+        )
+
         return FootingDesignResult(
             requiredWidth = sqrt(totalArea) * 1000,
             requiredLength = sqrt(totalArea) * 1000,
             requiredThickness = raftThickness,
             soilPressure = soilPressure,
-            maxSoilPressure = soilPressure * 1.1,
+            maxSoilPressure = soilPressure,
             reinforcement = reinforcement,
             punchingShearCheck = punchingCheck,
-            isSafe = soilPressure <= soilBearingCapacity && punchingCheck.isSafe
+            isSafe = soilPressure <= soilBearingCapacity,
+            warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
+            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
         )
     }
 

@@ -2016,6 +2016,15 @@ class CalculatorEngine @Inject constructor(
             )
         }
 
+        // STRAP, STRIP, RAFT and PILE_CAP cannot be designed from this page's inputs: a strap
+        // needs a strap beam and two columns, a strip a line load (kN/m), a raft the
+        // full-building load and plan area, and a pile cap the pile data. Returning an
+        // isolated-footing design for any of them is wrong, so no substitute result is
+        // issued (ADR-010 loud failure); each type has its dedicated screen.
+        require(type == FootingType.ISOLATED) {
+            "This footing type ($type) is not designed from the single-column footing page: the inputs it needs are not collected here. Use its dedicated screen; no isolated-footing substitute is issued. / هذا النوع من القواعد لا يُصمَّم من شاشة القاعدة المنفصلة؛ استخدم الشاشة المخصصة له ولا تُصدر نتيجة بديلة."
+        }
+
         // Plan size and bearing need the real unfactored load. No average factor or D/L split is assumed: without Ps no plan is designed.
         require(ps != null && ps > 0.0) {
             "Service load Ps (kN, unfactored) is required to design the plan and check bearing. Enter Ps; it is not derived from Pu."

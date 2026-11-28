@@ -436,28 +436,40 @@ class SBCFooting : FootingDesign {
         val soilPressure = totalLoads / totalArea
         val effectiveDepth = raftThickness - getMinCover() - 10.0
         
-        // SBC/ACI Punching check for estimated max column load
-        val maxColumnLoad = totalLoads * 0.15
-        // Estimate column size from raft: assume square column ≈ √(totalArea)/20
-        val estimatedColSize = (sqrt(totalArea) * 1000.0 / 20.0).coerceIn(300.0, 800.0)
-        val punchingCheck = checkPunchingShear(fcu, estimatedColSize, estimatedColSize, effectiveDepth, maxColumnLoad, LoadCombination.DEAD_LIVE)
-        
-        val designMoment = soilPressure * (sqrt(totalArea) / 3.0).pow(2) / 10.0
-        
+        // SBC 304-CR-18 13.3.4.3 (printed p.96): the pressure distribution under a mat depends on
+        // the soil properties, so mat moments and punching require a plate analysis with real
+        // column loads and positions. The previous "max column load = 15% of total load",
+        // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
+        // code and are removed, not replaced by other estimates. This result covers the bearing
+        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1,
+        // printed pp.47/61) only.
         val reinforcement = calculateFootingReinforcement(
             fcu, fy, sqrt(totalArea)*1000, sqrt(totalArea)*1000,
-            effectiveDepth, designMoment, FootingDirection.LONG
+            effectiveDepth, 0.0, FootingDirection.LONG
         )
-        
+
+        // No column loads are known, so punching is not assessable here; it fails loud instead
+        // of passing silently (ADR-010). Overall safety is the bearing check only.
+        val punchingCheck = ShearCheckResult(
+            appliedShear = 0.0,
+            shearCapacity = 0.0,
+            isSafe = false,
+            utilizationRatio = 0.0,
+            criticalPerimeter = 0.0,
+            warnings = listOf("SBC: punching not assessable without column loads and a plate analysis (13.3.4.3)")
+        )
+
         return FootingDesignResult(
             requiredWidth = sqrt(totalArea) * 1000,
             requiredLength = sqrt(totalArea) * 1000,
             requiredThickness = raftThickness,
             soilPressure = soilPressure,
-            maxSoilPressure = soilPressure * 1.1,
+            maxSoilPressure = soilPressure,
             reinforcement = reinforcement,
             punchingShearCheck = punchingCheck,
-            isSafe = soilPressure <= soilBearingCapacity && punchingCheck.isSafe
+            isSafe = soilPressure <= soilBearingCapacity,
+            warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
+            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4 (printed p.96): bearing + minimum mat reinforcement only")
         )
     }
 
