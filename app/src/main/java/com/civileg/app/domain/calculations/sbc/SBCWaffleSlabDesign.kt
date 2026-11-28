@@ -336,11 +336,13 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         )
 
         // ── Punching shear at solid head — SBC 304 §4-3 ──
-        val bo = 2.0 * (solidHeadSize + columnSize)  // critical perimeter (mm)
-        val beta = max(solidHeadSize, columnSize) / min(solidHeadSize, columnSize).coerceAtLeast(1.0)
-        val vc1 = 0.31 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
-        val vc2 = 0.15 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
-        val vc3 = 0.08 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
+        // Critical perimeter at d/2 from the column face — SBC 304 §22.6.4.1 (printed p.177)
+        val bo = 2.0 * (columnSize + columnSize) + 4.0 * d  // square column c1=c2=columnSize
+        val beta = 1.0  // square column
+        // Table 22.6.5.2 (printed p.183): vc = least of three on sqrt(fc'); alphaS=40 interior (22.6.5.3, printed p.177)
+        val vc1 = 0.33 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
+        val vc3 = 0.083 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
         val vc = minOf(vc1, vc2, vc3) * PHI_SHEAR
         val vu = axialLoad  // punching shear demand ≈ Vu from column reaction
         val punchingIsSafe = vu <= vc
@@ -391,9 +393,10 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val bo = 2.0 * (c1 + c2) + 4.0 * d  // perimeter of critical section at d/2
 
         val beta = max(c1, c2) / min(c1, c2).coerceAtLeast(1.0)
-        val vc1 = 0.31 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
-        val vc2 = 0.15 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
-        val vc3 = 0.08 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
+        // Table 22.6.5.2 (printed p.183): vc = least of three on sqrt(fc')
+        val vc1 = 0.33 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
+        val vc3 = 0.083 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
         val vc = minOf(vc1, vc2, vc3) * PHI_SHEAR
 
         // Punching shear demand: Vu = axialLoad from column reaction
