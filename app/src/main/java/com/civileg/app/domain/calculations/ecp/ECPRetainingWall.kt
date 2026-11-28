@@ -16,8 +16,12 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val COVER_EARTH = 50.0
         // Lower bound only; actual minimum includes 0.26√fcu/fy term (applied at usage sites)
         private const val MIN_STEEL_RATIO = 0.0013
-        private const val OT_FS_LIMIT = 1.5
-        private const val SLIDE_FS_LIMIT = 1.5
+        // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
+        // (مرجع: Analysis and Proportioning of Retaining Walls, ص 11-12)
+        private const val OT_FS_GRANULAR = 1.5
+        private const val SLIDE_FS_GRANULAR = 1.5
+        private const val OT_FS_COHESIVE = 2.0
+        private const val SLIDE_FS_COHESIVE = 2.0
         private const val CRACK_WIDTH_LIMIT = 0.3
     }
 
@@ -82,6 +86,11 @@ class ECPRetainingWall : RetainingWallDesign {
         // Sliding check
         val passivePressure = 0.5 * gamma * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
         val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
+
+        // حدود معامل الأمان حسب نوع الردم (رملي 1.5 / طيني 2.0)
+        val otLimit = if (input.isCohesiveBackfill) OT_FS_COHESIVE else OT_FS_GRANULAR
+        val slideLimit = if (input.isCohesiveBackfill) SLIDE_FS_COHESIVE else SLIDE_FS_GRANULAR
+        val soilLabel = if (input.isCohesiveBackfill) "ردم طيني" else "ردم رملي"
 
         // Bearing pressure - إذا e > B/6 توزيع مثلثي
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
@@ -195,10 +204,10 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
         val checks = listOf(
-            WallSafetyCheck("OT FS", overturningFS >= OT_FS_LIMIT, overturningFS, OT_FS_LIMIT,
-                "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT}"),
-            WallSafetyCheck("Sliding FS", slidingFS >= SLIDE_FS_LIMIT, slidingFS, SLIDE_FS_LIMIT,
-                "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT}"),
+            WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
+                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel})"),
+            WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
+                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel})"),
             WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,

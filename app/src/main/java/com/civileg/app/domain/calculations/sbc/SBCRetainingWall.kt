@@ -43,10 +43,15 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val COVER_SEVERE = 65.0      // mm — شديد التآكل
         private const val COVER_COASTAL = 75.0     // mm — مناطق ساحلية
 
-        // ── SBC 304 معاملات الأمان ──
+        // ── معاملات أمان الاستقرار ──
+        // ملاحظة: SBC 304 كود خرسانة ولا يحدد معاملات اتزان الحوائط؛ القيم حسب المراجع
+        // الجيوتقنية: رملي 1.5/1.5 - طيني (متماسك) 2.0/2.0
+        // (Analysis and Proportioning of Retaining Walls, ص 11-12)
         private const val MIN_STEEL_RATIO = 0.002
-        private const val OT_FS_LIMIT = 1.5        // SBC: 1.5 (أقل من ACI 2.0)
-        private const val SLIDE_FS_LIMIT = 1.5     // SBC: 1.5
+        private const val OT_FS_GRANULAR = 1.5
+        private const val SLIDE_FS_GRANULAR = 1.5
+        private const val OT_FS_COHESIVE = 2.0
+        private const val SLIDE_FS_COHESIVE = 2.0
         private const val BEARING_FS_LIMIT = 2.0   // SBC: 2.0
     }
 
@@ -123,16 +128,20 @@ class SBCRetainingWall : RetainingWallDesign {
         val momentR = stemW * stemArm + baseW * baseArm + soilW * heelArm
 
         // ══════════════════════════════════════════════════════════════
-        // 3. فحوصات الاستقرار — SBC 304 §13
+        // 3. فحوصات الاستقرار (معاملات جيوتقنية - ليست من SBC 304)
         // ══════════════════════════════════════════════════════════════
 
-        // أ) الانقلاب — SBC 304: FS_OT ≥ 1.5
+        // أ) الانقلاب — FS ≥ 1.5 رملي / 2.0 طيني
         val otFS = momentR / momentOT
 
-        // ب) الانزلاق — SBC 304: FS_Slide ≥ 1.5
+        // ب) الانزلاق — FS ≥ 1.5 رملي / 2.0 طيني
         val Kp = tan(Math.PI / 4 + phiRad / 2).pow(2)
         val pp = 0.5 * gamma * tFooting.pow(2) * Kp
         val slideFS = (mu * totalW + pp * 0.5) / totalPa
+
+        val otLimit = if (input.isCohesiveBackfill) OT_FS_COHESIVE else OT_FS_GRANULAR
+        val slideLimit = if (input.isCohesiveBackfill) SLIDE_FS_COHESIVE else SLIDE_FS_GRANULAR
+        val soilLabel = if (input.isCohesiveBackfill) "ردم طيني" else "ردم رملي"
 
         // ج) إجهاد التربة — SBC 304 §13.3
         val ecc = abs(B / 2.0 - (momentR - momentOT) / totalW)
@@ -217,9 +226,9 @@ class SBCRetainingWall : RetainingWallDesign {
         // 8. ملاحظات الكود السعودي
         // ══════════════════════════════════════════════════════════════
         val notes = mutableListOf(
-            "SBC 304 §13: جدران الاستناد",
-            "SBC 304 §9.3: \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
-            "SBC 304 §9.2: \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
+            "SBC 304-CR-2018: جدران الاستناد",
+            "SBC 304 جدول 21.2.1 (ص 167): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
+            "SBC 304 جدول 5.3.1 + §5.3.8 (ص 30): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
