@@ -205,14 +205,18 @@ class SBCTank : TankDesign {
             shearSafe, "SBC 304/ACI 318: Vc = 0.17√f'c × b × d"
         ))
 
-        // فحص إجهاد الحديد (ضبط الشقوق)
+        // ضبط الشقوق حسب SBC 304: إجهاد الحديد عند الخدمة (عزم غير مضروب في المعامل —
+        // §24.3.2.1 printed p.194) ثم حد التباعد من Table 24.3.2 (printed p.196):
+        // s <= min(380*(280/fs) - 2.5*cc, 300*(280/fs))
         val jd = d * 0.875
-        val fs = maxMoment * 1e6 / (asProvided * jd)
-        val fsAllowable = min(fy * 0.6, 240.0)
-        val crackSafe = fs <= fsAllowable
+        val serviceMoment = maxMoment / FLUID_LOAD_FACTOR
+        val fs = serviceMoment * 1e6 / (asProvided * jd)
+        val cc = MIN_COVER
+        val sMax = if (fs > 1.0) min(380.0 * (280.0 / fs) - 2.5 * cc, 300.0 * (280.0 / fs)) else 300.0
+        val crackSafe = spacing <= sMax
         safetyChecks.add(TankSafetyCheck(
-            "Crack Control (fs)", fs, fsAllowable, "MPa",
-            crackSafe, "SBC 304: fs ≤ min(0.6fy, 240MPa)"
+            "Crack Control (spacing)", spacing, sMax, "mm",
+            crackSafe, "SBC 304 Table 24.3.2 (printed p.196): s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs from unfactored moment (24.3.2.1, printed p.194)"
         ))
 
         val rhoActual = asProvided / (b * wallThickness)
