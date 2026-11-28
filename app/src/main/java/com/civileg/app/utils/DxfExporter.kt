@@ -403,14 +403,15 @@ class DxfExporter {
         subtitle: String = "",
         scaleText: String = "AS SHOWN",
         project: String = "CIVIL EG",
-        date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
+        date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
+        extraBottom: Double = 0.0
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
         val blockHeight = blockWidth * 0.28
         val left = -pad
         val right = contentWidth + pad
-        val bottom = -pad - blockHeight - 40.0
+        val bottom = -pad - blockHeight - 40.0 - extraBottom
         val top = contentHeight + pad
 
         // Sheet border

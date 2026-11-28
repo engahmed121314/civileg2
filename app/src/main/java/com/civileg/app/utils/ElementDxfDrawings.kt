@@ -694,7 +694,7 @@ object ElementDxfDrawings {
             barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
             sheetW = panelLeft + panelW
         }
-        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes)
+        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
     }
 
     /** Rectangular tank section: base slab, walls and reinforcement. */
@@ -1022,20 +1022,11 @@ object ElementDxfDrawings {
         heightMm: Double,
         line1: String,
         line2: String,
-        summaryLines: List<String> = emptyList()
+        summaryLines: List<String> = emptyList(),
+        topGap: Double = 0.0
     ) {
-        addSheetFrame(
-            contentWidth = widthMm,
-            contentHeight = heightMm,
-            title = title,
-            subtitle = line1,
-            scaleText = "AS SHOWN"
-        )
         val th = (minOf(widthMm, heightMm) / 12.0).coerceIn(15.0, 60.0)
-        var y = -th * 2.0
-        if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
-        y -= th * 1.8
-        // Wrap each note to the sheet width so long review notes are not clipped at the border.
+        // Wrap each note to the sheet width. The sheet border is lowered so every line sits inside it, clear of the title block.
         val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
         val wrapped = summaryLines.flatMap { line ->
             val out = mutableListOf<String>()
@@ -1047,7 +1038,23 @@ object ElementDxfDrawings {
             if (cur.isNotEmpty()) out.add(cur)
             out
         }
-        wrapped.take(16).forEach { line ->
+        val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
+        val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
+        val room = pad + blockH + 40.0
+        val needed = th * 2.0 + topGap + th * 1.8 + wrapped.size * th * 1.3 + th
+        val extra = maxOf(0.0, needed - room)
+        addSheetFrame(
+            contentWidth = widthMm,
+            contentHeight = heightMm,
+            title = title,
+            subtitle = line1,
+            scaleText = "AS SHOWN",
+            extraBottom = extra
+        )
+        var y = -th * 2.0 - topGap
+        if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
+        y -= th * 1.8
+        wrapped.forEach { line ->
             addText(0.0, y, line, th * 0.7, "TEXT")
             y -= th * 1.3
         }
