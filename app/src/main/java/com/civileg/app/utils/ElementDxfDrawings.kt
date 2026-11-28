@@ -331,11 +331,20 @@ object ElementDxfDrawings {
         tieNotes += "Tie spacing ${fmt(sT)} mm against the limit ${fmt(maxTie)} mm (least of 16 db, 48 tie dia and the smallest column dimension, SBC 304-CR-2018 25.7.2.1(b) p.206): " + if (sT <= maxTie) "OK" else "NOT SATISFIED"
         val elMax = minOf(200.0, 15.0 * barDiaMm)
         tieNotes += "El-Leithy, Design of Short Columns p.8: spacing at most ${fmt(elMax)} mm (smaller of 200 and 15 db): " + if (sT <= elMax) "OK" else "NOT SATISFIED"
-        tieNotes += "Tie diameter Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) p.206 asks at least Ø10 around bars up to Ø32: " + if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW the SBC minimum (ECP 203-2025 page pending)"
+        tieNotes += "Tie diameter Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) p.206 asks at least Ø10 around bars up to Ø32: " + if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW the SBC minimum (ECP and El-Leithy rule below)"
         tieNotes += "El-Leithy p.8: tie diameter at least the greater of 8 mm and 0.25 x main bar dia = ${fmt(maxOf(8.0, 0.25 * barDiaMm))} mm: " + if (tieDiaMm >= maxOf(8.0, 0.25 * barDiaMm)) "OK" else "BELOW"
         tieNotes += "Lateral support of bars (25.7.2.3(b) p.207: no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (El-Leithy pp.6-7): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1 p.207, Tables 25.3.1-2)" else "OK with the perimeter tie"
         tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
-        tieNotes += "Tie spacing at ends, tie zones and column cover are not given by this calc: NOT ASSESSED (10.7.6.2.1 p.79 only places the first tie within half the spacing of the footing top)"
+        run {
+            // ECP 203-2025 printed p.6-55 clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
+            val perM = 1000.0 / sT
+            var lenSum = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
+            if (nCrossSets > 0) lenSum += shapes.last().cutMm
+            val tieVol = perM * lenSum * Math.PI * tieDiaMm * tieDiaMm / 4.0
+            val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
+            tieNotes += "ECP 203-2025 p.6-55 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
+            tieNotes += "ECP 203-2025 p.6-55 (6-4-7 g, h): tie spacing at most the smaller of 15 x bar dia and 200 mm = ${fmt(minOf(200.0, 15.0 * barDiaMm))} mm, tie dia at least the greater of 8 mm and a quarter of the largest bar = ${fmt(maxOf(8.0, 0.25 * barDiaMm))} mm"
+        }
         ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
     }
 
