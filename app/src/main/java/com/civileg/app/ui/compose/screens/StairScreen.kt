@@ -572,9 +572,11 @@ fun StairScreen(
                 }
 
                 // The formulas trace is English only; the Arabic steps card above replaces it in the Arabic UI.
-                if (!com.civileg.app.ui.compose.components.common.isArabicUi()) item {
-                    AppText(stringResource(R.string.stair_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    StairFormulasCard(res)
+                item {
+                    if (!com.civileg.app.ui.compose.components.common.isArabicUi()) {
+                        AppText(stringResource(R.string.stair_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        StairFormulasCard(res)
+                    }
                 }
 
                 item {
