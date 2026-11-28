@@ -199,7 +199,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // 6. Topping Design (SBC 304-6.4.3)
         // ══════════════════════════════════════════════════════════════════
         val toppingD = toppingThickness - coverMm - 4.0  // caller cover + half of assumed 8 mm mesh bar
-        val toppingMinAs = MIN_REIN_RATIO * 1000.0 * toppingD  // mm²/m
+        // Topping mesh min steel — SBC 304 Table 7.6.1.1 (printed p.48): ratio by fy of GROSS topping area
+        val rhoMinTopping = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
+        val toppingMinAs = rhoMinTopping * 1000.0 * toppingThickness  // mm²/m
         val toppingBarDia = 8.0  // typical topping mesh
         val toppingBarArea = PI * toppingBarDia * toppingBarDia / 4.0
         val toppingBarsPerM = ceil(toppingMinAs / toppingBarArea).toInt().coerceIn(5, 12)
