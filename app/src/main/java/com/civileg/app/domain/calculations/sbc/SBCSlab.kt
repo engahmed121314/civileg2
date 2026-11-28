@@ -188,8 +188,9 @@ class SBCSlab : SlabDesign {
         InputGuard.positive("fy", fy)
 
         val minT = getMinSlabThickness(span, supportCondition)
-        val fyFactor = min(1.0, DEFAULT_FY / fy.coerceAtLeast(200.0))
-        val adjustedMin = if (fy != DEFAULT_FY) minT * fyFactor else minT
+        // SBC 304 §7.3.1.1.1 (printed p.43): لقيم fy غير 420 تُضرب قيم Table 7.3.1.1 في (0.4 + fy/700)
+        val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
+        val adjustedMin = minT * fyFactor
 
         return ThicknessCheckResult(
             requiredThickness = adjustedMin,
