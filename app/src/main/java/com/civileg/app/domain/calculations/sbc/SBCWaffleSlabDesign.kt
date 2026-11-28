@@ -200,9 +200,12 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         // Effective depth
         val d = ribHeight - COVER - 10.0
 
-        // Factored moment
-        val wu = totalLoad * 1.4 + 0.0 // simplified
-        val mu = totalLoad * 1.4 * clearSpan * clearSpan / 8.0 / 1000.0 // kN.m
+        // totalLoad is ALREADY the factored area load wu (kN/m2) from design() - do not factor again.
+        // Moment PER RIB = wu x tributary width (ribSpacing) x L^2 / 8, spans in mm -> m
+        val spanM = clearSpan / 1000.0
+        val tribM = ribSpacing / 1000.0
+        val wu = totalLoad
+        val mu = wu * tribM * spanM * spanM / 8.0 // kN.m per rib
 
         // Rn-ρ method
         val Mu = mu * 1e6 // N.mm
@@ -221,19 +224,22 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val barArea = PI * 16.0 * 16.0 / 4.0
         val nBars = ceil(AsProvided / barArea).toInt().coerceIn(2, 6)
 
-        // Shear
-        val Vu = totalLoad * 1.4 * clearSpan / 2.0
-        val vc = 0.24 * sqrt(fc) * ribWidth * d / 1000.0
+        // Shear per rib: Vu = wu x trib x L/2 (kN)
+        val Vu = wu * tribM * spanM / 2.0
+        // Vc = 1.1 x 0.17*sqrt(fc')*bw*d — SBC 304 §22.5.6.1 (printed p.174) with the two-way
+        // joist allowance of §8.8.1.5 (printed p.56); phi 0.75 (Table 21.2.1, printed p.167)
+        val vc = 1.1 * 0.17 * sqrt(fc) * ribWidth * d / 1000.0
         val phiVc = PHI_SHEAR * vc
 
-        // Shear check — SBC 304 §4-3
+        // Shear check — SBC 304 §22.5
         val shearDemand = Vu  // kN
         val shearIsSafe = shearDemand <= phiVc
         val shearUtilRatio = if (phiVc > 0) shearDemand / phiVc else 2.0
 
         // Shear reinforcement if needed
+        // Av/s = (Vu - phi*Vc) / (fyt * d) — SBC 304 §22.5.10.5.3 Vs = Av*fyt*d/s (printed p.180)
         val requiredAvS = if (!shearIsSafe && phiVc > 0) {
-            (shearDemand - phiVc) / (PHI_SHEAR * fy / 1000.0)  // mm²/mm
+            (shearDemand - phiVc) * 1000.0 / (fy * d)  // mm²/mm
         } else 0.0
         val providedAvS = if (requiredAvS > 0) {
             // Use 2-leg stirrups Ø8 @ spacing
