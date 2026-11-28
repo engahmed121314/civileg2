@@ -53,8 +53,8 @@ class SBCJoistSlab : HordiSlabDesign {
         // SBC 304 §9.8.2.1.1 (printed p.71): topping over permanent fillers >= max(clear spacing/12, 40 mm)
         private const val MIN_TOPPING_ABSOLUTE = 40.0
 
-        // SBC 304-4.3.2: Shear coefficient (0.25 per SBC, vs 0.24 in ECP)
-        private const val SBC_SHEAR_COEFF = 0.25
+        // SBC 304 §22.5.6.1 (printed p.174): Vc = 0.17*lambda*sqrt(fc')*bw*d at Nu=0
+        private const val SBC_SHEAR_COEFF = 0.17
 
         // SBC 304-4.2.2: Maximum reinforcement ratio for tension-controlled
         private const val MAX_REIN_RATIO = 0.04  // 4% gross area (SBC upper bound)
@@ -211,15 +211,10 @@ class SBCJoistSlab : HordiSlabDesign {
         val AsProvided = nBars * barArea
 
         // ── Shear Design (SBC 304-4.3) ──
-        // Vc = SBC_SHEAR_COEFF × √(fcu/γc) × bw × d / 1000 × φ_shear
-        // Coefficient 0.25 per SBC 304 §4.3.2 (differs from ECP's 0.24)
-
-        // SBC 304-8.4.6: Joist shear enhancement factor
-        // When rib spacing ≤ 2 × rib width, Vc may be increased by up to 10%
-        val joistShearFactor = if (ribSpacing <= 2.0 * ribWidth) {
-            val factor = 1.0 + 0.1 * (2.0 * ribWidth - ribSpacing) / ribWidth
-            min(factor, 1.1)  // cap at 1.1
-        } else 1.0
+        // Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1, printed p.174) x phi 0.75 (Table 21.2.1, printed p.167)
+        // SBC 304 §9.8.1.5 (printed p.71): for joist construction Vc may be 1.1x the 22.5 value (flat,
+        // not the engine's invented spacing-gated interpolation, which had no code basis)
+        val joistShearFactor = 1.1
 
         val Vc = SBC_SHEAR_COEFF * sqrt(fc) * bw * d / 1000.0 * PHI_SHEAR * joistShearFactor
 
