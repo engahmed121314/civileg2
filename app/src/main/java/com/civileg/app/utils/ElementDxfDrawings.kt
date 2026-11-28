@@ -349,6 +349,95 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * Solid slab sheet driven by the calc result: plan with the bottom mesh (mark 1 along lx, mark 2 along ly), section through lx,
+     * mark callouts, shapes panel and schedule with cut lengths and kg. Bars are straight with the clear length less cover;
+     * support top steel, curtailment and bent-up bars are not in the calc result and are NOT ASSESSED.
+     */
+    fun slabSheet(
+        title: String,
+        lxMm: Double,
+        lyMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        mainDiaMm: Double,
+        mainSpacingMm: Double,
+        secDiaMm: Double,
+        secSpacingMm: Double,
+        fyMpa: Double = 0.0,
+        fcuMpa: Double = 0.0,
+        reviewNotes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
+        val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
+        val secSp = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secSpacingMm else mainSpacingMm
+        val r = (minOf(lxMm, lyMm) / 16.0).coerceIn(50.0, 110.0)
+        val spM = mainSpacingMm.coerceAtLeast(50.0)
+        val spS = secSp.coerceAtLeast(50.0)
+        val nMain = kotlin.math.floor((lyMm - 2.0 * coverMm) / spM).toInt() + 1 // bars along lx, spread across ly
+        val nSec = kotlin.math.floor((lxMm - 2.0 * coverMm) / spS).toInt() + 1  // bars along ly, spread across lx
+        val secY = 2900.0
+        val planY = secY + maxOf(thicknessMm, 150.0) + 1500.0
+        val H = planY + lyMm + 500.0
+        val panelLeft = lxMm + 1600.0
+        val panelW = maxOf(2400.0, lxMm * 0.5)
+        ex.sheetFrame(panelLeft + panelW, H)
+        ex.addText(0.0, planY + lyMm + 150.0, "PLAN", r * 0.9, "TEXT")
+        ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
+        val shownMain = minOf(nMain, 60)
+        for (i in 0 until shownMain) {
+            val yy = planY + coverMm + i * (lyMm - 2.0 * coverMm) / maxOf(shownMain - 1, 1)
+            ex.addLine2D(coverMm, yy, lxMm - coverMm, yy, "0_REBAR_BOTTOM")
+        }
+        val shownSec = minOf(nSec, 60)
+        for (i in 0 until shownSec) {
+            val xx = coverMm + i * (lxMm - 2.0 * coverMm) / maxOf(shownSec - 1, 1)
+            ex.addLine2D(xx, planY + coverMm, xx, planY + lyMm - coverMm, "0_REBAR_DISTRIBUTION")
+        }
+        ex.addDimensionH(0.0, lxMm, planY - 250.0, fmt(lxMm), offset = 100.0)
+        ex.addDimensionV(planY, planY + lyMm, lxMm + 250.0, fmt(lyMm), offset = 100.0)
+        val yMark1 = planY + coverMm + (lyMm - 2.0 * coverMm) * (shownMain / 3) / maxOf(shownMain - 1, 1)
+        val xMark2 = coverMm + (lxMm - 2.0 * coverMm) * (shownSec / 2) / maxOf(shownSec - 1, 1)
+        callout(ex, "1", -r * 2.6, yMark1, coverMm + 5.0, yMark1, r)
+        callout(ex, "2", xMark2, planY + lyMm + r * 2.2, xMark2, planY + lyMm - coverMm - 5.0, r)
+        // Section through lx
+        ex.addText(0.0, secY + thicknessMm + 250.0, "SECTION (through lx)", r * 0.9, "TEXT")
+        ex.rect(0.0, secY, lxMm, thicknessMm, "SLABS")
+        val yMain = secY + coverMm + sec + mainDiaMm / 2.0
+        val ySec = secY + coverMm + sec / 2.0
+        ex.addLine2D(coverMm, yMain, lxMm - coverMm, yMain, "0_REBAR_BOTTOM")
+        var xx = coverMm + spS / 2.0
+        var n = 0
+        while (xx < lxMm - coverMm && n < 90) { ex.rebar(xx, ySec, sec); xx += spS; n++ }
+        ex.addDimensionV(secY, secY + thicknessMm, lxMm + 250.0, fmt(thicknessMm), offset = 100.0)
+        callout(ex, "1", -r * 2.6, secY + thicknessMm + r, coverMm, yMain, r)
+        callout(ex, "2", -r * 2.6, secY - r * 1.5, coverMm + spS / 2.0, ySec, r)
+        // Enlarged detail (6:1) of the left 600 mm of the section so bar positions and cover read clearly.
+        run {
+            val fz = 6.0
+            val dw = 600.0 * fz
+            val dh = thicknessMm * fz
+            val dy = 1200.0 - dh / 2.0
+            ex.addText(0.0, dy + dh + 200.0, "DETAIL (6:1, left end)", r * 0.8, "TEXT")
+            ex.rect(0.0, dy, dw, dh, "SLABS")
+            val ym = dy + (coverMm + sec + mainDiaMm / 2.0) * fz
+            val ys = dy + (coverMm + sec / 2.0) * fz
+            ex.addLine2D(coverMm * fz, ym, dw, ym, "0_REBAR_BOTTOM")
+            var dxx = (coverMm + spS / 2.0) * fz
+            while (dxx < dw) { ex.rebar(dxx, ys, sec * fz); dxx += spS * fz }
+            ex.addDimensionV(dy, dy + dh, dw + 250.0, fmt(thicknessMm), offset = 100.0)
+            callout(ex, "1", dw * 0.45, dy + dh + r * 2.2 + 300.0, dw * 0.45, ym, r)
+            callout(ex, "2", dw * 0.2, dy - r * 2.2, (coverMm + spS / 2.0) * fz + spS * fz, ys, r)
+        }
+        val lenMain = lxMm - 2.0 * coverMm
+        val lenSec = lyMm - 2.0 * coverMm
+        val shapes = ArrayList<BarShape>()
+        shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = Detailing.withLaps(lenMain, mainDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
+        shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, 0.8 * fcuMpa, false).first)
+        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes)
+    }
+
     /** Isolated footing section with column stub and bottom reinforcement. */
     fun footingSection(
         title: String,
@@ -467,7 +556,7 @@ object ElementDxfDrawings {
             val avail = (widthMm - colW) / 2.0 - coverMm
             anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail)} mm: " + if (avail >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
         }
-        ex.notes(title, panelLeft + panelW, H, "b x l x t = ${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", reviewNotes + anchorNotes)
+        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", reviewNotes + anchorNotes)
     }
 
     /** Shear wall elevation: outline with vertical and horizontal reinforcement grid. */

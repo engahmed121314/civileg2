@@ -157,6 +157,28 @@ class SlabViewModel @Inject constructor(
         val res = _result.value ?: return null
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) return null
         val inputs = lastInputs ?: return null
+        if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
+            return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
+                title = "SLAB ${inputs.type.displayName}",
+                lxMm = inputs.lx * 1000.0,
+                lyMm = inputs.ly * 1000.0,
+                thicknessMm = res.thickness,
+                coverMm = 25.0,
+                mainDiaMm = res.reinforcementMain.diameter.toDouble(),
+                mainSpacingMm = res.reinforcementMain.spacing,
+                secDiaMm = res.reinforcementSecondary.diameter.toDouble(),
+                secSpacingMm = res.reinforcementSecondary.spacing,
+                fyMpa = inputs.fy,
+                fcuMpa = inputs.fcu,
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Cover 25 mm is the page default, not a verified exposure class",
+                    "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215; ECP 203-2025 pages pending",
+                    "Support top steel, curtailment and bent-up bars are not in the calc result: NOT ASSESSED",
+                    "Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                )
+            )
+        }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(
             title = "SLAB ${inputs.type.displayName}",
             spanMm = inputs.lx * 1000.0,
