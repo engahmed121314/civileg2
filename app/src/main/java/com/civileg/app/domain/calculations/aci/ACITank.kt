@@ -192,11 +192,11 @@ class ACITank : TankDesign {
             0.025
         }
 
-        // ρ_min حسب ACI 350-06
-        val rhoMin = max(MIN_RHO_ENV, 1.33 * sqrt(fcPrime) / fy)
-        val rhoMax = 0.025
-        val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
-        var asRequired = rhoFinal * b * d
+        // الحد الأدنى الرأسي — Table 11.6.1 (printed p.87) من المساحة الكلية b×t
+        val rhoMinVert = if (fy >= 420.0) 0.0012 else 0.0015
+        val asMinVert = rhoMinVert * b * wallThickness
+        val rhoFinal = rho.coerceIn(0.0, 0.025)
+        var asRequired = max(rhoFinal * b * d, asMinVert)
 
         // اختيار السيخ العمودي
         val barDiameter = selectBarDiameter(asRequired, wallThickness)
@@ -205,8 +205,8 @@ class ACITank : TankDesign {
         val spacing = floor(1000.0 / barsPerMeter).coerceIn(100.0, 300.0)
         val asProvided = (1000.0 / spacing) * barArea
 
-        // التسليح الأفقي (30-40% من العمودي)
-        val asHoriz = asProvided * 0.35
+        // التسليح الأفقي — Table 11.6.1 (printed p.87): transverse 0.0020/0.0025 من المساحة الكلية
+        val asHoriz = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
         val hBarDia = selectBarDiameter(asHoriz, wallThickness)
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(asHoriz / hBarArea).toInt().coerceIn(6, 16)
@@ -233,19 +233,19 @@ class ACITank : TankDesign {
         ))
 
         // فحص نسبة التسليح
-        val rhoActual = asProvided / (b * d)
+        val rhoActual = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rhoActual, MIN_RHO_ENV, "-",
-            rhoActual >= MIN_RHO_ENV, "ACI 350-06: Min ρ = 0.20% for environmental structures"
+            "Wall Reinforcement Ratio", rhoActual, if (fy >= 420.0) 0.0012 else 0.0015, "-",
+            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304/ACI 318-14 Table 11.6.1 (printed p.87): longitudinal min on gross area"
         ))
 
         codeNotes.add(CodeReference.ACI.TANK_HYDROSTATIC)
-        codeNotes.add("ACI 350-06 / ACI 318: Water-Retaining Structure")
+        codeNotes.add("ACI 318-14 (= SBC 304-CR-18): Water-Retaining Structure")
         codeNotes.add(String.format("f'c=%.0f MPa (0.8×fcu), φ_flex=%.2f", fcPrime, PHI_FLEXURE))
         codeNotes.add(String.format("Fluid load factor: %.1f", FLUID_LOAD_FACTOR))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
-        codeNotes.add(String.format("ρ=%.4f, ρ_min=%.4f", rhoFinal, rhoMin))
+        codeNotes.add(String.format("ρ=%.4f", rhoFinal))
 
         return ReinforcementResult(
             astRequired = asRequired,
@@ -254,7 +254,7 @@ class ACITank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearSafe && crackSafe && rhoActual >= MIN_RHO_ENV,
+            isSafe = shearSafe && crackSafe && rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015),
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
@@ -288,7 +288,8 @@ class ACITank : TankDesign {
 
         // تصميم التسليح الحلقي: As = T / φ × fy
         var asHoopRequired = maxHoopTension * 1000.0 / (PHI_FLEXURE * fy)
-        val asMin = MIN_RHO_ENV * b * d
+        // Table 11.6.1 (printed p.87): transverse minimum on gross area
+        val asMin = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
 
         // تصميم التسليح العمودي (Rn-ρ method)
@@ -310,17 +311,19 @@ class ACITank : TankDesign {
         val vertBarsPerMeter = ceil(asVerticalRequired / vertBarArea).toInt().coerceIn(6, 16)
         val vertSpacing = floor(1000.0 / vertBarsPerMeter).coerceIn(100.0, 300.0)
 
-        // فحص الشق الحلقي
-        val hoopStress = maxHoopTension / (wallThickness / 1000.0)
+        // فحص الشق الحلقي: إجهاد خدمي (غير معامل) على الخرسانة الكلية مقابل
+        // fr = 0.62*sqrt(fc') — §19.2.3.1 (printed p.151)
+        val hoopTensionService = GAMMA_W * hW * radius  // kN/m, unfactored
+        val hoopStress = hoopTensionService * 1000.0 / (1000.0 * wallThickness)  // MPa
         val fct = 0.62 * sqrt(fcPrime)
         val isCrackSafe = hoopStress <= fct
 
         safetyChecks.add(TankSafetyCheck(
-            "Hoop Tension Stress", hoopStress, fct, "kN/m²",
-            isCrackSafe, "ACI 350-06: Hoop stress vs tensile strength"
+            "Hoop Tension Stress (service)", hoopStress, fct, "MPa",
+            isCrackSafe, "ACI 318-14 §19.2.3.1 (printed p.151): service hoop stress vs fr = 0.62*sqrt(fc')"
         ))
 
-        codeNotes.add("ACI 350-06: Circular Tank - Hoop Tension")
+        codeNotes.add("ACI 318-14: Circular Tank - Hoop Tension")
         codeNotes.add(String.format("T_max = γw×H×R × %.1f = %.1f kN/m", FLUID_LOAD_FACTOR, maxHoopTension))
         codeNotes.add(String.format("Hoop: %dØ%d @ %dmm", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
