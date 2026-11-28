@@ -456,7 +456,7 @@ object ElementDxfDrawings {
             barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
             sheetW = panelLeft + panelW
         }
-        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}", reviewNotes)
+        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes)
     }
 
     /** Rectangular tank section: base slab, walls and reinforcement. */
@@ -576,7 +576,7 @@ object ElementDxfDrawings {
     }
 
     private fun fmt(v: Double): String =
-        if (v == v.toLong().toDouble()) v.toLong().toString() else String.format(java.util.Locale.US, "%.1f", v)
+        if (kotlin.math.abs(v - Math.round(v).toDouble()) < 0.05) Math.round(v).toString() else String.format(java.util.Locale.US, "%.1f", v)
 
     private fun DxfExporter.rect(x: Double, y: Double, w: Double, h: Double, layer: String) {
         addLine2D(x, y, x + w, y, layer)
