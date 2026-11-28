@@ -68,7 +68,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
 
         codeNotes.add(CodeReference.ECP.SLAB_TWO_WAY)
         codeNotes.add("ECP 203 §6-4: Waffle Slab Design")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S (بدون φ إضافي - طريقة ECP)")
 
         // ── 1. Input validation ─────────────────────────────────────
         if (input.lx <= 0 || input.ly <= 0) {
@@ -211,22 +211,22 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C  // cylinder strength
-        val phi = PHI_FLEXURE
-
         // Effective depth
         val d = ribHeight - COVER - 10.0
 
-        // Factored moment
-        val wu = totalLoad * 1.4 + 0.0 // simplified
-        val mu = totalLoad * 1.4 * clearSpan * clearSpan / 8.0 / 1000.0 // kN.m
+        // totalLoad هنا هو Wu المُعامل بالفعل (1.4D+1.6L) - لا يُضرب مرة أخرى
+        val mu = totalLoad * clearSpan * clearSpan / 8.0 / 1000.0 // kN.m
 
-        // Rn-ρ method
+        // طريقة K حسب ECP 203-2025 §4-2-2 (γc=1.5/γs=1.15 بدون φ إضافي - مع.[3-15] ص 5-3)
         val Mu = mu * 1e6 // N.mm
-        val Rn = Mu / (PHI_FLEXURE * ribWidth * d * d)
-        val m = fy / (0.85 * fc)
-        val rho = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / fy))) / m
-        val As = rho * ribWidth * d
+        val K = Mu / (fcu * ribWidth * d * d)
+        val leverArm = if (0.25 - K / 0.893 > 0) {
+            d * (0.5 + sqrt(0.25 - K / 0.893))
+        } else {
+            d * 0.7
+        }
+        val fs = fy / GAMMA_S
+        val As = Mu / (fs * leverArm)
 
         // Min steel per ECP 203
         val minAs = max(0.15 / 100.0 * ribWidth * d, 1.3 * As / 100.0)
@@ -238,10 +238,10 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val barArea = PI * 16.0 * 16.0 / 4.0
         val nBars = ceil(AsProvided / barArea).toInt().coerceIn(2, 6)
 
-        // Shear
-        val Vu = totalLoad * 1.4 * clearSpan / 2.0
-        val vc = 0.24 * sqrt(fc) * ribWidth * d / 1000.0
-        val phiVc = PHI_SHEAR * vc
+        // Shear - طلب نهائي (Wu مُعامل) مقابل مقاومة تصميمية بدون φ إضافي (ECP §4-3-1-2)
+        val Vu = totalLoad * clearSpan / 2.0
+        val vc = 0.24 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0
+        val phiVc = vc
 
         val flexure = RebarResult(
             bars = nBars,
