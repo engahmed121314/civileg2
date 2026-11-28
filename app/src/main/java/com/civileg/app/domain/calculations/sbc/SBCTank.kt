@@ -276,14 +276,16 @@ class SBCTank : TankDesign {
         val vertBarsPerMeter = ceil(asVerticalRequired / vertBarArea).toInt().coerceIn(6, 16)
         val vertSpacing = floor(1000.0 / vertBarsPerMeter).coerceIn(100.0, 300.0)
 
-        // فحص الشق
-        val hoopStress = maxHoopTension / (wallThickness / 1000.0)
+        // فحص الشق: إجهاد شد خدمي (غير مضروب في معامل التحميل) على الخرسانة الكلية
+        // مقابل مقاومة الشد fr = 0.62*sqrt(fc') — SBC 304 §19.2.3.1 (printed p.151)
+        val hoopTensionService = GAMMA_W * hW * radius  // kN/m, unfactored
+        val hoopStress = hoopTensionService * 1000.0 / (1000.0 * wallThickness)  // MPa
         val fct = 0.62 * sqrt(fcPrime)
         val isCrackSafe = hoopStress <= fct
 
         safetyChecks.add(TankSafetyCheck(
-            "Hoop Tension Stress", hoopStress, fct, "kN/m²",
-            isCrackSafe, "SBC 304: Hoop stress vs tensile strength"
+            "Hoop Tension Stress (service)", hoopStress, fct, "MPa",
+            isCrackSafe, "SBC 304 §19.2.3.1 (printed p.151): service hoop stress vs fr = 0.62*sqrt(fc')"
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
