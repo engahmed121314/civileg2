@@ -96,8 +96,8 @@ object ElementDxfDrawings {
         }
         ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
         ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
-        ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", r * 0.7, "TEXT")
-        ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", r * 0.7, "TEXT")
+        ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
         ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
         callout(ex, "1", spanMm * 0.30, yb - r * 2.6 + 0.0, spanMm * 0.30, yb, r)
         if (topCount > 0 && topDiaMm > 0.0) {
@@ -221,10 +221,10 @@ object ElementDxfDrawings {
         }
         if (lap > 0.0) {
             ex.addLine2D(elevX - 180.0, heightMm, elevX - 180.0, heightMm - lap, "TEXT")
-            ex.addText(elevX - 780.0, heightMm - lap / 2.0, "LAP ${fmt(lap)}", r * 0.6, "TEXT")
+            ex.addText(elevX - 780.0, heightMm - lap / 2.0, "LAP ${fmt(lap)}", maxOf(r * 0.6, heightMm / 60.0), "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
-        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", r * 0.7, "TEXT", 90.0)
+        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
         callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
         callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
         // Section (width b horizontal = depthMm side, h vertical = widthMm side)
@@ -1304,7 +1304,8 @@ object ElementDxfDrawings {
         summaryLines: List<String> = emptyList(),
         topGap: Double = 0.0
     ) {
-        val th = (widthMm / 70.0).coerceIn(15.0, 150.0)
+        val th = (widthMm / 95.0).coerceIn(15.0, 150.0)
+        flushDimensionText(th * 0.85)
         // Wrap each note to the sheet width. The sheet border is lowered so every line sits inside it, clear of the title block.
         val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
         val wrapped = summaryLines.flatMap { line ->

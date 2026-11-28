@@ -105,6 +105,18 @@ class DxfExporter {
     }
 
     private val entities = StringBuilder()
+    private class PendingDim(val x: Double, val y: Double, val text: String, val ext: Double, val layer: String, val vertical: Boolean)
+    private val pendingDims = mutableListOf<PendingDim>()
+
+    /** Writes the queued dimension texts at a height of at least [minHeight], so they scale with the sheet like the notes. */
+    fun flushDimensionText(minHeight: Double) {
+        for (d in pendingDims) {
+            val h = maxOf((d.ext * 0.28).coerceAtLeast(12.0), minHeight)
+            if (d.vertical) addText(d.x - h * 0.4, d.y - d.text.length * h * 0.3, d.text, h, d.layer, rotation = 90.0)
+            else addText(d.x - d.text.length * h * 0.3, d.y + h * 0.4, d.text, h, d.layer)
+        }
+        pendingDims.clear()
+    }
     private val usedLayers = linkedSetOf("0")
     private var currentLayer = "0"
     private var handleCounter = FIRST_ENTITY_HANDLE
@@ -373,8 +385,7 @@ class DxfExporter {
         addLine2D(x2, y, x2 - tick, y + tick * 0.7, layer)
         addLine2D(x2, y, x2 - tick, y - tick * 0.7, layer)
         val mid = (x1 + x2) / 2.0
-        val h = (ext * 0.28).coerceAtLeast(12.0)
-        addText(mid - text.length * h * 0.3, y + h * 0.4, text, h, layer)
+        pendingDims.add(PendingDim(mid, y, text, ext, layer, false))
     }
 
     /** Vertical dimension line at [x] between [y1] and [y2] (see [addDimensionH]). */
@@ -391,8 +402,7 @@ class DxfExporter {
         addLine2D(x, y1, x - tick * 0.7, y1 + tick, layer)
         addLine2D(x, y2, x + tick * 0.7, y2 - tick, layer)
         addLine2D(x, y2, x - tick * 0.7, y2 - tick, layer)
-        val h = (ext * 0.28).coerceAtLeast(12.0)
-        addText(x - h * 0.4, (y1 + y2) / 2.0 - text.length * h * 0.3, text, h, layer, rotation = 90.0)
+        pendingDims.add(PendingDim(x, (y1 + y2) / 2.0, text, ext, layer, true))
     }
 
     /** Draws a bordered drawing sheet with a compact title block in the lower-right corner. */
@@ -434,9 +444,9 @@ class DxfExporter {
         addLine2D(bx + blockWidth * 0.55, by + blockHeight * 0.42, bx + blockWidth * 0.55, by + blockHeight, "TITLE")
 
         val titleHeight = (blockHeight * 0.16).coerceIn(6.0, 150.0)
-        addText(bx + blockWidth * 0.02, by + blockHeight * 0.68, title, minOf(titleHeight, blockWidth * 0.96 / (title.length.coerceAtLeast(1) * 0.62)), "TITLE")
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.68, title, minOf(titleHeight, blockWidth * 0.45 / (title.length.coerceAtLeast(1) * 0.62)), "TITLE")
         if (subtitle.isNotBlank()) {
-            addText(bx + blockWidth * 0.02, by + blockHeight * 0.5, subtitle, minOf(titleHeight * 0.66, blockWidth * 0.96 / (subtitle.length.coerceAtLeast(1) * 0.62)), "TITLE")
+            addText(bx + blockWidth * 0.02, by + blockHeight * 0.5, subtitle, minOf(titleHeight * 0.66, blockWidth * 0.45 / (subtitle.length.coerceAtLeast(1) * 0.62)), "TITLE")
         }
         addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleText", titleHeight * 0.56, "TITLE")
@@ -591,6 +601,7 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
 
     private fun buildDocument(): String {
+        flushDimensionText(0.0)
         usedLayers.add("0")
 
         val extMinX = if (boundsInitialized) minX else 0.0
