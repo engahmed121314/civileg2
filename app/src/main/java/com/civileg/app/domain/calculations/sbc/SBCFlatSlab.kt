@@ -216,7 +216,10 @@ class SBCFlatSlab : FlatSlabDesign {
         ))
 
         // ── 11. Deflection check ────────────────────────────────────
-        val serviceMoment = colPosX / 1.4
+        // Service moment from UNFACTORED loads (was /1.4, which never
+        // recovers the service moment from a 1.4D+1.7L combination)
+        val wService = totalDeadLoad + input.liveLoad
+        val serviceMoment = colPosX * wService / wu
         val deflectionResult = checkDeflection(
             span = lnX, slabThickness = input.slabThickness,
             fcu = input.fcu, fy = input.fy,
@@ -606,12 +609,12 @@ class SBCFlatSlab : FlatSlabDesign {
         InputGuard.positive("span", span)
         InputGuard.positive("slabThickness", slabThickness)
 
-        // Ec = 4700 × √(fcu) MPa (SBC uses fcu directly)
-        val Ec = 4700.0 * sqrt(fcu)
+        // SBC 304 §19.2.2.1.b (printed p.151): Ec = 4700*sqrt(fc'), fc' = 0.8*fcu
+        val Ec = 4700.0 * sqrt(0.8 * fcu)
         val Ig = 1000.0 * slabThickness * slabThickness * slabThickness / 12.0
         val n = ES / Ec
         val rho = if (effectiveDepth > 0) providedAs / (1000.0 * effectiveDepth) else 0.0
-        val fr = 0.62 * sqrt(fcu)  // modulus of rupture (fcu directly per SBC)
+        val fr = 0.62 * sqrt(0.8 * fcu)  // SBC 304 §19.2.3.1 (printed p.151): fr = 0.62*lambda*sqrt(fc')
         val yt = slabThickness / 2.0
         val Mcr = fr * Ig / yt / 1e6
         val Icr = n * providedAs * effectiveDepth * effectiveDepth * 0.5
