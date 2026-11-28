@@ -163,8 +163,11 @@ class ACIRetainingWall : RetainingWallDesign {
         val tb = RetainingWallDesign.selectBars(toeAs)
 
         // Heel
-        val heelLoad = (H - tFooting) * gamma + q  // soil weight + surcharge (DEAD load)
-        val heelMu = heelLoad * heel * heel / 2 * LF_DEAD * 1e6  // ACI: soil is dead load → γD=1.2
+        // ACI 318-14 5.3.1(b): U = 1.2.D + 1.6.L - the soil over the heel is dead load and the
+        // surcharge is live load, so each part takes its own factor instead of the sum at 1.2.
+        val heelSoilLoad = (H - tFooting) * gamma
+        val heelLoad = heelSoilLoad + q
+        val heelMu = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel * heel / 2 * 1e6
         val heelD = tFooting * 1000 - COVER_EARTH - 10.0
         val heelRn = heelMu / (PHI_FLEXURE * b * heelD * heelD)
         val heelRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * heelRn / (0.85 * fc))))
@@ -204,7 +207,7 @@ class ACIRetainingWall : RetainingWallDesign {
             stemMainRebar = RetainingWallDesign.formatRebar(nBars, barDia), stemMainRebarArea = AsProv,
             stemDistributionRebar = "${distBars.first}\u03A6${distBars.second}",
             toeMoment = toeMu / 1e6, toeShear = maxBP * toe * LF_LATERAL, toeRebar = "${tb.first}\u03A6${tb.second}",
-            heelMoment = heelMu / 1e6, heelShear = heelLoad * heel, heelRebar = "${hb.first}\u03A6${hb.second}",
+            heelMoment = heelMu / 1e6, heelShear = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel, heelRebar = "${hb.first}\u03A6${hb.second}",
             safetyChecks = checks, codeNotes = notes
         )
     }

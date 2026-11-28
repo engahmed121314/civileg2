@@ -231,8 +231,12 @@ class SBCRetainingWall : RetainingWallDesign {
         // 6. تصميم الكعب (Heel) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
         // SBC 304: وزن التربة = حمل ميت → γD = 1.2
-        val heelLoad = (H - tFooting) * gamma + q
-        val heelMu = heelLoad * heel * heel / 2 * LF_DEAD * 1e6  // N.mm
+        // Combo D + L: the soil over the heel is dead load and the surcharge is live load, so
+        // each part takes its own factor instead of multiplying the sum by LF_DEAD. (The 1.2/1.6
+        // constants vs SBC Table 5.3.1's 1.4/1.7, printed p.32, are finding 20 - load-factor scope.)
+        val heelSoilLoad = (H - tFooting) * gamma
+        val heelLoad = heelSoilLoad + q
+        val heelMu = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel * heel / 2 * 1e6  // N.mm
         val heelD = tFooting * 1000 - COVER_EARTH - 10.0
         val heelRn = heelMu / (PHI_FLEXURE * b * heelD * heelD)
         val heelRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * heelRn / (0.85 * fc))))
@@ -302,7 +306,7 @@ class SBCRetainingWall : RetainingWallDesign {
             toeShear = maxBP * toe * LF_LATERAL,
             toeRebar = "${tb.first}\u03A6${tb.second}",
             heelMoment = heelMu / 1e6,
-            heelShear = heelLoad * heel,
+            heelShear = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel,
             heelRebar = "${hb.first}\u03A6${hb.second}",
             safetyChecks = checks,
             codeNotes = notes

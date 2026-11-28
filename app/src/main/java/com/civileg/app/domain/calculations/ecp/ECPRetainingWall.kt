@@ -187,9 +187,13 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
-        val heelLoad = (H - tFooting) * gamma + q
-        val heelMoment = heelLoad * heel * heel / 2 * LOAD_FACTOR_DEAD
-        val heelShear = heelLoad * heel * LOAD_FACTOR_DEAD
+        // ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L - the soil over the heel is dead
+        // load and the surcharge is live load, so each part takes its own factor instead of
+        // multiplying the sum by 1.4.
+        val heelSoilLoad = (H - tFooting) * gamma
+        val heelLoad = heelSoilLoad + q
+        val heelMoment = (heelSoilLoad * LOAD_FACTOR_DEAD + q * LOAD_FACTOR_LIVE) * heel * heel / 2
+        val heelShear = (heelSoilLoad * LOAD_FACTOR_DEAD + q * LOAD_FACTOR_LIVE) * heel
         val heelD = (tFooting * 1000) - COVER_EARTH - 8.0
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
