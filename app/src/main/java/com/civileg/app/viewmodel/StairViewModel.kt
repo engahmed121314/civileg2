@@ -168,6 +168,7 @@ class StairViewModel @Inject constructor(
             landingBarSpacingMm = barOf(currentResult.landingRebar).second,
             landingLengthMm = currentResult.landingLengthMm ?: 0.0,
             landingThicknessMm = currentResult.landingThicknessMm ?: 0.0,
+            stairWidthMm = currentResult.stairWidthMm,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 currentResult.documentaryBasisLabel,

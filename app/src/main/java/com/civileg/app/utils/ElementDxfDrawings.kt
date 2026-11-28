@@ -303,7 +303,8 @@ object ElementDxfDrawings {
         topBarDiaMm: Double = 0.0,
         topBarSpacingMm: Double = 0.0,
         landingBarDiaMm: Double = 0.0,
-        landingBarSpacingMm: Double = 0.0
+        landingBarSpacingMm: Double = 0.0,
+        stairWidthMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         val totalRise = riseMm * steps
@@ -383,7 +384,53 @@ object ElementDxfDrawings {
             }
         }
         dimensionOutline(ex, runMm + landLen, totalRise + waistThicknessMm)
-        ex.notes(title, runMm + landLen, totalRise + waistThicknessMm, "$steps risers / $treadCount treads", "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}", reviewNotes)
+        // Plan view above the section (El-Leithy 2013 p.17, p.19-21: plan with main bars, secondary bars, top bars and the step lines).
+        // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
+        var sheetH = totalRise + waistThicknessMm
+        if (stairWidthMm > 0.0) {
+            val py0 = sheetH + 400.0
+            val w = stairWidthMm
+            val th = (minOf(runMm, w) / 14.0).coerceIn(25.0, 70.0)
+            ex.addText(0.0, py0 + w + th * 1.5, "PLAN VIEW", th, "TEXT")
+            ex.addPolyline(listOf(0.0 to py0, runMm to py0, runMm to py0 + w, 0.0 to py0 + w), "SLABS", closed = true)
+            for (i in 1 until treadCount) {
+                val x = i * stepRun
+                ex.addLine2D(x, py0, x, py0 + w, "SLABS")
+            }
+            // Main bars: along the flight, at the calc spacing, across the width.
+            if (barSpacingMm > 0.0) {
+                val sp = barSpacingMm.coerceAtLeast(w / 40.0)
+                var y = coverMm + sp / 2.0
+                while (y <= w - coverMm) {
+                    ex.addLine2D(coverMm, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_BOTTOM")
+                    y += sp
+                }
+            }
+            // Secondary (distribution) bars: across the width, at the calc spacing along the flight.
+            if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
+                val sp = distBarSpacingMm.coerceAtLeast(runMm / 60.0)
+                var x = coverMm + sp / 2.0
+                while (x <= runMm - coverMm) {
+                    ex.addLine2D(x, py0 + coverMm, x, py0 + w - coverMm, "0_REBAR_DISTRIBUTION")
+                    x += sp
+                }
+            }
+            // Top bars at both supports, extension L/4 (derived, code page pending).
+            if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+                val ext = runMm / 4.0
+                val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
+                var y = coverMm + sp / 2.0
+                while (y <= w - coverMm) {
+                    ex.addLine2D(coverMm, py0 + y, ext, py0 + y, "0_REBAR_TOP")
+                    ex.addLine2D(runMm - ext, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_TOP")
+                    y += sp
+                }
+            }
+            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} | SECONDARY Ø${fmt(distBarDiaMm)} @ ${fmt(distBarSpacingMm)} | TOP Ø${fmt(topBarDiaMm)} @ ${fmt(topBarSpacingMm)}", th * 0.8, "TEXT")
+            ex.addDimensionV(py0, py0 + w, runMm + 150.0, fmt(w), offset = 100.0)
+            sheetH = py0 + w + th * 3.0
+        }
+        ex.notes(title, runMm + landLen, sheetH, "$steps risers / $treadCount treads", "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}", reviewNotes)
     }
 
     /** Rectangular tank section: base slab, walls and reinforcement. */

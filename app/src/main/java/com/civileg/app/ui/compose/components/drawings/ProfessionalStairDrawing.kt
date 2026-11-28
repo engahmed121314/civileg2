@@ -246,7 +246,8 @@ fun ProfessionalStairDrawing(
             nTreads = nTreads, treadWidth = treadWidth,
             hasLanding = hasLanding, landingLength = landingLength,
             mainRebarDia = mainRebarDia, mainRebarSpacing = mainRebarSpacing,
-            distributionDia = distributionDia, distributionSpacing = distributionSpacing
+            distributionDia = distributionDia, distributionSpacing = distributionSpacing,
+            topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing
         )
         } // end section/plan views
 
@@ -923,7 +924,8 @@ private fun DrawScope.drawPlanView(
     nTreads: Int, treadWidth: Double,
     hasLanding: Boolean, landingLength: Double,
     mainRebarDia: Double, mainRebarSpacing: Double,
-    distributionDia: Double, distributionSpacing: Double
+    distributionDia: Double, distributionSpacing: Double,
+    topRebarDia: Double = 0.0, topRebarSpacing: Double = 0.0
 ) {
     val zoneW = zoneRight - zoneLeft
     val zoneH = zoneBottom - zoneTop
@@ -1013,8 +1015,8 @@ private fun DrawScope.drawPlanView(
 
     // ── Main reinforcement in plan (parallel to stair length) ────────
     if (mainRebarDia > 0) {
-        val numBars = (stairWidth / mainRebarSpacing).toInt()
-            .coerceAtLeast(2).coerceAtMost(7)
+        val numBars = (if (mainRebarSpacing > 0) stairWidth / mainRebarSpacing else 4.0).toInt()
+            .coerceAtLeast(2).coerceAtMost(24)
         val barSpacing = if (numBars > 1) planH / (numBars + 1) else planH / 2f
         for (i in 1..numBars) {
             val by = planTop + i * barSpacing
@@ -1031,7 +1033,7 @@ private fun DrawScope.drawPlanView(
     // ── Distribution bars in plan (perpendicular, across width) ──────
     if (distributionDia > 0 && distributionSpacing > 0) {
         val numDist = (totalLength / distributionSpacing).toInt()
-            .coerceAtLeast(2).coerceAtMost(10)
+            .coerceAtLeast(2).coerceAtMost(30)
         val distSpacing = stairPlanW / (numDist + 1)
         for (i in 1..numDist) {
             val dx = planLeft + i * distSpacing
@@ -1044,6 +1046,18 @@ private fun DrawScope.drawPlanView(
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f), 0f)
                 )
             }
+        }
+    }
+
+    // ── Top bars at both supports, extension L/4 (derived, code page pending) ──
+    if (topRebarDia > 0 && topRebarSpacing > 0) {
+        val numTop = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(2).coerceAtMost(24)
+        val topGap = planH / (numTop + 1)
+        val ext = stairPlanW / 4f
+        for (i in 1..numTop) {
+            val ty = planTop + i * topGap
+            drawLine(color = Color(0xFFFFA726), start = Offset(planLeft + 4f, ty), end = Offset(planLeft + ext, ty), strokeWidth = 1.6f)
+            drawLine(color = Color(0xFFFFA726), start = Offset(planLeft + stairPlanW - ext, ty), end = Offset(planLeft + stairPlanW - 4f, ty), strokeWidth = 1.6f)
         }
     }
 
