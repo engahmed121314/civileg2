@@ -88,8 +88,49 @@ class ACIRetainingWall : RetainingWallDesign {
 
         // Stem - cantilever
         val stemH = H - tFooting
-        val MuStem = LF_LATERAL * (Ka * gamma * stemH.pow(3) / 6 + Ka * q * stemH.pow(2) / 2) * 1e6 // kN.m -> N.mm
-        val VuStem = LF_LATERAL * (Ka * gamma * stemH.pow(2) / 2 + Ka * q * stemH) // kN
+        // Stem design (cantilever from base) — account for water table (same 3-branch model as the
+        // ECP engine): dry unit weight above the table, submerged weight below, plus full
+        // hydrostatic pressure on the submerged part. Pre-fix the stem used dry gamma for the whole
+        // height and ignored hydrostatic pressure entirely.
+        val zwtRelative = zwt - tFooting  // water table depth relative to stem top
+        val stemMomentUnfactored: Double
+        val stemShearUnfactored: Double
+        if (zwtRelative <= 0) {
+            // Water table at or above stem top: fully submerged
+            val gammaEff = gamma - 9.81
+            stemMomentUnfactored = (Ka * gammaEff * stemH.pow(3) / 6) +
+                (9.81 * stemH.pow(3) / 3) +  // hydrostatic: 0.5*g*H^2 at 2H/3
+                (Ka * q * stemH.pow(2) / 2)
+            stemShearUnfactored = Ka * gammaEff * stemH.pow(2) / 2 +
+                9.81 * stemH.pow(2) / 2 +
+                Ka * q * stemH
+        } else if (zwtRelative >= stemH) {
+            // Water table below stem base: dry stem
+            stemMomentUnfactored = (Ka * gamma * stemH.pow(3) / 6) + (Ka * q * stemH.pow(2) / 2)
+            stemShearUnfactored = Ka * gamma * stemH.pow(2) / 2 + Ka * q * stemH
+        } else {
+            // Water table within stem height: partial submergence
+            val hDry = zwtRelative
+            val hSub = stemH - zwtRelative
+            val gammaEff = gamma - 9.81
+
+            // Dry portion (above water table)
+            val momentDry = (Ka * gamma * hDry.pow(3) / 6) + (Ka * q * hDry.pow(2) / 2)
+            val shearDry = Ka * gamma * hDry.pow(2) / 2 + Ka * q * hDry
+
+            // Submerged portion (below water table): trapezoidal soil pressure + hydrostatic
+            val paTop = Ka * gamma * hDry + Ka * q
+            val paBase = Ka * gammaEff * hSub + paTop
+            val momentSub = paTop * hSub * hSub / 2.0 + (paBase - paTop) * hSub * hSub / 3.0
+            val shearSub = (paTop + paBase) / 2.0 * hSub
+            val momentWater = 9.81 * hSub.pow(3) / 3
+            val shearWater = 9.81 * hSub * hSub / 2.0
+
+            stemMomentUnfactored = momentDry + momentSub + momentWater
+            stemShearUnfactored = shearDry + shearSub + shearWater
+        }
+        val MuStem = LF_LATERAL * stemMomentUnfactored * 1e6  // N.mm
+        val VuStem = LF_LATERAL * stemShearUnfactored  // kN
         val b = 1000.0
         val d = tBase * 1000 - COVER_EARTH - 10.0
 
