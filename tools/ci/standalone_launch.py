@@ -602,6 +602,37 @@ if os.path.exists("tools/ci/FOOTING_ONLY"):
         log.append(("footing_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
+if os.path.exists("tools/ci/SHEETS_ONLY"):
+    # Reinforcement sheets of beam, column and solid slab (default inputs, calculate, open the reinforcement tab, sweep), then the footing page.
+    for label, prefix, calc in (("الكمرات", "sh-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
+                                ("الأعمدة", "sh-col", ["تصميم العمود الآن", "تصميم العمود", "تحليل وحساب", "احسب"]),
+                                ("المصمتة", "sh-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"])):
+        try:
+            restart_app()
+            tap_text(["التصميم"], prefix + "-tab", exact=True); scroll_top(3)
+            ok = False
+            for n in range(1, 8):
+                if tap_text([label], prefix + "-find"): ok = True; break
+                scroll_top(3); scroll_up(n)
+            log.append((prefix + "_open", ok)); time.sleep(2); shot(prefix + "-open")
+            got = False
+            for _ in range(5):
+                if tap_text(calc, prefix + "-calc"): got = True; break
+                scroll_up(2)
+            log.append((prefix + "_calc", got)); time.sleep(4)
+            for k in range(6):
+                scroll_up(2); shot(prefix + f"-res-{k}"); dump(prefix + f"-res-{k}")
+            log.append((prefix + "_reinf_tab", tap_text(["تسليح"], prefix + "-reinf", exact=True))); time.sleep(2)
+            for k in range(4):
+                shot(prefix + f"-reinf-{k}"); dump(prefix + f"-reinf-{k}"); scroll_up(1)
+        except Exception as e:
+            log.append((prefix + "_exception", repr(e)))
+    try:
+        footing_block()
+    except Exception as e:
+        log.append(("footing_exception", repr(e)))
+    pull_exported_pdfs()
+    open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 if os.path.exists("tools/ci/STAIR_ONLY"):
     try:
         stair_block()
