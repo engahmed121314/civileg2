@@ -220,16 +220,17 @@ class ACITank : TankDesign {
             shearSafe, "ACI 318: Vc = 0.17√f'c × b × d"
         ))
 
-        // فحص عرض الشق (ACI 350-06 Sec. 10.5)
-        // wk ≈ 0.011 × β × fs × (dc × A)^(1/3) / (dc × (d_c * A)^...)
-        // Simplified: fs = M / (As × jd), check fs ≤ allowable
+        // ضبط الشقوق: fs من العزم غير المعامل (§24.3.2.1, printed p.194) ثم حد التباعد
+        // s <= min(380*(280/fs) - 2.5*cc, 300*(280/fs)) — Table 24.3.2 (printed p.196)
         val jd = d * 0.875
-        val fs = maxMoment * 1e6 / (asProvided * jd)  // N/mm²
-        val fsAllowable = min(fy * 0.6, 240.0)  // ACI 350-06: fs ≤ 0.6fy or 240 MPa
-        val crackSafe = fs <= fsAllowable
+        val serviceMoment = maxMoment / FLUID_LOAD_FACTOR
+        val fs = serviceMoment * 1e6 / (asProvided * jd)  // N/mm²
+        val cc = MIN_COVER
+        val sMax = if (fs > 1.0) min(380.0 * (280.0 / fs) - 2.5 * cc, 300.0 * (280.0 / fs)) else 300.0
+        val crackSafe = spacing <= sMax
         safetyChecks.add(TankSafetyCheck(
-            "Crack Control (fs)", fs, fsAllowable, "MPa",
-            crackSafe, "ACI 350-06: fs = M/(As×jd), fs_max = min(0.6fy, 240MPa)"
+            "Crack Control (spacing)", spacing, sMax, "mm",
+            crackSafe, "ACI 318-14 Table 24.3.2 (printed p.196): s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs unfactored (24.3.2.1, p.194)"
         ))
 
         // فحص نسبة التسليح
