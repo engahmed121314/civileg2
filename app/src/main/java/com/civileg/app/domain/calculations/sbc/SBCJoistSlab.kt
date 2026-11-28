@@ -199,9 +199,11 @@ class SBCJoistSlab : HordiSlabDesign {
             warnings.add(String.format("SBC 304-4.2.2: ρ=%.4f > ρ_max=%.4f — section may be over-reinforced", rho, rhoMax))
         }
 
-        // ── Minimum reinforcement (SBC 304-8.4.4) ──
-        // SBC 304 adopts: min As = max(0.15%·bw·d, 1.3%·As_required)
-        val minAs = max(0.0015 * bw * d, 0.013 * AsReq)
+        // ── Minimum reinforcement — SBC 304 §9.6.1.2 (printed p.67): greater of
+        // (a) 0.25*sqrt(fc')/fy * bw*d and (b) 1.4/fy * bw*d (rib = T-beam web).
+        // The old max(0.15%bd, 1.3%AsReq) misused 9.6.1.3 (the 1.3 rule PERMITS dropping
+        // As,min when 4/3 x required is provided; it is not a minimum itself).
+        val minAs = max(0.25 * sqrt(fc) / fsd, 1.4 / fsd) * bw * d
         val AsDesign = maxOf(AsReq, minAs)
 
         // ── Bar selection ──
