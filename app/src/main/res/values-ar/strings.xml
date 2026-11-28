@@ -2609,6 +2609,13 @@
     <string name="st_landing_len" formatted="false">طول البسطة (مم)</string>
     <string name="st_landing_w" formatted="false">عرض البسطة (مم)</string>
     <string name="st_landing_t" formatted="false">سمك البسطة (مم)</string>
+    <string name="st_beam_supported" formatted="false">السلم محمول على كمرات</string>
+    <string name="st_beam_w" formatted="false">عرض الكمرة (مم)</string>
+    <string name="st_beam_h" formatted="false">ارتفاع الكمرة (مم)</string>
+    <string name="st_beam_cover" formatted="false">الغطاء الخرساني للكمرة (مم)</string>
+    <string name="st_beam_stir_dia" formatted="false">قطر الكانة (مم)، مدخل المستخدم</string>
+    <string name="st_beam_stir_sp" formatted="false">تباعد الكانات (مم)، مدخل المستخدم</string>
+    <string name="st_beam_span" formatted="false">بحر الكمرة (م)</string>
     <string name="st_no_model" formatted="false">لا يوجد نموذج تحليل لهذه الحالة. هذه ليست تصميمًا لهذه الحالة ولا تُعرض نتائج، والنتائج والرسم والكميات والحفظ وPDF غير متاحة.</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
     <string name="st_flex_unavail" formatted="false">نسبة الانحناء غير متاحة</string>

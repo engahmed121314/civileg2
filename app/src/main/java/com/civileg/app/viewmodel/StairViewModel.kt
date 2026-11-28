@@ -50,6 +50,10 @@ class StairViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
+    /** Supporting beam inputs for a beam-supported stair (stirrup size and spacing are user inputs, not designed). */
+    @Volatile
+    var beamSupport: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null
+
     fun calculateStairPro(
         type: CalculatorEngine.StairType,
         span: Double,
@@ -64,8 +68,10 @@ class StairViewModel @Inject constructor(
         stairWidthMm: Double = 1200.0,
         supportCondition: StairSupportCondition = StairSupportCondition.UNSPECIFIED,
         landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null,
-        manualMainDia: Int? = null, manualMainSpacing: Double? = null, manualTopDia: Int? = null, manualTopSpacing: Double? = null
+        manualMainDia: Int? = null, manualMainSpacing: Double? = null, manualTopDia: Int? = null, manualTopSpacing: Double? = null,
+        beam: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null
     ) {
+        beamSupport = beam
         InputGuard.positive("span", span)
         InputGuard.positive("riser", riser)
         InputGuard.positive("tread", tread)
@@ -169,13 +175,15 @@ class StairViewModel @Inject constructor(
             landingLengthMm = currentResult.landingLengthMm ?: 0.0,
             landingThicknessMm = currentResult.landingThicknessMm ?: 0.0,
             stairWidthMm = currentResult.stairWidthMm,
-            reviewNotes = listOf(
+            beam = beamSupport,
+            reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after El-Leithy 2013 p.15, p.30 (practice, not a code requirement)",
                 "Top bars: size from ECP 203-2025 Eq. 6-2, extension L/4 derived (code page 4-2-5 pending), hook length derived (code page pending)",
                 "Landing bars: preliminary one-way strip, minimum steel ratio per ECP 6-2-1-3-2 item 1. Step bars per El-Leithy p.30, diameter not calculated",
                 "Overall height dimension = total rise + waist thickness",
+                beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; beam bars, shear and flexure NOT ASSESSED; stirrup tail 10 dia derived (code page pending); shape after El-Leithy 2013 p.50, p.60, p.72" },
                 "Final steel / cutting lengths / support anchorage unavailable",
                 currentResult.barMaterialClassification
             )
