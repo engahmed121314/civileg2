@@ -36,8 +36,6 @@ class SBCPileFoundation : PileFoundationDesign {
 
     companion object {
         // SBC 304 material safety factors
-        private const val GAMMA_C = 1.5
-        private const val GAMMA_S = 1.15
 
         // SBC 304 strength reduction factors
         private const val PHI_FLEXURE = 0.9
@@ -80,7 +78,7 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add(CodeReference.SBC.PILE_CAPACITY)
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("SBC 304 Table 21.2.1 (printed pp.167-168): φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_COMPRESSION - SBC 304 has no γc/γs material factors")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -354,7 +352,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         val dCap = capThickness - input.cover - 20.0  // effective depth (assume 20mm bar)
         // SBC 304 is f'c-based (cylinder), same basis as ACI 318: f'c = 0.8 x cube strength.
-        // No gamma_c/gamma_s in SBC: design strength uses phi factors (Table 21.2.1, printed p.169).
+        // No gamma_c/gamma_s in SBC: design strength uses phi factors (Table 21.2.1, printed pp.167-168).
         val fc = input.fcu * 0.8
 
         // ── Pile reactions: elastic group, reactions at pile centroids (13.4.2.2, printed p.97) ──
@@ -680,9 +678,10 @@ class SBCPileFoundation : PileFoundationDesign {
         val Pu = axialLoad * LF_DL       // kN (use DL factor as conservative)
         val Mu = moment * LF_DL          // kN.m
 
-        // Design stresses with SBC material factors
-        val fcDesign = 0.67 * input.fcu / GAMMA_C  // MPa
-        val fsDesign = input.fy / GAMMA_S          // MPa
+        // SBC 304 = ACI 318-14 format: no gamma_c/gamma_s. Eq 22.4.2.2 (printed pp.172-173):
+        // Po = 0.85.f'c.(Ag - As) + fy.As with cylinder f'c = 0.8.fcu; steel at fy under phi.
+        val fcDesign = 0.85 * 0.8 * input.fcu  // MPa - Whitney block stress 0.85.f'c
+        val fsDesign = input.fy                // MPa
 
         // ── Axial capacity check ──────────────────────────────────
         // φPn = φ[0.67×fcu/γc × (Ag - As) + fy/γs × As]
