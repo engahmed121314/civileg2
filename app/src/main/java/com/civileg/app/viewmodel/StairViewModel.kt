@@ -180,11 +180,11 @@ class StairViewModel @Inject constructor(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 currentResult.documentaryBasisLabel,
                 "Detailing layout after El-Leithy 2013 p.15, p.30 (practice, not a code requirement)",
-                "Top bars: size from ECP 203-2025 Eq. 6-2, extension L/4 derived (code page 4-2-5 pending), hook length derived (code page pending)",
-                "Landing bars: preliminary one-way strip, minimum steel ratio per ECP 6-2-1-3-2 item 1. Step bars per El-Leithy p.30, diameter not calculated",
+                "Top bars: size from ECP 203-2025 Eq. 6-2, extension L/4 derived (practice)",
+                "Landing bars: preliminary one-way strip, minimum steel ratio per ECP 6-2-1-3-2 item 1. Step bars per El-Leithy p.30, diameter taken equal to the secondary bar (assumption)", "Hooks, bends, cut lengths: SBC 304-CR-2018 Tables 25.3.1 p.211, 25.3.2 p.212 (ECP 203-2025 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
                 "Overall height dimension = total rise + waist thickness",
-                beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; beam bars, shear and flexure NOT ASSESSED; stirrup tail 10 dia derived (code page pending); shape after El-Leithy 2013 p.50, p.60, p.72" },
-                "Final steel / cutting lengths / support anchorage unavailable",
+                beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; beam bars, shear and flexure NOT ASSESSED; stirrup hook per SBC 304-CR-2018 Table 25.3.2 p.212; shape after El-Leithy 2013 p.50, p.60, p.72" },
+                "Support anchorage of the main bars is not checked against ld (SBC 304-CR-2018 Table 25.4.2.2 p.212 gives the value); NOT ASSESSED",
                 currentResult.barMaterialClassification
             )
         )
