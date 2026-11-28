@@ -672,6 +672,8 @@ class SBCFlatSlab : FlatSlabDesign {
     override fun getCodeName(): String = "SBC 304"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        return 1.4 * deadLoad + 1.6 * liveLoad  // SBC 304 §3-2
+        // SBC 304 Table 5.3.1 (printed p.31), Eq (5.3.1b): U = 1.4D + 1.7L + 0.5(Lr or R)
+        // note [1] (printed p.32): 1.2D+1.6L only with an approved special-inspection professional
+        return 1.4 * deadLoad + 1.7 * liveLoad
     }
 }
