@@ -16,7 +16,6 @@ class SBCFooting : FootingDesign {
         // معاملات أمان ACI/SBC
         private const val GAMMA_C = 1.5  // ACI doesn't divide f'c by gamma, but SBC uses similar approach
         private const val GAMMA_S = 1.15
-        private const val MIN_REIN_RATIO = 0.0018  // 0.18% min for footings (ACI 318-13.3.1)
         private const val MIN_THICKNESS = 300.0  // mm
     }
     
@@ -283,31 +282,45 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
-        // الحد الأدنى والأقصى للتسليح (ACI 318-13.3.1): min 0.18%, max 0.025
-        val rhoMin = max(MIN_REIN_RATIO, 1.33 * sqrt(fc) / fy)
+        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 (ص 96) يحيل القواعد المعزولة إلى الفصلين 7 و8؛
+        // جدول 7.6.1.1 (ص 47) وجدول 8.6.1.1 (ص 61): fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
+        // (0.0018x420/fy)Ag و0.0014Ag؛ Ag هي المساحة الإجمالية bxh. العلاقة السابقة
+        // max(0.0018, 1.33√f'c/fy) ليست من الكود (عند fcu=25 تعطي 1.5%، أكثر من 8 أمثال المطلوب).
+        val hGross = d + getMinCover() + 10.0  // mm: d + cover + half-bar allowance used by the caller
+        val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
+        val asMinGross = rhoMin * b * hGross
         val rhoMax = 0.025
-        val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
-        val asRequired = rhoFinal * b * d
+        val asFlexure = rho.coerceAtMost(rhoMax) * b * d
+        val asRequired = max(asFlexure, asMinGross)
         
-        // اختيار القضبان
+        // اختيار القضبان: التدرج لأعلى في القطر حتى يقع التباعد داخل [100, maxSpacing]؛ قفل التباعد
+        // عند 100 مم مع قطر صغير كان يوفر تسليحاً أقل من المطلوب بينما يبقي isSafe=true
+        // (نسبة الاستغلال ρ/ρFinal لا ترى القفل). نفس علاج محرك ECP.
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
-        val barDiameter = availableBars.firstOrNull { dia ->
-            val area = PI * dia * dia / 4.0
-            val barsPerMeter = ceil(asRequired / area).toInt()
-            barsPerMeter in 5..20
-        } ?: 16.0
-        
-        val barArea = PI * barDiameter * barDiameter / 4.0
-        val nominalBars = ceil(asRequired / barArea).toInt()
-        val nominalSpacing = floor(1000.0 / nominalBars)
-        
         // ACI 318: max spacing = min(3h, 450mm) for footings
         val maxSpacing = min(450.0, min(3.0 * d, 750.0))
-        val finalSpacing = nominalSpacing.coerceIn(100.0, maxSpacing)
+        val minSpacing = 100.0
+        
+        var barDiameter = 25.0
+        var finalSpacing = minSpacing
+        for (dia in availableBars) {
+            val area = PI * dia * dia / 4.0
+            val bars = ceil(asRequired / area).toInt().coerceAtLeast(2)
+            val sp = floor(1000.0 / bars)
+            if (sp > maxSpacing) { barDiameter = dia; finalSpacing = maxSpacing; break }  // light demand: cap spacing
+            if (sp >= minSpacing) { barDiameter = dia; finalSpacing = sp; break }
+        }
+        // If no diameter landed inside [minSpacing, maxSpacing], even 25mm needs spacing below
+        // the floor: provide 25 @ 100 and flag the shortfall below.
+        
+        val barArea = PI * barDiameter * barDiameter / 4.0
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
+        if (asProvided + 1e-6 < asRequired) {
+            warnings.add(String.format("SBC: spacing floor %.0fmm delivers %.0f mm2/m < required %.0f mm2/m - increase depth or width", finalSpacing, asProvided, asRequired))
+        }
         
-        val utilization = rho / rhoFinal.coerceAtLeast(0.001)
+        val utilization = if (asProvided > 0.0) asRequired / asProvided else 2.0
         codeNotes.add(String.format("SBC 304/ACI 318: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
         
         return ReinforcementResult(
@@ -317,7 +330,7 @@ class SBCFooting : FootingDesign {
             numberOfBars = actualBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = discriminant > 0.0 && utilization <= 1.0,
+            isSafe = discriminant > 0.0 && asProvided + 1e-6 >= asRequired,
             utilizationRatio = utilization,
             spacing = finalSpacing,
             warnings = warnings,
