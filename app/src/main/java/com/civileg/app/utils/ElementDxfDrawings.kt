@@ -313,7 +313,8 @@ object ElementDxfDrawings {
         topBarSpacingMm: Double = 0.0,
         landingBarDiaMm: Double = 0.0,
         landingBarSpacingMm: Double = 0.0,
-        stairWidthMm: Double = 0.0
+        stairWidthMm: Double = 0.0,
+        beam: StairBeam? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         val totalRise = riseMm * steps
@@ -538,6 +539,25 @@ object ElementDxfDrawings {
                 callout(ex, "1", sx0 + wStair * 0.5, sy0 - 520.0, firstX + spB * kotlin.math.floor(wStair * 0.5 / spB), yb, r)
                 secRight = sx0 + wStair + 700.0
             }
+            // Supporting beam section with closed stirrup (El-Leithy 2013 p.50 Sec 3-3, p.60, p.72 Sec 1-1). Stirrup dia and spacing are user inputs.
+            if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
+                val bx0 = secRight + 100.0
+                val by0 = 700.0
+                val th = 60.0
+                val cw = beam.widthMm - 2.0 * beam.coverMm
+                val ch = beam.depthMm - 2.0 * beam.coverMm
+                val hookLen = 10.0 * beam.stirrupDiaMm
+                ex.addText(bx0, by0 + beam.depthMm + 420.0, "BEAM SECTION", th, "TEXT")
+                ex.addPolyline(listOf(bx0 to by0, bx0 + beam.widthMm to by0, bx0 + beam.widthMm to by0 + beam.depthMm, bx0 to by0 + beam.depthMm), "SLABS", closed = true)
+                ex.addDimensionH(bx0, bx0 + beam.widthMm, by0 - 250.0, fmt(beam.widthMm), offset = 100.0)
+                ex.addDimensionV(by0, by0 + beam.depthMm, bx0 + beam.widthMm + 120.0, fmt(beam.depthMm), offset = 100.0)
+                val st = closedStirrupPath(cw, ch, hookLen).map { (x, y) -> x + bx0 + beam.coverMm to y + by0 + beam.coverMm }
+                ex.addPolyline(st, "0_REBAR_TOP", closed = false)
+                callout(ex, "6", bx0 + beam.widthMm * 0.5, by0 + beam.depthMm + 300.0, bx0 + beam.coverMm, by0 + beam.depthMm * 0.5, 55.0)
+                val nSt = if (beam.spanMm > 0.0) kotlin.math.floor(beam.spanMm / beam.stirrupSpacingMm).toInt() + 1 else 0
+                shapes += BarShape("6", closedStirrupPath(cw, ch, hookLen), beam.stirrupDiaMm, beam.stirrupSpacingMm, nSt, closedStirrupNoLabel)
+                secRight = bx0 + beam.widthMm + 700.0
+            }
             val panelW = maxOf(1800.0, (runMm + landLen) * 0.45)
             val panelLeft = secRight
             barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
@@ -716,6 +736,12 @@ object ElementDxfDrawings {
     fun bracketPath(w: Double, leg: Double, hook: Double = 0.0): List<Pair<Double, Double>> =
         if (hook > 0.0) listOf(hook to leg, 0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg, w - hook to leg)
         else listOf(0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg)
+
+    /** Supporting beam of a beam-supported stair (user inputs). Stirrup size and spacing are user inputs, not designed. */
+    data class StairBeam(
+        val widthMm: Double, val depthMm: Double, val coverMm: Double,
+        val stirrupDiaMm: Double, val stirrupSpacingMm: Double, val spanMm: Double
+    )
 
     /** One bar mark for the bar shapes panel: a path in real millimetres (bend points in order) plus its schedule data. */
     data class BarShape(
