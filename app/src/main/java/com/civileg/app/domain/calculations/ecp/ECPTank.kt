@@ -24,7 +24,6 @@ class ECPTank : TankDesign {
         private const val MIN_COVER = 50.0    // غطاء أدنى للمنشآت المائية mm
         private const val MIN_WALL_THICKNESS = 200.0 // سمك أدنى للجدران mm
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
-        private const val CRACK_WIDTH_LIMIT = 0.2 // أقصى عرض شق mm
         // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
         // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
         private val CRACK_STRESS_HG = arrayOf(
@@ -260,12 +259,14 @@ class ECPTank : TankDesign {
             shearCheck, "ECP 203-2025 Eq 4-29 (printed 4-22): Vc = 0.16×√(fcu/γc)×b×d"
         ))
 
-        // فحص عرض الشق
-        val steelStress = Mu * 1e6 / (asProvided * leverArm)
-        val crackWidth = 0.0001 * steelStress * max(2.0, (wallThickness - MIN_COVER) / barDiameter)
+        // التحكم في التشرخ بحد إجهاد تشغيل الحديد — ECP 203-2025 Tables 4-14/4-15 (printed 4-74)
+        // يستخدم عزم الخدمة (غير مضروب في معاملات التحميل)
+        val fsService = maxMoment * 1e6 / (asProvided * leverArm)
+        val fsAllowable = allowableServiceStress(barDiameter, fy)
+        val crackSafe = fsService <= fsAllowable
         safetyChecks.add(TankSafetyCheck(
-            "Crack Width", crackWidth, CRACK_WIDTH_LIMIT, "mm",
-            crackWidth <= CRACK_WIDTH_LIMIT, "ECP 203 Sec. 8: Max crack width 0.2mm for water-retaining structures"
+            "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
+            crackSafe, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4"
         ))
 
         // فحص نسبة التسليح
@@ -288,7 +289,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearCheck && crackWidth <= CRACK_WIDTH_LIMIT && rho >= rhoMin,
+            isSafe = shearCheck && crackSafe && rho >= rhoMin,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
