@@ -11,14 +11,14 @@ import kotlin.math.*
  *
  * المراجع:
  * - SBC 304 البند 8 (البلاطات)
- * - SBC 304 البند 8.4 (الحد الأدنى للتسليح)
+ * - SBC 304 Table 7.6.1.1 printed p.48 (الحد الأدنى للتسليح)
  */
 class SBCSlab : SlabDesign {
 
     companion object {
         private const val PHI_FLEXURE = 0.90
         private const val PHI_SHEAR = 0.75
-        private const val MIN_REIN_RATIO = 0.0018  // SBC 304-8.4
+        private const val MIN_REIN_RATIO = 0.0018  // SBC 304 Table 7.6.1.1 (printed p.48) at fy=420
         private const val DEFAULT_FY = 420.0  // MPa — Grade 60 السعودي
     }
 
@@ -60,10 +60,12 @@ class SBCSlab : SlabDesign {
             0.025
         }
 
-        // الحد الأدنى (SBC 304-8.4 = ACI 7.6.1.1)
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fc_prime) / fy)
+        // الحد الأدنى للتسليح — SBC 304 Table 7.6.1.1 (printed p.48): نسبة من المساحة الكلية Ag = b×h
+        // fy < 420: 0.0020Ag — fy >= 420: الأكبر من 0.0018×420/fy و 0.0014 من Ag
+        val rhoMinTable = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val rhoFinal = rho.coerceIn(0.0, 0.025)
-        val asRequired = max(rhoFinal, rhoMin) * b * effectiveDepth
+        val asFlexural = rhoFinal * b * effectiveDepth
+        val asRequired = max(asFlexural, rhoMinTable * b * slabThickness)
 
         // 2. اختيار القضبان
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0)
@@ -87,7 +89,7 @@ class SBCSlab : SlabDesign {
             warnings.add("SBC: Shear exceeds capacity - increase thickness")
         }
 
-        val utilizationRatio = rhoFinal / rhoMin.coerceAtLeast(0.001)
+        val utilizationRatio = rhoFinal / rhoMinTable.coerceAtLeast(0.001)
 
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
         codeNotes.add("SBC 304: One-Way Slab")
