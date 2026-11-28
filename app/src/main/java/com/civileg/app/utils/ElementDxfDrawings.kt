@@ -435,23 +435,21 @@ object ElementDxfDrawings {
         if (barDiaMm > 0.0) {
             val hk = (waistThicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
             val shapes = ArrayList<BarShape>()
-            shapes += BarShape("M1", "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} (soffit, hooked at both supports)",
-                listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk), "hook length derived, code page pending")
+            val wStair = stairWidthMm
+            fun nAcross(sp: Double): Int = if (sp > 0.0 && wStair > 0.0) kotlin.math.floor((wStair - 2.0 * coverMm) / sp).toInt() + 1 else 0
+            shapes += BarShape("1", listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk), barDiaMm, barSpacingMm, nAcross(barSpacingMm))
             if (topBarDiaMm > 0.0) {
                 val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
-                shapes += BarShape("M2", "TOP Ø${fmt(topBarDiaMm)} @ ${fmt(topBarSpacingMm)} (each support, bent down)",
-                    listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0), "extension L/4 derived, code page 4-2-5 pending")
+                shapes += BarShape("2", listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0), topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm))
             }
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
-                shapes += BarShape("M3", "SECONDARY Ø${fmt(distBarDiaMm)} @ ${fmt(distBarSpacingMm)} (straight, across the width)",
-                    listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), "bar diameter and spacing from the calc")
-                shapes += BarShape("M4", "STEP bar, one per step (riser and tread nose, El-Leithy p.30)",
-                    listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm), "diameter not calculated")
+                val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
+                shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd)
+                shapes += BarShape("4", listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm), 0.0, 0.0, steps)
             }
             if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
                 val lh = hk.coerceAtMost(landingThicknessMm - 2.0 * coverMm)
-                shapes += BarShape("M5", "LANDING Ø${fmt(landingBarDiaMm)} @ ${fmt(landingBarSpacingMm)} (preliminary, hooked)",
-                    listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh), "preliminary one-way strip")
+                shapes += BarShape("5", listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh), landingBarDiaMm, landingBarSpacingMm, nAcross(landingBarSpacingMm))
             }
             val panelW = maxOf(1800.0, (runMm + landLen) * 0.45)
             val panelLeft = runMm + landLen + 500.0
@@ -609,21 +607,30 @@ object ElementDxfDrawings {
         // the element dimensions are known, avoiding a duplicated outline.
     }
 
-    /** One bar mark for the bar shapes panel: a path in real millimetres (bend points in order). */
-    data class BarShape(val mark: String, val description: String, val path: List<Pair<Double, Double>>, val note: String = "")
+    /** One bar mark for the bar shapes panel: a path in real millimetres (bend points in order) plus its schedule data. */
+    data class BarShape(
+        val mark: String,
+        val path: List<Pair<Double, Double>>,
+        val diameterMm: Double,
+        val spacingMm: Double = 0.0,
+        val count: Int = 0
+    )
 
     /**
-     * Generic bar shapes panel (shared by every element page): one cell per bar mark with the bar drawn to scale,
-     * the length of each straight segment, the bend points and a legend line. Lengths are the plan dimensions that
-     * the calc and the inputs give; they are not cutting lengths unless the caller says so in [BarShape.note].
+     * Generic bar shapes panel (shared by every element page). Each cell shows only the bar drawn to scale with the
+     * length of each straight segment and its mark number. Under the cells a bar schedule table gives mark, diameter,
+     * developed length, spacing and count. Explanatory notes belong in the drawing's review notes, not in the panel.
      */
     fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
         if (shapes.isEmpty()) return
         val th = (width / 36.0).coerceIn(22.0, 60.0)
         ex.addText(left, top - th * 1.2, heading, th, "TEXT")
         ex.addPolyline(listOf(left to top, left + width to top, left + width to top - height, left to top - height), "DIMENSIONS", closed = true)
-        val bodyTop = top - th * 2.2
-        val cellH = (height - th * 2.2) / shapes.size
+        val rowH = th * 1.7
+        val tableH = rowH * (shapes.size + 1) + th
+        val bodyTop = top - th * 2.0
+        val cellsH = (height - th * 2.0 - tableH).coerceAtLeast(shapes.size * th * 4.0)
+        val cellH = cellsH / shapes.size
         shapes.forEachIndexed { i, sh ->
             val cTop = bodyTop - i * cellH
             if (i > 0) ex.addLine2D(left, cTop, left + width, cTop, "DIMENSIONS")
@@ -631,29 +638,44 @@ object ElementDxfDrawings {
             val ys = sh.path.map { it.second }
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
-            val areaW = width * 0.78
-            val areaH = cellH - th * 5.6
-            val sc = minOf(areaW / bw, areaH.coerceAtLeast(th) / bh)
-            val ox = left + width * 0.11 - xs.min() * sc
-            val oy = cTop - th * 2.4 - areaH.coerceAtLeast(th) + (areaH.coerceAtLeast(th) - bh * sc) / 2.0 - ys.min() * sc
+            val areaW = width * 0.74
+            val areaH = (cellH - th * 3.2).coerceAtLeast(th)
+            val sc = minOf(areaW / bw, areaH / bh)
+            val ox = left + width * 0.13 - xs.min() * sc
+            val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
             val pts = sh.path.map { (ox + it.first * sc) to (oy + it.second * sc) }
             ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
-            var total = 0.0
             for (k in 0 until sh.path.size - 1) {
                 val (x1, y1) = sh.path[k]
                 val (x2, y2) = sh.path[k + 1]
                 val len = kotlin.math.hypot(x2 - x1, y2 - y1)
-                total += len
                 val mx = (pts[k].first + pts[k + 1].first) / 2.0
                 val my = (pts[k].second + pts[k + 1].second) / 2.0
                 val horizontal = kotlin.math.abs(x2 - x1) >= kotlin.math.abs(y2 - y1)
                 if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, fmt(len), th * 0.7, "DIMENSIONS")
                 else ex.addText(mx + th * 0.6, my, fmt(len), th * 0.7, "DIMENSIONS", 90.0)
             }
-            ex.addText(left + th * 0.5, cTop - th * 0.9, "${sh.mark}  ${sh.description}", th * 0.75, "TEXT")
-            ex.addText(left + th * 0.5, cTop - cellH + th * 2.3, "developed length ${fmt(total)} mm (plan dimensions)", th * 0.65, "TEXT")
-            if (sh.note.isNotBlank()) ex.addText(left + th * 0.5, cTop - cellH + th * 1.2, sh.note, th * 0.6, "TEXT")
+            // Mark number only, in a circle at the cell's left.
+            ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
+            ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.7, "TEXT")
         }
+        // Bar schedule table under the shapes.
+        val tTop = top - th * 2.0 - cellsH - th * 0.5
+        val colX = listOf(0.0, 0.14, 0.30, 0.52, 0.76).map { left + width * it }
+        val heads = listOf("MARK", "DIA", "LENGTH", "SPACING", "COUNT")
+        ex.addLine2D(left, tTop, left + width, tTop, "DIMENSIONS")
+        heads.forEachIndexed { c, h -> ex.addText(colX[c] + th * 0.4, tTop - rowH * 0.7, h, th * 0.7, "TEXT") }
+        ex.addLine2D(left, tTop - rowH, left + width, tTop - rowH, "DIMENSIONS")
+        shapes.forEachIndexed { i, sh ->
+            val y = tTop - rowH * (i + 1)
+            var total = 0.0
+            for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
+            val vals = listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", fmt(total), if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-")
+            vals.forEachIndexed { c, v -> ex.addText(colX[c] + th * 0.4, y - rowH * 0.7, v, th * 0.7, "TEXT") }
+            ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
+        }
+        for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
+        ex.addText(left + th * 0.4, tTop - rowH * (shapes.size + 1) - th * 0.8, "mm. Lengths = plan dimensions.", th * 0.6, "TEXT")
     }
 
     private fun DxfExporter.notes(
