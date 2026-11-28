@@ -7,30 +7,33 @@ import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 
 /**
- * تصميم خزانات المياه حسب ACI 318 / ACI 350-06 (Environmental Concrete Structures)
+ * تصميم خزانات المياه حسب ACI 318-14 (= SBC 304-CR-18)
+ * (مراجع ACI 350-06 غير متاحة بمصدر حر — حُذفت قيمها غير الموثقة)
  * يغطي الخزانات المستطيلة والدائرية (أرضية، مرتفعة، تحت الأرض)
  *
  * الاختلافات عن ECP:
  * - f'c = 0.8 × fcu (تحويل مكعب لأسطوانة)
- * - φ = 0.65 للانحناء (ACI 350-06 §9.2.7 للمنشآت المائية)
+ * - φ = 0.90 للانحناء، 0.75 للقص (Table 21.2.1, printed p.167)
  * - φ = 0.75 للقص
  * - طريقة Rn-ρ بدلاً من K-method
- * - معامل تحميل السائل: 1.4F (ACI 350-06)
- * - أقصى عرض شق: 0.25mm (ACI 350 vs 0.2mm ECP)
+ * - معامل تحميل السائل: 1.4F (§5.3.7(a), printed p.30)
+ * - ضبط الشقوق: إجهاد خدمة + حدود التباعد (24.3.2.1 + Table 24.3.2)
  */
 class ACITank : TankDesign {
 
     companion object {
-        private const val PHI_FLEXURE = 0.65  // ACI 350-06 §9.2.7: environmental structures under fluid loads
+        private const val PHI_FLEXURE = 0.90  // ACI 318-14 (= SBC 304-CR-18) Table 21.2.1, printed p.167 of SBC 304
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
         private const val MIN_COVER = 50.0
         private const val MIN_WALL_THICKNESS = 200.0
         private const val MIN_BASE_THICKNESS = 250.0
-        private const val CRACK_WIDTH_LIMIT = 0.25 // ACI 350-06: 0.25mm
-        private const val MIN_RHO_ENV = 0.0020  // ACI 350-06: 0.20% min for environmental
-        private const val FLUID_LOAD_FACTOR = 1.4  // ACI 350-06 Sec. 9.2.1
+        // ACI 350-06 could not be obtained from a free/legal source (paid, $205 at concrete.org).
+        // Its unverifiable values (phi=0.65, 0.25mm crack limit, 0.20% environmental min) are REMOVED
+        // per the no-unsourced-values rule; this page is rebased on ACI 318-14 = SBC 304-CR-18 (on hand).
+        // Wall minima: Table 11.6.1 (printed p.87) on gross area; base slab: Table 7.6.1.1 (printed p.48).
+        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304/ACI 318-14 §5.3.7(a) (printed p.30): F alone or with D
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
         private const val CONCRETE_COST_PER_M3 = 5000.0
         private const val STEEL_COST_PER_TON = 55000.0
@@ -108,9 +111,12 @@ class ACITank : TankDesign {
             val tankWeight = concreteVolume * CONCRETE_DENSITY
             val upliftForce = L * B * H * GAMMA_W
             upliftFS = tankWeight / upliftForce
+            // Buoyancy: resisting dead load at 0.9 vs uplift at 1.0F —
+            // ACI 318-14/SBC 304 5.3.1 uplift combos (printed p.31) + 5.3.7(c) (printed p.30):
+            // FS >= 1/0.9 = 1.111 replaces the unverifiable "ACI 350" 1.25
             safetyChecks.add(TankSafetyCheck(
-                "Uplift Safety Factor", upliftFS, 1.25, "-",
-                upliftFS >= 1.25, "ACI 350-06: Stability against buoyancy"
+                "Uplift Safety Factor", upliftFS, 1.111, "-",
+                upliftFS >= 1.111, "SBC 304/ACI 318-14: 0.9D vs uplift (5.3.1 p.31, 5.3.7(c) p.30) -> FS >= 1.111"
             ))
         }
 
@@ -129,7 +135,7 @@ class ACITank : TankDesign {
             pressure = maxPressure,
             maxMomentWall = if (isCircular) GAMMA_W * hW * hW * hW / 15.0 * FLUID_LOAD_FACTOR else GAMMA_W * hW * hW * hW / 6.0 * FLUID_LOAD_FACTOR,
             maxMomentBase = { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW * FLUID_LOAD_FACTOR; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 }(),
-            maxShearWall = GAMMA_W * hW * hW / 2.0,
+            maxShearWall = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when (type) {
                 TankType.RECTANGULAR_GROUND -> "ACI 350-06: Ground Rectangular - Cantilever Wall"
