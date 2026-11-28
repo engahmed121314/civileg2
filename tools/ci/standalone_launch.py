@@ -199,11 +199,7 @@ def stair_codes():
     open(f"{out}/sc-crash-log.txt", "wb").write(adb("logcat", "-b", "crash", "-d").stdout)
 def stair_beam_block():
     """Stair supported on beams: tick the option, fill the beam and stirrup inputs, design, export the DXF."""
-    for _ in range(3):
-        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.2)
-    focus = [l for l in adb("shell", "dumpsys", "window").stdout.splitlines() if b"mCurrentFocus" in l]
-    if not focus or pkg.encode() not in focus[0]:
-        adb("shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"); time.sleep(8)
+    restart_app()  # a fixed restart: the earlier back-then-check-focus raced with the app closing and left the launcher on screen
     ensure_home()
     log.append(("beam_stair_design_tab", tap_text(["التصميم"], "bs-d-design", exact=True)))
     scroll_top(3)
