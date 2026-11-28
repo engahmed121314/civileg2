@@ -507,8 +507,39 @@ object ElementDxfDrawings {
                 val lh = hk.coerceAtMost(landingThicknessMm - 2.0 * coverMm)
                 shapes += BarShape("5", listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh), landingBarDiaMm, landingBarSpacingMm, nAcross(landingBarSpacingMm))
             }
+            // Cross-section 1-1 across the flight width (El-Leithy 2013 p.20, p.30): main bars at the soffit, top bars, secondary bars across.
+            var secRight = runMm + landLen + 500.0
+            if (wStair > 0.0) {
+                val sx0 = runMm + landLen + 600.0
+                val sy0 = 700.0
+                val th = 60.0
+                val r = 55.0
+                ex.addText(sx0, sy0 + waistThicknessMm + 420.0, "SECTION 1-1", th, "TEXT")
+                ex.addPolyline(listOf(sx0 to sy0, sx0 + wStair to sy0, sx0 + wStair to sy0 + waistThicknessMm, sx0 to sy0 + waistThicknessMm), "SLABS", closed = true)
+                ex.addDimensionH(sx0, sx0 + wStair, sy0 - 250.0, fmt(wStair), offset = 100.0)
+                ex.addDimensionV(sy0, sy0 + waistThicknessMm, sx0 + wStair + 120.0, fmt(waistThicknessMm), offset = 100.0)
+                val yb = sy0 + coverMm + barDiaMm / 2.0
+                val spB = barSpacingMm.coerceAtLeast(wStair / 40.0)
+                var xb = sx0 + coverMm + barDiaMm / 2.0
+                var firstX = xb
+                while (xb <= sx0 + wStair - coverMm) { ex.rebar(xb, yb, barDiaMm); xb += spB }
+                if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+                    val yt = sy0 + waistThicknessMm - coverMm - topBarDiaMm / 2.0
+                    val spT = topBarSpacingMm.coerceAtLeast(wStair / 40.0)
+                    var xt = sx0 + coverMm + topBarDiaMm / 2.0
+                    while (xt <= sx0 + wStair - coverMm) { ex.rebar(xt, yt, topBarDiaMm); xt += spT }
+                    callout(ex, "2", sx0 + wStair * 0.75, sy0 + waistThicknessMm + 260.0, sx0 + wStair * 0.75 - 40.0, yt, r)
+                }
+                if (distBarDiaMm > 0.0) {
+                    val yd = yb + barDiaMm / 2.0 + distBarDiaMm / 2.0
+                    ex.addLine2D(sx0 + coverMm, yd, sx0 + wStair - coverMm, yd, "0_REBAR_DISTRIBUTION")
+                    callout(ex, "3", sx0 + wStair * 0.25, sy0 + waistThicknessMm + 260.0, sx0 + wStair * 0.25, yd, r)
+                }
+                callout(ex, "1", sx0 + wStair * 0.5, sy0 - 520.0, firstX + spB * kotlin.math.floor(wStair * 0.5 / spB), yb, r)
+                secRight = sx0 + wStair + 700.0
+            }
             val panelW = maxOf(1800.0, (runMm + landLen) * 0.45)
-            val panelLeft = runMm + landLen + 500.0
+            val panelLeft = secRight
             barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
             sheetW = panelLeft + panelW
         }
