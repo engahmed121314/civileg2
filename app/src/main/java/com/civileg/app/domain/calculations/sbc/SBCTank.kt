@@ -9,8 +9,8 @@ import kotlin.math.*
 /**
  * تصميم خزانات المياه حسب SBC 304
  * SBC 304 يتبع منهجية ACI 318/350 للمنشآت المائية مع اختلاف في:
- * - f'c = 0.67 × fcu / γc (مكافئ)
- * - نفس معاملات φ: 0.90 للانحناء، 0.75 للقص
+ * - f'c = 0.8 × fcu (تحويل مكعب-أسطوانة؛ لا يوجد γc في SBC 304)
+ * - معاملات φ: 0.90 للانحناء، 0.75 للقص (Table 21.2.1, printed p.167)
  * - معامل تحميل السائل: 1.4F
  * - أقطار حديد مختلفة (14, 16, 20, 25, 32mm شائعة في السوق السعودي)
  */
@@ -19,7 +19,6 @@ class SBCTank : TankDesign {
     companion object {
         private const val PHI_FLEXURE = 0.90
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_C = 1.5
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
         private const val MIN_COVER = 50.0
@@ -130,7 +129,7 @@ class SBCTank : TankDesign {
             pressure = maxPressure,
             maxMomentWall = if (isCircular) GAMMA_W * hW * hW * hW / 15.0 * FLUID_LOAD_FACTOR else GAMMA_W * hW * hW * hW / 6.0 * FLUID_LOAD_FACTOR,
             maxMomentBase = { val baseSelfWeight = baseThickness / 1000.0 * CONCRETE_DENSITY; val waterPressureOnBase = GAMMA_W * hW * FLUID_LOAD_FACTOR; val totalPressure = waterPressureOnBase + baseSelfWeight; val projection = if (isCircular) min(L, B) / 2.0 else min(L, B) / 2.0 - wallThickness / 2000.0; totalPressure * projection * projection / 2.0 }(),
-            maxShearWall = GAMMA_W * hW * hW / 2.0,
+            maxShearWall = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when (type) {
                 TankType.RECTANGULAR_GROUND -> "SBC 304: Ground Rectangular - Cantilever Wall"
@@ -226,7 +225,7 @@ class SBCTank : TankDesign {
         ))
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
-        codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.67×fcu/γc)", fcPrime))
+        codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.8×fcu)", fcPrime))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
 
