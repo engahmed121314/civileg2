@@ -124,7 +124,7 @@ class ECPRetainingWall : RetainingWallDesign {
                 (0.5 * 9.81 * hWaterStem.pow(2) * (2.0/3.0) * stemH) + // water pressure moment
                 (Ka * q * stemH.pow(2) / 2)
             stemShearUnfactored = Ka * gammaEff * stemH.pow(2) / 2 +
-                9.81 * hWaterStem * stemH +
+                9.81 * hWaterStem * stemH / 2.0 +  // hydrostatic resultant 0.5*gammaw*H^2 (was missing the 1/2)
                 Ka * q * stemH
         } else if (zwtRelative >= stemH) {
             // Water table below stem base: dry stem

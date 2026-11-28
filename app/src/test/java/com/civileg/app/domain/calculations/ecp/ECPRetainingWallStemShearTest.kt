@@ -33,6 +33,23 @@ class ECPRetainingWallStemShearTest {
         assertEquals(0.653197, 0.16 * Math.sqrt(25.0 / 1.5), 1e-6)
     }
 
+    /**
+     * Finding 36: fully submerged stem (water table at/above stem top) - the hydrostatic
+     * resultant on the stem is 0.5*gammaw*H^2; the engine used gammaw*H^2 (2x).
+     *
+     * Hand calc (H=4.0, tBase=0.4 -> stemH=3.6; gamma=18, phi=30 -> Ka=tan^2(30)=1/3; q=10;
+     * waterTableDepth=0.2 <= tFooting -> fully submerged):
+     *   soil:   Ka*(18-9.81)*3.6^2/2 = 17.6904
+     *   water:  9.81*3.6^2/2         = 63.5688  (was 127.1376)
+     *   surch.: Ka*10*3.6            = 12.0
+     *   total unfactored = 93.2592 -> Vu = 1.6 x 93.2592 = 149.2147 kN/m (was 250.9248)
+     */
+    @Test
+    fun `fully submerged stem shear uses half gamma H squared`() {
+        val result = wall.designRetainingWall(input(waterTableDepth = 0.2))
+        assertEquals(149.2147, result.stemShear, 0.001)
+    }
+
     @Test
     fun `qcu scales with fcu`() {
         val r40 = wall.designRetainingWall(input(fcu = 40.0))
