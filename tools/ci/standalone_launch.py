@@ -450,6 +450,11 @@ def steel_block():
     for k in range(6):
         shot(f"steel-member-{k}"); dump(f"steel-member-{k}"); steel_up(2)
     open(f"{out}/steel-crash-log.txt", "wb").write(adb("logcat", "-b", "crash", "-d").stdout)
+# Guard: exactly one *_ONLY marker may exist, else the launch runs the wrong page.
+_markers = [m for m in ("STEEL_ONLY", "EXPORT_ONLY", "CALCPAGES_ONLY", "FOOTING_ONLY", "STAIR_ONLY") if os.path.exists("tools/ci/" + m)]
+print("LAUNCH MARKERS:", _markers)
+if len(_markers) > 1:
+    sys.exit("more than one launch marker present: " + ",".join(_markers))
 if os.path.exists("tools/ci/STEEL_ONLY"):
     try:
         steel_block()
