@@ -212,8 +212,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val rho = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / fy))) / m
         val As = rho * ribWidth * d
 
-        // Min steel per SBC 304
-        val minAs = max(0.15 / 100.0 * ribWidth * d, 1.3 * As / 100.0)
+        // Min steel — SBC 304 §9.6.1.2 (printed p.67): greater of 0.25*sqrt(fc')/fy and 1.4/fy, x bw*d
+        val minAs = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * ribWidth * d
 
         val AsProvided = maxOf(As, minAs)
 
@@ -316,8 +316,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val rho = if (discriminant > 0) (1.0 - sqrt(discriminant)) / m else 0.0
         val As = rho * b * d
 
-        // Min steel per SBC 304 §9.6.1
-        val minAs = max(0.15 / 100.0 * b * d, 1.3 * As / 100.0)
+        // Min steel — SBC 304 §9.6.1.2 (printed p.67): greater of 0.25*sqrt(fc')/fy and 1.4/fy, x b*d
+        val minAs = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * b * d
         val AsProvided = maxOf(As, minAs)
 
         // Bar selection — Saudi market sizes
