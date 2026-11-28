@@ -272,21 +272,31 @@ object ElementDxfDrawings {
         ex.addDimensionV(0.0, secH, secX + sw + 450.0, fmt(widthMm), offset = 100.0)
         // Shapes and schedule
         val barLen = heightMm - coverMm
-        val shapePath = listOf(-hook to 0.0, 0.0 to 0.0, 0.0 to barLen + lap)
+        val shapePath = listOf(-hook to 0.0, 0.0 to 0.0, 0.0 to barLen, 0.0 to barLen + lap)
         // Bar: 90 degree hook at the foot, clear height, compression lap at the head.
         val cutL = Detailing.cutLength(listOf(hook to 0.0, 0.0 to 0.0, 0.0 to barLen + lap), barDiaMm)
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL)
-        shapes += BarShape("2", closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm)), tieDiaMm, sT, nTies, closedStirrupNoLabel,
-            Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm))
+        shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL, labels = mapOf(0 to fmt(hook), 2 to "${fmt(lap)} lap"),
+            drawPath = listOf(-900.0 to 0.0, 0.0 to 0.0, 0.0 to 1700.0, 0.0 to 2100.0),
+            basis = listOf("${fmt(hook)} (90deg hook) + ${fmt(barLen)} + ${fmt(lap)} lap = ${fmt(hook + barLen + lap)}", "less 90deg bend ${fmt(hook + barLen + lap - cutL)} = ${fmt(cutL)}"))
+        run {
+            val p2 = closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm))
+            val hookIdx = (0 until p2.size - 1).filter { k -> kotlin.math.abs(kotlin.math.hypot(p2[k + 1].first - p2[k].first, p2[k + 1].second - p2[k].second) - Detailing.stirrupExt(tieDiaMm)) < 1.0 }
+            val c2 = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
+            shapes += BarShape("2", p2, tieDiaMm, sT, nTies, closedStirrupNoLabel, c2,
+                labels = hookIdx.associateWith { fmt(Detailing.stirrupExt(tieDiaMm)) },
+                basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"))
+        }
         if (nCrossSets > 0) {
             val spanOut = (if (crossAcross) widthMm else depthMm) - 2.0 * coverMm
             val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
             val ext = Detailing.stirrupExt(tieDiaMm)
             // Centreline span, one 135 degree hook and one 90 degree hook (Tables 25.3.2 p.212: extension greater of 6 db and 75 mm), rounded up to 10 mm like mark 2.
             val cutX = Math.ceil(((spanOut - tieDiaMm) + (135.0 / 180.0) * Math.PI * rc + ext + 0.5 * Math.PI * rc + ext) / 10.0) * 10.0
-            val pX = listOf(0.0 to ext, 0.0 to 0.0, spanOut to 0.0, spanOut to ext)
-            shapes += BarShape("3", pX, tieDiaMm, sT, nTies * nCrossSets, cutMm = cutX)
+            val a135 = Math.toRadians(135.0)
+            val pX = listOf(0.0 to ext, 0.0 to 0.0, spanOut to 0.0, (spanOut + ext * Math.cos(a135)) to ext * Math.sin(a135))
+            shapes += BarShape("3", pX, tieDiaMm, sT, nTies * nCrossSets, cutMm = cutX, labels = mapOf(0 to "${fmt(ext)} 90deg", 2 to "${fmt(ext)} 135deg"),
+                basis = listOf("${fmt(spanOut - tieDiaMm)} centreline + 135deg arc + ${fmt(ext)} + 90deg arc + ${fmt(ext)}", "= ${String.format(java.util.Locale.US, "%.1f", (spanOut - tieDiaMm) + (135.0 / 180.0) * Math.PI * rc + ext + 0.5 * Math.PI * rc + ext)} up to ${fmt(cutX)}, one per tie level"))
         }
         val panelLeft = secX + sw + 1800.0
         val panelW = 2600.0
@@ -1281,7 +1291,13 @@ object ElementDxfDrawings {
         /** Segment indexes whose length label is left out (repeated or tiny segments). */
         val noLabel: Set<Int> = emptySet(),
         /** Cutting length in mm (hooks, bends and laps included) when the caller computed it; otherwise the drawn path length. */
-        val cutMm: Double = 0.0
+        val cutMm: Double = 0.0,
+        /** Replacement length labels by segment index (for example "75 135deg" on a hook leg). */
+        val labels: Map<Int, String> = emptyMap(),
+        /** Cut-length basis printed under the shape, one short line each. */
+        val basis: List<String> = emptyList(),
+        /** Same points as path but spaced for readability (not to scale); labels still use the real path lengths. */
+        val drawPath: List<Pair<Double, Double>>? = null
     )
 
     /**
@@ -1370,16 +1386,17 @@ object ElementDxfDrawings {
         shapes.forEachIndexed { i, sh ->
             val cTop = bodyTop - i * cellH
             if (i > 0) ex.addLine2D(left, cTop, left + width, cTop, "DIMENSIONS")
-            val xs = sh.path.map { it.first }
-            val ys = sh.path.map { it.second }
+            val dp = sh.drawPath ?: sh.path
+            val xs = dp.map { it.first }
+            val ys = dp.map { it.second }
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
             val areaW = width * 0.74
-            val areaH = (cellH - th * 3.2).coerceAtLeast(th)
+            val areaH = (cellH - th * 3.2 - sh.basis.size * th * 0.9).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
             val ox = left + width * 0.13 - xs.min() * sc
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
-            val pts = sh.path.map { (ox + it.first * sc) to (oy + it.second * sc) }
+            val pts = dp.map { (ox + it.first * sc) to (oy + it.second * sc) }
             ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
             for (k in 0 until sh.path.size - 1) {
                 val (x1, y1) = sh.path[k]
@@ -1387,10 +1404,14 @@ object ElementDxfDrawings {
                 val len = kotlin.math.hypot(x2 - x1, y2 - y1)
                 val mx = (pts[k].first + pts[k + 1].first) / 2.0
                 val my = (pts[k].second + pts[k + 1].second) / 2.0
-                val horizontal = kotlin.math.abs(x2 - x1) >= kotlin.math.abs(y2 - y1)
+                val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
                 if (k in sh.noLabel) continue
-                if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, fmt(len), th * 0.7, "DIMENSIONS")
-                else ex.addText(mx + th * 0.6, my, fmt(len), th * 0.7, "DIMENSIONS", 90.0)
+                val lab = sh.labels[k] ?: fmt(len)
+                if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, lab, th * 0.7, "DIMENSIONS")
+                else ex.addText(mx + th * 0.6, my, lab, th * 0.7, "DIMENSIONS", 90.0)
+            }
+            sh.basis.forEachIndexed { bi, line ->
+                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (sh.basis.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
             }
             // Mark number only, in a circle at the cell's left.
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
