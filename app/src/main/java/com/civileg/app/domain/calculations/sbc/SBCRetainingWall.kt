@@ -256,10 +256,10 @@ class SBCRetainingWall : RetainingWallDesign {
         // 7. تجميع فحوصات الأمان — SBC 304
         // ══════════════════════════════════════════════════════════════
         val checks = listOf(
-            WallSafetyCheck("OT FS", otFS >= OT_FS_LIMIT, otFS, OT_FS_LIMIT,
-                "SBC 304: FS=${"%.2f".format(otFS)} >= ${OT_FS_LIMIT}"),
-            WallSafetyCheck("Sliding FS", slideFS >= SLIDE_FS_LIMIT, slideFS, SLIDE_FS_LIMIT,
-                "SBC 304: FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT}"),
+            WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
+                "SBC 304: FS=${"%.2f".format(otFS)} >= ${otLimit}"),
+            WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
+                "SBC 304: FS=${"%.2f".format(slideFS)} >= ${slideLimit}"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As * 0.95, AsProv, As,
@@ -275,13 +275,13 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         val notes = mutableListOf(
             "SBC 304-CR-2018: جدران الاستناد",
-            "SBC 304 جدول 21.2.1 (ص 167): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
-            "SBC 304 جدول 5.3.1 + §5.3.8 (ص 30): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
+            "SBC 304 جدول 21.2.1 (ص 169): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
+            "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
-            "FS_OT ≥ ${OT_FS_LIMIT}, FS_Slide ≥ ${SLIDE_FS_LIMIT} (SBC §13)"
+            "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (SBC §13)"
         )
 
         if (hWater > 0) {
