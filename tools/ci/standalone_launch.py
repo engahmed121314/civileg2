@@ -199,8 +199,7 @@ def stair_codes():
     open(f"{out}/sc-crash-log.txt", "wb").write(adb("logcat", "-b", "crash", "-d").stdout)
 def stair_beam_block():
     """Stair supported on beams: tick the option, fill the beam and stirrup inputs, design, export the DXF."""
-    restart_app()  # a fixed restart: the earlier back-then-check-focus raced with the app closing and left the launcher on screen
-    ensure_home()
+    restart_app()  # a fresh start lands on the app home screen; BACK there would leave the app (ensure_home pressed BACK and showed the launcher)
     log.append(("beam_stair_design_tab", tap_text(["التصميم"], "bs-d-design", exact=True)))
     scroll_top(3)
     ok = False
