@@ -31,22 +31,18 @@ import kotlin.math.*
 class SBCJoistSlab : HordiSlabDesign {
 
     companion object {
-        // SBC 304 partial safety factors (mandated by SBC 304 §4.2)
-        private const val GAMMA_C = 1.5    // SBC 304-4.2.2: γc for concrete
-        private const val GAMMA_S = 1.15   // SBC 304-4.2.2: γs for steel
+        // SBC 304-CR-18 is ACI 318-14 format: phi factors only, no gamma_c/gamma_s
+        private const val PHI_FLEXURE = 0.9  // Table 21.2.1 (printed p.167), tension-controlled
+        private const val PHI_SHEAR = 0.75   // Table 21.2.1 (printed p.167), shear
 
-        // SBC 304 reduction factors (used for geometry/safety checks)
-        private const val PHI_FLEXURE = 0.9
-        private const val PHI_SHEAR = 0.75
-
-        // SBC 304-8.4.2: Minimum rib width (mm)
+        // SBC 304 §9.8.1.2 (printed p.71): rib width >= 100 mm
         private const val MIN_RIB_WIDTH = 100.0
 
-        // SBC 304-8.4.3: Maximum rib depth-to-width ratio
+        // SBC 304 §9.8.1.3 (printed p.71): rib depth <= 3.5 x min width
         private const val MAX_RIB_DEPTH_RATIO = 3.5
 
-        // SBC 304-8.4.1: Maximum clear spacing between ribs (mm)
-        private const val MAX_CLEAR_SPACING = 700.0
+        // SBC 304 §9.8.1.4 (printed p.71): clear spacing between ribs <= 750 mm
+        private const val MAX_CLEAR_SPACING = 750.0
 
         // Cover to reinforcement (mm) — SBC 304-4.4.1
         private const val MIN_COVER = 20.0
@@ -54,8 +50,8 @@ class SBCJoistSlab : HordiSlabDesign {
         // Assumed half-bar-diameter for effective depth (mm)
         private const val HALF_BAR_DIA = 10.0
 
-        // SBC 304-8.4.7: Minimum topping slab thickness (mm)
-        private const val MIN_TOPPING_THICKNESS = 50.0
+        // SBC 304 §9.8.2.1.1 (printed p.71): topping over permanent fillers >= max(clear spacing/12, 40 mm)
+        private const val MIN_TOPPING_ABSOLUTE = 40.0
 
         // SBC 304-4.3.2: Shear coefficient (0.25 per SBC, vs 0.24 in ECP)
         private const val SBC_SHEAR_COEFF = 0.25
@@ -96,37 +92,38 @@ class SBCJoistSlab : HordiSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        // ── Design strength per SBC 304 partial-factor approach ──
-        val fc = fcu / GAMMA_C          // fcd = fcu / γc  (SBC 304-4.2.2)
-        val fsd = fy / GAMMA_S          // fsd = fy  / γs  (SBC 304-4.2.2)
+        // SBC 304 = ACI 318-14 format: cylinder strength fc' = 0.8*fcu, fy direct (no gamma_c/gamma_s)
+        val fc = 0.8 * fcu
+        val fsd = fy
         val d = totalThickness - MIN_COVER - HALF_BAR_DIA  // effective depth
         codeNotes.add("Effective-depth convention fixed: d = t − ${MIN_COVER.toInt()} (cover) − ${HALF_BAR_DIA.toInt()} (half bar); caller coverMm=${coverMm.toInt()}/linkDiaMm=${linkDiaMm.toInt()}/mainBarDiaMm=${mainBarDiaMm.toInt()} accepted, not threaded. NOTE: this engine is NOT the live factory SBC path — CalculationFactory returns SBCHordiSlabDesign")
         val ribDepth = totalThickness - toppingThickness
         val hf = toppingThickness       // flange (topping) thickness
 
-        // ── SBC 304-8.4.5: Effective flange width (T-section) ──
-        // beff = min(ribSpacing, span/4 + ribWidth) per SBC 304 §8.4.5
+        // ── SBC 304 Table 6.3.2.1 (printed p.34): effective flange width of T-beams ──
+        // beff = min(ribSpacing, span/4 + ribWidth)  (overhang <= ln/8 each side + sw/2)
         val beff = min(ribSpacing, span * 1000.0 / 4.0 + ribWidth)
 
         // ── SBC 304-8.4 geometry checks ──
+        val minTopping = max((ribSpacing - ribWidth) / 12.0, MIN_TOPPING_ABSOLUTE)
         val isGeometrySafe = ribWidth >= MIN_RIB_WIDTH &&
                              ribDepth <= MAX_RIB_DEPTH_RATIO * ribWidth &&
                              (ribSpacing - ribWidth) <= MAX_CLEAR_SPACING &&
-                             toppingThickness >= MIN_TOPPING_THICKNESS
+                             toppingThickness >= minTopping
 
         if (ribWidth < MIN_RIB_WIDTH) {
-            warnings.add("SBC 304-8.4.2: Rib width ${String.format("%.0f", ribWidth)} mm < minimum ${String.format("%.0f", MIN_RIB_WIDTH)} mm")
+            warnings.add("SBC 304 §9.8.1.2: Rib width ${String.format("%.0f", ribWidth)} mm < minimum ${String.format("%.0f", MIN_RIB_WIDTH)} mm")
         }
         if (ribDepth > MAX_RIB_DEPTH_RATIO * ribWidth) {
-            warnings.add("SBC 304-8.4.3: Rib depth/width ratio exceeds ${MAX_RIB_DEPTH_RATIO}")
+            warnings.add("SBC 304 §9.8.1.3: Rib depth/width ratio exceeds ${MAX_RIB_DEPTH_RATIO}")
         }
         if ((ribSpacing - ribWidth) > MAX_CLEAR_SPACING) {
-            warnings.add("SBC 304-8.4.1: Clear spacing between ribs ${String.format("%.0f", ribSpacing - ribWidth)} mm > maximum ${String.format("%.0f", MAX_CLEAR_SPACING)} mm")
+            warnings.add("SBC 304 §9.8.1.4: Clear spacing between ribs ${String.format("%.0f", ribSpacing - ribWidth)} mm > maximum ${String.format("%.0f", MAX_CLEAR_SPACING)} mm")
         }
 
-        // SBC 304-8.4.7: Minimum topping thickness check
-        if (toppingThickness < MIN_TOPPING_THICKNESS) {
-            warnings.add("SBC 304-8.4.7: Topping thickness ${String.format("%.0f", toppingThickness)} mm < minimum ${String.format("%.0f", MIN_TOPPING_THICKNESS)} mm")
+        // SBC 304 §9.8.2.1.1 (printed p.71): topping >= max(clear/12, 40 mm) over permanent fillers
+        if (toppingThickness < minTopping) {
+            warnings.add("SBC 304 §9.8.2.1.1: Topping thickness ${String.format("%.0f", toppingThickness)} mm < minimum ${String.format("%.0f", minTopping)} mm")
         }
 
         // ── Flexure Design (SBC 304-4.2) with T-section logic ──
@@ -143,7 +140,7 @@ class SBCJoistSlab : HordiSlabDesign {
 
         if (isNeutralAxisInFlange) {
             // ── Case 1: Neutral axis in flange → design as rectangular section with beff ──
-            codeNotes.add("SBC 304-4.2: Neutral axis in flange — rectangular section with beff")
+            codeNotes.add("SBC 304 §22.2 (Whitney block): neutral axis in flange — rectangular with beff")
 
             val Rn = Mu / (PHI_FLEXURE * beff * d * d)
             val m = fsd / (0.85 * fc)
@@ -159,7 +156,7 @@ class SBCJoistSlab : HordiSlabDesign {
             }
         } else {
             // ── Case 2: Neutral axis in web → T-section design (SBC 304-4.2.3) ──
-            codeNotes.add("SBC 304-4.2.3: Neutral axis in web — T-section design")
+            codeNotes.add("SBC 304 §22.2 (Whitney block): neutral axis in web — T-section design")
 
             // Moment capacity of flange: M_flange = 0.85 × fc × (beff - bw) × hf × (d - hf/2)
             val Mflange = 0.85 * fc * (beff - bw) * hf * (d - hf / 2.0)
@@ -247,7 +244,7 @@ class SBCJoistSlab : HordiSlabDesign {
         // ── Code notes ──
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
         codeNotes.add("SBC 304 §8.4: Hordi/Joist Slab Design")
-        codeNotes.add(String.format("γc=%.2f, γs=%.2f (SBC 304-4.2.2)", GAMMA_C, GAMMA_S))
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.167); fc' = 0.8*fcu, fy direct")
         codeNotes.add(String.format("fcu=%.0f MPa → fcd=%.1f MPa, fsd=%.1f MPa", fcu, fc, fsd))
         codeNotes.add(String.format("beff=%.0f mm (SBC 304-8.4.5), bw=%.0f mm", beff, bw))
         codeNotes.add(String.format("d=%.0f mm, As_req=%.1f mm², As_prov=%.1f mm² (%dΦ%.0f)", d, AsReq, AsProvided, nBars, barDia))
