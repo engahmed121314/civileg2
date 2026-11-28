@@ -949,7 +949,8 @@ fun DrawScope.drawTextAnnotated(
                 // For centered text, allow more space to avoid wrapping
                 (canvasW * 0.9f).toInt().coerceAtLeast(100)
             } else {
-                (canvasW - x).toInt().coerceAtLeast(100)
+                // Keep a right inset of about one em so right-aligned Arabic is not cut by the card edge.
+                (canvasW - x - size * 1.2f).toInt().coerceAtLeast(100)
             }
             val layoutAlign = when {
                 center -> android.text.Layout.Alignment.ALIGN_CENTER

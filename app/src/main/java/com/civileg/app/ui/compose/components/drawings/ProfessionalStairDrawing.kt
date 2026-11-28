@@ -286,7 +286,7 @@ fun ProfessionalStairDrawing(
 
         // One full-width footer. The former fixed-width summary/title blocks
         // overprinted each other and were clipped on a phone-width canvas.
-        val footerY = ch - cfg.margin * 2.2f
+        val footerY = ch - cfg.margin * 2.2f - cfg.annotationTextSmall * 3.2f
         val sheetBasis = if (documentaryBasisLabel != null) documentaryBasisLabel.substringAfter("Reference supplied: ").substringBefore(';') + " | REVIEW ONLY" else codeLabel
         drawTextBidi(dwgFooterFmt.format("\u2066" + sheetBasis + "\u2069"), cfg.margin, footerY,
             DimensionWhite, cfg.annotationTextSmall, center = false, bold = false)
