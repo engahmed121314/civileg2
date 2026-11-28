@@ -102,14 +102,21 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         )
 
         // ── 5. Solid Head Design ────────────────────────────────────
+        // C-1: FACTORED total tributary load (was live load only).
+        val factoredTributary = wu * input.lx * input.ly / 1000000.0 // kN
+        val headDepth = input.ribHeight + input.toppingThickness // mm — solid head thickness
+        // Head strip (b = solidHeadSize) carries the panel load on the head as a
+        // cantilever from the column face: Mu = wu × hs³ / 8 (conservative).
+        val headMoment = wu * (input.solidHeadSize / 1000.0).pow(3) / 8.0 // kN.m
         val solidHeadDesign = designSolidHead(
             fcu = input.fcu,
             fy = input.fy,
             solidHeadSize = input.solidHeadSize,
             ribWidth = input.ribWidth,
             columnSize = input.columnWidth,
-            axialLoad = input.liveLoad * input.lx * input.ly / 1000000.0,
-            moment = 0.0
+            axialLoad = factoredTributary,
+            moment = headMoment,
+            headDepth = headDepth
         )
 
         // ── 6. Punching Shear Check ──────────────────────────────────
@@ -118,8 +125,10 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
             fy = input.fy,
             solidHeadSize = input.solidHeadSize,
             columnSize = input.columnWidth,
-            axialLoad = input.liveLoad * input.lx * input.ly / 1000000.0,
-            shear = 0.0
+            axialLoad = factoredTributary,
+            shear = 0.0,
+            headDepth = headDepth,
+            columnDepth = input.columnDepth
         )
 
         // ── 7. Deflection Check ──────────────────────────────────────
@@ -271,7 +280,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         ribWidth: Double,
         columnSize: Double,
         axialLoad: Double,
-        moment: Double
+        moment: Double,
+        headDepth: Double
     ): WaffleSlabDesign.SolidHeadDesignResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -283,35 +293,47 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val d = 200.0 - COVER - 10.0
-        val b = 1000.0
+        // C-1: real design (was fully hardcoded: d = 200, 8Ø16@150, providedArea = 1608,
+        // requiredArea = 1000, isSafe = true). Solid head thickness = rib + topping,
+        // passed by the caller; fallback 250 mm documented when unknown.
+        val h = if (headDepth > 0) headDepth else 250.0
+        val d = h - COVER - 6.0  // 12mm bars assumed
+        val b = solidHeadSize    // head strip width, mm
+
+        // ECP flexure: As = Mu / (fy/γs × 0.8d) — §4-2-1 (printed 4-12..4-14),
+        // lever arm 0.8d consistent with the rib design in this file.
+        val asRequired = max(
+            moment * 1e6 / ((fy / GAMMA_S) * 0.8 * d),
+            0.15 / 100.0 * b * d  // min steel, same convention as the rib design
+        )
+        val barDia = 12
+        val aBar = PI * barDia * barDia / 4.0  // 113.1 mm²
+        val spacing = (floor(aBar * 1000.0 / asRequired / 10.0) * 10.0).toInt().coerceIn(100, 250)
+        val providedPerMeter = aBar * 1000.0 / spacing
+        val providedArea = providedPerMeter * b / 1000.0
+        val bars = ceil(b / spacing).toInt()
+        if (providedArea < asRequired) {
+            warnings.add("حديد الرأس الصلب أقل من المطلوب — زِد سماكة الرأس أو القطر")
+        }
 
         val flexure = RebarResult(
-            bars = 8,
-            diameter = 16,
-            spacing = 150,
-            providedArea = 1608.0,
-            requiredArea = 1000.0,
-            ratio = 0.008
+            bars = bars,
+            diameter = barDia,
+            spacing = spacing,
+            providedArea = providedArea,
+            requiredArea = asRequired,
+            ratio = providedArea / (b * d)
         )
 
-        val punching = PunchingShearCheck(
-            vu = 100.0, vc = 200.0, isSafe = true, utilizationRatio = 0.5
+        val punching = checkPunchingShear(
+            fcu = fcu, fy = fy, solidHeadSize = solidHeadSize, columnSize = columnSize,
+            axialLoad = axialLoad, shear = 0.0, headDepth = headDepth
         )
 
         return WaffleSlabDesign.SolidHeadDesignResult(
-            flexureReinforcement = RebarResult(
-                bars = 8,
-                diameter = 16,
-                spacing = 150,
-                providedArea = 1608.0,
-                requiredArea = 1000.0,
-                ratio = 0.008
-            ),
-            punchingShear = PunchingShearCheck(
-                vu = 100.0, vc = 200.0, isSafe = true, utilizationRatio = 0.5
-            ),
-            isSafe = true
+            flexureReinforcement = flexure,
+            punchingShear = punching,
+            isSafe = providedArea >= asRequired && punching.isSafe
         )
     }
 
@@ -325,7 +347,9 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         solidHeadSize: Double,
         columnSize: Double,
         axialLoad: Double,
-        shear: Double
+        shear: Double,
+        headDepth: Double,
+        columnDepth: Double
     ): WaffleSlabDesign.PunchingShearCheck {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -333,20 +357,29 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.positive("columnSize", columnSize)
         InputGuard.nonNegative("axialLoad", axialLoad)
 
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
+        // C-1: real punching (was vu = 100.0 hardcoded, vc with a meaningless
+        // perimeter and a wrong 0.75 φ). ECP §4-2-2 punching, Eqs 4-46-a/b/c
+        // (printed 4-25..4-29, same verified formulas as ECPFlatSlab.punchingCheck):
+        // no φ — γc = 1.5 is inside √(fcu/γc). Interior column (conservative bo).
+        val h = if (headDepth > 0) headDepth else 250.0
+        val d = h - COVER - 6.0
+        val colD = if (columnDepth > 0) columnDepth else columnSize
+        val b1 = columnSize + d
+        val b2 = colD + d
+        val bo = 2.0 * (b1 + b2)
+        val lambdaS = min(1.0, (1000.0 / d).pow(0.25))
+        val rootF = sqrt(fcu / GAMMA_C)
+        val aSide = min(columnSize, colD)
+        val bSide = max(columnSize, colD)
+        val qa = 0.8 * lambdaS * (4.0 * d / bo + 0.2) * rootF   // Eq 4-46-a
+        val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF // Eq 4-46-b
+        val qc = 0.316 * lambdaS * rootF                          // Eq 4-46-c
+        val qcup = min(min(qa, min(qb, qc)), 1.70)               // cap 1.70 N/mm²
+        val vc = qcup * bo * d / 1000.0  // kN
 
-        val fc = fcu / GAMMA_C
-        val bo = 4.0 * (solidHeadSize + columnSize) / 2.0
-        val d = 200.0 - COVER - 10.0
-
-        val beta = max(columnSize, solidHeadSize) / min(solidHeadSize, columnSize).coerceAtLeast(1.0)
-        val vc1 = 0.31 * sqrt(fc) * bo * d / 1000.0
-        val vc2 = 0.15 * (1.0 + 2.0 / beta) * sqrt(fc) * bo * d / 1000.0
-        val vc3 = 0.08 * (2.0 + 40.0 * d / bo) * sqrt(fc) * bo * d / 1000.0
-        val vc = minOf(vc1, vc2, vc3) * PHI_SHEAR
-
-        val vu = 100.0
+        // Factored total load on the tributary panel (conservative: full load to
+        // the critical section, no deduction inside bo).
+        val vu = axialLoad
         val isSafe = vu <= vc
 
         return PunchingShearCheck(
@@ -375,25 +408,23 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
 
-        val fc = fcu / GAMMA_C
-        val Ec = 4400.0 * sqrt(fc)
-        val Ig = 1000.0 * 300.0 * 300.0 * 300.0 / 12.0
-        val n = 200000.0 / Ec
-        val Icr = 0.35 * Ig
-        val Ie = if (n > 0) (Ig + (n - 1.0) * 0.35 * Ig) / (1.0 + 1.0) else Ig
-        val immediate = if (Ec > 0 && Ie > 0) {
-            5.0 * 10.0 * span * span / (48.0 * Ec * Ie) * 1000.0
-        } else 0.0
-
-        val longTerm = immediate * 2.0
-        val allowable = span / 250.0
-        val ratio = longTerm / allowable
-        val isSafe = longTerm <= allowable
+        // C-1: deemed span/depth route — ECP Table 4-10 (printed 4-65): ribbed
+        // slabs one-end-continuous L/t = 23 for fy = 420 (conservative vs 24 for
+        // both-ends-continuous), adjusted for other fy by Eq 4-81: ×(0.40 + fy/700).
+        // Replaces the previous fake computation (Ig = 1000×300³/12 hardcoded,
+        // w = 10 kN/m hardcoded, invented Ie).
+        val dEff = totalDepth - COVER - 6.0
+        val fyFactor = 0.40 + fy / 700.0          // Eq 4-81
+        val limitRatio = 23.0 * fyFactor           // Table 4-10, ribbed, one-end-continuous
+        val spanToDepth = span / dEff
+        val maxSpan = limitRatio * dEff
+        val ratio = spanToDepth / limitRatio
+        val isSafe = spanToDepth <= limitRatio
 
         return FlatSlabDesign.DeflectionResult(
-            immediate = immediate,
-            longTerm = longTerm,
-            allowable = allowable,
+            immediate = 0.0,
+            longTerm = 0.0,
+            allowable = maxSpan,
             isSafe = isSafe,
             ratio = ratio
         )
