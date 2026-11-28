@@ -618,13 +618,17 @@ object ElementDxfDrawings {
         return listOf(t to h - t, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, e to h, e + t to h - t)
     }
 
+    /** Segment indexes to leave unlabelled for [closedStirrupPath] (right side, top edge, second tail repeat the labelled ones). */
+    val closedStirrupNoLabel: Set<Int> = setOf(3, 4, 5)
+
     /** U stirrup with horizontal hooks turned outward at the top, for the web of a T beam under a slab (p.50, p.72). */
     fun uStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> =
         listOf(-hook to h, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, w + hook to h)
 
     /** U bracket bar (p.17, p.20 horizontal steel at the flight sides; p.134 wide-column brackets). */
-    fun bracketPath(w: Double, leg: Double): List<Pair<Double, Double>> =
-        listOf(0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg)
+    fun bracketPath(w: Double, leg: Double, hook: Double = 0.0): List<Pair<Double, Double>> =
+        if (hook > 0.0) listOf(hook to leg, 0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg, w - hook to leg)
+        else listOf(0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg)
 
     /** One bar mark for the bar shapes panel: a path in real millimetres (bend points in order) plus its schedule data. */
     data class BarShape(
@@ -632,7 +636,9 @@ object ElementDxfDrawings {
         val path: List<Pair<Double, Double>>,
         val diameterMm: Double,
         val spacingMm: Double = 0.0,
-        val count: Int = 0
+        val count: Int = 0,
+        /** Segment indexes whose length label is left out (repeated or tiny segments). */
+        val noLabel: Set<Int> = emptySet()
     )
 
     /**
@@ -671,6 +677,7 @@ object ElementDxfDrawings {
                 val mx = (pts[k].first + pts[k + 1].first) / 2.0
                 val my = (pts[k].second + pts[k + 1].second) / 2.0
                 val horizontal = kotlin.math.abs(x2 - x1) >= kotlin.math.abs(y2 - y1)
+                if (k in sh.noLabel) continue
                 if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, fmt(len), th * 0.7, "DIMENSIONS")
                 else ex.addText(mx + th * 0.6, my, fmt(len), th * 0.7, "DIMENSIONS", 90.0)
             }
