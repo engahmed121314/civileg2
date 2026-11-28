@@ -607,6 +607,25 @@ object ElementDxfDrawings {
         // the element dimensions are known, avoiding a duplicated outline.
     }
 
+    /**
+     * Stirrup and bracket shapes drawn in El-Leithy 2013 (stairs book) p.20, p.30, p.50, p.60, p.72 and p.134.
+     * Dimensions are the clear stirrup size (section size minus 2 x cover) and the hook tail length given by the caller.
+     */
+    /** Closed rectangular stirrup, both tails turned into the core (135 degree hook), as in p.50 Sec 3-3 / p.72 Sec 1-1 beam stirrup. */
+    fun closedStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> {
+        val t = hook * 0.7071
+        val e = hook * 0.35
+        return listOf(t to h - t, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, e to h, e + t to h - t)
+    }
+
+    /** U stirrup with horizontal hooks turned outward at the top, for the web of a T beam under a slab (p.50, p.72). */
+    fun uStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> =
+        listOf(-hook to h, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, w + hook to h)
+
+    /** U bracket bar (p.17, p.20 horizontal steel at the flight sides; p.134 wide-column brackets). */
+    fun bracketPath(w: Double, leg: Double): List<Pair<Double, Double>> =
+        listOf(0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg)
+
     /** One bar mark for the bar shapes panel: a path in real millimetres (bend points in order) plus its schedule data. */
     data class BarShape(
         val mark: String,
