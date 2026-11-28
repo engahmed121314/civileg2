@@ -284,6 +284,15 @@ object ElementDxfDrawings {
         )
     }
 
+    /** Mark callout: numbered circle at (cx, cy) with a leader line to the bar at (tx, ty). Same numbers as the bar shapes panel and schedule. */
+    private fun callout(ex: DxfExporter, mark: String, cx: Double, cy: Double, tx: Double, ty: Double, r: Double) {
+        val d = kotlin.math.hypot(tx - cx, ty - cy).coerceAtLeast(1e-6)
+        ex.addLine2D(cx + (tx - cx) / d * r, cy + (ty - cy) / d * r, tx, ty, "TEXT")
+        ex.addCircle(cx, cy, r, "TEXT")
+        ex.addCircle(tx, ty, r * 0.12, "TEXT")
+        ex.addText(cx - r * 0.3 * mark.length, cy - r * 0.35, mark, r * 0.9, "TEXT")
+    }
+
     /** Stair flight section: waist slab, steps and main reinforcement. */
     fun stairSection(
         title: String,
@@ -384,6 +393,37 @@ object ElementDxfDrawings {
             }
         }
         dimensionOutline(ex, runMm + landLen, totalRise + waistThicknessMm)
+        // Mark callouts on the elevation (same numbers as the bar shapes panel).
+        run {
+            val r = (totalRise / 22.0).coerceIn(60.0, 140.0)
+            val showShapes = distBarDiaMm > 0.0 && stairWidthMm > 0.0
+            // 1 main bar: callout below the soffit at 40% of the flight.
+            val t1 = barLen * 0.4
+            callout(ex, "1", t1 * ux + off * nx + nx * (-r * 3.0), t1 * uy + off * ny + ny * (-r * 3.0), t1 * ux + off * nx, t1 * uy + off * ny, r)
+            if (topBarDiaMm > 0.0) {
+                val ot = waistThicknessMm * ux - off
+                val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val t2 = ext * 0.5
+                val px = t2 * ux + ot * nx
+                val py = t2 * uy + ot * ny
+                callout(ex, "2", px + nx * r * 3.0, py + ny * r * 3.0, px, py, r)
+            }
+            if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
+                val ly = totalRise + waistThicknessMm - landingThicknessMm + coverMm + landingBarDiaMm / 2.0
+                callout(ex, "5", runMm + landLen * 0.5, ly - r * 3.0, runMm + landLen * 0.5, ly, r)
+            }
+            if (showShapes) {
+                val d3 = barLen * 0.65
+                val o2 = off + barDiaMm / 2.0 + distBarDiaMm / 2.0
+                val qx = d3 * ux + o2 * nx
+                val qy = d3 * uy + o2 * ny
+                callout(ex, "3", qx + nx * (-r * 5.0), qy + ny * (-r * 5.0), qx, qy, r)
+                val i4 = steps / 2
+                val sx4 = i4 * stepRun + coverMm
+                val sy4 = waistThicknessMm + (i4 + 1) * riseMm - coverMm
+                callout(ex, "4", sx4 + stepRun * 0.5, sy4 + r * 3.0, sx4 + stepRun * 0.5, sy4, r)
+            }
+        }
         // Plan view above the section (El-Leithy 2013 p.17, p.19-21: plan with main bars, secondary bars, top bars and the step lines).
         // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
         var sheetH = totalRise + waistThicknessMm
@@ -428,6 +468,22 @@ object ElementDxfDrawings {
             }
             ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} | SECONDARY Ø${fmt(distBarDiaMm)} @ ${fmt(distBarSpacingMm)} | TOP Ø${fmt(topBarDiaMm)} @ ${fmt(topBarSpacingMm)}", th * 0.8, "TEXT")
             ex.addDimensionV(py0, py0 + w, runMm + 150.0, fmt(w), offset = 100.0)
+            // Mark callouts on the plan (below the plan, leaders up to the bars).
+            run {
+                val r = (w / 14.0).coerceIn(40.0, 90.0)
+                val cy = py0 - r * 2.2
+                val ySec = py0 + coverMm + (barSpacingMm.coerceAtLeast(w / 40.0)) / 2.0
+                callout(ex, "1", runMm * 0.45, cy, runMm * 0.45, ySec, r)
+                if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+                    callout(ex, "2", runMm * 0.10, cy, runMm * 0.10, py0 + coverMm + topBarSpacingMm.coerceAtLeast(w / 40.0) / 2.0, r)
+                }
+                if (distBarDiaMm > 0.0) {
+                    val sp = distBarSpacingMm.coerceAtLeast(runMm / 60.0)
+                    val xs = coverMm + sp / 2.0 + sp * kotlin.math.floor(runMm * 0.65 / sp)
+                    callout(ex, "3", xs, cy, xs, py0 + w * 0.5, r)
+                    callout(ex, "4", stepRun * 3.0, cy, stepRun * 3.0, py0 + w * 0.8, r)
+                }
+            }
             sheetH = py0 + w + th * 3.0
         }
         // Bar shapes panel beside the drawing (El-Leithy 2013 p.17, p.30: shapes with hooks and bends). Dimensions come from the calc and inputs.
