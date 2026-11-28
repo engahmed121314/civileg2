@@ -176,7 +176,10 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         // 5. تصميم الإصبع (Toe) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
-        val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * 1e6
+        // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
+        // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
+        // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
+        val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0
         val toeRn = toeMu / (PHI_FLEXURE * b * toeD * toeD)
         val toeRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * toeRn / (0.85 * fc))))
@@ -255,7 +258,7 @@ class SBCRetainingWall : RetainingWallDesign {
             stemMainRebarArea = AsProv,
             stemDistributionRebar = "${distBars.first}\u03A6${distBars.second}",
             toeMoment = toeMu / 1e6,
-            toeShear = maxBP * toe,
+            toeShear = maxBP * toe * LF_LATERAL,
             toeRebar = "${tb.first}\u03A6${tb.second}",
             heelMoment = heelMu / 1e6,
             heelShear = heelLoad * heel,
