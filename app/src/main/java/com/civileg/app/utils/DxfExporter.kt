@@ -160,6 +160,10 @@ class DxfExporter {
                 ch == '\n' || ch == '\r' || ch == '\t' -> append(' ')
                 ch.code in 32..126 -> append(ch)
                 ch.code == 0x200E || ch.code == 0x200F || ch.code in 0x2066..0x2069 -> Unit
+                // AutoCAD special codes: diameter, degree, plus/minus (read by every DXF viewer).
+                ch.code == 0x00D8 || ch.code == 0x03A6 || ch.code == 0x03C6 || ch.code == 0x2300 -> append("%%c")
+                ch.code == 0x00B0 -> append("%%d")
+                ch.code == 0x00B1 -> append("%%p")
                 else -> append("\\U+%04X".format(ch.code))
             }
         }
