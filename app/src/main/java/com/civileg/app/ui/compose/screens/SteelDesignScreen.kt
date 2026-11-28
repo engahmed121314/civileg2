@@ -470,7 +470,6 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
             ResultRow(stringResource(R.string.steel_weight_m2), "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(k, "${String.format("%.2f", v)} Tons") }
-            ResultRow("Base plate / anchor bolts", "NOT ASSESSED (not designed)")
             res.footingPreliminary?.let { f ->
                 if (f.issued) {
                     ResultRow("Footing plan (PRELIMINARY)", "${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm")

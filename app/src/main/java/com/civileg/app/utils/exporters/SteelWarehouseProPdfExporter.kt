@@ -93,7 +93,6 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         // 4. Schedules
         addMemberSchedule(document, inputs, result)
         addBracingSection(document, result)
-        addConnectionSchedule(document, result)
         
         // 5. BOQ & Cost
         addMaterialTakeoff(document, result, inputs)
@@ -294,23 +293,6 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         }
     }
 
-    private fun addConnectionSchedule(document: Document, result: SteelWarehouseAnalysisResult) {
-        document.add(Paragraph("\nConnection, Plates & Anchor Bolt Schedule").setFontSize(12f).setBold().setFontColor(PRIMARY))
-        document.add(LineSeparator(SolidLine(0.5f)).setMarginBottom(5f))
-        
-        val table = Table(UnitValue.createPercentArray(floatArrayOf(25f, 40f, 15f, 20f))).useAllAvailableWidth()
-        table.addHeaderCell(headerCell("COMPONENT")).addHeaderCell(headerCell("SPECIFICATIONS / DETAILING")).addHeaderCell(headerCell("UNIT")).addHeaderCell(headerCell("STATUS"))
-        
-        // These rows mix result values with typical placeholders and no capacity check is
-        // run behind them, so none may carry PASS/SAFE.
-        table.addCell(dataCell("Base Plates (PL)", true)).addCell(dataCell("Thickness: ${result.mainFrame.basePlateThickness.toInt()}mm, Grade: S355")).addCell(dataCell("mm")).addCell(dataCell("NOT ASSESSED", true, null, NOT_ASSESSED_GRAY))
-        table.addCell(dataCell("Anchor Bolts", true, ROW_ALT)).addCell(dataCell("Type: M24 Grade 8.8, Qty: ${result.mainFrame.basePlateBoltsCount} per base", false, ROW_ALT)).addCell(dataCell("Nos", false, ROW_ALT)).addCell(dataCell("NOT ASSESSED", true, ROW_ALT, NOT_ASSESSED_GRAY))
-        table.addCell(dataCell("End Plates (PL)")).addCell(dataCell("Thickness: 20mm, Grade: S355, High-Strength Bolted (typical, not designed)")).addCell(dataCell("mm")).addCell(dataCell("NOT ASSESSED", true, null, NOT_ASSESSED_GRAY))
-
-        // The note is the last row of the table so it cannot be orphaned onto the next page.
-        table.addCell(Cell(1, 4).setBorder(null).add(Paragraph("Connection details above are typical values, not designed against the calculated forces.").setFontSize(7f).setFontColor(ColorConstants.GRAY)))
-        document.add(table)
-    }
 
     private fun addMaterialTakeoff(document: Document, result: SteelWarehouseAnalysisResult, inputs: SteelWarehouseInputs) {
         document.add(Paragraph("\nQuantity Take-off (weights from section area x length x 7850 kg/m3)").setFontSize(12f).setBold().setFontColor(PRIMARY))

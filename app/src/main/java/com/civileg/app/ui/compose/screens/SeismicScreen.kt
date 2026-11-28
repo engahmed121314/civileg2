@@ -1053,23 +1053,10 @@ fun SeismicScreen(
 fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
     // Drift is shown only when the engine produced one. No heuristic drift or pass verdict is invented:
     // SBC 301 12.8.6 needs the elastic deflections of the structural model.
+    // Drift is shown only when the engine produced one; no placeholder label is shown otherwise.
+    // SBC 301 12.8.6 drift needs elastic deflections from a structural analysis this page does not build.
     val hasEngineDrift = res.maxStoryDrift > 0.0
-    if (!hasEngineDrift) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                AppText("Story drift and stability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                AppText(
-                    "NOT ASSESSED: the story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis. غير مقيَّم: يحتاج الانحراف الطابقي إلى تحليل إنشائي.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-        return
-    }
+    if (!hasEngineDrift) return
     val drift = res.maxStoryDrift / 1000.0
     val limit = res.allowableDrift / 1000.0
     val isSafe = res.driftIsSafe
