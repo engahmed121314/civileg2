@@ -513,7 +513,8 @@ class SBCFlatSlab : FlatSlabDesign {
         val warnings = mutableListOf<String>()
 
         if (moment <= 0.001 || effectiveDepth <= 0) {
-            val minAs = getMinReinforcementRatio(fy) * stripWidth * effectiveDepth
+            // Ag = stripWidth x h; h recovered as d + cover + db/2 (d = h - cover - 6 in this engine)
+            val minAs = getMinReinforcementRatio(fy) * stripWidth * (effectiveDepth + cover + 6.0)
             val barArea = PI * 12.0 * 12.0 / 4.0
             val spacing = (barArea * stripWidth / minAs).coerceIn(50.0, getMaxBarSpacing())
             return ReinforcementDesign(minAs, minAs, 12.0, spacing, 1, true)
@@ -668,8 +669,9 @@ class SBCFlatSlab : FlatSlabDesign {
     override fun getMaxBarSpacing(): Double = 250.0  // SBC 304: min(2h, 250mm)
 
     override fun getMinReinforcementRatio(fy: Double): Double {
-        // SBC 304: max(0.6/fy, 0.0018)
-        return max(0.6 / fy, 0.0018)
+        // SBC 304 Table 8.6.1.1 (printed p.61), ratio of gross area Ag:
+        // fy < 420: 0.0020 ; fy >= 420: greater of 0.0018*420/fy and 0.0014
+        return if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
     }
 
     override fun getCodeName(): String = "SBC 304"
