@@ -170,10 +170,14 @@ class ECPRetainingWall : RetainingWallDesign {
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
         // Toe design - q_avg و Δq : M = (q_avg + Δq/3)*toe²/2 حيث q_avg=(max+min)/2, Δq=max-min
+        // الضغط محسوب بأحمال الخدمة؛ يضرب عزم وقص الإصبع في 1.6 للتصميم:
+        // ECP 203-2025 معادلة 3-3 (ص 3-3 مطبوع): ضغط الأرض الجانبي E بمعامل 1.6، والحمل الحي 1.6
+        // (معادلة 3-1، ص 3-2)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات. سابقاً صُمم التسليح على
+        // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
         val qAvg = (maxBearing + minBearing) / 2.0
         val deltaQ = maxBearing - minBearing
-        val toeMoment = max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
-        val toeShear = max(0.0, (maxBearing + minBearing) / 2 * toe)
+        val toeMoment = LOAD_FACTOR_LIVE * max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        val toeShear = LOAD_FACTOR_LIVE * max(0.0, (maxBearing + minBearing) / 2 * toe)
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0
         val toeK = toeMoment * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
@@ -225,7 +229,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
-            toeMoment = toeMoment * LOAD_FACTOR_DEAD, toeShear = toeShear, toeRebar = toeRebarStr,
+            toeMoment = toeMoment, toeShear = toeShear, toeRebar = toeRebarStr,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             safetyChecks = checks, codeNotes = notes
         )
