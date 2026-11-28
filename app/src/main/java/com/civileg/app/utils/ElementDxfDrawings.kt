@@ -255,6 +255,17 @@ object ElementDxfDrawings {
         for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); pts += x0 to yy; pts += x1 to yy }
         if (rem == 1) pts += (x0 + x1) / 2.0 to y0
         pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
+        val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
+        val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
+        val crossAcross = gapAcross > 150.0 && a > 0
+        val crossDown = gapDown > 150.0 && b > 0
+        var nCrossSets = 0
+        if (crossAcross) { for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); ex.addLine2D(xx, y0, xx, y1, "0_REBAR_STIRRUP") }; nCrossSets += a }
+        if (crossDown) { for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); ex.addLine2D(x0, yy, x1, yy, "0_REBAR_STIRRUP") }; nCrossSets += b }
+        if (nCrossSets > 0) {
+            if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r * 0.8)
+            else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r * 0.8)
+        }
         callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r * 0.8)
         callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r * 0.8)
         ex.addDimensionH(secX, secX + sw, -320.0, fmt(depthMm), offset = 100.0)
@@ -268,6 +279,13 @@ object ElementDxfDrawings {
         shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL)
         shapes += BarShape("2", closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm)), tieDiaMm, sT, nTies, closedStirrupNoLabel,
             Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm))
+        if (nCrossSets > 0) {
+            val spanOut = (if (crossAcross) widthMm else depthMm) - 2.0 * coverMm
+            val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
+            val cutX = spanOut + (135.0 / 180.0) * Math.PI * rc + Detailing.stirrupExt(tieDiaMm) + 0.5 * Math.PI * rc + 12.0 * tieDiaMm
+            val pX = listOf(0.0 to 12.0 * tieDiaMm, 0.0 to 0.0, spanOut to 0.0, spanOut to Detailing.stirrupExt(tieDiaMm))
+            shapes += BarShape("3", pX, tieDiaMm, sT, nTies * nCrossSets, cutMm = cutX)
+        }
         val panelLeft = secX + sw + 1800.0
         val panelW = 2600.0
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
@@ -275,11 +293,7 @@ object ElementDxfDrawings {
         val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
         tieNotes += "Tie spacing ${fmt(sT)} mm against the limit ${fmt(maxTie)} mm (least of 16 db, 48 tie dia and the smallest column dimension, SBC 304-CR-2018 25.7.2.1(b) p.206): " + if (sT <= maxTie) "OK" else "NOT SATISFIED"
         tieNotes += "Tie diameter Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) p.206 asks at least Ø10 around bars up to Ø32: " + if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW the SBC minimum (ECP 203-2025 page pending)"
-        val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
-        val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
-        val crossAcross = gapAcross > 150.0
-        val crossDown = gapDown > 150.0
-        tieNotes += "Lateral support of bars (25.7.2.3(b) p.207: no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) "CROSSTIES REQUIRED, not drawn, tie schedule incomplete" else "OK with the perimeter tie"
+        tieNotes += "Lateral support of bars (25.7.2.3(b) p.207: no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1 p.207, Tables 25.3.1-2)" else "OK with the perimeter tie"
         tieNotes += "Tie spacing at ends, tie zones and column cover are not given by this calc: NOT ASSESSED (10.7.6.2.1 p.79 only places the first tie within half the spacing of the footing top)"
         ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
     }
