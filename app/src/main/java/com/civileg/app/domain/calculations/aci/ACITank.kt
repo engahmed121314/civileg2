@@ -138,17 +138,17 @@ class ACITank : TankDesign {
             maxShearWall = GAMMA_W * hW * hW / 2.0 * FLUID_LOAD_FACTOR,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when (type) {
-                TankType.RECTANGULAR_GROUND -> "ACI 350-06: Ground Rectangular - Cantilever Wall"
-                TankType.CIRCULAR_GROUND -> "ACI 350-06: Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "ACI 350-06: Elevated Rectangular - Cantilever"
-                TankType.CIRCULAR_ELEVATED -> "ACI 350-06: Elevated Circular - Hoop Tension"
-                TankType.RECTANGULAR_UNDERGROUND -> "ACI 350-06: Underground Rectangular"
-                TankType.CIRCULAR_UNDERGROUND -> "ACI 350-06: Underground Circular"
-                TankType.RECTANGULAR -> "ACI 350-06: Rectangular Tank - Cantilever"
-                TankType.CIRCULAR -> "ACI 350-06: Circular Tank - Hoop Tension"
+                TankType.RECTANGULAR_GROUND -> "ACI 318-14: Ground Rectangular - Cantilever Wall"
+                TankType.CIRCULAR_GROUND -> "ACI 318-14: Ground Circular - Hoop Tension"
+                TankType.RECTANGULAR_ELEVATED -> "ACI 318-14: Elevated Rectangular - Cantilever"
+                TankType.CIRCULAR_ELEVATED -> "ACI 318-14: Elevated Circular - Hoop Tension"
+                TankType.RECTANGULAR_UNDERGROUND -> "ACI 318-14: Underground Rectangular"
+                TankType.CIRCULAR_UNDERGROUND -> "ACI 318-14: Underground Circular"
+                TankType.RECTANGULAR -> "ACI 318-14: Rectangular Tank - Cantilever"
+                TankType.CIRCULAR -> "ACI 318-14: Circular Tank - Hoop Tension"
             },
             recommendations = listOf(
-                "Use water-stop joints at construction joints (ACI 350-06)",
+                "Use water-stop joints at construction joints (ACI 318-14 7.3)",
                 "Min cover: 50mm (water face), 40mm (exterior)",
                 "Cure concrete minimum 7 days with wet burlap",
                 "Perform leak test before backfill (underground tanks)"
@@ -161,7 +161,7 @@ class ACITank : TankDesign {
     /**
      * تصميم جدار مستطيل - طريقة الناتئ (Cantilever Wall)
      * M = γw × h³ / 6  (مع معامل تحميل 1.4F للسوائل)
-     * ACI 350-06: Rn-ρ method مع f'c
+     * ACI 318-14: Rn-ρ method مع f'c
      */
     private fun designRectangularWall(
         L: Double, B: Double, H: Double, hW: Double,
@@ -188,7 +188,7 @@ class ACITank : TankDesign {
         val rho = if (discriminant > 0) {
             (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
         } else {
-            warnings.add("ACI 350: Compression failure - increase wall thickness")
+            warnings.add("ACI 318: Compression failure - increase wall thickness")
             0.025
         }
 
