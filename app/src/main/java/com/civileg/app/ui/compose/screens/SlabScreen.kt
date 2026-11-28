@@ -488,7 +488,7 @@ fun SlabScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText("Material assessment (bar surface/bond)", modifier = Modifier.weight(1f), fontSize = 13.sp)
                                         AppText(
-                                            if (res.bondClassAssessed) "declared" else "UNASSESSED - estimate only",
+                                            if (res.bondClassAssessed) "declared" else "pending input - declare bar surface/bond class",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.bondClassAssessed) Color(0xFF2E7D32) else Color.Red
@@ -509,7 +509,7 @@ fun SlabScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText("Serviceability (deflection)", modifier = Modifier.weight(1f), fontSize = 13.sp)
                                         AppText(
-                                            if (res.serviceabilityAssessed) "assessed" else "NOT ASSESSED - no deflection check",
+                                            if (res.serviceabilityAssessed) "assessed" else "pending input - declare support + loading to run the deemed deflection check",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.serviceabilityAssessed) Color(0xFF2E7D32) else Color.Red
