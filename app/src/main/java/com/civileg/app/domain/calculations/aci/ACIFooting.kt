@@ -303,18 +303,20 @@ class ACIFooting : FootingDesign {
         
         // اختيار القضبان
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        // A diameter is accepted only if the area provided at the coerced spacing (100 mm minimum
+        // pitch, maximum per ACI 318 below) is at least the required area.
+        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
-            val barsPerMeter = ceil(asRequired / area).toInt()
-            barsPerMeter in 5..20
-        } ?: 16.0
+            val n = ceil(asRequired / area).toInt()
+            val sp = max(floor(1000.0 / n), 100.0).coerceAtMost(maxSpacing)
+            ceil(1000.0 / sp).toInt() * area + 1e-6 >= asRequired
+        } ?: availableBars.last()
         
         val barArea = PI * barDiameter * barDiameter / 4.0
         val nominalBars = ceil(asRequired / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
         
-        // ACI 318: max spacing = min(3h, 450mm)
-        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val finalSpacing = max(nominalSpacing, 100.0).coerceAtMost(maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea

@@ -32,8 +32,8 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val PHI_SHEAR = 0.75     // §9.3.4
 
         // ── SBC 304 معاملات التحميل ──
-        private const val LF_DEAD = 1.2        // §9.2
-        private const val LF_LIVE = 1.6        // §9.2
+        private const val LF_DEAD = 1.4        // SBC 304 Table 5.3.1 eq (5.3.1b), printed p.32
+        private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b), printed p.32
         private const val LF_LATERAL = 1.6     // §9.2 — ضغط الأرض
 
         // ── SBC 304 الغطاء الخرساني (§4 — أكثر تحفظاً من ACI) ──
