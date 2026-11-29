@@ -1837,16 +1837,18 @@ object ElementDxfDrawings {
         /** One-way ribs (hordi): strip plan along the span, no solid heads, no ribs the other way. */
         oneWay: Boolean = false,
         /** Number of ribs of the panel when known (0 = floor of width / spacing). */
-        ribCount: Int = 0
+        ribCount: Int = 0,
+        /** Multiplies the label, callout and panel text so it reads at A3 print on a large plan. */
+        textScale: Double = 1.6
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && ribSpacingMm > ribWidthMm && ribWidthMm > 0 && ribHeightMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
-        val r = maxOf((ribHeightMm / 3.0).coerceIn(50.0, 110.0), lxMm / 50.0)
+        val r = maxOf((ribHeightMm / 3.0).coerceIn(50.0, 110.0), lxMm / 50.0) * textScale.coerceIn(0.5, 3.0)
         val f = 3.0
         val hTot = ribHeightMm + toppingMm
         val withStir = stirrupSpacingMm > 0.0 && stirrupDiaMm > 0.0
         val stirDia = stirrupDiaMm.coerceAtLeast(0.0)
         // Sections (bottom of sheet): one per designed direction, drawn by the same code
-        val secY = 800.0
+        val secY = 800.0 + 2.0 * r
         val flangeW = ribSpacingMm * f
         val ribW = ribWidthMm * f
         val sc = coverMm * f
@@ -1891,12 +1893,12 @@ object ElementDxfDrawings {
             callout(ex, mark, sxL - rc * 3.0, secY + sIns, innerL, secY + sIns + dd / 2.0, rc)
             if (withStir) callout(ex, "S", sxL - rc * 3.0, secY + ribHeightMm * f * 0.6, ribX + sc, secY + ribHeightMm * f * 0.6, rc)
         }
-        drawSection(300.0, "RIB SECTION A-A, ALONG X (3:1)", "1", bottomDiaMm, rowsX)
+        drawSection(300.0, "SECTION A-A (3:1)", "1", bottomDiaMm, rowsX)
         ex.addDimensionV(secY, secY + hTot * f, 300.0 + flangeW + 150.0, fmt(hTot), offset = 100.0)
-        if (hasY) drawSection(300.0 + flangeW + 900.0, "RIB SECTION B-B, ALONG Y (3:1)", "3", bottomDiaYMm, rowsY)
+        if (hasY) drawSection(300.0 + maxOf(flangeW + 900.0, 17.0 * 0.8 * r + 300.0), "SECTION B-B (3:1)", "3", bottomDiaYMm, rowsY)
         val rows = rowsX
         // Elevation of one rib spanning lx
-        val elevY = secY + hTot * f + 1100.0
+        val elevY = secY + hTot * f + 1100.0 + 5.0 * r
         ex.addText(0.0, elevY + hTot + 150.0, "RIB ELEVATION (ALONG X, SPAN ${fmt(lxMm)} mm)", r * 0.9, "TEXT")
         ex.rect(0.0, elevY, lxMm, ribHeightMm, "SLABS")
         ex.rect(0.0, elevY + ribHeightMm, lxMm, toppingMm, "SLABS")
@@ -1910,7 +1912,7 @@ object ElementDxfDrawings {
         if (withStir) callout(ex, "S", lxMm * 0.60, elevY + hTot + r * 2.2, lxMm * 0.60, elevY + hTot - coverMm - 10.0, r)
         ex.addDimensionH(0.0, lxMm, elevY - 420.0, fmt(lxMm), offset = 100.0)
         // Plan of one panel, true scale: ribs both ways, quarter heads and columns at the corners
-        val planY = elevY + hTot + 900.0
+        val planY = elevY + hTot + 900.0 + 2.0 * r
         ex.addText(0.0, planY + lyMm + 150.0, if (oneWay) "PLAN (${ribCount} RIBS ALONG THE SPAN)" else "PLAN (ONE PANEL, RIB LAYOUT SCHEMATIC)", r * 0.9, "TEXT")
         ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
         val nRibsX = if (ribCount > 0) ribCount else kotlin.math.floor(lyMm / ribSpacingMm).toInt().coerceAtLeast(1)
@@ -1938,7 +1940,7 @@ object ElementDxfDrawings {
         }
         if (!oneWay) ex.addText(hq + 60.0, planY + 60.0, "SOLID HEAD ${fmt(solidHeadMm)} (COLUMN ${fmt(columnMm)})", r * 0.7, "TEXT")
         ex.addText(lxMm * 0.25, planY + lyMm * 0.5, if (oneWay) "RIBS SPAN ${fmt(lxMm)}: ${nRibsX} RIBS, BARS BY CASE INPUT" else "RIBS ALONG X (SPAN ${fmt(lxMm)}): BARS BY CALC, ${nRibsX} RIBS", r * 0.8, "TEXT")
-        if (!oneWay) ex.addText(lxMm * 0.25, planY + lyMm * 0.5 - r * 1.6, if (hasY) "RIBS ALONG Y (SPAN ${fmt(lyMm)}): BARS BY CALC, ${nRibsY} RIBS" else "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT COMPUTED", r * 0.8, "TEXT")
+        if (!oneWay) ex.addText(lxMm * 0.25, planY + lyMm * 0.5 - r * 2.2, if (hasY) "RIBS ALONG Y (SPAN ${fmt(lyMm)}): BARS BY CALC, ${nRibsY} RIBS" else "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT COMPUTED", r * 0.8, "TEXT")
         ex.addDimensionH(0.0, lxMm, planY - 300.0, fmt(lxMm), offset = 100.0)
         if (!oneWay) ex.addDimensionV(planY, planY + lyMm, -300.0, fmt(lyMm), offset = 100.0)
         // Shapes panel and schedule
@@ -1958,10 +1960,10 @@ object ElementDxfDrawings {
             shapes += BarShape("S", closedStirrupPath(cw, ch, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, stirrupSpacingMm,
                 nRibsX * (kotlin.math.ceil(lxMm / stirrupSpacingMm).toInt()), closedStirrupNoLabel, Detailing.stirrupCut(cw, ch, stirrupDiaMm))
         }
-        val panelW = maxOf(3000.0, lxMm * 0.5)
+        val panelW = maxOf(3000.0, lxMm * 0.5) * textScale.coerceIn(1.0, 3.0).let { 1.0 + (it - 1.0) * 0.8 }
         val panelLeft = lxMm + 500.0
         val sheetH = planY + lyMm + 300.0
-        barShapesPanel(ex, panelLeft, sheetH, panelW, minOf(sheetH, shapes.size * 1800.0 + 2600.0), shapes, "BAR SHAPES")
+        barShapesPanel(ex, panelLeft, sheetH, panelW, minOf(sheetH, (shapes.size * 1800.0 + 2600.0) * textScale.coerceIn(1.0, 3.0)), shapes, "BAR SHAPES")
         val n = ArrayList<String>()
         n += "Mark 1: ${bottomCount} bars per rib in ${rows.size} row(s) ${rows.joinToString("+")}, laid out by BeamBarLayout (same bar count as the calc); marks scheduled for the ${nRibsX} ribs spanning ${fmt(lxMm)} mm only"
         if (!withStir) n += "Stirrups: not computed for this code, none drawn or scheduled"
