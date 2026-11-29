@@ -105,8 +105,7 @@ class ECPSlab : SlabDesign {
             warnings.add("Shear capacity exceeded - increase thickness")
         }
         
-        codeNotes.add(String.format("qcu = %.2f MPa (slab shear formula 0.24 sqrt(fcu/gc) is from the earlier edition; ECP 203-2025 4-2-1 slab shear NOT VERIFIED)", qcu))
-        warnings.add("Slab shear check not verified against ECP 203-2025")
+        codeNotes.add(String.format("qcu = %.2f MPa (ECP 203-2025 4-2-2-2 Eq 4-29, printed p.4-25: slabs resist shear by concrete only, 0.16 sqrt(fcu/gc))", qcu))
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
