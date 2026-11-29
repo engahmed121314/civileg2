@@ -2531,12 +2531,12 @@ fun SteelResultCard(res: SteelMemberResult) {
             // never read as an all-clear even when the checks that ran passed.
             when {
                 !res.isSafe -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_unsafe))
-                !res.assessmentComplete -> ResultRow(stringResource(R.string.status), "NOT ASSESSED")
+                !res.assessmentComplete -> ResultRow(stringResource(R.string.status), "PRELIMINARY")
                 else -> ResultRow(stringResource(R.string.status), stringResource(R.string.steel_status_safe))
             }
             if (!res.assessmentComplete) {
                 res.incompleteReasons.forEach { reason ->
-                    AppText("NOT ASSESSED: $reason", color = Color(0xFFEF6C00), style = MaterialTheme.typography.bodySmall)
+                    AppText("PRELIMINARY: $reason", color = Color(0xFFEF6C00), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
