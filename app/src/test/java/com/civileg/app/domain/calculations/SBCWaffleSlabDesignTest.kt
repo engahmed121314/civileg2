@@ -125,7 +125,7 @@ class SBCWaffleSlabDesignTest {
     }
 
     @Test
-    fun `designRib - shear reinforcement provided when demand exceeds capacity`() {
+    fun `designRib - rib cannot pass while shear is not computed`() {
         val result = engine.designRib(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
@@ -134,13 +134,9 @@ class SBCWaffleSlabDesignTest {
             loadCombination = LoadCombination.DEAD_LIVE
         )
 
-        // If shear fails, requiredAvS should be > 0
-        if (!result.shearReinforcement.isSafe) {
-            assertTrue("Required shear reinforcement should be > 0 when shear fails",
-                result.shearReinforcement.requiredShearReinforcement > 0)
-            assertTrue("Provided shear reinforcement should be > 0 when shear fails",
-                result.shearReinforcement.providedShearReinforcement > 0)
-        }
+        // SBC rib shear is not computed (no sourced procedure): the rib cannot pass and says so
+        assertTrue("Rib must not pass", !result.isSafe)
+        assertTrue("Reports shear not computed", result.warnings.any { it.contains("not computed") })
     }
 
     @Test
@@ -161,7 +157,7 @@ class SBCWaffleSlabDesignTest {
     }
 
     @Test
-    fun `designRib - higher fcu gives higher shear capacity`() {
+    fun `designRib - shear capacity is not reported without a source`() {
         val result25 = engine.designRib(
             fcu = 25.0, fy = TYPICAL_FY,
             ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
@@ -175,8 +171,9 @@ class SBCWaffleSlabDesignTest {
             totalLoad = 10.0, loadCombination = LoadCombination.DEAD_LIVE
         )
 
-        assertTrue("Higher fcu should give higher shear capacity",
-            result40.shearReinforcement.concreteShearCapacity > result25.shearReinforcement.concreteShearCapacity)
+        // Shear is not computed for SBC ribs: both results stay unsafe and carry no capacity
+        assertTrue(!result25.isSafe && !result40.isSafe)
+        assertEquals(0.0, result40.shearReinforcement.concreteShearCapacity, 0.0)
     }
 
     @Test(expected = IllegalArgumentException::class)

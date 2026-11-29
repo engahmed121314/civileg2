@@ -100,7 +100,9 @@ interface WaffleSlabDesign {
         val flexureReinforcement: RebarResult,
         val shearReinforcement: ShearReinforcementResult,
         val isSafe: Boolean,
-        val utilizationRatio: Double
+        val utilizationRatio: Double,
+        val warnings: List<String> = emptyList(),
+        val codeNotes: List<String> = emptyList()
     )
 
     data class SolidHeadDesignResult(

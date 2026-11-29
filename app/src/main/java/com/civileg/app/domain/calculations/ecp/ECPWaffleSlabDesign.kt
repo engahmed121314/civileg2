@@ -35,8 +35,8 @@ import kotlin.math.*
 class ECPWaffleSlabDesign : WaffleSlabDesign {
 
     companion object {
-        private const val COVER_MM_RIB = 20.0   // app's assumed cover for the rib layout
-        private const val STIRRUP_MM_RIB = 8.0  // app's assumed link dia for the rib layout
+        private const val RIB_COVER_MM = 20.0   // app's assumed cover for the rib layout
+        private const val RIB_LINK_MM = 8.0      // app's assumed link dia for the rib layout
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val PHI_FLEXURE = 0.9
@@ -102,6 +102,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
             totalLoad = wu,
             loadCombination = LoadCombination.DEAD_LIVE
         )
+        warnings.addAll(ribDesign.warnings)
+        codeNotes.addAll(ribDesign.codeNotes)
 
         // ── 5. Solid Head Design ────────────────────────────────────
         val solidHeadDesign = designSolidHead(
@@ -200,79 +202,18 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.positive("ribSpacing", ribSpacing)
         InputGuard.positive("clearSpan", clearSpan)
         InputGuard.notNull("loadCombination", loadCombination)
-
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-
-        val fc = fcu / GAMMA_C  // cylinder strength
-        val phi = PHI_FLEXURE
-
-        // Effective depth
-        val d = ribHeight - COVER - 10.0
-
-        // Factored moment
-        val wu = totalLoad * 1.4 + 0.0 // simplified
-        val mu = totalLoad * 1.4 * clearSpan * clearSpan / 8.0 / 1000.0 // kN.m
-
-        // Rn-ρ method
-        val Mu = mu * 1e6 // N.mm
-        val Rn = Mu / (PHI_FLEXURE * ribWidth * d * d)
-        val m = fy / (0.85 * fc)
-        val rho = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / fy))) / m
-        val As = rho * ribWidth * d
-
-        // Min steel per ECP 203
-        val minAs = max(0.15 / 100.0 * ribWidth * d, 1.3 * As / 100.0)
-
-        val AsProvided = maxOf(As, minAs)
-
-        // Bar selection
-        val barDia = 16.0
-        val barArea = PI * 16.0 * 16.0 / 4.0
-        val nBars = ceil(AsProvided / barArea).toInt().coerceAtLeast(2)
-        val ribLayout = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
-            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, ribWidth, barDia.toInt(), nBars, COVER_MM_RIB, STIRRUP_MM_RIB)
-        var ribLayoutOk = ribLayout.ok
-        var dRib = d
-        if (!ribLayout.ok) {
-            warnings.add(ribLayout.problem ?: "Bars do not fit the rib")
-        } else {
-            codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
-            if (ribLayout.rows.size > 1) dRib = d - (ribLayout.centroidMm - ribLayout.rowCentroidMm[0])
-        }
-        val aBlockRib = nBars * barArea * fy / (0.85 * fc * ribWidth)
-        val mCapRib = PHI_FLEXURE * nBars * barArea * fy * (dRib - aBlockRib / 2.0) / 1e6 // kN.m per rib
-        val flexOk = ribLayoutOk && mCapRib >= mu - 1e-6
-        if (ribLayoutOk && !flexOk) warnings.add("Rib resists ${String.format("%.1f", mCapRib)} kN.m with d = ${String.format("%.0f", dRib)} mm < ${String.format("%.1f", mu)} kN.m; enlarge the rib or use larger bars")
-
-        // Shear
-        val Vu = totalLoad * 1.4 * clearSpan / 2.0
-        val vc = 0.24 * sqrt(fc) * ribWidth * d / 1000.0
-        val phiVc = PHI_SHEAR * vc
-
-        val flexure = RebarResult(
-            bars = nBars,
-            diameter = 16,
-            spacing = 200,
-            providedArea = AsProvided,
-            requiredArea = As,
-            ratio = AsProvided / (ribWidth * d)
-        )
-        val shear = ShearReinforcementResult(
-            concreteShearCapacity = vc,
-            requiredShearReinforcement = 0.0,
-            providedShearReinforcement = 0.0,
-            isSafe = true,
-            utilizationRatio = 0.5,
-            warnings = emptyList(),
-            codeNotes = emptyList()
-        )
-
-        return WaffleSlabDesign.RibDesignResult(
-            flexureReinforcement = flexure,
-            shearReinforcement = shear,
-            isSafe = flexOk,
-            utilizationRatio = if (flexOk) 0.7 else 2.0
+        val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
+        // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
+        return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS, fy, fc,
+            ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
+            RIB_COVER_MM, RIB_LINK_MM, PHI_FLEXURE,
+            { d, asCalc -> com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, ribHeight, d, asCalc, true) },
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear({ d -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 }, 1.0, "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi"),
+            "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",
+            warnings, codeNotes
         )
     }
 
