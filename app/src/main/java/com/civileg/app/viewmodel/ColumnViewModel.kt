@@ -389,9 +389,7 @@ class ColumnViewModel @Inject constructor(
                 fyMpa = snap.fy,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                    "Cover ${cover.toInt()} mm and bar layout come from the calc result",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 p.211 (foot hook 12 db), Table 25.3.2 p.212 (tie 135 deg hook), 25.5.5.1(a) p.205 (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed p.6-55 (6-4-7)",
-                    "Ties drawn at one spacing along the height",
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
                 )
             )

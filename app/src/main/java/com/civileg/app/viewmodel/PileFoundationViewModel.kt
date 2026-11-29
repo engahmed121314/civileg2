@@ -258,7 +258,7 @@ class PileFoundationViewModel @Inject constructor(
 
                 val composeBitmap = pendingDrawingBitmap
                 pendingDrawingBitmap = null
-                val drawingBitmap = composeBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: composeBitmap ?: try {
                     PdfDrawingGenerator.generatePileDrawing(
                         pileDiameter = res.pileDiameterMm,
                         pileLength = res.pileLengthM,
