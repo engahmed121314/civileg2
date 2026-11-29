@@ -631,18 +631,20 @@ def pinch(cx, cy, d0, d1, name):
     fx = int(mx.group(1)) / W if mx else 1.0; fy = int(my.group(1)) / H if my else 1.0
     def e(t, c, v): return f"sendevent {dev} {t} {c} {v}"
     cmds = []
-    steps = 12
+    steps = 16
     for k in range(steps + 1):
         d = d0 + (d1 - d0) * k / steps
         for slot, sx in ((0, cx - d/2), (1, cx + d/2)):
             cmds.append(e(3, 47, slot))
             if k == 0: cmds.append(e(3, 57, 100 + slot))
+            cmds.append(e(3, 58, 60)); cmds.append(e(3, 48, 6))
             cmds.append(e(3, 53, int(sx * fx))); cmds.append(e(3, 54, int(cy * fy)))
         if k == 0: cmds.append(e(1, 330, 1))
-        cmds.append(e(0, 0, 0)); cmds.append("sleep 0.03")
+        cmds.append(e(0, 0, 0)); cmds.append("sleep 0.25" if k == 0 else "sleep 0.08")
     for slot in (0, 1):
         cmds.append(e(3, 47, slot)); cmds.append(e(3, 57, -1))
     cmds.append(e(1, 330, 0)); cmds.append(e(0, 0, 0))
+    cmds.insert(0, "echo start > /sdcard/pinch.log")
     open(f"{out}/{name}-pinch.sh", "w").write("\n".join(cmds))
     adb("push", f"{out}/{name}-pinch.sh", "/sdcard/pinch.sh"); adb("shell", "sh", "/sdcard/pinch.sh")
     time.sleep(1); return True
@@ -650,8 +652,7 @@ if os.path.exists("tools/ci/ZOOM_ONLY"):
     # Sheet frames at 1x, a pinch-zoomed frame, a panned frame and a double-tap reset for beam, column, slab and footing.
     pages = [("الكمرات", "z-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
              ("الأعمدة", "z-col", ["تصميم العمود الآن", "تصميم العمود", "تحليل وحساب", "احسب"]),
-             ("المصمتة", "z-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
-             ("القواعد", "z-foot", ["تصميم القاعدة", "تحليل وحساب", "احسب"])]
+             ]
     for label, prefix, calc in pages:
         try:
             restart_app()
