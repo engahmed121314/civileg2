@@ -151,9 +151,9 @@ class EngineeringDetailExpansionTest {
     fun `flat slab engines publish calculation steps`() {
         val ecp = ECPFlatSlab().design(FlatSlabInput())
         val aci = ACIFlatSlab().design(FlatSlabInput())
-        // ACI: six steps. ECP: five, the deflection step is removed because ECP 203-2025 has no sourced flat-slab deflection method.
+        // ACI and ECP: six steps each. ECP includes the deflection step (ECP 203-2025 4-3-1, printed pp.4-60..4-66).
         assertEquals("ACI: six traceable steps", 6, aci.calculationSteps.size)
-        assertEquals("ECP: five traceable steps (no deflection step)", 5, ecp.calculationSteps.size)
+        assertEquals("ECP: six traceable steps (with deflection step)", 6, ecp.calculationSteps.size)
         listOf(ecp, aci).forEach { r ->
             assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
             assertTrue("punching step must exist", r.calculationSteps.any { it.title == "Punching Shear" })
