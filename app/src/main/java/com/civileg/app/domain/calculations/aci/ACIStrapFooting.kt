@@ -32,7 +32,9 @@ class ACIStrapFooting : StrapFootingDesign {
         // ── حقن معاملات تحميل ACI §9.2 ──
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
-            liveLoadFactor = LF_LIVE
+            liveLoadFactor = LF_LIVE,
+            beamRnMax = 0.9 * 0.85 * 0.85 * inputs.fcu * 0.003 / (0.003 + inputs.fy / 200000.0) *
+                (1.0 - 0.59 * 0.85 * 0.85 * inputs.fcu * 0.003 / (0.003 + inputs.fy / 200000.0) * inputs.fy / (0.85 * inputs.fcu))
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

@@ -49,7 +49,8 @@ class ECPStrapFooting : StrapFootingDesign {
                 if (k > ECP2025Flexure.kLimit(fy)) Double.NaN  // Eq 4-4 / Table 4-1
                 else mu * 1e6 / (fy / GAMMA_S * ECP2025Flexure.leverArm(k, d))
             },
-            beamQcu = 0.12 * sqrt(inputs.fcu / ECP2025ConcreteShear.GAMMA_C)
+            beamQcu = 0.12 * sqrt(inputs.fcu / ECP2025ConcreteShear.GAMMA_C),
+            beamRnMax = ECP2025Flexure.kLimit(inputs.fy) * inputs.fcu  // Eq 4-4 / Table 4-1 (ECP 203-2025 printed 4-5..4-6)
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

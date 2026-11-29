@@ -43,6 +43,10 @@ object StrapFootingDesignEngine {
         val flexureAs: ((Double, Double, Double, Double, Double) -> Double)? = null,
         /** Code hook: concrete shear stress MPa used for the strap beam with stirrups. When null the legacy 0.17*sqrt(fcu) is used. */
         val beamQcu: Double? = null,
+        /** Strap beam depth, mm. When null, derived from Ms and beamRnMax, min 600 mm. */
+        val strapBeamDepth: Double? = null,
+        /** Max usable section stress for sizing the strap beam depth, MPa (code-provided: ECP = kLimit(fy)*fcu of Table 4-1/Eq 4-4; SBC/ACI = phi*Mn/bd^2 of the balanced section). Default 4.0 MPa is an app value. */
+        val beamRnMax: Double? = null,
         /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed pp.2-32..2-34) by exposure class, no single cast-against-earth value located. */
         val cover: Double = 75.0
     )
@@ -268,7 +272,10 @@ object StrapFootingDesignEngine {
         // ── 6. تسليح القواعد (انحناء عند وجه العمود) ──
         val pOut1 = max(x1 - col1Half, 0.05)
         val pIn1 = max(l1 - x1 - col1Half, 0.05)
-        val mu1 = qu1 * max(pOut1, pIn1).pow(2) / 2.0          // kN.m/m
+        // STRAP-4: flexure in BOTH directions; the short-direction cantilever at the column face usually governs.
+        val mu1Len = qu1 * max(pOut1, pIn1).pow(2) / 2.0                          // kN.m/m, length direction
+        val mu1W = qu1 * (a1 - inputs.column1Width / 1000.0).pow(2) / 8.0          // kN.m/m, width direction: 2·q·proj²/2 over 1 m
+        val mu1 = max(mu1Len, mu1W)
         val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1")
         val bar1 = chooseBars(as1, a1 * 1000.0, 16.0, 100.0, 200.0)
 
@@ -285,7 +292,10 @@ object StrapFootingDesignEngine {
         val ms = r1 * e1 * loadFactor            // kN.m
         val vs = abs(p1 - r1) * loadFactor       // kN
         val strapW = inputs.strapBeamWidth
-        val strapDepth = 1000.0
+        // STRAP-5: beam depth derived from Ms: d_req = sqrt(Ms·1e6/(Rn,max·b)), rounded up to 50 mm, min 600 mm.
+        val rBal = inputs.beamRnMax ?: 4.0
+        val dReq = sqrt(max(ms, 1e-9) * 1e6 / (rBal * strapW))
+        val strapDepth = inputs.strapBeamDepth ?: roundUp(max(dReq + cover, 600.0), 50.0)
         val ds = strapDepth - cover
         val asStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam")
         val strapTop = chooseBars(asStrap, strapW, 20.0, 60.0, 200.0)
