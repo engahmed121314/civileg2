@@ -11,15 +11,15 @@ import org.junit.Test
  *
  * Default page inputs: BORED, D 600 mm, L 15 m, 4 piles, 2x2, spacing 3D, P 2000 kN, lateral 100 kN,
  * moment 50 kN.m, clay cu 50 kPa, fcu 30 MPa, fy 400 MPa, cover 75 mm, column 400 x 400 mm.
- *   allowable per pile = 256.825 * 0.94172 (group efficiency) = 241.856 kN
- *   design axial       = 2000/4 + 636.172 (dragload)          = 1136.172 kN
- *   axial ratio        = 1136.172 / 241.856                   = 4.69766
+ *   allowable per pile = 186.139 * 0.94172 (group efficiency) = 175.291 kN   [PILE-ALPHA-1: alpha 0.35, Qa 186.139]
+ *   design axial       = 2000/4 + 445.321 (dragload)          = 945.321 kN
+ *   axial ratio        = 945.321 / 175.291                    = 5.39285
  *   settlement ratio   = 102.236 / 25.0                       = 4.08944
  *   punching ratio     = 1.2816 / 1.4132                      = 0.90687
  *   one-way shear      = 0.5362 / 0.7155                      = 0.74941
  *   lateral ratio      = 100 / 2892.857                       = 0.03457
  *   pile steel         = passing, counts 0
- *   utilisation        = max = 4.69766 (governing: axial capacity with dragload), was 52.352 (5235%)
+ *   utilisation        = max = 5.39285 (governing: axial capacity with dragload); PILE-UTIL-1 4.69766; original 52.352 (5235%)
  */
 class ECPPileUtilisationHandCheckTest {
     private val engine = ECPPileFoundation()
@@ -27,9 +27,9 @@ class ECPPileUtilisationHandCheckTest {
     @Test
     fun defaultPageInputsUtilisationIsTheGoverningPerPileRatio() {
         val r = engine.designPile(PileInput())
-        assertEquals(241.856, r.capacityResult.allowableCapacity * r.groupResult.efficiencyFactor, 1e-2)
-        assertEquals(636.172, r.negativeSkinFriction, 1e-2)
-        assertEquals(4.69766, r.utilizationRatio, 1e-4)
+        assertEquals(175.291, r.capacityResult.allowableCapacity * r.groupResult.efficiencyFactor, 1e-2)
+        assertEquals(445.321, r.negativeSkinFriction, 1e-2)
+        assertEquals(5.39285, r.utilizationRatio, 1e-4)
         assertFalse(r.isSafe)
 
         val axial = (500.0 + r.negativeSkinFriction) / (r.capacityResult.allowableCapacity * r.groupResult.efficiencyFactor)

@@ -42,7 +42,8 @@ enum class PileType {
     },
     BORED {
         override val displayName: String = "Bored Pile"
-        override val alpha: Double = 0.5
+        // PILE-ALPHA-1: El-Leithy, Deep Foundations (2016) p.40: alpha = 0.35 for bored piles in clay (was 0.5, unsourced)
+        override val alpha: Double = 0.35
         override val betaFactor: Double = 0.5
     },
     CFA {

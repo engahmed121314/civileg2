@@ -24,18 +24,19 @@ import org.junit.Test
  * Hand calculation for the default page inputs (BORED, D 600 mm, L 15 m, 4 piles, 2x2, spacing 3D,
  * clay cu 50 kPa, gamma 18 kN/m3, embedment 1.5 m, SF 3.0):
  *   area          = pi * 0.6^2 / 4                          = 0.282743 m2
+ *   [PILE-ALPHA-1: alpha 0.35 for bored piles, El-Leithy Deep Foundations p.40]
  *   end bearing   = 9 * 50 * 0.282743 * min(1.5 / (5*0.6), 1)
  *                 = 9 * 50 * 0.282743 * 0.5                  = 63.6173 kN
- *   shaft         = 0.5 * 50 * (pi * 0.6) * 15               = 706.8583 kN
- *   Q_ult         = 63.6173 + 706.8583                       = 770.4756 kN
- *   Q_all         = 770.4756 / 3.0                           = 256.8252 kN
+ *   shaft         = 0.35 * 50 * (pi * 0.6) * 15              = 494.8008 kN
+ *   Q_ult         = 63.6173 + 494.8008                       = 558.4181 kN
+ *   Q_all         = 558.4181 / 3.0                           = 186.1392 kN
  *   eta (2x2, s=3d): theta = atan(d/s) = atan(1/3) = 18.4349 deg
  *     eta = 1 - (theta/90) * [(m-1)(n-1)*sqrt(2)*d + d(m-1) + d(n-1)] / (m*n*s)
  *         = 1 - (18.4349/90) * [(1*1*1.41421*0.6 + 0.6 + 0.6)] / (4 * 1.8)
  *         = 1 - 0.204832 * (2.04853 / 7.2) = 1 - 0.204832 * 0.284518 = 0.94172
- *   group capacity = 4 * 0.94172 * 256.8252                   = 967.431 kN
- * With cu doubled to 100 kPa both the end bearing and the shaft double, so Q_all = 513.650 kN and the
- * group capacity = 1934.862 kN. With SF 2.0 instead of 3.0, Q_all = 256.8252 * 1.5 = 385.238 kN.
+ *   group capacity = 4 * 0.94172 * 186.1392                   = 701.166 kN
+ * With cu doubled to 100 kPa both the end bearing and the shaft double (unit shaft 35 kPa, below the 100 kPa cap), so Q_all = 372.279 kN and the
+ * group capacity = 1402.33 kN. With SF 2.0 instead of 3.0, Q_all = 186.1392 * 1.5 = 279.209 kN.
  */
 class PileGroupCapacityHandCheckTest {
 
@@ -48,8 +49,8 @@ class PileGroupCapacityHandCheckTest {
         val result = ecp.checkGroupEfficiency(PileGroupInput())
 
         assertEquals(0.94172, result.efficiencyFactor, 1e-4)
-        assertEquals(256.825, result.individualCapacity, 0.01)
-        assertEquals(967.431, result.groupCapacity, 0.01)
+        assertEquals(186.139, result.individualCapacity, 0.01)
+        assertEquals(701.166, result.groupCapacity, 0.01)
         // The identity the check depends on: group = n * eta * Q_all(single pile)
         assertEquals(
             result.individualCapacity * 4 * result.efficiencyFactor,
@@ -65,9 +66,9 @@ class PileGroupCapacityHandCheckTest {
 
         // Clay capacity is linear in cu: doubling cu doubles Q_all exactly.
         assertEquals(2.0 * low.individualCapacity, high.individualCapacity, 0.001)
-        assertEquals(513.650, high.individualCapacity, 0.01)
-        assertEquals(1934.862, high.groupCapacity, 0.01)
-        // With the old hardcoded cu = 50 both cases returned the same 967.431 kN.
+        assertEquals(372.279, high.individualCapacity, 0.01)
+        assertEquals(1402.33, high.groupCapacity, 0.01)
+        // With the old hardcoded cu = 50 both cases returned the same 701.166 kN.
         assertTrue(high.groupCapacity > low.groupCapacity)
     }
 
@@ -76,7 +77,7 @@ class PileGroupCapacityHandCheckTest {
         val sf3 = ecp.checkGroupEfficiency(PileGroupInput(safetyFactor = 3.0))
         val sf2 = ecp.checkGroupEfficiency(PileGroupInput(safetyFactor = 2.0))
 
-        assertEquals(385.238, sf2.individualCapacity, 0.01)
+        assertEquals(279.209, sf2.individualCapacity, 0.01)
         assertEquals(sf3.individualCapacity * 1.5, sf2.individualCapacity, 0.001)
     }
 

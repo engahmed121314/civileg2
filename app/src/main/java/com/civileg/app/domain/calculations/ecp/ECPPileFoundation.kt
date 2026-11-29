@@ -43,6 +43,7 @@ class ECPPileFoundation : PileFoundationDesign {
         private const val Nr = 0.0   // negligible for deep foundations
 
         // Settlement parameters
+        private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, El-Leithy Deep Foundations (2016) p.40
         private const val Es_SOIL = 25.0      // MPa (typical modulus for clay)
         private const val ALLOWABLE_SETTLEMENT = 25.0  // mm (typical)
 
@@ -313,7 +314,9 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // Average undrained shear strength along shaft (simplified: uniform)
         // For layered soil, integrate cu(z) over length
-        val shaftResistance = alpha * cu * perimeter * L  // kN
+        // PILE-ALPHA-1: El-Leithy, Deep Foundations (2016) p.40: Fs = alpha * c_soil, not more than 100 kN/m2
+        val unitShaft = kotlin.math.min(alpha * cu, MAX_UNIT_SHAFT)
+        val shaftResistance = unitShaft * perimeter * L  // kN
 
         // End bearing: 9*cu for deep foundations (ECP 203 (clause unverified))
         val embedmentFactor = kotlin.math.min(input.embedmentDepth / (5.0 * D), 1.0)
@@ -999,7 +1002,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // as the positive shaft resistance; sand keeps the beta method K * sigmaV' * tan(2/3 phi).
         val nsfStress = when (input.soilType) {
             com.civileg.app.domain.SoilType.CLAY,
-            com.civileg.app.domain.SoilType.MIXED -> input.pileType.alpha * input.cu
+            com.civileg.app.domain.SoilType.MIXED -> kotlin.math.min(input.pileType.alpha * input.cu, MAX_UNIT_SHAFT)
             com.civileg.app.domain.SoilType.SAND -> K * sigmaV * tan(input.phi * 0.67 * PI / 180.0)
             com.civileg.app.domain.SoilType.ROCK -> 0.0
         }
