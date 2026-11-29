@@ -162,9 +162,9 @@ fun ProfessionalColumnDrawing(
 
         // ── Section separators & zone labels for phone/tablet clarity ──
         if (viewMode == 0) {
-            drawSectionSeparator(elevTop - H * 0.02f, W, "ELEVATION / SECTION", cfg)
+            drawSectionSeparator(elevTop - H * 0.02f, W, "", cfg)
             drawSectionSeparator(tableTop - H * 0.01f, W, "REINFORCEMENT TABLE", cfg)
-            drawCombinedSectionLabel(H * 0.015f, W, listOf("Elevation", "Cross Section", "Interaction"), cfg)
+            // (combined bracket label and separator pills removed: they overprinted the zone headings)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, elevTop + 4f, "ELEVATION", cfg)
         } else if (viewMode == 2) {

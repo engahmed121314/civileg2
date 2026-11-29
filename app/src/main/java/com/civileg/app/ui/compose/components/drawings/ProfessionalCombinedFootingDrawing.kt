@@ -133,8 +133,8 @@ fun ProfessionalCombinedFootingDrawing(
 
         // ── Responsive section separators & zone labels ───────
         if (viewMode == 0) {
-            drawCombinedSectionLabel(h * 0.015f, w, listOf("Plan", "Section", "Pressure", "Table"), cfg)
-            drawSectionSeparator(planTop - h * 0.01f, w, "PLAN / SECTION", cfg)
+            // (combined bracket label and separator pills removed: they overprinted the zone headings)
+            drawSectionSeparator(planTop - h * 0.01f, w, "", cfg)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, planTop + 4f, "PLAN", cfg)
         } else if (viewMode == 2) {
@@ -239,7 +239,7 @@ fun ProfessionalCombinedFootingDrawing(
 
         // ── Section separator: plan → section ─────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(secTop - h * 0.01f, w, "SECTION / PRESSURE", cfg)
+            drawSectionSeparator(secTop - h * 0.01f, w, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -393,17 +393,20 @@ fun ProfessionalCombinedFootingDrawing(
                 }
             }
 
+            // sizes follow the text size (text is density-scaled, cfg row heights are not)
+            val tblRowH = maxOf(cfg.tableRowHeight, cfg.tableTextSize * 2.0f)
+            val tblHeadH = maxOf(cfg.tableHeaderHeight, cfg.tableTextSize * 2.3f)
             drawReinforcementTable(
-                x = tblLeft, y = tblTop,
+                x = tblLeft, y = tblTop + cfg.sectionLabelTextSize * 0.8f,
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
-                rowHeight = cfg.tableRowHeight,
-                headerHeight = cfg.tableHeaderHeight,
+                rowHeight = tblRowH,
+                headerHeight = tblHeadH,
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = cfg.dimTextSize
+                textSize = cfg.tableTextSize
             )
         } // end reinforcement table
 

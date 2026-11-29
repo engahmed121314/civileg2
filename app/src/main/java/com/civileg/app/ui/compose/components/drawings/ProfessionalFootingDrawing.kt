@@ -156,9 +156,8 @@ fun ProfessionalFootingDrawing(
 
         // ── Responsive section separators & zone labels ───────
         if (viewMode == 0) {
-            val sections = if (hasPressure) listOf("Plan", "Section", "Pressure", "Table") else listOf("Plan", "Section", "Table")
-            drawCombinedSectionLabel(zoneLabelY, w, sections, cfg)
-            drawSectionSeparator(zoneLabelY + cfg.sectionLabelTextSize * 1.8f, w, "PLAN / SECTION", cfg)
+            // (combined bracket label and separator pills removed: they overprinted the zone headings)
+            drawSectionSeparator(zoneLabelY + cfg.sectionLabelTextSize * 1.8f, w, "", cfg)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, planTop + 4f, "PLAN", cfg)
         } else if (viewMode == 2) {
@@ -456,7 +455,7 @@ fun ProfessionalFootingDrawing(
 
         // ── Section separator: plan → section ─────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(secTop - h * 0.01f, w, "SECTION / PRESSURE", cfg)
+            drawSectionSeparator(secTop - h * 0.01f, w, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════

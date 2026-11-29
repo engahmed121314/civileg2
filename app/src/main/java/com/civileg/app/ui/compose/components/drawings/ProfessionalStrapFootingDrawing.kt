@@ -503,17 +503,21 @@ fun ProfessionalStrapFootingDrawing(
                 else listOf("\u2462", "Strap beam", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom + 2 top")
             ) + (if (strapTopCount > 0) listOf(listOf("\u2463", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
 
+            // sizes follow the text size (text is density-scaled, cfg row heights are not)
+            val tblText = cfg.tableTextSize * 0.8f
+            val tblRowH = maxOf(cfg.tableRowHeight, tblText * 2.0f)
+            val tblHeadH = maxOf(cfg.tableHeaderHeight, tblText * 2.3f)
             drawReinforcementTable(
-                x = tblLeft, y = tblTop,
+                x = tblLeft, y = tblTop + cfg.sectionLabelTextSize * 0.8f,
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
-                rowHeight = cfg.tableRowHeight,
-                headerHeight = cfg.tableHeaderHeight,
+                rowHeight = tblRowH,
+                headerHeight = tblHeadH,
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = cfg.dimTextSize * 0.7f
+                textSize = tblText
             )
         } // end reinforcement table
 
