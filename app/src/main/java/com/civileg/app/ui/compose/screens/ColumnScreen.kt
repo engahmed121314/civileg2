@@ -458,11 +458,15 @@ fun ColumnScreen(
                         3 -> (400 * wRatio).toInt().coerceIn(250, 550)
                         else -> (700 * wRatio).toInt().coerceIn(450, 1000)
                     }
+                    // The sheet is the same in every view mode; size the card to the fitted sheet so no empty dark area is left below it.
+                    val fittedHeight = remember(uiState.result, screenW) {
+                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.column_drawing_title),
                         subtitle = stringResource(R.string.column_drawing_subtitle),
-                        drawingHeightDp = drawingHeight,
+                        drawingHeightDp = fittedHeight ?: drawingHeight,
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_perspective), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
