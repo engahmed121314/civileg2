@@ -137,7 +137,9 @@ class ECPDoublyReinforcedBeam {
         if (shiftC > 0.5) notes.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(shiftC)} mm and the design repeated with it")
         if (!converged) notes.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d and needs more steel. The section is too small for this moment. Enlarge it; the numbers shown are not a design.")
         val layoutOk = converged && tl.ok && (cl?.ok ?: true)
-        return res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
+        val notADesign = res.warnings.any { it.startsWith("Section too small, not a design") }
+        return if (notADesign) res.copy(isSafe = false, tensionBars = "Section too small, not a design", compressionBars = "Section too small, not a design", warnings = notes)
+        else res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
     }
 
     private fun designAt(
@@ -288,7 +290,10 @@ class ECPDoublyReinforcedBeam {
         val epsCompSteel = EPSILON_CU * (naBalanced - dPrime) / naBalanced
         val fsComp = (E_S * epsCompSteel).coerceIn(0.0, fs)
         if (fsComp < fs) warnings.add("Compression steel does not yield at balance (d'/c too large): stress used ${String.format("%.0f", fsComp)} MPa instead of ${String.format("%.0f", fs)} MPa")
-        val asCompressionValue = if (leverArmExcess > 0 && fsComp > 0) {
+        // fs' under half of fs: the section is too small, not a design (app rule); stop here so As' does not grow without limit
+        val compIneffective = fsComp < fs / 2.0
+        if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${String.format("%.0f", fsComp)} MPa is under half of ${String.format("%.0f", fs)} MPa at c = ${String.format("%.0f", naBalanced)} mm (d' = ${String.format("%.0f", dPrime)} mm). Make the section deeper or d' smaller.")
+        val asCompressionValue = if (leverArmExcess > 0 && fsComp > 0 && !compIneffective) {
             MuExcess / (fsComp * leverArmExcess)
         } else {
             0.0

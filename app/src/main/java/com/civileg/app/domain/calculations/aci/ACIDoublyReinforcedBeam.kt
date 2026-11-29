@@ -110,7 +110,9 @@ class ACIDoublyReinforcedBeam {
         if (shiftC > 0.5) notes.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(shiftC)} mm and the design repeated with it")
         if (!converged) notes.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d and needs more steel. The section is too small for this moment. Enlarge it; the numbers shown are not a design.")
         val layoutOk = converged && tl.ok && (cl?.ok ?: true)
-        return res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
+        val notADesign = res.warnings.any { it.startsWith("Section too small, not a design") }
+        return if (notADesign) res.copy(isSafe = false, tensionBars = "Section too small, not a design", compressionBars = "Section too small, not a design", warnings = notes)
+        else res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
     }
 
     private fun designAt(
@@ -223,7 +225,9 @@ class ACIDoublyReinforcedBeam {
         if (fsComp < fy) warnings.add("Compression steel does not yield at the tension-controlled limit (d'/c too large): stress used ${"%.0f".format(fsComp)} MPa instead of ${"%.0f".format(fy)} MPa")
         // The compression bars displace concrete: net force As' (fs' - 0.85 f'c)
         val fsCompNet = (fsComp - 0.85 * fcPrime).coerceAtLeast(0.0)
-        val asCompressionValue = if (leverArmExcess > 0 && fsCompNet > 0) muExcess / (PHI_FLEXURE * fsCompNet * leverArmExcess) else 0.0
+        val compIneffective = fsComp < fy / 2.0
+        if (compIneffective) warnings.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsComp)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(cLimit)} mm (d' = ${"%.0f".format(dPrime)} mm). Make the section deeper or d' smaller.")
+        val asCompressionValue = if (leverArmExcess > 0 && fsCompNet > 0 && !compIneffective) muExcess / (PHI_FLEXURE * fsCompNet * leverArmExcess) else 0.0
         val asTensionFromCompValue = asCompressionValue * fsCompNet / fy
         var asTotal = asTensionConcrete + asTensionFromCompValue
         if (asTotal < asMinValue) asTotal = asMinValue

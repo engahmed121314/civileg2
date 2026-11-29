@@ -456,6 +456,30 @@ class ACIBeam : BeamDesign {
         val AsPrime = if (leverArmExcess > 0) {
             RnExcess * b * d * d / (fy * leverArmExcess)
         } else 0.0
+
+        // Compression steel that cannot reach half its design stress at the limiting neutral axis (d' too close to c) is not a design:
+        // As' would grow without limit. Show a plain "not a design" line instead of a bar string (app rule: fs' < fs/2).
+        run {
+            val dPr = d_prime + dpShift
+            val fsPr = if (neutralAxisDepth > 0) (200000.0 * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fy) else 0.0
+            if (AsPrime > 0 && fsPr < fy / 2.0) {
+                notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                return DoublyReinforcedResult(
+                    needsCompressionSteel = true,
+                    balancedMoment = PHI_FLEXURE * RnBal * b * d * d / 1e6,
+                    excessMoment = PHI_FLEXURE * RnExcess * b * d * d / 1e6,
+                    tensionSteelArea = 0.0,
+                    compressionSteelArea = 0.0,
+                    tensionBars = "Section too small, not a design",
+                    compressionBars = "Section too small, not a design",
+                    leverArm = d,
+                    neutralAxisDepth = neutralAxisDepth,
+                    isSafe = false,
+                    utilizationRatio = 2.0,
+                    codeNotes = notes.joinToString("\n")
+                )
+            }
+        }
         
         // As1 = ρ_bal × b × d (tension steel for balanced portion)
         val As1 = rhoBal * b * d

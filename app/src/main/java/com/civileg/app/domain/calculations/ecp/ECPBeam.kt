@@ -540,6 +540,30 @@ class ECPBeam : BeamDesign {
         
         // As' = حديد الضغط للعزم الزائد
         val AsPrime = if (leverArmExcess > 0) Mu2 / (fs * leverArmExcess) else 0.0
+
+        // Compression steel that cannot reach half its design stress at the limiting neutral axis (d' too close to c) is not a design:
+        // As' would grow without limit. Show a plain "not a design" line instead of a bar string (app rule: fs' < fs/2).
+        run {
+            val dPr = d_prime + dpShift
+            val fsPr = if (neutralAxisDepth > 0) (E_S * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fs) else 0.0
+            if (AsPrime > 0 && fsPr < fs / 2.0) {
+                notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fs)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                return DoublyReinforcedResult(
+                    needsCompressionSteel = true,
+                    balancedMoment = Mu1 / 1e6,
+                    excessMoment = Mu2 / 1e6,
+                    tensionSteelArea = 0.0,
+                    compressionSteelArea = 0.0,
+                    tensionBars = "Section too small, not a design",
+                    compressionBars = "Section too small, not a design",
+                    leverArm = z1,
+                    neutralAxisDepth = neutralAxisDepth,
+                    isSafe = false,
+                    utilizationRatio = 2.0,
+                    codeNotes = notes.joinToString("\n")
+                )
+            }
+        }
         // As2 = حديد الشد الإضافي (نفس As' لأن fy' = fy)
         val As2 = AsPrime
         
