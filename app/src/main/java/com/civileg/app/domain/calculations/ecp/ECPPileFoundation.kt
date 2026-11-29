@@ -670,7 +670,10 @@ class ECPPileFoundation : PileFoundationDesign {
         val loadPerPile = input.axialLoad / input.numberOfPiles
 
         // Immediate settlement (Meyerhof, 1956)
-        // Si = Q * sqrt(D) / (Es * L)
+        // Si = Q * sqrt(D) / (Es * L) with Q in kN, Es in MPa, D and L in m: 1 kN / (1 MPa * 1 m) = 1e-3 m
+        // = 1 mm, so the quotient is ALREADY in mm. PILE-SETTLE-1: the old code multiplied by 1000 a second
+        // time, so the default 2x2 case reported 1340 mm of immediate settlement instead of 1.34 mm and failed
+        // the 25 mm limit on a number that was 1000x too large.
         // Using an average soil modulus based on soil type
         val Es = when (input.soilType) {
             SoilType.CLAY -> Es_SOIL
@@ -687,7 +690,7 @@ class ECPPileFoundation : PileFoundationDesign {
             PileType.MICROPILE -> 1.5
         }
 
-        val immediateSettlement = loadPerPile * sqrt(D) / (Es * L) * 1000.0 * typeFactor  // mm
+        val immediateSettlement = loadPerPile * sqrt(D) / (Es * L) * typeFactor  // mm
 
         // Consolidation settlement (for clay layers)
         val consolidationSettlement = if (input.soilType == SoilType.CLAY || input.soilType == SoilType.MIXED) {
