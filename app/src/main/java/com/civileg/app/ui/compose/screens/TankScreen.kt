@@ -482,6 +482,9 @@ fun TankScreen(
                         3 -> (580 * wRatio).toInt().coerceIn(380, 750)
                         else -> (780 * wRatio).toInt().coerceIn(500, 1000)
                     }
+                    val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
+                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.tank_drawing_title),
@@ -489,8 +492,15 @@ fun TankScreen(
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_perspective), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
-                        drawingHeightDp = drawingHeight,
+                        drawingHeightDp = fittedHeight ?: drawingHeight,
                         drawingContent = {
+                            // The sheet is the same drawing the PDF and the DXF export use.
+                            val tankSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                            if (tankSheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                    tankSheet, Modifier.fillMaxSize()
+                                )
+                            } else {
                             ProfessionalTankDrawing(
                                 tankType = selectedType.displayName,
                                 length = res.length,
@@ -508,6 +518,7 @@ fun TankScreen(
                                 resultSummary = tankDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            }
                         }
                     )
                 }

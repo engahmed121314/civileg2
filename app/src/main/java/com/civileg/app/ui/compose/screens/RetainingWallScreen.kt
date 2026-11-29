@@ -435,6 +435,9 @@ fun RetainingWallScreen(
                         3 -> (580 * wRatio).toInt().coerceIn(380, 750)
                         else -> (780 * wRatio).toInt().coerceIn(500, 1000)
                     }
+                    val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
+                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.rw_drawing_title),
@@ -442,8 +445,15 @@ fun RetainingWallScreen(
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_section), stringResource(R.string.rw_view_soil_pressure), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
-                        drawingHeightDp = drawingHeight,
+                        drawingHeightDp = fittedHeight ?: drawingHeight,
                         drawingContent = {
+                            // The sheet is the same drawing the PDF and the DXF export use.
+                            val rwSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                            if (rwSheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                    rwSheet, Modifier.fillMaxSize()
+                                )
+                            } else {
                             val stemTopT = kotlin.math.max(200.0, res.stemThickness * 0.5)
                             val baseWm = res.baseWidth / 1000.0
                             val toeW = baseWm / 3.0
@@ -478,6 +488,7 @@ fun RetainingWallScreen(
                                 resultSummary = retainingWallDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            }
                         }
                     )
                 }

@@ -631,15 +631,25 @@ fun StairScreen(
                         3 -> (400 * wRatio).toInt().coerceIn(250, 550)
                         else -> (380 * wRatio).toInt().coerceIn(340, 850)
                     }
+                    val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
+                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.stair_drawing_title),
                         subtitle = stringResource(R.string.stair_drawing_subtitle),
-                        drawingHeightDp = drawingHeight,
+                        drawingHeightDp = fittedHeight ?: drawingHeight,
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_elevation), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
+                            // The sheet is the same drawing the PDF and the DXF export use.
+                            val stairSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                            if (stairSheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                    stairSheet, Modifier.fillMaxSize()
+                                )
+                            } else {
                             val geometry = StairFlightGeometry.from(res.span, res.riser, res.tread)
                             val codeAwareCover = when (res.code) {
                                 DesignCode.ACI -> 38.0
@@ -670,6 +680,7 @@ fun StairScreen(
                                 resultSummary = stairDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            }
                         }
                     )
                 }
