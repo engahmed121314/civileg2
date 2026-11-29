@@ -39,27 +39,38 @@ enum class PileType {
         override val displayName: String = "Driven Pile"
         override val alpha: Double = 1.0
         override val betaFactor: Double = 0.7
+        override val kHc: Double = 1.0
     },
     BORED {
         override val displayName: String = "Bored Pile"
         // PILE-ALPHA-1: El-Leithy, Deep Foundations (2016) p.40: alpha = 0.35 for bored piles in clay (was 0.5, unsourced)
         override val alpha: Double = 0.35
         override val betaFactor: Double = 0.5
+        override val kHc: Double = 0.7
     },
     CFA {
         override val displayName: String = "CFA Pile"
         override val alpha: Double = 0.7
         override val betaFactor: Double = 0.6
+        override val kHc: Double = 0.8
     },
     MICROPILE {
         override val displayName: String = "Micropile"
         override val alpha: Double = 0.4
         override val betaFactor: Double = 0.4
+        override val kHc: Double = 0.7
     };
 
     abstract val displayName: String
     abstract val alpha: Double      // adhesion factor for clay
     abstract val betaFactor: Double // displacement factor for sand
+    /**
+     * K_HC, earth-pressure coefficient on the shaft, compression loading. El-Leithy, Deep Foundations (2016)
+     * printed p.45 table 4-6: displacement pile 1.0 to 1.5; bored (small-diameter boring) pile 0.7 to 1.5.
+     * Lower bound of the book range is used (conservative for capacity, the book gives no selection rule).
+     * CFA 0.8 is inside the bored range (app value, CFA is not a table row).
+     */
+    abstract val kHc: Double
 }
 
 enum class SoilType {

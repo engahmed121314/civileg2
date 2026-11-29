@@ -697,9 +697,9 @@ class ACIPileFoundation : PileFoundationDesign {
         val gammaEffective = (input.gammaSoil - 9.81).coerceAtLeast(5.0)
         val avgStress = gammaEffective * compressibleDepth / 2.0
 
-        val K = 0.5
-        val delta = input.phi * 2.0 / 3.0 * PI / 180.0
-        val qf = K * tan(delta) * avgStress
+        // PILE-NSF-2: El-Leithy, Deep Foundations (2016) p.57: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
+        // (K_HC from table 4-6, p.45). Was K = 0.5 with tan(2/3 phi).
+        val qf = 0.3 * input.pileType.kHc * avgStress
 
         return qf * PI * D * compressibleDepth
     }

@@ -38,4 +38,16 @@ class ECPPileDragloadHandCheckTest {
         assertEquals(2544.690, engine.calculateNegativeSkinFriction(input), 1e-2)
         assertEquals(2827.433, engine.calculatePileCapacity(input).shaftResistance, 1e-2)
     }
+
+    /**
+     * PILE-NSF-2: El-Leithy p.57 sand: Fs = 0.3 * K_HC * sigma' (K_HC table 4-6 p.45, bored 0.7).
+     * SAND, BORED, D 0.6, L 15, embedment 1.5 (compressible 13.5 m, mid 6.75 m), water table 5 m, gamma 18:
+     * sigma' = 18*5 + (18-9.81)*1.75 = 104.3325 kPa; Fs = 0.3*0.7*104.3325 = 21.9098 kPa;
+     * dragload = 21.9098 * 1.8849556 * 13.5 = 557.54 kN (was 0.7*104.3325*tan(0.67*30) = 26.73 kPa, 680.10 kN).
+     */
+    @Test
+    fun sandDragloadUsesPointThreeKSigma() {
+        val input = PileInput(soilType = com.civileg.app.domain.SoilType.SAND)
+        assertEquals(557.537, engine.calculateNegativeSkinFriction(input), 0.01)
+    }
 }

@@ -1005,12 +1005,6 @@ class ECPPileFoundation : PileFoundationDesign {
         // Negative skin friction per ECP 203 (clause unverified)
         // K * sigma_v' * tan(delta)
         // K = 0.5 to 1.0 (use 0.7 typical for bored, 1.0 for driven)
-        val K = when (input.pileType) {
-            PileType.DRIVEN -> 1.0
-            PileType.BORED -> 0.7
-            PileType.CFA -> 0.8
-            PileType.MICROPILE -> 0.6
-        }
 
         // Unit negative skin friction (kN/m2).
         // PILE-NSF-1: clay used K * sigmaV * 0.5 under the comment "delta = 0.5 * cu approach". That 0.5 is not
@@ -1022,7 +1016,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val nsfStress = when (input.soilType) {
             com.civileg.app.domain.SoilType.CLAY,
             com.civileg.app.domain.SoilType.MIXED -> clayUnitAdhesion(input.pileType, input.cu)
-            com.civileg.app.domain.SoilType.SAND -> K * sigmaV * tan(input.phi * 0.67 * PI / 180.0)
+            com.civileg.app.domain.SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV  // PILE-NSF-2: El-Leithy p.57 Fs = 0.3 K_HC sigma'
             com.civileg.app.domain.SoilType.ROCK -> 0.0
         }
 
