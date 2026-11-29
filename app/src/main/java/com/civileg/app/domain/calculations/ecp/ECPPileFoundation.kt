@@ -39,7 +39,6 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // Bearing capacity factors (Terzaghi, modified for piles)
         private const val Nc = 9.0
-        private const val Nq_SAND = 40.0
         private const val Nr = 0.0   // negligible for deep foundations
 
         // Settlement parameters
@@ -348,6 +347,15 @@ class ECPPileFoundation : PileFoundationDesign {
      * Sand capacity: beta-method for shaft, Nq*sigma_v' for end bearing.
      * Uses effective stress analysis per ECP 203 (clause unverified).
      */
+    /**
+     * Sand capacity per El-Leithy, Deep Foundations (2016):
+     *  - shaft (p.41): Fs = K_HC * sigma' * tan(delta), delta = 3/4 phi (p.41), sigma' = effective stress at the
+     *    middle of the pile length (p.42), K_HC table 4-6 p.45 (PileType.kHc); Qs = Fs * perimeter * L
+     *  - tip (p.41): qb = q * Nq, q = effective stress at the tip, Nq from table 4-5 p.45
+     *    (phi' 25/30/35/40 -> Nq 15/30/75/150, linear between), phi' = (phi + 40)/2 driven, phi - 3 bored (p.41)
+     * App values (not in the book): CFA and micropile use the bored phi' rule; phi' below 25 uses Nq 15, above 40
+     * uses 150; the embedment factor min(embedment/(5D), 1).
+     */
     private fun calculateSandCapacity(
         input: PileInput,
         D: Double, L: Double,
@@ -355,59 +363,37 @@ class ECPPileFoundation : PileFoundationDesign {
     ): Pair<Double, Double> {
         val phi = input.phi  // degrees
         val gamma = input.gammaSoil  // kN/m³
-        val K = when (input.pileType) {
-            PileType.DRIVEN -> 1.0 + 0.2 * (phi - 25.0) / 15.0   // K = 1.0 to 1.4
-            PileType.BORED -> 0.5 + 0.1 * (phi - 25.0) / 15.0   // K = 0.5 to 0.8
-            PileType.CFA -> 0.7 + 0.15 * (phi - 25.0) / 15.0   // K = 0.7 to 1.0
-            PileType.MICROPILE -> 0.4 + 0.1 * (phi - 25.0) / 15.0
-        }
-        val beta = K * tan(phi * PI / 180.0) * input.pileType.betaFactor
-
-        // Shaft resistance: integrate effective stress over length
-        // Account for water table
         val gammaSub = gamma - 9.81  // submerged unit weight
         val wtDepth = input.waterTableDepth
+        fun effectiveStressAt(z: Double): Double =
+            if (z <= wtDepth) gamma * z else gamma * wtDepth + gammaSub * (z - wtDepth)
 
-        var shaftResistance = 0.0
-        val nSegments = 20
-        val dz = L / nSegments
-        for (i in 1..nSegments) {
-            val z = i * dz  // depth from top of pile (m)
-            val effectiveStress = if (z <= wtDepth) {
-                gamma * z
-            } else {
-                gamma * wtDepth + gammaSub * (z - wtDepth)
-            }
-            shaftResistance += beta * effectiveStress * perimeter * dz
-        }
+        // Shaft: Fs = K_HC * sigma'(L/2) * tan(3/4 phi)
+        val delta = 0.75 * phi * PI / 180.0
+        val fs = input.pileType.kHc * effectiveStressAt(L / 2.0) * tan(delta)
+        val shaftResistance = fs * perimeter * L
 
-        // End bearing: Nq * sigma'_v at pile tip
-        val zTip = L
-        val sigmaVTIP = if (zTip <= wtDepth) {
-            gamma * zTip
-        } else {
-            gamma * wtDepth + gammaSub * (zTip - wtDepth)
-        }
-
-        // Nq increases with phi (Berezantzev values for piles)
-        val Nq = when {
-            phi >= 40 -> 120.0
-            phi >= 35 -> 80.0
-            phi >= 30 -> Nq_SAND
-            phi >= 25 -> 20.0
-            else -> 12.0
-        }
-
+        // Tip: qb = q * Nq, Nq from table 4-5 with phi'
+        val phiPrime = if (input.pileType == PileType.DRIVEN) (phi + 40.0) / 2.0 else phi - 3.0
+        val Nq = nqTable45(phiPrime)
         val embedmentFactor = kotlin.math.min(input.embedmentDepth / (5.0 * D), 1.0)
-        val endBearing = Nq * sigmaVTIP * area * embedmentFactor  // kN
+        val endBearing = Nq * effectiveStressAt(L) * area * embedmentFactor  // kN
 
         return Pair(shaftResistance, endBearing)
     }
 
-    /**
-     * Rock capacity: based on rock quality and embedment.
-     * Uses simplified approach per ECP 203 (clause unverified).
-     */
+    /** El-Leithy Deep Foundations (2016) p.45 table 4-5: phi' 25/30/35/40 -> Nq 15/30/75/150, linear between. */
+    internal fun nqTable45(phiPrime: Double): Double {
+        val ph = doubleArrayOf(25.0, 30.0, 35.0, 40.0)
+        val nq = doubleArrayOf(15.0, 30.0, 75.0, 150.0)
+        if (phiPrime <= ph.first()) return nq.first()
+        if (phiPrime >= ph.last()) return nq.last()
+        for (i in 1 until ph.size) {
+            if (phiPrime <= ph[i]) return nq[i - 1] + (nq[i] - nq[i - 1]) * (phiPrime - ph[i - 1]) / (ph[i] - ph[i - 1])
+        }
+        return nq.last()
+    }
+
     private fun calculateRockCapacity(
         input: PileInput,
         D: Double, area: Double
