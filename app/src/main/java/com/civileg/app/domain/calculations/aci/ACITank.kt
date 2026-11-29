@@ -21,7 +21,7 @@ import kotlin.math.*
 class ACITank : TankDesign {
 
     companion object {
-        private const val PHI_FLEXURE = 0.65  // ACI 350-06 §9.2.7: environmental structures under fluid loads
+        private const val PHI_FLEXURE = 0.90  // ACI 318-14 Table 21.2.1 (verified in SBC 304-CR-18 Table 21.2.1, printed p.169): flexure/axial tension phi=0.90; the old 0.65 (tied-column value, mis-cited to ACI 350-06) over-designed steel 38%
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
@@ -30,7 +30,7 @@ class ACITank : TankDesign {
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25 // ACI 350-06: 0.25mm
         private const val MIN_RHO_ENV = 0.0020  // ACI 350-06: 0.20% min for environmental
-        private const val FLUID_LOAD_FACTOR = 1.4  // ACI 350-06 Sec. 9.2.1
+        private const val FLUID_LOAD_FACTOR = 1.4  // ACI 318-14 §5.3.7(a): F acting alone/with D takes 1.4 (verified in SBC 304-CR-18 §5.3.7(a), printed p.30); the old ACI 350-06 cite was wrong
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
         private const val CONCRETE_COST_PER_M3 = 5000.0
         private const val STEEL_COST_PER_TON = 55000.0
@@ -182,29 +182,27 @@ class ACITank : TankDesign {
         val rho = if (discriminant > 0) {
             (0.85 * fcPrime / fy) * (1.0 - sqrt(discriminant))
         } else {
-            warnings.add("ACI 350: Compression failure - increase wall thickness")
+            warnings.add("ACI 318: Compression failure - increase wall thickness")
             0.025
         }
 
         // ρ_min حسب ACI 350-06
-        val rhoMin = max(MIN_RHO_ENV, 1.33 * sqrt(fcPrime) / fy)
+        val rhoMin = max(MIN_RHO_ENV, max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy))  // ACI 318-14 9.6.1.2 (1.33 was a typo: 1.63% min steel)
         val rhoMax = 0.025
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
         var asRequired = rhoFinal * b * d
 
         // اختيار السيخ العمودي
-        val barDiameter = selectBarDiameter(asRequired, wallThickness)
+        val (barDiameter, spacing) = selectBarsSafeACI(asRequired)
         val barArea = PI * barDiameter * barDiameter / 4.0
-        val barsPerMeter = ceil(asRequired / barArea).toInt().coerceIn(7, 20)
-        val spacing = floor(1000.0 / barsPerMeter).coerceIn(100.0, 300.0)
+        val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
         // التسليح الأفقي (30-40% من العمودي)
         val asHoriz = asProvided * 0.35
-        val hBarDia = selectBarDiameter(asHoriz, wallThickness)
+        val (hBarDia, hSpacing) = selectBarsSafeACI(asHoriz)
         val hBarArea = PI * hBarDia * hBarDia / 4.0
-        val hBarsPerMeter = ceil(asHoriz / hBarArea).toInt().coerceIn(6, 16)
-        val hSpacing = floor(1000.0 / hBarsPerMeter).coerceIn(100.0, 300.0)
+        val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
         // فحص القص (ACI 318-22.5.5.1): Vc = 0.17λ√f'c
         val Vc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * b * d / 1000.0
@@ -218,12 +216,13 @@ class ACITank : TankDesign {
         // wk ≈ 0.011 × β × fs × (dc × A)^(1/3) / (dc × (d_c * A)^...)
         // Simplified: fs = M / (As × jd), check fs ≤ allowable
         val jd = d * 0.875
-        val fs = maxMoment * 1e6 / (asProvided * jd)  // N/mm²
+        val mService = maxMoment / FLUID_LOAD_FACTOR  // crack control is a SERVICE check; maxMoment is factored
+        val fs = mService * 1e6 / (asProvided * jd)  // N/mm²
         val fsAllowable = min(fy * 0.6, 240.0)  // ACI 350-06: fs ≤ 0.6fy or 240 MPa
         val crackSafe = fs <= fsAllowable
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (fs)", fs, fsAllowable, "MPa",
-            crackSafe, "ACI 350-06: fs = M/(As×jd), fs_max = min(0.6fy, 240MPa)"
+            crackSafe, "fs = M_service/(As*jd) <= min(0.6fy, 240 MPa): practice value (ACI 350-era), ACI 350 not verified"
         ))
 
         // فحص نسبة التسليح
@@ -293,34 +292,32 @@ class ACITank : TankDesign {
         var asVerticalRequired = max(rhoVert * b * d, asMin * 0.6)
 
         // اختيار أسياخ الحلقة
-        val hoopBarDia = selectBarDiameter(asHoopRequired, wallThickness)
+        val (hoopBarDia, hoopSpacing) = selectBarsSafeACI(asHoopRequired)
         val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4.0
-        val hoopBarsPerMeter = ceil(asHoopRequired / hoopBarArea).toInt().coerceIn(7, 20)
-        val hoopSpacing = floor(1000.0 / hoopBarsPerMeter).coerceIn(100.0, 300.0)
+        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
 
         // اختيار أسياخ عمودية
-        val vertBarDia = selectBarDiameter(asVerticalRequired, wallThickness)
+        val (vertBarDia, vertSpacing) = selectBarsSafeACI(asVerticalRequired)
         val vertBarArea = PI * vertBarDia * vertBarDia / 4.0
-        val vertBarsPerMeter = ceil(asVerticalRequired / vertBarArea).toInt().coerceIn(6, 16)
-        val vertSpacing = floor(1000.0 / vertBarsPerMeter).coerceIn(100.0, 300.0)
+        val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
         // فحص الشق الحلقي
         val hoopStress = maxHoopTension / (wallThickness / 1000.0)
-        val fct = 0.62 * sqrt(fcPrime)
+        val fct = 0.62 * sqrt(fcPrime) * 1000.0  // kN/m² (was MPa vs kN/m² mix: the check could never pass)
         val isCrackSafe = hoopStress <= fct
 
         safetyChecks.add(TankSafetyCheck(
             "Hoop Tension Stress", hoopStress, fct, "kN/m²",
-            isCrackSafe, "ACI 350-06: Hoop stress vs tensile strength"
+            isCrackSafe, "Hoop tension on gross wall (factored T) vs fct=0.62*sqrt(f'c): cracking-onset indicator, not a located ACI 318 clause"
         ))
 
-        codeNotes.add("ACI 350-06: Circular Tank - Hoop Tension")
+        codeNotes.add("ACI 318: Circular Tank - Hoop Tension (T = gamma_w*hW*R, statics)")
         codeNotes.add(String.format("T_max = γw×H×R × %.1f = %.1f kN/m", FLUID_LOAD_FACTOR, maxHoopTension))
         codeNotes.add(String.format("Hoop: %dØ%d @ %dmm", hoopBarsPerMeter, hoopBarDia.toInt(), hoopSpacing.toInt()))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
-            warnings.add("ACI 350: Increase wall thickness or reduce spacing for crack control")
+            warnings.add("ACI 318: Increase wall thickness (cracking-onset indicator exceeded)")
         }
 
         return ReinforcementResult(
@@ -370,15 +367,14 @@ class ACITank : TankDesign {
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
         val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
         val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
-        val rhoMin = max(MIN_RHO_ENV, 1.33 * sqrt(fcPrime) / fy)
+        val rhoMin = max(MIN_RHO_ENV, max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy))  // ACI 318-14 9.6.1.2 (1.33 was a typo: 1.63% min steel)
         val rhoFinal = rho.coerceIn(rhoMin, 0.025)
         var asRequired = rhoFinal * b * d
 
         // اختيار التسليح
-        val barDiameter = selectBarDiameter(asRequired, baseThickness)
+        val (barDiameter, spacing) = selectBarsSafeACI(asRequired)
         val barArea = PI * barDiameter * barDiameter / 4.0
-        val barsPerMeter = ceil(asRequired / barArea).toInt().coerceIn(6, 20)
-        val spacing = floor(1000.0 / barsPerMeter).coerceIn(100.0, 300.0)
+        val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
         // فحص قص الاختراق (ACI 318-22.6.5)
@@ -409,12 +405,25 @@ class ACITank : TankDesign {
         )
     }
 
-    private fun selectBarDiameter(asRequired: Double, thickness: Double): Double {
+    /**
+     * Bar selection that never under-provides: smallest market diameter whose
+     * ceil count gives spacing >= 100mm; spacing capped at 300mm (safe side,
+     * adds steel); falls back to the largest diameter at tighter spacing
+     * instead of clamping. The old floor(1000/n).coerceIn(100,300) silently
+     * delivered LESS steel than required whenever more than 10 bars/m were
+     * needed (spacing clamped up to 100mm).
+     */
+    private fun selectBarsSafeACI(asRequired: Double): Pair<Double, Double> {
         val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
-        val maxBars = (1000.0 / min(25.0, thickness / 10.0)).toInt().coerceAtMost(25)
-        return availableBars.firstOrNull { dia ->
+        for (dia in availableBars) {
             val area = PI * dia * dia / 4.0
-            ceil(asRequired / area).toInt() <= maxBars
-        } ?: 16.0
+            val n = ceil(asRequired / area).toInt()
+            val sp = floor(1000.0 / n).toInt()
+            if (sp >= 100) return dia to min(sp, 300).toDouble()
+        }
+        val dia = availableBars.last()
+        val area = PI * dia * dia / 4.0
+        val n = ceil(asRequired / area).toInt()
+        return dia to floor(1000.0 / n)  // congested (<100mm) but never under-provided
     }
 }
