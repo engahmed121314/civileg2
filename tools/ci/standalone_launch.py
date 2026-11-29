@@ -736,6 +736,49 @@ if os.path.exists("tools/ci/CALCPAGES_ONLY"):
             log.append((blk.__name__ + "_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
+if os.path.exists("tools/ci/DRAWINGS_ONLY"):
+    # One run per list of sheets named in tools/ci/DRAWINGS_ONLY (column footing slab ...): open the page from the
+    # Design tab, calculate with defaults, sweep the result and open every drawing tab of the sheet.
+    def drawing_sheet(label, prefix, calc_words, pre=None, exact=False):
+        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
+        tap_text(["التصميم"], prefix + "-tab", exact=True); scroll_top(3)
+        ok = False
+        for _ in range(6):
+            if tap_text([label], prefix + "-find", exact=exact): ok = True; break
+            scroll_up(2)
+        log.append((prefix + "_open", ok)); time.sleep(2); shot(prefix + "-open"); dump(prefix + "-open")
+        if pre: pre()
+        got = False
+        for _ in range(8):
+            if tap_text(calc_words, prefix + "-calc"): got = True; break
+            scroll_up(2)
+        log.append((prefix + "_calc", got)); time.sleep(4)
+        tabs_done = False
+        for k in range(8):
+            scroll_up(2); shot(f"{prefix}-res-{k}"); dump(f"{prefix}-res-{k}")
+            if not tabs_done and any(w in t for t, b in nodes(dump(f"{prefix}-tabs-probe")) for w in ("عرض الكل",)):
+                for ti, tname in enumerate(["عرض الكل", "واجهة", "قطاع", "تسليح"]):
+                    if tap_text([tname], f"{prefix}-tab{ti}", exact=True): time.sleep(1.5); shot(f"{prefix}-drawing-{ti}"); dump(f"{prefix}-drawing-{ti}")
+                tabs_done = True
+        log.append((prefix + "_drawing_tabs", tabs_done))
+    def footing_ps():
+        for _ in range(8):
+            if tap_text(["تصميم القاعدة الآن"], "dft-calc-blank"): break
+            scroll_up(2)
+        time.sleep(2); log.append(("footing_type_ps_demo_800", edit_field("", "800", "dft-ps"))); time.sleep(1)
+    sheets = {
+        "column": ("الأعمدة", "dcol", ["تصميم العمود الآن", "تصميم العمود", "تحليل وحساب", "احسب"], None),
+        "footing": ("القواعد", "dfoot", ["تصميم القاعدة الآن"], footing_ps),
+        "slab": ("المصمتة", "dslab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"], None),
+    }
+    wanted = open("tools/ci/DRAWINGS_ONLY").read().split()
+    for key in wanted:
+        if key not in sheets: continue
+        try:
+            drawing_sheet(*sheets[key][:3], pre=sheets[key][3], exact=(key == "footing"))
+        except Exception as e:
+            log.append((key + "_exception", repr(e)))
+    open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 if os.path.exists("tools/ci/FOOTING_ONLY"):
     try:
         footing_block()
