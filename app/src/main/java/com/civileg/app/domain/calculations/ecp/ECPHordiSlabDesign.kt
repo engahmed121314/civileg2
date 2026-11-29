@@ -166,15 +166,24 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             }
         }
 
-        // ── One-layer bar fit inside the adopted link — §7-3-3-1 bar-diameter term only ──
+        // ── Bars by rib width — El-Leithy "Details of Reinforcement for Beams" p.3-4 (n = (b - 25)/(dia + 25), at most 3 rows,
+        //    at least 2 bars per row); more than one row moves the steel centroid up, so d is reduced and flexure re-checked ──
         if (asRequired.isFinite() && flexureSafe) {
-            val insideWidth = ribWidth - 2.0 * (coverMm + linkDiaMm)
-            val requiredWidth = nBars * mainBarDiaMm + (nBars - 1) * mainBarDiaMm
-            if (requiredWidth > insideWidth) {
+            val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, ribWidth, mainBarDiaMm.toInt(), nBars, coverMm, linkDiaMm)
+            codeNotes.add("Rib bar layout: ${lay.sentence}")
+            if (!lay.ok) {
                 flexureSafe = false
-                warnings.add("$nBars × ${mainBarDiaMm.toInt()} mm bars need ${String.format("%.0f", requiredWidth)} mm > ${String.format("%.0f", insideWidth)} mm inside a ${ribWidth.toInt()} mm rib (clear spacing ≥ bar dia, §7-3-3-1) — multi-layer detailing not modelled")
-            } else {
-                codeNotes.add("One-layer bar fit checked against clear spacing ≥ bar dia only (§7-3-3-1); the 1.5×aggregate term is unchecked (no aggregate input)")
+                warnings.add(lay.problem ?: "Bars do not fit the rib")
+            } else if (lay.rows.size > 1) {
+                val dRows = d - (lay.centroidMm - lay.rowCentroidMm[0])
+                val aBlock = asProvided * fyd / blockK
+                val mCap = asProvided * fyd * (dRows - aBlock / 2.0)
+                codeNotes.add("Effective depth reduced from ${String.format("%.0f", d)} to ${String.format("%.0f", dRows)} mm (${lay.rows.size} rows); flexural resistance with it ${String.format("%.1f", mCap / 1e6)} kN.m per rib against ${String.format("%.1f", designMoment)} kN.m")
+                if (mCap < Mu - 1e-6) {
+                    flexureSafe = false
+                    warnings.add("With ${lay.rows.size} rows d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m — enlarge the rib or use larger bars")
+                }
             }
         }
 

@@ -172,6 +172,12 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val numBars = ceil(asRequired / barArea).toInt().coerceIn(2, 6)
         val asProvided = numBars * barArea
 
+        // Bars by rib width: SBC 304-CR 2018 25.2.1 (clear spacing max(25, db, 4/3 dagg)) and 25.2.2 (25 mm between layers, p.201)
+        val ribLayout = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, ribWidth, barDiameter.toInt(), numBars, coverMm, linkDiaMm)
+        var ribLayoutOk = ribLayout.ok
+        if (!ribLayout.ok) warnings.add(ribLayout.problem ?: "Bars do not fit the rib")
+
         // Max spacing per SBC 304 (seismic modification)
         val isSeismic = loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
                         loadCombination == LoadCombination.DEAD_EARTHQUAKE
@@ -227,6 +233,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
+        codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
@@ -244,7 +251,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = Vc,
-            isSafe = discriminant > 0 && isShearSafe && rhoFinal <= rhoBal * 1.5 && (!serv.evaluated || serv.safe),
+            isSafe = ribLayoutOk && discriminant > 0 && isShearSafe && rhoFinal <= rhoBal * 1.5 && (!serv.evaluated || serv.safe),
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
             codeNotes = codeNotes,
