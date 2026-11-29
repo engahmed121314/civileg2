@@ -181,6 +181,7 @@ class FootingViewModel @Inject constructor(
                 columnDepthMm = res.column1Size.second,
                 fyMpa = solved?.fy ?: 0.0,
                 fcuMpa = solved?.fcu ?: 0.0,
+                code = if (solved?.code == DesignCode.ECP) "ECP" else "SBC",
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
