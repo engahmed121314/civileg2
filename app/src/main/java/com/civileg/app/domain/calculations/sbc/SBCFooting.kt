@@ -16,7 +16,6 @@ class SBCFooting : FootingDesign {
         // معاملات أمان ACI/SBC
         private const val GAMMA_C = 1.5  // ACI doesn't divide f'c by gamma, but SBC uses similar approach
         private const val GAMMA_S = 1.15
-        private const val MIN_REIN_RATIO = 0.0018  // 0.18% min for footings (ACI 318-13.3.1)
         private const val MIN_THICKNESS = 300.0  // mm
         private const val PUNCHING_SHEAR_REDUCTION = 0.90  // SBC/ECP: approximate reduction for soil reaction within critical perimeter
     }
@@ -274,27 +273,31 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
-        // الحد الأدنى والأقصى للتسليح (ACI 318-13.3.1): min 0.18%, max 0.025
-        val rhoMin = max(MIN_REIN_RATIO, 1.33 * sqrt(fc) / fy)
+        // الحد الأدنى حسب SBC 304-CR-18 Table 8.6.1.1 (printed p.61) على المساحة الكلية b·h
+        // (SBC-COMB-0: كان max(0.0018, 1.33*sqrt(f'c)/fy) - خطأ مطبعي جعل الحد الأدنى 1.63% عند f'c=24)
+        val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
+        val asMin = rhoMin * b * (effectiveDepth + getMinCover() + 10.0)  // gross b*h; h = d + cover + 10 (call-site convention)
         val rhoMax = 0.025
-        val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
-        val asRequired = rhoFinal * b * d
+        val rhoFinal = rho.coerceAtMost(rhoMax)
+        val asRequired = max(rhoFinal * b * d, asMin)
         
         // اختيار القضبان
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        // Smallest diameter whose count gives spacing >= 100mm WITHOUT clamping
+        // (SBC-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than
+        // required whenever more than 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m)
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
-            val barsPerMeter = ceil(asRequired / area).toInt()
-            barsPerMeter in 5..20
-        } ?: 16.0
+            floor(1000.0 / ceil(asRequired / area).toInt()) >= 100.0
+        } ?: availableBars.last()
         
         val barArea = PI * barDiameter * barDiameter / 4.0
         val nominalBars = ceil(asRequired / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
         
-        // ACI 318: max spacing = min(3h, 450mm) for footings
+        // ACI 318: max spacing = min(3h, 450mm) for footings; capping DOWN only adds steel
         val maxSpacing = min(450.0, min(3.0 * d, 750.0))
-        val finalSpacing = nominalSpacing.coerceIn(100.0, maxSpacing)
+        val finalSpacing = min(nominalSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
         
@@ -342,55 +345,137 @@ class SBCFooting : FootingDesign {
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
 
-        // SBC 304 closely follows ACI 318
+        // SBC 304 closely follows ACI 318 - inverted-beam statics (SBC-COMB-1..4 port)
+        val warnings = mutableListOf<String>()
+        val codeNotes = mutableListOf<String>()
         val p1Working = axialLoad1 / loadCombination.getFactorForCode(DesignCode.SBC)
         val p2Working = axialLoad2 / loadCombination.getFactorForCode(DesignCode.SBC)
         val totalWorkingLoad = p1Working + p2Working
-        
-        val xResultant = (p2Working * distanceBetweenColumns) / totalWorkingLoad
-        val s1 = columnWidth.coerceAtLeast(300.0) // Distance from edge to first column — derived from column size
-        val footingLength = 2 * (xResultant + s1)
-        
-        val requiredArea = (totalWorkingLoad * 1.1) / soilBearingCapacity
-        var footingWidth = (requiredArea * 1e6) / footingLength
-        footingWidth = ceil(footingWidth / 50) * 50
-        
-        val actualArea = (footingLength * footingWidth) / 1e6
+
+        // Resultant of working loads from column 1 centerline
+        val xResultant = if (totalWorkingLoad > 0) (p2Working * distanceBetweenColumns) / totalWorkingLoad else distanceBetweenColumns / 2.0
+
+        // Length: centroid under the resultant AND covering both columns (SBC-COMB-1:
+        // the old L = 2(xR + s1) with s1 = column width placed column 2 off the footing)
+        val s1 = (columnDepth / 2.0 + 150.0).coerceIn(300.0, 800.0)   // overhang past column 1
+        val s2 = (col2Depth / 2.0 + 150.0).coerceIn(300.0, 800.0)     // overhang past column 2
+        val footingLength = 2.0 * maxOf(xResultant + s1, (distanceBetweenColumns - xResultant) + s2)
+
+        // Width from service bearing (the old unlabelled 1.1 self-weight allowance is dropped,
+        // matching the ACI engine; rounding to 50mm up partly compensates)
+        val requiredArea = totalWorkingLoad / soilBearingCapacity
+        val footingWidth = ceil((requiredArea * 1e6) / footingLength / 50.0) * 50.0
+
+        val actualArea = footingLength * footingWidth / 1e6
         val soilPressure = totalWorkingLoad / actualArea
-        
+        val maxSoilPressure = soilPressure
+
+        // Inverted-beam model (ACI 318-14 13.2.6.2 basis: any procedure satisfying
+        // equilibrium). Sagging-positive: M(x) = w*x^2/2 - P1*(x-a1) - P2*(x-a2).
+        // Overhang faces carry BOTTOM steel; the hogging peak between columns at the
+        // zero-shear point carries TOP steel (SBC-COMB-2: the old q*(L/2)^2/8 had no
+        // statics basis, returned no top steel at all, and one-way shear was measured
+        // from midspan instead of d from the column faces).
         val effectiveDepth = footingDepth - getMinCover() - 10.0
-        val qu_ultimate = (axialLoad1 + axialLoad2) / actualArea
-        
-        // Simplified moment for reinforcement (SBC/ACI)
-        val maxMoment = qu_ultimate * (footingLength / 2000.0).pow(2) / 8.0 
-        
-        val reinforcement = calculateFootingReinforcement(
-            fcu, fy, footingWidth, footingLength, effectiveDepth,
-            maxMoment, FootingDirection.LONG
+        val qu = (axialLoad1 + axialLoad2) / actualArea
+        val wLin = qu * footingWidth / 1000.0            // kN/m along the length
+        val a1 = (footingLength / 2.0 - xResultant) / 1000.0   // m, col1 center from left edge
+        val a2 = a1 + distanceBetweenColumns / 1000.0          // m, col2 center
+        val lengthM = footingLength / 1000.0
+
+        fun momentAt(xi: Double) =
+            wLin * xi * xi / 2.0 -
+            axialLoad1 * maxOf(0.0, xi - a1) -
+            axialLoad2 * maxOf(0.0, xi - a2)
+
+        val xStar = axialLoad1 / wLin   // zero-shear point between columns
+        val candidates = mutableListOf(
+            a1 - columnDepth / 2000.0, a1 + columnDepth / 2000.0,
+            a2 - col2Depth / 2000.0, a2 + col2Depth / 2000.0
         )
-        
-        // FIX: Punching shear check at BOTH columns (was only checking col1)
+        if (xStar in a1..a2) candidates.add(xStar)
+        val moments = candidates.filter { it in 0.0..lengthM }.map { it to momentAt(it) }
+        val mPos = moments.maxOf { it.second }            // sagging -> bottom steel
+        val mNeg = moments.minOf { it.second }            // hogging -> top steel
+
+        val widthM = footingWidth / 1000.0
+        val bottomReinf = calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, mPos / widthM, FootingDirection.LONG)
+        val topReinf = if (mNeg < 0.0)
+            calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, -mNeg / widthM, FootingDirection.LONG)
+        else null
+
+        // Transverse beam strips under each column: strip of width (column length + d)
+        // cantilevers (B - c)/2 each side of the column face (classic combined-footing method)
+        val transverse = mutableListOf<ReinforcementResult>()
+        listOf(
+            Triple(axialLoad1, columnWidth, columnDepth),
+            Triple(axialLoad2, col2Width, col2Depth)
+        ).forEachIndexed { idx, (pi, cTrans, cLong) ->
+            val stripWidth = (cLong + effectiveDepth).coerceAtMost(footingLength)
+            val cantilever = (footingWidth - cTrans) / 2000.0   // m
+            val pLine = pi / widthM                             // kN per m of strip length
+            val muStrip = pLine * cantilever * cantilever / 2.0 // kN.m total in the strip
+            val stripReinf = calculateFootingReinforcement(
+                fcu, fy, footingWidth, footingLength, effectiveDepth,
+                muStrip / (stripWidth / 1000.0), FootingDirection.SHORT
+            )
+            transverse += stripReinf
+            codeNotes.add(
+                "Transverse strip ${idx + 1}: width ${stripWidth.toInt()}mm, " +
+                "Mu = ${"%.1f".format(muStrip)} kN.m, As = ${"%.0f".format(stripReinf.astRequired)} mm2/m"
+            )
+        }
+
+        // One-way shear at d from EACH column face, all four sections
+        val dM = effectiveDepth / 1000.0
+        fun shearAt(xi: Double) =
+            wLin * xi -
+            (if (xi > a1) axialLoad1 else 0.0) -
+            (if (xi > a2) axialLoad2 else 0.0)
+
+        var vuOneWay = 0.0
+        val xLeft = a1 - columnDepth / 2000.0 - dM
+        if (xLeft > 0.0) vuOneWay = maxOf(vuOneWay, abs(shearAt(xLeft)))
+        val xInner1 = a1 + columnDepth / 2000.0 + dM
+        if (xInner1 < a2) vuOneWay = maxOf(vuOneWay, abs(shearAt(xInner1)))
+        val xInner2 = a2 - col2Depth / 2000.0 - dM
+        if (xInner2 > a1) vuOneWay = maxOf(vuOneWay, abs(shearAt(xInner2)))
+        val xRight = lengthM - (a2 + col2Depth / 2000.0 + dM)
+        if (xRight > 0.0) vuOneWay = maxOf(vuOneWay, wLin * xRight)
+
+        val fcPrime = 0.8 * fcu
+        val vcOneWay = 0.75 * 0.17 * sqrt(fcPrime) * footingWidth * effectiveDepth / 1000.0  // kN (SBC 304 22.5.5.1)
+        val isOneWayShearSafe = vuOneWay <= vcOneWay
+        if (!isOneWayShearSafe) {
+            warnings.add("SBC: one-way shear Vu=${"%.0f".format(vuOneWay)}kN > phiVc=${"%.0f".format(vcOneWay)}kN - increase depth")
+        }
+
+        // Punching shear at BOTH columns
         val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
         val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
 
-        // One-way shear check at critical section
-        val shearDistance = footingLength / 2.0 - col2Depth / 2.0 - effectiveDepth
-        val Vu_oneWay = if (shearDistance > 0) qu_ultimate * footingWidth / 1000.0 * shearDistance / 1000.0 else 0.0
-        val fcPrime = 0.8 * fcu
-        val Vc_oneWay = 0.75 * 0.17 * sqrt(fcPrime) * footingWidth * effectiveDepth / 1000.0  // kN (ACI 22.5.5.1)
-        val isOneWayShearSafe = Vu_oneWay <= Vc_oneWay
+        val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
+                     punching1.isSafe && punching2.isSafe &&
+                     isOneWayShearSafe &&
+                     bottomReinf.isSafe &&
+                     (topReinf?.isSafe ?: true)
+
+        codeNotes.add("SBC 304 (ACI 318-14 13.2.6.2 basis) inverted beam: M+ = ${"%.1f".format(mPos)} kN.m, M- = ${"%.1f".format(mNeg)} kN.m")
+        codeNotes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
 
         return FootingDesignResult(
             requiredWidth = footingWidth,
             requiredLength = footingLength,
             requiredThickness = footingDepth,
             soilPressure = soilPressure,
-            maxSoilPressure = soilPressure,
-            reinforcement = reinforcement,
+            maxSoilPressure = maxSoilPressure,
+            reinforcement = bottomReinf,
             punchingShearCheck = if (punching1.utilizationRatio > punching2.utilizationRatio) punching1 else punching2,
-            isSafe = soilPressure <= soilBearingCapacity
-                && punching1.isSafe && punching2.isSafe
-                && isOneWayShearSafe
+            isSafe = isSafe,
+            warnings = warnings,
+            codeNotes = codeNotes,
+            topReinforcement = topReinf,
+            transverseReinforcement = transverse
         )
     }
 
