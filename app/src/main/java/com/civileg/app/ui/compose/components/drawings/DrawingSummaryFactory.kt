@@ -138,15 +138,6 @@ fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): D
         designCodeLabel = result.code.version
     )
 
-fun pileDrawingSummary(result: com.civileg.app.domain.PileDesignResult): DrawingResultSummary =
-    DrawingResultSummary(
-        isSafe = result.isSafe,
-        utilizationRatio = result.utilizationRatio,
-        safetyChecks = emptyList(),
-        codeNotes = result.warnings + result.codeNotes,
-        designCodeLabel = ""
-    )
-
 fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe,

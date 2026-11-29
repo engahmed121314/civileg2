@@ -728,6 +728,10 @@ fun PileFoundationScreen(
                         ResultRow(stringResource(R.string.pile_end_bearing), "${"%.1f".format(capacity.endBearingResistance)} kN")
                         ResultRow(stringResource(R.string.pile_fos), "${"%.1f".format(capacity.fs)}")
                         ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(res.axialLoad / res.numberOfPiles)} kN")
+                        if (res.negativeSkinFriction > 0.01) {
+                            ResultRow("Dragload per pile (negative skin friction)", "${"%.1f".format(res.negativeSkinFriction)} kN")
+                            ResultRow("Design axial per pile (load + dragload)", "${"%.1f".format(res.axialLoad / res.numberOfPiles + res.negativeSkinFriction)} kN")
+                        }
                     }
                 }
 

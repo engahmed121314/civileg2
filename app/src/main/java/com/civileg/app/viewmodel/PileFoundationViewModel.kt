@@ -219,6 +219,8 @@ class PileFoundationViewModel @Inject constructor(
                     "Settlement" to "${"%.2f".format(settlement.totalSettlement)} mm",
                     "Lateral Capacity" to "${"%.1f".format(res.lateralCapacity)} kN",
                     "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
+                    "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
+                    "Cap Steel" to "${"%.1f".format(cap.steelWeight)} kg",
                     "Pile Rebar" to reinf.barString,
                     "Qualification" to res.qualificationNotes.joinToString(" ")
                 )
