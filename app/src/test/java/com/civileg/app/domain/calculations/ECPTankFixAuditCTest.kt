@@ -22,7 +22,7 @@ class ECPTankFixAuditCTest {
     fun wallShearCapacity_usesEq429_notBentUpCap() {
         // H=3000 -> t = max(3000/12*1000, 200) = 250 -> d = 250-50-8 = 192
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
-        val check = r.wallReinforcement.safetyChecks.first { it.name == "Wall Shear Capacity" }
+        val check = r.safetyChecks.first { it.name == "Wall Shear Capacity" }
         val expected = 0.16 * sqrt(30.0 / 1.5) * 1000.0 * 192.0 / 1000.0 // 137.38 kN/m
         assertEquals(expected, check.limit, 0.5)
         assertTrue(check.description.contains("4-29"))
