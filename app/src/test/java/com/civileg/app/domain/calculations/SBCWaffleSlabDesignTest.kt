@@ -125,7 +125,7 @@ class SBCWaffleSlabDesignTest {
     }
 
     @Test
-    fun `designRib - rib cannot pass while shear is not computed`() {
+    fun `designRib - high load fails and says stirrups are not computed`() {
         val result = engine.designRib(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
@@ -134,9 +134,10 @@ class SBCWaffleSlabDesignTest {
             loadCombination = LoadCombination.DEAD_LIVE
         )
 
-        // SBC rib shear is not computed (no sourced procedure): the rib cannot pass and says so
+        // Very high load: the rib fails and the shear failure is reported (stirrup design in ribs is not computed)
         assertTrue("Rib must not pass", !result.isSafe)
-        assertTrue("Reports shear not computed", result.warnings.any { it.contains("not computed") })
+        assertTrue("Shear must fail", !result.shearReinforcement.isSafe)
+        assertTrue("Reports that stirrup design is not computed", result.warnings.any { it.contains("not computed") })
     }
 
     @Test
@@ -157,7 +158,7 @@ class SBCWaffleSlabDesignTest {
     }
 
     @Test
-    fun `designRib - shear capacity is not reported without a source`() {
+    fun `designRib - higher fcu gives higher shear capacity`() {
         val result25 = engine.designRib(
             fcu = 25.0, fy = TYPICAL_FY,
             ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
@@ -171,9 +172,8 @@ class SBCWaffleSlabDesignTest {
             totalLoad = 10.0, loadCombination = LoadCombination.DEAD_LIVE
         )
 
-        // Shear is not computed for SBC ribs: both results stay unsafe and carry no capacity
-        assertTrue(!result25.isSafe && !result40.isSafe)
-        assertEquals(0.0, result40.shearReinforcement.concreteShearCapacity, 0.0)
+        assertTrue("Higher fcu should give higher shear capacity",
+            result40.shearReinforcement.concreteShearCapacity > result25.shearReinforcement.concreteShearCapacity)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -572,8 +572,8 @@ class SBCWaffleSlabDesignTest {
         val hasWaffleRef = result.codeNotes.any { it.contains("§6-4") || it.contains("Waffle") }
         assertTrue("Should reference waffle slab section", hasWaffleRef)
 
-        val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.6") }
-        assertTrue("Should reference SBC load factors (1.4DL + 1.6LL)", hasLoadFactor)
+        val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.7") }
+        assertTrue("Should reference SBC load factors (1.4DL + 1.7LL)", hasLoadFactor)
     }
 
     @Test

@@ -177,12 +177,12 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         val fc = fcu * 0.8  // engine's own concrete strength for the rectangular block
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
-            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, listOf(12, 14, 16, 20, 25, 32), fy, fc,
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, listOf(12, 14, 16, 20, 25, 32), com.civileg.app.domain.calculations.base.WaffleRibCalc.phiFlex(fc, fy, ribWidth, PHI_FLEXURE),
             ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
-            RIB_COVER_MM, RIB_LINK_MM, PHI_FLEXURE,
+            RIB_COVER_MM, RIB_LINK_MM,
             { d, _ -> max(0.25 * sqrt(fc) / fy, 1.4 / fy) * ribWidth * d }, // minimum steel: ACI 318 9.6.1.2,
-            null,
-            "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.sbcShear(fc, ribWidth),
+            "Rib shear is not computed",
             warnings, codeNotes
         )
     }

@@ -28,7 +28,7 @@ import kotlin.math.*
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75
- *  - Load factors: 1.4DL + 1.6LL (SBC 304 §3-2)
+ *  - Load factors: 1.4DL + 1.7LL (SBC 304-CR-18 Table 5.3.1b, p.32)
  */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
 
@@ -68,13 +68,13 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
         codeNotes.add("SBC 304 §6-4: Waffle Slab Design")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
-        codeNotes.add("Load: Wu = 1.4×DL + 1.6×LL (SBC 304 §3-2)")
+        codeNotes.add("Load: Wu = 1.4×DL + 1.7×LL (SBC 304-CR-18 Table 5.3.1b, p.32; 1.2D + 1.6L only with approved special inspection)")
 
         val fc = input.fcu
 
         // ── 1. Load combinations per SBC 304 §3-2 ───────────────
-        val wu = 1.4 * input.deadLoad + 1.6 * input.liveLoad
-        codeNotes.add("Wu = 1.4×DL + 1.6×LL = ${String.format("%.2f", wu)} kN/m²")
+        val wu = 1.4 * input.deadLoad + 1.7 * input.liveLoad  // SBC 304-CR-18 Table 5.3.1(b), p.32
+        codeNotes.add("Wu = 1.4×DL + 1.7×LL = ${String.format("%.2f", wu)} kN/m²")
 
         // ── 2. Rib Design ───────────────────────────────────────────
         val ribDesign = designRib(
@@ -196,15 +196,15 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.notNull("loadCombination", loadCombination)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
+        val fc = 0.8 * fcu  // app's cube-to-cylinder conversion (same as SBCBeam); not stated in the supplied SBC 304 copy
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
-            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, listOf(12, 14, 16, 20, 25, 32), fy, fc,
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, listOf(12, 14, 16, 20, 25, 32), com.civileg.app.domain.calculations.base.WaffleRibCalc.phiFlex(fc, fy, ribWidth, PHI_FLEXURE),
             ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
-            RIB_COVER_MM, RIB_LINK_MM, PHI_FLEXURE,
+            RIB_COVER_MM, RIB_LINK_MM,
             { d, _ -> max(0.25 * sqrt(fc) / fy, 1.4 / fy) * ribWidth * d }, // minimum steel: SBC 304-CR-18 9.6.1.2 p.68,
-            null,
-            "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.sbcShear(fc, ribWidth),
+            "Rib shear is not computed",
             warnings, codeNotes
         )
     }

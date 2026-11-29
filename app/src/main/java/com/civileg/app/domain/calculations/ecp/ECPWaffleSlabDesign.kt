@@ -207,11 +207,11 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
-            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS, fy, fc,
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS, com.civileg.app.domain.calculations.base.WaffleRibCalc.ecpFlex(fcu, fy, ribWidth),
             ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
-            RIB_COVER_MM, RIB_LINK_MM, PHI_FLEXURE,
+            RIB_COVER_MM, RIB_LINK_MM,
             { d, asCalc -> com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, ribHeight, d, asCalc, true) },
-            com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear({ d -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 }, 1.0, "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi"),
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear({ d, _, _, _ -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 }, 1.0, "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi"),
             "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",
             warnings, codeNotes
         )
