@@ -635,6 +635,17 @@ object ElementDxfDrawings {
         var n2 = 0
         while (xx < widthMm - coverMm - sp * 0.5 && n2 < 80) { ex.rebar(xx, yb2, barDiaMm); xx += sp; n2++ }
         ex.addDimensionV(0.0, thicknessMm, widthMm + 250.0, fmt(thicknessMm), offset = 100.0)
+        // Section dimensions as in a detail sheet: projection, column width, projection (all from the calc inputs).
+        if (colW > 0.0) {
+            val cx0 = (widthMm - colW) / 2.0
+            val dy = thicknessMm + stub + 350.0
+            ex.addDimensionH(0.0, cx0, dy, fmt(cx0), offset = 100.0)
+            ex.addDimensionH(cx0, cx0 + colW, dy, fmt(colW), offset = 100.0)
+            ex.addDimensionH(cx0 + colW, widthMm, dy, fmt(cx0), offset = 100.0)
+        }
+        // Bar count and spacing per mark beside the plan, taken from the same values that cut the bars.
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "MARK 1: $nW Ø${fmt(barDiaMm)} @ ${fmt(sp)}", r * 0.7, "TEXT")
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "MARK 2: $nL Ø${fmt(barDiaMm)} @ ${fmt(sp)}", r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
         callout(ex, "2", widthMm + r * 2.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
