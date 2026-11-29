@@ -74,6 +74,7 @@ class SBCPileFoundation : PileFoundationDesign {
         InputGuard.notNull("input.pileType", input.pileType)
 
         val warnings = mutableListOf<String>()
+        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: El-Leithy p.91
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.PILE_CAPACITY)

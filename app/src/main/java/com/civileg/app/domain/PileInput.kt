@@ -130,3 +130,32 @@ data class PileGroupInput(
     val gammaSoil: Double = 18.0,      // kN/m3
     val safetyFactor: Double = 3.0
 )
+
+/**
+ * Pile spacing check, a visible warning (not a block).
+ * El-Leithy, Deep Foundations (2016) printed p.91: S_min = 3d friction pile, 2.5d end-bearing pile, 2d pile
+ * resting on rock, 3d when the pile type is unknown; S_max = 6d. Here: rock 2d; every other soil 3d (the friction
+ * pile value, the book's choice when the type is unknown; the 2.5d end-bearing case needs the user to say the
+ * pile is end bearing, which the input does not carry); S_max 6d.
+ * Returns one warning per violated limit, or an empty list.
+ */
+fun pileSpacingWarnings(input: PileInput): List<String> {
+    if (input.numberOfPiles <= 1) return emptyList()
+    val d = input.pileDiameter
+    val s = input.spacing * d  // mm centre to centre
+    val minFactor = if (input.soilType == SoilType.ROCK) 2.0 else 3.0
+    val out = mutableListOf<String>()
+    if (input.spacing < minFactor) {
+        out.add(
+            "Pile spacing %.1f d (%.0f mm) is below the minimum %.1f d (El-Leithy Deep Foundations p.91: 3d friction pile, 2d on rock)"
+                .format(java.util.Locale.US, input.spacing, s, minFactor)
+        )
+    }
+    if (input.spacing > 6.0) {
+        out.add(
+            "Pile spacing %.1f d (%.0f mm) is above the maximum 6 d (El-Leithy Deep Foundations p.91)"
+                .format(java.util.Locale.US, input.spacing, s)
+        )
+    }
+    return out
+}

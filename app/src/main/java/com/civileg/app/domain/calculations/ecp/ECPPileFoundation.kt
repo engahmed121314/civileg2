@@ -74,6 +74,7 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.notNull("soilType", input.soilType)
 
         val warnings = mutableListOf<String>()
+        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: El-Leithy p.91
         val codeNotes = mutableListOf<String>()
 
         // Validate minimum diameter

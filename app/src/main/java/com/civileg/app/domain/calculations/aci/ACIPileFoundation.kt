@@ -76,6 +76,7 @@ class ACIPileFoundation : PileFoundationDesign {
         InputGuard.nonNegative("momentLoad", input.momentLoad)
 
         val warnings = mutableListOf<String>()
+        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: El-Leithy p.91
         val codeNotes = mutableListOf<String>()
 
         val fc = input.fcu * CUBE_TO_CYLINDER
