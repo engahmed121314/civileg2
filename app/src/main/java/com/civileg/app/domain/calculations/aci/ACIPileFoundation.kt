@@ -355,13 +355,23 @@ class ACIPileFoundation : PileFoundationDesign {
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
         // factor with max(1.2, 1.6) = 1.6 (ACI 318-14 5.3), conservative for an unknown D/L split.
         val lf = LF_LL
-        // Load per pile (with eccentricity)
+        // Load per pile with the column moments (statics: R = P/n + (|Mx|+|My|)*xMax/Sum(x^2);
+        // same model as SBCPileFoundation, piles on a square grid at +/- s/2 about the cap centre).
+        // ACI-CAP-MOM-1: the moment term was missing - flexure and one-way shear used the AVERAGE
+        // pile reaction and under-estimated demand whenever column moments act.
         val PperPile = input.axialLoad * lf / n
+        val muX = input.momentX * lf
+        val muY = input.momentY * lf
+        val nSide = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
+        val xMax = (nSide - 1) / 2.0 * s / 1000.0  // m
+        val sum2 = 2.0 * xMax * xMax * nSide  // Sum(x^2) = Sum(y^2) for a square grid, m2
+        val maxPileReaction = PperPile +
+            (if (xMax > 1e-9) (abs(muX) + abs(muY)) * xMax / sum2 else 0.0)
 
         // Thickness-independent demands
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        val VuBeam = input.axialLoad * lf / 2.0
-        val Mu = PperPile * shearSpan  // kN*mm (PperPile kN x shearSpan mm)
+        val VuBeam = maxPileReaction * (n / 2.0)  // one-way shear: the pile row beyond the section, at max reaction
+        val Mu = maxPileReaction * shearSpan  // kN*mm (reaction kN x shearSpan mm)
         // Mu is in kN*mm, so N*mm = kN*mm x 1e3. The old factor 1e6 inflated
         // the moment 1000x, driving Rn to ~1343 MPa, rhoReq past the 0.025 cap,
         // and AsRequired to 2.5% of b*d (7x the correct steel for typical

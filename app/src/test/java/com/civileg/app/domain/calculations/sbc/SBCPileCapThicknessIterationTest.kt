@@ -61,6 +61,23 @@ class SBCPileCapThicknessIterationTest {
         assertEquals(28148.67, r.flexuralReinforcement.area, 1.0)
     }
 
+    @Test fun aciUsesMaxPileReactionWithMoments() {
+        // ACI-CAP-MOM-1: 4 piles D600@1800, col 400, P=2000 service, Mx=50.
+        // Rmax = 800 + 80*0.9/3.24 = 822.2 kN (was the 800 average). Beam shear governs the
+        // thickness: t = 1150 (d = 1055), beam 0.6089 vs 0.6246 MPa; flexure is rhoMin-governed:
+        // As = 0.0035*2560*1055 = 9452.8 mm2. Before the fix: t = 1100 with the average reaction.
+        val r = ACIPileFoundation().designPileCap(
+            PileCapInput(axialLoad = 2000.0, momentX = 50.0, numberOfPiles = 4, pileDiameter = 600.0,
+                pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
+        )
+        assertEquals(1150.0, r.capThickness, 0.01)
+        assertEquals(0.608873, r.beamShearStress, 0.0005)
+        assertEquals(0.624620, r.beamShearCapacity, 0.0005)
+        assertTrue(r.beamShearOk)
+        assertEquals(9452.80, r.flexuralReinforcement.requiredArea, 0.5)
+        assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
+    }
+
     @Test fun smallCaseStopsAfterOneStep() {
         val r = SBCPileFoundation().designPileCap(small)
         assertEquals(450.0, r.capThickness, 0.01)  // 400 fails beam shear, 450 passes
