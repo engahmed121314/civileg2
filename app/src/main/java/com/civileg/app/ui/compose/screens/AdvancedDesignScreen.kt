@@ -1178,14 +1178,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
         item { StatusBanner(result.isSafe) }
         item {
             ResultCard("Analysis / التحليل") {
-                ResultRow("Classification ln/h", fmt(result.spanToDepthRatio, 2))
+                ResultRow(result.classificationBasis, fmt(result.spanToDepthRatio, 2))
                 ResultRow("Limit", fmt(result.spanToDepthLimit, 2))
                 ResultRow("Deep beam", yesNo(result.isDeepBeam))
                 ResultRow("Factored moment", "${fmt(result.factoredMoment)} kN·m")
                 ResultRow("Factored shear", "${fmt(result.factoredShear)} kN")
-                ResultRow("Strut angle", "${fmt(result.strutAngleDeg, 1)}°")
-                ResultRow("Strut force", "${fmt(result.strutForce)} kN")
-                ResultRow("Strut capacity", "${fmt(result.strutCapacity)} kN")
+                if (!result.strutAngleDeg.isNaN()) {
+                    ResultRow("Strut angle", "${fmt(result.strutAngleDeg, 1)}°")
+                    ResultRow("Strut force", "${fmt(result.strutForce)} kN")
+                    ResultRow("Strut capacity", "${fmt(result.strutCapacity)} kN")
+                }
             }
         }
         item {
@@ -1193,10 +1195,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
                 ResultRow("Tie force", "${fmt(result.tieForce)} kN")
                 ResultRow("Tie area required", "${fmt(result.tieAreaRequired, 0)} mm²")
                 ResultRow("Tie area provided", "${fmt(result.tieAreaProvided, 0)} mm²")
-                ResultRow("Minimum reinforcement", "${fmt(result.minimumReinforcement, 0)} mm²")
+                if (!result.minimumReinforcement.isNaN()) {
+                    ResultRow("Minimum tie reinforcement", "${fmt(result.minimumReinforcement, 0)} mm²")
+                }
                 ResultRow("Shear capacity", "${fmt(result.shearCapacity)} kN")
-                ResultRow("Bearing stress", "${fmt(result.bearingStress)} MPa")
-                ResultRow("Bearing capacity", "${fmt(result.bearingCapacity)} MPa")
+                ResultRow("Max shear capacity", "${fmt(result.maxShearCapacity)} kN")
+                if (!result.bearingStress.isNaN()) {
+                    ResultRow("Bearing stress", "${fmt(result.bearingStress)} MPa")
+                    ResultRow("Bearing capacity", "${fmt(result.bearingCapacity)} MPa")
+                }
             }
         }
         item { ChecksCard(result.checks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.passed) }) }
