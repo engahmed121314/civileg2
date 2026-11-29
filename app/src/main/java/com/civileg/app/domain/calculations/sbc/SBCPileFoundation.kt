@@ -422,7 +422,10 @@ class SBCPileFoundation : PileFoundationDesign {
             overReinforced = rhoTerm >= 1.0
             AsRequired = if (overReinforced) b * dCap * 0.04  // only reachable at the 2500 mm cap
             else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * dCap
-            AsMin = 0.0018 * b * capThickness  // SBC 304 Table 8.6.1.1 (printed p.61), gross thickness
+            // SBC 304-CR-18 Table 8.6.1.1 (printed p.61): 0.0020Ag for fy < 420, else
+            // max(0.0018*420/fy, 0.0014)Ag; gross thickness. (CAP-MIN-1: was a flat 0.0018 mis-cite.)
+            val rhoMinSlab = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
+            AsMin = rhoMinSlab * b * capThickness
 
             if ((punchOk && beamOk && !overReinforced) || capThickness >= maxCapThickness) break
             capThickness += 50.0

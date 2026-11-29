@@ -13,7 +13,7 @@ import org.junit.Test
  *   CAP-THICK-1: the old fixed t = max(300, 300+150) = 450 failed punching honestly
  *   (7.91 vs 1.21 MPa); the thickness now iterates +50mm until punching and one-way
  *   shear pass -> t = 1850mm, d = 1755 (see SBCPileCapThicknessIterationTest).
- *   Flexure at the final depth: As req 2846.5 mm2, min steel 14851.8 governs.
+ *   Flexure at the final depth: As req 2846.5 mm2, min steel 0.0020*4460*1850 = 16502 governs.
  */
 class SBCPileCapGridSizingHandCheckTest {
     private val r = SBCPileFoundation().designPileCap(
@@ -26,7 +26,7 @@ class SBCPileCapGridSizingHandCheckTest {
         assertEquals(4460.0, r.capLength, 0.1)
         assertEquals(2846.49, r.flexuralReinforcement.requiredArea, 0.5)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
-        assertTrue(r.flexuralReinforcement.area >= 14851.80)  // min steel at t = 1850
+        assertTrue(r.flexuralReinforcement.area >= 16502.0)  // min steel 0.0020Ag at t = 1850
     }
 
     @Test fun punchingPassesAtSizedThickness() {

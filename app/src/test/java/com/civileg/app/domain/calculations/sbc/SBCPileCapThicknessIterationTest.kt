@@ -19,8 +19,8 @@ import org.junit.Test
  *     d >= 4800e3 / (0.75*0.17*sqrt(24)*4460) = 1722.8 mm -> governs
  *   Steps of 50 from t=450: t = 1850 mm (d = 1755):
  *     punch 0.6064 vs 1.2125 MPa; beam 0.6132 vs 0.6246 MPa; both pass.
- *   Flexure: As req 2846.5 mm2, min steel 0.0018*4460*1850 = 14851.8 governs -> 40T22@111
- *     (SBC, prov 15205.3); ACI rhoMin 0.0035*b*d = 27395.6 governs -> 35T32@127 (prov 28148.7).
+ *   Flexure: As req 2846.5 mm2, min steel 0.0020*4460*1850 = 16502 governs -> 44T22@101
+ *     (SBC, prov 16725.8); ACI rhoMin 0.0035*b*d = 27395.6 governs -> 35T32@127 (prov 28148.7).
  *   Before CAP-THICK-1 the same case stopped at t=450 and reported punching 7.91 > 1.21 MPa.
  *
  * Small case (4 piles, P=600 service, D500 @ 1500, col 400): starts at t=400, one step to
@@ -47,8 +47,8 @@ class SBCPileCapThicknessIterationTest {
         assertEquals(0.6246199, r.beamShearCapacity, 0.0005)
         assertTrue(r.beamShearOk)
         assertEquals(2846.49, r.flexuralReinforcement.requiredArea, 0.5)
-        assertEquals(15205.31, r.flexuralReinforcement.area, 1.0)
-        assertTrue(r.flexuralReinforcement.area >= 14851.80)  // min steel at the final thickness
+        assertEquals(16725.84, r.flexuralReinforcement.area, 1.0)
+        assertTrue(r.flexuralReinforcement.area >= 16502.0)  // min steel 0.0020Ag at the final thickness
     }
 
     @Test fun aciIteratesToSameThickness() {

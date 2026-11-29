@@ -13,7 +13,7 @@ import org.junit.Test
  *   CAP-THICK-1: the old fixed t=450 failed one-way shear (1.8095 vs 0.6246 MPa); the thickness
  *   now iterates to t=1150 (d=1055): beam 0.6089 vs 0.6246 MPa passes; punching 0.5212 vs 1.2125.
  *   Flexure at d=1055: Mu = 822.2*780/1000 = 641.3 kN.m -> As 1699.1 mm2, min steel
- *   0.0018*2560*1150 = 5299.2 governs.
+ *   0.0020*2560*1150 = 5888.0 governs (CAP-MIN-1, SBC 304 Table 8.6.1.1 printed p.61).
  */
 class SBCPileCapMomentHandCheckTest {
     private val r = SBCPileFoundation().designPileCap(
@@ -30,7 +30,7 @@ class SBCPileCapMomentHandCheckTest {
 
     @Test fun flexureUsesMaxPileReaction() {
         assertEquals(1699.09, r.flexuralReinforcement.requiredArea, 0.5)
-        assertTrue(r.flexuralReinforcement.area >= 5299.20)  // min steel at t = 1150
+        assertTrue(r.flexuralReinforcement.area >= 5888.0)  // min steel 0.0020Ag at t = 1150
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }
