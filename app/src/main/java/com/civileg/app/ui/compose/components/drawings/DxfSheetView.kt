@@ -126,6 +126,7 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
 private fun layerColor(layer: String): Color = when {
     layer.contains("REBAR_BOTTOM") -> Color(0xFFFF5A5A)
     layer.contains("REBAR_TOP") -> Color(0xFF5AA0FF)
+    layer.contains("STAIR_CAGE") -> Color(0xFFFF9F1C)
     layer.contains("STIRRUP") -> Color(0xFFC878FF)
     layer.contains("DISTRIBUTION") -> Color(0xFF50DC50)
     layer.contains("DIM") -> Color(0xFF50C8FF)

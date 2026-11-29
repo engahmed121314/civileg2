@@ -386,7 +386,7 @@ fun ProfessionalPileDrawing(
 
             // Ground surface line
             drawLine(dimColor, Offset(elevLeft, groundY), Offset(elevLeft + elevW, groundY), 1.5f)
-            drawTextAnnotated("GL ±0.00", elevLeft + elevW - 60f, groundY - 4f, dimColor, cfg.valueLabelTextSize)
+            drawTextAnnotated("GL ±0.00", elevLeft + 6f, groundY - 4f, dimColor, cfg.valueLabelTextSize)
 
             // Soil layers
             val soilLayerH = (pileBottomY - groundY) * 0.6f
