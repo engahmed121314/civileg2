@@ -407,7 +407,9 @@ object ElementDxfDrawings {
         coverMm: Double,
         mainBarDiaMm: Double,
         mainSpacingMm: Double,
-        temperatureBarDiaMm: Double = mainBarDiaMm
+        /** Top bar diameter, drawn only when the calc gives one (0 = no top bars drawn; none are assumed). */
+        temperatureBarDiaMm: Double = 0.0,
+        summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(spanMm, thicknessMm)
         ex.rect(0.0, 0.0, spanMm, thicknessMm, "SLABS")
@@ -416,7 +418,7 @@ object ElementDxfDrawings {
         var x = coverMm
         while (x <= spanMm - coverMm) {
             ex.rebar(x, botY, mainBarDiaMm)
-            ex.rebar(x, topY, temperatureBarDiaMm)
+            if (temperatureBarDiaMm > 0.0) ex.rebar(x, topY, temperatureBarDiaMm)
             x += mainSpacingMm.coerceAtLeast(50.0)
         }
         dimensionOutline(ex, spanMm, thicknessMm)
@@ -425,7 +427,8 @@ object ElementDxfDrawings {
             spanMm,
             thicknessMm,
             "MAIN Ø${fmt(mainBarDiaMm)} @ ${fmt(mainSpacingMm)} mm",
-            "T=${fmt(thicknessMm)} mm"
+            "T=${fmt(thicknessMm)} mm",
+            summaryLines
         )
     }
 
@@ -668,7 +671,9 @@ object ElementDxfDrawings {
         verticalBarDiaMm: Double,
         verticalSpacingMm: Double,
         horizontalBarDiaMm: Double,
-        horizontalSpacingMm: Double
+        horizontalSpacingMm: Double,
+        thicknessMm: Double = 0.0,
+        summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, heightMm)
         ex.rect(0.0, 0.0, widthMm, heightMm, "WALLS")
@@ -688,7 +693,8 @@ object ElementDxfDrawings {
             widthMm,
             heightMm,
             "VERT Ø${fmt(verticalBarDiaMm)} @ ${fmt(verticalSpacingMm)}",
-            "HORZ Ø${fmt(horizontalBarDiaMm)} @ ${fmt(horizontalSpacingMm)}"
+            "HORZ Ø${fmt(horizontalBarDiaMm)} @ ${fmt(horizontalSpacingMm)}",
+            (if (thicknessMm > 0.0) listOf("WALL THICKNESS ${fmt(thicknessMm)} mm") else emptyList()) + summaryLines
         )
     }
 
@@ -741,18 +747,32 @@ object ElementDxfDrawings {
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(diameterMm, lengthMm)
         ex.rect(0.0, 0.0, diameterMm, lengthMm, "FOOTINGS")
-        val r = diameterMm / 2.0 - coverMm
+        val r = diameterMm / 2.0 - coverMm - tieDiaMm - mainBarDiaMm / 2.0
         val cx = diameterMm / 2.0
-        val cy = lengthMm / 2.0
-        ex.perimeterPoints(cx - r, cy - r, 2 * r, 2 * r, mainBarCount)
-            .forEach { (x, _) -> ex.vLine(x, coverMm, lengthMm - coverMm, "REBAR") }
+        // Bars sit on a circle, so in elevation they project at cx + r cos(theta), not on a square.
+        val angles = (0 until mainBarCount.coerceAtLeast(0)).map { 2.0 * Math.PI * it / mainBarCount }
+        angles.forEach { a -> ex.vLine(cx + r * Math.cos(a), coverMm, lengthMm - coverMm, "REBAR") }
         var y = coverMm
         while (y <= lengthMm - coverMm) {
             ex.hLine(coverMm, y, diameterMm - coverMm, "STIRRUPS")
             y += tieSpacingMm.coerceAtLeast(50.0)
         }
+        // Cross-section beside the elevation, drawn x4 so the bars can be read; the note says so.
+        val k = 4.0
+        val sx = diameterMm * 1.5 + diameterMm * k / 2.0
+        val sy = diameterMm * k / 2.0
+        val th = (diameterMm * 0.1).coerceIn(20.0, 90.0)
+        ex.addText(sx - diameterMm * k / 2.0, sy + diameterMm * k / 2.0 + th * 2.0, "SECTION A-A (x4)", th, "TEXT")
+        ex.addCircle(sx, sy, diameterMm * k / 2.0, "FOOTINGS")
+        ex.addCircle(sx, sy, (diameterMm / 2.0 - coverMm - tieDiaMm / 2.0) * k, "STIRRUPS")
+        angles.forEach { a -> ex.rebar(sx + r * k * Math.cos(a), sy + r * k * Math.sin(a), mainBarDiaMm * k) }
         dimensionOutline(ex, diameterMm, lengthMm)
-        ex.notes(title, diameterMm, lengthMm, "Ø${fmt(diameterMm)} mm", "TIES Ø${fmt(tieDiaMm)}")
+        ex.notes(
+            title, diameterMm * (1.5 + k), lengthMm,
+            "Ø${fmt(diameterMm)} mm",
+            "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)}",
+            listOf("$mainBarCount Ø${fmt(mainBarDiaMm)} MAIN BARS, COVER ${fmt(coverMm)} mm TO TIES.")
+        )
     }
 
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */

@@ -54,4 +54,20 @@ class RetainingWallTankSheetTest {
         assertEquals(50.0, r.coverMm, 1e-6)
         assertTrue(r.heelReinforcement != null && r.stemDistribution != null)
     }
+
+    private fun circles(s: String) = Regex("0\nCIRCLE\n").findAll(s).count()
+
+    @Test
+    fun slabSection_drawsNoTopBarsUnlessTheCalcGivesThem() {
+        val none = circles(dxf(ElementDxfDrawings.slabSection("S", 3000.0, 200.0, 25.0, 12.0, 150.0)))
+        val withTop = circles(dxf(ElementDxfDrawings.slabSection("S", 3000.0, 200.0, 25.0, 12.0, 150.0, temperatureBarDiaMm = 10.0)))
+        assertEquals(2 * none, withTop)
+    }
+
+    @Test
+    fun pileSheet_putsBarsOnACircleAndAddsASection() {
+        val s = dxf(ElementDxfDrawings.pileElevation("PILE", 12000.0, 600.0, 75.0, 20.0, 8, 10.0, 150.0))
+        assertTrue(s.contains("SECTION A-A"))
+        assertTrue(circles(s) >= 10) // pile circle, tie circle and 8 bars in the section
+    }
 }
