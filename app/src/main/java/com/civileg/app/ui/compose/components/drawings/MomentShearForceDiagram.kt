@@ -108,7 +108,7 @@ fun MomentShearForceDiagram(
                                 drawLine(Color(0xFF4A90D9), Offset(0f, 6f), Offset(12f, 6f), 3f)
                             }
                             Spacer(modifier = Modifier.width(4.dp))
-                            AppText("M (kN.m)", color = Color(0xFF4A90D9), fontSize = 10.sp)
+                            AppText("M (kN.m)  max ${"%.1f".format(appliedMoment)}", color = Color(0xFF4A90D9), fontSize = 10.sp)
                         }
                     }
                     if (showShear) {
@@ -117,7 +117,7 @@ fun MomentShearForceDiagram(
                                 drawLine(Color(0xFFE74C3C), Offset(0f, 6f), Offset(12f, 6f), 3f)
                             }
                             Spacer(modifier = Modifier.width(4.dp))
-                            AppText("V (kN)", color = Color(0xFFE74C3C), fontSize = 10.sp)
+                            AppText("V (kN)  max ${"%.1f".format(appliedShear)}", color = Color(0xFFE74C3C), fontSize = 10.sp)
                         }
                     }
                 }
