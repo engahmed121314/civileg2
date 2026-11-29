@@ -135,13 +135,13 @@ object SbcSeismic301 {
 
     /** Table 11-1, p.66. Site class F: site-specific study required (11.4.7), so no value is returned. */
     fun fa(siteClass: SbcSiteClass, ss: Double): Double {
-        require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7), Fa is NOT ASSESSED / الموقع F يحتاج دراسة خاصة" }
+        require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7); Fa is not given for Site Class F / الموقع F يحتاج دراسة خاصة" }
         return interp(SS_NODES, FA.getValue(siteClass), ss)
     }
 
     /** Table 11-2, p.66. */
     fun fv(siteClass: SbcSiteClass, s1: Double): Double {
-        require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7), Fv is NOT ASSESSED / الموقع F يحتاج دراسة خاصة" }
+        require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7); Fv is not given for Site Class F / الموقع F يحتاج دراسة خاصة" }
         return interp(S1_NODES, FV.getValue(siteClass), s1)
     }
 
