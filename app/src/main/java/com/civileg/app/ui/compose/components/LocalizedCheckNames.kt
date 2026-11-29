@@ -37,7 +37,6 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Support top steel (Eq. 6-2 / §6-2-1-3-2-9)" to R.string.chk_st_top_steel,
     "Shear Capacity" to R.string.chk_st_shear_cap,
     "Shear (concrete-only, Eq. 4-29)" to R.string.chk_st_shear_conc,
-    "Deflection NOT ASSESSED: ECP Table 4-10 L/t deemed-to-satisfy applicability unverified (no computed deflection)" to R.string.chk_st_defl_na,
     "Waist >= a/35 (ECP 203-2025 Eq. 6-6a one-way slab minimum, analogy)" to R.string.chk_st_waist_a35,
     "2R + G (Comfort)" to R.string.chk_st_comfort,
     "Riser ≤ 180mm" to R.string.chk_st_riser,

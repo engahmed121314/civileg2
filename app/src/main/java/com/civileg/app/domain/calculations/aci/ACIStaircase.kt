@@ -267,6 +267,7 @@ class ACIStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²)")
+        codeNotes.add("Minimum steel and deflection checks are not computed; this result is not a full verification")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0

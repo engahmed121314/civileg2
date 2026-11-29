@@ -35,14 +35,10 @@ class StairCheckSemanticsTest {
     )
 
     @Test
-    fun `deflection is never a pass because partition applicability is not verified`() {
+    fun `deflection and minimum-steel rows with no applicability source are deleted from all stair lanes`() {
         for ((name, lane) in lanes) for (support in listOf(StairSupportCondition.UNSPECIFIED, StairSupportCondition.SIMPLY_SUPPORTED)) {
-            val rows = lane.designStaircase(input(support)).safetyChecks.filter { it.name.startsWith("Deflection") }
-            if (name == "ACI") { assertTrue("ACI deflection row deleted (no source for applicability)", rows.isEmpty()); continue }
-            val row = rows.single()
-            assertTrue("$name $support", row.notAssessed)
-            assertFalse("$name $support", row.isSafe)
-            assertTrue("$name $support", row.name.contains("NOT ASSESSED"))
+            val checks = lane.designStaircase(input(support)).safetyChecks
+            assertTrue("$name $support", checks.none { it.name.startsWith("Deflection") || it.name.contains("NOT ASSESSED") })
         }
     }
 

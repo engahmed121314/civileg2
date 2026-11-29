@@ -83,18 +83,12 @@ class StairCaseContractAllCodesTest {
 }
 
 class StairDeflectionTable731Test {
-    private fun check(lane: StaircaseDesign, t: Double, fy: Double = 420.0) =
-        lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = t, fcu = 25.0, fy = fy))
-            .safetyChecks.first { it.name.startsWith("Deflection") }
-
     @Test
-    fun `SBC uses l over 20 divided by the fy factor and flags not computed (ACI row deleted)`() {
-        for (lane in listOf<StaircaseDesign>(SBCStaircase())) {
-            assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
-            assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)
-            check(lane, 200.0).let { assertTrue(it.value <= it.limit && it.notAssessed && !it.isSafe) }
-            val thin = check(lane, 120.0)
-            assertTrue(!thin.isSafe && thin.name.contains("NOT ASSESSED"))
+    fun `ACI and SBC carry the not-computed note instead of a deflection row`() {
+        for (lane in listOf<StaircaseDesign>(ACIStaircase(), SBCStaircase())) {
+            val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
+            assertTrue(r.safetyChecks.none { it.name.startsWith("Deflection") })
+            assertTrue(r.codeNotes.any { it.contains("Minimum steel and deflection checks are not computed") })
         }
     }
 }

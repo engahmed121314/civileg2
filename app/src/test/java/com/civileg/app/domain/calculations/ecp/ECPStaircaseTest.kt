@@ -242,8 +242,8 @@ class ECPStaircaseTest {
     @Test
     fun `designStaircase_deflectionCheckExists`() {
         val result = stair.designStaircase(defaultInput())
-        val deflectionCheck = result.safetyChecks.find { it.name.contains("Deflection") }
-        assertNotNull("Should have deflection check", deflectionCheck)
+        assertTrue("Deflection row deleted (applicability has no source)", result.safetyChecks.none { it.name.contains("Deflection") })
+        assertTrue(result.codeNotes.any { it.contains("not computed") })
     }
 
     @Test

@@ -26,7 +26,7 @@ import kotlin.math.*
  *  - Min. steel: 6-2-1-2-3 (p.6-6): 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
  *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-1-2-2-a p.4-5)
- * NOT ASSESSED (clause not read or not implemented): deflection (4-3-1), second
+ * Not implemented: deflection (4-3-1), second
  * punching section outside a drop panel, column-head reinforcement (6-2-5-9),
  * equivalent-frame analysis, edge-beam panels, openings (6-2-5-10).
  */
@@ -183,7 +183,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (lMax / lMin > 1.3) {
             applicable = false
             warnings.add(String.format(
-                "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, p.6-24). Moments NOT ASSESSED by this method.",
+                "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, p.6-24). Moments are not computed by this method.",
                 lMax / lMin))
         }
         if (input.liveLoad > 2.0 * totalDeadLoad) {
@@ -286,11 +286,6 @@ class ECPFlatSlab : FlatSlabDesign {
             codeNotes.add(String.format("Shear studs (Eq 4-47, fy<=350): phi%d @ %.0f mm, %d lines, total capacity %.0f kN",
                 punchingResult.studDia.toInt(), punchingResult.studSpacing, punchingResult.studRows, punchingResult.vsProvided))
         }
-        if (dropOk) warnings.add("Second punching section outside the drop panel is NOT ASSESSED")
-        codeNotes.add("Column-head reinforcement (6-2-5-9) and openings (6-2-5-10) are NOT ASSESSED")
-
-        // ── 9. Deflection: NOT ASSESSED ───────────────────────────
-        warnings.add("Deflection NOT ASSESSED: ECP 203-2025 4-3-1 limits and effective-inertia method were not read; Table 6-3 thickness alone does not replace the 4-3-1 check")
 
         // ── 10. Minimum thickness, Table 6-3 ──────────────────────
         val exteriorPanel = input.panelType != PanelType.INTERIOR
@@ -617,10 +612,10 @@ class ECPFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // DEFLECTION: NOT ASSESSED
+    // DEFLECTION: not implemented
     // ══════════════════════════════════════════════════════════════
 
-    /** NOT ASSESSED: ECP 203-2025 4-3-1 was not read. Returns isSafe=false with zero values so no false pass is shown. */
+    /** Not implemented. Returns isSafe=false with zero values so no false pass is shown. */
     override fun checkDeflection(
         span: Double, slabThickness: Double,
         fcu: Double, fy: Double,

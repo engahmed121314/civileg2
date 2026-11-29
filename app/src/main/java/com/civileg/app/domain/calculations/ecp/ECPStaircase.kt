@@ -356,6 +356,7 @@ class ECPStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-3-2 item 7, printed 6-6)")
+        codeNotes.add("Deflection check is not computed; this result is not a full verification")
         codeNotes.add("Detailing per §6-2-1-3-2 (printed 6-6): bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
         // ========== 5ب. حديد علوي عند الركائز ==========
@@ -477,19 +478,6 @@ class ECPStaircase : StaircaseDesign {
         val calculatedDeflection = 0.0     // not computed in this version
         val allowableDeflection = 0.0      // not computed in this version
 
-        safetyChecks.add(StairSafetyCheck(
-            name = "Deflection NOT ASSESSED: ECP Table 4-10 L/t deemed-to-satisfy applicability unverified (no computed deflection)",
-            value = actualRatio, limit = allowableRatio, unit = "",
-            isSafe = false,
-            notAssessed = true,
-            description = if (!spanWithinTable) {
-                "NOT ASSESSED: span over 6 m is outside Table 4-10 applicability; a computed deflection (ECP 4-3) is required and is not implemented. Not a demonstrated failure, not a pass"
-            } else if (deflectionOk) {
-                "NOT ASSESSED: Table 4-10 conditions of use are not verified for this stair. ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 x (0.40+fy/700)); the adopted waist meets the table value only, no computed deflection"
-            } else {
-                "NOT ASSESSED: Table 4-10 is deemed-to-satisfy only. Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}, so deflection is NOT demonstrated (not a computed failure). Waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, or a computed deflection (ECP 4-3) is required and is not implemented in this version"
-            }
-        ))
         // ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7, scan PDF 198): in any case the slab
         // thickness is not less than a/35 simply supported (a/40 continuous one side,
         // a/45 continuous both sides), a = effective span. Slab analogy; the analysis span

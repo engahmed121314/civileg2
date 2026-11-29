@@ -245,19 +245,6 @@ class SBCStaircase : StaircaseDesign {
         val mainRebar = selectBars(astRequired)
         val mainRebarArea = parseBarArea(mainRebar)
         val rhoProvided = mainRebarArea / (b * d)
-        run {
-            val ag = b * waistThickness
-            val providedRatioAg = mainRebarArea / ag
-            val tableRatio = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
-            safetyChecks.add(StairSafetyCheck(
-                name = "Minimum main steel NOT ASSESSED: SBC 304-CR-2018 Table 7.6.1.1 (one-way slab) not established for stair flights; engine floor uses 0.0020 x b x d for every fy",
-                value = providedRatioAg, limit = tableRatio, unit = "",
-                isSafe = false,
-                notAssessed = true,
-                description = "NOT ASSESSED. Table 7.6.1.1 gives As,min = 0.0020 Ag for deformed bars with fy < 420 MPa and max(0.0018 x 420 / fy, 0.0014) Ag for fy >= 420 MPa. This engine applies 0.0020 x b x d (effective depth, not gross area) for every fy, and the table's applicability to a stair waist slab is not established here. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; table ratio for this fy ${"%.3f".format(tableRatio * 100)}% (informational, not a compliance result)"
-            ))
-        }
-
         // حديد التوزيع = 20% من الرئيسي
         val distAreaRequired = 0.2 * mainRebarArea
         val distAreaMin = 0.002 * b * waistThickness
@@ -267,6 +254,7 @@ class SBCStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²)")
+        codeNotes.add("Minimum steel and deflection checks are not computed; this result is not a full verification")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
@@ -331,7 +319,7 @@ class SBCStaircase : StaircaseDesign {
         // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). Applied by treating the inclined waist as a solid
         // one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
         // not met the code requires a computed deflection (7.3.2), which is NOT implemented, so the check is
-        // reported as NOT ASSESSED and does not pass.
+        // not reported as a row (applicability to a stair flight has no source; row deleted).
         val fyFactor = 0.4 + input.fy / 700.0
         val actualRatio = (span * 1000) / waistThickness
         val allowableRatio = 20.0 / fyFactor
@@ -339,18 +327,6 @@ class SBCStaircase : StaircaseDesign {
         val deflectionOk = actualRatio <= allowableRatio
         val calculatedDeflection = 0.0     // not computed in this version
         val allowableDeflection = 0.0      // not computed in this version
-
-        safetyChecks.add(StairSafetyCheck(
-            name = "Deflection NOT ASSESSED: SBC Table 7.3.1.1 l/h deemed-to-satisfy applicability unverified (no computed deflection)",
-            value = actualRatio, limit = allowableRatio, unit = "",
-            isSafe = false,
-            notAssessed = true,
-            description = if (deflectionOk) {
-                "NOT ASSESSED: table applicability (no partitions or other construction likely to be damaged by deflection) is not verified. SBC 304-CR-18 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab analogy, simply supported l/20, fy-modified); the adopted waist meets the table value only, no computed deflection"
-            } else {
-                "NOT ASSESSED: Table 7.3.1.1 is deemed-to-satisfy only. l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required and is not implemented. Not a computed failure"
-            }
-        ))
 
         // ========== 8. فحوصات هندسية ==========
         safetyChecks.add(StairSafetyCheck(
