@@ -193,7 +193,7 @@ fun ProfessionalPileDrawing(
                 secLeft = w * 0.52f
                 secTop = startTop + 10f
                 secMaxSize = min(w * 0.44f, h * 0.36f)
-                elevTop = planTop + planMaxH + 20f
+                elevTop = planTop + planMaxH + 40f
                 elevLeft = margin + 40f
                 elevW = w * 0.48f
                 elevH = h * 0.42f
@@ -204,8 +204,7 @@ fun ProfessionalPileDrawing(
         }
 
         if (viewMode == 0) {
-            drawCombinedSectionLabel(h * 0.015f, w, listOf("Plan", "Section", "Elevation", "Table"), cfg)
-            drawSectionSeparator(planTop - h * 0.01f, w, "PLAN / SECTION", cfg)
+            // zone titles are drawn once per zone below (no combined/separator labels: they overprinted)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, planTop + 4f, "PLAN VIEW", cfg)
         } else if (viewMode == 2) {
@@ -219,7 +218,6 @@ fun ProfessionalPileDrawing(
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 1) {
             drawTextAnnotated("PLAN", planLeft, planTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            drawZoneLabel(planLeft, planTop + 10f, "PLAN", cfg)
 
             // Scale plan to fit
             val planScaleX = planMaxW / safeCapL
@@ -307,7 +305,6 @@ fun ProfessionalPileDrawing(
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 2) {
             drawTextAnnotated("PILE SECTION", secLeft, secTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            drawZoneLabel(secLeft, secTop + 10f, "SECTION", cfg)
 
             // Scale pile section to fit
             val secScale = ((secMaxSize * 0.6f) / safeDia).toFloat()
@@ -361,11 +358,7 @@ fun ProfessionalPileDrawing(
         // ELEVATION / SIDE VIEW
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 3) {
-            drawTextAnnotated("SECTION A-A (ELEVATION)", elevLeft, elevTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            if (viewMode == 0) {
-                drawSectionSeparator(elevTop - h * 0.01f, w, "ELEVATION / TABLE", cfg)
-            }
-            drawZoneLabel(elevLeft, elevTop + 10f, "ELEVATION", cfg)
+            drawTextAnnotated("SECTION A-A", elevLeft, elevTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
 
             // Convert mm to meters to match pileLength (in meters)
             val capThickM = safeCapT / 1000.0
@@ -510,7 +503,6 @@ fun ProfessionalPileDrawing(
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 3) {
             drawTextAnnotated("REINFORCEMENT SCHEDULE", tblLeft, tblTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            drawZoneLabel(tblLeft, tblTop + 10f, "TABLE", cfg)
 
             val headers = listOf("Mark", "Description", "Dia", "Qty", "Spacing")
             val colWidths = listOf(
