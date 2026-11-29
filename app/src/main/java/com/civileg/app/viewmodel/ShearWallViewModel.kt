@@ -56,6 +56,9 @@ class ShearWallViewModel @Inject constructor(
     private val repository: DesignRepository
 ) : ViewModel() {
 
+    /** The input of the shown result: the sheet draws this, not the text fields the user may have edited since. */
+    private var lastInput: ShearWallInput? = null
+
     private val _uiState = MutableStateFlow(ShearWallUiState())
     val uiState: StateFlow<ShearWallUiState> = _uiState.asStateFlow()
 
@@ -218,6 +221,7 @@ class ShearWallViewModel @Inject constructor(
                 val designer = CalculationFactory.getShearWallDesign(domainCode)
 
                 val result = designer.designWall(input)
+                lastInput = input
                 _uiState.update { it.copy(result = result, isLoading = false, errors = emptyList()) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
@@ -230,11 +234,14 @@ class ShearWallViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val state = _uiState.value
         val res = state.result ?: return null
+        val inp = lastInput ?: return null
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL ${state.wallType.displayName}",
-            widthMm = state.wallLength.toDoubleOrNull() ?: 3000.0,
-            heightMm = (state.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0,
-            coverMm = 40.0,
+            widthMm = inp.wallLength,
+            heightMm = inp.wallHeight,
+            coverMm = inp.clearCover,
+            thicknessMm = inp.wallThickness,
+            summaryLines = listOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN."),
             verticalBarDiaMm = res.verticalReinforcement.diameter.toDouble(),
             verticalSpacingMm = res.verticalReinforcement.spacing.toDouble(),
             horizontalBarDiaMm = res.horizontalReinforcement.diameter.toDouble(),

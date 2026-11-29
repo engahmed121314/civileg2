@@ -115,10 +115,8 @@ class StrapFootingViewModel @Inject constructor(
 
     /** Standalone DXF sheet for the current strap footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val res = _result.value ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.generic(
-            "STRAP FOOTING", res.footing1.length, res.footing1.width
-        )
+        // The old sheet was only an outline of footing 1 (no strap, no second footing, no bars): no sheet until one is drawn from the calc.
+        return null
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */

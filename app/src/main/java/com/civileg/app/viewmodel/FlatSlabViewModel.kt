@@ -137,7 +137,8 @@ class FlatSlabViewModel @Inject constructor(
             thicknessMm = input.slabThickness,
             coverMm = input.clearCover,
             mainBarDiaMm = res.columnStripBotRebar.diameter.toDouble(),
-            mainSpacingMm = res.columnStripBotRebar.spacing.toDouble()
+            mainSpacingMm = res.columnStripBotRebar.spacing.toDouble(),
+            summaryLines = listOf("SECTION ALONG lx: COLUMN STRIP BOTTOM STEEL ONLY. SUPPORT TOP STEEL, MIDDLE STRIP AND DROP PANEL NOT DRAWN.")
         )
     }
 
