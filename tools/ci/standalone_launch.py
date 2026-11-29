@@ -561,7 +561,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
                     continue  # these three pages have no DXF button
                 hit = False
-                if kind == "pdf": scroll_top(6)
+                if kind == "pdf" or prefix == "ex-beam": scroll_top(6)
                 for _ in range(14):
                     if tap_text(words, prefix + "-" + kind + "-find"): hit = True; break
                     scroll_up(2)
