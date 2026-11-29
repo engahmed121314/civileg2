@@ -760,8 +760,10 @@ private fun EngineeringFormulasCard() {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            FormulaItem(stringResource(R.string.col_eq_1))
-            FormulaItem(stringResource(R.string.col_eq_2))
+            FormulaItem("\u2066" + stringResource(R.string.col_eq_1) + "\u2069")
+            AppText(stringResource(R.string.col_eq_1n), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FormulaItem("\u2066" + stringResource(R.string.col_eq_2) + "\u2069")
+            AppText(stringResource(R.string.col_eq_2n), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormulaItem(stringResource(R.string.col_eq_3))
             FormulaItem(stringResource(R.string.col_eq_4))
         }
