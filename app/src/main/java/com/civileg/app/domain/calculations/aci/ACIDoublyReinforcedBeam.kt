@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamRowFit
 import kotlin.math.*
 
 /**
@@ -82,6 +84,47 @@ class ACIDoublyReinforcedBeam {
         tensionBarDia: Int = 20,
         compBarDia: Int = 16
     ): DoublyReinforcedBeamResult {
+        // Bars are laid out by the section width via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 p.201 clear spacing
+        // and layer gap; the El-Leithy row limits are ECP only and are not applied here). When the bars need more than one
+        // row the steel centroid moves: d and d' change and the whole design is repeated with them until the counts settle.
+        val code = BeamBarLayout.Code.SBC_ACI
+        var shiftT = 0.0
+        var shiftC = 0.0
+        var res = designAt(mu, b, h, fcPrime, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
+        var tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
+        var cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
+        var converged = false
+        for (i in 0 until 6) {
+            val nt = BeamRowFit.shiftMm(tl)
+            val nc = cl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
+            if (kotlin.math.abs(nt - shiftT) < 0.01 && kotlin.math.abs(nc - shiftC) < 0.01) { converged = true; break }
+            shiftT = nt; shiftC = nc
+            res = designAt(mu, b, h, fcPrime, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
+            tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
+            cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
+        }
+        val notes = res.warnings.toMutableList()
+        notes.add("Tension bars: ${tl.sentence}")
+        cl?.let { notes.add("Compression bars: ${it.sentence}") }
+        if (shiftT > 0.5) notes.add("Tension steel needs ${tl.rows.size} rows: d reduced by ${"%.0f".format(shiftT)} mm to the steel centroid and the design repeated with it")
+        if (shiftC > 0.5) notes.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(shiftC)} mm and the design repeated with it")
+        if (!converged) notes.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d and needs more steel. The section is too small for this moment. Enlarge it; the numbers shown are not a design.")
+        val layoutOk = converged && tl.ok && (cl?.ok ?: true)
+        return res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
+    }
+
+    private fun designAt(
+        mu: Double,
+        b: Double,
+        h: Double,
+        fcPrime: Double,
+        fy: Double,
+        cover: Double,
+        tensionBarDia: Int,
+        compBarDia: Int,
+        shiftT: Double,
+        shiftC: Double
+    ): DoublyReinforcedBeamResult {
         // ── InputGuard: loud failures, no silent zeros (ADR-010) ──
         InputGuard.positive("mu", mu)
         InputGuard.positive("b", b)
@@ -95,8 +138,8 @@ class ACIDoublyReinforcedBeam {
         val warnings = mutableListOf<String>()
 
         // ==================== Section Geometry ====================
-        val d = h - cover - tensionBarDia / 2.0     // Effective depth to tension steel
-        val dPrime = cover + 16 / 2.0                // Depth to compression steel centroid (assuming 16mm)
+        val d = h - cover - tensionBarDia / 2.0 - shiftT     // Effective depth to tension steel (shiftT: centroid shift when >1 row)
+        val dPrime = cover + compBarDia / 2.0 + shiftC       // Depth to compression steel centroid (compBarDia; was a literal 16, same at the default; shiftC: centroid shift when >1 row)
 
         // ==================== Material Properties ====================
         val phi = PHI_FLEXURE
@@ -130,8 +173,8 @@ class ACIDoublyReinforcedBeam {
             var asReq = Mu / (PHI_FLEXURE * fy * z)
             if (asReq < asMinValue) asReq = asMinValue
 
-            val (tensCount, tensBarStr) = selectBars(asReq, 20)
-            val utilizationRatio = (mu / muMaxSingle).coerceIn(0.01, 1.0)
+            val (tensCount, tensBarStr) = selectBars(asReq, tensionBarDia)
+            val utilizationRatio = if (muMaxSingle > 0) mu / muMaxSingle else 2.0
 
             return DoublyReinforcedBeamResult(
                 mu = mu,
@@ -150,13 +193,13 @@ class ACIDoublyReinforcedBeam {
                 tensionBars = tensBarStr,
                 compressionBars = "None",
                 tensionBarCount = tensCount,
-                tensionBarDia = 20,
+                tensionBarDia = tensionBarDia,
                 compressionBarCount = 0,
                 compressionBarDia = 0,
                 d = d,
                 dPrime = dPrime,
                 na = 0.0,
-                isSafe = true,
+                isSafe = utilizationRatio <= 1.0,
                 utilizationRatio = utilizationRatio,
                 warnings = mutableListOf()
             )
@@ -172,8 +215,16 @@ class ACIDoublyReinforcedBeam {
         val mn1 = asTensionConcrete * fy * (d - a1 / 2.0)  // N.mm
         val muExcess = Mu - PHI_FLEXURE * mn1  // N.mm
 
-        val asCompressionValue = if (leverArmExcess > 0) muExcess / (PHI_FLEXURE * fy * leverArmExcess) else 0.0
-        val asTensionFromCompValue = asCompressionValue
+        // Compression steel stress by strain compatibility at the tension-controlled neutral axis c = a1 / beta1:
+        // eps's = eps_cu (c - d')/c, fs' = min(fy, Es eps's) (ACI 318-19 22.2.1 strain compatibility; section number from recall, printed page not checked).
+        // The old form assumed fs' = fy with no check.
+        val cLimit = a1 / beta1
+        val fsComp = (E_S * EPSILON_CU * (cLimit - dPrime) / cLimit).coerceIn(0.0, fy)
+        if (fsComp < fy) warnings.add("Compression steel does not yield at the tension-controlled limit (d'/c too large): stress used ${"%.0f".format(fsComp)} MPa instead of ${"%.0f".format(fy)} MPa")
+        // The compression bars displace concrete: net force As' (fs' - 0.85 f'c)
+        val fsCompNet = (fsComp - 0.85 * fcPrime).coerceAtLeast(0.0)
+        val asCompressionValue = if (leverArmExcess > 0 && fsCompNet > 0) muExcess / (PHI_FLEXURE * fsCompNet * leverArmExcess) else 0.0
+        val asTensionFromCompValue = asCompressionValue * fsCompNet / fy
         var asTotal = asTensionConcrete + asTensionFromCompValue
         if (asTotal < asMinValue) asTotal = asMinValue
 
@@ -191,28 +242,43 @@ class ACIDoublyReinforcedBeam {
         }
 
         // ===== Select Bar Combinations =====
-        val (tensCount, tensBarStr) = selectBars(asTotal, 20)
+        val (tensCount, tensBarStr) = selectBars(asTotal, tensionBarDia)
         val (compCount, compBarStr) = if (asCompressionValue > 0) {
-            selectBars(asCompressionValue, 16)
+            selectBars(asCompressionValue, compBarDia)
         } else {
             0 to "None"
         }
 
         // Provided areas
-        val tensBarArea = PI * (20.0 / 2.0).pow(2)
+        val tensBarArea = PI * (tensionBarDia.toDouble() / 2.0).pow(2)
         val asTensionProvided = tensCount * tensBarArea
 
-        val compBarArea = if (compBarDia > 0) PI * (16.0 / 2.0).pow(2) else 0.0
+        val compBarArea = if (compBarDia > 0) PI * (compBarDia.toDouble() / 2.0).pow(2) else 0.0
         val asCompProvided = compCount * compBarArea
 
         // Neutral Axis at Balanced Condition
         val na = EPSILON_CU / (EPSILON_CU + fy / E_S) * d
 
-        // Capacity Check (provided steel, ACI stress block)
-        val netTension = (asTensionProvided - asCompProvided).coerceAtLeast(0.0)
-        val ablock = 0.85 * fcPrime * b
-        val aDepth = if (ablock > 0) netTension * fy / ablock else 0.0
-        val capacityNmm = PHI_FLEXURE * (netTension * fy * (d - aDepth / 2.0) + asCompProvided * fy * (d - dPrime))
+        // Capacity Check (provided steel): section equilibrium by strain compatibility, solved for c by bisection.
+        // T = As fst, fst = min(fy, Es eps_t); C = 0.85 f'c b beta1 c + As' (fs' - 0.85 f'c), fs' = min(fy, Es eps's).
+        // phi from net tensile strain eps_t: 0.9 at eps_t >= 0.005, 0.65 at eps_t <= fy/Es, linear between (ACI 318-19 Table 21.2.2; section from recall, page not checked).
+        var cLo = 1e-3
+        var cHi = d
+        fun fsT(c: Double) = (E_S * EPSILON_CU * (d - c) / c).coerceIn(0.0, fy)
+        fun fsC(c: Double) = (E_S * EPSILON_CU * (c - dPrime) / c).coerceIn(-fy, fy)
+        fun force(c: Double) = 0.85 * fcPrime * b * beta1 * c + asCompProvided * (fsC(c) - 0.85 * fcPrime) - asTensionProvided * fsT(c)
+        repeat(60) { val m = (cLo + cHi) / 2.0; if (force(m) > 0) cHi = m else cLo = m }
+        val cSol = (cLo + cHi) / 2.0
+        val epsT = EPSILON_CU * (d - cSol) / cSol
+        val epsTy = fy / E_S
+        val phiSection = when {
+            epsT >= 0.005 -> PHI_FLEXURE
+            epsT <= epsTy -> 0.65
+            else -> 0.65 + 0.25 * (epsT - epsTy) / (0.005 - epsTy)
+        }
+        val mnSection = 0.85 * fcPrime * b * beta1 * cSol * (d - beta1 * cSol / 2.0) + asCompProvided * (fsC(cSol) - 0.85 * fcPrime) * (d - dPrime)
+        if (epsT < 0.005) warnings.add("Net tensile strain ${"%.4f".format(epsT)} < 0.005: not tension-controlled, phi = ${"%.2f".format(phiSection)} (ACI 318-19 Table 21.2.2)")
+        val capacityNmm = phiSection * mnSection
         val capacity = capacityNmm / 1e6  // kN.m
         val utilizationRatio = if (capacity > 0) mu / capacity else 2.0
 
@@ -235,9 +301,9 @@ class ACIDoublyReinforcedBeam {
             tensionBars = tensBarStr,
             compressionBars = compBarStr,
             tensionBarCount = tensCount,
-            tensionBarDia = 20,
+            tensionBarDia = tensionBarDia,
             compressionBarCount = compCount,
-            compressionBarDia = 16,
+            compressionBarDia = compBarDia,
             d = d,
             dPrime = dPrime,
             na = na,
@@ -249,7 +315,7 @@ class ACIDoublyReinforcedBeam {
 
     private fun selectBars(requiredArea: Double, barDia: Int): Pair<Int, String> {
         val barArea = PI * (barDia.toDouble() / 2.0).pow(2)
-        val count = ceil(requiredArea / barArea).toInt().coerceIn(2, 12)
+        val count = ceil(requiredArea / barArea).toInt().coerceAtLeast(2)
         return count to "${count}Ø$barDia"
     }
 
