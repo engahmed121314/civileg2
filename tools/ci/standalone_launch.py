@@ -359,6 +359,31 @@ def pull_exported_pdfs():
     for pth in [l.strip() for l in ls.splitlines() if l.strip().startswith("./")][:4]:
         d = adb("shell", "run-as", pkg, "cat", pth).stdout
         open(f"{out}/exported-" + os.path.basename(pth), "wb").write(d)
+def combined_block():
+    """Combined footing: fresh app, Design tab, footing page, pick the type 'مشتركة', calculate (Ps blank shows the error), type Ps, calculate, sweep the sheet."""
+    restart_app(); dismiss_not_responding()
+    tap_text(["التصميم"], "cb-design", exact=True); scroll_top(3)
+    ok = False
+    for _ in range(6):
+        if tap_text(["القواعد"], "cb-find", exact=True): ok = True; break
+        scroll_up(2)
+    log.append(("combined_open", ok)); time.sleep(2)
+    log.append(("combined_type_menu", tap_text(["منفصلة"], "cb-type-menu"))); time.sleep(1)
+    log.append(("combined_type_pick", tap_text(["مشتركة"], "cb-type-pick"))); time.sleep(1)
+    shot("combined-inputs"); dump("combined-inputs")
+    for _ in range(8):
+        if tap_text(["تصميم القاعدة الآن"], "cb-calc-blank"): break
+        scroll_up(2)
+    time.sleep(2); shot("combined-blank"); dump("combined-blank")
+    log.append(("combined_ps", edit_field("", "800", "cb-ps"))); time.sleep(1)
+    for _ in range(8):
+        if tap_text(["تصميم القاعدة الآن"], "cb-calc"): log.append(("combined_calc", True)); break
+        scroll_up(2)
+    else: log.append(("combined_calc", False))
+    time.sleep(4)
+    for k in range(8):
+        scroll_up(2); shot(f"combined-res-{k}"); dump(f"combined-res-{k}")
+
 def footing_block():
     """Footing only: open the isolated footing from the Design tab, design with defaults, sweep the result, export the PDF."""
     if not os.path.exists("tools/ci/ALLPAGES_ONLY"): adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)  # leave the Beam screen opened by the common prologue
@@ -777,6 +802,10 @@ if os.path.exists("tools/ci/SHEETS_ONLY"):
         footing_block()
     except Exception as e:
         log.append(("footing_exception", repr(e)))
+    try:
+        combined_block()
+    except Exception as e:
+        log.append(("combined_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 if os.path.exists("tools/ci/STAIR_ONLY"):
