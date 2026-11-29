@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
@@ -479,10 +480,10 @@ fun FootingScreen(
                 // BBS/BOQ are heavy pure functions: remember them so recomposition
                 // (typing, scrolling, snackbars) does not regenerate the tables.
                 item {
-                    // Bar bending schedule NOT ISSUED: bend-up/hook/anchorage/lap lengths have no verified code basis.
+                    // Bar bending schedule PRELIMINARY: cut lengths per SBC 304 tables on the drawing.
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AppText(
-                            "Bar bending schedule: NOT ISSUED. Cutting lengths (bends, hooks, anchorage, laps) have no verified code basis.",
+                            "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1 p.211, 25.5.5.1 p.205). Not for fabrication.",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
                         AppText(
@@ -638,7 +639,10 @@ fun FootingScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             } else {
-                                ProfessionalFootingDrawing(
+                                run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalFootingDrawing(
                                     footingType = footingTypeEnglish,
                                     footingLengthX = res.length.toDouble(),
                                     footingLengthY = res.width.toDouble(),
@@ -660,6 +664,7 @@ fun FootingScreen(
                                     resultSummary = footingDrawingSummary(res),
                                     modifier = Modifier.fillMaxWidth()
                                 )
+            }
                             }
                         }
                     )
@@ -710,7 +715,10 @@ fun FootingScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        ProfessionalFootingDrawing(
+                        run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalFootingDrawing(
                             footingType = footingTypeEnglish,
                             footingLengthX = res.length.toDouble(),
                             footingLengthY = res.width.toDouble(),
@@ -732,6 +740,7 @@ fun FootingScreen(
                             resultSummary = footingDrawingSummary(res),
                             modifier = Modifier.fillMaxWidth()
                         )
+            }
                     }
                 }
             }

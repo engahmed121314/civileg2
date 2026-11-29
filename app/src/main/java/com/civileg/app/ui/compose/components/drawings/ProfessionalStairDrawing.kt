@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -22,6 +24,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.ui.unit.dp
+import com.civileg.app.ui.compose.components.drawings.drawTextBidi
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -135,6 +138,13 @@ fun ProfessionalStairDrawing(
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
+    val dwgNetTitle = stringResource(R.string.st_dwg_net_title)
+    val dwgMainFmt = stringResource(R.string.st_dwg_main)
+    val dwgDistFmt = stringResource(R.string.st_dwg_dist)
+    val dwgNotBars = stringResource(R.string.st_dwg_not_bars)
+    val dwgFinal = stringResource(R.string.st_dwg_final)
+    val dwgFooterFmt = stringResource(R.string.st_dwg_footer)
+    val dwgChecksFmt = stringResource(R.string.st_dwg_checks)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -236,7 +246,8 @@ fun ProfessionalStairDrawing(
             nTreads = nTreads, treadWidth = treadWidth,
             hasLanding = hasLanding, landingLength = landingLength,
             mainRebarDia = mainRebarDia, mainRebarSpacing = mainRebarSpacing,
-            distributionDia = distributionDia, distributionSpacing = distributionSpacing
+            distributionDia = distributionDia, distributionSpacing = distributionSpacing,
+            topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing
         )
         } // end section/plan views
 
@@ -247,14 +258,17 @@ fun ProfessionalStairDrawing(
             val textSize = cfg.annotationTextSmall
             var y = tableTop + textSize
             fun line(value: String) {
-                drawTextAnnotated(value, left, y, DimensionWhite, textSize)
+                // Arabic lines go through the shared bidi-aware drawing (right-aligned); bold = false selects it.
+                drawTextBidi(value, left, y, DimensionWhite, textSize, center = false, bold = false)
                 y += textSize * 1.6f
             }
-            line("NET FLIGHT REVIEW ONLY, NOT CUTTING LENGTHS")
-            line("Main: ${quantityReview.main.count} x dia ${quantityReview.main.diameterMm}, net ${quantityReview.main.netFlightLengthMm.toInt()} mm")
-            line("Dist: ${quantityReview.distribution.count} x dia ${quantityReview.distribution.diameterMm}, net ${quantityReview.distribution.netFlightLengthMm.toInt()} mm")
-            line("No support ends / bends / laps / top / landing bars")
-            line("FINAL STEEL / FABRICATION BBS NOT AVAILABLE")
+            val lri = "\u2066"
+            val pdi = "\u2069"
+            line(dwgNetTitle)
+            line(dwgMainFmt.format(quantityReview.main.count, lri + quantityReview.main.diameterMm + pdi, quantityReview.main.netFlightLengthMm.toInt()))
+            line(dwgDistFmt.format(quantityReview.distribution.count, lri + quantityReview.distribution.diameterMm + pdi, quantityReview.distribution.netFlightLengthMm.toInt()))
+            line(dwgNotBars)
+            line(dwgFinal)
         } else drawReinforcementScheduleTable(
             cw = cw, ch = ch, tableTop = tableTop,
             nRisers = nRisers, nTreads = nTreads,
@@ -272,14 +286,14 @@ fun ProfessionalStairDrawing(
 
         // One full-width footer. The former fixed-width summary/title blocks
         // overprinted each other and were clipped on a phone-width canvas.
-        val footerY = ch - cfg.margin * 2.2f
+        val footerY = ch - cfg.margin * 2.2f - cfg.annotationTextSmall * 3.2f
         val sheetBasis = if (documentaryBasisLabel != null) documentaryBasisLabel.substringAfter("Reference supplied: ").substringBefore(';') + " | REVIEW ONLY" else codeLabel
-        drawTextAnnotated("Stair | $sheetBasis | NTS", cfg.margin, footerY,
-            DimensionWhite, cfg.annotationTextSmall)
+        drawTextBidi(dwgFooterFmt.format("\u2066" + sheetBasis + "\u2069"), cfg.margin, footerY,
+            DimensionWhite, cfg.annotationTextSmall, center = false, bold = false)
         resultSummary?.let { summary ->
-            drawTextAnnotated("Implemented checks: ${summary.safetyLabel}; review required",
+            drawTextBidi(dwgChecksFmt.format("\u2066" + summary.safetyLabel + "\u2069"),
                 cfg.margin, footerY + cfg.annotationTextSmall * 1.3f,
-                DimensionWhite, cfg.annotationTextSmall)
+                DimensionWhite, cfg.annotationTextSmall, center = false, bold = false)
         }
 
     }
@@ -910,7 +924,8 @@ private fun DrawScope.drawPlanView(
     nTreads: Int, treadWidth: Double,
     hasLanding: Boolean, landingLength: Double,
     mainRebarDia: Double, mainRebarSpacing: Double,
-    distributionDia: Double, distributionSpacing: Double
+    distributionDia: Double, distributionSpacing: Double,
+    topRebarDia: Double = 0.0, topRebarSpacing: Double = 0.0
 ) {
     val zoneW = zoneRight - zoneLeft
     val zoneH = zoneBottom - zoneTop
@@ -1000,8 +1015,8 @@ private fun DrawScope.drawPlanView(
 
     // ── Main reinforcement in plan (parallel to stair length) ────────
     if (mainRebarDia > 0) {
-        val numBars = (stairWidth / mainRebarSpacing).toInt()
-            .coerceAtLeast(2).coerceAtMost(7)
+        val numBars = (if (mainRebarSpacing > 0) stairWidth / mainRebarSpacing else 4.0).toInt()
+            .coerceAtLeast(2).coerceAtMost(24)
         val barSpacing = if (numBars > 1) planH / (numBars + 1) else planH / 2f
         for (i in 1..numBars) {
             val by = planTop + i * barSpacing
@@ -1018,7 +1033,7 @@ private fun DrawScope.drawPlanView(
     // ── Distribution bars in plan (perpendicular, across width) ──────
     if (distributionDia > 0 && distributionSpacing > 0) {
         val numDist = (totalLength / distributionSpacing).toInt()
-            .coerceAtLeast(2).coerceAtMost(10)
+            .coerceAtLeast(2).coerceAtMost(30)
         val distSpacing = stairPlanW / (numDist + 1)
         for (i in 1..numDist) {
             val dx = planLeft + i * distSpacing
@@ -1031,6 +1046,18 @@ private fun DrawScope.drawPlanView(
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f), 0f)
                 )
             }
+        }
+    }
+
+    // ── Top bars at both supports, extension L/4 (derived, code page pending) ──
+    if (topRebarDia > 0 && topRebarSpacing > 0) {
+        val numTop = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(2).coerceAtMost(24)
+        val topGap = planH / (numTop + 1)
+        val ext = stairPlanW / 4f
+        for (i in 1..numTop) {
+            val ty = planTop + i * topGap
+            drawLine(color = Color(0xFFFFA726), start = Offset(planLeft + 4f, ty), end = Offset(planLeft + ext, ty), strokeWidth = 1.6f)
+            drawLine(color = Color(0xFFFFA726), start = Offset(planLeft + stairPlanW - ext, ty), end = Offset(planLeft + stairPlanW - 4f, ty), strokeWidth = 1.6f)
         }
     }
 

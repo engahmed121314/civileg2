@@ -949,7 +949,8 @@ fun DrawScope.drawTextAnnotated(
                 // For centered text, allow more space to avoid wrapping
                 (canvasW * 0.9f).toInt().coerceAtLeast(100)
             } else {
-                (canvasW - x).toInt().coerceAtLeast(100)
+                // Keep a right inset of about one em so right-aligned Arabic is not cut by the card edge.
+                (canvasW - x - size * 1.2f).toInt().coerceAtLeast(100)
             }
             val layoutAlign = when {
                 center -> android.text.Layout.Alignment.ALIGN_CENTER
@@ -1638,3 +1639,15 @@ fun DrawScope.drawMeasuredSheetBlock(
     }
     return Offset(x, y)
 }
+
+/** Bidi-aware shared text drawing, reachable from files that declare their own private drawTextAnnotated. */
+fun DrawScope.drawTextBidi(
+    text: String,
+    x: Float,
+    y: Float,
+    color: Color = DrawingColorDefaults.DimensionWhite,
+    size: Float = 22f,
+    center: Boolean = false,
+    bold: Boolean = false,
+    rotation: Float = 0f
+) = drawTextAnnotated(text, x, y, color, size, center, bold, rotation)

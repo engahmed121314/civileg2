@@ -167,6 +167,29 @@ class FootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
+            val solved = _solvedInputs.value
+            return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
+                title = "FOOTING ${res.type.displayNameEn}",
+                widthMm = res.width,
+                lengthMm = res.length,
+                thicknessMm = res.thickness,
+                coverMm = res.coverMm,
+                barDiaMm = res.barDiameter.toDouble(),
+                barSpacingMm = res.reinforcementBottom.spacing,
+                columnWidthMm = res.column1Size.first,
+                columnDepthMm = res.column1Size.second,
+                fyMpa = solved?.fy ?: 0.0,
+                fcuMpa = solved?.fcu ?: 0.0,
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Cover ${res.coverMm.toInt()} mm from the calc",
+                    "Bar values: SBC 304-CR-2018 Table 25.3.1 p.211 (90 deg hook 12 db, bend 6 db)",
+                    "Same bars both directions (the calc gives one spacing)",
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                )
+            )
+        }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
             title = "FOOTING ${res.type.displayNameEn}",
             widthMm = res.width.toDouble(),

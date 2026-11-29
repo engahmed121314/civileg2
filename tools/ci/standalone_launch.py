@@ -28,8 +28,10 @@ def tap_text(words, name, exact=False):
         ns = nodes(x)
         if exact: ns = sorted(ns, key=lambda nb: -nb[1][1])  # bottom-most first (tab bar)
         for t, b in ns:
+            if b[2] - b[0] <= 0 or b[3] - b[1] <= 0: continue  # zero-area accessibility nodes would tap (0,0)
             lab = t.split("|")[0].strip()
-            if (lab in words) if exact else any(w in t for w in words):
+            lab2 = t.split("|")[1].strip() if "|" in t else ""
+            if (lab in words or lab2 in words) if exact else any(w in t for w in words):
                 adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2))
                 time.sleep(2); return True
         time.sleep(1)
@@ -48,7 +50,7 @@ def ensure_home():
         adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
         dismiss_tip()
         x = dump("home-check")
-        if "content-desc=\"Back\"" not in x: break
+        if not re.search(r'package="' + re.escape(pkg) + r'"[^>]*content-desc="Back"', x): break
     return True
 adb("shell", "pm", "clear", pkg)
 adb("shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
@@ -109,6 +111,21 @@ def stair_block():
     scroll_up(1); shot("stair-reinf-1")
     for t in ("واجهة", "قطاع"):
         log.append(("stair_tab_" + t, tap_text([t], "stair-tab-" + t, exact=True))); time.sleep(2); shot("stair-tab-" + t)
+    # export: DXF chip on the drawing card, then the PDF report button (files are pulled at the end)
+    try:
+        log.append(("stair_reinf_tab2", tap_text(["تسليح"], "stair-reinf-tab2", exact=True))); time.sleep(2)
+        log.append(("stair_dxf_tap", tap_text(["DXF"], "stair-dxf", exact=True))); time.sleep(5)
+        shot("stair-dxf-after")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
+        scroll_top(4)
+        pdf_ok = False
+        for _ in range(18):
+            if tap_text(["تقرير PDF", "PDF Report"], "stair-pdf-find"): pdf_ok = True; break
+            scroll_up(3)
+        log.append(("stair_pdf_tap", pdf_ok)); time.sleep(8); shot("stair-pdf-after")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
+    except Exception as e:
+        log.append(("stair_export_exception", repr(e)))
 def stair_unsupported():
     """Re-open Stair, pick the cantilever type (not implemented) and design; capture what is offered."""
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
@@ -180,6 +197,43 @@ def stair_codes():
             adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)  # leave the PDF viewer
             shot("sc-" + tag + "-pdf-closed")
     open(f"{out}/sc-crash-log.txt", "wb").write(adb("logcat", "-b", "crash", "-d").stdout)
+def stair_beam_block():
+    """Stair supported on beams: tick the option, fill the beam and stirrup inputs, design, export the DXF."""
+    restart_app()  # a fresh start lands on the app home screen; BACK there would leave the app (ensure_home pressed BACK and showed the launcher)
+    log.append(("beam_stair_design_tab", tap_text(["التصميم"], "bs-d-design", exact=True)))
+    scroll_top(3)
+    ok = False
+    for _ in range(5):
+        if tap_text(["السلالم"], "bs-find"): ok = True; break
+        scroll_up(2)
+    log.append(("beam_stair_open", ok)); time.sleep(2)
+    ticked = False
+    for _ in range(8):
+        if tap_text(["السلم محمول على كمرات"], "bs-check"): ticked = True; break
+        scroll_up(1)
+    log.append(("beam_stair_tick", ticked)); time.sleep(1)
+    for label, val in (("عرض الكمرة", "250"), ("ارتفاع الكمرة", "500"), ("الغطاء الخرساني للكمرة", "25"),
+                       ("قطر الكانة", "8"), ("تباعد الكانات", "150"), ("بحر الكمرة", "3.9")):
+        got = False
+        for _ in range(4):
+            if tap_text([label], "bs-f-" + label.split()[0]):
+                adb("shell", "input", "text", val)
+                if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
+                    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
+                got = True; break
+            scroll_up(1)
+        log.append(("beam_field_" + label.split()[0], got))
+    shot("beam-stair-fields")
+    for _ in range(8):
+        if tap_text(["تصميم السلم الآن"], "bs-calc"): log.append(("beam_stair_calc", True)); break
+        scroll_up(2)
+    else: log.append(("beam_stair_calc", False))
+    time.sleep(4)
+    log.append(("beam_stair_reinf_tab", tap_text(["تسليح"], "bs-reinf", exact=True))); time.sleep(2)
+    shot("beam-stair-reinf")
+    log.append(("beam_stair_dxf_tap", tap_text(["DXF"], "bs-dxf", exact=True))); time.sleep(5)
+    shot("beam-stair-dxf-after")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
 def stair_invalid():
     """Re-open Stair, set the flight width to 0 (invalid) and press design; capture the field error and whether a result appears."""
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
@@ -296,9 +350,10 @@ def pile_block():
         log.append(("pile_exception", repr(e)))
 def pull_exported_pdfs():
     ls = adb("shell", "run-as", pkg, "find", ".", "-name", "*.pdf", "-o", "-name", "*.dxf").stdout.decode("utf8", "ignore")
-    ls += adb("shell", "find", f"/sdcard/Android/data/{pkg}", "-name", "*.pdf").stdout.decode("utf8", "ignore")
+    ls += adb("shell", "find", f"/sdcard/Android/data/{pkg}", "-name", "*.pdf", "-o", "-name", "*.dxf").stdout.decode("utf8", "ignore")
+    ls += adb("shell", "find", "/sdcard/Download", "/sdcard/Documents", "-name", "*.dxf", "-o", "-name", "*.pdf").stdout.decode("utf8", "ignore")
     open(f"{out}/pdf-files.txt", "w").write(ls)
-    for pth in [l.strip() for l in ls.splitlines() if l.strip().startswith("/sdcard/")][:4]:
+    for pth in [l.strip() for l in ls.splitlines() if l.strip().startswith("/sdcard/")][:14]:
         subprocess.run(["adb", "pull", pth, f"{out}/exported-" + os.path.basename(pth)], capture_output=True)
     for pth in [l.strip() for l in ls.splitlines() if l.strip().startswith("./")][:4]:
         d = adb("shell", "run-as", pkg, "cat", pth).stdout
@@ -432,6 +487,11 @@ def steel_block():
     for k in range(6):
         shot(f"steel-member-{k}"); dump(f"steel-member-{k}"); steel_up(2)
     open(f"{out}/steel-crash-log.txt", "wb").write(adb("logcat", "-b", "crash", "-d").stdout)
+# Guard: exactly one *_ONLY marker may exist, else the launch runs the wrong page.
+_markers = [m for m in ("STEEL_ONLY", "EXPORT_ONLY", "CALCPAGES_ONLY", "FOOTING_ONLY", "STAIR_ONLY") if os.path.exists("tools/ci/" + m)]
+print("LAUNCH MARKERS:", _markers)
+if len(_markers) > 1:
+    sys.exit("more than one launch marker present: " + ",".join(_markers))
 if os.path.exists("tools/ci/STEEL_ONLY"):
     try:
         steel_block()
@@ -448,6 +508,55 @@ def sweep(prefix, n=5):
         if cur == prev: break
         prev = cur
         scroll_up(2)
+if os.path.exists("tools/ci/EXPORT_ONLY"):
+    # PDF and DXF export proof for the priority pages: open, calculate, tap the export, capture, restart between pages.
+    pages = [
+        ("الأعمدة", "ex-col", ["تصميم العمود الآن", "تصميم العمود"]),
+        ("الخزانات", "ex-tank", ["تصميم الخزان الآن"]),
+        ("الكمرات", "ex-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
+        ("البلاطات المسطحة", "ex-fs", ["تصميم بلاطة مسطحة"]),
+        ("حوائط السند", "ex-rw", ["تحليل"]),
+        ("القواعد الشداد", "ex-strap", ["تحليل وحساب"]),
+        ("الزلازل", "ex-seis", ["تحليل القص عند القاعدة"]),
+        ("المصمتة", "ex-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
+    ]
+    for label, prefix, calc in pages:
+        try:
+            restart_app(); dismiss_not_responding()
+            tap_text(["التصميم"], prefix + "-tab", exact=True); scroll_top(3)
+            ok = False
+            for n in range(1, 8):
+                if tap_text([label], prefix + "-find"): ok = True; break
+                scroll_top(3); scroll_up(n)
+            log.append((prefix + "_open", ok)); time.sleep(2)
+            got = False
+            for _ in range(5):
+                if tap_text(calc, prefix + "-calc"): got = True; break
+                scroll_up(2)
+            log.append((prefix + "_calc", got)); time.sleep(3)
+            for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
+                hit = False
+                if kind == "pdf": scroll_top(6)
+                for _ in range(14):
+                    if tap_text(words, prefix + "-" + kind + "-find"): hit = True; break
+                    scroll_up(2)
+                log.append((prefix + "_" + kind + "_tap", hit)); time.sleep(6 if kind == "pdf" else 3)
+                shot(prefix + "-" + kind + "-after"); dump(prefix + "-" + kind + "-after")
+                if kind == "pdf":
+                    tap_text(["Got it", "حسنًا", "حسناً"], prefix + "-gotit")
+                    for k in range(1, 4):
+                        adb("shell", "input", "swipe", "540", "1900", "540", "500", "400"); time.sleep(1)
+                        shot(prefix + "-pdf-" + str(k))
+                    for k in range(1, 4):
+                        adb("shell", "input", "swipe", "540", "500", "540", "1900", "400"); time.sleep(1)
+                if kind == "dxf" or "com.civileg.app.debug" not in dump(prefix + "-pdf-state"):
+                    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2); dismiss_not_responding()
+                if kind == "dxf":
+                    open(f"{out}/{prefix}-dxf-logcat.txt", "wb").write(adb("logcat", "-d", "-t", "300").stdout)
+        except Exception as e:
+            log.append((prefix + "_exception", repr(e)))
+    pull_exported_pdfs()
+    open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 if os.path.exists("tools/ci/CALCPAGES_ONLY"):
     # Default-input calculation of the calculation pages whose standalone result lines were changed (alignment evidence).
     pages = [
@@ -459,6 +568,8 @@ if os.path.exists("tools/ci/CALCPAGES_ONLY"):
         ("القواعد الشداد", "cp-strap", ["تحليل وحساب"]),
         ("الزلازل", "cp-seis", ["تحليل القص عند القاعدة"]),
         ("المصمتة", "cp-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
+        ("المنشآت المعدنية", "cp-steel", ['تحليل الهنجر']),
+        ("فتحات الحوائط", "cp-wo", ["تصميم", "احسب"]),
     ]
     for label, prefix, calc in pages:
         try:
@@ -491,9 +602,55 @@ if os.path.exists("tools/ci/FOOTING_ONLY"):
         log.append(("footing_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
+if os.path.exists("tools/ci/SHEETS_ONLY"):
+    # Reinforcement sheets of beam, column and solid slab (default inputs, calculate, open the reinforcement tab, sweep), then the footing page.
+    for label, prefix, calc in (("الكمرات", "sh-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
+                                ("الأعمدة", "sh-col", ["تصميم العمود الآن", "تصميم العمود", "تحليل وحساب", "احسب"]),
+                                ("المصمتة", "sh-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"])):
+        try:
+            restart_app()
+            tap_text(["التصميم"], prefix + "-tab", exact=True); scroll_top(3)
+            ok = False
+            for n in range(1, 8):
+                if tap_text([label], prefix + "-find"): ok = True; break
+                scroll_top(3); scroll_up(n)
+            log.append((prefix + "_open", ok)); time.sleep(2); shot(prefix + "-open")
+            got = False
+            for _ in range(5):
+                if tap_text(calc, prefix + "-calc"): got = True; break
+                scroll_up(2)
+            log.append((prefix + "_calc", got)); time.sleep(4)
+            for k in range(6):
+                scroll_up(2); shot(prefix + f"-res-{k}"); dump(prefix + f"-res-{k}")
+            # Bring the drawing card ("تفاصيل التسليح" or the slab title) into view, then sweep it sideways at the card's own height.
+            cy = 1000
+            for _try in range(10):
+                hit = [b for t, b in nodes(dump(prefix + "-card")) if t.strip() in ("تفاصيل التسليح", "لوحة تسليح البلاطة", "مسقط التسليح")]
+                if hit and 250 < hit[0][1] < 1100:
+                    cy = hit[0][3] + 500; break
+                if hit and hit[0][1] <= 250: scroll_top(1)
+                else: scroll_up(1)
+            for hk, (xa, xb) in enumerate(((850, 250), (850, 250), (850, 250), (250, 850), (250, 850))):
+                adb("shell", "input", "swipe", str(xa), str(min(cy, 1900)), str(xb), str(min(cy, 1900)), "300"); time.sleep(0.8)
+                shot(prefix + f"-h{hk}")
+            log.append((prefix + "_reinf_tab", tap_text(["تسليح"], prefix + "-reinf", exact=True))); time.sleep(2)
+            for k in range(4):
+                shot(prefix + f"-reinf-{k}"); dump(prefix + f"-reinf-{k}"); scroll_up(1)
+        except Exception as e:
+            log.append((prefix + "_exception", repr(e)))
+    try:
+        footing_block()
+    except Exception as e:
+        log.append(("footing_exception", repr(e)))
+    pull_exported_pdfs()
+    open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 if os.path.exists("tools/ci/STAIR_ONLY"):
     try:
         stair_block()
+        try:
+            stair_beam_block()
+        except Exception as e:
+            log.append(("stair_beam_exception", repr(e)))
         stair_unsupported()
         stair_codes()
         restart_app()

@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.compose.validation.FormErrorSummary
@@ -466,7 +467,10 @@ fun ColumnScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            ProfessionalColumnDrawing(
+                            run {
+                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalColumnDrawing(
                                 columnWidth = result.width.toDouble(),
                                 columnDepth = result.depth.toDouble(),
                                 columnHeight = solvedHeightM * 1000.0,
@@ -487,6 +491,7 @@ fun ColumnScreen(
                                 resultSummary = columnDrawingSummary(result),
                                 modifier = Modifier.fillMaxWidth()
                             )
+            }
                         }
                     )
                 }
@@ -501,7 +506,10 @@ fun ColumnScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalColumnDrawing(
+                    run {
+                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalColumnDrawing(
                         columnWidth = result.width.toDouble(),
                         columnDepth = result.depth.toDouble(),
                         columnHeight = solvedHeightM * 1000.0,
@@ -522,6 +530,7 @@ fun ColumnScreen(
                         resultSummary = columnDrawingSummary(result),
                         modifier = Modifier.fillMaxWidth()
                     )
+            }
                 }
             }
         }

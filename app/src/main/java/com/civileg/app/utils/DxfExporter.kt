@@ -105,6 +105,18 @@ class DxfExporter {
     }
 
     private val entities = StringBuilder()
+    private class PendingDim(val x: Double, val y: Double, val text: String, val ext: Double, val layer: String, val vertical: Boolean)
+    private val pendingDims = mutableListOf<PendingDim>()
+
+    /** Writes the queued dimension texts at a height of at least [minHeight], so they scale with the sheet like the notes. */
+    fun flushDimensionText(minHeight: Double) {
+        for (d in pendingDims) {
+            val h = maxOf((d.ext * 0.28).coerceAtLeast(12.0), minHeight)
+            if (d.vertical) addText(d.x - h * 0.4, d.y - d.text.length * h * 0.3, d.text, h, d.layer, rotation = 90.0)
+            else addText(d.x - d.text.length * h * 0.3, d.y + h * 0.4, d.text, h, d.layer)
+        }
+        pendingDims.clear()
+    }
     private val usedLayers = linkedSetOf("0")
     private var currentLayer = "0"
     private var handleCounter = FIRST_ENTITY_HANDLE
@@ -159,7 +171,12 @@ class DxfExporter {
             when {
                 ch == '\n' || ch == '\r' || ch == '\t' -> append(' ')
                 ch.code in 32..126 -> append(ch)
-                else -> append('?')
+                ch.code == 0x200E || ch.code == 0x200F || ch.code in 0x2066..0x2069 -> Unit
+                // AutoCAD special codes: diameter, degree, plus/minus (read by every DXF viewer).
+                ch.code == 0x00D8 || ch.code == 0x03A6 || ch.code == 0x03C6 || ch.code == 0x2300 -> append("%%c")
+                ch.code == 0x00B0 -> append("%%d")
+                ch.code == 0x00B1 -> append("%%p")
+                else -> append("\\U+%04X".format(ch.code))
             }
         }
     }
@@ -368,8 +385,7 @@ class DxfExporter {
         addLine2D(x2, y, x2 - tick, y + tick * 0.7, layer)
         addLine2D(x2, y, x2 - tick, y - tick * 0.7, layer)
         val mid = (x1 + x2) / 2.0
-        val h = (ext * 0.28).coerceAtLeast(12.0)
-        addText(mid - text.length * h * 0.3, y + h * 0.4, text, h, layer)
+        pendingDims.add(PendingDim(mid, y, text, ext, layer, false))
     }
 
     /** Vertical dimension line at [x] between [y1] and [y2] (see [addDimensionH]). */
@@ -386,8 +402,7 @@ class DxfExporter {
         addLine2D(x, y1, x - tick * 0.7, y1 + tick, layer)
         addLine2D(x, y2, x + tick * 0.7, y2 - tick, layer)
         addLine2D(x, y2, x - tick * 0.7, y2 - tick, layer)
-        val h = (ext * 0.28).coerceAtLeast(12.0)
-        addText(x - h * 0.4, (y1 + y2) / 2.0 - text.length * h * 0.3, text, h, layer, rotation = 90.0)
+        pendingDims.add(PendingDim(x, (y1 + y2) / 2.0, text, ext, layer, true))
     }
 
     /** Draws a bordered drawing sheet with a compact title block in the lower-right corner. */
@@ -398,14 +413,15 @@ class DxfExporter {
         subtitle: String = "",
         scaleText: String = "AS SHOWN",
         project: String = "CIVIL EG",
-        date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
+        date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
+        extraBottom: Double = 0.0
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
         val blockHeight = blockWidth * 0.28
         val left = -pad
         val right = contentWidth + pad
-        val bottom = -pad - blockHeight - 40.0
+        val bottom = -pad - blockHeight - 40.0 - extraBottom
         val top = contentHeight + pad
 
         // Sheet border
@@ -427,18 +443,19 @@ class DxfExporter {
         addLine2D(bx + blockWidth * 0.55, by, bx + blockWidth * 0.55, by + blockHeight * 0.42, "TITLE")
         addLine2D(bx + blockWidth * 0.55, by + blockHeight * 0.42, bx + blockWidth * 0.55, by + blockHeight, "TITLE")
 
-        val titleHeight = (blockHeight * 0.16).coerceIn(6.0, 64.0)
-        addText(bx + blockWidth * 0.02, by + blockHeight * 0.62, title, titleHeight, "TITLE")
+        val titleHeight = (blockHeight * 0.16).coerceIn(6.0, 150.0)
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.68, title, minOf(titleHeight, blockWidth * 0.45 / (title.length.coerceAtLeast(1) * 0.62)), "TITLE")
         if (subtitle.isNotBlank()) {
-            addText(bx + blockWidth * 0.02, by + blockHeight * 0.5, subtitle, titleHeight * 0.66, "TITLE")
+            addText(bx + blockWidth * 0.02, by + blockHeight * 0.5, subtitle, minOf(titleHeight * 0.66, blockWidth * 0.45 / (subtitle.length.coerceAtLeast(1) * 0.62)), "TITLE")
         }
-        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.66, "TITLE")
+        addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleText", titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.52, "DATE: $date", titleHeight * 0.56, "TITLE")
 
         // Drawing notes area (left of the title block)
-        addText(bx - blockWidth * 0.02, bottom + blockHeight * 0.55, "ALL DIMENSIONS IN MILLIMETRES", titleHeight * 0.56, "TITLE")
-        addText(bx - blockWidth * 0.02, bottom + blockHeight * 0.25, "DO NOT SCALE FROM DRAWING", titleHeight * 0.56, "TITLE")
+        // Notes sit above the title block (they used to start left of it and run into its text).
+        addText(bx + blockWidth * 0.02, by + blockHeight * 1.25, "ALL DIMENSIONS IN MILLIMETRES", titleHeight * 0.56, "TITLE")
+        addText(bx + blockWidth * 0.02, by + blockHeight * 1.08, "DO NOT SCALE FROM DRAWING", titleHeight * 0.56, "TITLE")
     }
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -584,6 +601,7 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
 
     private fun buildDocument(): String {
+        flushDimensionText(0.0)
         usedLayers.add("0")
 
         val extMinX = if (boundsInitialized) minX else 0.0

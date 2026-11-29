@@ -332,11 +332,34 @@ class ColumnViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
+        val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
+        val snap = _uiState.value.snapshot
+        if (res.columnType == "RECTANGULAR" && res.reinforcement.numBars >= 4 && snap != null && snap.heightM > 0.0) {
+            return com.civileg.app.utils.ElementDxfDrawings.columnSheet(
+                title = "COLUMN ${res.columnType}",
+                widthMm = res.width.toDouble(),
+                depthMm = res.depth.toDouble(),
+                heightMm = snap.heightM * 1000.0,
+                coverMm = cover,
+                barDiaMm = res.reinforcement.diameter.toDouble(),
+                barCount = res.reinforcement.numBars,
+                tieDiaMm = res.stirrups.diameter.toDouble(),
+                tieSpacingMm = res.stirrups.spacing.toDouble(),
+                fyMpa = snap.fy,
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Cover ${cover.toInt()} mm and bar layout come from the calc result",
+                    "Bar values: SBC 304-CR-2018 Table 25.3.1 p.211 (foot hook 12 db), Table 25.3.2 p.212 (tie 135 deg hook), 25.5.5.1(a) p.205 (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed p.6-55 (6-4-7)",
+                    "Ties drawn at one spacing along the height",
+                    "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
+                )
+            )
+        }
         return com.civileg.app.utils.ElementDxfDrawings.columnSection(
             title = "COLUMN ${res.columnType}",
             widthMm = res.width.toDouble(),
             depthMm = res.depth.toDouble(),
-            coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code),
+            coverMm = cover,
             mainBarDiaMm = res.reinforcement.diameter.toDouble(),
             mainBarCount = res.reinforcement.numBars,
             tieDiaMm = res.stirrups.diameter.toDouble(),

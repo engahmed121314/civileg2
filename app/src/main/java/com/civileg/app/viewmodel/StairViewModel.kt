@@ -50,6 +50,10 @@ class StairViewModel @Inject constructor(
     @Volatile
     var pendingDrawingBitmap: Bitmap? = null
 
+    /** Supporting beam inputs for a beam-supported stair (stirrup size and spacing are user inputs, not designed). */
+    @Volatile
+    var beamSupport: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null
+
     fun calculateStairPro(
         type: CalculatorEngine.StairType,
         span: Double,
@@ -63,8 +67,11 @@ class StairViewModel @Inject constructor(
         code: DesignCode,
         stairWidthMm: Double = 1200.0,
         supportCondition: StairSupportCondition = StairSupportCondition.UNSPECIFIED,
-        landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null
+        landingLengthMm: Double? = null, landingWidthMm: Double? = null, landingThicknessMm: Double? = null,
+        manualMainDia: Int? = null, manualMainSpacing: Double? = null, manualTopDia: Int? = null, manualTopSpacing: Double? = null,
+        beam: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null
     ) {
+        beamSupport = beam
         InputGuard.positive("span", span)
         InputGuard.positive("riser", riser)
         InputGuard.positive("tread", tread)
@@ -92,7 +99,9 @@ class StairViewModel @Inject constructor(
                     code = code,
                     stairWidthMm = stairWidthMm,
                     supportCondition = supportCondition, landingLengthMm = landingLengthMm,
-                    landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm
+                    landingWidthMm = landingWidthMm, landingThicknessMm = landingThicknessMm,
+                    manualMainDia = manualMainDia, manualMainSpacing = manualMainSpacing,
+                    manualTopDia = manualTopDia, manualTopSpacing = manualTopSpacing
                 )
                 
                 // Validate result for engineering consistency
@@ -130,6 +139,12 @@ class StairViewModel @Inject constructor(
         }
     }
 
+    /** Parses "Ø12 @ 150 mm c/c" into (diameter, spacing); (0, 0) when the text has no bar. */
+    private fun barOf(text: String): Pair<Double, Double> {
+        val m = Regex("Ø\\s*(\\d+(?:\\.\\d+)?)\\s*@\\s*(\\d+(?:\\.\\d+)?)").find(text) ?: return 0.0 to 0.0
+        return m.groupValues[1].toDouble() to m.groupValues[2].toDouble()
+    }
+
     /** Standalone DXF sheet for the current stair design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
@@ -151,10 +166,24 @@ class StairViewModel @Inject constructor(
             coverMm = pdfCover,
             barDiaMm = currentResult.reinforcement.diameter.toDouble(),
             barSpacingMm = currentResult.reinforcement.spacing,
-            reviewNotes = listOf(
+            distBarDiaMm = currentResult.distributionReinforcement.diameter.toDouble(),
+            distBarSpacingMm = currentResult.distributionReinforcement.spacing,
+            topBarDiaMm = barOf(currentResult.flightTopRebar).first,
+            topBarSpacingMm = barOf(currentResult.flightTopRebar).second,
+            landingBarDiaMm = barOf(currentResult.landingRebar).first,
+            landingBarSpacingMm = barOf(currentResult.landingRebar).second,
+            landingLengthMm = currentResult.landingLengthMm ?: 0.0,
+            landingThicknessMm = currentResult.landingThicknessMm ?: 0.0,
+            stairWidthMm = currentResult.stairWidthMm,
+            beam = beamSupport,
+            reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 currentResult.documentaryBasisLabel,
-                "Final steel / cutting lengths / support anchorage unavailable",
+                "Detailing layout after El-Leithy 2013 p.15, p.30 (practice, not a code requirement)",
+                "Top bars: size from ECP 203-2025 Eq. 6-2, extension L/4 derived (practice)",
+                "Landing bars: preliminary one-way strip, minimum steel ratio per ECP 6-2-1-3-2 item 1. Step bars per El-Leithy p.30, diameter taken equal to the secondary bar (assumption)", "Hooks, bends, cut lengths: SBC 304-CR-2018 Tables 25.3.1 p.211, 25.3.2 p.212 (ECP 203-2025 pages pending); weights PRELIMINARY, steel cost NOT ISSUED",
+                "Overall height dimension = total rise + waist thickness",
+                beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304-CR-2018 Table 25.3.2 p.212; shape after El-Leithy 2013 p.50, p.60, p.72" },
                 currentResult.barMaterialClassification
             )
         )

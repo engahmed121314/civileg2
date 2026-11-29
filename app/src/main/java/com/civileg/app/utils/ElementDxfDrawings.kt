@@ -44,6 +44,310 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
+     * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
+     * bar shapes panel and schedule (El-Leithy 2013 beam detailing, same method as the stair sheet).
+     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
+     */
+    fun beamSheet(
+        title: String,
+        widthMm: Double,
+        depthMm: Double,
+        spanMm: Double,
+        coverMm: Double,
+        bottomDiaMm: Double,
+        bottomCount: Int,
+        topDiaMm: Double,
+        topCount: Int,
+        stirrupDiaMm: Double,
+        supportSpacingMm: Double,
+        midSpacingMm: Double,
+        reviewNotes: List<String> = emptyList(),
+        supportZoneMm: Double = 0.0,
+        fyMpa: Double = 0.0,
+        fcuMpa: Double = 0.0
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
+        val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
+        val sSup = supportSpacingMm.coerceAtLeast(50.0)
+        val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
+        val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
+        val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
+        val secBottom = 800.0
+        val elevY = secBottom + depthMm * f + 1100.0
+        ex.sheetFrame(spanMm, elevY + depthMm + 300.0)
+        // Elevation
+        ex.addText(0.0, elevY + depthMm + 150.0, "ELEVATION", r * 0.9, "TEXT")
+        ex.rect(0.0, elevY, spanMm, depthMm, "BEAMS")
+        val inset = coverMm + stirrupDiaMm
+        val yb = elevY + inset + bottomDiaMm / 2.0
+        ex.addLine2D(coverMm, yb, spanMm - coverMm, yb, "0_REBAR_BOTTOM")
+        if (topCount > 0 && topDiaMm > 0.0) {
+            val yt = elevY + depthMm - inset - topDiaMm / 2.0
+            ex.addLine2D(coverMm, yt, spanMm - coverMm, yt, "0_REBAR_TOP")
+        }
+        var x = coverMm
+        var nSt = 0
+        while (x <= spanMm - coverMm) {
+            ex.addLine2D(x, elevY + coverMm, x, elevY + depthMm - coverMm, "0_REBAR_STIRRUP")
+            nSt++
+            x += if (x < zone || x > spanMm - zone) sSup else sMid
+        }
+        ex.addLine2D(zone, elevY - 120.0, zone, elevY - 40.0, "TEXT")
+        ex.addLine2D(spanMm - zone, elevY - 120.0, spanMm - zone, elevY - 40.0, "TEXT")
+        ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
+        ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
+        callout(ex, "1", spanMm * 0.30, yb - r * 2.6 + 0.0, spanMm * 0.30, yb, r)
+        if (topCount > 0 && topDiaMm > 0.0) {
+            val yt = elevY + depthMm - inset - topDiaMm / 2.0
+            callout(ex, "2", spanMm * 0.60, elevY + depthMm + r * 2.2, spanMm * 0.60, yt, r)
+        }
+        val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
+        callout(ex, "3", sx + r * 1.5, elevY + depthMm + r * 2.2, sx, elevY + depthMm - coverMm - 10.0, r)
+        // Section A-A (3:1): layers for bars that do not fit one row
+        val sxL = 300.0
+        val sw = widthMm * f
+        val sd = depthMm * f
+        val sc = coverMm * f
+        val sdia = stirrupDiaMm * f
+        ex.addText(sxL, secBottom + sd + 150.0, "SECTION A-A (3:1)", r * 0.9, "TEXT")
+        ex.rect(sxL, secBottom, sw, sd, "BEAMS")
+        val cw = sw - 2.0 * sc
+        val ch = sd - 2.0 * sc
+        val tail = Detailing.stirrupExt(stirrupDiaMm) * f
+        val st = closedStirrupPath(cw, ch, tail).map { (px, py) -> px + sxL + sc to py + secBottom + sc }
+        ex.addPolyline(st, "0_REBAR_STIRRUP", closed = false)
+        val sIns = sc + sdia
+        fun layers(count: Int, diaT: Double, fromBottom: Boolean) {
+            val dia = diaT * f
+            val innerL = sxL + sIns + dia / 2.0
+            val innerR = sxL + sw - sIns - dia / 2.0
+            val gap = maxOf(25.0 * f, dia)
+            val fit = maxOf(1, kotlin.math.floor((innerR - innerL + gap) / (dia + gap)).toInt())
+            // Layout rule (Ahmed 00:04): bars at the sides, at most one in the centre; 5 bars = 3 + 2, 6 bars = 3 + 3.
+            val perRow = if (count <= 4) minOf(fit, count) else minOf(fit, 3)
+            var left = count
+            var row = 0
+            while (left > 0) {
+                val n = minOf(perRow, left)
+                val yy = if (fromBottom) secBottom + sIns + dia / 2.0 + row * (dia + gap)
+                         else secBottom + sd - sIns - dia / 2.0 - row * (dia + gap)
+                for (k in 0 until n) {
+                    val xx = if (n == 1) (innerL + innerR) / 2.0 else innerL + k * (innerR - innerL) / (n - 1)
+                    ex.rebar(xx, yy, dia)
+                }
+                left -= n; row++
+            }
+        }
+        layers(bottomCount, bottomDiaMm, true)
+        if (topCount > 0 && topDiaMm > 0.0) layers(topCount, topDiaMm, false)
+        ex.addDimensionH(sxL, sxL + sw, secBottom - 320.0, fmt(widthMm), offset = 100.0)
+        ex.addDimensionV(secBottom, secBottom + sd, sxL + sw + 150.0, fmt(depthMm), offset = 100.0)
+        val rc = r * 0.8
+        callout(ex, "1", sxL - rc * 3.0, secBottom + sIns, sxL + sIns + bottomDiaMm * f / 2.0, secBottom + sIns + bottomDiaMm * f / 2.0, rc)
+        if (topCount > 0 && topDiaMm > 0.0) callout(ex, "2", sxL - rc * 3.0, secBottom + sd - sIns, sxL + sIns + topDiaMm * f / 2.0, secBottom + sd - sIns - topDiaMm * f / 2.0, rc)
+        callout(ex, "3", sxL - rc * 3.0, secBottom + sd * 0.5, sxL + sc, secBottom + sd * 0.5, rc)
+        // Shapes panel and schedule
+        val barLen = spanMm - 2.0 * coverMm
+        val shapes = ArrayList<BarShape>()
+        val fcP = 0.8 * fcuMpa // cylinder strength taken as 0.8 fcu (assumption, labelled in the notes)
+        val b1 = Detailing.withLaps(barLen, bottomDiaMm, fyMpa, fcP, false)
+        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = b1.first)
+        if (topCount > 0 && topDiaMm > 0.0) {
+            val b2 = Detailing.withLaps(barLen, topDiaMm, fyMpa, fcP, true)
+            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = b2.first)
+        }
+        val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
+        val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
+        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
+            Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
+        val panelW = maxOf(1800.0, spanMm * 0.3)
+        val panelLeft = spanMm + 500.0
+        val sheetH = elevY + depthMm + 300.0
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        val termNotes = ArrayList<String>()
+        termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2 p.70: OK"
+        if (fyMpa > 0.0 && fcuMpa > 0.0) termNotes += "Anchorage at the support face: required ld ${fmt(Detailing.ld(bottomDiaMm, fyMpa, 0.8 * fcuMpa, false))} mm for the bottom bars (Table 25.4.2.2 p.212); the support must provide this length (9.7.3.8.2-3 p.70)"
+        if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3 p.69) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        ex.notes(title, panelLeft + panelW, sheetH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", reviewNotes + termNotes)
+    }
+
+    /**
+     * Rectangular column sheet driven by the calc result: elevation with the starter hook into the footing, the lap zone and ties
+     * at the calc spacing, section with the bars at the corners and along the faces (never a loose bar off the faces) and a closed tie
+     * with 135 degree hooks, mark callouts (1 longitudinal, 2 tie), bar shapes panel and schedule.
+     * Values: SBC 304-CR-2018 Table 25.3.1 p.211 (90 degree hook, 12 db extension), Table 25.3.2 p.212 (tie hook), 25.5.5.1(a) p.205 (compression lap).
+     * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code page).
+     */
+    fun columnSheet(
+        title: String,
+        widthMm: Double,
+        depthMm: Double,
+        heightMm: Double,
+        coverMm: Double,
+        barDiaMm: Double,
+        barCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double,
+        fyMpa: Double,
+        reviewNotes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0)
+        val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
+        val sT = tieSpacingMm.coerceAtLeast(50.0)
+        val f = 3.0
+        val lap = if (fyMpa > 0.0) maxOf(if (fyMpa <= 420.0) 0.071 * fyMpa * barDiaMm else (0.13 * fyMpa - 24.0) * barDiaMm, 300.0) else 0.0
+        val hook = 12.0 * barDiaMm
+        val elevX = 1400.0
+        val secX = elevX + widthMm + 1800.0
+        val sw = depthMm * f
+        val secH = widthMm * f
+        // Section: width = depth direction shown horizontally
+        val H = heightMm + 900.0
+        ex.sheetFrame(secX + sw + 3000.0, H)
+        // Elevation
+        ex.addText(elevX, heightMm + 250.0, "ELEVATION", r * 0.9, "TEXT")
+        ex.rect(elevX, 0.0, widthMm, heightMm, "COLUMNS")
+        val ins = coverMm + tieDiaMm + barDiaMm / 2.0
+        ex.addLine2D(elevX + ins, 0.0, elevX + ins, heightMm, "0_REBAR_BOTTOM")
+        ex.addLine2D(elevX + widthMm - ins, 0.0, elevX + widthMm - ins, heightMm, "0_REBAR_BOTTOM")
+        // starter hooks turned outward at the foot
+        ex.addLine2D(elevX + ins, 0.0, elevX + ins - minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
+        ex.addLine2D(elevX + widthMm - ins, 0.0, elevX + widthMm - ins + minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
+        var nTies = 0
+        var y = coverMm
+        while (y <= heightMm - coverMm) {
+            ex.addLine2D(elevX + coverMm, y, elevX + widthMm - coverMm, y, "0_REBAR_STIRRUP")
+            nTies++
+            y += sT
+        }
+        if (lap > 0.0) {
+            ex.addLine2D(elevX - 180.0, heightMm, elevX - 180.0, heightMm - lap, "TEXT")
+            ex.addText(elevX - 780.0, heightMm - lap / 2.0, "LAP ${fmt(lap)}", maxOf(r * 0.6, heightMm / 60.0), "TEXT")
+        }
+        ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
+        ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
+        callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
+        callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
+        // Section (width b horizontal = depthMm side, h vertical = widthMm side)
+        ex.addText(secX, secH + 250.0, "SECTION (3:1)", r * 0.9, "TEXT")
+        ex.rect(secX, 0.0, sw, secH, "COLUMNS")
+        val sc = coverMm * f
+        val sdia = tieDiaMm * f
+        val tailT = Detailing.stirrupExt(tieDiaMm) * f
+        val tie = closedStirrupPath(sw - 2.0 * sc, secH - 2.0 * sc, tailT).map { (px, py) -> px + secX + sc to py + sc }
+        ex.addPolyline(tie, "0_REBAR_STIRRUP", closed = false)
+        val bd = barDiaMm * f
+        val x0 = secX + sc + sdia + bd / 2.0
+        val x1 = secX + sw - sc - sdia - bd / 2.0
+        val y0 = sc + sdia + bd / 2.0
+        val y1 = secH - sc - sdia - bd / 2.0
+        // Corners always; the rest in symmetric pairs on the faces (one extra on the bottom face when the count is odd).
+        var a = 0 // extra bars on each horizontal face
+        var b = 0 // extra bars on each vertical face
+        var rem = barCount - 4
+        while (rem >= 2) { if ((x1 - x0) / (a + 1) >= (y1 - y0) / (b + 1)) a++ else b++; rem -= 2 }
+        val pts = ArrayList<Pair<Double, Double>>()
+        pts += x0 to y0; pts += x1 to y0; pts += x0 to y1; pts += x1 to y1
+        for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); pts += xx to y0; pts += xx to y1 }
+        for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); pts += x0 to yy; pts += x1 to yy }
+        if (rem == 1) pts += (x0 + x1) / 2.0 to y0
+        pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
+        val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
+        val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
+        val crossAcross = gapAcross > 150.0 && a > 0
+        val crossDown = gapDown > 150.0 && b > 0
+        var nCrossSets = 0
+        val useDiamond = (crossAcross || crossDown) && a > 0 && b > 0
+        if (useDiamond) {
+            // El-Leithy, Design of Short Columns printed pp.6-7: intermediate ties are extra closed stirrups overlapped with the outer one.
+            // Here a closed diamond stirrup through the four mid-face bars, so every bar is held by a tie corner.
+            val mx = (x0 + x1) / 2.0; val my = (y0 + y1) / 2.0
+            ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
+            nCrossSets = 1
+            callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r * 0.8)
+        } else {
+            val crossAcrossL = crossAcross
+            if (crossAcrossL) { for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); ex.addLine2D(xx, y0, xx, y1, "0_REBAR_STIRRUP") }; nCrossSets += a }
+            if (crossDown) { for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); ex.addLine2D(x0, yy, x1, yy, "0_REBAR_STIRRUP") }; nCrossSets += b }
+            if (nCrossSets > 0) {
+                if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r * 0.8)
+                else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r * 0.8)
+            }
+        }
+        callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r * 0.8)
+        callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r * 0.8)
+        ex.addDimensionH(secX, secX + sw, -320.0, fmt(depthMm), offset = 100.0)
+        ex.addDimensionV(0.0, secH, secX + sw + 450.0, fmt(widthMm), offset = 100.0)
+        // Shapes and schedule
+        val barLen = heightMm - coverMm
+        val shapePath = listOf(-hook to 0.0, 0.0 to 0.0, 0.0 to barLen, 0.0 to barLen + lap)
+        // Bar: 90 degree hook at the foot, clear height, compression lap at the head.
+        val cutL = Detailing.cutLength(listOf(hook to 0.0, 0.0 to 0.0, 0.0 to barLen + lap), barDiaMm)
+        val shapes = ArrayList<BarShape>()
+        shapes += BarShape("1", shapePath, barDiaMm, 0.0, barCount, cutMm = cutL, labels = mapOf(0 to fmt(hook), 2 to "${fmt(lap)} lap"),
+            drawPath = listOf(-900.0 to 0.0, 0.0 to 0.0, 0.0 to 1700.0, 0.0 to 2100.0),
+            basis = listOf("${fmt(hook)} (90deg hook) + ${fmt(barLen)} + ${fmt(lap)} lap = ${fmt(hook + barLen + lap)}", "less 90deg bend ${fmt(hook + barLen + lap - cutL)} = ${fmt(cutL)}"))
+        run {
+            val p2 = closedStirrupPath(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, Detailing.stirrupExt(tieDiaMm))
+            val hookIdx = (0 until p2.size - 1).filter { k -> kotlin.math.abs(kotlin.math.hypot(p2[k + 1].first - p2[k].first, p2[k + 1].second - p2[k].second) - Detailing.stirrupExt(tieDiaMm)) < 1.0 }
+            val c2 = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
+            shapes += BarShape("2", p2, tieDiaMm, sT, nTies, closedStirrupNoLabel, c2,
+                labels = hookIdx.associateWith { fmt(Detailing.stirrupExt(tieDiaMm)) },
+                basis = listOf("two 135deg hooks, ext ${fmt(Detailing.stirrupExt(tieDiaMm))}; 2x(${fmt(depthMm - 2.0 * coverMm)}+${fmt(widthMm - 2.0 * coverMm)}) centreline, 4 corners", "cut ${fmt(c2)}, $nTies ties = 3000 / ${fmt(sT)}"))
+        }
+        if (nCrossSets > 0 && useDiamond) {
+            val ext = Detailing.stirrupExt(tieDiaMm)
+            val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
+            val dx = (x1 - x0) / f; val dy = (y1 - y0) / f
+            val side = Math.hypot(dx / 2.0, dy / 2.0)
+            val per = 4.0 * side
+            val cutD = Math.ceil((per + 2.0 * ((135.0 / 180.0) * Math.PI * rc + ext)) / 10.0) * 10.0
+            // Diamond through the four mid-face bars (bar axes) with the 75 mm tail of the 135 deg hook.
+            val ax = 0.0; val ay = dy / 2.0
+            val ux = dx / 2.0 / side; val uy = -dy / 2.0 / side // direction D->A reversed: A->D
+            val ang = Math.toRadians(135.0)
+            val tx = ux * Math.cos(ang) - uy * Math.sin(ang); val ty = ux * Math.sin(ang) + uy * Math.cos(ang)
+            val pD = listOf(ax to ay, (dx / 2.0) to dy, dx to ay, (dx / 2.0) to 0.0, ax to ay, (ax + ext * tx) to (ay + ext * ty))
+            shapes += BarShape("3", pD, tieDiaMm, sT, nTies, setOf(1, 2, 3, 4), cutD, labels = mapOf(0 to "${fmt(side)} x4", 5 to fmt(ext)),
+                basis = listOf("closed stirrup through the 4 mid-face bars: 4 x ${fmt(side)} = ${fmt(per)} (bar axes)", "+ two 135deg hooks 2 x (47.1 + ${fmt(ext)}) = ${fmt(cutD)}; PRELIMINARY"))
+        } else if (nCrossSets > 0) {
+            val spanOut = (if (crossAcross) widthMm else depthMm) - 2.0 * coverMm
+            val rc = Detailing.stirrupBendDia(tieDiaMm) / 2.0 + tieDiaMm / 2.0
+            val ext = Detailing.stirrupExt(tieDiaMm)
+            val cutX = Math.ceil(((spanOut - tieDiaMm) + (135.0 / 180.0) * Math.PI * rc + ext + 0.5 * Math.PI * rc + ext) / 10.0) * 10.0
+            val a135 = Math.toRadians(135.0)
+            val pX = listOf(0.0 to ext, 0.0 to 0.0, spanOut to 0.0, (spanOut + ext * Math.cos(a135)) to ext * Math.sin(a135))
+            shapes += BarShape("3", pX, tieDiaMm, sT, nTies * nCrossSets, cutMm = cutX, labels = mapOf(0 to "${fmt(ext)} 90deg", 2 to "${fmt(ext)} 135deg"),
+                basis = listOf("${fmt(spanOut - tieDiaMm)} centreline + 135deg arc + ${fmt(ext)} + 90deg arc + ${fmt(ext)}", "= ${String.format(java.util.Locale.US, "%.1f", (spanOut - tieDiaMm) + (135.0 / 180.0) * Math.PI * rc + ext + 0.5 * Math.PI * rc + ext)} up to ${fmt(cutX)}, one per tie level"))
+        }
+        val panelLeft = secX + sw + 1800.0
+        val panelW = 2600.0
+        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        val tieNotes = ArrayList<String>()
+        val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
+        tieNotes += "Tie spacing ${fmt(sT)} mm against the limit ${fmt(maxTie)} mm (least of 16 db, 48 tie dia and the smallest column dimension, SBC 304-CR-2018 25.7.2.1(b) p.206): " + if (sT <= maxTie) "OK" else "NOT SATISFIED"
+        val elMax = minOf(200.0, 15.0 * barDiaMm)
+        tieNotes += "El-Leithy, Design of Short Columns p.8: spacing at most ${fmt(elMax)} mm (smaller of 200 and 15 db): " + if (sT <= elMax) "OK" else "NOT SATISFIED"
+        tieNotes += "Tie diameter Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) p.206 asks at least Ø10 around bars up to Ø32: " + if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW the SBC minimum (ECP and El-Leithy rule below)"
+        tieNotes += "El-Leithy p.8: tie diameter at least the greater of 8 mm and 0.25 x main bar dia = ${fmt(maxOf(8.0, 0.25 * barDiaMm))} mm: " + if (tieDiaMm >= maxOf(8.0, 0.25 * barDiaMm)) "OK" else "BELOW"
+        tieNotes += "Lateral support of bars (25.7.2.3(b) p.207: no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (El-Leithy pp.6-7): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1 p.207, Tables 25.3.1-2)" else "OK with the perimeter tie"
+        tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
+        run {
+            // ECP 203-2025 printed p.6-55 clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
+            val perM = 1000.0 / sT
+            var lenSum = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
+            if (nCrossSets > 0) lenSum += shapes.last().cutMm
+            val tieVol = perM * lenSum * Math.PI * tieDiaMm * tieDiaMm / 4.0
+            val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
+            tieNotes += "ECP 203-2025 p.6-55 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
+            tieNotes += "ECP 203-2025 p.6-55 (6-4-7 g, h): tie spacing at most the smaller of 15 x bar dia and 200 mm = ${fmt(minOf(200.0, 15.0 * barDiaMm))} mm, tie dia at least the greater of 8 mm and a quarter of the largest bar = ${fmt(maxOf(8.0, 0.25 * barDiaMm))} mm"
+        }
+        ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
+    }
+
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
     fun beamElevation(
         title: String,
@@ -123,6 +427,103 @@ object ElementDxfDrawings {
         )
     }
 
+    /**
+     * Solid slab sheet driven by the calc result: plan with the bottom mesh (mark 1 along lx, mark 2 along ly), section through lx,
+     * mark callouts, shapes panel and schedule with cut lengths and kg. Bars are straight with the clear length less cover;
+     * support top steel, curtailment and bent-up bars are not in the calc result and are NOT ASSESSED.
+     */
+    fun slabSheet(
+        title: String,
+        lxMm: Double,
+        lyMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        mainDiaMm: Double,
+        mainSpacingMm: Double,
+        secDiaMm: Double,
+        secSpacingMm: Double,
+        fyMpa: Double = 0.0,
+        fcuMpa: Double = 0.0,
+        reviewNotes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
+        val sec = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secDiaMm else mainDiaMm
+        val secSp = if (secDiaMm > 0.0 && secSpacingMm > 0.0) secSpacingMm else mainSpacingMm
+        val r = (minOf(lxMm, lyMm) / 16.0).coerceIn(50.0, 110.0)
+        val spM = mainSpacingMm.coerceAtLeast(50.0)
+        val spS = secSp.coerceAtLeast(50.0)
+        val nMain = kotlin.math.floor((lyMm - 2.0 * coverMm) / spM).toInt() + 1 // bars along lx, spread across ly
+        val nSec = kotlin.math.floor((lxMm - 2.0 * coverMm) / spS).toInt() + 1  // bars along ly, spread across lx
+        val secY = 2900.0
+        val planY = secY + maxOf(thicknessMm, 150.0) + 1500.0
+        val H = planY + lyMm + 500.0
+        val panelLeft = lxMm + 1600.0
+        val panelW = maxOf(2400.0, lxMm * 0.5)
+        ex.sheetFrame(panelLeft + panelW, H)
+        ex.addText(0.0, planY + lyMm + 150.0, "PLAN", r * 0.9, "TEXT")
+        ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
+        val shownMain = minOf(nMain, 60)
+        for (i in 0 until shownMain) {
+            val yy = planY + coverMm + i * (lyMm - 2.0 * coverMm) / maxOf(shownMain - 1, 1)
+            ex.addLine2D(coverMm, yy, lxMm - coverMm, yy, "0_REBAR_BOTTOM")
+        }
+        val shownSec = minOf(nSec, 60)
+        for (i in 0 until shownSec) {
+            val xx = coverMm + i * (lxMm - 2.0 * coverMm) / maxOf(shownSec - 1, 1)
+            ex.addLine2D(xx, planY + coverMm, xx, planY + lyMm - coverMm, "0_REBAR_DISTRIBUTION")
+        }
+        ex.addDimensionH(0.0, lxMm, planY - 250.0, fmt(lxMm), offset = 100.0)
+        ex.addDimensionV(planY, planY + lyMm, lxMm + 250.0, fmt(lyMm), offset = 100.0)
+        val yMark1 = planY + coverMm + (lyMm - 2.0 * coverMm) * (shownMain / 3) / maxOf(shownMain - 1, 1)
+        val xMark2 = coverMm + (lxMm - 2.0 * coverMm) * (shownSec / 2) / maxOf(shownSec - 1, 1)
+        callout(ex, "1", -r * 2.6, yMark1, coverMm + 5.0, yMark1, r)
+        callout(ex, "2", xMark2, planY + lyMm + r * 2.2, xMark2, planY + lyMm - coverMm - 5.0, r)
+        // Section through lx
+        ex.addText(0.0, secY + thicknessMm + 250.0, "SECTION (through lx)", r * 0.9, "TEXT")
+        ex.rect(0.0, secY, lxMm, thicknessMm, "SLABS")
+        val yMain = secY + coverMm + sec + mainDiaMm / 2.0
+        val ySec = secY + coverMm + sec / 2.0
+        ex.addLine2D(coverMm, yMain, lxMm - coverMm, yMain, "0_REBAR_BOTTOM")
+        var xx = coverMm + spS / 2.0
+        var n = 0
+        while (xx < lxMm - coverMm && n < 90) { ex.rebar(xx, ySec, sec); xx += spS; n++ }
+        ex.addDimensionV(secY, secY + thicknessMm, lxMm + 250.0, fmt(thicknessMm), offset = 100.0)
+        callout(ex, "1", -r * 2.6, secY + thicknessMm + r, coverMm, yMain, r)
+        callout(ex, "2", -r * 2.6, secY - r * 1.5, coverMm + spS / 2.0, ySec, r)
+        // Enlarged detail (6:1) of the left 600 mm of the section so bar positions and cover read clearly.
+        run {
+            val fz = 6.0
+            val dw = 600.0 * fz
+            val dh = thicknessMm * fz
+            val dy = 1200.0 - dh / 2.0
+            ex.addText(0.0, dy + dh + 200.0, "DETAIL (6:1, left end)", r * 0.8, "TEXT")
+            ex.rect(0.0, dy, dw, dh, "SLABS")
+            val ym = dy + (coverMm + sec + mainDiaMm / 2.0) * fz
+            val ys = dy + (coverMm + sec / 2.0) * fz
+            ex.addLine2D(coverMm * fz, ym, dw, ym, "0_REBAR_BOTTOM")
+            var dxx = (coverMm + spS / 2.0) * fz
+            while (dxx < dw) { ex.rebar(dxx, ys, sec * fz); dxx += spS * fz }
+            ex.addDimensionV(dy, dy + dh, dw + 250.0, fmt(thicknessMm), offset = 100.0)
+            callout(ex, "1", dw * 0.45, dy + dh + r * 2.2 + 300.0, dw * 0.45, ym, r)
+            callout(ex, "2", dw * 0.2, dy - r * 2.2, (coverMm + spS / 2.0) * fz + spS * fz, ys, r)
+        }
+        val lenMain = lxMm - 2.0 * coverMm
+        val lenSec = lyMm - 2.0 * coverMm
+        val shapes = ArrayList<BarShape>()
+        shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = Detailing.withLaps(lenMain, mainDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
+        shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, 0.8 * fcuMpa, false).first)
+        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        val slabNotes = ArrayList<String>()
+        if (fyMpa > 0.0) {
+            val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
+            val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
+            val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
+            slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 p.48 for one-way, Table 8.6.1.1 p.61 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
+        }
+        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2 p.46); no cut-offs are drawn, so the extension rule of 7.7.3.3 p.45 (greater of d and 12 db) does not arise"
+        ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
+    }
+
     /** Isolated footing section with column stub and bottom reinforcement. */
     fun footingSection(
         title: String,
@@ -154,6 +555,175 @@ object ElementDxfDrawings {
             "BOTTOM Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
             "T=${fmt(thicknessMm)} mm"
         )
+    }
+
+    /**
+     * Isolated footing sheet driven by the calc result: plan with the bar mesh and the column, section with the column stub,
+     * bottom bars turned up at both ends (90 degree hook, SBC 304-CR-2018 Table 25.3.1 p.211) and the mesh in the other direction,
+     * mark callouts (1 bars across the width, 2 bars across the length), shapes panel and schedule with cut lengths and kg.
+     * Anchorage check of mark 1 from the column face: ld from SBC 304-CR-2018 Table 25.4.2.2 p.212 (fc' = 0.8 fcu, assumption).
+     * Column dowels and top steel are not in the calc result and are not drawn (NOT ASSESSED).
+     */
+    fun footingSheet(
+        title: String,
+        widthMm: Double,
+        lengthMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        barDiaMm: Double,
+        barSpacingMm: Double,
+        columnWidthMm: Double,
+        columnDepthMm: Double,
+        fyMpa: Double = 0.0,
+        fcuMpa: Double = 0.0,
+        reviewNotes: List<String> = emptyList()
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
+        val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
+        val sp = barSpacingMm.coerceAtLeast(50.0)
+        val hookLeg = (thicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
+        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1 // bars running across the width
+        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp).toInt() + 1  // bars running across the length
+        val colW = columnWidthMm.coerceAtLeast(0.0)
+        val colD = columnDepthMm.coerceAtLeast(0.0)
+        val abar = Math.PI * barDiaMm * barDiaMm / 4.0
+        val fcP = 0.8 * fcuMpa
+        val haveMat = fyMpa > 0.0 && fcuMpa > 0.0
+        // Top mat: minimum flexural steel (Table 8.6.1.1 p.61) with spacing limit min(2h, 450) (8.7.2.2 p.54), same bar size as the bottom mat (assumption).
+        val topSp = (kotlin.math.floor(abar / (Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * thicknessMm) / 25.0) * 25.0).coerceIn(50.0, minOf(2.0 * thicknessMm, 450.0))
+        val nTW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / topSp).toInt() + 1
+        val nTL = kotlin.math.floor((widthMm - 2.0 * coverMm) / topSp).toInt() + 1
+        // Column dowels: area at least 0.005 Ag (16.3.4.1 p.112); bar size assumed, the calc has no column bars.
+        val dd = 16.0
+        val adw = Math.PI * dd * dd / 4.0
+        var nDow = kotlin.math.ceil(0.005 * colW * colD / adw).toInt().coerceAtLeast(4)
+        if (nDow % 2 == 1) nDow += 1
+        val ldcV = if (haveMat) Detailing.ldc(dd, fyMpa, fcP) else 0.0
+        val lscV = if (haveMat) Detailing.lsc(dd, fyMpa) else 0.0
+        val ext = maxOf(ldcV, lscV)
+        val dowY0 = coverMm + 2.0 * barDiaMm
+        val stub = maxOf(600.0, ext + 150.0)
+        val planT = thicknessMm + stub + 1500.0
+        val planY = planT + lengthMm + 900.0
+        val H = planY + lengthMm + 500.0
+        val panelLeft = widthMm + 1600.0
+        val panelW = maxOf(2400.0, widthMm * 1.1)
+        ex.sheetFrame(panelLeft + panelW, H)
+        // Plan
+        ex.addText(0.0, planY + lengthMm + 150.0, "PLAN - BOTTOM MAT", r * 0.9, "TEXT")
+        ex.rect(0.0, planY, widthMm, lengthMm, "FOOTINGS")
+        if (colW > 0.0 && colD > 0.0) ex.rect((widthMm - colW) / 2.0, planY + (lengthMm - colD) / 2.0, colW, colD, "COLUMNS")
+        val planBars = minOf(nW, 60)
+        for (i in 0 until planBars) {
+            val yy = planY + coverMm + i * (lengthMm - 2.0 * coverMm) / maxOf(planBars - 1, 1)
+            ex.addLine2D(coverMm, yy, widthMm - coverMm, yy, "0_REBAR_BOTTOM")
+        }
+        val planBarsL = minOf(nL, 60)
+        for (i in 0 until planBarsL) {
+            val xx = coverMm + i * (widthMm - 2.0 * coverMm) / maxOf(planBarsL - 1, 1)
+            ex.addLine2D(xx, planY + coverMm, xx, planY + lengthMm - coverMm, "0_REBAR_DISTRIBUTION")
+        }
+        ex.addDimensionH(0.0, widthMm, planY - 250.0, fmt(widthMm), offset = 100.0)
+        ex.addDimensionV(planY, planY + lengthMm, widthMm + 250.0, fmt(lengthMm), offset = 100.0)
+        val yMark1 = planY + coverMm + (lengthMm - 2.0 * coverMm) * (planBars / 3) / maxOf(planBars - 1, 1)
+        val xMark2 = coverMm + (widthMm - 2.0 * coverMm) * (planBarsL * 3 / 4) / maxOf(planBarsL - 1, 1)
+        callout(ex, "1", -r * 2.6, yMark1, coverMm + 5.0, yMark1, r)
+        callout(ex, "2", xMark2, planY + lengthMm + r * 2.2, xMark2, planY + lengthMm - coverMm - 5.0, r)
+        // Plan of the top mat and the column dowels
+        ex.addText(0.0, planT + lengthMm + 150.0, "PLAN - TOP MAT AND COLUMN DOWELS", r * 0.9, "TEXT")
+        ex.rect(0.0, planT, widthMm, lengthMm, "FOOTINGS")
+        for (i in 0 until minOf(nTW, 60)) {
+            val yy = planT + coverMm + i * (lengthMm - 2.0 * coverMm) / maxOf(minOf(nTW, 60) - 1, 1)
+            ex.addLine2D(coverMm, yy, widthMm - coverMm, yy, "0_REBAR_TOP")
+        }
+        for (i in 0 until minOf(nTL, 60)) {
+            val xx2 = coverMm + i * (widthMm - 2.0 * coverMm) / maxOf(minOf(nTL, 60) - 1, 1)
+            ex.addLine2D(xx2, planT + coverMm, xx2, planT + lengthMm - coverMm, "0_REBAR_DISTRIBUTION")
+        }
+        val dcx = widthMm / 2.0
+        val dcy = planT + lengthMm / 2.0
+        val dowPts = ArrayList<Pair<Double, Double>>()
+        if (colW > 0.0 && colD > 0.0) {
+            ex.rect(dcx - colW / 2.0, dcy - colD / 2.0, colW, colD, "COLUMNS")
+            val cc = 40.0 + dd / 2.0
+            val x0 = dcx - colW / 2.0 + cc; val x1 = dcx + colW / 2.0 - cc
+            val y0 = dcy - colD / 2.0 + cc; val y1 = dcy + colD / 2.0 - cc
+            dowPts += listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1)
+            val k = (nDow - 4) / 2
+            for (j in 1..k) { val yy = y0 + (y1 - y0) * j / (k + 1); dowPts += (x0 to yy); dowPts += (x1 to yy) }
+            dowPts.forEach { ex.rebar(it.first, it.second, dd, "0_REBAR_BOTTOM") }
+        }
+        ex.addDimensionH(0.0, widthMm, planT - 250.0, fmt(widthMm), offset = 100.0)
+        callout(ex, "3", -r * 2.6, planT + coverMm + (lengthMm - 2.0 * coverMm) * 0.25, coverMm + 5.0, planT + coverMm + (lengthMm - 2.0 * coverMm) * 0.25, r)
+        callout(ex, "4", widthMm + r * 2.6, planT + lengthMm * 0.8, widthMm - coverMm - 5.0, planT + lengthMm * 0.8, r)
+        if (dowPts.isNotEmpty()) callout(ex, "5", widthMm + r * 2.6, dcy - lengthMm * 0.15, dowPts[3].first, dowPts[3].second, r)
+        // Section A-A (through the width)
+        ex.addText(0.0, thicknessMm + stub + 150.0, "SECTION A-A", r * 0.9, "TEXT")
+        ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
+        if (colW > 0.0) ex.rect((widthMm - colW) / 2.0, thicknessMm, colW, stub, "COLUMNS")
+        val yb = coverMm + barDiaMm / 2.0
+        ex.addLine2D(coverMm, yb, widthMm - coverMm, yb, "0_REBAR_BOTTOM")
+        ex.addLine2D(coverMm, yb, coverMm, coverMm + hookLeg, "0_REBAR_BOTTOM")
+        ex.addLine2D(widthMm - coverMm, yb, widthMm - coverMm, coverMm + hookLeg, "0_REBAR_BOTTOM")
+        val yb2 = coverMm + barDiaMm * 1.5
+        var xx = coverMm + sp
+        var n2 = 0
+        while (xx < widthMm - coverMm - sp * 0.5 && n2 < 80) { ex.rebar(xx, yb2, barDiaMm); xx += sp; n2++ }
+        val yt = thicknessMm - coverMm - barDiaMm / 2.0
+        ex.addLine2D(coverMm, yt, widthMm - coverMm, yt, "0_REBAR_TOP")
+        val yt2 = yt - barDiaMm
+        var xt = coverMm + topSp
+        var nt2 = 0
+        while (xt < widthMm - coverMm - topSp * 0.5 && nt2 < 80) { ex.rebar(xt, yt2, barDiaMm, "0_REBAR_TOP"); xt += topSp; nt2++ }
+        if (colW > 0.0) {
+            val xa = (widthMm - colW) / 2.0 + 40.0 + dd / 2.0
+            val xb = widthMm - xa
+            val top = thicknessMm + ext
+            ex.addLine2D(xa, dowY0, xa, top, "0_REBAR_BOTTOM")
+            ex.addLine2D(xb, dowY0, xb, top, "0_REBAR_BOTTOM")
+            ex.addLine2D(xa, dowY0, xa + 12.0 * dd, dowY0, "0_REBAR_BOTTOM")
+            ex.addLine2D(xb, dowY0, xb - 12.0 * dd, dowY0, "0_REBAR_BOTTOM")
+            ex.addDimensionV(thicknessMm, top, (widthMm - colW) / 2.0 - 350.0, fmt(ext), offset = 100.0)
+            callout(ex, "5", widthMm + r * 2.6, thicknessMm + stub * 0.5, xb, thicknessMm + stub * 0.5, r)
+        }
+        ex.addDimensionV(0.0, thicknessMm, widthMm + 250.0, fmt(thicknessMm), offset = 100.0)
+        callout(ex, "3", -r * 2.6, thicknessMm - coverMm - r * 0.5, coverMm, yt, r)
+        callout(ex, "4", widthMm * 0.12, thicknessMm + r * 2.4, widthMm * 0.12 + topSp, yt2, r)
+        callout(ex, "1", -r * 2.6, thicknessMm * 0.45, coverMm, thicknessMm * 0.45, r)
+        callout(ex, "2", -r * 2.6, thicknessMm * 0.1, coverMm + sp, yb2, r)
+        // Shapes and schedule. Bars are bent up at both ends with the full available leg.
+        val barLenW = widthMm - 2.0 * coverMm
+        val barLenL = lengthMm - 2.0 * coverMm
+        val pW = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg)
+        val pL = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg)
+        val shapes = ArrayList<BarShape>()
+        shapes += BarShape("1", pW, barDiaMm, sp, nW, cutMm = Detailing.cutLength(pW, barDiaMm))
+        shapes += BarShape("2", pL, barDiaMm, sp, nL, cutMm = Detailing.cutLength(pL, barDiaMm))
+        val barLenTW = widthMm - 2.0 * coverMm
+        val barLenTL = lengthMm - 2.0 * coverMm
+        shapes += BarShape("3", listOf(0.0 to 0.0, barLenTW to 0.0), barDiaMm, topSp, nTW, cutMm = barLenTW)
+        shapes += BarShape("4", listOf(0.0 to 0.0, barLenTL to 0.0), barDiaMm, topSp, nTL, cutMm = barLenTL)
+        if (colW > 0.0 && haveMat) {
+            val vert = (thicknessMm - dowY0) + ext
+            val pD = listOf(12.0 * dd to 0.0, 0.0 to 0.0, 0.0 to vert)
+            shapes += BarShape("5", pD, dd, 0.0, nDow, cutMm = Detailing.cutLength(pD, dd))
+        }
+        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        val anchorNotes = ArrayList<String>()
+        val perM = abar * 1000.0 / sp
+        val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
+        anchorNotes += "Bottom mat minimum steel (SBC 304-CR-2018 Table 8.6.1.1 p.61, applied to two-way isolated footings by 13.3.3.1 p.96): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+        anchorNotes += "Top mat marks 3 and 4: the calc has no uplift or top moment, and the code gives no top steel for a footing in bearing. Drawn as the minimum steel of Table 8.6.1.1 p.61, bar size taken equal to the bottom mat (assumption), spacing at most the lesser of 2h and 450 mm (8.7.2.2 p.54). PROVISIONAL, not a calc result."
+        if (haveMat && colW > 0.0) {
+            val avail = thicknessMm - dowY0
+            anchorNotes += "Column dowels mark 5: Dia ${fmt(dd)} assumed (no column bars in the calc), count from at least 0.005 Ag of the column (16.3.4.1 p.112). Into the footing at least ldc ${fmt(ldcV)} mm, available ${fmt(avail)} mm: " + (if (avail >= ldcV) "OK" else "NOT SATISFIED") + ". Into the column ${fmt(ext)} mm, the greater of ldc ${fmt(ldcV)} and lap ${fmt(lscV)} (16.3.5.4 p.112, 25.4.9.1-2 p.204, 25.5.5.1(a) p.205)."
+        }
+        if (fyMpa > 0.0 && fcuMpa > 0.0 && colW > 0.0) {
+            val ldv = Detailing.ld(barDiaMm, fyMpa, 0.8 * fcuMpa, false)
+            val avail = (widthMm - colW) / 2.0 - coverMm
+            anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail)} mm: " + if (avail >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
+        }
+        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", reviewNotes + anchorNotes)
     }
 
     /** Shear wall elevation: outline with vertical and horizontal reinforcement grid. */
@@ -284,6 +854,15 @@ object ElementDxfDrawings {
         )
     }
 
+    /** Mark callout: numbered circle at (cx, cy) with a leader line to the bar at (tx, ty). Same numbers as the bar shapes panel and schedule. */
+    private fun callout(ex: DxfExporter, mark: String, cx: Double, cy: Double, tx: Double, ty: Double, r: Double) {
+        val d = kotlin.math.hypot(tx - cx, ty - cy).coerceAtLeast(1e-6)
+        ex.addLine2D(cx + (tx - cx) / d * r, cy + (ty - cy) / d * r, tx, ty, "TEXT")
+        ex.addCircle(cx, cy, r, "TEXT")
+        ex.addCircle(tx, ty, r * 0.12, "TEXT")
+        ex.addText(cx - r * 0.3 * mark.length, cy - r * 0.35, mark, r * 0.9, "TEXT")
+    }
+
     /** Stair flight section: waist slab, steps and main reinforcement. */
     fun stairSection(
         title: String,
@@ -295,11 +874,22 @@ object ElementDxfDrawings {
         barDiaMm: Double,
         barSpacingMm: Double,
         treadCount: Int = steps,
-        reviewNotes: List<String> = emptyList()
+        reviewNotes: List<String> = emptyList(),
+        distBarDiaMm: Double = 0.0,
+        distBarSpacingMm: Double = 0.0,
+        landingLengthMm: Double = 0.0,
+        landingThicknessMm: Double = 0.0,
+        topBarDiaMm: Double = 0.0,
+        topBarSpacingMm: Double = 0.0,
+        landingBarDiaMm: Double = 0.0,
+        landingBarSpacingMm: Double = 0.0,
+        stairWidthMm: Double = 0.0,
+        beam: StairBeam? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         val totalRise = riseMm * steps
-        ex.sheetFrame(runMm, totalRise + waistThicknessMm)
+        val landLen = landingLengthMm.coerceAtLeast(0.0)
+        ex.sheetFrame(runMm + landLen, totalRise + waistThicknessMm)
         val stepRun = runMm / treadCount
         val profile = ArrayList<Pair<Double, Double>>(steps * 2 + 2)
         profile += 0.0 to waistThicknessMm
@@ -310,15 +900,245 @@ object ElementDxfDrawings {
         }
         profile += runMm to (waistThicknessMm + totalRise)
         ex.addPolyline(profile, "SLABS", closed = false)
-        val barLen = kotlin.math.hypot(runMm, totalRise)
-        var d = coverMm
-        while (d <= barLen - coverMm) {
-            val t = if (barLen > 0.0) d / barLen else 0.0
-            ex.rebar(coverMm + t * runMm, waistThicknessMm / 2.0 + t * totalRise, barDiaMm)
-            d += barSpacingMm.coerceAtLeast(50.0)
+        // Soffit of the flight and the landing (El-Leithy 2013 p.15, p.30: section with main bars at the soffit, hooked at the supports).
+        ex.addPolyline(listOf(0.0 to 0.0, runMm to totalRise), "SLABS", closed = false)
+        ex.addPolyline(listOf(0.0 to 0.0, 0.0 to waistThicknessMm), "SLABS", closed = false)
+        if (landLen > 0.0 && landingThicknessMm > 0.0) {
+            val top = totalRise + waistThicknessMm
+            ex.addPolyline(
+                listOf(runMm to top, runMm + landLen to top, runMm + landLen to top - landingThicknessMm, runMm to top - landingThicknessMm),
+                "SLABS", closed = false
+            )
         }
-        dimensionOutline(ex, runMm, totalRise + waistThicknessMm)
-        ex.notes(title, runMm, totalRise + waistThicknessMm, "$steps risers / $treadCount treads", "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}", reviewNotes)
+        // Main bar: one polyline along the soffit at cover, with a vertical hook at each end.
+        val barLen = kotlin.math.hypot(runMm, totalRise)
+        val ux = runMm / barLen
+        val uy = totalRise / barLen
+        val nx = -uy
+        val ny = ux
+        val off = coverMm + barDiaMm / 2.0
+        val hook = (waistThicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
+        val x0 = off * nx
+        val y0 = off * ny
+        val x1 = runMm + off * nx
+        val y1 = totalRise + off * ny
+        ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
+        // Top bars at both supports (El-Leithy 2013 p.30 Sec 1-1: hooked top bar at the support and into the landing).
+        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
+        if (topBarDiaMm > 0.0) {
+            val ot = waistThicknessMm * ux - off
+            val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+            val tx0 = ot * nx
+            val ty0 = ot * ny
+            ex.addPolyline(listOf(tx0 to (ty0 - hook), tx0 to ty0, ext * ux + tx0 to ext * uy + ty0), "0_REBAR_TOP", closed = false)
+            val sx = (barLen - ext) * ux + tx0
+            val sy = (barLen - ext) * uy + ty0
+            ex.addPolyline(listOf(sx to sy, runMm + tx0 to totalRise + ty0, runMm + tx0 to (totalRise + ty0 - hook)), "0_REBAR_TOP", closed = false)
+        }
+        // Step bar at every step: up the riser and along the tread nose (El-Leithy 2013 p.20, p.30: one bar per step with links).
+        if (distBarDiaMm > 0.0) {
+            for (i in 0 until steps) {
+                val xs = i * stepRun + coverMm
+                val yTop = waistThicknessMm + (i + 1) * riseMm - coverMm
+                val yBase = waistThicknessMm + i * riseMm - coverMm
+                ex.addPolyline(listOf(xs to (yBase.coerceAtLeast(0.0)), xs to yTop, (i + 1) * stepRun - coverMm to yTop), "0_REBAR_DISTRIBUTION", closed = false)
+            }
+        }
+        // Landing bottom bar (preliminary design) with hooks.
+        if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
+            val top = totalRise + waistThicknessMm
+            val yl = top - landingThicknessMm + coverMm + landingBarDiaMm / 2.0
+            ex.addPolyline(
+                listOf(runMm to (yl + hook.coerceAtMost(landingThicknessMm - 2 * coverMm)), runMm to yl, runMm + landLen - coverMm to yl, runMm + landLen - coverMm to (yl + hook.coerceAtMost(landingThicknessMm - 2 * coverMm))),
+                "0_REBAR_BOTTOM", closed = false
+            )
+        }
+        // Distribution bars: sections (dots) just above the main bar, at the adopted spacing.
+        if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
+            var d = coverMm
+            val step = distBarSpacingMm.coerceAtLeast(50.0)
+            val o2 = off + barDiaMm / 2.0 + distBarDiaMm / 2.0
+            while (d <= barLen - coverMm) {
+                ex.rebar(d * ux + o2 * nx, d * uy + o2 * ny, distBarDiaMm)
+                d += step
+            }
+        }
+        dimensionOutline(ex, runMm + landLen, totalRise + waistThicknessMm)
+        // Mark callouts on the elevation (same numbers as the bar shapes panel).
+        run {
+            val r = (totalRise / 22.0).coerceIn(60.0, 140.0)
+            val showShapes = distBarDiaMm > 0.0 && stairWidthMm > 0.0
+            // 1 main bar: callout below the soffit at 40% of the flight.
+            val t1 = barLen * 0.4
+            callout(ex, "1", t1 * ux + off * nx + nx * (-r * 3.0), t1 * uy + off * ny + ny * (-r * 3.0), t1 * ux + off * nx, t1 * uy + off * ny, r)
+            if (topBarDiaMm > 0.0) {
+                val ot = waistThicknessMm * ux - off
+                val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val t2 = ext * 0.5
+                val px = t2 * ux + ot * nx
+                val py = t2 * uy + ot * ny
+                callout(ex, "2", px + nx * r * 3.0, py + ny * r * 3.0, px, py, r)
+            }
+            if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
+                val ly = totalRise + waistThicknessMm - landingThicknessMm + coverMm + landingBarDiaMm / 2.0
+                callout(ex, "5", runMm + landLen * 0.5, ly - r * 3.0, runMm + landLen * 0.5, ly, r)
+            }
+            if (showShapes) {
+                val d3 = barLen * 0.65
+                val o2 = off + barDiaMm / 2.0 + distBarDiaMm / 2.0
+                val qx = d3 * ux + o2 * nx
+                val qy = d3 * uy + o2 * ny
+                callout(ex, "3", qx + nx * (-r * 5.0), qy + ny * (-r * 5.0), qx, qy, r)
+                val i4 = steps / 2
+                val sx4 = i4 * stepRun + coverMm
+                val sy4 = waistThicknessMm + (i4 + 1) * riseMm - coverMm
+                callout(ex, "4", sx4 + stepRun * 0.5, sy4 + r * 3.0, sx4 + stepRun * 0.5, sy4, r)
+            }
+        }
+        // Plan view above the section (El-Leithy 2013 p.17, p.19-21: plan with main bars, secondary bars, top bars and the step lines).
+        // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
+        var sheetH = totalRise + waistThicknessMm
+        if (stairWidthMm > 0.0) {
+            val py0 = sheetH + 400.0
+            val w = stairWidthMm
+            val th = (minOf(runMm, w) / 14.0).coerceIn(25.0, 70.0)
+            ex.addText(0.0, py0 + w + th * 1.5, "PLAN VIEW", th, "TEXT")
+            ex.addPolyline(listOf(0.0 to py0, runMm to py0, runMm to py0 + w, 0.0 to py0 + w), "SLABS", closed = true)
+            for (i in 1 until treadCount) {
+                val x = i * stepRun
+                ex.addLine2D(x, py0, x, py0 + w, "SLABS")
+            }
+            // Main bars: along the flight, at the calc spacing, across the width.
+            if (barSpacingMm > 0.0) {
+                val sp = barSpacingMm.coerceAtLeast(w / 40.0)
+                var y = coverMm + sp / 2.0
+                while (y <= w - coverMm) {
+                    ex.addLine2D(coverMm, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_BOTTOM")
+                    y += sp
+                }
+            }
+            // Secondary (distribution) bars: across the width, at the calc spacing along the flight.
+            if (distBarDiaMm > 0.0 && distBarSpacingMm > 0.0) {
+                val sp = distBarSpacingMm.coerceAtLeast(runMm / 60.0)
+                var x = coverMm + sp / 2.0
+                while (x <= runMm - coverMm) {
+                    ex.addLine2D(x, py0 + coverMm, x, py0 + w - coverMm, "0_REBAR_DISTRIBUTION")
+                    x += sp
+                }
+            }
+            // Top bars at both supports, extension L/4 (derived, code page pending).
+            if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+                val ext = runMm / 4.0
+                val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
+                var y = coverMm + sp / 2.0
+                while (y <= w - coverMm) {
+                    ex.addLine2D(coverMm, py0 + y, ext, py0 + y, "0_REBAR_TOP")
+                    ex.addLine2D(runMm - ext, py0 + y, runMm - coverMm, py0 + y, "0_REBAR_TOP")
+                    y += sp
+                }
+            }
+            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} | SECONDARY Ø${fmt(distBarDiaMm)} @ ${fmt(distBarSpacingMm)} | TOP Ø${fmt(topBarDiaMm)} @ ${fmt(topBarSpacingMm)}", th * 0.8, "TEXT")
+            ex.addDimensionV(py0, py0 + w, runMm + 150.0, fmt(w), offset = 100.0)
+            // Mark callouts on the plan (below the plan, leaders up to the bars).
+            run {
+                val r = (w / 14.0).coerceIn(40.0, 90.0)
+                val cy = py0 - r * 2.2
+                val ySec = py0 + coverMm + (barSpacingMm.coerceAtLeast(w / 40.0)) / 2.0
+                callout(ex, "1", runMm * 0.45, cy, runMm * 0.45, ySec, r)
+                if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+                    callout(ex, "2", runMm * 0.10, cy, runMm * 0.10, py0 + coverMm + topBarSpacingMm.coerceAtLeast(w / 40.0) / 2.0, r)
+                }
+                if (distBarDiaMm > 0.0) {
+                    val sp = distBarSpacingMm.coerceAtLeast(runMm / 60.0)
+                    val xs = coverMm + sp / 2.0 + sp * kotlin.math.floor(runMm * 0.65 / sp)
+                    callout(ex, "3", xs, cy, xs, py0 + w * 0.5, r)
+                    callout(ex, "4", stepRun * 3.0, cy, stepRun * 3.0, py0 + w * 0.8, r)
+                }
+            }
+            sheetH = py0 + w + th * 3.0
+        }
+        // Bar shapes panel beside the drawing (El-Leithy 2013 p.17, p.30: shapes with hooks and bends). Dimensions come from the calc and inputs.
+        var sheetW = runMm + landLen
+        if (barDiaMm > 0.0) {
+            val hk = (waistThicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
+            val shapes = ArrayList<BarShape>()
+            val wStair = stairWidthMm
+            fun nAcross(sp: Double): Int = if (sp > 0.0 && wStair > 0.0) kotlin.math.floor((wStair - 2.0 * coverMm) / sp).toInt() + 1 else 0
+            val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
+            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
+            if (topBarDiaMm > 0.0) {
+                val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
+                shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm), cutMm = Detailing.cutLength(p2, topBarDiaMm))
+            }
+            if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
+                val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
+                shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
+                // Step bars: diameter taken equal to the secondary bar (El-Leithy 2013 p.30 shows them without a size), labelled in the notes.
+                val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
+                shapes += BarShape("4", p4, distBarDiaMm, 0.0, steps, cutMm = Detailing.cutLength(p4, distBarDiaMm))
+            }
+            if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
+                val lh = hk.coerceAtMost(landingThicknessMm - 2.0 * coverMm)
+                val p5 = listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh)
+                shapes += BarShape("5", p5, landingBarDiaMm, landingBarSpacingMm, nAcross(landingBarSpacingMm), cutMm = Detailing.cutLength(p5, landingBarDiaMm))
+            }
+            // Cross-section 1-1 across the flight width (El-Leithy 2013 p.20, p.30): main bars at the soffit, top bars, secondary bars across.
+            var secRight = runMm + landLen + 500.0
+            if (wStair > 0.0) {
+                val sx0 = runMm + landLen + 600.0
+                val sy0 = 700.0
+                val th = 60.0
+                val r = 55.0
+                ex.addText(sx0, sy0 + waistThicknessMm + 420.0, "SECTION 1-1", th, "TEXT")
+                ex.addPolyline(listOf(sx0 to sy0, sx0 + wStair to sy0, sx0 + wStair to sy0 + waistThicknessMm, sx0 to sy0 + waistThicknessMm), "SLABS", closed = true)
+                ex.addDimensionH(sx0, sx0 + wStair, sy0 - 250.0, fmt(wStair), offset = 100.0)
+                ex.addDimensionV(sy0, sy0 + waistThicknessMm, sx0 + wStair + 120.0, fmt(waistThicknessMm), offset = 100.0)
+                val yb = sy0 + coverMm + barDiaMm / 2.0
+                val spB = barSpacingMm.coerceAtLeast(wStair / 40.0)
+                var xb = sx0 + coverMm + barDiaMm / 2.0
+                var firstX = xb
+                while (xb <= sx0 + wStair - coverMm) { ex.rebar(xb, yb, barDiaMm); xb += spB }
+                if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
+                    val yt = sy0 + waistThicknessMm - coverMm - topBarDiaMm / 2.0
+                    val spT = topBarSpacingMm.coerceAtLeast(wStair / 40.0)
+                    var xt = sx0 + coverMm + topBarDiaMm / 2.0
+                    while (xt <= sx0 + wStair - coverMm) { ex.rebar(xt, yt, topBarDiaMm); xt += spT }
+                    callout(ex, "2", sx0 + wStair * 0.75, sy0 + waistThicknessMm + 260.0, sx0 + wStair * 0.75 - 40.0, yt, r)
+                }
+                if (distBarDiaMm > 0.0) {
+                    val yd = yb + barDiaMm / 2.0 + distBarDiaMm / 2.0
+                    ex.addLine2D(sx0 + coverMm, yd, sx0 + wStair - coverMm, yd, "0_REBAR_DISTRIBUTION")
+                    callout(ex, "3", sx0 + wStair * 0.25, sy0 + waistThicknessMm + 260.0, sx0 + wStair * 0.25, yd, r)
+                }
+                callout(ex, "1", sx0 + wStair * 0.5, sy0 - 520.0, firstX + spB * kotlin.math.floor(wStair * 0.5 / spB), yb, r)
+                secRight = sx0 + wStair + 700.0
+            }
+            // Supporting beam section with closed stirrup (El-Leithy 2013 p.50 Sec 3-3, p.60, p.72 Sec 1-1). Stirrup dia and spacing are user inputs.
+            if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
+                val bx0 = secRight + 100.0
+                val by0 = 700.0
+                val th = 60.0
+                val cw = beam.widthMm - 2.0 * beam.coverMm
+                val ch = beam.depthMm - 2.0 * beam.coverMm
+                val hookLen = Detailing.stirrupExt(beam.stirrupDiaMm)
+                ex.addText(bx0, by0 + beam.depthMm + 420.0, "BEAM SECTION", th, "TEXT")
+                ex.addPolyline(listOf(bx0 to by0, bx0 + beam.widthMm to by0, bx0 + beam.widthMm to by0 + beam.depthMm, bx0 to by0 + beam.depthMm), "SLABS", closed = true)
+                ex.addDimensionH(bx0, bx0 + beam.widthMm, by0 - 250.0, fmt(beam.widthMm), offset = 100.0)
+                ex.addDimensionV(by0, by0 + beam.depthMm, bx0 + beam.widthMm + 120.0, fmt(beam.depthMm), offset = 100.0)
+                val st = closedStirrupPath(cw, ch, hookLen).map { (x, y) -> x + bx0 + beam.coverMm to y + by0 + beam.coverMm }
+                ex.addPolyline(st, "0_REBAR_TOP", closed = false)
+                callout(ex, "6", bx0 + beam.widthMm * 0.5, by0 + beam.depthMm + 300.0, bx0 + beam.coverMm, by0 + beam.depthMm * 0.5, 55.0)
+                val nSt = if (beam.spanMm > 0.0) kotlin.math.floor(beam.spanMm / beam.stirrupSpacingMm).toInt() + 1 else 0
+                shapes += BarShape("6", closedStirrupPath(cw, ch, hookLen), beam.stirrupDiaMm, beam.stirrupSpacingMm, nSt, closedStirrupNoLabel, Detailing.stirrupCut(cw, ch, beam.stirrupDiaMm))
+                secRight = bx0 + beam.widthMm + 700.0
+            }
+            val panelW = maxOf(1800.0, (runMm + landLen) * 0.45)
+            val panelLeft = secRight
+            barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+            sheetW = panelLeft + panelW
+        }
+        ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
     }
 
     /** Rectangular tank section: base slab, walls and reinforcement. */
@@ -438,7 +1258,7 @@ object ElementDxfDrawings {
     }
 
     private fun fmt(v: Double): String =
-        if (v == v.toLong().toDouble()) v.toLong().toString() else String.format(java.util.Locale.US, "%.1f", v)
+        if (kotlin.math.abs(v - Math.round(v).toDouble()) < 0.05) Math.round(v).toString() else String.format(java.util.Locale.US, "%.1f", v)
 
     private fun DxfExporter.rect(x: Double, y: Double, w: Double, h: Double, layer: String) {
         addLine2D(x, y, x + w, y, layer)
@@ -469,28 +1289,239 @@ object ElementDxfDrawings {
         // the element dimensions are known, avoiding a duplicated outline.
     }
 
+    /**
+     * Stirrup and bracket shapes drawn in El-Leithy 2013 (stairs book) p.20, p.30, p.50, p.60, p.72 and p.134.
+     * Dimensions are the clear stirrup size (section size minus 2 x cover) and the hook tail length given by the caller.
+     */
+    /** Closed rectangular stirrup, both tails turned into the core (135 degree hook), as in p.50 Sec 3-3 / p.72 Sec 1-1 beam stirrup. */
+    fun closedStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> {
+        val t = hook * 0.7071
+        val e = hook * 0.35
+        return listOf(t to h - t, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, e to h, e + t to h - t)
+    }
+
+    /** Segment indexes to leave unlabelled for [closedStirrupPath] (right side, top edge, second tail repeat the labelled ones). */
+    val closedStirrupNoLabel: Set<Int> = setOf(3, 4, 5)
+
+    /** U stirrup with horizontal hooks turned outward at the top, for the web of a T beam under a slab (p.50, p.72). */
+    fun uStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> =
+        listOf(-hook to h, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, w + hook to h)
+
+    /** U bracket bar (p.17, p.20 horizontal steel at the flight sides; p.134 wide-column brackets). */
+    fun bracketPath(w: Double, leg: Double, hook: Double = 0.0): List<Pair<Double, Double>> =
+        if (hook > 0.0) listOf(hook to leg, 0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg, w - hook to leg)
+        else listOf(0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg)
+
+    /** Supporting beam of a beam-supported stair (user inputs). Stirrup size and spacing are user inputs, not designed. */
+    data class StairBeam(
+        val widthMm: Double, val depthMm: Double, val coverMm: Double,
+        val stirrupDiaMm: Double, val stirrupSpacingMm: Double, val spanMm: Double
+    )
+
+    /** One bar mark for the bar shapes panel: a path in real millimetres (bend points in order) plus its schedule data. */
+    data class BarShape(
+        val mark: String,
+        val path: List<Pair<Double, Double>>,
+        val diameterMm: Double,
+        val spacingMm: Double = 0.0,
+        val count: Int = 0,
+        /** Segment indexes whose length label is left out (repeated or tiny segments). */
+        val noLabel: Set<Int> = emptySet(),
+        /** Cutting length in mm (hooks, bends and laps included) when the caller computed it; otherwise the drawn path length. */
+        val cutMm: Double = 0.0,
+        /** Replacement length labels by segment index (for example "75 135deg" on a hook leg). */
+        val labels: Map<Int, String> = emptyMap(),
+        /** Cut-length basis printed under the shape, one short line each. */
+        val basis: List<String> = emptyList(),
+        /** Same points as path but spaced for readability (not to scale); labels still use the real path lengths. */
+        val drawPath: List<Pair<Double, Double>>? = null
+    )
+
+    /**
+     * Bar detailing values and cutting lengths. Every constant is SBC 304-CR-2018 (Chapter 25, printed page in brackets),
+     * used until the ECP 203-2025 pages are located and confirmed. PRELIMINARY: the fabricator confirms bend allowances.
+     */
+    object Detailing {
+        const val SOURCE = "SBC 304-CR-2018 Tables 25.3.1 p.211, 25.3.2 p.212, 25.5.2.1 p.215"
+        const val STOCK_MM = 12000.0 // assumed stock bar length, not from a code
+        /** Minimum inside bend diameter for main bars, Table 25.3.1 p.211. */
+        fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)
+        /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2 p.212. */
+        fun stirrupBendDia(db: Double) = db * (if (db <= 16.0) 4.0 else 6.0)
+        /** Stirrup/tie 135 degree hook straight extension: greater of 6 db and 75 mm, Table 25.3.2 p.212. */
+        fun stirrupExt(db: Double) = maxOf(6.0 * db, 75.0)
+        /** Length lost at one 90 degree bend when bar legs are measured to the outside corner. */
+        fun bendDeduction90(db: Double, bendDia: Double): Double {
+            val ri = bendDia / 2.0
+            return 2.0 * (ri + db) - (Math.PI / 2.0) * (ri + db / 2.0)
+        }
+        /** Cutting length of a bar bent at right angles (path legs measured out to out). */
+        fun cutLength(path: List<Pair<Double, Double>>, db: Double, bendDia: Double = mainBendDia(db)): Double {
+            var total = 0.0
+            var bends = 0
+            for (k in 0 until path.size - 1) total += kotlin.math.hypot(path[k + 1].first - path[k].first, path[k + 1].second - path[k].second)
+            for (k in 1 until path.size - 1) {
+                val ax = path[k].first - path[k - 1].first; val ay = path[k].second - path[k - 1].second
+                val bx = path[k + 1].first - path[k].first; val by = path[k + 1].second - path[k].second
+                val cos = (ax * bx + ay * by) / (kotlin.math.hypot(ax, ay) * kotlin.math.hypot(bx, by))
+                if (kotlin.math.abs(cos) < 0.2) bends++
+            }
+            return total - bends * bendDeduction90(db, bendDia)
+        }
+        /**
+         * Closed stirrup, outside dimensions w x h, two 135 degree hooks: centreline perimeter, less the four 90 degree bends,
+         * plus two (135 degree arc + extension). Rounded up to 10 mm.
+         */
+        fun stirrupCut(w: Double, h: Double, db: Double): Double {
+            val bd = stirrupBendDia(db)
+            val rc = bd / 2.0 + db / 2.0
+            val per = 2.0 * (w - db) + 2.0 * (h - db)
+            val corners = 4.0 * (2.0 * rc - (Math.PI / 2.0) * rc)
+            val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
+            return kotlin.math.ceil((per - corners + hook) / 10.0) * 10.0
+        }
+        /** Tension development length, SBC 304-CR-2018 Table 25.4.2.2 p.212 (good-spacing row), psi_e = 1, lambda = 1. */
+        fun ld(db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Double {
+            val k = if (db <= 20.0) 2.1 else 1.7
+            val psiT = if (top) 1.3 else 1.0
+            val psiS = if (db <= 20.0) 0.8 else 1.0
+            val base = fyMpa * psiT * 1.0 * psiS / (k * kotlin.math.sqrt(fcPrimeMpa)) * db
+            return maxOf(base, 300.0)
+        }
+        /** Cutting length with Class B lap splices (1.3 ld, at least 300 mm, Table 25.5.2.1 p.215) when the bar exceeds the stock length. */
+        fun withLaps(cut: Double, db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Pair<Double, Int> {
+            if (cut <= STOCK_MM || fyMpa <= 0.0 || fcPrimeMpa <= 0.0) return cut to 0
+            val lap = maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
+            val n = kotlin.math.ceil((cut - lap) / (STOCK_MM - lap)).toInt() - 1
+            return cut + n * lap to n
+        }
+        fun kgPerM(db: Double) = db * db * 0.006165
+        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 p.204 (psi_r = 1.0 as 25.4.9.3 permits). */
+        fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
+            maxOf(0.24 * fyMpa * db / kotlin.math.sqrt(fcPrimeMpa), 0.043 * fyMpa * db, 200.0)
+        /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a) p.205, fy up to 420 MPa. */
+        fun lsc(db: Double, fyMpa: Double): Double = maxOf(0.071 * fyMpa * db, 300.0)
+        /** Minimum flexural steel ratio, SBC 304-CR-2018 Table 8.6.1.1 p.61 (deformed bars). */
+        fun minRatio(fyMpa: Double): Double = if (fyMpa < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fyMpa, 0.0014)
+    }
+
+    /**
+     * Generic bar shapes panel (shared by every element page). Each cell shows only the bar drawn to scale with the
+     * length of each straight segment and its mark number. Under the cells a bar schedule table gives mark, diameter,
+     * developed length, spacing and count. Explanatory notes belong in the drawing's review notes, not in the panel.
+     */
+    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
+        if (shapes.isEmpty()) return
+        val th = (width / 28.0).coerceIn(22.0, 150.0)
+        ex.addText(left, top - th * 1.2, heading, th, "TEXT")
+        ex.addPolyline(listOf(left to top, left + width to top, left + width to top - height, left to top - height), "DIMENSIONS", closed = true)
+        val rowH = th * 1.7
+        val tableH = rowH * (shapes.size + 2) + th
+        val bodyTop = top - th * 2.0
+        val cellsH = (height - th * 2.0 - tableH).coerceAtLeast(shapes.size * th * 4.0)
+        val cellH = cellsH / shapes.size
+        shapes.forEachIndexed { i, sh ->
+            val cTop = bodyTop - i * cellH
+            if (i > 0) ex.addLine2D(left, cTop, left + width, cTop, "DIMENSIONS")
+            val dp = sh.drawPath ?: sh.path
+            val xs = dp.map { it.first }
+            val ys = dp.map { it.second }
+            val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
+            val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
+            val areaW = width * 0.74
+            val areaH = (cellH - th * 3.2 - sh.basis.size * th * 0.9).coerceAtLeast(th)
+            val sc = minOf(areaW / bw, areaH / bh)
+            val ox = left + width * 0.13 - xs.min() * sc
+            val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
+            val pts = dp.map { (ox + it.first * sc) to (oy + it.second * sc) }
+            ex.addPolyline(pts, "0_REBAR_BOTTOM", closed = false)
+            for (k in 0 until sh.path.size - 1) {
+                val (x1, y1) = sh.path[k]
+                val (x2, y2) = sh.path[k + 1]
+                val len = kotlin.math.hypot(x2 - x1, y2 - y1)
+                val mx = (pts[k].first + pts[k + 1].first) / 2.0
+                val my = (pts[k].second + pts[k + 1].second) / 2.0
+                val horizontal = kotlin.math.abs(pts[k + 1].first - pts[k].first) >= kotlin.math.abs(pts[k + 1].second - pts[k].second)
+                if (k in sh.noLabel) continue
+                val lab = sh.labels[k] ?: fmt(len)
+                if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, lab, th * 0.7, "DIMENSIONS")
+                else ex.addText(mx + th * 0.6, my, lab, th * 0.7, "DIMENSIONS", 90.0)
+            }
+            sh.basis.forEachIndexed { bi, line ->
+                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (sh.basis.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
+            }
+            // Mark number only, in a circle at the cell's left.
+            ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
+            ex.addText(left + th * 1.6 - th * 0.35 * sh.mark.length, cTop - th * 1.6 - th * 0.35, sh.mark, th * 0.7, "TEXT")
+        }
+        // Bar schedule table under the shapes.
+        val tTop = top - th * 2.0 - cellsH - th * 0.5
+        val colX = listOf(0.0, 0.11, 0.24, 0.43, 0.63, 0.80).map { left + width * it }
+        val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
+        ex.addLine2D(left, tTop, left + width, tTop, "DIMENSIONS")
+        heads.forEachIndexed { c, h -> ex.addText(colX[c] + th * 0.4, tTop - rowH * 0.7, h, th * 0.7, "TEXT") }
+        ex.addLine2D(left, tTop - rowH, left + width, tTop - rowH, "DIMENSIONS")
+        var totalKg = 0.0
+        shapes.forEachIndexed { i, sh ->
+            val y = tTop - rowH * (i + 1)
+            var total = 0.0
+            for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
+            val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
+            val kg = if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
+            totalKg += kg
+            val vals = listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", fmt(cutShown), if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
+            vals.forEachIndexed { c, v -> ex.addText(colX[c] + th * 0.4, y - rowH * 0.7, v, th * 0.7, "TEXT") }
+            ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
+        }
+        val yTot = tTop - rowH * (shapes.size + 1)
+        ex.addText(colX[0] + th * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", th * 0.7, "TEXT")
+        ex.addText(colX[5] + th * 0.4, yTot - rowH * 0.7, String.format(java.util.Locale.US, "%.1f", totalKg), th * 0.7, "TEXT")
+        ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
+        for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
+    }
+
     private fun DxfExporter.notes(
         title: String,
         widthMm: Double,
         heightMm: Double,
         line1: String,
         line2: String,
-        summaryLines: List<String> = emptyList()
+        summaryLines: List<String> = emptyList(),
+        topGap: Double = 0.0
     ) {
+        val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
+        flushDimensionText(th * 0.85)
+        // Wrap each note to the sheet width. The sheet border is lowered so every line sits inside it, clear of the title block.
+        val maxChars = ((widthMm * 0.6) / (th * 0.7 * 0.62)).toInt().coerceAtLeast(24)
+        val wrapped = summaryLines.flatMap { line ->
+            val out = mutableListOf<String>()
+            var cur = ""
+            line.split(' ').forEach { w ->
+                if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = w }
+                else cur = if (cur.isEmpty()) w else "$cur $w"
+            }
+            if (cur.isNotEmpty()) out.add(cur)
+            out
+        }
+        val pad = (maxOf(widthMm, heightMm) * 0.08).coerceIn(40.0, 260.0)
+        val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
+        val room = pad + blockH + 40.0
+        val needed = th * 2.0 + topGap + th * 1.8 + wrapped.size * th * 1.3 + th
+        val extra = maxOf(0.0, needed - room)
         addSheetFrame(
             contentWidth = widthMm,
             contentHeight = heightMm,
             title = title,
             subtitle = line1,
-            scaleText = "AS SHOWN"
+            scaleText = "AS SHOWN",
+            extraBottom = extra
         )
-        val th = (minOf(widthMm, heightMm) / 12.0).coerceIn(15.0, 60.0)
-        var y = -th * 2.0
+        var y = -th * 2.0 - topGap
         if (line2.isNotBlank()) addText(widthMm * 0.55, y, line2, th * 0.8, "TEXT")
         y -= th * 1.8
-        summaryLines.take(5).forEach { line ->
+        wrapped.forEach { line ->
             addText(0.0, y, line, th * 0.7, "TEXT")
-            y -= th * 1.4
+            y -= th * 1.3
         }
     }
 

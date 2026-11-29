@@ -170,24 +170,42 @@ class BeamViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current beam design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        if (!res.codeAcceptanceComplete) return null
-        val section = com.civileg.app.utils.ElementDxfDrawings.beamSection(
+        // The file export stays blocked while the code review is incomplete; the on-screen card shows the same sheet
+        // with a PRELIMINARY line, next to the UNVERIFIED status the card already carries.
+        if (!res.codeAcceptanceComplete && !forScreen) return null
+        if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
+        val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
+        val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
             title = "BEAM ${lastSupportType.displayName}",
-            widthMm = res.width.toDouble(),
-            depthMm = res.depth.toDouble(),
+            widthMm = res.width,
+            depthMm = res.depth,
+            spanMm = res.span * 1000.0,
             coverMm = 50.0,
-            mainBarDiaMm = res.reinforcementBottom.diameter.toDouble(),
-            mainBarCount = res.reinforcementBottom.numBars,
+            bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
+            bottomCount = res.reinforcementBottom.numBars,
+            topDiaMm = res.reinforcementTop.diameter.toDouble(),
+            topCount = res.reinforcementTop.numBars,
             stirrupDiaMm = res.stirrups.diameter.toDouble(),
-            stirrupSpacingMm = res.stirrups.spacing.toDouble()
+            supportSpacingMm = supportSpacing,
+            midSpacingMm = res.stirrups.spacing,
+            supportZoneMm = res.stirrups.condensationZoneLength,
+            fyMpa = lastFy,
+            fcuMpa = lastFcu,
+            reviewNotes = listOf(
+                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
+                "Cover 50 mm is the page default, not a verified exposure class",
+                "Bar values: SBC 304-CR-2018 Table 25.3.2 p.212 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1 p.211, Table 25.5.2.1 p.215 (lap 1.3 ld)",
+                "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)",
+                "Support zone length from the calc when given, else L/4 (derived)",
+                "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
+            )
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->
             section.exportToDxf(exporter)
-            exporter.addText(0.0, -2500.0, "BAR BENDING SCHEDULE NOT ISSUED - cutting lengths (hooks, anchorage, laps, bends) have no verified code basis", 120.0, "0_BBS_TABLE")
-            exporter.addText(0.0, -2750.0, "Section shows bar counts, diameters and stirrup spacing only. Not a complete reinforcement detail.", 100.0, "0_BBS_TABLE")
         }
     }
 
