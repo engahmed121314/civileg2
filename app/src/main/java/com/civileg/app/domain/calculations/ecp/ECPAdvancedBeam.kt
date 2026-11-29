@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -164,7 +166,10 @@ class ECPAdvancedBeam {
         fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
+        dShiftMm: Double = 0.0,
+        fitPass: Int = 0
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -185,7 +190,7 @@ class ECPAdvancedBeam {
         val maxShear = beamType.getMaxShear(totalLoad)
 
         val totalDepth = flangeThickness + webDepth
-        val d = totalDepth - COVER  // العمق الفعال
+        val d = totalDepth - COVER - dShiftMm  // العمق الفعال (dShiftMm: steel centroid shift when the bars need >1 row)
         val Mu = maxMoment * 1e6   // kN.m → N.mm
 
         // ── حساب عرض الشفة الفعال حسب ECP 203 البند 6-2-2 ──
@@ -286,20 +291,30 @@ class ECPAdvancedBeam {
         val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
         val maxSteel = 0.04 * Ag   // 4%
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
+        if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
 
         if (astRequired < minSteel) {
             codeNotes.add("Minimum reinforcement applied (ρ_min = 0.5%)")
         }
 
         // ── اختيار الأسياخ ──
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        var selectedDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            ceil(finalAst / area) <= 6
-        } ?: 20.0
+        // Bars by the web width in rows (El-Leithy, Details of Reinforcement for Beams p.3-4, via BeamBarLayout). dia 12..25 only:
+        // the old list (14, 28, 32 mm) and the count cap of 12 had no source. When the bars need more than one row the steel
+        // centroid moves up: d is reduced by that shift and the whole design is run again with it.
+        val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, webWidth, finalAst, COVER, BeamBarLayout.DIAMETERS, 6)
+        val rowShift = BeamRowFit.shiftMm(pick.layout)
+        if (abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
+            return designTBeam(beamType, flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, inventory, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
+        }
+        val fitConverged = abs(rowShift - dShiftMm) <= 0.5
+        val layoutOk = fitConverged && pick.layout.ok
+        val selectedDia = pick.dia.toDouble()
         val barArea = PI * selectedDia * selectedDia / 4
-        val numBars = ceil(finalAst / barArea).toInt().coerceIn(2, 12)
+        val numBars = pick.count
         val astProvided = numBars * barArea
+        if (pick.layout.problem == null) codeNotes.add("Bar layout: ${pick.layout.sentence}") else warnings.add(pick.layout.problem)
+        if (dShiftMm > 0.5) codeNotes.add("Bars need ${pick.layout.rows.size} rows: d reduced by ${"%.0f".format(dShiftMm)} mm to the steel centroid and the design repeated with it")
+        if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
 
         // ── تصميم القص ──
         val shearResult = baseBeam.calculateShearReinforcement(
@@ -311,8 +326,9 @@ class ECPAdvancedBeam {
             astRequired = finalAst, astProvided = astProvided,
             barDiameter = selectedDia, numberOfBars = numBars,
             tiesDiameter = 0.0, tiesSpacing = 0.0,
-            isSafe = true, utilizationRatio = finalAst / astProvided,
-            spacing = if (numBars > 1) (beff - 2 * COVER) / (numBars - 1) else 0.0
+            isSafe = layoutOk && astRequired <= maxSteel, utilizationRatio = finalAst / astProvided,
+            // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
+            spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
         val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
 
@@ -375,7 +391,10 @@ class ECPAdvancedBeam {
         fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
+        dShiftMm: Double = 0.0,
+        fitPass: Int = 0
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -396,7 +415,7 @@ class ECPAdvancedBeam {
         val maxShear = beamType.getMaxShear(totalLoad)
 
         val totalDepth = flangeThickness + webDepth
-        val d = totalDepth - COVER
+        val d = totalDepth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
         val Mu = maxMoment * 1e6
 
         // ── حساب عرض الشفة الفعال لكمرة L ──
@@ -478,20 +497,30 @@ class ECPAdvancedBeam {
         val minSteel = max(0.26 * sqrt(fcu) / fy, 0.0013) * Ag
         val maxSteel = 0.04 * Ag
         val finalAst = astRequired.coerceIn(minSteel, maxSteel)
+        if (astRequired > maxSteel) warnings.add("Required steel ${"%.0f".format(astRequired)} mm² exceeds the 4% maximum ${"%.0f".format(maxSteel)} mm²: over-reinforced section, enlarge it. The steel shown is limited to the maximum and is not a design.")
 
         if (astRequired < minSteel) {
             codeNotes.add("Minimum reinforcement applied (ρ_min = 0.5%)")
         }
 
         // اختيار الأسياخ
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        var selectedDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            ceil(finalAst / area) <= 6
-        } ?: 20.0
+        // Bars by the web width in rows (El-Leithy, Details of Reinforcement for Beams p.3-4, via BeamBarLayout). dia 12..25 only:
+        // the old list (14, 28, 32 mm) and the count cap of 12 had no source. When the bars need more than one row the steel
+        // centroid moves up: d is reduced by that shift and the whole design is run again with it.
+        val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, webWidth, finalAst, COVER, BeamBarLayout.DIAMETERS, 6)
+        val rowShift = BeamRowFit.shiftMm(pick.layout)
+        if (abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
+            return designLBeam(beamType, flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, inventory, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
+        }
+        val fitConverged = abs(rowShift - dShiftMm) <= 0.5
+        val layoutOk = fitConverged && pick.layout.ok
+        val selectedDia = pick.dia.toDouble()
         val barArea = PI * selectedDia * selectedDia / 4
-        val numBars = ceil(finalAst / barArea).toInt().coerceIn(2, 12)
+        val numBars = pick.count
         val astProvided = numBars * barArea
+        if (pick.layout.problem == null) codeNotes.add("Bar layout: ${pick.layout.sentence}") else warnings.add(pick.layout.problem)
+        if (dShiftMm > 0.5) codeNotes.add("Bars need ${pick.layout.rows.size} rows: d reduced by ${"%.0f".format(dShiftMm)} mm to the steel centroid and the design repeated with it")
+        if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
 
         // تصميم القص
         val shearResult = baseBeam.calculateShearReinforcement(
@@ -503,8 +532,9 @@ class ECPAdvancedBeam {
             astRequired = finalAst, astProvided = astProvided,
             barDiameter = selectedDia, numberOfBars = numBars,
             tiesDiameter = 0.0, tiesSpacing = 0.0,
-            isSafe = true, utilizationRatio = finalAst / astProvided,
-            spacing = if (numBars > 1) (beff - 2 * COVER) / (numBars - 1) else 0.0
+            isSafe = layoutOk && astRequired <= maxSteel, utilizationRatio = finalAst / astProvided,
+            // bars sit in the web, in rows: spacing of the first row across the web width (was b_eff, the flange width)
+            spacing = if (pick.layout.rows[0] > 1) (webWidth - 2 * COVER) / (pick.layout.rows[0] - 1) else 0.0
         )
         val deflectionCheck = checkDeflection(span, totalDepth, fcu, totalLoad, webWidth, dummyFlexResult)
 
@@ -559,7 +589,10 @@ class ECPAdvancedBeam {
         depth: Double,
         fcu: Double, fy: Double,
         deadLoad: Double, liveLoad: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
+        dShiftMm: Double = 0.0,
+        fitPass: Int = 0
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -578,7 +611,7 @@ class ECPAdvancedBeam {
         val maxMoment = totalLoad * span * span / 8  // kN.m (بسيطة الدعم)
         val maxShear = totalLoad * span / 2          // kN
 
-        val d = depth - COVER
+        val d = depth - COVER - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
         val spanToDepthRatio = span * 1000.0 / depth
 
         codeNotes.add("ECP 203: Section 4-2-8 (Deep Beam Design)")
@@ -642,14 +675,23 @@ class ECPAdvancedBeam {
         codeNotes.add("Applied Vu = ${"%.0f".format(maxShear)} kN, Vn_max = ${"%.0f".format(maxVn / 1000)} kN")
 
         // ── اختيار أسياخ الانحناء ──
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        var selectedDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            ceil(astFlexure / area) <= 8  // الكمرات العميقة تسمح بأكثر
-        } ?: 20.0
+        // Bars by the web width in rows (El-Leithy, Details of Reinforcement for Beams p.3-4, via BeamBarLayout). dia 12..25 only:
+        // the old list (14, 28, 32 mm) and the count cap of 12 had no source. When the bars need more than one row the steel
+        // centroid moves up: d is reduced by that shift and the whole design is run again with it.
+        val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, width, astFlexure, COVER, BeamBarLayout.DIAMETERS, 8)
+        val rowShift = BeamRowFit.shiftMm(pick.layout)
+        if (abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
+            return designDeepBeam(span, width, depth, fcu, fy, deadLoad, liveLoad, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
+        }
+        val fitConverged = abs(rowShift - dShiftMm) <= 0.5
+        val layoutOk = fitConverged && pick.layout.ok
+        val selectedDia = pick.dia.toDouble()
         val barArea = PI * selectedDia * selectedDia / 4
-        val numBars = ceil(astFlexure / barArea).toInt().coerceIn(2, 12)
+        val numBars = pick.count
         val astProvided = numBars * barArea
+        if (pick.layout.problem == null) codeNotes.add("Bar layout: ${pick.layout.sentence}") else warnings.add(pick.layout.problem)
+        if (dShiftMm > 0.5) codeNotes.add("Bars need ${pick.layout.rows.size} rows: d reduced by ${"%.0f".format(dShiftMm)} mm to the steel centroid and the design repeated with it")
+        if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
 
         // ── نتيجة القص المبسطة ──
         val shearResult = ShearReinforcementResult(
@@ -684,7 +726,7 @@ class ECPAdvancedBeam {
             numberOfBars = numBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = true,
+            isSafe = layoutOk,
             utilizationRatio = astFlexure / astProvided,
             codeNotes = listOf(
                 "Deep beam flexure per ECP 203 Section 4-2-8",
