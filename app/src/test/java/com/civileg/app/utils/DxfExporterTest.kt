@@ -23,14 +23,14 @@ class DxfExporterTest {
     }
 
     @Test
-    fun stairSheet_showsStepStirrupCageLabelledSitePracticeWithNoInventedSpacing() {
+    fun stairSheet_showsStepStirrupCageLabelledConstructionDetailWithNoInventedSpacing() {
         val on = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
         assertTrue(on.contains("0_REBAR_STIRRUP"))
-        assertTrue(on.contains("SITE PRACTICE, UNVERIFIED"))
+        assertTrue(on.contains("CONSTRUCTION DETAIL, NOT CALCULATED"))
         assertTrue(on.contains("SPACING: NOT DEFINED"))
         assertTrue(on.contains("dia, spacing: not defined"))
         val off = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0, stepCage = false))
-        assertTrue(!off.contains("SITE PRACTICE"))
+        assertTrue(!off.contains("CONSTRUCTION DETAIL"))
     }
 
     @Test
