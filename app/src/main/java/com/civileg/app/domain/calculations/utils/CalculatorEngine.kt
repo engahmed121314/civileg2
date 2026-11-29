@@ -392,6 +392,8 @@ class CalculatorEngine @Inject constructor(
     @Parcelize
     data class RetainingWallResult(
         val height: Double, val stemThickness: Double, val baseWidth: Double,
+        val stemTopThicknessMm: Double = 0.0, val baseThicknessMm: Double = 0.0,
+        val toeLengthMm: Double = 0.0, val heelLengthMm: Double = 0.0,
         val stemReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(), val isSafe: Boolean,
         val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
@@ -2713,6 +2715,12 @@ class CalculatorEngine @Inject constructor(
         val stemBaseThick = max(0.1 * height, 0.30)     // m
         val stemTopThick = 0.25                          // m
         val baseThick = max(0.1 * height, 0.35)          // m
+        // Geometry must sum to B: toe + stem base thickness + heel = baseWidth. The old
+        // 0.3B + 0.6B + t overran the base (2.2 m on a 2.0 m base at H=4) and credited
+        // the wall with heel soil it does not have. toe = 0.3B is the usual textbook
+        // first proportion; the heel takes what is left behind the stem.
+        val toeLength = 0.3 * baseWidth
+        val heelLength = baseWidth - toeLength - stemBaseThick
 
         val input = RetainingWallInput(
             wallHeight = height,
@@ -2720,8 +2728,8 @@ class CalculatorEngine @Inject constructor(
             stemTopThickness = stemTopThick,
             baseWidth = baseWidth,
             baseThickness = baseThick,
-            toeLength = 0.3 * baseWidth,
-            heelLength = 0.6 * baseWidth,
+            toeLength = toeLength,
+            heelLength = heelLength,
             soilDensity = soilDensity,
             frictionAngle = frictionAngle,
             surchargeLoad = surcharge,
@@ -2813,6 +2821,8 @@ class CalculatorEngine @Inject constructor(
 
         return RetainingWallResult(
             height = height, stemThickness = stemBaseThick * 1000.0, baseWidth = baseWidth * 1000.0,
+            stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
+            toeLengthMm = toeLength * 1000.0, heelLengthMm = heelLength * 1000.0,
             stemReinforcement = stemBar, baseReinforcement = baseBar,
             safetyChecks = checks, isSafe = res.isSafe,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,

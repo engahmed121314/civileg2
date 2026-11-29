@@ -177,14 +177,16 @@ class RetainingWallViewModel @Inject constructor(
 
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                     val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                        val toeMm = if (currentResult.toeLengthMm > 0.0) currentResult.toeLengthMm else currentResult.baseWidth * 0.3
+                        val heelMm = if (currentResult.heelLengthMm > 0.0) currentResult.heelLengthMm else (currentResult.baseWidth - toeMm - currentResult.stemThickness).coerceAtLeast(0.0)
                         PdfDrawingGenerator.generateRetainingWallDrawing(
                             wallHeight = currentResult.height,
-                            wallTopThickness = currentResult.stemThickness * 0.6,
+                            wallTopThickness = if (currentResult.stemTopThicknessMm > 0.0) currentResult.stemTopThicknessMm else currentResult.stemThickness * 0.6,
                             wallBottomThickness = currentResult.stemThickness,
                             baseWidth = currentResult.baseWidth,
-                            baseThickness = currentResult.stemThickness * 1.2,
-                            toeLength = currentResult.baseWidth * 0.25,
-                            heelLength = currentResult.baseWidth * 0.6,
+                            baseThickness = if (currentResult.baseThicknessMm > 0.0) currentResult.baseThicknessMm else currentResult.stemThickness,
+                            toeLength = toeMm,
+                            heelLength = heelMm,
                             mainRebarDia = currentResult.stemReinforcement.diameter.toDouble(),
                             mainRebarSpacing = currentResult.stemReinforcement.spacing.toDouble(),
                             distRebarDia = currentResult.stemReinforcement.diameter.toDouble() * 0.7,
