@@ -70,6 +70,7 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
                 if (t.isNotBlank()) {
                     val clean = t.replace("%%c", "\u00D8").replace("%%C", "\u00D8").replace("%%d", "\u00B0").replace("%%p", "\u00B1")
                         .replace("\\P", " ")
+                        .let { u -> Regex("\\\\U\\+([0-9A-Fa-f]{4})").replace(u) { m -> m.groupValues[1].toInt(16).toChar().toString() } }
                     out.add(DxfSheetEntity('T', doubleArrayOf(num(10)), doubleArrayOf(num(20)), text = clean, height = num(40), rotation = num(50), layer = layer))
                 }
             }
