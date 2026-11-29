@@ -569,7 +569,8 @@ object ElementDxfDrawings {
      * SBC 304-CR-2018 Table 25.3.1 p.211), bar shapes panel and schedule with cut lengths, kg and TOTAL.
      * The calc result carries only the bottom mesh of a footing in bearing, so no top steel or column
      * dowels are drawn.
-     * Anchorage of each mark from the column face: ld from SBC 304-CR-2018 Table 25.4.2.2 p.212 (fc' = 0.8 fcu, assumption).
+     * Notes follow the design code: ECP cites ECP 203-2025 (min steel Eq 4-9 p.4-100, anchorage
+     * Table 4-9 p.4-53); SBC cites SBC 304-CR-2018 (Table 8.6.1.1 p.61, 25.2.1 p.201, Table 25.4.2.2 p.212).
      */
     fun footingSheet(
         title: String,
@@ -583,6 +584,7 @@ object ElementDxfDrawings {
         columnDepthMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
+        code: String = "SBC",
         reviewNotes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
@@ -636,7 +638,7 @@ object ElementDxfDrawings {
         while (xx < widthMm - coverMm - sp * 0.5 && n2 < 80) { ex.rebar(xx, yb2, barDiaMm); xx += sp; n2++ }
         ex.addDimensionV(0.0, thicknessMm, widthMm + 250.0, fmt(thicknessMm), offset = 100.0)
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
-        callout(ex, "2", -r * 2.6, thicknessMm * 0.1, coverMm + sp, yb2, r)
+        callout(ex, "2", widthMm + r * 2.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
         val barLenW = widthMm - 2.0 * coverMm
         val barLenL = lengthMm - 2.0 * coverMm
@@ -646,17 +648,39 @@ object ElementDxfDrawings {
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
-        val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
-        anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1 p.61, applied to two-way isolated footings by 13.3.3.1 p.96): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
-        val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
         val clear = sp - barDiaMm
-        anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 p.201, 20 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
-        if (haveMat && colW > 0.0) {
-            val ldv = Detailing.ld(barDiaMm, fyMpa, 0.8 * fcuMpa, false)
-            val avail1 = (widthMm - colW) / 2.0 - coverMm
-            anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
-            val avail2 = (lengthMm - colD) / 2.0 - coverMm
-            anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
+        val avail1 = (widthMm - colW) / 2.0 - coverMm
+        val avail2 = (lengthMm - colD) / 2.0 - coverMm
+        if (code == "ECP") {
+            // ECP 203-2025 Eq 4-9 (printed p.4-100): mu_min = 0.225*sqrt(fcu)/fy, >= 1.1/fy, >= 0.15% (fcu <= 30).
+            val muMin = maxOf(0.225 * kotlin.math.sqrt(fcuMpa) / fyMpa, 1.1 / fyMpa, 0.0015)
+            val dEst = thicknessMm - coverMm - barDiaMm / 2.0
+            val reqM = muMin * 1000.0 * dEst
+            anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9 p.4-100): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, El-Leithy Details of Reinforcement for Beams p.3): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
+            if (haveMat && colW > 0.0) {
+                // ECP 203-2025 Table 4-9 (printed p.4-53): development length in bar diameters, tension.
+                // Next lower fcu row is used for intermediate fcu (conservative); the 0.75 hook credit of
+                // the table footnote is not taken.
+                val ldFactor = when {
+                    fyMpa <= 280.0 -> if (fcuMpa <= 20.0) 38.0 else if (fcuMpa <= 25.0) 36.0 else 35.0
+                    fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
+                    else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
+                }
+                val ldv = ldFactor * barDiaMm
+                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED"
+                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
+            }
+        } else {
+            val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
+            anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1 p.61, applied to two-way isolated footings by 13.3.3.1 p.96): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
+            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 p.201, 20 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
+            if (haveMat && colW > 0.0) {
+                val ldv = Detailing.ld(barDiaMm, fyMpa, 0.8 * fcuMpa, false)
+                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
+                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
+            }
         }
         ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", reviewNotes + anchorNotes)
     }
