@@ -179,7 +179,7 @@ fun ProfessionalPileDrawing(
                 secLeft = 0f; secTop = 0f; secMaxSize = 0f
                 elevTop = startTop + 10f
                 elevLeft = margin + 20f
-                elevW = w * 0.50f
+                elevW = w * 0.54f - (margin + 20f) - margin  // stop left of the table (tblLeft) with a gap
                 elevH = h * 0.82f
                 tblLeft = w * 0.54f
                 tblTop = startTop + 10f
@@ -188,14 +188,14 @@ fun ProfessionalPileDrawing(
             else -> { // All (0)
                 planLeft = margin + 40f
                 planTop = startTop + 10f
-                planMaxW = w * 0.48f
+                planMaxW = w * 0.52f - (margin + 40f) - margin  // stop left of the section (secLeft) with a gap
                 planMaxH = h * 0.36f
                 secLeft = w * 0.52f
                 secTop = startTop + 10f
                 secMaxSize = min(w * 0.44f, h * 0.36f)
                 elevTop = planTop + planMaxH + 40f
                 elevLeft = margin + 40f
-                elevW = w * 0.48f
+                elevW = w * 0.52f - (margin + 40f) - margin  // stop left of the table (tblLeft) with a gap
                 elevH = h * 0.42f
                 tblLeft = w * 0.52f
                 tblTop = elevTop
