@@ -120,18 +120,8 @@ class WaffleSlabViewModel @Inject constructor(
      */
     /** Standalone DXF sheet for the current waffle slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val res = _result.value ?: return null
-        val input = lastInput ?: return null
-        // No adopted rib flexure steel means no drawing: never draw assumed bars.
-        val ribBars = res.ribDesign?.flexureReinforcement ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.slabSection(
-            title = "WAFFLE SLAB",
-            spanMm = input.lx,
-            thicknessMm = input.ribHeight + input.toppingThickness,
-            coverMm = input.clearCover,
-            mainBarDiaMm = ribBars.diameter.toDouble(),
-            mainSpacingMm = ribBars.spacing.toDouble()
-        )
+        // The earlier sheet drew a solid slab rectangle with the rib bars at slab spacing: no ribs, no topping. No sheet until the rib sheet exists.
+        return null
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */

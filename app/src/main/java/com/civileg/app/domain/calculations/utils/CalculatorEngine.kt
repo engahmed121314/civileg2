@@ -272,7 +272,14 @@ class CalculatorEngine @Inject constructor(
         val steelWeight: Double,
         val utilizationRatio: Double,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList()
+        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
+        val coverMm: Double = 0.0,
+        val stirrupDiaMm: Double = 0.0,
+        val stirrupSpacingMm: Double = 0.0,
+        val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
+        val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
+        val distanceMm: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -2267,6 +2274,11 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
+            coverMm = 60.0, // StrapFootingDesignEngine COVER const (code value not verified)
+            stirrupDiaMm = res.strapBeam.stirrupDiameter,
+            stirrupSpacingMm = res.strapBeam.stirrupSpacing,
+            col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
+            distanceMm = distance,
             calculationSteps = res.calculationSteps.mapIndexed { i, line ->
                 CalculationStep(
                     stepNumber = i + 1, title = "Strap Design ${i + 1}",

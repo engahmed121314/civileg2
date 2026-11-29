@@ -769,34 +769,37 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(diameterMm, lengthMm)
-        ex.rect(0.0, 0.0, diameterMm, lengthMm, "FOOTINGS")
-        val r = diameterMm / 2.0 - coverMm - tieDiaMm - mainBarDiaMm / 2.0
-        val cx = diameterMm / 2.0
-        // Bars sit on a circle, so in elevation they project at cx + r cos(theta), not on a square.
+        // Elevation is drawn lying down (length along x) so the sheet is wide and the text stays readable; the x4 section sits above it.
+        val L = lengthMm
+        val D = diameterMm
+        ex.sheetFrame(L, D)
+        ex.rect(0.0, 0.0, L, D, "FOOTINGS")
+        val r = D / 2.0 - coverMm - tieDiaMm - mainBarDiaMm / 2.0
+        val cy = D / 2.0
+        // Bars sit on a circle, so in elevation they project at cy + r cos(theta), not on a square.
         val angles = (0 until mainBarCount.coerceAtLeast(0)).map { 2.0 * Math.PI * it / mainBarCount }
-        angles.forEach { a -> ex.vLine(cx + r * Math.cos(a), coverMm, lengthMm - coverMm, "REBAR") }
-        var y = coverMm
-        while (y <= lengthMm - coverMm) {
-            ex.hLine(coverMm, y, diameterMm - coverMm, "STIRRUPS")
-            y += tieSpacingMm.coerceAtLeast(50.0)
+        angles.forEach { a -> ex.hLine(coverMm, cy + r * Math.cos(a), L - coverMm, "REBAR") }
+        var x = coverMm
+        while (x <= L - coverMm) {
+            ex.vLine(x, coverMm, D - coverMm, "STIRRUPS")
+            x += tieSpacingMm.coerceAtLeast(50.0)
         }
-        // Cross-section beside the elevation, drawn x4 so the bars can be read; the note says so.
+        val th = (L / 95.0).coerceIn(20.0, 150.0)
         val k = 4.0
-        val sx = diameterMm * 1.5 + diameterMm * k / 2.0
-        val sy = diameterMm * k / 2.0
-        val th = (diameterMm * 0.1).coerceIn(20.0, 90.0)
-        ex.addText(sx - diameterMm * k / 2.0, sy + diameterMm * k / 2.0 + th * 2.0, "SECTION A-A (x4)", th, "TEXT")
-        ex.addCircle(sx, sy, diameterMm * k / 2.0, "FOOTINGS")
-        ex.addCircle(sx, sy, (diameterMm / 2.0 - coverMm - tieDiaMm / 2.0) * k, "STIRRUPS")
-        angles.forEach { a -> ex.rebar(sx + r * k * Math.cos(a), sy + r * k * Math.sin(a), mainBarDiaMm * k) }
-        dimensionOutline(ex, diameterMm, lengthMm)
-        ex.notes(
-            title, diameterMm * (1.5 + k), lengthMm,
-            "Ø${fmt(diameterMm)} mm",
-            "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)}",
-            listOf("$mainBarCount Ø${fmt(mainBarDiaMm)} MAIN BARS, COVER ${fmt(coverMm)} mm TO TIES.")
-        )
+        val sd = D * k
+        val sx = sd / 2.0 + th * 2.0
+        val sy = D + th * 8.0 + sd / 2.0
+        ex.addText(sx - sd / 2.0, sy + sd / 2.0 + th * 1.5, "SECTION A-A (SCALE x4 OF THE ELEVATION)", th * 1.1, "TEXT")
+        ex.addCircle(sx, sy, sd / 2.0, "FOOTINGS")
+        ex.addCircle(sx, sy, (D / 2.0 - coverMm - tieDiaMm / 2.0) * k, "STIRRUPS")
+        angles.forEach { a -> ex.rebar(sx + r * k * Math.sin(a), sy + r * k * Math.cos(a), mainBarDiaMm * k) }
+        ex.addDimensionH(sx - sd / 2.0, sx + sd / 2.0, sy - sd / 2.0 - th * 2.5, fmt(D), offset = th * 2.0)
+        val tx = sx + sd / 2.0 + th * 4.0
+        ex.addText(tx, sy + th * 2.0, "$mainBarCount Ø${fmt(mainBarDiaMm)} MAIN BARS", th * 1.1, "TEXT")
+        ex.addText(tx, sy, "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)}", th * 1.1, "TEXT")
+        ex.addText(tx, sy - th * 2.0, "COVER ${fmt(coverMm)} mm TO TIES", th * 1.1, "TEXT")
+        dimensionOutline(ex, L, D)
+        ex.notes(title, L, sy + sd / 2.0 + th * 3.0, "Ø${fmt(D)} x ${fmt(L)} mm", "", emptyList())
     }
 
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
@@ -1261,6 +1264,147 @@ object ElementDxfDrawings {
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ),
             topGap = dim * 5.0
+        )
+    }
+
+    /** One pad of a strap footing: plan size, thickness and the bars the calc selected (same count each way). */
+    data class StrapPad(val lengthMm: Double, val widthMm: Double, val thicknessMm: Double, val bars: Int, val diaMm: Double, val spacingMm: Double)
+
+    /**
+     * Strap footing sheet from the calc: plan (pad 1 flush with the property line, pad 2 centred on column 2, strap between, as
+     * StrapFootingDesignEngine lays them out), strap longitudinal section, strap cross-section (x3) and a bar schedule.
+     * Strap bars are drawn over the column spacing without anchorage and pad bars straight between covers: the calc has no
+     * anchorage or bend data, so the schedule is PRELIMINARY.
+     */
+    fun strapFootingSheet(
+        title: String,
+        distanceMm: Double,
+        col1WidthMm: Double, col1DepthMm: Double,
+        col2WidthMm: Double, col2DepthMm: Double,
+        pad1: StrapPad, pad2: StrapPad,
+        strapWidthMm: Double, strapDepthMm: Double,
+        coverMm: Double,
+        topBars: Int, topDiaMm: Double,
+        bottomBars: Int, bottomDiaMm: Double,
+        stirrupDiaMm: Double, stirrupSpacingMm: Double
+    ): DxfDrawable = DxfDrawable { ex ->
+        val c = coverMm
+        val x1 = col1DepthMm / 2.0
+        val x2 = x1 + distanceMm
+        val planRight = x2 + pad2.lengthMm / 2.0
+        val th = (planRight / 70.0).coerceIn(25.0, 150.0)
+        val k = 3.0
+        val dBeam = strapDepthMm
+        val maxW = maxOf(pad1.widthMm, pad2.widthMm)
+        val planCy = dBeam + th * 20.0 + maxW / 2.0
+
+        // PLAN
+        ex.addText(0.0, planCy + maxW / 2.0 + th * 2.5, "PLAN", th * 1.2, "TEXT")
+        ex.addLine2D(0.0, planCy - maxW / 2.0 - th * 2.0, 0.0, planCy + maxW / 2.0 + th * 2.0, "TEXT")
+        ex.addText(th * 0.5, planCy + maxW / 2.0 + th * 1.0, "PROPERTY LINE", th * 0.8, "TEXT")
+        ex.rect(0.0, planCy - pad1.widthMm / 2.0, pad1.lengthMm, pad1.widthMm, "FOOTINGS")
+        ex.rect(x2 - pad2.lengthMm / 2.0, planCy - pad2.widthMm / 2.0, pad2.lengthMm, pad2.widthMm, "FOOTINGS")
+        ex.rect(x1 - col1DepthMm / 2.0, planCy - col1WidthMm / 2.0, col1DepthMm, col1WidthMm, "COLUMNS")
+        ex.rect(x2 - col2DepthMm / 2.0, planCy - col2WidthMm / 2.0, col2DepthMm, col2WidthMm, "COLUMNS")
+        val strapX0 = pad1.lengthMm
+        val strapX1 = x2 - pad2.lengthMm / 2.0
+        if (strapX1 > strapX0) ex.rect(strapX0, planCy - strapWidthMm / 2.0, strapX1 - strapX0, strapWidthMm, "BEAMS")
+        fun padMesh(px: Double, pw: Double, pl: Double, pwid: Double, n: Int) {
+            if (n < 1) return
+            val y0 = planCy - pwid / 2.0
+            for (i in 0 until n) {
+                val f = if (n == 1) 0.5 else i.toDouble() / (n - 1)
+                ex.hLine(px + c, y0 + c + f * (pwid - 2 * c), px + pl - c, "REBAR")
+                ex.vLine(px + c + f * (pl - 2 * c), y0 + c, y0 + pwid - c, "REBAR")
+            }
+        }
+        padMesh(0.0, 0.0, pad1.lengthMm, pad1.widthMm, pad1.bars)
+        padMesh(x2 - pad2.lengthMm / 2.0, 0.0, pad2.lengthMm, pad2.widthMm, pad2.bars)
+        ex.addDimensionH(0.0, pad1.lengthMm, planCy - maxW / 2.0 - th * 3.0, fmt(pad1.lengthMm), offset = th * 2.0)
+        ex.addDimensionH(x1, x2, planCy - maxW / 2.0 - th * 6.5, fmt(distanceMm), offset = th * 5.5)
+        ex.addDimensionH(x2 - pad2.lengthMm / 2.0, planRight, planCy - maxW / 2.0 - th * 3.0, fmt(pad2.lengthMm), offset = th * 2.0)
+        ex.addText(0.0, planCy - maxW / 2.0 - th * 9.0, "PAD 1 ${fmt(pad1.lengthMm)} x ${fmt(pad1.widthMm)} x ${fmt(pad1.thicknessMm)}   PAD 2 ${fmt(pad2.lengthMm)} x ${fmt(pad2.widthMm)} x ${fmt(pad2.thicknessMm)} mm", th * 0.9, "TEXT")
+
+        // STRAP LONGITUDINAL SECTION (x from column 1 to column 2 centres, under the plan)
+        ex.addText(x1, dBeam + th * 2.0, "STRAP LONGITUDINAL SECTION", th * 1.1, "TEXT")
+        ex.rect(x1, 0.0, distanceMm, dBeam, "BEAMS")
+        val yTop = dBeam - c - topDiaMm / 2.0
+        val yBot = c + bottomDiaMm / 2.0
+        ex.addLine2D(x1 + c, yTop, x2 - c, yTop, "REBAR_TOP")
+        ex.addLine2D(x1 + c, yBot, x2 - c, yBot, "REBAR")
+        if (stirrupSpacingMm > 0.0) {
+            var sx = x1 + c
+            while (sx <= x2 - c) { ex.vLine(sx, c, dBeam - c, "STIRRUPS"); sx += stirrupSpacingMm.coerceAtLeast(50.0) }
+        }
+        ex.addDimensionV(0.0, dBeam, x1 - th * 3.0, fmt(dBeam), offset = th * 3.0)
+
+        // STRAP CROSS-SECTION x3
+        val csx = planRight + th * 10.0
+        ex.addText(csx, dBeam * k + th * 2.0, "STRAP SECTION (x3)", th * 1.1, "TEXT")
+        ex.rect(csx, 0.0, strapWidthMm * k, dBeam * k, "BEAMS")
+        val st = c + stirrupDiaMm / 2.0
+        ex.rect(csx + st * k, st * k, (strapWidthMm - 2 * st) * k, (dBeam - 2 * st) * k, "STIRRUPS")
+        fun barsRow(n: Int, dia: Double, yMm: Double) {
+            if (n < 1) return
+            val xa = c + stirrupDiaMm + dia / 2.0
+            val xb = strapWidthMm - xa
+            for (i in 0 until n) {
+                val f = if (n == 1) 0.5 else i.toDouble() / (n - 1)
+                ex.rebar(csx + (xa + f * (xb - xa)) * k, yMm * k, dia * k)
+            }
+        }
+        barsRow(topBars, topDiaMm, dBeam - c - stirrupDiaMm - topDiaMm / 2.0)
+        barsRow(bottomBars, bottomDiaMm, c + stirrupDiaMm + bottomDiaMm / 2.0)
+        ex.addDimensionH(csx, csx + strapWidthMm * k, -th * 3.0, fmt(strapWidthMm), offset = th * 2.0)
+
+        // SCHEDULE
+        val shapes = mutableListOf<BarShape>()
+        fun pad(markX: String, markY: String, p: StrapPad) {
+            if (p.bars < 1) return
+            val lx = p.lengthMm - 2 * c
+            val ly = p.widthMm - 2 * c
+            shapes += BarShape(markX, listOf(0.0 to 0.0, lx to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = lx)
+            shapes += BarShape(markY, listOf(0.0 to 0.0, ly to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = ly)
+        }
+        pad("1", "2", pad1)
+        pad("3", "4", pad2)
+        val lb = distanceMm - 2 * c
+        if (topBars > 0) shapes += BarShape("5", listOf(0.0 to 0.0, lb to 0.0), topDiaMm, 0.0, topBars, cutMm = lb)
+        if (bottomBars > 0) shapes += BarShape("6", listOf(0.0 to 0.0, lb to 0.0), bottomDiaMm, 0.0, bottomBars, cutMm = lb)
+        if (stirrupDiaMm > 0.0 && stirrupSpacingMm > 0.0) {
+            val cw = strapWidthMm - 2 * c
+            val ch = dBeam - 2 * c
+            val n = Math.floor(distanceMm / stirrupSpacingMm).toInt() + 1
+            shapes += BarShape("7", closedStirrupPath(cw, ch, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, stirrupSpacingMm, n, closedStirrupNoLabel, Detailing.stirrupCut(cw, ch, stirrupDiaMm))
+        }
+        // Mark callouts on the plan and on the strap section.
+        val r = th * 1.1
+        if (pad1.bars > 0) {
+            callout(ex, "1", pad1.lengthMm * 0.5, planCy + maxW / 2.0 + th * 5.0, pad1.lengthMm * 0.5, planCy - pad1.widthMm / 2.0 + c, r)
+            callout(ex, "2", pad1.lengthMm - c, planCy + maxW / 2.0 + th * 5.0 + 0.0, pad1.lengthMm - c, planCy + pad1.widthMm / 2.0 - c * 2.0, r)
+        }
+        if (pad2.bars > 0) {
+            callout(ex, "3", x2 - pad2.lengthMm * 0.25, planCy + maxW / 2.0 + th * 5.0, x2 - pad2.lengthMm * 0.25, planCy - pad2.widthMm / 2.0 + c, r)
+            callout(ex, "4", x2 + pad2.lengthMm * 0.25, planCy + maxW / 2.0 + th * 5.0, x2 + pad2.lengthMm * 0.25, planCy + pad2.widthMm / 2.0 - c, r)
+        }
+        if (topBars > 0) callout(ex, "5", x1 + distanceMm * 0.5, dBeam + th * 7.0, x1 + distanceMm * 0.5, yTop, r)
+        if (bottomBars > 0) callout(ex, "6", x1 + distanceMm * 0.3, -th * 4.0, x1 + distanceMm * 0.3, yBot, r)
+        if (stirrupSpacingMm > 0.0) callout(ex, "7", x1 + distanceMm * 0.7, -th * 4.0, x1 + distanceMm * 0.7 + 0.0, c + 0.0, r)
+
+        val panelW = maxOf(2400.0, planRight * 0.3)
+        val panelLeft = csx + strapWidthMm * k + th * 8.0
+        val sheetH = planCy + maxW / 2.0 + th * 8.0
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        ex.notes(
+            title, panelLeft + panelW, sheetH,
+            "STRAP FOOTING",
+            "",
+            listOf(
+                "COVER ${fmt(c)} mm AS USED IN THE CALC (CODE COVER NOT VERIFIED).",
+                "PAD BARS: ${pad1.bars} EACH WAY IN PAD 1, ${pad2.bars} EACH WAY IN PAD 2, STRAIGHT BETWEEN COVERS.",
+                "STRAP BARS RUN THE COLUMN SPACING, NO ANCHORAGE DRAWN: DETAILER. PRELIMINARY."
+            ),
+            topGap = th * 4.0
         )
     }
 
