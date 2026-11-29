@@ -1,20 +1,20 @@
 package com.civileg.app.ui.compose.components.drawings
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.DxfExporter
 import kotlin.math.PI
@@ -111,8 +111,8 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
     val entities = remember(drawing) {
         runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
     }
-    var zoom by remember { mutableStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }
+    val zoom = 1f
+    val pan = Offset.Zero
     val bounds = remember(entities) {
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
         for (e in entities) {
@@ -123,13 +123,13 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
         }
         doubleArrayOf(x0, y0, x1, y1)
     }
+    val aspect = if (bounds[2] > bounds[0] && bounds[3] > bounds[1]) ((bounds[2] - bounds[0]) / (bounds[3] - bounds[1])).toFloat().coerceIn(0.3f, 4f) else 1.4f
+    // No drag or pinch handler: a one-finger drag over the sheet must keep scrolling the page.
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
+    ) {
     Canvas(
-        modifier = modifier.pointerInput(Unit) {
-            detectTransformGestures { _, p, z, _ ->
-                zoom = (zoom * z).coerceIn(1f, 8f)
-                pan += p
-            }
-        }
+        modifier = Modifier.width(1000.dp).aspectRatio(aspect)
     ) {
         if (entities.isEmpty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1]) return@Canvas
         val w = bounds[2] - bounds[0]
@@ -178,5 +178,6 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                 }
             }
         }
+    }
     }
 }
