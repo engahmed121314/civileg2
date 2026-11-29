@@ -62,7 +62,7 @@ class ECPCombinedFooting {
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
         private const val MIN_COVER = 75.0       // mm - footing cover per ECP 203
-        private const val MIN_REIN_RATIO = 0.0015  // 0.15% for footings per ECP 203 Table 4-8
+        // Footing min steel: ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) via ECPFooting.minFootingSteelRatio
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
 
@@ -440,9 +440,9 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Minimum steel per ECP 203
+        // Minimum steel per ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) for footings
         val asMin = if (isFooting) {
-            MIN_REIN_RATIO * b * d
+            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
         } else {
             max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d  // ECP 203 §4-2-1-2 (fixed: added missing sqrt)
         }
@@ -574,7 +574,7 @@ class ECPCombinedFooting {
 
     /**
      * Calculate minimum reinforcement area per ECP 203.
-     * For footings: As_min = 0.0015 * b * d (Table 4-8)
+     * For footings: As_min = max(0.225√fcu/fy, 1.1/fy, 0.15%/0.18% floor) * b * d (§4-2-1-2-ج Eq 4-9, printed 4-10)
      * For beams: As_min = max(0.26 * fcu/fy, 0.0013) * b * d
      *
      * @param b Width (mm)
@@ -592,7 +592,7 @@ class ECPCombinedFooting {
         isFooting: Boolean = true
     ): Double {
         return if (isFooting) {
-            MIN_REIN_RATIO * b * d
+            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
         } else {
             max(0.26 * (fcu / fy), 0.0013) * b * d
         }

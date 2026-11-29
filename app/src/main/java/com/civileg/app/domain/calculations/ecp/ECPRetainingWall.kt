@@ -16,8 +16,12 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val COVER_EARTH = 50.0
         // Lower bound only; actual minimum includes 0.26√fcu/fy term (applied at usage sites)
         private const val MIN_STEEL_RATIO = 0.0013
-        private const val OT_FS_LIMIT = 1.5
-        private const val SLIDE_FS_LIMIT = 1.5
+        // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
+        // (مرجع: Analysis and Proportioning of Retaining Walls, ص 11-12)
+        private const val OT_FS_GRANULAR = 1.5
+        private const val SLIDE_FS_GRANULAR = 1.5
+        private const val OT_FS_COHESIVE = 2.0
+        private const val SLIDE_FS_COHESIVE = 2.0
         private const val CRACK_WIDTH_LIMIT = 0.3
     }
 
@@ -83,6 +87,11 @@ class ECPRetainingWall : RetainingWallDesign {
         val passivePressure = 0.5 * gamma * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
         val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
 
+        // حدود معامل الأمان حسب نوع الردم (رملي 1.5 / طيني 2.0)
+        val otLimit = if (input.isCohesiveBackfill) OT_FS_COHESIVE else OT_FS_GRANULAR
+        val slideLimit = if (input.isCohesiveBackfill) SLIDE_FS_COHESIVE else SLIDE_FS_GRANULAR
+        val soilLabel = if (input.isCohesiveBackfill) "ردم طيني" else "ردم رملي"
+
         // Bearing pressure - إذا e > B/6 توزيع مثلثي
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
         val e = abs(B / 2.0 - eccentricity)
@@ -115,7 +124,7 @@ class ECPRetainingWall : RetainingWallDesign {
                 (0.5 * 9.81 * hWaterStem.pow(2) * (2.0/3.0) * stemH) + // water pressure moment
                 (Ka * q * stemH.pow(2) / 2)
             stemShearUnfactored = Ka * gammaEff * stemH.pow(2) / 2 +
-                9.81 * hWaterStem * stemH +
+                9.81 * hWaterStem * stemH / 2.0 +  // hydrostatic resultant 0.5*gammaw*H^2 (was missing the 1/2)
                 Ka * q * stemH
         } else if (zwtRelative >= stemH) {
             // Water table below stem base: dry stem
@@ -165,15 +174,19 @@ class ECPRetainingWall : RetainingWallDesign {
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
-        val qcu = 0.24 * sqrt(fcu / GAMMA_C)  // ECP 203 §4-3-1-2
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-19): concrete shear strength, no shear reinf
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
         // Toe design - q_avg و Δq : M = (q_avg + Δq/3)*toe²/2 حيث q_avg=(max+min)/2, Δq=max-min
+        // الضغط محسوب بأحمال الخدمة؛ يضرب عزم وقص الإصبع في 1.6 للتصميم:
+        // ECP 203-2025 معادلة 3-3 (ص 3-3 مطبوع): ضغط الأرض الجانبي E بمعامل 1.6، والحمل الحي 1.6
+        // (معادلة 3-1، ص 3-2)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات. سابقاً صُمم التسليح على
+        // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
         val qAvg = (maxBearing + minBearing) / 2.0
         val deltaQ = maxBearing - minBearing
-        val toeMoment = max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
-        val toeShear = max(0.0, (maxBearing + minBearing) / 2 * toe)
+        val toeMoment = LOAD_FACTOR_LIVE * max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        val toeShear = LOAD_FACTOR_LIVE * max(0.0, (maxBearing + minBearing) / 2 * toe)
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0
         val toeK = toeMoment * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
@@ -183,9 +196,13 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
-        val heelLoad = (H - tFooting) * gamma + q
-        val heelMoment = heelLoad * heel * heel / 2 * LOAD_FACTOR_DEAD
-        val heelShear = heelLoad * heel * LOAD_FACTOR_DEAD
+        // ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L - the soil over the heel is dead
+        // load and the surcharge is live load, so each part takes its own factor instead of
+        // multiplying the sum by 1.4.
+        val heelSoilLoad = (H - tFooting) * gamma
+        val heelLoad = heelSoilLoad + q
+        val heelMoment = (heelSoilLoad * LOAD_FACTOR_DEAD + q * LOAD_FACTOR_LIVE) * heel * heel / 2
+        val heelShear = (heelSoilLoad * LOAD_FACTOR_DEAD + q * LOAD_FACTOR_LIVE) * heel
         val heelD = (tFooting * 1000) - COVER_EARTH - 8.0
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
@@ -195,16 +212,16 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
         val checks = listOf(
-            WallSafetyCheck("OT FS", overturningFS >= OT_FS_LIMIT, overturningFS, OT_FS_LIMIT,
-                "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT}"),
-            WallSafetyCheck("Sliding FS", slidingFS >= SLIDE_FS_LIMIT, slidingFS, SLIDE_FS_LIMIT,
-                "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT}"),
+            WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
+                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel})"),
+            WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
+                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel})"),
             WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m"),
-            WallSafetyCheck("Shear", !needStirrups, qu, 0.67 * qcu,
-                "qu=${"%.2f".format(qu)} <= ${"%.2f".format(0.67 * qcu)}")
+            WallSafetyCheck("Shear", !needStirrups, qu, qcu,
+                "qu=${"%.2f".format(qu)} <= ${"%.2f".format(qcu)}")
         )
 
         val isSafe = checks.all { it.isSafe }
@@ -225,7 +242,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
-            toeMoment = toeMoment * LOAD_FACTOR_DEAD, toeShear = toeShear, toeRebar = toeRebarStr,
+            toeMoment = toeMoment, toeShear = toeShear, toeRebar = toeRebarStr,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             safetyChecks = checks, codeNotes = notes
         )
