@@ -575,8 +575,10 @@ class SBCWaffleSlabDesignTest {
         val hasWaffleRef = result.codeNotes.any { it.contains("§6-4") || it.contains("Waffle") }
         assertTrue("Should reference waffle slab section", hasWaffleRef)
 
-        val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.6") }
-        assertTrue("Should reference SBC load factors (1.4DL + 1.6LL)", hasLoadFactor)
+        // SBC 304 Table 5.3.1 (printed p.32): 1.4D + 1.7L — C-53 corrected the
+        // engine from the ECP-style 1.6LL to the SBC 1.7LL.
+        val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.7") }
+        assertTrue("Should reference SBC load factors (1.4DL + 1.7LL)", hasLoadFactor)
     }
 
     @Test
