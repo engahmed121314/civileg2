@@ -132,9 +132,9 @@ class ACIRetainingWall : RetainingWallDesign {
 
         val checks = listOf(
             WallSafetyCheck("OT FS", otFS >= OT_FS_LIMIT, otFS, OT_FS_LIMIT,
-                "ACI: FS=${"%.2f".format(otFS)} >= ${OT_FS_LIMIT}"),
+                "FS=${"%.2f".format(otFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Sliding FS", slideFS >= SLIDE_FS_LIMIT, slideFS, SLIDE_FS_LIMIT,
-                "FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT}"),
+                "FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As * 0.95, AsProv, As,

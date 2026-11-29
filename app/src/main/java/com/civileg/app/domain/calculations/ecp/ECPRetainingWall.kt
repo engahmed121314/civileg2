@@ -202,9 +202,9 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val checks = listOf(
             WallSafetyCheck("OT FS", overturningFS >= OT_FS_LIMIT, overturningFS, OT_FS_LIMIT,
-                "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT}"),
+                "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Sliding FS", slidingFS >= SLIDE_FS_LIMIT, slidingFS, SLIDE_FS_LIMIT,
-                "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT}"),
+                "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,

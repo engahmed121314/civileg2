@@ -2795,7 +2795,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 4, title = "Overturning Stability",
-                formula = "FS,ot = Mresisting / M overturning ≥ 1.5",
+                formula = "FS,ot = Mresisting / M overturning ≥ 1.5 (app limit, not a code value)",
                 formulaWithValues = "FS = ${"%.2f".format(res.overturningFS)} vs 1.5",
                 result = if (res.overturningFS >= 1.5) "OK" else "Increase base", unit = "",
                 codeReference = ref, isPass = res.overturningFS >= 1.5,
@@ -2803,7 +2803,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Sliding Stability",
-                formula = "FS,sl = μ·ΣV / ΣH ≥ 1.5",
+                formula = "FS,sl = μ·ΣV / ΣH ≥ 1.5 (app limit, not a code value)",
                 formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs 1.5",
                 result = if (res.slidingFS >= 1.5) "OK" else "Add shear key", unit = "",
                 codeReference = ref, isPass = res.slidingFS >= 1.5,
