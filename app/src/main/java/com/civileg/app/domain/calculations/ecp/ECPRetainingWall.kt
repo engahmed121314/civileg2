@@ -72,9 +72,15 @@ class ECPRetainingWall : RetainingWallDesign {
         val totalWeight = stemWeight + baseWeight + soilOnHeel
 
         // Lever arms from toe
-        val stemArm = toe + (tBase * (H + 2 * tTop)) / (3 * (tBase + tTop))
+        // Lever arms from the toe edge. Stem: trapezoid centroid measured from its
+        // vertical front (toe-side) face at the toe junction:
+        // x_c = (tBase^2 + tBase*tTop + tTop^2) / (3*(tBase + tTop)) - reduces to t/2 for
+        // a uniform stem and tBase/3 for a triangular one. The old expression
+        // tBase*(H + 2*tTop)/(3*(tBase+tTop)) grew with H and could land outside the stem.
+        // Heel soil block spans [B - heel, B]; its centroid is at B - heel/2.
+        val stemArm = toe + (tBase * tBase + tBase * tTop + tTop * tTop) / (3.0 * (tBase + tTop))
         val baseArm = B / 2.0
-        val heelSoilArm = toe + tBase / 2.0 + heel / 2.0
+        val heelSoilArm = B - heel / 2.0
 
         val momentResisting = stemWeight * stemArm + baseWeight * baseArm + soilOnHeel * heelSoilArm
         val overturningFS = momentResisting / momentOverturning

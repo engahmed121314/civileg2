@@ -70,9 +70,12 @@ class ACIRetainingWall : RetainingWallDesign {
         val soilW = heel * (H - tFooting) * gamma
         val totalW = stemW + baseW + soilW
 
-        val stemArm = toe + (tBase * (H + 2 * tTop)) / (3 * (tBase + tTop))
+        // Lever arms from the toe edge (same trapezoid-centroid fix as ECPRetainingWall):
+        // stem x_c = (tBase^2 + tBase*tTop + tTop^2) / (3*(tBase + tTop)) from its vertical
+        // front face at the toe junction; heel soil block spans [B - heel, B], centroid B - heel/2.
+        val stemArm = toe + (tBase * tBase + tBase * tTop + tTop * tTop) / (3.0 * (tBase + tTop))
         val baseArm = B / 2.0
-        val heelArm = toe + tBase / 2.0 + heel / 2.0
+        val heelArm = B - heel / 2.0
 
         val momentR = stemW * stemArm + baseW * baseArm + soilW * heelArm
         val otFS = momentR / momentOT
