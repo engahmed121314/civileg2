@@ -611,7 +611,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
         except Exception as e:
             log.append((prefix + "_exception", repr(e)))
     if os.path.exists("tools/ci/ALLPAGES_ONLY"):
-        for blk in (footing_block, stair_block):
+        for blk in (footing_block, combined_block, stair_block):
             try:
                 restart_app(); dismiss_not_responding(); blk()
             except Exception as e:
