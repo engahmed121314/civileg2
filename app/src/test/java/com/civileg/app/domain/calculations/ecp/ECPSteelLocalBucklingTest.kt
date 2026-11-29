@@ -116,12 +116,13 @@ class ECPSteelLocalBucklingTest {
         // Lb = 4000 mm: t = (4000−1702.0)/(5639.6−1702.0) = 0.58360
         // Mn = 1.0×(150.72 − (150.72−93.576)×0.58360) = 117.37 kN.m
         // Exercised through the public checkBeamMoment (calculateLtbCapacity is private):
-        // φMn = 0.9 × 117.37 = 105.63; details carry "Mn = 117.4".
+        // φMn = 0.85 × 117.37 = 99.77 (ECP 205-LRFD φb = 0.85, Al-Azhar CERM Table 5,
+        // printed p.254; AISC's 0.90 would give 105.6); details carry "Mn = 117.4".
         val moment = engine.checkBeamMoment(
-            Mu = 100.0, section = ipe300, grade = SteelGrade.ST37, Lb = 4000.0, Cb = 1.0
+            Mu = 95.0, section = ipe300, grade = SteelGrade.ST37, Lb = 4000.0, Cb = 1.0
         )
         assertTrue(moment.details.contains("Mn = 117.4"))
-        assertTrue(moment.isSafe) // φMn = 105.6 ≥ Mu = 100
+        assertTrue(moment.isSafe) // φMn = 99.8 ≥ Mu = 95
     }
 
     @Test
