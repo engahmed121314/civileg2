@@ -97,7 +97,7 @@ object BeamBarLayout {
         val text = if (problem != null) problem else {
             val split = if (rows.size == 1) "one row of ${rows[0]}" else rows.joinToString(" + ")
             "$total dia $dia: $split ($n fit per row at ${"%.0f".format(clearSpacing(code, dia, aggregateMm))} mm clear)" +
-                (if (!sym) ", not a symmetric section (El-Leithy p.4)" else "")
+                (if (!sym) (if (ecp) ", not a symmetric section (El-Leithy p.4)" else ", rows are not symmetric about the centre line") else "")
         }
         return Layout(dia, total, n, rows, centres, centroid, sym, problem == null, problem, text)
     }
