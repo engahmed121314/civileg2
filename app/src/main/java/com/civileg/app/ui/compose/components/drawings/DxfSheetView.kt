@@ -151,7 +151,7 @@ internal fun dxfSheetBounds(entities: List<DxfSheetEntity>): DoubleArray {
                 y0 = min(y0, min(e.ys[0], ey)); y1 = max(y1, max(e.ys[0], ey) + e.height)
             }
         }
-        doubleArrayOf(x0, y0, x1, y1)
+        return doubleArrayOf(x0, y0, x1, y1)
 }
 
 /** Card height (dp) that fits the whole sheet at the given card width, never above maxDp, so the card has no empty dark area below the sheet. */
