@@ -205,7 +205,20 @@ fun ProfessionalStairDrawing(
         // (with the adopted bars) is drawn below it instead of leaving the sheet blank.
         val reinfElevation = viewMode == 3 && quantityReview != null
         if (viewMode == 0 || viewMode == 1 || reinfElevation) {
-        drawElevationView(
+        drawStairFlightSection(
+            zoneLeft = cfg.margin, zoneTop = if (reinfElevation) ch * 0.34f else cfg.margin * 0.5f,
+            zoneRight = (if (reinfElevation) cw else elevZoneRight) - 10f,
+            zoneBottom = if (reinfElevation) ch * 0.94f else tableTop - 16f,
+            nRisers = nRisers, nTreads = nTreads,
+            riserHeight = riserHeight, treadWidth = treadWidth,
+            slabThickness = slabThickness, totalHeight = totalHeight, totalLength = totalLength,
+            hasLanding = hasLanding, landingLength = landingLength, landingThickness = actualLandingThickness,
+            mainRebarDia = mainRebarDia, mainRebarSpacing = mainRebarSpacing,
+            topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing,
+            distributionDia = distributionDia, distributionSpacing = distributionSpacing,
+            cover = cover, slopeAngleDeg = slopeAngleDeg
+        )
+        if (false) drawElevationView(
             zoneLeft = cfg.margin, zoneTop = if (reinfElevation) ch * 0.34f else cfg.margin * 0.5f,
             zoneRight = (if (reinfElevation) cw else elevZoneRight) - 10f,
             zoneBottom = if (reinfElevation) ch * 0.94f else tableTop - 16f,
@@ -297,6 +310,124 @@ fun ProfessionalStairDrawing(
         }
 
     }
+}
+
+// ============================================================================
+// 1b. FLIGHT SECTION (flat 2D, reinforcement-detail sheet look)
+// Every number printed here comes from the stair calc inputs passed in; nothing
+// is invented. Bars are drawn only when the calc produced them: main (bottom)
+// bars along the soffit, extra (top) bars only if the calc gave top steel,
+// distribution bars as section dots at the calc spacing along the slope.
+// The calc has no bent-up bar, so none is drawn.
+// ============================================================================
+private fun DrawScope.drawStairFlightSection(
+    zoneLeft: Float, zoneTop: Float, zoneRight: Float, zoneBottom: Float,
+    nRisers: Int, nTreads: Int,
+    riserHeight: Double, treadWidth: Double,
+    slabThickness: Double,
+    totalHeight: Double, totalLength: Double,
+    hasLanding: Boolean, landingLength: Double, landingThickness: Double,
+    mainRebarDia: Double, mainRebarSpacing: Double,
+    topRebarDia: Double, topRebarSpacing: Double,
+    distributionDia: Double, distributionSpacing: Double,
+    cover: Double, slopeAngleDeg: Double
+) {
+    val zoneW = zoneRight - zoneLeft
+    val zoneH = zoneBottom - zoneTop
+    val drawLen = nTreads * treadWidth + (if (hasLanding) landingLength else 0.0)
+    val drawHt = nRisers * riserHeight + slabThickness
+    val panelH = zoneH * 0.22f
+    val scale = min((zoneW * 0.80f) / drawLen.toFloat(), ((zoneH - panelH) * 0.62f) / drawHt.toFloat())
+    val stepW = treadWidth.toFloat() * scale
+    val stepH = riserHeight.toFloat() * scale
+    val t = slabThickness.toFloat() * scale
+    val ox = zoneLeft + (zoneW - drawLen.toFloat() * scale) / 2f
+    val oy = zoneBottom - 52f - t * 0.4f
+    val ex = ox + nTreads * stepW
+    val ey = oy - nRisers * stepH
+    val lx = if (hasLanding) ex + landingLength.toFloat() * scale else ex
+    val lt = (if (landingThickness > 0.0) landingThickness else slabThickness).toFloat() * scale
+    val a = Math.toRadians(slopeAngleDeg)
+    val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+    // perpendicular pointing down-right (screen), tangent pointing up-right
+    val nx = sa; val ny = ca
+    val outline = Color(0xFFB8C4D0)
+
+    // Body: step profile, then the soffit back to the start
+    val body = Path()
+    body.moveTo(ox, oy)
+    for (i in 0 until nRisers) {
+        val yy = oy - (i + 1) * stepH
+        body.lineTo(ox + i * stepW, yy)
+        if (i < nTreads) body.lineTo(ox + (i + 1) * stepW, yy)
+    }
+    if (hasLanding) { body.lineTo(lx, ey); body.lineTo(lx, ey + lt); body.lineTo(ex + 0f, ey + lt) }
+    val s1x = ex + nx * t; val s1y = ey + stepH * 0f + ny * t
+    val s0x = ox + nx * t; val s0y = (oy - stepH) + ny * t
+    body.lineTo(s1x, s1y); body.lineTo(s0x, s0y); body.lineTo(ox, oy)
+    body.close()
+    drawPath(body, color = Color(0x33FFFFFF))
+    drawPath(body, color = outline, style = Stroke(width = 2.4f, join = StrokeJoin.Round))
+
+    // Bars: offset from soffit toward the top surface by cover + half bar
+    fun along(off: Float, f: Float): Offset {
+        val bx = s0x + (s1x - s0x) * f - nx * off
+        val by = s0y + (s1y - s0y) * f - ny * off
+        return Offset(bx, by)
+    }
+    var tagY = zoneTop + 16f
+    if (mainRebarDia > 0) {
+        val off = (cover + mainRebarDia / 2.0).toFloat() * scale.coerceAtLeast(0.01f)
+        val offPx = max(off, 4f)
+        drawLine(RebarBlue, along(offPx, 0f), along(offPx, 1f), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
+        val m = along(offPx, 0.35f)
+        val tx = m.x + 36f; val ty = m.y + 70f
+        drawLine(RebarBlue, m, Offset(tx - 4f, ty - 12f), strokeWidth = 1.4f)
+        drawTextWithBackground("Ø${mainRebarDia.toInt()} @ ${mainRebarSpacing.toInt()} c/c  Main bars", tx, ty, RebarBlue, Color(0xCC1A1A2E), 15f)
+    }
+    if (distributionDia > 0 && distributionSpacing > 0) {
+        val slopeLenMm = sqrt(totalLength * totalLength + totalHeight * totalHeight)
+        val count = (slopeLenMm / distributionSpacing).toInt().coerceAtLeast(1)
+        val offPx = max(((cover + mainRebarDia + distributionDia / 2.0).toFloat()) * scale, 8f)
+        val r = max(distributionDia.toFloat() * scale * 0.5f, 2.4f)
+        for (k in 0..count) {
+            val f = ((k * distributionSpacing) / slopeLenMm).toFloat().coerceIn(0f, 1f)
+            drawCircle(DistributionPurple, r, along(offPx, f))
+        }
+        val m = along(offPx, 0.72f)
+        val tx = m.x + 30f; val ty = m.y + 38f
+        drawLine(DistributionPurple, m, Offset(tx - 4f, ty - 12f), strokeWidth = 1.4f)
+        drawTextWithBackground("Ø${distributionDia.toInt()} @ ${distributionSpacing.toInt()} c/c  Dist. bars", tx, ty, DistributionPurple, Color(0xCC1A1A2E), 15f)
+    }
+    if (topRebarDia > 0 && topRebarSpacing > 0) {
+        // Extra (top) bars at the upper support; schematic stub, length not dimensioned (not from the calc).
+        val offPx = max(t - (cover + topRebarDia / 2.0).toFloat() * scale, 4f)
+        val p0 = along(offPx, 0.78f); val p1 = along(offPx, 1.0f)
+        drawLine(TopRebarBlue, p0, p1, strokeWidth = max(topRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
+        drawTextWithBackground("Ø${topRebarDia.toInt()} @ ${topRebarSpacing.toInt()} c/c  Extra bars", ex - 150f, ey - 22f, TopRebarBlue, Color(0xCC1A1A2E), 15f)
+    }
+    drawTextAnnotated("Cover = ${cover.toInt()} mm", ox + 6f, zoneTop + 18f, DimensionWhite, 15f)
+
+    // Dimensions (calc values)
+    val dimY = oy + t * 0.6f + 30f
+    drawLine(DimensionWhite, Offset(ox, dimY), Offset(ex, dimY), strokeWidth = 1.5f)
+    drawArrowHead(ox, dimY, -1f, DimensionWhite); drawArrowHead(ex, dimY, 1f, DimensionWhite)
+    drawTextAnnotated("Run = ${totalLength.toInt()} mm  (${nTreads} x ${treadWidth.toInt()})", ox + 8f, dimY - 6f, DimensionWhite, 15f)
+    val dimX = max(lx, ex) + 24f
+    drawLine(DimensionWhite, Offset(dimX, oy), Offset(dimX, ey), strokeWidth = 1.5f)
+    drawArrowHead(dimX, oy, 1f, DimensionWhite, vertical = true); drawArrowHead(dimX, ey, -1f, DimensionWhite, vertical = true)
+    drawTextAnnotated("Rise = ${totalHeight.toInt()}", dimX + 6f, (oy + ey) / 2f, DimensionWhite, 15f)
+    drawTextAnnotated("t = ${slabThickness.toInt()} mm (waist)", s0x + 10f, s0y + 22f, DimensionWhite, 15f)
+
+    // Flight data panel (top-left): all values from the calc
+    var y = zoneTop + 40f
+    val x = zoneLeft + 6f
+    fun row(s: String) { drawTextAnnotated(s, x, y, Color(0xFFFFD54F), 16f); y += 21f }
+    row("FLIGHT DATA")
+    row("Risers = $nRisers   Treads = $nTreads")
+    row("Riser = ${"%.1f".format(riserHeight)} mm  Tread = ${"%.1f".format(treadWidth)} mm")
+    row("Slope = ${"%.1f".format(slopeAngleDeg)} deg  Waist = ${slabThickness.toInt()} mm")
+    if (hasLanding) row("Landing = ${landingLength.toInt()} mm")
 }
 
 // ============================================================================
