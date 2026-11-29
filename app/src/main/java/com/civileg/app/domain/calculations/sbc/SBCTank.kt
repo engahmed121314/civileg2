@@ -27,7 +27,7 @@ class SBCTank : TankDesign {
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25
         private const val MIN_RHO_ENV = 0.0020
-        private const val FLUID_LOAD_FACTOR = 1.4
+        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304-CR-18 §5.3.7(a) printed p.30: F acting alone/with D takes factor 1.4 in Eq (5.3.1a)
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
         private const val CONCRETE_COST_PER_M3 = 5000.0
         private const val STEEL_COST_PER_TON = 55000.0
@@ -174,23 +174,21 @@ class SBCTank : TankDesign {
             0.025
         }
 
-        val rhoMin = max(MIN_RHO_ENV, 1.33 * sqrt(fcPrime) / fy)
+        val rhoMin = max(MIN_RHO_ENV, max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy))  // ACI 318-14 9.6.1.2 (1.33 was a typo: 1.63% min steel)
         val rhoFinal = rho.coerceIn(rhoMin, 0.025)
         var asRequired = rhoFinal * b * d
 
         // أقطار حديد السوق السعودي: 14, 16, 20, 25, 32
-        val barDiameter = selectBarDiameterSBC(asRequired, wallThickness)
+        val (barDiameter, spacing) = selectBarsSafeSBC(asRequired)
         val barArea = PI * barDiameter * barDiameter / 4.0
-        val barsPerMeter = ceil(asRequired / barArea).toInt().coerceIn(7, 20)
-        val spacing = floor(1000.0 / barsPerMeter).coerceIn(100.0, 300.0)
+        val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
         // التسليح الأفقي
         val asHoriz = asProvided * 0.35
-        val hBarDia = selectBarDiameterSBC(asHoriz, wallThickness)
+        val (hBarDia, hSpacing) = selectBarsSafeSBC(asHoriz)
         val hBarArea = PI * hBarDia * hBarDia / 4.0
-        val hBarsPerMeter = ceil(asHoriz / hBarArea).toInt().coerceIn(6, 16)
-        val hSpacing = floor(1000.0 / hBarsPerMeter).coerceIn(100.0, 300.0)
+        val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
         // فحص القص
         val Vc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * b * d / 1000.0
@@ -202,12 +200,13 @@ class SBCTank : TankDesign {
 
         // فحص إجهاد الحديد (ضبط الشقوق)
         val jd = d * 0.875
-        val fs = maxMoment * 1e6 / (asProvided * jd)
+        val mService = maxMoment / FLUID_LOAD_FACTOR  // crack control is a SERVICE check; maxMoment is factored
+        val fs = mService * 1e6 / (asProvided * jd)
         val fsAllowable = min(fy * 0.6, 240.0)
         val crackSafe = fs <= fsAllowable
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (fs)", fs, fsAllowable, "MPa",
-            crackSafe, "SBC 304: fs ≤ min(0.6fy, 240MPa)"
+            crackSafe, "fs <= min(0.6fy, 240 MPa) at service: practice value (ACI 350-era/BS 8007), not a located SBC 304 clause"
         ))
 
         val rhoActual = asProvided / (b * d)
@@ -266,24 +265,22 @@ class SBCTank : TankDesign {
         var asVerticalRequired = max(rhoVert * b * d, asMin * 0.6)
 
         // اختيار الأسياخ (أقطار سوقية)
-        val hoopBarDia = selectBarDiameterSBC(asHoopRequired, wallThickness)
+        val (hoopBarDia, hoopSpacing) = selectBarsSafeSBC(asHoopRequired)
         val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4.0
-        val hoopBarsPerMeter = ceil(asHoopRequired / hoopBarArea).toInt().coerceIn(7, 20)
-        val hoopSpacing = floor(1000.0 / hoopBarsPerMeter).coerceIn(100.0, 300.0)
+        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
 
-        val vertBarDia = selectBarDiameterSBC(asVerticalRequired, wallThickness)
+        val (vertBarDia, vertSpacing) = selectBarsSafeSBC(asVerticalRequired)
         val vertBarArea = PI * vertBarDia * vertBarDia / 4.0
-        val vertBarsPerMeter = ceil(asVerticalRequired / vertBarArea).toInt().coerceIn(6, 16)
-        val vertSpacing = floor(1000.0 / vertBarsPerMeter).coerceIn(100.0, 300.0)
+        val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
 
         // فحص الشق
         val hoopStress = maxHoopTension / (wallThickness / 1000.0)
-        val fct = 0.62 * sqrt(fcPrime)
+        val fct = 0.62 * sqrt(fcPrime) * 1000.0  // kN/m² (was MPa vs kN/m² mix: the check could never pass)
         val isCrackSafe = hoopStress <= fct
 
         safetyChecks.add(TankSafetyCheck(
             "Hoop Tension Stress", hoopStress, fct, "kN/m²",
-            isCrackSafe, "SBC 304: Hoop stress vs tensile strength"
+            isCrackSafe, "Hoop tension on gross wall (factored T) vs fct=0.62*sqrt(f'c): cracking-onset indicator, not a located SBC 304 clause"
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
@@ -336,14 +333,13 @@ class SBCTank : TankDesign {
         val Rn = Mu_Nmm / (PHI_FLEXURE * b * d * d)
         val disc = 1.0 - 2.0 * Rn / (0.85 * fcPrime)
         val rho = if (disc > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(disc)) else 0.0
-        val rhoMin = max(MIN_RHO_ENV, 1.33 * sqrt(fcPrime) / fy)
+        val rhoMin = max(MIN_RHO_ENV, max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy))  // ACI 318-14 9.6.1.2 (1.33 was a typo: 1.63% min steel)
         val rhoFinal = rho.coerceIn(rhoMin, 0.025)
         var asRequired = rhoFinal * b * d
 
-        val barDiameter = selectBarDiameterSBC(asRequired, baseThickness)
+        val (barDiameter, spacing) = selectBarsSafeSBC(asRequired)
         val barArea = PI * barDiameter * barDiameter / 4.0
-        val barsPerMeter = ceil(asRequired / barArea).toInt().coerceIn(6, 20)
-        val spacing = floor(1000.0 / barsPerMeter).coerceIn(100.0, 300.0)
+        val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
         // فحص قص الاختراق
@@ -375,13 +371,25 @@ class SBCTank : TankDesign {
     }
 
     /** أقطار حديد شائعة في السوق السعودي */
-    private fun selectBarDiameterSBC(asRequired: Double, thickness: Double): Double {
-        // أقطار السوق السعودي: 14, 16, 20, 25, 32mm (12mm نادر)
+    /**
+     * Bar selection that never under-provides: smallest market diameter whose
+     * ceil count gives spacing >= 100mm; spacing capped at 300mm (safe side,
+     * adds steel); falls back to the largest diameter at tighter spacing
+     * instead of clamping. The old floor(1000/n).coerceIn(100,300) silently
+     * delivered LESS steel than required whenever more than 10 bars/m were
+     * needed (spacing clamped up to 100mm).
+     */
+    private fun selectBarsSafeSBC(asRequired: Double): Pair<Double, Double> {
         val availableBars = listOf(12.0, 14.0, 16.0, 20.0, 25.0, 32.0)
-        val maxBars = (1000.0 / min(25.0, thickness / 10.0)).toInt().coerceAtMost(25)
-        return availableBars.firstOrNull { dia ->
+        for (dia in availableBars) {
             val area = PI * dia * dia / 4.0
-            ceil(asRequired / area).toInt() <= maxBars
-        } ?: 16.0
+            val n = ceil(asRequired / area).toInt()
+            val sp = floor(1000.0 / n).toInt()
+            if (sp >= 100) return dia to min(sp, 300).toDouble()
+        }
+        val dia = availableBars.last()
+        val area = PI * dia * dia / 4.0
+        val n = ceil(asRequired / area).toInt()
+        return dia to floor(1000.0 / n)  // congested (<100mm) but never under-provided
     }
 }
