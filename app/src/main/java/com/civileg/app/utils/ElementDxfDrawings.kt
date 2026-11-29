@@ -947,12 +947,18 @@ object ElementDxfDrawings {
         stairWidthMm: Double = 0.0,
         beam: StairBeam? = null,
         stepCage: Boolean = true,
-        stepCageHeightMm: Double = STAIR_CAGE_H_MM,
-        stepCageLengthMm: Double = STAIR_CAGE_LEN_MM,
-        /** 0 = blank input: label says spacing is not defined. */
+        stepCageHeightMm: Double = 0.0,
+        stepCageLengthMm: Double = 0.0,
+        /** 0 = blank input: label says spacing is not defined. Height and length of 0 = derived from the stair design. */
         stepCageSpacingMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
+        // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
+        // length = one step along the slope less cover at both ends, so the cages sit side by side. A user input overrides either value.
+        val cageDerivedH = stepCageHeightMm <= 0.0
+        val cageDerivedL = stepCageLengthMm <= 0.0
+        val cageH = if (cageDerivedH) (waistThicknessMm - 2.0 * coverMm).coerceAtLeast(100.0) else stepCageHeightMm
+        val cageL = if (cageDerivedL) (kotlin.math.hypot(runMm / treadCount, riseMm) - 2.0 * coverMm).coerceAtLeast(100.0) else stepCageLengthMm
         val totalRise = riseMm * steps
         val landLen = landingLengthMm.coerceAtLeast(0.0)
         ex.sheetFrame(runMm + landLen, totalRise + waistThicknessMm)
@@ -1029,16 +1035,16 @@ object ElementDxfDrawings {
                 d += step
             }
         }
-        // Stirrup cage at every step, drawn on the slope: closed stirrup 25 high x 40 long with hooks. Construction detail, not calculated
-        // (site foreman's numbers, not from the calc or a code); no diameter, spacing or count is defined.
+        // Stirrup cage at every step, drawn on the slope: closed stirrup with hooks, sized from the stair design.
+        // No diameter, spacing or count is defined unless the user enters them.
         if (stepCage) {
             val stepLen = kotlin.math.hypot(stepRun, riseMm)
             for (i in 0 until treadCount) {
                 val a0 = i * stepLen
-                if (a0 + stepCageLengthMm > barLen) break
+                if (a0 + cageL > barLen) break
                 val ox = a0 * ux + coverMm * nx
                 val oy = a0 * uy + coverMm * ny
-                val pts = closedStirrupPath(stepCageLengthMm, stepCageHeightMm, STAIR_CAGE_HOOK_MM).map { (px, py) -> ox + px * ux + py * nx to oy + px * uy + py * ny }
+                val pts = closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM).map { (px, py) -> ox + px * ux + py * nx to oy + px * uy + py * ny }
                 ex.addPolyline(pts, "0_REBAR_STIRRUP", closed = false)
             }
         }
@@ -1064,9 +1070,9 @@ object ElementDxfDrawings {
             }
             if (stepCage && treadCount > 6) {
                 val sl = kotlin.math.hypot(stepRun, riseMm)
-                val c7 = sl * 5.5 + stepCageLengthMm / 2.0
-                val qx7 = c7 * ux + (coverMm + stepCageHeightMm) * nx
-                val qy7 = c7 * uy + (coverMm + stepCageHeightMm) * ny
+                val c7 = sl * 5.5 + cageL / 2.0
+                val qx7 = c7 * ux + (coverMm + cageH) * nx
+                val qy7 = c7 * uy + (coverMm + cageH) * ny
                 callout(ex, "7", qx7 + nx * r * 3.0, qy7 + ny * r * 3.0, qx7, qy7, r)
             }
             if (showShapes) {
@@ -1094,14 +1100,14 @@ object ElementDxfDrawings {
                 val x = i * stepRun
                 ex.addLine2D(x, py0, x, py0 + w, "SLABS")
             }
-            // Cage across the step width at every step (axis across the width); construction detail, not calculated.
+            // Cage across the step width at every step (axis across the width).
             if (stepCage) {
                 for (i in 0 until treadCount) {
                     val cx0 = i * stepRun + coverMm
-                    val cx1 = (cx0 + stepCageLengthMm).coerceAtMost(runMm - coverMm)
+                    val cx1 = (cx0 + cageL).coerceAtMost(runMm - coverMm)
                     ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_REBAR_STIRRUP", closed = true)
                 }
-                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(stepCageHeightMm)} x ${fmt(stepCageLengthMm)} MM, CONSTRUCTION DETAIL, NOT CALCULATED | " + (if (stepCageSpacingMm > 0.0) "SPACING ${fmt(stepCageSpacingMm)} MM" else "SPACING: NOT DEFINED"), th * 0.8, "TEXT")
+                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM | " + (if (stepCageSpacingMm > 0.0) "SPACING ${fmt(stepCageSpacingMm)} MM" else "SPACING: NOT DEFINED"), th * 0.8, "TEXT")
             }
             // Main bars: along the flight, at the calc spacing, across the width.
             if (barSpacingMm > 0.0) {
@@ -1211,8 +1217,8 @@ object ElementDxfDrawings {
                 secRight = sx0 + wStair + 700.0
             }
             if (stepCage) {
-                shapes += BarShape("7", closedStirrupPath(stepCageLengthMm, stepCageHeightMm, STAIR_CAGE_HOOK_MM), 0.0, stepCageSpacingMm, 0, setOf(3, 4, 5), 0.0, mapOf(0 to "hook"),
-                    listOf("construction detail, not calculated", if (stepCageSpacingMm > 0.0) "dia: not defined" else "dia, spacing: not defined"))
+                shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), 0.0, stepCageSpacingMm, 0, setOf(3, 4, 5), 0.0, mapOf(0 to "hook"),
+                    listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input", if (stepCageSpacingMm > 0.0) "dia: not defined" else "dia, spacing: not defined"))
             }
             // Supporting beam section with closed stirrup (El-Leithy 2013 p.50 Sec 3-3, p.60, p.72 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
@@ -1592,7 +1598,7 @@ object ElementDxfDrawings {
     /** Segment indexes to leave unlabelled for [closedStirrupPath] (right side, top edge, second tail repeat the labelled ones). */
     val closedStirrupNoLabel: Set<Int> = setOf(3, 4, 5)
 
-    /** Stair step stirrup cage default size, 25 cm high x 40 cm long (site practice). A construction detail, NOT from a code or the calc; the user may override it; hook tail is drawn for shape only. */
+    /** Stair step stirrup cage hook tail; the size is derived from the stair design (waist, cover, step), the user may override it. Hook tail is drawn for shape only. */
     const val STAIR_CAGE_H_MM = 250.0
     const val STAIR_CAGE_LEN_MM = 400.0
     const val STAIR_CAGE_HOOK_MM = 80.0

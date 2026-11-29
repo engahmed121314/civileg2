@@ -54,7 +54,7 @@ class StairViewModel @Inject constructor(
     @Volatile
     var beamSupport: com.civileg.app.utils.ElementDxfDrawings.StairBeam? = null
 
-    /** Optional stirrup-cage detail inputs (mm); null = blank field (default size, spacing not defined). Construction detail, not calculated. */
+    /** Optional stirrup-cage detail inputs (mm); null = blank field (default size, spacing not defined).  */
     @Volatile var cageHeightMm: Double? = null
     @Volatile var cageLengthMm: Double? = null
     @Volatile var cageSpacingMm: Double? = null
@@ -185,8 +185,8 @@ class StairViewModel @Inject constructor(
             landingThicknessMm = currentResult.landingThicknessMm ?: 0.0,
             stairWidthMm = currentResult.stairWidthMm,
             beam = beamSupport,
-            stepCageHeightMm = cageHeightMm ?: com.civileg.app.utils.ElementDxfDrawings.STAIR_CAGE_H_MM,
-            stepCageLengthMm = cageLengthMm ?: com.civileg.app.utils.ElementDxfDrawings.STAIR_CAGE_LEN_MM,
+            stepCageHeightMm = cageHeightMm ?: 0.0,
+            stepCageLengthMm = cageLengthMm ?: 0.0,
             stepCageSpacingMm = cageSpacingMm ?: 0.0,
             reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",

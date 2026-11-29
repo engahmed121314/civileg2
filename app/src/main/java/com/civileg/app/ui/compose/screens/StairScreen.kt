@@ -288,7 +288,7 @@ fun StairScreen(
                         ValidatedNumberField(form, "stirSp", stirSp, stringResource(R.string.st_beam_stir_sp), { stirSp = it; touch("stirSp") })
                         ValidatedNumberField(form, "beamSpan", beamSpan, stringResource(R.string.st_beam_span), { beamSpan = it; touch("beamSpan") })
                     }
-                    // Optional stirrup-cage detail: blank = default size, spacing not defined. Construction detail, not calculated.
+                    // Optional stirrup-cage detail: blank = default size, spacing not defined. 
                     ValidatedNumberField(form, "cageH", cageH, stringResource(R.string.st_cage_h), { cageH = it; touch("cageH") })
                     ValidatedNumberField(form, "cageL", cageL, stringResource(R.string.st_cage_len), { cageL = it; touch("cageL") })
                     ValidatedNumberField(form, "cageSp", cageSp, stringResource(R.string.st_cage_sp), { cageSp = it; touch("cageSp") })
