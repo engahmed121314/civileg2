@@ -89,7 +89,7 @@ object BeamBarLayout {
         val ecp = code == Code.ECP
         val src = if (code == Code.ECP) "El-Leithy Details of Reinforcement for Beams p.3" else "SBC 304-CR 2018 25.2.1 and 25.2.2 p.201"
         if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (El-Leithy Details of Reinforcement for Beams p.3)."
-        else if (n < (if (ecp) MIN_BARS_PER_ROW else 1)) problem = "Width ${"%.0f".format(widthMm)} mm holds only $n bar of dia $dia mm in a row; at least $MIN_BARS_PER_ROW are needed ($src). Widen the section or use a smaller bar."
+        else if (n < MIN_BARS_PER_ROW) problem = "Width ${"%.0f".format(widthMm)} mm holds only $n bar of dia $dia mm in a row; at least $MIN_BARS_PER_ROW are needed ($src). Widen the section or use a smaller bar."
         else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (El-Leithy Details of Reinforcement for Beams p.3)."
         else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (El-Leithy Details of Reinforcement for Beams p.3). Use fewer, larger bars or widen the section."
         else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (El-Leithy p.3)."
