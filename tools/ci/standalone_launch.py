@@ -44,6 +44,7 @@ def dismiss_tip():
             adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1); return True
     return False
 def ensure_home():
+    if os.path.exists("tools/ci/ALLPAGES_ONLY"): return True  # fresh app start per block: BACK would leave the app
     """Dismiss the PDF viewer tip, then press BACK until no in-page 'Back' button remains (the tab bar is always visible)."""
     dismiss_tip()
     for _ in range(5):
@@ -360,7 +361,7 @@ def pull_exported_pdfs():
         open(f"{out}/exported-" + os.path.basename(pth), "wb").write(d)
 def footing_block():
     """Footing only: open the isolated footing from the Design tab, design with defaults, sweep the result, export the PDF."""
-    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)  # leave the Beam screen opened by the common prologue
+    if not os.path.exists("tools/ci/ALLPAGES_ONLY"): adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)  # leave the Beam screen opened by the common prologue
     tap_text(["التصميم"], "ft-design", exact=True); scroll_top(3)
     ok = False
     for _ in range(6):
@@ -519,7 +520,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
         pages += [
             ("المصمتة", "ex-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
             ("البلاطات المسطحة", "ex-fs", ["تصميم بلاطة مسطحة"]),
-            ("بلاطة Waffle", "ex-waffle", ["تصميم", "احسب", "تحليل وحساب"]),
+            ("بلاطة Waffle", "ex-waffle", ["تصميم البلاطة", "تحليل وحساب", "احسب"]),
             ("بلاطة هوردي", "ex-hordi", ["تصميم البلاطة"]),
             ("القواعد الشداد", "ex-strap", ["تحليل وحساب"]),
             ("حوائط السند", "ex-rw", ["تحليل"]),
