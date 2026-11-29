@@ -140,19 +140,11 @@ class SBCFooting : FootingDesign {
         val mainReinf = if (reinfX.astRequired >= reinfY.astRequired) reinfX else reinfY
         val mainAs = max(reinfX.astRequired, reinfY.astRequired)
         val distAs = 0.20 * mainAs
-        val distBarDia = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0).firstOrNull { dia ->
-            val area = PI * dia * dia / 4.0
-            val bars = ceil(distAs / area).toInt()
-            bars in 5..20
-        } ?: 12.0
-        val distBarArea = PI * distBarDia * distBarDia / 4.0
-        val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
-        val distSpacing = if (distBarsPerMeter > 0) {
-            val maxSp = min(450.0, min(3.0 * d, 750.0))
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, maxSp)
-        } else {
-            200.0
-        }
+        // DIST-STEEL-1: spacing is never clamped below what distAs needs (see DistributionSteel)
+        val distSel = DistributionSteel.select(distAs, d)
+        val distBarDia = distSel.diameter
+        val distBarsPerMeter = if (distAs > 0) distSel.barsPerMeter else 0
+        val distSpacing = if (distAs > 0) distSel.spacing else 200.0
 
         codeNotes.add("SBC 304: Isolated Footing Design (ACI 318 based)")
         codeNotes.add(CodeReference.SBC.FOOTING_BEARING)
