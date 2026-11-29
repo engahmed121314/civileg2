@@ -229,7 +229,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
         fun px(x: Double) = ox + ((x - bounds[0]).toFloat()) * sc
         fun py(y: Double) = size.height - oy - ((y - bounds[1]).toFloat()) * sc
         val stroke = max(1.2f, 0.6f * density)
-        val minText = 5f * density
+        val minText = 2f * density
         val paint = android.graphics.Paint().apply { isAntiAlias = true; typeface = android.graphics.Typeface.MONOSPACE }
         for (e in entities) {
             val color = layerColor(e.layer)
