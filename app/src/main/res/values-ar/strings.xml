@@ -2769,4 +2769,36 @@
     <string name="col_eq_2n" formatted="false">أقل لامركزية ⁦(ECP 203-2025, Eq 4-11, p.4-11)⁩</string>
     <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ⁦(ECP 203-2025, p.6-55)⁩</string>
     <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ⁦(ECP 203-2025, p.6-55)⁩</string>
+
+    <!-- Plan2D (slice0) -->
+    <string name="plan2d_title">مخطط 2D</string>
+    <string name="plan2d_sub">ضع الأعمدة والقواعد واحصل على الكميات وملف DXF</string>
+    <string name="plan2d_disclaimer">كميات فقط، بدون أسعار. ليس تأكيداً للأمان الإنشائي. صفوف حديد القواعد للمراجعة وليست تفريد حديد معتمد.</string>
+    <string name="plan2d_x_spans">فتحات المحور X (مم، مفصولة بفواصل)</string>
+    <string name="plan2d_y_spans">فتحات المحور Y (مم، مفصولة بفواصل)</string>
+    <string name="plan2d_apply_grid">تطبيق الشبكة</string>
+    <string name="plan2d_add_column_type">إضافة نوع عمود</string>
+    <string name="plan2d_add_footing_type">إضافة نوع قاعدة</string>
+    <string name="plan2d_quantities_title">الكميات</string>
+    <string name="plan2d_quantities_note">مقروءة من نتائج التصميم. اختر نوعاً ثم اضغط عقدة الشبكة للوضع، واضغطها مرة أخرى للحذف.</string>
+    <string name="plan2d_incomplete">فشل تصميم بعض الأنواع. الإجمالي لا يشملها.</string>
+    <string name="plan2d_err_spans">يجب أن تكون الفتحات أرقاماً موجبة بالمم، مفصولة بفواصل</string>
+    <string name="plan2d_err_column_fields">املأ كل حقول العمود بأرقام موجبة</string>
+    <string name="plan2d_err_footing_fields">املأ كل حقول القاعدة بأرقام موجبة</string>
+    <string name="plan2d_dxf_failed">فشل تصدير DXF</string>
+    <string name="plan2d_dxf_failed_detail">فشل تصدير DXF: %1$s</string>
+    <string name="plan2d_unknown">غير معروف</string>
+    <string name="plan2d_chip_column">%1$s %2$dx%3$d</string>
+    <string name="plan2d_chip_footing">%1$s P=%2$d</string>
+    <string name="plan2d_f_b">b مم</string>
+    <string name="plan2d_f_h">h مم</string>
+    <string name="plan2d_f_pu">Pu كيلونيوتن</string>
+    <string name="plan2d_f_service">حمل الخدمة كيلونيوتن</string>
+    <string name="plan2d_f_soil">تحمل التربة كيلو باسكال</string>
+    <string name="plan2d_f_fcu">fcu</string>
+    <string name="plan2d_f_fy">fy</string>
+    <string name="plan2d_not_confirmed">(لم يتم تأكيد فحص التصميم)</string>
+    <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
+    <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>
+    <string name="plan2d_row_total">الإجمالي: خرسانة %1$.3f م3، شدات %2$.2f م2، حديد %3$.1f كجم</string>
 </resources>
