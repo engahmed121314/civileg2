@@ -98,6 +98,7 @@ class HordiSlabViewModel @Inject constructor(
                 InputGuard.positive("span", span)
                 InputGuard.nonNegative("designMoment", designMoment)
                 InputGuard.nonNegative("designShear", designShear)
+                require(!coverMm.isNaN()) { "Enter the actual cover to the outermost reinforcement (mm), 10 to 75 / أدخل الغطاء الفعلي للتسليح الخارجي (مم) من 10 إلى 75" }
                 InputGuard.inRange("cover", coverMm, 10.0, 75.0)
                 val bindingConflicts = com.civileg.app.domain.calculations.utils.HordiCaseBinding.conflicts(
                     detailCase, span, designMoment, designShear, coverMm)
