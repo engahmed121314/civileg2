@@ -121,6 +121,11 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                 x0 = min(x0, e.xs[k] - e.r); x1 = max(x1, e.xs[k] + e.r)
                 y0 = min(y0, e.ys[k] - e.r); y1 = max(y1, e.ys[k] + e.r)
             }
+            if (e.kind == 'T') {
+                // Text runs to the right of its anchor: include its width so long note lines are not cut off.
+                x1 = max(x1, e.xs[0] + e.text.length * e.height * 0.62)
+                y1 = max(y1, e.ys[0] + e.height)
+            }
         }
         doubleArrayOf(x0, y0, x1, y1)
     }

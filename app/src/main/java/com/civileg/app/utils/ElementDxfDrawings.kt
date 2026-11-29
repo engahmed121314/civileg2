@@ -169,7 +169,7 @@ object ElementDxfDrawings {
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
         val termNotes = ArrayList<String>()
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2 p.70: OK"
-        if (fyMpa > 0.0 && fcuMpa > 0.0) termNotes += "Anchorage at the support face: required ld ${fmt(Detailing.ld(bottomDiaMm, fyMpa, 0.8 * fcuMpa, false))} mm for the bottom bars (Table 25.4.2.2 p.212); the support width is not in the calc, so the available length is NOT CHECKED (9.7.3.8.2-3 p.70)"
+        if (fyMpa > 0.0 && fcuMpa > 0.0) termNotes += "Anchorage at the support face: required ld ${fmt(Detailing.ld(bottomDiaMm, fyMpa, 0.8 * fcuMpa, false))} mm for the bottom bars (Table 25.4.2.2 p.212); the support must provide this length (9.7.3.8.2-3 p.70)"
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3 p.69) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         ex.notes(title, panelLeft + panelW, sheetH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", reviewNotes + termNotes)
     }
