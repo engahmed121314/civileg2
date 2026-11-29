@@ -836,9 +836,15 @@ fun PileFoundationScreen(
                     ) {
                         ResultRow(stringResource(R.string.pile_longitudinal), reinf.barString)
                         ResultRow(stringResource(R.string.pile_steel_ratio), "${"%.3f".format(reinf.ratio)} (${"%.2f".format(reinf.ratio * 100)}%)")
-                        ResultRow(stringResource(R.string.pile_status),
-                            if (reinf.isSafe) stringResource(R.string.pile_adequate) else stringResource(R.string.pile_increase_bars),
-                            if (reinf.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828)
+                        // One verdict on the page: a section that passes never shows green while the overall design check has failed.
+                        val sectionOk = reinf.isSafe && res.isSafe
+                        ResultRow("${stringResource(R.string.pile_reinforcement)}: ${stringResource(R.string.pile_status)}",
+                            when {
+                                !reinf.isSafe -> stringResource(R.string.pile_increase_bars)
+                                !res.isSafe -> "Steel ratio within limits, but the overall design check FAILED (see the status card above)"
+                                else -> stringResource(R.string.pile_adequate)
+                            },
+                            if (sectionOk) Color(0xFF2E7D32) else Color(0xFFC62828)
                         )
                     }
                 }

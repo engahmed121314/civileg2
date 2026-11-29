@@ -1045,7 +1045,7 @@ object ElementDxfDrawings {
                 val ox = a0 * ux + coverMm * nx
                 val oy = a0 * uy + coverMm * ny
                 val pts = closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM).map { (px, py) -> ox + px * ux + py * nx to oy + px * uy + py * ny }
-                ex.addPolyline(pts, "0_REBAR_STIRRUP", closed = false)
+                ex.addPolyline(pts, "0_STAIR_CAGE", closed = false)
             }
         }
         dimensionOutline(ex, runMm + landLen, totalRise + waistThicknessMm)
@@ -1073,7 +1073,7 @@ object ElementDxfDrawings {
                 val c7 = sl * 5.5 + cageL / 2.0
                 val qx7 = c7 * ux + (coverMm + cageH) * nx
                 val qy7 = c7 * uy + (coverMm + cageH) * ny
-                callout(ex, "7", qx7 + nx * r * 3.0, qy7 + ny * r * 3.0, qx7, qy7, r)
+                callout(ex, "7", qx7 + nx * r * 3.6, qy7 + ny * r * 3.6, qx7, qy7, r * 1.4)
             }
             if (showShapes) {
                 val d3 = barLen * 0.65
@@ -1105,7 +1105,7 @@ object ElementDxfDrawings {
                 for (i in 0 until treadCount) {
                     val cx0 = i * stepRun + coverMm
                     val cx1 = (cx0 + cageL).coerceAtMost(runMm - coverMm)
-                    ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_REBAR_STIRRUP", closed = true)
+                    ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_STAIR_CAGE", closed = true)
                 }
                 ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM | " + (if (stepCageSpacingMm > 0.0) "SPACING ${fmt(stepCageSpacingMm)} MM" else "SPACING: NOT DEFINED"), th * 0.8, "TEXT")
             }
@@ -1146,7 +1146,7 @@ object ElementDxfDrawings {
                 val cy = py0 - r * 2.2
                 val ySec = py0 + coverMm + (barSpacingMm.coerceAtLeast(w / 40.0)) / 2.0
                 callout(ex, "1", runMm * 0.45, cy, runMm * 0.45, ySec, r)
-                if (stepCage && treadCount > 6) callout(ex, "7", runMm * 0.82, cy, runMm * 0.82, py0 + coverMm, r)
+                if (stepCage && treadCount > 6) callout(ex, "7", runMm * 0.82, cy, runMm * 0.82, py0 + coverMm, r * 1.4)
                 if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
                     callout(ex, "2", runMm * 0.10, cy, runMm * 0.10, py0 + coverMm + topBarSpacingMm.coerceAtLeast(w / 40.0) / 2.0, r)
                 }

@@ -57,6 +57,7 @@ class DxfExporter {
             "0_REBAR_BOTTOM" to 1,
             "0_REBAR_TOP" to 5,
             "0_REBAR_DISTRIBUTION" to 3,
+            "0_STAIR_CAGE" to 30,
             "0_STIRRUPS_OUTER" to 2,
             "0_STIRRUPS_INNER" to 40,
             "0_DIMENSIONS" to 4,
