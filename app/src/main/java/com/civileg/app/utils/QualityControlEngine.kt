@@ -77,12 +77,12 @@ object QualityControlEngine {
     private const val SHEAR_PHI = 0.90
 
     /**
-     * A check that could not be assessed ([GenericSafetyCheck.notAssessed]) is neither a pass
-     * nor a failure: it is excluded from both counts, so an outcome passes only when every
-     * assessed check passes.
+     * A check that could not be assessed ([GenericSafetyCheck.notAssessed]) is not counted as a
+     * failure in the displayed counts, but it is never a pass either: an outcome passes only when
+     * every check passes, so an incomplete check can never produce a green result.
      */
     private fun List<GenericSafetyCheck>.allAssessedPassed(): Boolean =
-        none { !it.passed && !it.notAssessed }
+        all { it.passed }
 
     // ==================================================================
     // CONCRETE

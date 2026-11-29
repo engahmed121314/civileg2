@@ -166,7 +166,8 @@ class QualityControlEngineTest {
             assertTrue(outcome.details.any { it.first.startsWith("Gross area") && it.second == "2850 mm²" })
             assertTrue(outcome.details.any { it.first.startsWith("Major-axis inertia") && it.second == "19430000 mm⁴" })
             assertTrue(outcome.details.contains("Selected steel design basis" to basis))
-            assertEquals(54.45, outcome.checks.first().limit, 0.01)
+            val phiMn = if (code == DesignCode.ECP) 51.43 else 54.45 // 0.85 / 0.90 x 275 x 220000 mm3
+            assertEquals(phiMn, outcome.checks.first().limit, 0.01)
             assertTrue(outcome.checks.all { it.reference?.contains(basis) == true })
         }
     }
@@ -470,7 +471,7 @@ class QualityControlEngineTest {
     @Test
     fun steelQcDetailed_unbracedBeamReportsLtbAsNotAssessed() {
         // IPE 200, fy 275, Mu 40 kN·m, Vu 50 kN, Lb 3000 mm.
-        // ECP 205 φb = 0.85: φb·Mn = 0.85 × 275 × 212000 / 1e6 = 49.56 kN·m > 40.
+        // ECP 205 φb = 0.85: φb·Mn = 0.85 × 275 × 220000 / 1e6 = 51.43 kN·m > 40.
         // φv·Vn = 0.90 × 0.60 × 275 × 1024.8 / 1e3 = 151.8 kN > 50.
         // Δ = 5·w·L⁴/(384·E·I) with w = 8·40/6² = 8.889 kN/m → 39.8 mm ≤ 50.
         val outcome = QualityControlEngine.steelQcDetailed(
@@ -489,14 +490,14 @@ class QualityControlEngineTest {
         assertTrue("LTB is not calculated by this screening and must not count as a failure",
             ltb.notAssessed)
         assertFalse("A not-assessed check must never read as a pass", ltb.passed)
-        assertTrue("Every assessed check passes, so the outcome passes",
+        assertTrue("Every assessed check passes",
             outcome.checks.none { !it.passed && !it.notAssessed })
-        assertTrue(outcome.passed)
+        assertFalse("An unassessed check must never produce a passing outcome", outcome.passed)
     }
 
     @Test
     fun steelQcDetailed_assessedFailureStillFailsBesideNotAssessedRow() {
-        // Same beam with Mu 60 kN·m > φb·Mn 49.56 kN·m: the flexure check fails.
+        // Same beam with Mu 60 kN·m > φb·Mn 51.43 kN·m: the flexure check fails.
         val outcome = QualityControlEngine.steelQcDetailed(
             code = DesignCode.ECP,
             sectionKey = "IPE 200",
@@ -515,7 +516,7 @@ class QualityControlEngineTest {
     @Test
     fun steelFlexureUsesEcpResistanceFactor() {
         // ECP 205-LRFD φb = 0.85; AISC 360-22 / SBC 306 φb = 0.90.
-        // IPE 200: Zx = 212 cm³, fy 275 → ECP φb·Mn = 49.6 kN·m, AISC φb·Mn = 52.5 kN·m.
+        // IPE 200: Zx = 220 cm³, fy 275 → ECP φb·Mn = 51.4 kN·m, AISC φb·Mn = 54.5 kN·m.
         fun phiMn(code: DesignCode): Double {
             val outcome = QualityControlEngine.steelQc(
                 code = code,
@@ -529,7 +530,7 @@ class QualityControlEngineTest {
             return text.removeSuffix(" kN·m").toDouble()
         }
 
-        assertEquals(49.6, phiMn(DesignCode.ECP), 0.1)
-        assertEquals(52.5, phiMn(DesignCode.SBC), 0.1)
+        assertEquals(51.4, phiMn(DesignCode.ECP), 0.1)
+        assertEquals(54.5, phiMn(DesignCode.SBC), 0.1)
     }
 }
