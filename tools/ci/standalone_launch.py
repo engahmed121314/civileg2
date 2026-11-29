@@ -541,7 +541,9 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 if tap_text(calc, prefix + "-calc"): got = True; break
                 scroll_up(2)
             log.append((prefix + "_calc", got)); time.sleep(3)
-            for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
+            for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
+                if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
+                    continue  # these three pages have no DXF button
                 hit = False
                 if kind == "pdf": scroll_top(6)
                 for _ in range(14):
@@ -853,8 +855,18 @@ def pdf_try(prefix):
         scroll_up(2)
     time.sleep(5); shot(prefix + "-pdf-after"); dump(prefix + "-pdf-after")
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5); shot(prefix + "-pdf-back")
+def fill_hordi_cover():
+    for t, b in nodes(dump("hordi-cover-find")):
+        if "cover" in t.lower() and b[2] > b[0]:
+            adb("shell", "input", "tap", str((b[0]+b[2])//2), str(max(b[1]-70, 200))); time.sleep(1)
+            adb("shell", "input", "text", "25"); time.sleep(1)
+            adb("shell", "input", "keyevent", "111"); time.sleep(1)  # ESCAPE closes the keyboard, not the app
+            return True
+    return False
+
 def calc_hordi(prefix):
     scroll_top(8)
+    log.append((prefix + "_cover", fill_hordi_cover()))
     ok = tap_text(["تصميم البلاطة"], prefix + "-calc-find"); log.append((prefix + "_calc", ok)); time.sleep(3)
     sweep(prefix + "-res", 5)
 try:
