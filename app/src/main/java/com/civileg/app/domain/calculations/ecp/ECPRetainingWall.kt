@@ -49,7 +49,9 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val phiRad = Math.toRadians(phi)
         val Ka = tan(Math.PI / 4 - phiRad / 2).pow(2)
-        val KaSurcharge = Ka
+        // Uniform surcharge: Rankine gives a CONSTANT horizontal stress sigma_h = Ka*q over the
+        // full height (rectangular diagram) -> resultant Ka*q*H acting at H/2. No separate
+        // "surcharge Ka" exists; the old KaSurcharge = Ka alias is removed.
 
         // Earth pressures at base of wall
         val hSoil = if (zwt >= H) H else zwt
@@ -58,7 +60,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
         val paWater = 0.5 * 9.81 * hWater.pow(2)
-        val paSurcharge = KaSurcharge * q * H
+        val paSurcharge = Ka * q * H  // Rankine rectangular surcharge diagram, at H/2
         val totalPa = paSoil + paWater + paSurcharge
         val paHeight = H / 3.0
         val surchargeHeight = H / 2.0
@@ -85,9 +87,15 @@ class ECPRetainingWall : RetainingWallDesign {
         val momentResisting = stemWeight * stemArm + baseWeight * baseArm + soilOnHeel * heelSoilArm
         val overturningFS = momentResisting / momentOverturning
 
-        // Sliding check
-        val passivePressure = 0.5 * gamma * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
+        // Sliding check. Passive resistance in front of the toe: Rankine Pp = 0.5*Kp*gamma*d^2
+        // with Kp = tan^2(45+phi/2), d = footing thickness (embedment in front of toe).
+        // The 0.5 factor is an APP VALUE: FS = 2.0 on passive resistance (conservative practice;
+        // many designs ignore passive entirely since the soil in front may later be excavated).
+        // Submerged unit weight when the water table is above base level.
+        val gammaPassive = if (zwt < H) gammaSub else gamma
+        val passivePressure = 0.5 * gammaPassive * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
         val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
+        val slidingFSNoPassive = mu * totalWeight / totalPa  // info only, not part of the verdict
 
         // Bearing pressure - إذا e > B/6 توزيع مثلثي
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
@@ -204,7 +212,9 @@ class ECPRetainingWall : RetainingWallDesign {
             WallSafetyCheck("OT FS", overturningFS >= OT_FS_LIMIT, overturningFS, OT_FS_LIMIT,
                 "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Sliding FS", slidingFS >= SLIDE_FS_LIMIT, slidingFS, SLIDE_FS_LIMIT,
-                "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value)"),
+                "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value; includes halved passive = FS 2.0 on Rankine Pp)"),
+            WallSafetyCheck("Sliding FS no-passive (info)", true, slidingFSNoPassive, SLIDE_FS_LIMIT,
+                "Info only, not part of the verdict: ${"%.2f".format(slidingFSNoPassive)} ignoring passive resistance"),
             WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
