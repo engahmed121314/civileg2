@@ -100,25 +100,25 @@ fun MomentShearForceDiagram(
                     AppText("Analysis", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     AppText("Moment & Shear Force Diagrams", color = Color(0xAAFFFFFF), fontSize = 10.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Legend
-                    if (showMoment) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Canvas(modifier = Modifier.size(12.dp)) {
-                                drawLine(Color(0xFF4A90D9), Offset(0f, 6f), Offset(12f, 6f), 3f)
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            AppText("M (kN.m)  max ${"%.1f".format(appliedMoment)}", color = Color(0xFF4A90D9), fontSize = 10.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                // Legend
+                if (showMoment) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Canvas(modifier = Modifier.size(12.dp)) {
+                            drawLine(Color(0xFF4A90D9), Offset(0f, 6f), Offset(12f, 6f), 3f)
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        AppText("M (kN.m)  max ${"%.1f".format(appliedMoment)}", color = Color(0xFF4A90D9), fontSize = 10.sp, maxLines = 1, softWrap = false)
                     }
-                    if (showShear) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Canvas(modifier = Modifier.size(12.dp)) {
-                                drawLine(Color(0xFFE74C3C), Offset(0f, 6f), Offset(12f, 6f), 3f)
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            AppText("V (kN)  max ${"%.1f".format(appliedShear)}", color = Color(0xFFE74C3C), fontSize = 10.sp)
+                }
+                if (showShear) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Canvas(modifier = Modifier.size(12.dp)) {
+                            drawLine(Color(0xFFE74C3C), Offset(0f, 6f), Offset(12f, 6f), 3f)
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        AppText("V (kN)  max ${"%.1f".format(appliedShear)}", color = Color(0xFFE74C3C), fontSize = 10.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }
