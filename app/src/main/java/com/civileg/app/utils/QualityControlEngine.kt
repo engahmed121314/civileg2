@@ -51,11 +51,8 @@ object QualityControlEngine {
 
     fun codeName(code: DesignCode): String = code.version
 
-    private fun steelCodeBasis(code: DesignCode): String = when (code) {
-        DesignCode.ECP -> "ECP 205-2007 (steel)"
-        DesignCode.ACI -> "AISC 360-22 (US steel; ACI 318 is concrete)"
-        DesignCode.SBC -> "SBC 306-2018 (steel)"
-    }
+    /** Steel basis for the check references: one source of truth with the report header. */
+    private fun steelCodeBasis(code: DesignCode): String = SteelCodeBasis.basis(code)
 
     /**
      * Steel resistance factors by code. ECP 205-LRFD uses phi = 0.85 in flexure and 0.80 in

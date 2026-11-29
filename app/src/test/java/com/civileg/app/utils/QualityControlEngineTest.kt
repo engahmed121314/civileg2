@@ -147,13 +147,17 @@ class QualityControlEngineTest {
 
     @Test
     fun steelQcDetailed_convertsSteelTableUnitsAndUsesSelectedCodeBasis() {
-        val expectedBases = mapOf(
-            DesignCode.ECP to "ECP 205-2007 (steel)",
-            DesignCode.ACI to "AISC 360-22 (US steel; ACI 318 is concrete)",
-            DesignCode.SBC to "SBC 306-2018 (steel)"
+        // IPE 200: Zx = 220 cm³, fy 275 MPa. phi_b·Mn = 0.85 × 275 × 220000 / 1e6 = 51.43 kN·m for
+        // ECP 205 (LRFD) and 0.90 × 275 × 220000 / 1e6 = 54.45 kN·m for the adopted AISC / SBC basis.
+        val expected = mapOf(
+            DesignCode.ECP to ("ECP 205 (LRFD) 2008" to 51.43),
+            DesignCode.ACI to ("AISC 360 (steel) - adopted basis, edition not verified" to 54.45),
+            DesignCode.SBC to ("SBC 306 (steel) - adopted basis, edition not verified" to 54.45)
         )
 
-        expectedBases.forEach { (code, basis) ->
+        expected.forEach { (code, pair) ->
+            val basis = pair.first
+            val phiMn = pair.second
             val outcome = QualityControlEngine.steelQcDetailed(
                 code = code,
                 sectionKey = "IPE 200",
@@ -166,7 +170,6 @@ class QualityControlEngineTest {
             assertTrue(outcome.details.any { it.first.startsWith("Gross area") && it.second == "2850 mm²" })
             assertTrue(outcome.details.any { it.first.startsWith("Major-axis inertia") && it.second == "19430000 mm⁴" })
             assertTrue(outcome.details.contains("Selected steel design basis" to basis))
-            val phiMn = if (code == DesignCode.ECP) 51.43 else 54.45 // 0.85 / 0.90 x 275 x 220000 mm3
             assertEquals(phiMn, outcome.checks.first().limit, 0.01)
             assertTrue(outcome.checks.all { it.reference?.contains(basis) == true })
         }
