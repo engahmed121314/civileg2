@@ -602,6 +602,86 @@ if os.path.exists("tools/ci/FOOTING_ONLY"):
         log.append(("footing_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
+def canvas_box(name):
+    """Largest text-less android.view.View of drawing-card size (the sheet canvas); returns bounds or None."""
+    try: r = ET.fromstring(dump(name))
+    except Exception: return None
+    best = None
+    for n in r.iter("node"):
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+        if not m: continue
+        b = [int(v) for v in m.groups()]
+        w, h = b[2]-b[0], b[3]-b[1]
+        if n.get("class") == "android.view.View" and not (n.get("text") or "") and not (n.get("content-desc") or "") and w >= 800 and 400 <= h <= 1300 and b[1] >= 120 and b[3] <= 2300:
+            if best is None or w*h > (best[2]-best[0])*(best[3]-best[1]): best = b
+    return best
+def pinch(cx, cy, d0, d1, name):
+    """Two-finger pinch with sendevent (protocol B) on the touch device; returns True when a device was found."""
+    ev = adb("shell", "getevent", "-pl").stdout.decode("utf8", "ignore")
+    dev = None
+    for blk in ev.split("add device"):
+        if "ABS_MT_POSITION_X" in blk:
+            mm = re.search(r"(/dev/input/event\d+)", blk)
+            if mm: dev = mm.group(1); break
+    if not dev: return False
+    mx = re.search(r"ABS_MT_POSITION_X.*?max (\d+)", ev); my = re.search(r"ABS_MT_POSITION_Y.*?max (\d+)", ev)
+    # device coordinates may differ from pixels; scale by the screen size
+    sz = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size").stdout.decode())
+    W, H = int(sz.group(1)), int(sz.group(2))
+    fx = int(mx.group(1)) / W if mx else 1.0; fy = int(my.group(1)) / H if my else 1.0
+    def e(t, c, v): return f"sendevent {dev} {t} {c} {v}"
+    cmds = []
+    steps = 12
+    for k in range(steps + 1):
+        d = d0 + (d1 - d0) * k / steps
+        for slot, sx in ((0, cx - d/2), (1, cx + d/2)):
+            cmds.append(e(3, 47, slot))
+            if k == 0: cmds.append(e(3, 57, 100 + slot))
+            cmds.append(e(3, 53, int(sx * fx))); cmds.append(e(3, 54, int(cy * fy)))
+        if k == 0: cmds.append(e(1, 330, 1))
+        cmds.append(e(0, 0, 0)); cmds.append("sleep 0.03")
+    for slot in (0, 1):
+        cmds.append(e(3, 47, slot)); cmds.append(e(3, 57, -1))
+    cmds.append(e(1, 330, 0)); cmds.append(e(0, 0, 0))
+    open(f"{out}/{name}-pinch.sh", "w").write("\n".join(cmds))
+    adb("push", f"{out}/{name}-pinch.sh", "/sdcard/pinch.sh"); adb("shell", "sh", "/sdcard/pinch.sh")
+    time.sleep(1); return True
+if os.path.exists("tools/ci/ZOOM_ONLY"):
+    # Sheet frames at 1x, a pinch-zoomed frame, a panned frame and a double-tap reset for beam, column, slab and footing.
+    pages = [("الكمرات", "z-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
+             ("الأعمدة", "z-col", ["تصميم العمود الآن", "تصميم العمود", "تحليل وحساب", "احسب"]),
+             ("المصمتة", "z-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
+             ("القواعد", "z-foot", ["تصميم القاعدة", "تحليل وحساب", "احسب"])]
+    for label, prefix, calc in pages:
+        try:
+            restart_app()
+            tap_text(["التصميم"], prefix + "-tab", exact=True); scroll_top(3)
+            ok = False
+            for n in range(1, 8):
+                if tap_text([label], prefix + "-find"): ok = True; break
+                scroll_top(3); scroll_up(n)
+            log.append((prefix + "_open", ok)); time.sleep(2)
+            got = False
+            for _ in range(5):
+                if tap_text(calc, prefix + "-calc"): got = True; break
+                scroll_up(2)
+            log.append((prefix + "_calc", got)); time.sleep(4)
+            box = None
+            for k in range(14):
+                adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300"); time.sleep(0.8)
+                shot(prefix + f"-scan-{k}")
+                box = canvas_box(prefix + f"-scan-{k}")
+                if box: break
+            log.append((prefix + "_canvas", box))
+            if box:
+                cx, cy = (box[0]+box[2])//2, (box[1]+box[3])//2
+                time.sleep(1); shot(prefix + "-fit-1x")
+                log.append((prefix + "_pinch", pinch(cx, cy, 150, 600, prefix))); shot(prefix + "-zoomed")
+                adb("shell", "input", "swipe", str(cx+250), str(cy), str(cx-250), str(cy), "300"); time.sleep(1); shot(prefix + "-zoomed-panned")
+                adb("shell", "input", "tap", str(cx), str(cy)); adb("shell", "input", "tap", str(cx), str(cy)); time.sleep(1); shot(prefix + "-reset")
+        except Exception as e:
+            log.append((prefix + "_exception", repr(e)))
+    open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 if os.path.exists("tools/ci/SHEETS_ONLY"):
     # Reinforcement sheets of beam, column and solid slab (default inputs, calculate, open the reinforcement tab, sweep), then the footing page.
     for label, prefix, calc in (("الكمرات", "sh-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
