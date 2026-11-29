@@ -37,7 +37,9 @@ class StairCheckSemanticsTest {
     @Test
     fun `deflection is never a pass because partition applicability is not verified`() {
         for ((name, lane) in lanes) for (support in listOf(StairSupportCondition.UNSPECIFIED, StairSupportCondition.SIMPLY_SUPPORTED)) {
-            val row = lane.designStaircase(input(support)).safetyChecks.single { it.name.startsWith("Deflection") }
+            val rows = lane.designStaircase(input(support)).safetyChecks.filter { it.name.startsWith("Deflection") }
+            if (name == "ACI") { assertTrue("ACI deflection row deleted (no source for applicability)", rows.isEmpty()); continue }
+            val row = rows.single()
             assertTrue("$name $support", row.notAssessed)
             assertFalse("$name $support", row.isSafe)
             assertTrue("$name $support", row.name.contains("NOT ASSESSED"))
@@ -145,13 +147,10 @@ class StairFlexureRatioTest {
     }
 
     @Test
-    fun `ACI minimum main steel is not assessed for every fy, never a pass`() {
+    fun `ACI has no minimum-main-steel or deflection row with a NOT ASSESSED label`() {
         for (fy in listOf(300.0, 420.0, 500.0)) {
             val r = ACIStaircase().designStaircase(StaircaseInput(stairType = StairType.STRAIGHT, span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = fy, supportCondition = StairSupportCondition.SIMPLY_SUPPORTED))
-            val row = r.safetyChecks.single { it.name.startsWith("Minimum main steel NOT ASSESSED") }
-            assertTrue("fy=$fy", row.notAssessed)
-            assertFalse("fy=$fy", row.isSafe)
-            assertTrue(row.description.contains("Table 7.6.1.1") && row.description.contains("not established"))
+            assertTrue("fy=$fy", r.safetyChecks.none { it.name.contains("NOT ASSESSED") || it.name.startsWith("Minimum main steel") })
         }
     }
 }

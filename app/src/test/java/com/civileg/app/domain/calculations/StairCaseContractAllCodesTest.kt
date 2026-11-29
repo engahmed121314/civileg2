@@ -88,8 +88,8 @@ class StairDeflectionTable731Test {
             .safetyChecks.first { it.name.startsWith("Deflection") }
 
     @Test
-    fun `ACI and SBC use l over 20 divided by the fy factor and flag not computed`() {
-        for (lane in listOf<StaircaseDesign>(ACIStaircase(), SBCStaircase())) {
+    fun `SBC uses l over 20 divided by the fy factor and flags not computed (ACI row deleted)`() {
+        for (lane in listOf<StaircaseDesign>(SBCStaircase())) {
             assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
             assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)
             check(lane, 200.0).let { assertTrue(it.value <= it.limit && it.notAssessed && !it.isSafe) }
