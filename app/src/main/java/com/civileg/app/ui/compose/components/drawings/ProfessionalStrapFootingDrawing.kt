@@ -22,7 +22,7 @@ import kotlin.math.*
  * (longitudinal section with strap beam and soil pressure), strap beam
  * detail (cross-section with reinforcement), and reinforcement table.
  *
- * ECP 203-2020: Chapter 10 — strap (cantilever) footings
+ * ECP 203-2025: Chapter 10 — strap (cantilever) footings
  * ACI 318-19:  Chapter 13 — strap beam design, cantilever action
  */
 @Composable

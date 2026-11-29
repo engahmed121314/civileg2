@@ -64,7 +64,7 @@ object BbsGenerator {
         InputGuard.inRange("storyHeight", storyHeight_mm, 1000.0, 20000.0)  // mm
 
         // No beam schedule is issued. Cutting lengths need verified hook, anchorage, lap and bend rules
-        // for the selected code edition (ECP 203-2020, ACI 318M-14, SBC 304-CR-2018), and the primary
+        // for the selected code edition (ECP 203-2025, ACI 318M-14, SBC 304-CR-2018), and the primary
         // clauses have not been checked against the references. The earlier version applied a flat 9*phi hook
         // labelled as an ECP clause, a fixed 40 mm cover that disagrees with the 50 mm used by the design and
         // drawing, a flat 200 mm stirrup hook, and left out the top steel entirely, so it looked like a

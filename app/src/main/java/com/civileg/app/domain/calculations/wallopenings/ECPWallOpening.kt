@@ -6,7 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import kotlin.math.ceil
 
 /**
- * تصميم فتحات الحوائط حسب الكود المصري ECP 203-2020.
+ * تصميم فتحات الحوائط حسب الكود المصري ECP 203-2025.
  *
  * المعتمدة على توزيع الإجهادات حول الفتحة وتصميم تسليح الكمر العلوي
  * والعتبة السفلية والتسليح الرأسي على جانبي الفتحة.
@@ -93,7 +93,7 @@ class ECPWallOpening : WallOpeningDesign {
             warnings.add("الإجهاد الأقصى حول الفتحة يتجاوز المسموح — زيد سماكة الحائط أو حجم التسليح.")
         }
 
-        codeNotes.add("ECP 203-2020: تصميم فتحة حائط خرساني مسلح")
+        codeNotes.add("ECP 203-2025: تصميم فتحة حائط خرساني مسلح")
         codeNotes.add("CodeReference.ECP.WALL_OPENING")
         codeNotes.add("تسليح حول الفتحة: حد أدنى 0.2% من مساحة الخرسانة المفقودة")
 

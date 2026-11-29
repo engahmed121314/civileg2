@@ -110,7 +110,7 @@ class HordiSlabViewModel @Inject constructor(
                     loadCombination = loadCombination, designCode = designCode, coverMm = coverMm, barBondClass = barBondClass, supportCondition = supportCondition, loadingApplicability = loadingApplicability, detailCase = detailCase
                 )
 
-                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) {
+                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
                     val geometry = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(
                         ribWidth, ribSpacing, totalThickness, toppingThickness
                     )
@@ -118,7 +118,7 @@ class HordiSlabViewModel @Inject constructor(
                         geometry.filterNot { it.passed }.joinToString("; ") { "${it.clause}: ${it.requirement}" }
                     }
                 }
-                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) {
+                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
                         detailCase, fcu, fy, ribWidth, ribSpacing, totalThickness, toppingThickness
                     )
@@ -161,12 +161,12 @@ class HordiSlabViewModel @Inject constructor(
     /** Explicit main-bar-body review takeoff, not a complete adopted layout. */
     private fun scheduleFor(snapshot: com.civileg.app.domain.calculations.utils.CalculatedCaseState.Snapshot<HordiSlabInputParams, SlabDesignResult>): com.civileg.app.domain.calculations.utils.AdoptedReinforcementSchedule? {
         val p = snapshot.input
-        val caseReview = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+        val caseReview = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
             com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
                 p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
             ) else null
         // Never issue adopted body quantities from a failed section/shear case.
-        if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020 &&
+        if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025 &&
             (caseReview == null || !com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.permitsPartialBodyTakeoff(caseReview))) return null
         val specific = caseReview?.section
         val source = specific?.let { check ->
@@ -184,14 +184,14 @@ class HordiSlabViewModel @Inject constructor(
 
     fun codeSpecificReview(): com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? {
         val p = calculatedInput ?: return null
-        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
+        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) return null
         return com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
             p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
         )
     }
 
     private fun panelBottomTakeoffFor(p: HordiSlabInputParams): com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.Result? {
-        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
+        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) return null
         return com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.build(
             p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
         )
@@ -273,7 +273,7 @@ class HordiSlabViewModel @Inject constructor(
                     "Engineering Approval" to "NOT ISSUED - selected edition and adopted detailing not verified"
                 )
 
-                val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+                val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(params.detailCase,
                         params.fcu, params.fy, params.ribWidth, params.ribSpacing, params.totalThickness, params.toppingThickness)
                     else null
@@ -298,22 +298,22 @@ class HordiSlabViewModel @Inject constructor(
                 )
                 fun reviewNumber(value: Double) = String.format(java.util.Locale.US, "%.2f", value)
                 val specificRows = specificReview?.let { review -> buildMap<String, String> {
-                    put("ECP 2020 Review Scope", "Partial case review only. No construction approval")
+                    put("ECP 2025 Review Scope", "Partial case review only. No construction approval")
                     put("Unverified Design Requirements", review.limitations)
                     put("Missing Case Inputs", review.missingInputs.joinToString("; ").ifBlank { "None in input contract" })
                     put("Unsupported Case Conditions", review.unsupported.joinToString("; ").ifBlank { "None in bounded strategy" })
                     review.section?.let { check ->
-                        put("ECP2020 Section Required Area incl Minimum", check.requiredAreaWithMinimumMm2?.let { "${reviewNumber(it)} mm2" } ?: "No singly reinforced solution")
-                        put("ECP2020 Section Provided Area", "${reviewNumber(check.providedAreaMm2)} mm2")
-                        put("ECP2020 Section Check ONLY", if (check.sectionPasses) "PASS - not full design" else "FAIL")
-                        put("ECP2020 Effective Depth", "${reviewNumber(check.effectiveDepthMm)} mm")
+                        put("ECP 2025 Section Required Area incl Minimum", check.requiredAreaWithMinimumMm2?.let { "${reviewNumber(it)} mm2" } ?: "No singly reinforced solution")
+                        put("ECP 2025 Section Provided Area", "${reviewNumber(check.providedAreaMm2)} mm2")
+                        put("ECP 2025 Section Check ONLY", if (check.sectionPasses) "PASS - not full design" else "FAIL")
+                        put("ECP 2025 Effective Depth", "${reviewNumber(check.effectiveDepthMm)} mm")
                     }
-                    review.concreteOnlyShearKn?.let { put("ECP2020 Concrete-only Threshold", "${reviewNumber(it)} kN") }
-                    review.shearDemandWithinConcreteThreshold?.let { put("ECP2020 Shear Threshold Check", it.toString()) }
-                    review.bottomStraightDevelopmentMm?.let { put("ECP2020 Straight Bottom Development", "${reviewNumber(it)} mm") }
+                    review.concreteOnlyShearKn?.let { put("ECP 2025 Concrete-only Threshold", "${reviewNumber(it)} kN") }
+                    review.shearDemandWithinConcreteThreshold?.let { put("ECP 2025 Shear Threshold Check", it.toString()) }
+                    review.bottomStraightDevelopmentMm?.let { put("ECP 2025 Straight Bottom Development", "${reviewNumber(it)} mm") }
                     review.leftAnchorageFits?.let { put("Left Straight Anchorage Fits", it.toString()) }
                     review.rightAnchorageFits?.let { put("Right Straight Anchorage Fits", it.toString()) }
-                    review.effectiveSpanMm?.let { put("ECP2020 Simple Rib Effective Span", "${reviewNumber(it)} mm, total slab thickness and support center cap; demand not reanalysed") }
+                    review.effectiveSpanMm?.let { put("ECP 2025 Simple Rib Effective Span", "${reviewNumber(it)} mm, total slab thickness and support center cap; demand not reanalysed") }
                     review.crossRibsRequired?.let { put("Cross Ribs Required - NOT DESIGNED", it.toString()) }
                     review.crossRibMinimums?.let { minimum ->
                         put("Cross-rib Minimum Section ONLY, 6-2-2-2", "Web >= ${reviewNumber(minimum.minimumWebWidthMm)} mm; total depth >= ${reviewNumber(minimum.minimumTotalDepthMm)} mm")
