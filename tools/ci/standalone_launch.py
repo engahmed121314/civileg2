@@ -543,6 +543,9 @@ if os.path.exists("tools/ci/EXPORT_ONLY"):
                         shot(prefix + "-pdf-" + str(k))
                     for k in range(1, 4):
                         adb("shell", "input", "swipe", "540", "500", "540", "1900", "400"); time.sleep(1)
+                    for k in range(1, 3):
+                        adb("shell", "input", "swipe", "540", "500", "540", "1500", "400"); time.sleep(1)
+                        shot(prefix + "-pdf-up" + str(k))
                 if kind == "dxf" or "com.civileg.app.debug" not in dump(prefix + "-pdf-state"):
                     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2); dismiss_not_responding()
                 if kind == "dxf":
