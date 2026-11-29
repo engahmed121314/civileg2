@@ -945,7 +945,8 @@ object ElementDxfDrawings {
         landingBarDiaMm: Double = 0.0,
         landingBarSpacingMm: Double = 0.0,
         stairWidthMm: Double = 0.0,
-        beam: StairBeam? = null
+        beam: StairBeam? = null,
+        stepCage: Boolean = true
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         val totalRise = riseMm * steps
@@ -1024,6 +1025,19 @@ object ElementDxfDrawings {
                 d += step
             }
         }
+        // Stirrup cage at every step, drawn on the slope: closed stirrup 25 high x 40 long with hooks. SITE PRACTICE, UNVERIFIED
+        // (site foreman's numbers, not from the calc or a code); no diameter, spacing or count is defined.
+        if (stepCage) {
+            val stepLen = kotlin.math.hypot(stepRun, riseMm)
+            for (i in 0 until treadCount) {
+                val a0 = i * stepLen
+                if (a0 + STAIR_CAGE_LEN_MM > barLen) break
+                val ox = a0 * ux + coverMm * nx
+                val oy = a0 * uy + coverMm * ny
+                val pts = closedStirrupPath(STAIR_CAGE_LEN_MM, STAIR_CAGE_H_MM, STAIR_CAGE_HOOK_MM).map { (px, py) -> ox + px * ux + py * nx to oy + px * uy + py * ny }
+                ex.addPolyline(pts, "0_REBAR_STIRRUP", closed = false)
+            }
+        }
         dimensionOutline(ex, runMm + landLen, totalRise + waistThicknessMm)
         // Mark callouts on the elevation (same numbers as the bar shapes panel).
         run {
@@ -1043,6 +1057,13 @@ object ElementDxfDrawings {
             if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
                 val ly = totalRise + waistThicknessMm - landingThicknessMm + coverMm + landingBarDiaMm / 2.0
                 callout(ex, "5", runMm + landLen * 0.5, ly - r * 3.0, runMm + landLen * 0.5, ly, r)
+            }
+            if (stepCage && treadCount > 6) {
+                val sl = kotlin.math.hypot(stepRun, riseMm)
+                val c7 = sl * 5.5 + STAIR_CAGE_LEN_MM / 2.0
+                val qx7 = c7 * ux + (coverMm + STAIR_CAGE_H_MM) * nx
+                val qy7 = c7 * uy + (coverMm + STAIR_CAGE_H_MM) * ny
+                callout(ex, "7", qx7 + nx * r * 3.0, qy7 + ny * r * 3.0, qx7, qy7, r)
             }
             if (showShapes) {
                 val d3 = barLen * 0.65
@@ -1068,6 +1089,15 @@ object ElementDxfDrawings {
             for (i in 1 until treadCount) {
                 val x = i * stepRun
                 ex.addLine2D(x, py0, x, py0 + w, "SLABS")
+            }
+            // Cage across the step width at every step (axis across the width); site practice, unverified.
+            if (stepCage) {
+                for (i in 0 until treadCount) {
+                    val cx0 = i * stepRun + coverMm
+                    val cx1 = (cx0 + STAIR_CAGE_LEN_MM).coerceAtMost(runMm - coverMm)
+                    ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_REBAR_STIRRUP", closed = true)
+                }
+                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, 25 x 40, SITE PRACTICE, UNVERIFIED | SPACING: NOT DEFINED", th * 0.8, "TEXT")
             }
             // Main bars: along the flight, at the calc spacing, across the width.
             if (barSpacingMm > 0.0) {
@@ -1106,6 +1136,7 @@ object ElementDxfDrawings {
                 val cy = py0 - r * 2.2
                 val ySec = py0 + coverMm + (barSpacingMm.coerceAtLeast(w / 40.0)) / 2.0
                 callout(ex, "1", runMm * 0.45, cy, runMm * 0.45, ySec, r)
+                if (stepCage && treadCount > 6) callout(ex, "7", runMm * 0.82, cy, runMm * 0.82, py0 + coverMm, r)
                 if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
                     callout(ex, "2", runMm * 0.10, cy, runMm * 0.10, py0 + coverMm + topBarSpacingMm.coerceAtLeast(w / 40.0) / 2.0, r)
                 }
@@ -1174,6 +1205,10 @@ object ElementDxfDrawings {
                 }
                 callout(ex, "1", sx0 + wStair * 0.5, sy0 - 520.0, firstX + spB * kotlin.math.floor(wStair * 0.5 / spB), yb, r)
                 secRight = sx0 + wStair + 700.0
+            }
+            if (stepCage) {
+                shapes += BarShape("7", closedStirrupPath(STAIR_CAGE_LEN_MM, STAIR_CAGE_H_MM, STAIR_CAGE_HOOK_MM), 0.0, 0.0, 0, setOf(3, 4, 5), 0.0, mapOf(0 to "hook"),
+                    listOf("25 x 40, site practice, unverified", "dia, spacing: not defined"))
             }
             // Supporting beam section with closed stirrup (El-Leithy 2013 p.50 Sec 3-3, p.60, p.72 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
@@ -1553,6 +1588,11 @@ object ElementDxfDrawings {
     /** Segment indexes to leave unlabelled for [closedStirrupPath] (right side, top edge, second tail repeat the labelled ones). */
     val closedStirrupNoLabel: Set<Int> = setOf(3, 4, 5)
 
+    /** Stair step stirrup cage, foreman's site practice: 25 cm high x 40 cm long. NOT from a code or the calc; hook tail is drawn for shape only. */
+    const val STAIR_CAGE_H_MM = 250.0
+    const val STAIR_CAGE_LEN_MM = 400.0
+    const val STAIR_CAGE_HOOK_MM = 80.0
+
     /** U stirrup with horizontal hooks turned outward at the top, for the web of a T beam under a slab (p.50, p.72). */
     fun uStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> =
         listOf(-hook to h, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, w + hook to h)
@@ -1715,7 +1755,7 @@ object ElementDxfDrawings {
             val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
             val kg = if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
             totalKg += kg
-            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", fmt(cutShown), if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
+            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", if (sh.diameterMm > 0.0) fmt(cutShown) else "-", if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
         }
         val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
