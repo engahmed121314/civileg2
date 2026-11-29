@@ -755,7 +755,16 @@ object ElementDxfDrawings {
         ex.notes(title, diameterMm, lengthMm, "Ø${fmt(diameterMm)} mm", "TIES Ø${fmt(tieDiaMm)}")
     }
 
-    /** Retaining wall section: base slab + stem with reinforcement. */
+    /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
+    data class BarsPerM(val diaMm: Double, val countPerM: Int)
+
+    /**
+     * Retaining wall section: base slab, tapered stem, and every bar the calc selected, with a bar schedule.
+     * All sizes are the calc result: [toeLengthMm] and [baseThicknessMm] are the engine's design geometry, the heel is the width left
+     * after toe and stem base. Bars are counted per 1 m run of wall (the engine designs a 1 m strip). Anchorage, laps and bends are
+     * not in the calc, so the bars are drawn straight and the schedule is PRELIMINARY.
+     * Defaults keep the older call shape: stem at the right edge, constant stem thickness, only the main stem bars.
+     */
     fun retainingWallSection(
         title: String,
         baseWidthMm: Double,
@@ -764,26 +773,89 @@ object ElementDxfDrawings {
         stemThicknessMm: Double,
         coverMm: Double,
         barDiaMm: Double,
-        barSpacingMm: Double
+        barSpacingMm: Double,
+        stemTopThicknessMm: Double = stemThicknessMm,
+        toeLengthMm: Double = baseWidthMm - stemThicknessMm,
+        toeBars: BarsPerM? = null,
+        heelBars: BarsPerM? = null,
+        distBars: BarsPerM? = null
     ): DxfDrawable = DxfDrawable { ex ->
-        val totalH = baseThicknessMm + stemHeightMm
-        ex.sheetFrame(baseWidthMm, totalH)
-        ex.rect(0.0, 0.0, baseWidthMm, baseThicknessMm, "FOOTINGS")
-        val stemX = baseWidthMm - stemThicknessMm
-        ex.rect(stemX, baseThicknessMm, stemThicknessMm, stemHeightMm, "WALLS")
-        val barX = stemX + coverMm + barDiaMm / 2.0
-        var y = baseThicknessMm + coverMm
-        while (y <= totalH - coverMm) {
-            ex.rebar(barX, y, barDiaMm)
-            y += barSpacingMm.coerceAtLeast(50.0)
+        val bw = baseWidthMm
+        val tb = baseThicknessMm
+        val h = stemHeightMm
+        val c = coverMm
+        val totalH = tb + h
+        val xb = toeLengthMm + stemThicknessMm          // back (soil) face of the stem
+        val xf = xb - stemTopThicknessMm                // front face at the stem top
+        val heelMm = (bw - xb).coerceAtLeast(0.0)
+        val big = maxOf(bw, totalH)
+        val r = (big * 0.018).coerceIn(25.0, 90.0)
+        val dim = (bw * 0.08).coerceIn(60.0, 200.0)
+
+        ex.addPolyline(listOf(0.0 to 0.0, bw to 0.0, bw to tb, 0.0 to tb), "FOOTINGS", closed = true)
+        ex.addPolyline(listOf(toeLengthMm to tb, xb to tb, xb to totalH, xf to totalH), "WALLS", closed = true)
+
+        val shapes = mutableListOf<BarShape>()
+        // 1: stem main bars at the soil face, run down into the base.
+        val xm = xb - c - barDiaMm / 2.0
+        val lenM = totalH - 2.0 * c
+        ex.addLine2D(xm, c, xm, totalH - c, "REBAR")
+        val nMain = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
+        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenM), barDiaMm, barSpacingMm, nMain, cutMm = lenM, basis = listOf("per 1 m run of wall"))
+        callout(ex, "1", xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, r)
+        // 2: bottom base bars (toe design bars).
+        if (toeBars != null && toeBars.countPerM > 0) {
+            val y = c + toeBars.diaMm / 2.0
+            ex.addLine2D(c, y, bw - c, y, "REBAR")
+            shapes += BarShape("2", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), toeBars.diaMm, 1000.0 / toeBars.countPerM, toeBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
+            callout(ex, "2", bw * 0.5, -dim * 4.4, bw * 0.5, y, r)
         }
-        dimensionOutline(ex, baseWidthMm, totalH)
+        // 3: top heel bars.
+        if (heelBars != null && heelBars.countPerM > 0) {
+            val y = tb - c - heelBars.diaMm / 2.0
+            ex.addLine2D(c, y, bw - c, y, "REBAR_TOP")
+            shapes += BarShape("3", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), heelBars.diaMm, 1000.0 / heelBars.countPerM, heelBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
+            callout(ex, "3", bw + r * 2.5, tb + r * 3.0, bw - c * 2.0, y, r)
+        }
+        // 4: horizontal distribution bars on the front face (cut across, shown as dots).
+        if (distBars != null && distBars.countPerM > 0) {
+            val sp = 1000.0 / distBars.countPerM
+            var y = tb + c
+            var lastY = y
+            while (y <= totalH - c) {
+                val xFront = toeLengthMm + (xf - toeLengthMm) * (y - tb) / h
+                ex.rebar(xFront + c + distBars.diaMm / 2.0, y, distBars.diaMm)
+                lastY = y
+                y += sp
+            }
+            val xFront = toeLengthMm + (xf - toeLengthMm) * (lastY - tb) / h
+            callout(ex, "4", xf - r * 3.5, lastY, xFront + c + distBars.diaMm / 2.0, lastY, r)
+            shapes += BarShape("4", listOf(0.0 to 0.0, 1000.0 to 0.0), distBars.diaMm, sp, Math.ceil(distBars.countPerM * h / 1000.0).toInt(), cutMm = 1000.0, basis = listOf("per 1 m run of wall"))
+        }
+
+        // Dimensions: row A next to the section, row B outside it.
+        ex.addDimensionH(0.0, toeLengthMm, -dim, fmt(toeLengthMm), offset = dim)
+        ex.addDimensionH(toeLengthMm, xb, -dim, fmt(stemThicknessMm), offset = dim)
+        if (heelMm > 0.0) ex.addDimensionH(xb, bw, -dim, fmt(heelMm), offset = dim)
+        ex.addDimensionH(0.0, bw, -dim * 2.4, fmt(bw), offset = dim * 2.4)
+        ex.addDimensionV(0.0, tb, -dim, fmt(tb), offset = dim)
+        ex.addDimensionV(tb, totalH, -dim, fmt(h), offset = dim)
+        ex.addDimensionV(0.0, totalH, -dim * 2.4, fmt(totalH), offset = dim * 2.4)
+        ex.addText(xf - r * 2.0, totalH + r * 1.2, "TOP t=${fmt(stemTopThicknessMm)}", r * 0.9, "TEXT")
+
+        val panelW = maxOf(1800.0, bw * 0.9)
+        val panelLeft = bw + r * 14.0
+        barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        val sheetW = panelLeft + panelW
         ex.notes(
-            title,
-            baseWidthMm,
-            totalH,
-            "STEM H=${fmt(stemHeightMm)} mm",
-            "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}"
+            title, sheetW, totalH,
+            "STEM H=${fmt(h)} mm",
+            "",
+            listOf(
+                "STEM MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm (EARTH FACE).",
+                "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
+            ),
+            topGap = dim * 5.0
         )
     }
 
@@ -970,7 +1042,7 @@ object ElementDxfDrawings {
                     y += sp
                 }
             }
-            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} | SECONDARY Ø${fmt(distBarDiaMm)} @ ${fmt(distBarSpacingMm)} | TOP Ø${fmt(topBarDiaMm)} @ ${fmt(topBarSpacingMm)}", th * 0.8, "TEXT")
+            ex.addText(runMm * 0.30, py0 + w + th * 1.5, "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} | SECONDARY Ø${fmt(distBarDiaMm)} @ ${fmt(distBarSpacingMm)}" + (if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) " | TOP Ø${fmt(topBarDiaMm)} @ ${fmt(topBarSpacingMm)}" else ""), th * 0.8, "TEXT")
             ex.addDimensionV(py0, py0 + w, runMm + 150.0, fmt(w), offset = 100.0)
             // Mark callouts on the plan (below the plan, leaders up to the bars).
             run {
@@ -1074,7 +1146,12 @@ object ElementDxfDrawings {
         ex.notes(title, sheetW, sheetH, "$steps risers / $treadCount treads", "", reviewNotes, topGap = 350.0)
     }
 
-    /** Rectangular tank section: base slab, walls and reinforcement. */
+    /**
+     * Tank section through the plan width: base slab, both walls (set on the wall centrelines 0 and [widthMm], as the engine measures
+     * the span) and the bars the calc selected, with a bar schedule per 1 m run. Wall main bars sit on the water (inner) face and
+     * run down into the base; base bars lie along the bottom. Bars are drawn straight: anchorage, laps and bends are not in the calc,
+     * so the schedule is PRELIMINARY. Defaults keep the older call shape (base as thick as the wall, wall bars only).
+     */
     fun tankSection(
         title: String,
         widthMm: Double,
@@ -1082,23 +1159,65 @@ object ElementDxfDrawings {
         wallThicknessMm: Double,
         coverMm: Double,
         barDiaMm: Double,
-        barSpacingMm: Double
+        barSpacingMm: Double,
+        baseThicknessMm: Double = wallThicknessMm,
+        baseBars: BarsPerM? = null
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, heightMm)
-        // base
-        ex.rect(0.0, 0.0, widthMm, wallThicknessMm, "FOOTINGS")
-        // walls
-        ex.rect(0.0, wallThicknessMm, wallThicknessMm, heightMm - wallThicknessMm, "WALLS")
-        ex.rect(widthMm - wallThicknessMm, wallThicknessMm, wallThicknessMm, heightMm - wallThicknessMm, "WALLS")
-        val ins = wallThicknessMm / 2.0
-        var y = wallThicknessMm + coverMm
-        while (y <= heightMm - coverMm) {
-            ex.rebar(coverMm + ins, y, barDiaMm)
-            ex.rebar(widthMm - coverMm - ins, y, barDiaMm)
-            y += barSpacingMm.coerceAtLeast(50.0)
+        val t = wallThicknessMm
+        val tb = baseThicknessMm
+        val c = coverMm
+        val x0 = -t / 2.0
+        val x1 = widthMm + t / 2.0
+        val totalH = tb + heightMm
+        val big = maxOf(x1 - x0, totalH)
+        val r = (big * 0.018).coerceIn(25.0, 90.0)
+        val dim = ((x1 - x0) * 0.08).coerceIn(60.0, 200.0)
+
+        ex.addPolyline(listOf(x0 to 0.0, x1 to 0.0, x1 to tb, x0 to tb), "FOOTINGS", closed = true)
+        ex.addPolyline(listOf(x0 to tb, x0 + t to tb, x0 + t to totalH, x0 to totalH), "WALLS", closed = true)
+        ex.addPolyline(listOf(x1 - t to tb, x1 to tb, x1 to totalH, x1 - t to totalH), "WALLS", closed = true)
+
+        val shapes = mutableListOf<BarShape>()
+        // 1: wall main bars on the inner (water) face, down into the base.
+        val xl = x0 + t - c - barDiaMm / 2.0
+        val xr = x1 - t + c + barDiaMm / 2.0
+        val lenW = totalH - 2.0 * c
+        ex.addLine2D(xl, c, xl, totalH - c, "REBAR")
+        ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
+        val nWall = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
+        shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
+        callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
+        // 2: base bars along the bottom.
+        if (baseBars != null && baseBars.countPerM > 0) {
+            val y = c + baseBars.diaMm / 2.0
+            ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
+            val len = x1 - x0 - 2.0 * c
+            shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, 1000.0 / baseBars.countPerM, baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall"))
+            callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
         }
-        dimensionOutline(ex, widthMm, heightMm)
-        ex.notes(title, widthMm, heightMm, "WALL t=${fmt(wallThicknessMm)} mm", "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}")
+
+        ex.addDimensionH(x0, x0 + t, -dim, fmt(t), offset = dim)
+        ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm - t), offset = dim)
+        ex.addDimensionH(x1 - t, x1, -dim, fmt(t), offset = dim)
+        ex.addDimensionH(x0, x1, -dim * 2.4, fmt(x1 - x0), offset = dim * 2.4)
+        ex.addDimensionV(0.0, tb, x0 - dim, fmt(tb), offset = dim)
+        ex.addDimensionV(tb, totalH, x0 - dim, fmt(heightMm), offset = dim)
+        ex.addDimensionV(0.0, totalH, x0 - dim * 2.4, fmt(totalH), offset = dim * 2.4)
+
+        val panelW = maxOf(1800.0, (x1 - x0) * 0.6)
+        val panelLeft = x1 + r * 8.0
+        barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        val sheetW = panelLeft + panelW - x0
+        ex.notes(
+            title, sheetW, totalH,
+            "WALL ${fmt(t)} BASE ${fmt(tb)} mm",
+            "",
+            listOf(
+                "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
+                "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
+            ),
+            topGap = dim * 5.0
+        )
     }
 
     // ───────────────────────────────────────────────────────────────────────────

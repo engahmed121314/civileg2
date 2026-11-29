@@ -371,7 +371,9 @@ class CalculatorEngine @Inject constructor(
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
         val suggestions: List<String> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList()
+        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        /** Cover used by the tank engines (mm); 0 = not recorded. */
+        val coverMm: Double = 0.0
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -400,7 +402,14 @@ class CalculatorEngine @Inject constructor(
         val minBearingPressure: Double = 0.0,
         val bearingFS: Double = 0.0,
         val suggestions: List<String> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList()
+        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        // Geometry and bars the drawing needs, taken from the same values the engine designed with (mm). 0 / null = not recorded.
+        val baseThicknessMm: Double = 0.0,
+        val stemTopThicknessMm: Double = 0.0,
+        val toeLengthMm: Double = 0.0,
+        val coverMm: Double = 0.0,
+        val heelReinforcement: ReinforcementBar? = null,
+        val stemDistribution: ReinforcementBar? = null
     ) : Parcelable
 
     // SteelMemberResult moved to SteelEntities.kt
@@ -2656,14 +2665,8 @@ class CalculatorEngine @Inject constructor(
                 result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe,
                 status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 7, title = "Base punching shear (surrogate)",
-                formula = "Not assessed",
-                formulaWithValues = "Applicability, load model and critical perimeter unverified; no verdict",
-                result = "NOT ASSESSED", unit = "",
-                codeReference = ref, status = StepStatus.INFO
             )
+            // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
 
         return TankResult(
@@ -2673,7 +2676,8 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
-            calculationSteps = steps
+            calculationSteps = steps,
+            coverMm = 50.0  // MIN_COVER in ECPTank, ACITank (and SBCTank)
         )
     }
 
@@ -2803,7 +2807,13 @@ class CalculatorEngine @Inject constructor(
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
-            calculationSteps = steps
+            calculationSteps = steps,
+            baseThicknessMm = baseThick * 1000.0, stemTopThicknessMm = stemTopThick * 1000.0,
+            toeLengthMm = input.toeLength * 1000.0,
+            // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
+            coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
+            heelReinforcement = parseBarSpec(res.heelRebar, 0.0),
+            stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0)
         )
     }
 

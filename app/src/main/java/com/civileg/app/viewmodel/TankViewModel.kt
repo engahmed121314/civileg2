@@ -117,14 +117,19 @@ class TankViewModel @Inject constructor(
     /** Standalone DXF sheet for the current tank design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
+        val base = res.baseReinforcement
+        val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
         return com.civileg.app.utils.ElementDxfDrawings.tankSection(
             title = "TANK ${res.type.displayName}",
             widthMm = res.width * 1000.0,
             heightMm = res.height * 1000.0,
             wallThicknessMm = res.wallThickness,
-            coverMm = 40.0,
+            coverMm = res.coverMm,
             barDiaMm = res.wallReinforcement.diameter.toDouble(),
-            barSpacingMm = res.wallReinforcement.spacing.toDouble()
+            barSpacingMm = res.wallReinforcement.spacing,
+            baseThicknessMm = res.baseThickness,
+            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null
         )
     }
 

@@ -130,15 +130,24 @@ class RetainingWallViewModel @Inject constructor(
     /** Standalone DXF sheet for the current retaining wall design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
+        // Results without the engine's own base geometry cannot be drawn truthfully: no sheet, the screen keeps its fallback.
+        if (currentResult.baseThicknessMm <= 0.0 || currentResult.coverMm <= 0.0) return null
+        fun perM(b: com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar?) =
+            b?.takeIf { it.numBars > 0 }?.let { com.civileg.app.utils.ElementDxfDrawings.BarsPerM(it.diameter.toDouble(), it.numBars) }
         return com.civileg.app.utils.ElementDxfDrawings.retainingWallSection(
             title = "RETAINING WALL",
             baseWidthMm = currentResult.baseWidth,
-            baseThicknessMm = currentResult.stemThickness * 1.2,
+            baseThicknessMm = currentResult.baseThicknessMm,
             stemHeightMm = currentResult.height * 1000.0,
             stemThicknessMm = currentResult.stemThickness,
-            coverMm = 50.0,
+            coverMm = currentResult.coverMm,
             barDiaMm = currentResult.stemReinforcement.diameter.toDouble(),
-            barSpacingMm = currentResult.stemReinforcement.spacing.toDouble()
+            barSpacingMm = currentResult.stemReinforcement.spacing,
+            stemTopThicknessMm = currentResult.stemTopThicknessMm,
+            toeLengthMm = currentResult.toeLengthMm,
+            toeBars = perM(currentResult.baseReinforcement),
+            heelBars = perM(currentResult.heelReinforcement),
+            distBars = perM(currentResult.stemDistribution)
         )
     }
 
