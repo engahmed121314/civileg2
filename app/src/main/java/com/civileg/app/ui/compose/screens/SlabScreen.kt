@@ -922,14 +922,14 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         Icon(
                             if (res.type != CalculatorEngine.SlabType.HOLLOW_BLOCK && res.isSafe || res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && res.engineeringAcceptance) Icons.Default.CheckCircle else Icons.Default.Warning,
                             contentDescription = null,
-                            tint = if (if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) res.engineeringAcceptance else res.isSafe) Color(0xFF2E7D32) else Color.Red,
+                            tint = if (if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) res.engineeringAcceptance else res.isSafe) Color(0xFFE65100) else Color.Red,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         AppText(
-                            if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) "INCOMPLETE - not accepted" else if (res.isSafe) stringResource(R.string.slab_safe) else stringResource(R.string.slab_unsafe),
+                            if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) "INCOMPLETE - not accepted" else if (res.isSafe) "PRELIMINARY - computed checks pass, not a full safety verdict" else stringResource(R.string.slab_unsafe),
                             fontWeight = FontWeight.Bold,
-                            color = if (if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) res.engineeringAcceptance else res.isSafe) Color(0xFF2E7D32) else Color.Red
+                            color = if (res.isSafe || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && res.engineeringAcceptance)) Color(0xFFE65100) else Color.Red
                         )
                     }
                 }

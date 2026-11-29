@@ -139,7 +139,24 @@ class ECPColumn : ColumnDesign {
         } ?: 16.0
         
         val barArea = PI * barDiameter * barDiameter / 4
-        val numberOfBars = ceil(requiredSteelArea / barArea).toInt().coerceIn(4, 32)
+        // El-Leithy, Design of Short Columns p.5: the number of bars of each diameter must be even and the bars symmetric about the C.G.
+        // (4 bars at least, one in every corner), so an odd result is rounded up to the next even number.
+        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceIn(4, 32)
+        val numberOfBars = if (barsForArea % 2 == 0) barsForArea else barsForArea + 1
+        if (numberOfBars != barsForArea) {
+            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: El-Leithy Design of Short Columns p.5 requires an even number of bars, symmetric about the C.G.")
+        }
+        // El-Leithy p.5: at least 70 mm between consecutive bars, bars on the outer perimeter only. Largest bar count that fits on the perimeter:
+        run {
+            val edge = getMinCover() + 10.0 + barDiameter / 2.0 // cover + tie (10 mm floor) + half bar
+            val pitch = 70.0 + barDiameter
+            val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
+            val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
+            val maxFit = 2 * (kx + ky)
+            if (numberOfBars > maxFit) {
+                warnings.add("El-Leithy Design of Short Columns p.5: $numberOfBars bars of dia ${"%.0f".format(barDiameter)} mm do not fit on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm at 70 mm clear spacing (at most $maxFit fit). Increase the section or change the bar diameter.")
+            }
+        }
         val astProvided = numberOfBars * barArea
         
         // حساب الكانات
