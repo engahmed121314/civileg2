@@ -154,6 +154,7 @@ fun SmartEstimatorProContent(viewModel: BOQViewModel) {
     var selectedCurrency by remember { mutableStateOf("EGP") }
     var showCurrencyMenu by remember { mutableStateOf(false) }
     
+    var inputError by remember { mutableStateOf<String?>(null) }
     var trialRunLog by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -214,18 +215,41 @@ fun SmartEstimatorProContent(viewModel: BOQViewModel) {
             AppButton(
                 label = stringResource(R.string.boq_generate_report),
                 onClick = {
-                    val a = area.toDoubleOrNull() ?: 0.0
-                    val f = floors.toIntOrNull() ?: 1
-                    val lp = landPrice.toDoubleOrNull() ?: 0.0
-                    val sp = sellingPrice.toDoubleOrNull() ?: 0.0
-                    when (category) {
-                        EstimationEngine.ProjectCategory.FULL_PROJECT,
-                        EstimationEngine.ProjectCategory.INVESTMENT_STUDY ->
-                            viewModel.estimateFullProject(projectType, a, f, hasBasement, factoryType, lp, sp, selectedCurrency)
-                        EstimationEngine.ProjectCategory.APARTMENT_FINISHING ->
-                            viewModel.estimateApartmentFinishingPro(a, selectedCurrency)
-                        EstimationEngine.ProjectCategory.SPECIFIC_ITEM ->
-                            viewModel.estimateSpecificItem("Item", a, 1.0, selectedCurrency)
+                    val a = area.trim().toDoubleOrNull()
+                    val floorsNeeded =
+                        (category == EstimationEngine.ProjectCategory.FULL_PROJECT ||
+                            category == EstimationEngine.ProjectCategory.INVESTMENT_STUDY) &&
+                            projectType != EstimationEngine.FullProjectType.FACTORY
+                    val f = floors.trim().toIntOrNull()
+                    val lpRaw = landPrice.trim()
+                    val spRaw = sellingPrice.trim()
+                    // Prices are optional: blank means not provided (0.0); a non-blank
+                    // value must parse as a non-negative number.
+                    val lp = if (lpRaw.isEmpty()) 0.0 else lpRaw.toDoubleOrNull()
+                    val sp = if (spRaw.isEmpty()) 0.0 else spRaw.toDoubleOrNull()
+                    inputError = when {
+                        a == null || a <= 0.0 ->
+                            "Invalid area: enter a positive number (got \"${area.trim()}\")"
+                        floorsNeeded && (f == null || f < 1) ->
+                            "Invalid number of floors: enter a whole number of at least 1 (got \"${floors.trim()}\")"
+                        lp == null || lp < 0.0 ->
+                            "Invalid land price: enter a non-negative number or leave blank (got \"$lpRaw\")"
+                        sp == null || sp < 0.0 ->
+                            "Invalid selling price: enter a non-negative number or leave blank (got \"$spRaw\")"
+                        else -> null
+                    }
+                    if (inputError == null) {
+                        val areaVal = a!!
+                        val floorsVal = f ?: 1
+                        when (category) {
+                            EstimationEngine.ProjectCategory.FULL_PROJECT,
+                            EstimationEngine.ProjectCategory.INVESTMENT_STUDY ->
+                                viewModel.estimateFullProject(projectType, areaVal, floorsVal, hasBasement, factoryType, lp ?: 0.0, sp ?: 0.0, selectedCurrency)
+                            EstimationEngine.ProjectCategory.APARTMENT_FINISHING ->
+                                viewModel.estimateApartmentFinishingPro(areaVal, selectedCurrency)
+                            EstimationEngine.ProjectCategory.SPECIFIC_ITEM ->
+                                viewModel.estimateSpecificItem("Item", areaVal, 1.0, selectedCurrency)
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -233,6 +257,12 @@ fun SmartEstimatorProContent(viewModel: BOQViewModel) {
                 loading = isLoading,
                 fontWeight = FontWeight.Bold
             )
+        }
+
+        inputError?.let { err ->
+            item {
+                AppText(err, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
         }
 
         trialRunLog?.let { log ->
@@ -292,7 +322,7 @@ fun DesignsBOQContent(
                     projects.forEach { project -> Tab(selected = project.id == selectedProjectId, onClick = { selectedProjectId = project.id; selectedDesignId = -1L; boqViewModel.clearResult() }, text = { AppText(project.name) }) }
                 }
             }
-            item { TotalCostCard(projectDesigns.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }) }
+            item { TotalCostCard(BOQTotals.pricedTotal(projectDesigns), projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }) }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(
@@ -402,7 +432,7 @@ private fun exportEstimationPdf(context: Context, result: EstimationEngine.Estim
 
 private fun exportProjectBOQPdf(context: Context, name: String, designs: List<com.civileg.app.db.Design>) {
     try {
-        val file = PdfGenerator.generateBOQReport(context, name, designs.sumOf { it.totalCost }, designs.sumOf { it.concreteVolume }, designs.sumOf { it.steelWeight }, designs.map { it.name to it.totalCost })
+        val file = PdfGenerator.generateBOQReport(context, name, BOQTotals.pricedTotal(designs), designs.sumOf { it.concreteVolume }, designs.sumOf { it.steelWeight }, designs.map { it.name to it.totalCost })
         sharePdf(context, file)
     } catch (e: Exception) { Toast.makeText(context, context.getString(R.string.boq_export_failed_title), Toast.LENGTH_SHORT).show() }
 }
