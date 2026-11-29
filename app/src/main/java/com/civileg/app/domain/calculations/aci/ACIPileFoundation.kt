@@ -370,7 +370,9 @@ class ACIPileFoundation : PileFoundationDesign {
 
         // Thickness-independent demands
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        val VuBeam = maxPileReaction * (n / 2.0)  // one-way shear: the pile row beyond the section, at max reaction
+        // Pile column centre offsets from the cap centre along the cap width (CAP-SHEAR-1)
+        val pileXs = (0 until gridCols).map { (it - (gridCols - 1) / 2.0) * s }
+        var VuBeam = 0.0  // one-way shear demand, d-dependent per ACI 318-14 13.4.2.5 (set inside the loop)
         val Mu = maxPileReaction * shearSpan  // kN*mm (reaction kN x shearSpan mm)
         // Mu is in kN*mm, so N*mm = kN*mm x 1e3. The old factor 1e6 inflated
         // the moment 1000x, driving Rn to ~1343 MPa, rhoReq past the 0.025 cap,
@@ -391,7 +393,9 @@ class ACIPileFoundation : PileFoundationDesign {
         // Iterate +50 mm until punching (ACI 318-14 Table 22.6.5.2), one-way shear (Eq 22.5.5.1) and
         // the rho <= 0.025 flexure limit all pass; capped at 2500 mm, where the checks stay false and
         // the result fails honestly.
-        var capThickness = max(300.0, dPile * 0.5 + 150.0)
+        // ACI 318-14 13.4.2.1 (= SBC 304-CR-18 13.4.2.1, printed p.97 of the SBC): the cap's
+        // effective depth of bottom reinforcement is at least 300 mm, so start at d = 300.
+        var capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
         val maxCapThickness = 2500.0
         var dCap = 0.0
         var bo = 0.0
@@ -421,7 +425,21 @@ class ACIPileFoundation : PileFoundationDesign {
             punchStress = VuPunch / (bo * dCap).coerceAtLeast(1.0) * 1000.0
             punchCapacity = PHI_SHEAR * vcPunchStress
 
-            // ── Beam shear (ACI 22.5.5: Vc = 0.17·λ·√f'c·b·d) ──────────
+            // ── One-way (beam) shear, section at d from the column face (ACI 22.5.5) ──
+            // ACI 318-14 13.4.2.5, identical to SBC 304-CR-18 13.4.2.5 (printed p.97 of the SBC,
+            // CAP-SHEAR-1): full reaction for a pile centre dPile/2 or more outside the section,
+            // zero for dPile/2 or more inside, linear interpolation between.
+            val sectionX = colW / 2.0 + dCap
+            var pileShearCount = 0.0
+            for (x in pileXs) {
+                val distOut = x - sectionX
+                pileShearCount += when {
+                    distOut >= dPile / 2.0 -> 1.0
+                    distOut <= -dPile / 2.0 -> 0.0
+                    else -> (distOut + dPile / 2.0) / dPile
+                }
+            }
+            VuBeam = maxPileReaction * gridRows * pileShearCount  // one side of a symmetric grid; max reaction (conservative)
             val vcBeam = PHI_SHEAR * 0.17 * sqrt(fc) * capLength * dCap / 1000.0
             beamOk = VuBeam <= vcBeam
             beamShearStress = VuBeam / (capLength * dCap).coerceAtLeast(1.0) * 1000.0

@@ -368,7 +368,9 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // Thickness-independent demands
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        val VuBeam = maxPileReaction * (n / 2.0)  // one-way shear: the pile row beyond the section, at max reaction
+        // Pile column centre offsets from the cap centre along the cap width (CAP-SHEAR-1)
+        val pileXs = (0 until gridCols).map { (it - (gridCols - 1) / 2.0) * s }
+        var VuBeam = 0.0  // one-way shear demand, d-dependent per SBC 13.4.2.5 (set inside the loop)
         val Mu = maxPileReaction * shearSpan / 1000.0  // kN.m (kN x mm -> kN.mm, /1000) — cantilever-strip model
         val MuNmm = Mu * 1e6
         val b = capLength  // mm
@@ -380,7 +382,9 @@ class SBCPileFoundation : PileFoundationDesign {
         // +50 mm until punching (SBC 304 Table 22.6.5.2, printed p.178), one-way shear (Eq 22.5.5.1,
         // printed p.173) and the flexure singly-reinforced limit all pass; capped at 2500 mm, where
         // the checks stay false and the result fails honestly.
-        var capThickness = max(300.0, dPile * 0.5 + 150.0)  // SBC min 300mm lower bound
+        // SBC 304-CR-18 13.4.2.1 (printed p.97): the cap's effective depth of bottom reinforcement
+        // is at least 300 mm, so start at d = 300 rather than t = 300.
+        var capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
         val maxCapThickness = 2500.0
         var dCap = 0.0
         var bo = 0.0
@@ -410,7 +414,23 @@ class SBCPileFoundation : PileFoundationDesign {
             punchStress = VuPunch * 1000.0 / (bo * dCap)  // MPa
             punchCapacity = vcStress  // MPa
 
-            // ── Beam shear check (at pile face) ───────────────────────
+            // ── One-way (beam) shear check, section at d from the column face ──
+            // SBC 304-CR-18 13.4.2.5 (printed p.97) (CAP-SHEAR-1): a pile whose centre is dPile/2
+            // or more OUTSIDE the section contributes its full reaction; dPile/2 or more INSIDE
+            // contributes zero; between the two, linear interpolation. The old model counted every
+            // pile beyond the section in full, which drove unrealistic thicknesses (1850 mm for a
+            // 9-pile cap -> 1300 mm here).
+            val sectionX = colW / 2.0 + dCap
+            var pileShearCount = 0.0
+            for (x in pileXs) {
+                val distOut = x - sectionX
+                pileShearCount += when {
+                    distOut >= dPile / 2.0 -> 1.0
+                    distOut <= -dPile / 2.0 -> 0.0
+                    else -> (distOut + dPile / 2.0) / dPile
+                }
+            }
+            VuBeam = maxPileReaction * gridRows * pileShearCount  // one side of a symmetric grid; max reaction (conservative)
             val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed p.173)
             beamOk = VuBeam <= vcBeam
             beamShearStress = VuBeam * 1000.0 / (capLength * dCap)  // MPa

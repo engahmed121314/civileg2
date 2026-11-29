@@ -474,10 +474,27 @@ class ECPPileFoundation : PileFoundationDesign {
             // 5. Beam shear at d from the column face: piles whose centres lie beyond the section count in full,
             // the others not at all (centre rule; fractional pile-diameter rule NOT ASSESSED). Section across the full cap
             // width for shear along X, and across the full cap length for shear along Y.
-            val nBeyondX = xs.count { it > colL / 2.0 + d } * nRows
-            val nBeyondY = ys.count { it > colW / 2.0 + d } * nCols
-            val Vu_x = nBeyondX * maxPileReaction  // kN, per side
-            val Vu_y = nBeyondY * maxPileReaction
+            // CAP-SHEAR-1: no pile-cap one-way shear clause could be located in the ECP 203-2025
+            // scan (image-only PDF, chapter 4-3 covers beams and slabs), so the printed rule
+            // SBC 304-CR-18 13.4.2.5 (p.97) is adopted here as a labelled literature method,
+            // replacing the cruder centre-beyond-the-section count: full reaction for a pile
+            // centre Dp/2 or more outside the section (at d from the column face), zero for
+            // Dp/2 or more inside, linear interpolation between.
+            fun pileShearCount(positions: List<Double>, faceHalf: Double): Double {
+                val section = faceHalf + d
+                var count = 0.0
+                for (p in positions) {
+                    val distOut = p - section
+                    count += when {
+                        distOut >= Dp / 2.0 -> 1.0
+                        distOut <= -Dp / 2.0 -> 0.0
+                        else -> (distOut + Dp / 2.0) / Dp
+                    }
+                }
+                return count
+            }
+            val Vu_x = pileShearCount(xs, colL / 2.0) * nRows * maxPileReaction  // kN, per side
+            val Vu_y = pileShearCount(ys, colW / 2.0) * nCols * maxPileReaction
             beamShearStress = kotlin.math.max(
                 (Vu_x * 1000.0) / (capWidth * d),
                 (Vu_y * 1000.0) / (capLength * d)
