@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamRowFit
 import kotlin.math.*
 
 /**
@@ -64,42 +66,19 @@ class ECPDoublyReinforcedBeam {
     }
 
     /**
-     * Calculate K_balanced per ECP 203
-     * K_bal = 0.36 * (fcu / (fy/gamma_s)) * (gamma_c / (1 + fy/(gamma_s * 440)))
-     *
-     * This formula derives from the strain compatibility condition at the balanced
-     * state, where the concrete reaches its ultimate strain (0.003) simultaneously
-     * with the tension steel reaching its yield strain.
+     * K_bal (maximum K of a singly reinforced section), ECP 203-2025 printed pages 4-4 to 4-6 (read by the team from the scan; the app owner holds the PDF):
+     * stress block a = 0.8c with stress 0.67 fcu/gamma_c and eps_cu = 0.003 (p.4-4), Eq 4-1 and 4-2 (p.4-5), c_max/d from Table 4-1 (p.4-6, 0.41 at fy 420),
+     * Eq 4-4 Mu,max = Rmax fcu b d^2 / gamma_c. Same value as ECPBeam.kMax. The old form used a = 0.9c from a strain balance,
+     * which is not what the code prints.
      */
     fun calculateKBal(fcu: Double, fy: Double): Double {
-        // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
-        val epsilonCu = 0.003
-        val epsilonY = fy / (200000.0 * GAMMA_S)
-        val aOverDBal = 0.9 * epsilonCu / (epsilonCu + epsilonY)
-        val kBal = (0.67 / GAMMA_C) * aOverDBal * (1.0 - aOverDBal / 2.0)
-        return kBal
+        return ECPBeam.kMax(fy)
     }
 
-    /**
-     * Calculate K_balanced using strain compatibility method (alternative, more rigorous).
-     * ECP 203 Clause 4-2-2-1:
-     *   K_bal = (0.67/gamma_c) * (a/d) * (1 - a/(2d))
-     *   where a/d = beta * epsilon_cu / (epsilon_cu + fy/(Es * gamma_s))
-     *
-     * @return K_bal value
-     */
-    fun calculateKBalStrainCompatibility(fcu: Double, fy: Double): Double {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        val epsilonY = fy / (E_S * GAMMA_S)
-        val cOverD = EPSILON_CU / (EPSILON_CU + epsilonY)
-        val beta = 0.9  // Whitney stress block factor per ECP 203
-        val aOverD = beta * cOverD
-        return (0.67 / GAMMA_C) * aOverD * (1.0 - aOverD / 2.0)
-    }
+    /** Same as [calculateKBal] (kept for callers; the strain-balance variant it replaced used a = 0.9c, not the code's 0.8c and Table 4-1). */
+    fun calculateKBalStrainCompatibility(fcu: Double, fy: Double): Double = calculateKBal(fcu, fy)
 
     /**
      * Calculate R_balanced = K_bal * (1 - 0.5 * K_bal)
@@ -132,6 +111,47 @@ class ECPDoublyReinforcedBeam {
         tensionBarDia: Int = 20,
         compBarDia: Int = 16
     ): DoublyReinforcedBeamResult {
+        // Bars are laid out by the section width (El-Leithy, Details of Reinforcement for Beams, p.3-4, via BeamBarLayout).
+        // When they need more than one row the steel centroid moves: d (tension) and d' (compression) change, and the whole
+        // design is run again with them until the bar counts stop changing. Single row: shifts are 0 and nothing changes.
+        val code = BeamBarLayout.Code.ECP
+        var shiftT = 0.0
+        var shiftC = 0.0
+        var res = designAt(mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
+        var tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
+        var cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
+        var converged = false
+        for (i in 0 until 6) {
+            val nt = BeamRowFit.shiftMm(tl)
+            val nc = cl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
+            if (kotlin.math.abs(nt - shiftT) < 0.01 && kotlin.math.abs(nc - shiftC) < 0.01) { converged = true; break }
+            shiftT = nt; shiftC = nc
+            res = designAt(mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
+            tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
+            cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
+        }
+        val notes = res.warnings.toMutableList()
+        notes.add("Tension bars: ${tl.sentence}")
+        cl?.let { notes.add("Compression bars: ${it.sentence}") }
+        if (shiftT > 0.5) notes.add("Tension steel needs ${tl.rows.size} rows: d reduced by ${"%.0f".format(shiftT)} mm to the steel centroid and the design repeated with it")
+        if (shiftC > 0.5) notes.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(shiftC)} mm and the design repeated with it")
+        if (!converged) notes.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d and needs more steel. The section is too small for this moment. Enlarge it; the numbers shown are not a design.")
+        val layoutOk = converged && tl.ok && (cl?.ok ?: true)
+        return res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
+    }
+
+    private fun designAt(
+        mu: Double,
+        b: Double,
+        h: Double,
+        fcu: Double,
+        fy: Double,
+        cover: Double,
+        tensionBarDia: Int,
+        compBarDia: Int,
+        shiftT: Double,
+        shiftC: Double
+    ): DoublyReinforcedBeamResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -141,8 +161,8 @@ class ECPDoublyReinforcedBeam {
         val warnings = mutableListOf<String>()
 
         // ==================== Section Geometry ====================
-        val d = h - cover - tensionBarDia / 2.0     // Effective depth to tension steel
-        val dPrime = cover + compBarDia / 2.0        // Depth to compression steel centroid
+        val d = h - cover - tensionBarDia / 2.0 - shiftT     // Effective depth to tension steel (shiftT: centroid shift when >1 row, BeamRowFit)
+        val dPrime = cover + compBarDia / 2.0 + shiftC        // Depth to compression steel centroid (shiftC: centroid shift when >1 row)
 
         // ==================== Material Properties ====================
         val fs = fy / GAMMA_S                          // Design yield stress (MPa)
@@ -176,8 +196,8 @@ class ECPDoublyReinforcedBeam {
         val asMaxValue = 0.04 * b * h
 
         // ==================== Neutral Axis Depth ====================
-        val epsilonY = fy / (E_S * GAMMA_S)
-        val naBalanced = (EPSILON_CU / (EPSILON_CU + epsilonY)) * d
+        // c_max/d from ECP 203-2025 Table 4-1 (p.4-6), the neutral axis limit of the singly reinforced section
+        val naBalanced = ECPBeam.cMaxOverD(fy) * d
 
         if (!needsCompressionSteel) {
             // ========== SINGLY REINFORCED IS SUFFICIENT ==========
@@ -262,14 +282,20 @@ class ECPDoublyReinforcedBeam {
 
         // ===== Compression steel area =====
         // As' = Mu_excess / (fs * (d - d'))
-        val asCompressionValue = if (leverArmExcess > 0) {
-            MuExcess / (fs * leverArmExcess)
+        // Compression steel stress by strain compatibility at the balanced neutral axis (c = naBalanced):
+        // eps's = eps_cu (c - d')/c; fs' = min(fs, Es * eps's). The old form assumed fs' = fs (yield) with no check,
+        // which overstates the capacity when d' is large (false SAFE). Not an ECP page citation: standard plane-section statics.
+        val epsCompSteel = EPSILON_CU * (naBalanced - dPrime) / naBalanced
+        val fsComp = (E_S * epsCompSteel).coerceIn(0.0, fs)
+        if (fsComp < fs) warnings.add("Compression steel does not yield at balance (d'/c too large): stress used ${String.format("%.0f", fsComp)} MPa instead of ${String.format("%.0f", fs)} MPa")
+        val asCompressionValue = if (leverArmExcess > 0 && fsComp > 0) {
+            MuExcess / (fsComp * leverArmExcess)
         } else {
             0.0
         }
 
-        // Additional tension steel to balance compression steel
-        val asTensionFromCompValue = asCompressionValue
+        // Additional tension steel to balance the compression force: As2 * fs = As' * fs'
+        val asTensionFromCompValue = asCompressionValue * fsComp / fs
 
         // Total tension steel
         var asTotal = asTensionConcrete + asTensionFromCompValue
@@ -306,7 +332,10 @@ class ECPDoublyReinforcedBeam {
 
         // ===== Capacity Check =====
         // phi*Mn = As1 * fs * z_bal + As' * fs * (d - d')
-        val capacityNmm = asTensionConcrete * fs * zBalanced + asCompProvided * fs * leverArmExcess
+        // Provided areas govern: the couple is limited by the smaller of the compression force and the tension steel left after As1.
+        val as1 = minOf(asTensionConcrete, asTensionProvided)
+        val as2 = minOf(asCompProvided * fsComp / fs, (asTensionProvided - as1).coerceAtLeast(0.0))
+        val capacityNmm = as1 * fs * zBalanced + as2 * fs * leverArmExcess
         val capacity = capacityNmm / 1e6  // kN.m
         val utilizationRatio = if (capacity > 0) mu / capacity else 2.0
 
@@ -327,15 +356,7 @@ class ECPDoublyReinforcedBeam {
             }
         }
 
-        // ===== Spacing Check =====
-        val clearSpacing = if (tensCount > 1) {
-            (b - 2 * cover - 2 * 10 - tensCount * tensionBarDia) / (tensCount - 1)
-        } else {
-            b - 2 * cover
-        }
-        if (clearSpacing < 25 || (tensCount > 1 && clearSpacing < tensionBarDia)) {
-            warnings.add("Bar spacing ${String.format("%.0f", clearSpacing)} mm is tight - consider two layers or larger bars")
-        }
+        // Bar spacing is checked by BeamBarLayout in design() (rows by width); the old one-row spacing estimate is removed.
 
         val isSafe = utilizationRatio <= 1.0 && asTotal <= asMaxValue && leverArmExcess >= 40.0
 
@@ -395,70 +416,30 @@ class ECPDoublyReinforcedBeam {
     }
 
     /**
-     * Quick capacity estimate for a doubly reinforced section.
-     *
-     * @param b Section width (mm)
-     * @param d Effective depth (mm)
-     * @param dPrime Depth to compression steel (mm)
-     * @param fcu Concrete strength (MPa)
-     * @param fy Steel yield strength (MPa)
-     * @param asTension Provided tension steel area (mm^2)
-     * @param asCompression Provided compression steel area (mm^2)
-     * @return Moment capacity in kN.m
-     */
-    fun calculateCapacity(
-        b: Double,
-        d: Double,
-        dPrime: Double,
-        fcu: Double,
-        fy: Double,
-        asTension: Double,
-        asCompression: Double
-    ): Double {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("b", b)
-        InputGuard.positive("d", d)
-        val fs = fy / GAMMA_S
-        val fc = 0.67 * fcu / GAMMA_C
-
-        // Compression force in concrete
-        val a = (asTension * fs - asCompression * fs) / (fc * b).coerceAtLeast(1.0)
-        val aClamped = a.coerceIn(0.0, 0.8 * d)
-
-        // Lever arm
-        val z = d - aClamped / 2.0
-
-        // Moment capacity
-        val Mn = asTension * fs * z + asCompression * fs * (d - dPrime)
-        return Mn / 1e6  // kN.m
-    }
-
-    /**
-     * Generate bar alternatives for a given required area.
+     * Bar alternatives for a required area, each one laid out by the section width (BeamBarLayout, El-Leithy p.3-4).
+     * Only diameters in El-Leithy's table (12, 16, 18, 20, 22, 25) that fit within 3 rows are listed.
+     * The old list (10 to 32 mm, count capped at 12) had no source and could list bars that do not fit.
      *
      * @param requiredArea Required steel area (mm^2)
-     * @param preferredDia Preferred bar diameter (mm), default 0 = auto-select
-     * @return List of alternative bar combinations as strings
+     * @param widthMm Section width (mm)
+     * @param coverToBarMm Concrete face to bar surface (mm), as in [design]
      */
     fun getBarAlternatives(
         requiredArea: Double,
-        preferredDia: Int = 0
+        widthMm: Double,
+        coverToBarMm: Double = 50.0
     ): List<String> {
         val alternatives = mutableListOf<String>()
-        val availableBars = listOf(10, 12, 14, 16, 18, 20, 22, 25, 28, 32)
-
-        for (dia in availableBars) {
+        for (dia in BeamBarLayout.DIAMETERS) {
             val barArea = PI * (dia.toDouble() / 2.0).pow(2)
-            val count = ceil(requiredArea / barArea).toInt().coerceIn(2, 12)
-            val provided = count * barArea
-            val ratio = requiredArea / provided
+            val count = ceil(requiredArea / barArea - 1e-9).toInt().coerceAtLeast(2)
+            val l = BeamRowFit.layout(BeamBarLayout.Code.ECP, widthMm, dia, count, coverToBarMm)
+            if (!l.ok) continue
+            val ratio = requiredArea / (count * barArea)
             if (ratio in 0.5..1.0) {
                 alternatives.add("${count}\u03A6${dia} (${(ratio * 100).toInt()}% used)")
             }
         }
-
         return alternatives.take(5)
     }
 
