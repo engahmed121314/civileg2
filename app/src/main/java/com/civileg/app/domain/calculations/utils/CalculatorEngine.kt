@@ -413,9 +413,6 @@ class CalculatorEngine @Inject constructor(
         val suggestions: List<String> = emptyList(),
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         // Geometry and bars the drawing needs, taken from the same values the engine designed with (mm). 0 / null = not recorded.
-        val baseThicknessMm: Double = 0.0,
-        val stemTopThicknessMm: Double = 0.0,
-        val toeLengthMm: Double = 0.0,
         val coverMm: Double = 0.0,
         val heelReinforcement: ReinforcementBar? = null,
         val stemDistribution: ReinforcementBar? = null
@@ -2830,8 +2827,6 @@ class CalculatorEngine @Inject constructor(
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
             calculationSteps = steps,
-            baseThicknessMm = baseThick * 1000.0, stemTopThicknessMm = stemTopThick * 1000.0,
-            toeLengthMm = input.toeLength * 1000.0,
             // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
             heelReinforcement = parseBarSpec(res.heelRebar, 0.0),

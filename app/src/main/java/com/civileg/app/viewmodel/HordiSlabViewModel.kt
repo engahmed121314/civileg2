@@ -162,7 +162,7 @@ class HordiSlabViewModel @Inject constructor(
         // Only an explicit case with adopted main bars that passed the review draws; never legacy or assumed bars.
         if (scheduleFor(snapshot) == null) return null
         val det = p.detailCase.detailing ?: return null
-        if (det.barsPerRib <= 0 || det.mainBarDiaMm <= 0) return null
+        if (det.barsPerRib <= 0 || det.mainBarDiameterMm <= 0) return null
         val span = p.detailCase.clearSpanMm ?: p.span
         val ribs = (p.detailCase.actualRibCount ?: 0).coerceIn(1, 12)
         return com.civileg.app.utils.ElementDxfDrawings.ribSheet(
