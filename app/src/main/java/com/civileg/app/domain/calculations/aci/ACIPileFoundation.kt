@@ -173,23 +173,47 @@ class ACIPileFoundation : PileFoundationDesign {
         if (!capResult.beamShearOk) warnings.add("Pile cap beam shear FAIL (ACI 22.5.5)")
 
         // ── 8. Overall safety ─────────────────────────────────────
-        val netCapacity = capacity.allowableCapacity - negSkinFriction
-        val axialOk = netCapacity >= input.axialLoad
+        // PILE-AXIAL-1: capacity.allowableCapacity is the allowable capacity of ONE pile and input.axialLoad is
+        // the TOTAL load on the cap. The old code compared them directly (netCapacity >= input.axialLoad),
+        // divided the total by the per-pile net capacity for the utilisation, and clamped the result to 2.0,
+        // so a cap that was 2x or 20x overstressed both read 200%. Every ratio below is demand/capacity for
+        // one pile, the dragload is added to the per-pile load, and the utilisation is the largest named
+        // ratio with no clamp.
+        val loadPerPile = input.axialLoad / input.numberOfPiles
+        val allowablePerPile = capacity.allowableCapacity * groupResult.efficiencyFactor
+        val axialDemandPerPile = loadPerPile + negSkinFriction
+        val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        val axialOk = axialUtil <= 1.0
         val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
             input.lateralLoad / lateralResult.allowableLateralCapacity
         } else 0.0
-        val maxUtil = maxOf(
-            if (netCapacity > 0) input.axialLoad / netCapacity else 2.0,
-            lateralUtilRatio,
-            capacity.utilizationRatio
-        )
-        // ACI: cap shear + pile structural must also pass (louder than legacy)
+        val settlementUtil = if (settlement.allowableSettlement > 0.0)
+            settlement.totalSettlement / settlement.allowableSettlement else 0.0
+        val punchingUtil = if (capResult.punchingShearCapacity > 0.0)
+            capResult.punchingShearStress / capResult.punchingShearCapacity else 0.0
+        val beamShearUtil = if (capResult.beamShearCapacity > 0.0)
+            capResult.beamShearStress / capResult.beamShearCapacity else 0.0
+        val steelUtil = if (pileReinf.isSafe) 0.0 else 1.0
+        val governingCheck = listOf(
+            "axial capacity (load + dragload)" to axialUtil,
+            "settlement" to settlementUtil,
+            "cap punching shear" to punchingUtil,
+            "cap one-way shear" to beamShearUtil,
+            "lateral load" to lateralUtilRatio,
+            "pile longitudinal steel" to steelUtil
+        ).maxByOrNull { it.second }?.first ?: "none"
+        val maxUtil = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil)
+        // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
         val overallSafe = axialOk && lateralOk && settlement.isOk && pileReinf.isSafe &&
             capResult.punchingShearOk && capResult.beamShearOk
 
         if (!axialOk) warnings.add(String.format(
-            "Pile capacity %.0f kN < axial load %.0f kN", netCapacity, input.axialLoad
+            "Pile axial %.0f kN per pile (load %.0f + dragload %.0f) > allowable %.0f kN per pile",
+            axialDemandPerPile, loadPerPile, negSkinFriction, allowablePerPile
         ))
+        codeNotes.add(String.format(java.util.Locale.US,
+            "Utilisation %.3f (demand/capacity, one pile): governing check %s; design axial %.1f kN = load %.1f + dragload %.1f kN per pile",
+            maxUtil, governingCheck, axialDemandPerPile, loadPerPile, negSkinFriction))
         if (!settlement.isOk) warnings.add("Settlement exceeds allowable 25 mm")
 
         return PileDesignResult(
@@ -213,7 +237,7 @@ class ACIPileFoundation : PileFoundationDesign {
             negativeSkinFriction = negSkinFriction,
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
-            utilizationRatio = min(maxUtil, 2.0),
+            utilizationRatio = maxUtil,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -525,7 +549,10 @@ class ACIPileFoundation : PileFoundationDesign {
     // ══════════════════════════════════════════════════════════════
 
     override fun calculateSettlement(input: PileInput): PileSettlementResult {
-        val Q = input.axialLoad
+        // PILE-AXIAL-1: single-pile settlement formula (Es * D, with the PILE diameter), so it takes the
+        // load of ONE pile. It was fed the total cap load, which made an n-pile group's settlement n times
+        // too large.
+        val Q = input.axialLoad / input.numberOfPiles
         val D = input.pileDiameter / 1000.0
         val L = input.pileLength
 
