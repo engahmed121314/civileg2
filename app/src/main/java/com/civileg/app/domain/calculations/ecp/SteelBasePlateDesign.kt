@@ -96,7 +96,8 @@ class SteelBasePlateDesign {
         val requiredShear: Double,       // القص المطلوب لكل برغي (kN)
         val embedmentLength: Double,     // طول التثبيت (mm)
         val boltArea: Double,            // مساحة البرغي (mm²)
-        val isSafe: Boolean              // هل التصميم آمن؟
+        val isSafe: Boolean,             // هل التصميم آمن؟
+        val leverArm: Double = 0.0       // C-73: ذراع العزم المفترض (mm) — تقدير 0.4×min(B,L)
     )
 
     /**
@@ -862,14 +863,19 @@ class SteelBasePlateDesign {
         val Ab = PI * boltDiameter.pow(2) / 4.0 // mm²
 
         // ==================== 4.2 حساب سعة الشد ====================
-        // φRn = φ × Fu × Ab  - AISC 360-16 Table J3.2 / §14.3
-        // φ = 0.75 for tension
-        val tensionCapacity = PHI_TENSION_BOLT * boltGrade.fu * Ab / 1000.0 // kN
+        // C-73: φRn = φ × Fnt × Ab — AISC 360-16 Table J3.2 (printed pp.16.1-129/130),
+        // adopted basis (ECP 205 text not available). Anchor-rod tensile strength uses
+        // Fnt = 0.75×Fu (Table J3.2 ratio: A325 620/830 ≈ 0.75, A490 780/1040 = 0.75;
+        // consistent with AISC Design Guide 1 for anchor rods). Was φ × Fu × Ab —
+        // overstated tension capacity by 33%.
+        val fnt = 0.75 * boltGrade.fu
+        val tensionCapacity = PHI_TENSION_BOLT * fnt * Ab / 1000.0 // kN
 
         // ==================== 4.3 حساب سعة القص ====================
-        // φRn = φ × 0.4 × Fu × Ab  (for threaded bolts in shear)
-        // φ = 0.75 for shear (AISC 360-16)
-        val shearCapacity = PHI_TENSION_BOLT * 0.4 * boltGrade.fu * Ab / 1000.0 // kN
+        // C-73: φRn = φ × Fnv × Ab, Fnv = 0.45×Fu (Table J3.2 Group A ratio 372/830,
+        // threads not excluded), adopted basis. Was 0.4×Fu (unsourced).
+        val fnv = 0.45 * boltGrade.fu
+        val shearCapacity = PHI_TENSION_BOLT * fnv * Ab / 1000.0 // kN
 
         // ==================== 4.4 حساب القوى المؤثرة على كل برغي ====================
         // الشد في البراغي ناتج عن العزوم
@@ -880,6 +886,8 @@ class SteelBasePlateDesign {
 
         // الذراع المؤثر (من مركز الضغط إلى مركز مجموعة البراغي المعرضة للشد)
         // للمربع الرباعي: arm ≈ 0.4 × L (تقريباً)
+        // C-73: no anchor-layout input exists, so the lever arm keeps the 0.4 estimate
+        // (compression-zone centroid to tension anchor line); disclosed in codeNotes.
         val arm = 0.4 * min(B, L)
 
         // عدد البراغي في جهة الشد (نصف العدد تقريباً)
@@ -937,7 +945,8 @@ class SteelBasePlateDesign {
             requiredShear = requiredShear,
             embedmentLength = embedmentLength,
             boltArea = Ab,
-            isSafe = isSafe
+            isSafe = isSafe,
+            leverArm = arm
         )
     }
 
@@ -1034,7 +1043,8 @@ class SteelBasePlateDesign {
         InputGuard.positive("diameter", diameter)
         InputGuard.positive("fu", fu)
         val Ab = calculateBoltArea(diameter)
-        return PHI_TENSION_BOLT * fu * Ab / 1000.0 // kN
+        // C-73: Fnt = 0.75×Fu (Table J3.2 ratio / AISC DG1 anchor rods, adopted basis)
+        return PHI_TENSION_BOLT * 0.75 * fu * Ab / 1000.0 // kN
     }
 
     /**
@@ -1052,7 +1062,8 @@ class SteelBasePlateDesign {
         InputGuard.positive("diameter", diameter)
         InputGuard.positive("fu", fu)
         val Ab = calculateBoltArea(diameter)
-        return PHI_TENSION_BOLT * 0.4 * fu * Ab / 1000.0 // kN
+        // C-73: Fnv = 0.45×Fu (Table J3.2 Group A ratio, adopted basis)
+        return PHI_TENSION_BOLT * 0.45 * fu * Ab / 1000.0 // kN
     }
 
     /**

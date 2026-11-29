@@ -98,8 +98,12 @@ class ECPHordiRibEstimateTest {
         // blockK = 2550 and asCalc = 114.4 — distinct from the ECP 144.86 above.
         val r = design(moment = 10.0)
         assertEquals(144.86, r.requiredReinforcement, 0.5)
+        // The ECP path cites ECP throughout (rib rules verified from the 2020 scan;
+        // the deemed-deflection gate cites ECP 203-2025 Table 4-10, printed p.4-65,
+        // refreshed in C-64) and never ACI phi factors.
         assertTrue(r.codeNotes.any { it.contains("ECP 203-2020") })
-        assertFalse(r.codeNotes.any { it.contains("2025") })
+        assertTrue(r.codeNotes.any { it.contains("ECP 203-2025 Table 4-10") })
+        assertFalse(r.codeNotes.any { it.contains("ACI") })
     }
 
     @Test

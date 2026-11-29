@@ -11,18 +11,25 @@ import org.junit.Test
 import kotlin.math.sqrt
 
 /**
- * Golden vectors, boundary and input-guard coverage for [SBCJoistSlab] (Phase 1.3).
+ * Golden vectors, boundary and input-guard coverage for [SBCJoistSlab].
  *
- * Provenance is recorded in docs/CLAUSE_LOG.md (S-01…S-05, accessed 2026-11-19).
- * Verified against the publicly available SBC 304-2007 text: rib width >= 100 mm,
- * rib depth <= 3.5*width, clear spacing <= 800 mm (§8.11.2/.3), corroborated by
- * ACI 318-19 §8.8. The engine's 700 mm limit, 0.25 shear coefficient and
- * partial-factor format are SBC 304-2024 claims that could not be verified;
- * those assertions are characterization of current behaviour, not code compliance.
+ * SBC 304-CR-18 is ACI 318-14 format (phi factors only, no gamma_c/gamma_s):
+ *  - fc' = 0.8*fcu, fy direct; phi 0.9 flexure / 0.75 shear (Table 21.2.1, printed p.169)
+ *  - Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1, printed p.174), joist factor 1.1 FLAT
+ *    (9.8.1.5, printed p.71) — not the old invented spacing-gated interpolation
+ *  - geometry: rib >= 100 mm, rib depth <= 3.5*width, clear spacing <= 750 mm,
+ *    topping >= max(clear/12, 40 mm) (9.8.1.2-.4 / 9.8.2.1.1, printed p.71)
+ *  - As,min per 9.6.1.2 (printed p.67); beff per Table 6.3.2.1 (printed p.34)
  *
- * `span` is treated by the engine as metres (`span * 1000 / 4`), although the
+ * This file previously characterized the pre-fix partial-factor engine
+ * (gamma_c=1.5/gamma_s=1.15, 0.25 shear coefficient, metres/millimetre span
+ * mismatch, invented 8.4.x cites); those expectations were stale and have been
+ * re-derived from the corrected engine and the printed SBC text.
+ *
+ * `span` is treated by this engine as metres (`span * 1000 / 4`), although the
  * `HordiSlabDesign` interface comments and existing callers use mm. That unit
- * mismatch is flagged as a follow-up, not changed in this batch.
+ * mismatch is flagged as a follow-up, not changed in this batch. The engine is
+ * NOT the live factory SBC path (CalculationFactory returns SBCHordiSlabDesign).
  */
 class SBCJoistSlabTest {
 
@@ -33,9 +40,10 @@ class SBCJoistSlabTest {
         ribSpacing: Double = 600.0,
         totalThickness: Double = 250.0,
         toppingThickness: Double = 60.0,
-        // default 3.0 m (was 6.0): l/h = 3000/250 = 12 <= 16 (Table 9.3.1.1 SS,
-        // fy=420 factor 1.0) so characterization tests stay on the passing side;
-        // beff is min(ribSpacing, span*250+bw) and unchanged for span >= 1.8 m.
+        // default 3.0 (engine reads span as metres): l/h = 3000/250 = 12 <= 16
+        // (Table 9.3.1.1 SS, fy=420 factor 1.0) so characterization tests stay on
+        // the passing side; beff is min(ribSpacing, span*250+bw) and unchanged
+        // for span >= 1.8.
         span: Double = 3.0,
         designMoment: Double = 45.0,
         designShear: Double = 25.0,
@@ -71,87 +79,102 @@ class SBCJoistSlabTest {
 
     @Test
     fun `golden vector flange case fcd fsd as and shear`() {
-        val r = design()
+        // Mu=35 / Vu=20 so the golden vector is a fully passing design under the
+        // corrected engine (Vc = 22.67 kN with the flat 1.1 joist factor).
+        val r = design(designMoment = 35.0, designShear = 20.0)
 
-        // Hand computation: fc=30/1.5=20, fsd=420/1.15=365.217, d=250-20-10=220,
-        // beff=min(600, 6*1000/4+150)=600, MuFlange=0.9*0.85*20*600*60*190=104.652 kNm.
-        assertEquals(657.4708, r.requiredReinforcement, 1e-3)
+        // Hand computation: fc'=0.8*30=24, fsd=420, d=250-20-10=220,
+        // beff=min(600, 3*1000/4+150)=600,
+        // MuFlange=0.9*0.85*24*600*60*(220-30)=125.58 kNm > 35 -> NA in flange.
+        // Rn=35e6/(0.9*600*220^2)=1.3392, m=420/(0.85*24)=20.588,
+        // rho=(1-sqrt(1-2*m*Rn/fsd))/m=3.3006e-3, As=rho*600*220=435.68.
+        assertEquals(435.6783, r.requiredReinforcement, 1e-3)
         assertEquals(452.3893, r.providedReinforcement, 1e-3)
         assertEquals(12.0, r.barDiameter, 1e-9)
         assertEquals(600.0, r.barSpacing, 1e-9)
-        assertEquals(27.671341, r.shearCapacity, 1e-5)
-        assertEquals(0.903462, r.utilizationRatio, 1e-5)
+        // Vc = 0.17*sqrt(24)*150*220/1000 * 0.75 * 1.1 = 22.6737
+        assertEquals(22.673702, r.shearCapacity, 1e-5)
+        assertEquals(20.0 / 22.673702, r.utilizationRatio, 1e-5)
         assertTrue(r.isSafe)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.isEmpty())
 
         val notes = r.codeNotes.joinToString("\n")
-        assertTrue(notes.contains("Neutral axis in flange"))
+        assertTrue(notes.contains("neutral axis in flange"))
         assertTrue(notes.contains("fcd="))
         assertTrue(notes.contains("beff=600 mm"))
-        assertFalse(notes.contains("SBC 304-8.4.7"))
-        assertTrue(notes.contains("SBC 304-4.2.2"))
-        assertTrue(notes.contains("Shear coeff=0.25 (SBC 304-4.3.2)"))
+        assertTrue(notes.contains("Table 21.2.1"))
+        assertTrue(notes.contains("Table 6.3.2.1"))
+        assertTrue(notes.contains("joist factor="))
+        assertFalse(notes.contains("8.4."))
     }
 
     @Test
     fun `neutral axis transition at Mu flange boundary and web fallback`() {
-        val atBoundary = design(designMoment = 104.652)
-        assertTrue(atBoundary.codeNotes.any { it.contains("Neutral axis in flange") })
-        assertEquals(1675.7143, atBoundary.requiredReinforcement, 1e-2)
+        // MuFlange = 125.5824 kNm for the default section.
+        val atBoundary = design(designMoment = 125.58, designShear = 10.0)
+        assertTrue(atBoundary.codeNotes.any { it.contains("neutral axis in flange") })
+        assertEquals(1748.5317, atBoundary.requiredReinforcement, 1e-2)
 
-        val justAbove = design(designMoment = 104.653)
-        assertTrue(justAbove.codeNotes.any { it.contains("Neutral axis in web") })
-        assertEquals(1675.7333, justAbove.requiredReinforcement, 1e-2)
+        val justAbove = design(designMoment = 125.59, designShear = 10.0)
+        assertTrue(justAbove.codeNotes.any { it.contains("neutral axis in web") })
+        assertEquals(1748.6971, justAbove.requiredReinforcement, 1e-2)
         assertTrue(justAbove.warnings.any { it.contains("ρ=") && it.contains("over-reinforced") })
 
-        val compressionFailure = design(designMoment = 140.0)
-        assertEquals(2081.7857, compressionFailure.requiredReinforcement, 1e-2)
+        // disc < 0 needs Mu/0.9 - Mflange > 74.0 kNm on the web: Mu=170 crosses it.
+        val compressionFailure = design(designMoment = 170.0, designShear = 10.0)
+        assertEquals(2136.4286, compressionFailure.requiredReinforcement, 1e-2)
         assertTrue(compressionFailure.warnings.any { it.contains("compression failure", ignoreCase = true) })
     }
 
     @Test
     fun `geometry limits at inclusive boundaries and just beyond`() {
-        val atMinimums = design(ribWidth = 100.0, ribSpacing = 800.0, designShear = 10.0)
+        val atMinimums = design(ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
         assertTrue("Unexpected warnings: ${atMinimums.warnings}", atMinimums.warnings.isEmpty())
         assertTrue(atMinimums.isSafe)
 
-        val narrow = design(ribWidth = 99.9, ribSpacing = 800.0, designShear = 10.0)
-        assertTrue(narrow.warnings.any { it.contains("8.4.2") })
+        val narrow = design(ribWidth = 99.9, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        assertTrue(narrow.warnings.any { it.contains("9.8.1.2") })
         assertFalse(narrow.isSafe)
 
-        val depthAtLimit = design(totalThickness = 410.0, ribWidth = 100.0, ribSpacing = 800.0, designShear = 10.0)
-        assertFalse(depthAtLimit.warnings.any { it.contains("8.4.3") })
-        val tooDeep = design(totalThickness = 411.0, ribWidth = 100.0, ribSpacing = 800.0, designShear = 10.0)
-        assertTrue(tooDeep.warnings.any { it.contains("8.4.3") })
+        // rib depth limit 3.5*bw: t=410 -> ribDepth=350 = 3.5*100 (inclusive), t=411 over.
+        val depthAtLimit = design(totalThickness = 410.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        assertFalse(depthAtLimit.warnings.any { it.contains("9.8.1.3") })
+        val tooDeep = design(totalThickness = 411.0, ribWidth = 100.0, ribSpacing = 800.0, designMoment = 30.0, designShear = 10.0)
+        assertTrue(tooDeep.warnings.any { it.contains("9.8.1.3") })
 
-        val spacingAtLimit = design(ribSpacing = 850.0, designShear = 10.0)
-        assertFalse(spacingAtLimit.warnings.any { it.contains("8.4.1") })
-        val spacingOver = design(ribSpacing = 850.1, designShear = 10.0)
-        assertTrue(spacingOver.warnings.any { it.contains("8.4.1") })
+        // clear spacing limit 750 mm: ribSpacing 900 -> clear 750 (inclusive), 900.1 over.
+        val spacingAtLimit = design(ribSpacing = 900.0, designMoment = 30.0, designShear = 10.0)
+        assertFalse(spacingAtLimit.warnings.any { it.contains("9.8.1.4") })
+        val spacingOver = design(ribSpacing = 900.1, designMoment = 30.0, designShear = 10.0)
+        assertTrue(spacingOver.warnings.any { it.contains("9.8.1.4") })
 
-        val toppingAtLimit = design(toppingThickness = 50.0, designShear = 10.0)
-        assertFalse(toppingAtLimit.warnings.any { it.contains("8.4.7") })
-        val toppingUnder = design(toppingThickness = 49.9, designShear = 10.0)
-        assertTrue(toppingUnder.warnings.any { it.contains("8.4.7") })
+        // topping limit max(clear/12, 40): default clear = 450 -> 40 governs.
+        val toppingAtLimit = design(toppingThickness = 40.0, designMoment = 30.0, designShear = 10.0)
+        assertFalse(toppingAtLimit.warnings.any { it.contains("9.8.2.1.1") })
+        val toppingUnder = design(toppingThickness = 39.9, designMoment = 30.0, designShear = 10.0)
+        assertTrue(toppingUnder.warnings.any { it.contains("9.8.2.1.1") })
     }
 
     @Test
     fun `shear capacity boundary and joist enhancement factor cap`() {
-        val safe = design(designShear = 27.671341)
+        // Vc(150,220) = 22.6737018 kN exactly; sit just below and just above it.
+        val safe = design(designMoment = 35.0, designShear = 22.6737)
         assertTrue(safe.isSafe)
         assertEquals(1.0, safe.utilizationRatio, 1e-5)
 
-        val unsafe = design(designShear = 27.672)
+        val unsafe = design(designMoment = 35.0, designShear = 22.674)
         assertFalse(unsafe.isSafe)
         assertTrue(unsafe.warnings.any { it.contains("Design shear") })
 
-        // Characterization: 10% enhancement for close ribs (UNVERIFIED-2024).
+        // SBC 304 9.8.1.5 (printed p.71): the 1.1 joist factor is FLAT — it does not
+        // depend on how close the ribs are. The old spacing-gated interpolation
+        // (39.66 / 40.58 kN) had no code basis; both cases give 0.17*sqrt(24)*200*220/1000*0.75*1.1.
         val enhanced = design(ribWidth = 200.0, ribSpacing = 250.0, designMoment = 30.0, designShear = 10.0)
-        assertEquals(39.662256, enhanced.shearCapacity, 1e-4)
+        assertEquals(30.231602, enhanced.shearCapacity, 1e-4)
         assertTrue(enhanced.codeNotes.any { it.contains("joist factor=") })
 
         val capped = design(ribWidth = 200.0, ribSpacing = 200.0, designMoment = 30.0, designShear = 10.0)
-        assertEquals(40.584634, capped.shearCapacity, 1e-4)
+        assertEquals(30.231602, capped.shearCapacity, 1e-4)
     }
 
     @Test
@@ -187,34 +210,37 @@ class SBCJoistSlabTest {
         val ecpResult = run(ecp, 600.0)
 
         // Per-code shear formats with their own hand-computed expectations:
-        // SBC 0.25·√(fcu/γc)·bw·d·φ with d=220 (fixed cover20+halfBar10, non-live engine);
-        // ACI 0.17·√(0.8fcu)·bw·d with d=250−25−6=219 (caller cover+bar radius) and φ·1.1
-        // joist factor; ECP Eq.4-29 concrete-only 0.16·√(fcu/γc)·bw·d with NO φ factor
-        // and d=211 from interface defaults (cover25+link8+bar12/2).
-        assertEquals(0.25 * sqrt(30.0 / 1.5) * 150.0 * 220.0 / 1000.0 * 0.75, sbcResult.shearCapacity, 1e-9)
+        // SBC 0.17*sqrt(0.8fcu)*bw*d * phi 0.75 * flat joist 1.1, d=220 (fixed cover20+halfBar10);
+        // ACI same formula but d=250-25-6=219 (caller cover + bar radius);
+        // ECP Eq 4-29 concrete-only 0.16*sqrt(fcu/γc)*bw*d with NO phi and d=211
+        // from interface defaults (cover25+link8+bar12/2).
+        assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 220.0 / 1000.0 * 0.75 * 1.1, sbcResult.shearCapacity, 1e-9)
         assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 219.0 / 1000.0 * 0.75 * 1.1, aciResult.shearCapacity, 1e-9)
         assertEquals(0.16 * sqrt(30.0 / 1.5) * 150.0 * 211.0 / 1000.0, ecpResult.shearCapacity, 1e-9)
         assertTrue("SBC shear=${sbcResult.shearCapacity}, ACI shear=${aciResult.shearCapacity}",
             sbcResult.shearCapacity > aciResult.shearCapacity)
 
         // Different flexural widths: ECP web-only estimate (no flange credit) cannot
-        // solve this demand on a 150 mm rib and must say so; SBC effective flange and
-        // ACI full-spacing estimates stay finite with SBC > ACI.
+        // solve this demand on a 150 mm rib and must say so; SBC effective-flange
+        // T-section (d=220) needs slightly less steel than ACI full-spacing (d=219).
         assertTrue(ecpResult.requiredReinforcement.isInfinite())
         assertFalse(ecpResult.isSafe)
         assertTrue(ecpResult.warnings.any { it.contains("Flexure") })
-        assertTrue(sbcResult.requiredReinforcement > aciResult.requiredReinforcement)
+        assertEquals(566.1193, sbcResult.requiredReinforcement, 1e-3)
+        assertEquals(568.9566, aciResult.requiredReinforcement, 1e-3)
+        assertTrue(aciResult.requiredReinforcement > sbcResult.requiredReinforcement)
 
-        // Geometry characterization: SBC rejects 750 mm clear spacing, while
-        // ACI accepts it. The ECP estimate reports the unsolvable web-only
-        // flexure demand explicitly (infinite required area, zero provided).
-        // The separate ECP2020 validator covers verified geometry boundaries.
-        val sbcWide = run(sbc, 900.0)
-        val aciWide = run(aci, 900.0)
-        val ecpWide = run(ecp, 900.0)
-        assertTrue(sbcWide.warnings.any { it.contains("8.4.1") })
+        // Geometry: SBC 304 9.8.1.4 and ACI 318M-14 9.8.1.4 are the SAME adopted
+        // text (clear spacing <= 750 mm), so BOTH reject clear 800 mm now — the
+        // old "SBC rejects, ACI accepts" divergence was an artifact of the ACI
+        // engine's unconverted 30 in = 762 mm limit. The ECP estimate reports the
+        // unsolvable web-only flexure demand explicitly (infinite required area).
+        val sbcWide = run(sbc, 950.0)
+        val aciWide = run(aci, 950.0)
+        val ecpWide = run(ecp, 950.0)
+        assertTrue(sbcWide.warnings.any { it.contains("9.8.1.4") })
         assertFalse(sbcWide.isSafe)
-        assertTrue(aciWide.isSafe)
+        assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)
         assertTrue(ecpWide.providedReinforcement < ecpWide.requiredReinforcement)
         assertTrue(ecpWide.utilizationRatio > 1.0)
@@ -223,9 +249,11 @@ class SBCJoistSlabTest {
 
     @Test
     fun `effective flange width uses span over four when smaller than spacing`() {
+        // span 1.5 -> beff = min(600, 1500/4+150) = 525
         val shortSpan = design(span = 1.5)
         assertTrue(shortSpan.codeNotes.any { it.contains("beff=525 mm") })
-        assertEquals(663.1996, shortSpan.requiredReinforcement, 1e-3)
+        // Hand: Rn=45e6/(0.9*525*220^2)=1.9677, rho=4.9359e-3, As=rho*525*220=570.09
+        assertEquals(570.0921, shortSpan.requiredReinforcement, 1e-3)
 
         val longSpan = design(span = 6.0)
         assertTrue(longSpan.codeNotes.any { it.contains("beff=600 mm") })
@@ -272,10 +300,11 @@ class SBCJoistSlabTest {
     fun `zero moment and shear are allowed by guards and produce finite output`() {
         val r = design(designMoment = 0.0, designShear = 0.0)
         assertEquals(0.0, r.requiredReinforcement, 1e-9)
+        // As,min (9.6.1.2) = 1.4/420*150*220 = 110 mm2 -> 1 x phi12
         assertEquals(113.0973, r.providedReinforcement, 1e-3)
         assertEquals(0.0, r.utilizationRatio, 1e-9)
         assertTrue(r.isSafe)
         assertTrue(r.warnings.isEmpty())
-        assertEquals(sqrt(20.0) * 0.25 * 150.0 * 220.0 / 1000.0 * 0.75, r.shearCapacity, 1e-9)
+        assertEquals(0.17 * sqrt(24.0) * 150.0 * 220.0 / 1000.0 * 0.75 * 1.1, r.shearCapacity, 1e-9)
     }
 }

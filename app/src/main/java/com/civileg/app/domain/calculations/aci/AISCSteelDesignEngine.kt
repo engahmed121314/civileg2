@@ -873,9 +873,14 @@ class AISCSteelDesignEngine {
                 uCalc.coerceIn(0.6, 1.0)
             }
             is SteelSectionType.LSection -> {
-                // Case 4: Single angle with bolts in one leg
-                // U = 0.60 for 4+ bolts, U = 0.80 for 2-3 bolts
-                if (connection.numberOfBolts >= 4) 0.60 else 0.80
+                // C-70: Table D3.1 Case 8 (printed p.16.1-30): single/double angles —
+                // 4+ fasteners per line: U = 0.80; three: U = 0.70; fewer: U = 0.60.
+                // Was INVERTED (4+ bolts got 0.60, fewer got 0.80).
+                when {
+                    connection.numberOfBolts >= 4 -> 0.80
+                    connection.numberOfBolts == 3 -> 0.70
+                    else -> 0.60
+                }
             }
             is SteelSectionType.RHS -> {
                 val xBar = section.width / 2.0
@@ -1958,7 +1963,11 @@ class AISCSteelDesignEngine {
 
     /**
      * تصميم كمرة مركبة (صلب + خرسانة) حسب AISC Chapter I
-     * @param fcu Concrete compressive strength (fc') in MPa
+     * @param fcu Concrete CUBE compressive strength in MPa (Egyptian convention).
+     *   C-70: AISC Chapter I is written for CYLINDER fc'; the engine converts
+     *   fc' = 0.8 × fcu (repo convention, SBC 304 / ACI 318 basis). Previously the
+     *   doc claimed the input was fc' while the name said fcu — ambiguous, and any
+     *   cube-strength caller overstated concrete capacity by 25%.
      * @param slabThickness Total slab thickness in mm
      * @param effectiveWidth Effective width of concrete slab in mm
      * @param studDiameter Shear stud diameter in mm
@@ -1981,6 +1990,8 @@ class AISCSteelDesignEngine {
         InputGuard.notNull("steelSection", steelSection)
         InputGuard.notNull("grade", grade)
         InputGuard.positive("fcu", fcu)
+        // C-70: convert cube strength to cylinder fc' (repo convention, SBC 304/ACI 318 basis)
+        val fcPrime = 0.8 * fcu
         InputGuard.positive("slabThickness", slabThickness)
         InputGuard.positive("effectiveWidth", effectiveWidth)
         InputGuard.positive("studDiameter", studDiameter)
@@ -1993,11 +2004,11 @@ class AISCSteelDesignEngine {
         val Fy = grade.fy
 
         // Concrete properties
-        val Ec = 4700.0 * sqrt(fcu)  // MPa (ACI 318)
+        val Ec = 4700.0 * sqrt(fcPrime)  // MPa (ACI 318, cylinder fc')
         val concreteModularRatio = E_STEEL / Ec
 
         codeNotes.add("AISC 360-16 Chapter I: تصميم الكمرة المركبة")
-        codeNotes.add("Fy = ${Fy.toInt()} MPa, fc' = ${fcu.toInt()} MPa")
+        codeNotes.add("Fy = ${Fy.toInt()} MPa, fc' = ${"%.0f".format(fcPrime)} MPa (0.8 × fcu ${fcu.toInt()} MPa)")
         codeNotes.add("Ec = ${"%.0f".format(Ec)} MPa, n = ${"%.1f".format(concreteModularRatio)}")
 
         // Steel section properties
@@ -2016,7 +2027,7 @@ class AISCSteelDesignEngine {
         val EsStud = 200000.0  // MPa
 
         // Qn = 0.5 × As × √(fc' × Ec) × (Es/Fu) but not exceeding Fu × As (AISC I8-1)
-        val QnValue1 = 0.5 * AsStud * sqrt(fcu * Ec) * (EsStud / FuStud)
+        val QnValue1 = 0.5 * AsStud * sqrt(fcPrime * Ec) * (EsStud / FuStud)
         val QnValue2 = FuStud * AsStud
         val Qn = minOf(QnValue1, QnValue2)  // N per stud
 
@@ -2025,7 +2036,7 @@ class AISCSteelDesignEngine {
 
         // Horizontal shear (AISC I3)
         // Vh = min(0.85 × fc' × Ac, Fy × As) (full composite)
-        val Vh1 = 0.85 * fcu * Ac / 1000.0  // kN (concrete crushing)
+        val Vh1 = 0.85 * fcPrime * Ac / 1000.0  // kN (concrete crushing)
         val Vh2 = Fy * As / 1000.0  // kN (steel yielding)
         val Vh = minOf(Vh1, Vh2)
 
@@ -2061,7 +2072,7 @@ class AISCSteelDesignEngine {
         // Cc = 0.85 × fc' × a × beff (compression in concrete)
         // T = Fy × As (tension in steel)
         val beff = effectiveWidth
-        val aFull = (Fy * As) / (0.85 * fcu * beff)  // mm (full composite)
+        val aFull = (Fy * As) / (0.85 * fcPrime * beff)  // mm (full composite)
 
         // Check if PNA is in slab
         val pnainSlab = aFull <= slabThickness

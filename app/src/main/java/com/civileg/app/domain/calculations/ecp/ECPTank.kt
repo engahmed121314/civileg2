@@ -24,8 +24,34 @@ class ECPTank : TankDesign {
         private const val MIN_COVER = 50.0    // غطاء أدنى للمنشآت المائية mm
         private const val MIN_WALL_THICKNESS = 200.0 // سمك أدنى للجدران mm
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
-        private const val CRACK_WIDTH_LIMIT = 0.2 // أقصى عرض شق mm
-        private const val MIN_RHO_WATER = 0.0025 // نسبة تسليح أدنى للمنشآت المائية
+        // ECP 203-2025 Tables 4-14/4-15 (printed 4-74): حد إجهاد تشغيل الحديد للتحكم في التشرخ،
+        // أسطح شد القسمين الثالث والرابع (خزانات). كل زوج: [أقصى قطر سيخ مم، إجهاد تشغيل مسموح ن/مم²]
+        private val CRACK_STRESS_HG = arrayOf(
+            doubleArrayOf(10.0, 220.0), doubleArrayOf(12.0, 200.0), doubleArrayOf(18.0, 180.0),
+            doubleArrayOf(22.0, 160.0), doubleArrayOf(25.0, 140.0), doubleArrayOf(32.0, 120.0)
+        )
+        private val CRACK_STRESS_MILD = arrayOf(
+            doubleArrayOf(16.0, 140.0), doubleArrayOf(20.0, 120.0), doubleArrayOf(32.0, 100.0)
+        )
+
+        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74) مع استيفاء خطي بين أقطار الجدول */
+        internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double {
+            val table = if (fy <= 300.0) CRACK_STRESS_MILD else CRACK_STRESS_HG
+            if (barDiameter <= table.first()[0]) return table.first()[1]
+            for (i in 1 until table.size) {
+                if (barDiameter <= table[i][0]) {
+                    val d1 = table[i - 1][0]; val s1 = table[i - 1][1]
+                    val d2 = table[i][0]; val s2 = table[i][1]
+                    return s1 + (s2 - s1) * (barDiameter - d1) / (d2 - d1)
+                }
+            }
+            return table.last()[1]
+        }
+
+        private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
+
+        /** الحد الأدنى لتسليح قطاعات الشد — ECP 203-2025 printed 6-61: 0.80% صلب طري / 0.40% عالي المقاومة */
+        internal fun minRhoTension(fy: Double): Double = if (fy <= 300.0) 0.008 else 0.004
     }
 
     override fun calculateTank(
@@ -176,13 +202,13 @@ class ECPTank : TankDesign {
         // M = γw × h³ / 6 (kN.m/m)
         val maxMoment = GAMMA_W * hW * hW * hW / 6.0
 
-        // القص الأقصى عند القاعدة
-        val maxShear = GAMMA_W * hW * hW / 2.0
+        // القص الأقصى عند القاعدة (تصميمي ×1.40 — Eq 3-3 note printed 3-3 للسوائل المحصورة)
+        val maxShear = GAMMA_W * hW * hW / 2.0 * GAMMA_Q_WATER
 
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
 
-        val Mu = maxMoment * 1.6 // ECP 203 Clause 2-3-1: gamma_Q = 1.6 for variable water loads
+        val Mu = maxMoment * GAMMA_Q_WATER // ECP 203-2025 Eq 3-3 note (printed 3-3): 1.40 for confined liquids (tanks); the old "2-3-1" cite does not exist
         val Mu_Nmm = Mu * 1e6
 
         // معامل K
@@ -205,11 +231,12 @@ class ECPTank : TankDesign {
         // مساحة التسليح المطلوبة
         var asRequired = Mu_Nmm / (fs * leverArm)
 
-        // الحد الأدنى للمنشآت المائية
-        val asMin = MIN_RHO_WATER * b * d
+        // الحد الأدنى للتسليح — ECP 203-2025 printed 6-61: قطاعات الشد 0.80% (طري) / 0.40% (عالي المقاومة) من مساحة الخرسانة الكلية
+        val rhoMin = minRhoTension(fy)
+        val asMin = rhoMin * b * wallThickness
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للمنشآت المائية (0.25%)")
+            codeNotes.add("تم تطبيق الحد الأدنى للتسليح (${"%.2f".format(rhoMin * 100)}% — ECP printed 6-61)")
         }
 
         // اختيار السيخ والتوزيع
@@ -226,31 +253,33 @@ class ECPTank : TankDesign {
         val hSpacing = (1000.0 / hBarsPerMeter).let { floor(it / 10.0) * 10.0 } // round spacing DOWN: rounding up delivered less steel than required
 
         // فحص القص
-        val qcu = 0.24 * sqrt(fcu / GAMMA_C)  // ECP 203 §4-3-1-2
+        val qcu = 0.16 * sqrt(fcu / GAMMA_C)  // ECP 203-2025 Eq 4-29 (printed 4-22): qcu = 0.16√(fcu/γc); قيمة 0.24 خاصة فقط بسقف الكانات المائلة Eq 4-39 (printed 4-23)
         val concreteShearCapacity = qcu * b * d / 1000.0
         val shearCheck = maxShear <= concreteShearCapacity
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear Capacity", maxShear, concreteShearCapacity, "kN/m",
-            shearCheck, "ECP 203: V = γw×h²/2 vs Vc = 0.24×√(fcu/γc)×b×d"
+            shearCheck, "ECP 203-2025 Eq 4-29 (printed 4-22): Vc = 0.16×√(fcu/γc)×b×d"
         ))
 
-        // فحص عرض الشق
-        val steelStress = Mu * 1e6 / (asProvided * leverArm)
-        val crackWidth = 0.0001 * steelStress * max(2.0, (wallThickness - MIN_COVER) / barDiameter)
+        // التحكم في التشرخ بحد إجهاد تشغيل الحديد — ECP 203-2025 Tables 4-14/4-15 (printed 4-74)
+        // يستخدم عزم الخدمة (غير مضروب في معاملات التحميل)
+        val fsService = maxMoment * 1e6 / (asProvided * leverArm)
+        val fsAllowable = allowableServiceStress(barDiameter, fy)
+        val crackSafe = fsService <= fsAllowable
         safetyChecks.add(TankSafetyCheck(
-            "Crack Width", crackWidth, CRACK_WIDTH_LIMIT, "mm",
-            crackWidth <= CRACK_WIDTH_LIMIT, "ECP 203 Sec. 8: Max crack width 0.2mm for water-retaining structures"
+            "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
+            crackSafe, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4"
         ))
 
         // فحص نسبة التسليح
-        val rho = asProvided / (b * d)
+        val rho = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rho * 100.0, MIN_RHO_WATER * 100.0, "%",
-            rho >= MIN_RHO_WATER, "Minimum reinforcement for water-retaining structures: 0.25%"
+            "Wall Reinforcement Ratio", rho, rhoMin, "-",
+            rho >= rhoMin, "ECP 203-2025 printed 6-61: min tension-member reinforcement of gross area"
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203: Section 8-1 (Water-Retaining Structures)")
+        codeNotes.add("ECP 203-2025: cantilever wall, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); shear Eq 4-29 (printed 4-22)")
         codeNotes.add("Wall: Cantilever method, M = γw×h³/6")
         codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm")
         codeNotes.add("Horizontal: ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
@@ -262,7 +291,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearCheck && crackWidth <= CRACK_WIDTH_LIMIT && rho >= MIN_RHO_WATER,
+            isSafe = shearCheck && crackSafe && rho >= rhoMin,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
@@ -295,10 +324,11 @@ class ECPTank : TankDesign {
 
         // تصميم التسليح الحلقي
         val fs = fy / GAMMA_S
-        var asHoopRequired = maxHoopTension * 1000.0 / fs // mm²/m
+        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note, printed 3-3 — سوائل محصورة/خزانات)
+        var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
 
         // تصميم التسليح العمودي (للانحناء) - K-method حسب ECP 203
-        val Mu_Nmm = maxMoment * 1.6 * 1e6
+        val Mu_Nmm = maxMoment * GAMMA_Q_WATER * 1e6
         // K-method حسب ECP 203
         val K = Mu_Nmm / (fcu * b * d * d)
         val leverArm = if (0.25 - K / 0.893 > 0) {
@@ -309,7 +339,8 @@ class ECPTank : TankDesign {
         var asVerticalRequired = Mu_Nmm / (fs * leverArm)
 
         // الحد الأدنى
-        val asMin = MIN_RHO_WATER * b * d
+        val rhoMin = minRhoTension(fy)
+        val asMin = rhoMin * b * wallThickness
         asHoopRequired = max(asHoopRequired, asMin)
         asVerticalRequired = max(asVerticalRequired, asMin * 0.6)
 
@@ -326,12 +357,13 @@ class ECPTank : TankDesign {
         val vertBarsPerMeter = ceil(asVerticalRequired / vertBarArea).toInt().coerceIn(6, 16)
         val vertSpacing = (1000.0 / vertBarsPerMeter).let { floor(it / 10.0) * 10.0 } // round spacing DOWN: rounding up delivered less steel than required
 
-        val steelStress = maxHoopTension / (hoopBarsPerMeter / 1000.0 * (PI * hoopBarDia * hoopBarDia / 4)) // MPa
-        val fct = 0.6 * sqrt(fcu)
-        val isCrackSafe = steelStress <= fct * 1000.0
+        // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) — التحكم في التشرخ Table 4-15 (printed 4-74)
+        val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
+        val fsAllowable = allowableServiceStress(hoopBarDia, fy)
+        val isCrackSafe = steelStress <= fsAllowable
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203: Section 8-1 (Circular Tank - Hoop Tension)")
+        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel printed 6-61; crack per Table 4-15 (printed 4-74)")
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
@@ -389,7 +421,7 @@ class ECPTank : TankDesign {
 
         // تصميم الانحناء بطريقة K حسب ECP 203 البند 4-2-2-1
         val fs = fy / GAMMA_S
-        val Mu_Nmm = maxMomentBase * 1.6 * 1e6
+        val Mu_Nmm = maxMomentBase * GAMMA_Q_WATER * 1e6 // ECP 203-2025 Eq 3-3 note (printed 3-3): 1.40 for tanks
 
         // K-method حسب ECP 203 البند 4-2-2-1
         val K = Mu_Nmm / (fcu * b * d * d)
@@ -400,10 +432,10 @@ class ECPTank : TankDesign {
         }
 
         var asRequired = Mu_Nmm / (fs * leverArm)
-        val asMin = MIN_RHO_WATER * b * d
+        val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 printed 6-61, gross area (same rule as the wall)
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (0.25%)")
+            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 printed 6-61)")
         }
 
         // اختيار التسليح
@@ -413,18 +445,18 @@ class ECPTank : TankDesign {
         val spacing = (1000.0 / barsPerMeter).let { floor(it / 10.0) * 10.0 } // round spacing DOWN: rounding up delivered less steel than required
         val asProvided = (1000.0 / spacing) * barArea
 
-        // فحص قص الاختراق
-        val punchingPerimeter = if (isCircular) {
-            2 * PI * (wallThickness / 1000.0 + d / 1000.0)
-        } else {
-            2 * (wallThickness / 1000.0 + d / 1000.0 + wallThickness / 1000.0 + d / 1000.0)
-        }
-        val punchingShearCapacity = 0.316 * sqrt(fcu / GAMMA_C) * (punchingPerimeter * 1000.0) * d / 1000.0 // kN; perimeter m -> mm (was 1000x too small)
-        val soilPressure = totalPressure / (L * B) // kPa
-        val criticalArea = (wallThickness / 1000.0 + d / 1000.0) * (wallThickness / 1000.0 + d / 1000.0)
-        val punchingLoad = totalPressure * L * B - soilPressure * criticalArea // kN
-
-        codeNotes.add(String.format(java.util.Locale.US, "Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict", punchingLoad, punchingShearCapacity))
+        // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
+        // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-22): qsu = 0.16*sqrt(fcu/gamma_c)
+        val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
+        val baseVu = totalPressure * shearArm  // kN/m
+        val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
+        val baseVc = qsu * 1000.0 * d / 1000.0 // kN/m (b = 1000 mm)
+        val baseShearSafe = baseVu <= baseVc
+        safetyChecks.add(TankSafetyCheck(
+            "Base One-Way Shear", baseVu, baseVc, "kN/m",
+            baseShearSafe, "ECP 203-2025 Eq 4-29 (printed 4-22): qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
+        ))
+        if (!baseShearSafe) warnings.add("ECP 203: Base one-way shear FAILED — increase base thickness")
 
         codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
 
@@ -435,7 +467,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = barDiameter, // same both ways
             tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6, // flexural steel coverage; punching surrogate is NOT ASSESSED and carries no verdict
+            isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,

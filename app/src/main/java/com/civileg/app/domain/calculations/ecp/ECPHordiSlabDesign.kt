@@ -208,7 +208,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         if (!serv.assessed) {
             codeNotes.add(serv.summary)
         } else if (!serv.safe) {
-            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)")
+            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-3-1-1, printed p.4-60)")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
@@ -217,7 +217,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         if (!areaSufficient) warnings.add("Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
-        if (!serv.assessed) codeNotes.add("Deflection/serviceability NOT assessed — explicit absence, not a pass (serviceabilityAssessed=false)")
+        if (!serv.assessed) codeNotes.add("Deemed deflection check pending input: declare support condition and loading applicability (ECP 203-2025 Table 4-10 gate, printed p.4-65)")
 
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,

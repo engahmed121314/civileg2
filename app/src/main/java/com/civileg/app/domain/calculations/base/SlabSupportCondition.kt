@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
- * ECP 203-2020 Table 4-10 (doc page 4-64) and SBC 304-CR-2018 Table 9.3.1.1.
+ * ECP 203-2025 Table 4-10 (printed p.4-65) and SBC 304-CR-2018 Table 9.3.1.1.
  * UNSPECIFIED means the caller did not state the support system: the deemed
  * check MUST NOT run (no case is presumed; a simply-supported assumption is
  * NOT conservative against a cantilever, whose limit is far stricter). */
@@ -12,7 +12,7 @@ enum class SlabSupportCondition {
 
 /** User-declared applicability of the deemed-to-satisfy tables with respect to
  * loading and supported elements:
- * ECP 203-2020 Table 4-10 notes ج/د exclude members carrying elements that
+ * ECP 203-2025 Table 4-10 notes (printed p.4-65) ج/د exclude members carrying elements that
  * could be damaged by deflection, spans > 6 m (cantilevers > 2 m), heavy or
  * irregular loads and unusual buildings; SBC 304-CR-2018 §9.3.1.1 excludes
  * members supporting/attached to construction likely to be damaged by large
@@ -56,18 +56,18 @@ object HordiDeemedToSatisfy {
         else -> null
     }
 
-    /** ECP 203-2020 Table 4-10 (doc page 4-64, PDF 147 of the supplied scan):
+    /** ECP 203-2025 Table 4-10 (printed p.4-65, PDF 145 of the supplied scan):
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
      * base steel fy = 420, other grades scale by Eq. 4-81: 0.40 + fy/700.
      * The span input is treated as the clear span Ln (a center-to-center input
-     * is conservative here). */
+     * is conservative here). Values verified against the 2025 edition scan. */
     fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
         gate(cond, loading, "ECP Table 4-10 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
             return DeemedToSatisfy(false, true,
-                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required (§4-4-9); serviceabilityAssessed=false")
+                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required (§4-3-1-1, printed p.4-60); serviceabilityAssessed=false")
         }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 20.0
@@ -80,7 +80,7 @@ object HordiDeemedToSatisfy {
         val limit = base * factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2020 Table 4-10 ribbed slabs, ${label(cond)}, Eq. 4-81 factor ${String.format("%.3f", factor)})")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, Eq. 4-81 factor ${String.format("%.3f", factor)})")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed

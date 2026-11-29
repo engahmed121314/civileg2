@@ -32,8 +32,6 @@ class SBCHordiSlabDesign : HordiSlabDesign {
 
     companion object {
         // SBC 304 material safety factors
-        private const val GAMMA_C = 1.5
-        private const val GAMMA_S = 1.15
 
         // SBC 304 strength reduction factors
         private const val PHI_FLEXURE = 0.9
@@ -43,7 +41,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304 §6.4
         private const val MIN_TOPPING = 50.0            // mm — SBC (أعلى من ACI بسبب المناخ الحار)
         private const val MAX_RIB_SPACING = 700.0       // mm
-        private const val MIN_REIN_RATIO = 0.002        // legacy engine value; not a climate rule in the supplied SBC 304 text (cf. Table 7.6.1.1, fy < 420); applicability to hordi ribs unverified
+        private const val MIN_REIN_RATIO = 0.002        // topping mesh legacy floor; rib min per 9.6.1.2 (see design body)
         private const val COVER_INTERIOR = 40.0         // mm — SBC 304 §7.7
         private const val COVER_CORROSIVE = 65.0        // mm — المناطق الساحلية
         private const val COVER_SEISMIC = 50.0          // mm — المناطق الزلزالية
@@ -106,10 +104,8 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // 2. Material Properties (SBC 304)
         // ══════════════════════════════════════════════════════════════════
-        // SBC 304 follows ACI 318: f'c = 0.8 × fcu (cube-to-cylinder)
+        // SBC 304 follows ACI 318: f'c = 0.8 × fcu (cube-to-cylinder); fy direct, no gamma factors
         val fc = 0.8 * fcu
-        val fcDesign = fc / GAMMA_C
-        val fsDesign = fy / GAMMA_S
 
         val codeCover = when (loadCombination) {
             LoadCombination.DEAD_LIVE_EARTHQUAKE, LoadCombination.DEAD_EARTHQUAKE -> COVER_SEISMIC
@@ -153,8 +149,8 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             rhoBal * 0.9  // fallback to near-balanced
         }
 
-        // Legacy minimum reinforcement; the supplied SBC 304 text has no climate basis for 0.002 and its applicability to this member is unverified
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fc) / fy)
+        // Rib minimum steel — SBC 304 §9.6.1.2 (printed p.67): greater of 0.25*sqrt(fc')/fy and 1.4/fy
+        val rhoMin = max(1.4 / fy, 0.25 * sqrt(fc) / fy)
         val rhoFinal = max(rho, rhoMin)
         val asRequired = rhoFinal * b * d
 
@@ -203,7 +199,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // 6. Topping Design (SBC 304-6.4.3)
         // ══════════════════════════════════════════════════════════════════
         val toppingD = toppingThickness - coverMm - 4.0  // caller cover + half of assumed 8 mm mesh bar
-        val toppingMinAs = MIN_REIN_RATIO * 1000.0 * toppingD  // mm²/m
+        // Topping mesh min steel — SBC 304 Table 7.6.1.1 (printed p.48): ratio by fy of GROSS topping area
+        val rhoMinTopping = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
+        val toppingMinAs = rhoMinTopping * 1000.0 * toppingThickness  // mm²/m
         val toppingBarDia = 8.0  // typical topping mesh
         val toppingBarArea = PI * toppingBarDia * toppingBarDia / 4.0
         val toppingBarsPerM = ceil(toppingMinAs / toppingBarArea).toInt().coerceIn(5, 12)
@@ -225,7 +223,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh")

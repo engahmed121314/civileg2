@@ -36,10 +36,8 @@ import kotlin.math.*
 class SBCFlatSlab : FlatSlabDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5      // SBC 304 §4
-        private const val GAMMA_S = 1.15     // SBC 304 §4
-        private const val PHI_FLEXURE = 0.9  // SBC 304 flexure reduction
-        private const val PHI_SHEAR = 0.75   // SBC 304 shear reduction
+        private const val PHI_FLEXURE = 0.9  // SBC 304 Table 21.2.1 (printed p.169), tension-controlled
+        private const val PHI_SHEAR = 0.75   // SBC 304 Table 21.2.1 (printed p.169), shear
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0      // MPa (steel modulus)
         private const val CONCRETE_UNIT_WEIGHT = 25.0  // kN/m³
@@ -70,9 +68,9 @@ class SBCFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
-        codeNotes.add("SBC 304 §6-5: Flat Slab Design")
+        codeNotes.add("SBC 304: flat slab per ch.8 (two-way slabs); punching Table 22.6.5.2 (printed p.183)")
         codeNotes.add("Method: ${input.designMethod.displayName}")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
 
         // ── 1. Material checks ─────────────────────────────────────
         if (input.fcu < 25) warnings.add("SBC 304: fcu ≥ 25 MPa recommended for flat slabs")
@@ -218,7 +216,10 @@ class SBCFlatSlab : FlatSlabDesign {
         ))
 
         // ── 11. Deflection check ────────────────────────────────────
-        val serviceMoment = colPosX / 1.4
+        // Service moment from UNFACTORED loads (was /1.4, which never
+        // recovers the service moment from a 1.4D+1.7L combination)
+        val wService = totalDeadLoad + input.liveLoad
+        val serviceMoment = colPosX * wService / wu
         val deflectionResult = checkDeflection(
             span = lnX, slabThickness = input.slabThickness,
             fcu = input.fcu, fy = input.fy,
@@ -441,11 +442,12 @@ class SBCFlatSlab : FlatSlabDesign {
             else -> 30.0  // edge (conservative)
         }
 
-        val sqrtFcu = sqrt(fcu)
-        // Nominal Vc expressions (using fcu directly per SBC 304)
-        val vc1 = 0.24 * sqrtFcu * bo * d
-        val vc2 = 0.16 * (1.0 + 2.0 / beta) * sqrtFcu * bo * d
-        val vc3 = 0.08 * (2.0 + alphaS * d / bo) * sqrtFcu * bo * d
+        // SBC 304 = ACI 318-14: punching on cylinder strength fc' = 0.8*fcu
+        val sqrtFc = sqrt(0.8 * fcu)
+        // Table 22.6.5.2 (printed p.183): vc = least of three expressions on sqrt(fc')
+        val vc1 = 0.33 * sqrtFc * bo * d
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrtFc * bo * d
+        val vc3 = 0.083 * (2.0 + alphaS * d / bo) * sqrtFc * bo * d
         val VcNominal = minOf(vc1, vc2, vc3) / 1000.0  // kN
 
         // Apply φ_shear = 0.75 (SBC 304)
@@ -466,7 +468,7 @@ class SBCFlatSlab : FlatSlabDesign {
             val vcMax = 1.5 * Vc  // SBC 304: max with reinforcement
             if (vu <= vcMax) {
                 val vsRequired = vu - Vc
-                val fyDesign = fy / GAMMA_S
+                val fyDesign = fy  // SBC 304: fy direct, no gamma_s (ACI 318-14 format)
                 val maxSpacing = min(0.75 * d, 300.0)
 
                 val availableStuds = listOf(10.0, 12.0, 14.0, 16.0)
@@ -495,7 +497,7 @@ class SBCFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // REINFORCEMENT DESIGN — SBC 304 K-method with fcu
+    // REINFORCEMENT DESIGN — SBC 304 with fc' = 0.8*fcu (ACI 318-14 format)
     // ══════════════════════════════════════════════════════════════
 
     override fun designReinforcement(
@@ -511,7 +513,8 @@ class SBCFlatSlab : FlatSlabDesign {
         val warnings = mutableListOf<String>()
 
         if (moment <= 0.001 || effectiveDepth <= 0) {
-            val minAs = getMinReinforcementRatio(fy) * stripWidth * effectiveDepth
+            // Ag = stripWidth x h; h recovered as d + cover + db/2 (d = h - cover - 6 in this engine)
+            val minAs = getMinReinforcementRatio(fy) * stripWidth * (effectiveDepth + cover + 6.0)
             val barArea = PI * 12.0 * 12.0 / 4.0
             val spacing = (barArea * stripWidth / minAs).coerceIn(50.0, getMaxBarSpacing())
             return ReinforcementDesign(minAs, minAs, 12.0, spacing, 1, true)
@@ -607,12 +610,12 @@ class SBCFlatSlab : FlatSlabDesign {
         InputGuard.positive("span", span)
         InputGuard.positive("slabThickness", slabThickness)
 
-        // Ec = 4700 × √(fcu) MPa (SBC uses fcu directly)
-        val Ec = 4700.0 * sqrt(fcu)
+        // SBC 304 §19.2.2.1.b (printed p.151): Ec = 4700*sqrt(fc'), fc' = 0.8*fcu
+        val Ec = 4700.0 * sqrt(0.8 * fcu)
         val Ig = 1000.0 * slabThickness * slabThickness * slabThickness / 12.0
         val n = ES / Ec
         val rho = if (effectiveDepth > 0) providedAs / (1000.0 * effectiveDepth) else 0.0
-        val fr = 0.62 * sqrt(fcu)  // modulus of rupture (fcu directly per SBC)
+        val fr = 0.62 * sqrt(0.8 * fcu)  // SBC 304 §19.2.3.1 (printed p.151): fr = 0.62*lambda*sqrt(fc')
         val yt = slabThickness / 2.0
         val Mcr = fr * Ig / yt / 1e6
         val Icr = n * providedAs * effectiveDepth * effectiveDepth * 0.5
@@ -666,13 +669,16 @@ class SBCFlatSlab : FlatSlabDesign {
     override fun getMaxBarSpacing(): Double = 250.0  // SBC 304: min(2h, 250mm)
 
     override fun getMinReinforcementRatio(fy: Double): Double {
-        // SBC 304: max(0.6/fy, 0.0018)
-        return max(0.6 / fy, 0.0018)
+        // SBC 304 Table 8.6.1.1 (printed p.61), ratio of gross area Ag:
+        // fy < 420: 0.0020 ; fy >= 420: greater of 0.0018*420/fy and 0.0014
+        return if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
     }
 
     override fun getCodeName(): String = "SBC 304"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
-        return 1.4 * deadLoad + 1.6 * liveLoad  // SBC 304 §3-2
+        // SBC 304 Table 5.3.1 (printed p.32), Eq (5.3.1b): U = 1.4D + 1.7L + 0.5(Lr or R)
+        // note [1] (printed p.32): 1.2D+1.6L only with an approved special-inspection professional
+        return 1.4 * deadLoad + 1.7 * liveLoad
     }
 }

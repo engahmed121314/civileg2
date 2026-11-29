@@ -198,7 +198,7 @@ class SBCWaffleSlabDesignTest {
         val result = engine.designSolidHead(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 500.0, moment = 100.0
+            columnSize = COLUMN_SIZE, axialLoad = 500.0, moment = 100.0, headDepth = RIB_HEIGHT + TOPPING
         )
 
         assertNotNull("Result should not be null", result)
@@ -214,7 +214,7 @@ class SBCWaffleSlabDesignTest {
         val result = engine.designSolidHead(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = axialLoad, moment = 50.0
+            columnSize = COLUMN_SIZE, axialLoad = axialLoad, moment = 50.0, headDepth = RIB_HEIGHT + TOPPING
         )
 
         // The old code had hardcoded vu = 100.0
@@ -233,7 +233,7 @@ class SBCWaffleSlabDesignTest {
         val safeResult = engine.designSolidHead(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 100.0, moment = 20.0
+            columnSize = COLUMN_SIZE, axialLoad = 100.0, moment = 20.0, headDepth = RIB_HEIGHT + TOPPING
         )
         assertTrue("Light load should be safe", safeResult.isSafe)
 
@@ -241,7 +241,7 @@ class SBCWaffleSlabDesignTest {
         val heavyResult = engine.designSolidHead(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 5000.0, moment = 2000.0
+            columnSize = COLUMN_SIZE, axialLoad = 5000.0, moment = 2000.0, headDepth = RIB_HEIGHT + TOPPING
         )
         // At minimum, the safety flag should be based on real checks
         // (not hardcoded true like the old code)
@@ -253,12 +253,12 @@ class SBCWaffleSlabDesignTest {
         val lightMoment = engine.designSolidHead(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 300.0, moment = 30.0
+            columnSize = COLUMN_SIZE, axialLoad = 300.0, moment = 30.0, headDepth = RIB_HEIGHT + TOPPING
         )
         val heavyMoment = engine.designSolidHead(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 300.0, moment = 500.0
+            columnSize = COLUMN_SIZE, axialLoad = 300.0, moment = 500.0, headDepth = RIB_HEIGHT + TOPPING
         )
 
         // The old code always returned 8Ø16 regardless of moment
@@ -274,7 +274,7 @@ class SBCWaffleSlabDesignTest {
         engine.designSolidHead(
             fcu = 0.0, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 500.0, moment = 100.0
+            columnSize = COLUMN_SIZE, axialLoad = 500.0, moment = 100.0, headDepth = RIB_HEIGHT + TOPPING
         )
     }
 
@@ -287,7 +287,7 @@ class SBCWaffleSlabDesignTest {
         val result = engine.checkPunchingShear(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
+            axialLoad = 500.0, shear = 300.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         assertNotNull("Result should not be null", result)
@@ -304,7 +304,7 @@ class SBCWaffleSlabDesignTest {
         val result = engine.checkPunchingShear(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = axialLoad, shear = shear
+            axialLoad = axialLoad, shear = shear, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         // Old code: vu = 100.0 (hardcoded)
@@ -321,7 +321,7 @@ class SBCWaffleSlabDesignTest {
         val result = engine.checkPunchingShear(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
+            axialLoad = 500.0, shear = 300.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         // vc should be computed with the correct perimeter
@@ -335,7 +335,7 @@ class SBCWaffleSlabDesignTest {
         val safeResult = engine.checkPunchingShear(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 50.0, shear = 30.0
+            axialLoad = 50.0, shear = 30.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
         assertTrue("Small load should be safe for punching", safeResult.isSafe)
         assertTrue("Safe utilization should be < 1.0", safeResult.utilizationRatio < 1.0)
@@ -344,7 +344,7 @@ class SBCWaffleSlabDesignTest {
         val failResult = engine.checkPunchingShear(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 50000.0, shear = 50000.0
+            axialLoad = 50000.0, shear = 50000.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
         assertTrue("Very large load should fail punching", !failResult.isSafe)
         assertTrue("Failed utilization should be > 1.0", failResult.utilizationRatio > 1.0)
@@ -355,12 +355,12 @@ class SBCWaffleSlabDesignTest {
         val result25 = engine.checkPunchingShear(
             fcu = 25.0, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
+            axialLoad = 500.0, shear = 300.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
         val result40 = engine.checkPunchingShear(
             fcu = 40.0, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
+            axialLoad = 500.0, shear = 300.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         assertTrue("Higher fcu should give higher punching capacity",
@@ -372,7 +372,7 @@ class SBCWaffleSlabDesignTest {
         val result = engine.checkPunchingShear(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
+            axialLoad = 500.0, shear = 300.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         val expectedRatio = result.vu / result.vc
@@ -575,8 +575,10 @@ class SBCWaffleSlabDesignTest {
         val hasWaffleRef = result.codeNotes.any { it.contains("§6-4") || it.contains("Waffle") }
         assertTrue("Should reference waffle slab section", hasWaffleRef)
 
-        val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.6") }
-        assertTrue("Should reference SBC load factors (1.4DL + 1.6LL)", hasLoadFactor)
+        // SBC 304 Table 5.3.1 (printed p.32): 1.4D + 1.7L — C-53 corrected the
+        // engine from the ECP-style 1.6LL to the SBC 1.7LL.
+        val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.7") }
+        assertTrue("Should reference SBC load factors (1.4DL + 1.7LL)", hasLoadFactor)
     }
 
     @Test
@@ -651,14 +653,14 @@ class SBCWaffleSlabDesignTest {
         val sbcResult = engine.checkPunchingShear(
             fcu = 30.0, fy = 420.0,
             solidHeadSize = 1000.0, columnSize = 400.0,
-            axialLoad = 500.0, shear = 300.0
+            axialLoad = 500.0, shear = 300.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         val ecpEngine = com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign()
         val ecpResult = ecpEngine.checkPunchingShear(
             fcu = 30.0, fy = 420.0,
             solidHeadSize = 1000.0, columnSize = 400.0,
-            axialLoad = 500.0, shear = 300.0
+            axialLoad = 500.0, shear = 300.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         // SBC and ECP should use different formulas/capacities
@@ -692,7 +694,7 @@ class SBCWaffleSlabDesignTest {
         val result = engine.checkPunchingShear(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 0.0, shear = 0.0
+            axialLoad = 0.0, shear = 0.0, headDepth = RIB_HEIGHT + TOPPING, columnDepth = COLUMN_SIZE
         )
 
         assertEquals("vu should be 0 with no loads", 0.0, result.vu, 0.01)

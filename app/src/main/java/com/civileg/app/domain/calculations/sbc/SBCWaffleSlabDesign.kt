@@ -28,13 +28,11 @@ import kotlin.math.*
  *  - Uses fcu directly (cube strength), not f'c = 0.8×fcu
  *  - Material safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75
- *  - Load factors: 1.4DL + 1.6LL (SBC 304 §3-2)
+ *  - Load factors: 1.4D + 1.7L (SBC 304 Table 5.3.1, printed p.32)
  */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5
-        private const val GAMMA_S = 1.15
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
         private const val EPSILON_CU = 0.003
@@ -65,14 +63,14 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
 
         codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
         codeNotes.add("SBC 304 §6-4: Waffle Slab Design")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
-        codeNotes.add("Load: Wu = 1.4×DL + 1.6×LL (SBC 304 §3-2)")
+        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
+        codeNotes.add("Load: Wu = 1.4D + 1.7L (SBC 304 Table 5.3.1, Eq 5.3.1b, printed p.32)")
 
         val fc = input.fcu
 
         // ── 1. Load combinations per SBC 304 §3-2 ───────────────
-        val wu = 1.4 * input.deadLoad + 1.6 * input.liveLoad
-        codeNotes.add("Wu = 1.4×DL + 1.6×LL = ${String.format("%.2f", wu)} kN/m²")
+        val wu = 1.4 * input.deadLoad + 1.7 * input.liveLoad  // Table 5.3.1 (printed p.32)
+        codeNotes.add("Wu = 1.4×DL + 1.7×LL = ${String.format("%.2f", wu)} kN/m²")
 
         // ── 2. Rib Design ───────────────────────────────────────────
         val ribDesign = designRib(
@@ -88,6 +86,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val axialLoad = wu * input.lx * input.ly / 1e6  // kN (total factored load)
         val columnStripMoment = wu * input.lx * input.ly / 1e6 * input.lx / 1000.0 / 32.0  // kN.m approx
         val columnShear = axialLoad  // kN (punching shear demand ≈ Vu)
+        val headDepth = input.ribHeight + input.toppingThickness  // mm (C-32 interface)
 
         // ── 4. Solid Head Design ────────────────────────────────────
         val solidHeadDesign = designSolidHead(
@@ -96,7 +95,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             ribWidth = input.ribWidth,
             columnSize = input.columnWidth,
             axialLoad = axialLoad,
-            moment = columnStripMoment
+            moment = columnStripMoment,
+            headDepth = headDepth
         )
 
         // ── 5. Punching Shear Check ──────────────────────────────────
@@ -105,7 +105,9 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             solidHeadSize = input.solidHeadSize,
             columnSize = input.columnWidth,
             axialLoad = axialLoad,
-            shear = columnShear
+            shear = columnShear,
+            headDepth = headDepth,
+            columnDepth = input.columnDepth
         )
 
         // ── 6. Deflection Check ──────────────────────────────────────
@@ -194,15 +196,18 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C  // cylinder strength
+        val fc = 0.8 * fcu  // SBC 304 = ACI 318-14: fc' = 0.8*fcu, no gamma_c
         val phi = PHI_FLEXURE
 
         // Effective depth
         val d = ribHeight - COVER - 10.0
 
-        // Factored moment
-        val wu = totalLoad * 1.4 + 0.0 // simplified
-        val mu = totalLoad * 1.4 * clearSpan * clearSpan / 8.0 / 1000.0 // kN.m
+        // totalLoad is ALREADY the factored area load wu (kN/m2) from design() - do not factor again.
+        // Moment PER RIB = wu x tributary width (ribSpacing) x L^2 / 8, spans in mm -> m
+        val spanM = clearSpan / 1000.0
+        val tribM = ribSpacing / 1000.0
+        val wu = totalLoad
+        val mu = wu * tribM * spanM * spanM / 8.0 // kN.m per rib
 
         // Rn-ρ method
         val Mu = mu * 1e6 // N.mm
@@ -211,8 +216,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val rho = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / fy))) / m
         val As = rho * ribWidth * d
 
-        // Min steel per SBC 304
-        val minAs = max(0.15 / 100.0 * ribWidth * d, 1.3 * As / 100.0)
+        // Min steel — SBC 304 §9.6.1.2 (printed p.67): greater of 0.25*sqrt(fc')/fy and 1.4/fy, x bw*d
+        val minAs = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * ribWidth * d
 
         val AsProvided = maxOf(As, minAs)
 
@@ -221,19 +226,22 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val barArea = PI * 16.0 * 16.0 / 4.0
         val nBars = ceil(AsProvided / barArea).toInt().coerceIn(2, 6)
 
-        // Shear
-        val Vu = totalLoad * 1.4 * clearSpan / 2.0
-        val vc = 0.24 * sqrt(fc) * ribWidth * d / 1000.0
+        // Shear per rib: Vu = wu x trib x L/2 (kN)
+        val Vu = wu * tribM * spanM / 2.0
+        // Vc = 1.1 x 0.17*sqrt(fc')*bw*d — SBC 304 §22.5.6.1 (printed p.174) with the two-way
+        // joist allowance of §8.8.1.5 (printed p.56); phi 0.75 (Table 21.2.1, printed p.169)
+        val vc = 1.1 * 0.17 * sqrt(fc) * ribWidth * d / 1000.0
         val phiVc = PHI_SHEAR * vc
 
-        // Shear check — SBC 304 §4-3
+        // Shear check — SBC 304 §22.5
         val shearDemand = Vu  // kN
         val shearIsSafe = shearDemand <= phiVc
         val shearUtilRatio = if (phiVc > 0) shearDemand / phiVc else 2.0
 
         // Shear reinforcement if needed
+        // Av/s = (Vu - phi*Vc) / (fyt * d) — SBC 304 §22.5.10.5.3 Vs = Av*fyt*d/s (printed p.180)
         val requiredAvS = if (!shearIsSafe && phiVc > 0) {
-            (shearDemand - phiVc) / (PHI_SHEAR * fy / 1000.0)  // mm²/mm
+            (shearDemand - phiVc) * 1000.0 / (fy * d)  // mm²/mm
         } else 0.0
         val providedAvS = if (requiredAvS > 0) {
             // Use 2-leg stirrups Ø8 @ spacing
@@ -287,7 +295,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         ribWidth: Double,
         columnSize: Double,
         axialLoad: Double,
-        moment: Double
+        moment: Double,
+        headDepth: Double
     ): WaffleSlabDesign.SolidHeadDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -299,8 +308,10 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C  // cylinder strength
-        val solidDepth = solidHeadSize.coerceAtMost(400.0)  // depth of solid head (mm)
+        val fc = 0.8 * fcu  // SBC 304 = ACI 318-14: fc' = 0.8*fcu, no gamma_c
+        // C-32: real head thickness from the caller (rib + topping); fallback 400
+        // only when the caller passes nothing (documented).
+        val solidDepth = if (headDepth > 0) headDepth else 400.0
         val d = solidDepth - COVER - 10.0  // effective depth
         val b = solidHeadSize  // width of solid head section
 
@@ -312,8 +323,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val rho = if (discriminant > 0) (1.0 - sqrt(discriminant)) / m else 0.0
         val As = rho * b * d
 
-        // Min steel per SBC 304 §9.6.1
-        val minAs = max(0.15 / 100.0 * b * d, 1.3 * As / 100.0)
+        // Min steel — SBC 304 §9.6.1.2 (printed p.67): greater of 0.25*sqrt(fc')/fy and 1.4/fy, x b*d
+        val minAs = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * b * d
         val AsProvided = maxOf(As, minAs)
 
         // Bar selection — Saudi market sizes
@@ -332,11 +343,13 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         )
 
         // ── Punching shear at solid head — SBC 304 §4-3 ──
-        val bo = 2.0 * (solidHeadSize + columnSize)  // critical perimeter (mm)
-        val beta = max(solidHeadSize, columnSize) / min(solidHeadSize, columnSize).coerceAtLeast(1.0)
-        val vc1 = 0.31 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
-        val vc2 = 0.15 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
-        val vc3 = 0.08 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
+        // Critical perimeter at d/2 from the column face — SBC 304 §22.6.4.1 (printed p.177)
+        val bo = 2.0 * (columnSize + columnSize) + 4.0 * d  // square column c1=c2=columnSize
+        val beta = 1.0  // square column
+        // Table 22.6.5.2 (printed p.183): vc = least of three on sqrt(fc'); alphaS=40 interior (22.6.5.3, printed p.177)
+        val vc1 = 0.33 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
+        val vc3 = 0.083 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0  // kN
         val vc = minOf(vc1, vc2, vc3) * PHI_SHEAR
         val vu = axialLoad  // punching shear demand ≈ Vu from column reaction
         val punchingIsSafe = vu <= vc
@@ -367,7 +380,9 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         solidHeadSize: Double,
         columnSize: Double,
         axialLoad: Double,
-        shear: Double
+        shear: Double,
+        headDepth: Double,
+        columnDepth: Double
     ): WaffleSlabDesign.PunchingShearCheck {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -379,17 +394,19 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C
-        // Critical section perimeter at d/2 from column face — SBC 304 §4-3
+        val fc = 0.8 * fcu  // fc' = 0.8*fcu
+        // Critical section perimeter at d/2 from column face — SBC 304 §22.6.4.1 (printed p.177)
         val c1 = columnSize
-        val c2 = columnSize
-        val d = solidHeadSize.coerceAtMost(400.0) - COVER - 10.0  // effective depth of solid head
+        val c2 = if (columnDepth > 0) columnDepth else columnSize
+        // C-32: real head thickness (rib + topping) from the caller; fallback 400.
+        val d = (if (headDepth > 0) headDepth else 400.0) - COVER - 10.0
         val bo = 2.0 * (c1 + c2) + 4.0 * d  // perimeter of critical section at d/2
 
         val beta = max(c1, c2) / min(c1, c2).coerceAtLeast(1.0)
-        val vc1 = 0.31 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
-        val vc2 = 0.15 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
-        val vc3 = 0.08 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
+        // Table 22.6.5.2 (printed p.183): vc = least of three on sqrt(fc')
+        val vc1 = 0.33 * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
+        val vc3 = 0.083 * (2.0 + 40.0 * d / bo.coerceAtLeast(1.0)) * sqrt(fc.coerceAtLeast(1.0)) * bo * d / 1000.0
         val vc = minOf(vc1, vc2, vc3) * PHI_SHEAR
 
         // Punching shear demand: Vu = axialLoad from column reaction
@@ -426,8 +443,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.nonNegative("providedAs", providedAs)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        val fc = fcu / GAMMA_C
-        val Ec = 4400.0 * sqrt(fc.coerceAtLeast(1.0))
+        val fc = 0.8 * fcu  // fc' = 0.8*fcu
+        val Ec = 4700.0 * sqrt(fc.coerceAtLeast(1.0))  // SBC 304 §19.2.2.1.b (printed p.151): Ec = 4700*sqrt(fc')
 
         // Gross moment of inertia of T-section (rib + topping flange)
         val bf = min(ribWidth * 4.0, span / 4.0)  // effective flange width — SBC 304 §6-2 (≈4×ribWidth typical spacing)

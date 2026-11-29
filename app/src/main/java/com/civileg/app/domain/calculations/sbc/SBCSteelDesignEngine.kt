@@ -793,9 +793,13 @@ class SBCSteelDesignEngine {
         val singleBoltShear = PHI_BOLT_SHEAR * 0.45 * fuBolt * Ab / 1000.0  // kN
         val totalBoltShear = singleBoltShear * n
 
-        // مقاومة التحمل - AISC J3-6
+        // مقاومة التحمل - AISC 360-16 J3-6(a) (printed p.16.1-136), adopted basis:
+        // Rn = min(tearout 1.2·Lc·t·Fu J3-6c, bearing 2.4·d·t·Fu J3-6a) per bolt.
+        // Was 2.4·d·t·Fu only (tearout branch dropped).
         val lc = 3.0 * db  // مسافة حافة تقريبية (3 × db)
-        val rnBearing = PHI_BEARING * 2.4 * grade.fu * db * plateThickness / 1000.0  // kN لكل مسمار
+        val rnTearout = 1.2 * lc * plateThickness * grade.fu
+        val rnBearingLimit = 2.4 * db * plateThickness * grade.fu
+        val rnBearing = PHI_BEARING * min(rnTearout, rnBearingLimit) / 1000.0  // kN لكل مسمار
         val totalBearing = rnBearing * n
 
         // مقاومة الشد - AISC J3-1
@@ -1103,7 +1107,10 @@ class SBCSteelDesignEngine {
         grade: SteelGrade,
         axialLoad: Double,
         unbracedLength: Double,
-        connectionType: ConnectionType
+        connectionType: ConnectionType,
+        holesPerRow: Int = 0,        // bolt holes deducted per cross-section row (0 = unknown)
+        holeDiameter: Double = 0.0,  // mm - hole diameter (bolt + 2mm standard)
+        shearLagU: Double = 1.0      // AISC 360-16 Table D3.1 shear-lag factor (1.0 = all elements connected)
     ): SteelBracingResult {
         // ── InputGuard (ADR-010) — SBC 306 ──
         InputGuard.notNull("section", section)
@@ -1139,17 +1146,31 @@ class SBCSteelDesignEngine {
         var phiPn = 0.0
 
         if (isTension) {
-            // === تصميم عنصر الشد - AISC D2 / SBC 306 D2 ===
+            // === تصميم عنصر الشد - AISC 360-16 D2 / adopted basis (SBC 306 text not available) ===
             // φPn = φ × Fy × Ag (خضوع المقطع الإجمالي)
             val Pn_yield = grade.fy * Ag / 1000.0  // kN
-            // فحص الشد على المساحة الصافية - AISC D3
-            val An = Ag * 0.85  // تقريبي (خصم ثقوب المسامير)
-            val Pn_rupture = grade.fu * An / 1000.0  // kN
+            // C-69: net-section rupture with REAL holes and shear lag (AISC D2/D3, Eq D2-2:
+            // Pn = Fu·Ae, Ae = An·U, printed p.16.1-28). Was An = 0.85·Ag (unsourced).
+            val tConn = when (section) {
+                is SteelSectionType.ISection -> section.tf
+                is SteelSectionType.CSection -> section.tf
+                is SteelSectionType.LSection -> section.thickness
+                is SteelSectionType.CHS -> section.thickness
+                is SteelSectionType.RHS -> section.thickness
+                else -> 0.0
+            }
+            val An = if (holesPerRow > 0 && holeDiameter > 0.0 && tConn > 0.0) {
+                (Ag - holesPerRow * holeDiameter * tConn).coerceAtLeast(0.5 * Ag)
+            } else {
+                Ag // no hole data: rupture checked on gross area with the given U
+            }
+            val Ae = An * shearLagU.coerceIn(0.5, 1.0)
+            val Pn_rupture = grade.fu * Ae / 1000.0  // kN
             Pn = min(PHI_TENSION * Pn_yield, PHI_RUPTURE * Pn_rupture)
             phiPn = Pn
 
-            codeNotes.add("عنصر شد: φFyAg=${String.format("%.1f", PHI_TENSION * Pn_yield)} kN, φFuAn=${String.format("%.1f", PHI_TENSION * Pn_rupture)} kN")
-            codeNotes.add("AISC D2 / SBC 306 D2: فحص الشد")
+            codeNotes.add("عنصر شد: φFyAg=${String.format("%.1f", PHI_TENSION * Pn_yield)} kN, φFuAe=${String.format("%.1f", PHI_RUPTURE * Pn_rupture)} kN (An=${String.format("%.0f", An)} mm², U=${String.format("%.2f", shearLagU.coerceIn(0.5, 1.0))})")
+            codeNotes.add("AISC 360-16 D2/D3 adopted basis (SBC 306 text not available): tension yielding + rupture")
         } else {
             // === تصميم عنصر الضغط - AISC E3 / SBC 306 E3 ===
             val slendernessRatio = if (r > 0) unbracedLength / r else 0.0
@@ -1556,23 +1577,26 @@ class SBCSteelDesignEngine {
                 Fy * Zx / 1e6  // kN.m
             }
             SectionClassification.NONCOMPACT -> {
-                // Mn خطي بين Fy × Zx و 0.7 × Fy × Sx - AISC F3
+                // C-69: AISC 360-16 F3-1 (printed p.16.1-49), adopted basis (SBC 306 text
+                // not available; SBC 306 adopts AISC 360): Mn = Mp − (Mp − 0.7Fy·Sx)·
+                // (λf − λpf)/(λrf − λpf). Was min(Mp, Fy·Sx) — unsourced and wrong limit.
                 val Mp = Fy * Zx / 1e6
-                val My = Fy * Sx / 1e6
-                min(Mp, My)
-            }
-            SectionClassification.SLENDER -> {
-                // تخفيض إضافي للمقاطع النحيفة - AISC F5
-                val My = Fy * Sx / 1e6
-                // معامل تخفيض تقريبي
-                val lambdaF = if (tf > 0) bf / (2 * tf) else Double.MAX_VALUE
+                val M07 = 0.7 * Fy * Sx / 1e6
+                val lambdaF = if (tf > 0) (bf - tw) / (2 * tf) else Double.MAX_VALUE
                 val lambdaP = 0.38 * sqrt(E_STEEL / Fy)
                 val lambdaR = 1.0 * sqrt(E_STEEL / Fy)
-                if (lambdaP < lambdaR) {
-                    My * (1.0 - 0.3 * ((lambdaF - lambdaP) / (lambdaR - lambdaP)).coerceIn(0.0, 1.0))
-                } else {
-                    My * 0.7
-                }
+                if (lambdaF <= lambdaP) Mp
+                else if (lambdaF >= lambdaR) M07
+                else Mp - (Mp - M07) * (lambdaF - lambdaP) / (lambdaR - lambdaP)
+            }
+            SectionClassification.SLENDER -> {
+                // C-69: AISC 360-16 F3-2 (printed pp.16.1-49/16.1-50), adopted basis
+                // (SBC 306 text not available): Mn = 0.9·E·kc·Sx/λf²,
+                // kc = 4/(h/tw) limited 0.35..0.76. Was My×(1−0.3t) — unsourced.
+                val lambdaF = if (tf > 0) (bf - tw) / (2 * tf) else Double.MAX_VALUE
+                val hOverTw = if (tw > 0) (d - 2 * tf) / tw else 0.0
+                val kc = if (hOverTw > 0) (4.0 / sqrt(hOverTw)).coerceIn(0.35, 0.76) else 0.76
+                0.9 * E_STEEL * kc * Sx / (lambdaF * lambdaF) / 1e6
             }
         }
     }
@@ -1589,30 +1613,42 @@ class SBCSteelDesignEngine {
         // Lp = 1.76 × ry × √(E/Fy) - AISC F2-5
         val Lp = 1.76 * ry * sqrt(E_STEEL / Fy)
 
-        // Lr تقريبي - AISC F2-6
-        // rt تقريبي
-        val rt = sqrt(
-            if (tf > 0 && tw > 0) {
-                val Iyc = tf * bf.pow(3) / 12.0
-                val Cw = ((d - 2 * tf).coerceAtLeast(1.0)).pow(2) * bf * bf * tw / 12.0
-                sqrt(Iyc * Cw) / Sx
-            } else {
-                ry * ry
-            }
-        )
-        val Lr = 1.95 * rt * sqrt(E_STEEL / (0.7 * Fy))
+        // C-69: full Lr per AISC 360-16 F2-6 (printed p.16.1-48), adopted basis
+        // (SBC 306 text not available):
+        // Lr = 1.95·rts·(E/0.7Fy)·√( Jc/(Sx·h0) + √( (Jc/(Sx·h0))² + 6.76·(0.7Fy/E)² ) )
+        // rts² = √(Iy·Cw)/Sx (F2-7), c = 1 (F2-8a). For a doubly symmetric I:
+        // Iy(flanges) = bf³·tf/6, Cw = Iy·h0²/4, J = (2·bf·tf³ + hw·tw³)/3.
+        // Previously Lr dropped the radical; elastic F2-3 used ry instead of rts
+        // and dropped the √(1 + 0.078·Jc/(Sx·h0)·(Lb/rts)²) term.
+        val h0 = (d - tf).coerceAtLeast(1.0)
+        val hw = (d - 2 * tf).coerceAtLeast(1.0)
+        val Iyf = bf * bf * bf * tf / 6.0
+        val Cw = Iyf * h0 * h0 / 4.0
+        // F2-7: rts² = √(Iy×Cw)/Sx — CI fix: removed the double square root
+        // (same bug as the ECP engine; rts collapsed to ~6 mm).
+        val rts2 = sqrt(Iyf * Cw) / Sx.coerceAtLeast(1.0)
+        val rts = sqrt(rts2)
+        val Jt = (2.0 * bf * tf.pow(3) + hw * tw.pow(3)) / 3.0
+        val jOverSxh0 = Jt / (Sx * h0).coerceAtLeast(1.0)
+        val fOverE = 0.7 * Fy / E_STEEL
+        val Lr = 1.95 * rts * (E_STEEL / (0.7 * Fy)) *
+            sqrt(jOverSxh0 + sqrt(jOverSxh0 * jOverSxh0 + 6.76 * fOverE * fOverE))
 
         val Mn_lt = when {
             Lb <= Lp -> Mn_full  // المنطقة البلاستيكية - قدرة كاملة
             Lb <= Lr -> {
-                // المنطقة اللدنة (Inelastic LTB) - AISC F2-2
+                // المنطقة اللدنة (Inelastic LTB) - AISC F2-2 (printed p.16.1-47):
+                // Mn = Cb·[Mp − (Mp − 0.7FySx)·(Lb−Lp)/(Lr−Lp)] ≤ Mp
                 val Mn_Lr = 0.7 * Fy * Sx / 1e6  // kN.m
-                Cb * Mn_full - (Cb * Mn_full - Mn_Lr) * ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0))
+                val t = ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+                (Cb * (Mn_full - (Mn_full - Mn_Lr) * t)).coerceAtMost(Mn_full)
             }
             else -> {
-                // المنطقة المرنة (Elastic LTB) - AISC F2-3
-                val Fcr_ltb = Cb * PI * PI * E_STEEL / ((Lb / ry.coerceAtLeast(1.0)).pow(2))
-                Fcr_ltb * Sx / 1e6  // kN.m
+                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts (printed p.16.1-47)
+                val LbOverRts = Lb / rts.coerceAtLeast(1.0)
+                val Fcr_ltb = Cb * PI * PI * E_STEEL / (LbOverRts * LbOverRts) *
+                    sqrt(1.0 + 0.078 * jOverSxh0 * LbOverRts * LbOverRts)
+                (Fcr_ltb * Sx / 1e6).coerceAtMost(Mn_full)  // kN.m
             }
         }
 
