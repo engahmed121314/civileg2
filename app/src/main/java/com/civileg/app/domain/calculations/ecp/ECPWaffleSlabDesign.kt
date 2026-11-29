@@ -70,7 +70,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
 
         codeNotes.add(CodeReference.ECP.SLAB_TWO_WAY)
         codeNotes.add("ECP 203 §6-4: Waffle Slab Design")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S (ECP 203-2025); no phi factor in ECP flexure and shear")
 
         // ── 1. Input validation ─────────────────────────────────────
         if (input.lx <= 0 || input.ly <= 0) {
@@ -105,38 +105,21 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         warnings.addAll(ribDesign.warnings)
         codeNotes.addAll(ribDesign.codeNotes)
 
-        // ── 5. Solid Head Design ────────────────────────────────────
-        val solidHeadDesign = designSolidHead(
-            fcu = input.fcu,
-            fy = input.fy,
-            solidHeadSize = input.solidHeadSize,
-            ribWidth = input.ribWidth,
-            columnSize = input.columnWidth,
-            axialLoad = input.liveLoad * input.lx * input.ly / 1000000.0,
-            moment = 0.0
-        )
-
-        // ── 6. Punching Shear Check ──────────────────────────────────
+        // ── Column load, punching at the solid head (sourced); head flexure and deflection are not computed ──
+        val columnLoad = wu * input.lx * input.ly / 1e6  // kN: tributary area x factored wu (wu already includes the dead load entered)
+        codeNotes.add("Column load = wu x lx x ly = ${String.format("%.1f", columnLoad)} kN (tributary area, factored once)")
         val punchingShearCheck = checkPunchingShear(
-            fcu = input.fcu,
-            fy = input.fy,
+            fcu = input.fcu, fy = input.fy,
             solidHeadSize = input.solidHeadSize,
             columnSize = input.columnWidth,
-            axialLoad = input.liveLoad * input.lx * input.ly / 1000000.0,
-            shear = 0.0
+            axialLoad = columnLoad,
+            shear = columnLoad,
+            totalDepth = input.ribHeight + input.toppingThickness
         )
-
-        // ── 7. Deflection Check ──────────────────────────────────────
-        val deflectionCheck = checkDeflection(
-            span = input.lx,
-            totalDepth = input.ribHeight + input.toppingThickness,
-            ribWidth = input.ribWidth,
-            ribHeight = input.ribHeight,
-            fcu = input.fcu,
-            fy = input.fy,
-            providedAs = 0.0,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
+        val solidHeadDesign: WaffleSlabDesign.SolidHeadDesignResult? = null
+        val deflectionCheck: com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult? = null
+        warnings.add("Solid head flexural reinforcement is not computed (no sourced procedure in this engine); the result is PRELIMINARY")
+        warnings.add("Waffle slab deflection is not computed (no sourced procedure in this engine); the result is PRELIMINARY")
 
         // ── 8. Quantities ────────────────────────────────────────────
         val numRibsX = max(1, (input.lx / input.ribSpacing).toInt())
@@ -149,20 +132,15 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val providedSteel = ribDesign.flexureReinforcement.providedArea
         val steelWeight = ((numRibsX * providedSteel * (input.ly / 1000.0) / 1e6) + (numRibsY * providedSteel * (input.lx / 1000.0) / 1e6)) * 7850.0
 
-        val isSafe = ribDesign.isSafe && solidHeadDesign.isSafe && punchingShearCheck.isSafe && deflectionCheck.isSafe
-        val punchUtil = if (punchingShearCheck.vc > 0) punchingShearCheck.vu / punchingShearCheck.vc else 0.0
-        val deflUtil = if (deflectionCheck.allowable > 0) deflectionCheck.longTerm / deflectionCheck.allowable else 0.0
-        val utilizationRatio = maxOf(ribDesign.utilizationRatio, punchUtil, deflUtil)
+        val isSafe = ribDesign.isSafe && punchingShearCheck.isSafe && com.civileg.app.domain.calculations.base.WaffleHeadCalc.HEAD_FLEXURE_AND_DEFLECTION_COMPUTED
+        val punchUtil = punchingShearCheck.utilizationRatio
+        val utilizationRatio = maxOf(ribDesign.utilizationRatio, punchUtil)
 
-        if (!isSafe) warnings.add("⚠ Waffle slab failed one or more ECP 203 checks")
+        if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a ECP 203-2025 check failed or is not computed")
         if (utilizationRatio > 1.0) warnings.add("⚠ Utilization ratio = ${String.format("%.2f", utilizationRatio)} > 1.0")
 
-        val solidHeadUtil = if (solidHeadDesign.punchingShear.vc > 0)
-            solidHeadDesign.punchingShear.vu / solidHeadDesign.punchingShear.vc else 0.0
-        safetyChecks.add(SafetyCheckItem("Rib flexure", ribDesign.utilizationRatio, 1.0, "ECP 203 §4-2", passed = ribDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Solid head", solidHeadUtil, 1.0, "ECP 203 §6-4", passed = solidHeadDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Punching shear", punchUtil, 1.0, "ECP 203 §4-3", passed = punchingShearCheck.isSafe))
-        safetyChecks.add(SafetyCheckItem("Deflection", deflUtil, 1.0, "ECP 203 §6-3", passed = deflectionCheck.isSafe))
+        safetyChecks.add(SafetyCheckItem("Rib flexure and shear", ribDesign.utilizationRatio, 1.0, "see rib notes", passed = ribDesign.isSafe))
+        safetyChecks.add(SafetyCheckItem("Punching shear at the solid head", punchUtil, 1.0, "ECP 203-2025 p.4-27/4-28", passed = punchingShearCheck.isSafe))
 
         return WaffleSlabResult(
             isSafe = isSafe,
@@ -222,143 +200,38 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
     // ═══════════════════════════════════════════════════════════════════════════════════
 
     override fun designSolidHead(
-        fcu: Double,
-        fy: Double,
-        solidHeadSize: Double,
-        ribWidth: Double,
-        columnSize: Double,
-        axialLoad: Double,
-        moment: Double
+        fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double,
+        axialLoad: Double, moment: Double, totalDepth: Double
     ): WaffleSlabDesign.SolidHeadDesignResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
         InputGuard.positive("solidHeadSize", solidHeadSize)
         InputGuard.positive("columnSize", columnSize)
         InputGuard.nonNegative("axialLoad", axialLoad)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        val d = 200.0 - COVER - 10.0
-        val b = 1000.0
-
-        val flexure = RebarResult(
-            bars = 8,
-            diameter = 16,
-            spacing = 150,
-            providedArea = 1608.0,
-            requiredArea = 1000.0,
-            ratio = 0.008
-        )
-
-        val punching = PunchingShearCheck(
-            vu = 100.0, vc = 200.0, isSafe = true, utilizationRatio = 0.5
-        )
-
-        return WaffleSlabDesign.SolidHeadDesignResult(
-            flexureReinforcement = RebarResult(
-                bars = 8,
-                diameter = 16,
-                spacing = 150,
-                providedArea = 1608.0,
-                requiredArea = 1000.0,
-                ratio = 0.008
-            ),
-            punchingShear = PunchingShearCheck(
-                vu = 100.0, vc = 200.0, isSafe = true, utilizationRatio = 0.5
-            ),
-            isSafe = true
-        )
+        // Head flexure is not computed: no sourced procedure. Zero reinforcement, never safe.
+        val punching = checkPunchingShear(fcu, fy, solidHeadSize, columnSize, axialLoad, axialLoad, totalDepth)
+        return WaffleSlabDesign.SolidHeadDesignResult(RebarResult(0, 0, 0, 0.0, 0.0, 0.0), punching, false)
     }
-
-    // ════════════════════════════════════════════════════════════════════════════════════
-    // PUNCHING SHEAR CHECK
-    // ═════════════════════════════════════════════════════════════════════════════════════
 
     override fun checkPunchingShear(
-        fcu: Double,
-        fy: Double,
-        solidHeadSize: Double,
-        columnSize: Double,
-        axialLoad: Double,
-        shear: Double
+        fcu: Double, fy: Double, solidHeadSize: Double, columnSize: Double,
+        axialLoad: Double, shear: Double, totalDepth: Double
     ): WaffleSlabDesign.PunchingShearCheck {
-        // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("solidHeadSize", solidHeadSize)
         InputGuard.positive("columnSize", columnSize)
         InputGuard.nonNegative("axialLoad", axialLoad)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        val fc = fcu / GAMMA_C
-        val bo = 4.0 * (solidHeadSize + columnSize) / 2.0
-        val d = 200.0 - COVER - 10.0
-
-        val beta = max(columnSize, solidHeadSize) / min(solidHeadSize, columnSize).coerceAtLeast(1.0)
-        val vc1 = 0.31 * sqrt(fc) * bo * d / 1000.0
-        val vc2 = 0.15 * (1.0 + 2.0 / beta) * sqrt(fc) * bo * d / 1000.0
-        val vc3 = 0.08 * (2.0 + 40.0 * d / bo) * sqrt(fc) * bo * d / 1000.0
-        val vc = minOf(vc1, vc2, vc3) * PHI_SHEAR
-
-        val vu = 100.0
-        val isSafe = vu <= vc
-
-        return PunchingShearCheck(
-            vu = vu, vc = vc, isSafe = isSafe,
-            utilizationRatio = if (vc > 0) vu / vc else 2.0
-        )
+        return com.civileg.app.domain.calculations.base.WaffleHeadCalc.punching(
+            com.civileg.app.domain.calculations.base.WaffleHeadCalc.Code.ECP, fcu, solidHeadSize, columnSize, totalDepth, max(axialLoad, shear))
     }
 
-    // ════════════════════════════════════════════════════════════════════════════════════
-    // DEFLECTION CHECK
-    // ════════════════════════════════════════════════════════════════════════════════════
-
+    /** Not computed: no sourced waffle deflection procedure. Reports zero and not safe, never a pass. */
     override fun checkDeflection(
-        span: Double,
-        totalDepth: Double,
-        ribWidth: Double,
-        ribHeight: Double,
-        fcu: Double,
-        fy: Double,
-        providedAs: Double,
-        loadCombination: LoadCombination
+        span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double,
+        fcu: Double, fy: Double, providedAs: Double, loadCombination: LoadCombination
     ): FlatSlabDesign.DeflectionResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("span", span)
-        InputGuard.positive("totalDepth", totalDepth)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-
-        val fc = fcu / GAMMA_C
-        val Ec = 4400.0 * sqrt(fc)
-        val Ig = 1000.0 * 300.0 * 300.0 * 300.0 / 12.0
-        val n = 200000.0 / Ec
-        val Icr = 0.35 * Ig
-        val Ie = if (n > 0) (Ig + (n - 1.0) * 0.35 * Ig) / (1.0 + 1.0) else Ig
-        val immediate = if (Ec > 0 && Ie > 0) {
-            5.0 * 10.0 * span * span / (48.0 * Ec * Ie) * 1000.0
-        } else 0.0
-
-        val longTerm = immediate * 2.0
-        val allowable = span / 250.0
-        val ratio = longTerm / allowable
-        val isSafe = longTerm <= allowable
-
-        return FlatSlabDesign.DeflectionResult(
-            immediate = immediate,
-            longTerm = longTerm,
-            allowable = allowable,
-            isSafe = isSafe,
-            ratio = ratio
-        )
+        return FlatSlabDesign.DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
     }
-
-    // ════════════════════════════════════════════════════════════════════════════════════
-    // HELPER METHODS
-    // ════════════════════════════════════════════════════════════════════════════════════
 
     private fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double {
         return 1.4 * deadLoad + 1.6 * liveLoad

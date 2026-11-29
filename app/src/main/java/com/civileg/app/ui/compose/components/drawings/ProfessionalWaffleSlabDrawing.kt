@@ -522,18 +522,8 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     drawTextAnnotated("Critical bo (d/2)", cX + colWPx / 2f, cY - dPx - 8f,
         shearPerimColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
-    // ── Solid Head Flexure Reinforcement Grid (Top/Bottom) ────────────────
-    val numBars = min(headBottomCount, 6).coerceAtLeast(3)
-    val step = headSizePx / (numBars + 1).toFloat()
-    for (i in 1..numBars) {
-        val bx = hLeft + i * step
-        // Vertical bars
-        drawLine(barHeadColor.copy(alpha = 0.7f), Offset(bx, hTop + 6f), Offset(bx, hTop + headSizePx - 6f), 2f)
-        // Horizontal bars
-        val by = hTop + i * step
-        drawLine(barHeadColor.copy(alpha = 0.7f), Offset(hLeft + 6f, by), Offset(hLeft + headSizePx - 6f, by), 2f)
-    }
-    drawTextAnnotated("Head Steel: ${headBottomCount}Ø${headBottomDia.toInt()} Mesh",
+    // Solid head flexural steel is not computed by the engine, so none is drawn (drawing equals calc).
+    drawTextAnnotated("Head steel: not computed",
         hLeft + headSizePx / 2f, hTop + headSizePx + 16f,
         barHeadColor, cfg.annotationTextSmall, center = true, bold = true)
 
@@ -560,27 +550,23 @@ private fun DrawScope.drawWaffleBBSTable(
     // Bar cut lengths
     val ribBarLenXM = (safeLxMm + 400.0) / 1000.0
     val ribBarLenYM = (safeLyMm + 400.0) / 1000.0
-    val headBarLenM = (safeSolidHeadMm + 300.0) / 1000.0
 
     // Counts
     val countBotX = ribBottomCount * numRibsX
     val countBotY = ribBottomCount * numRibsY
-    val countHead = headBottomCount * 2 * 4 // 2 layers, 4 drop heads
 
     // Weights (kg = count * length * dia^2 * 0.00617)
     val wBotX = countBotX * ribBarLenXM * ribBottomDia * ribBottomDia * 0.00617
     val wBotY = countBotY * ribBarLenYM * ribBottomDia * ribBottomDia * 0.00617
-    val wHead = countHead * headBarLenM * headBottomDia * headBottomDia * 0.00617
     val slabAreaM2 = (safeLxMm * safeLyMm) / 1e6
-    val wTopping = slabAreaM2 * 2.22 // mesh
-    val totalWeight = wBotX + wBotY + wHead + wTopping
+    val totalWeight = wBotX + wBotY
 
     val headers = listOf("Mark", "Component", "Rebar Size", "Cut Length", "Total No.", "Weight (kg)")
     val rows = listOf(
         listOf("RB-X", "X-Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(ribBarLenXM * 1000).toInt()} mm", "$countBotX", "%.1f".format(wBotX)),
         listOf("RB-Y", "Y-Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(ribBarLenYM * 1000).toInt()} mm", "$countBotY", "%.1f".format(wBotY)),
-        listOf("SH-B", "Solid Head", "${headBottomCount}Ø${headBottomDia.toInt()}", "${(headBarLenM * 1000).toInt()} mm", "$countHead", "%.1f".format(wHead)),
-        listOf("MSH", "Topping Mesh", "Ø${ribTopDia.toInt()}/200", "Mesh Rolls", "Both Ways", "%.1f".format(wTopping))
+        listOf("SH-B", "Solid Head", "not computed", "-", "-", "-"),
+        listOf("MSH", "Topping Mesh", "not computed", "-", "-", "-")
     )
 
     val colFracs = listOf(0.10f, 0.24f, 0.22f, 0.16f, 0.14f, 0.14f)
@@ -598,7 +584,7 @@ private fun DrawScope.drawWaffleBBSTable(
     )
 
     val sumY = top + cfg.tableHeaderHeight + cfg.tableRowHeight * rows.size + 14f
-    drawTextAnnotated("Total Steel: ${String.format("%.1f", totalWeight)} kg  (≈ ${String.format("%.1f", totalWeight / slabAreaM2)} kg/m² for ${String.format("%.1f", slabAreaM2)} m² slab)",
+    drawTextAnnotated("Rib bottom steel (head and mesh not computed): ${String.format("%.1f", totalWeight)} kg  (≈ ${String.format("%.1f", totalWeight / slabAreaM2)} kg/m² for ${String.format("%.1f", slabAreaM2)} m² slab)",
         left + width / 2f, sumY,
         DrawingColorDefaults.SafeGreen, cfg.annotationTextSmall, center = true, bold = true)
 }

@@ -339,7 +339,6 @@ fun WaffleSlabScreen(
                                     stringResource(R.string.waffle_slab_bottom_bars) to rib.flexureReinforcement.barString,
                                     "As prov/req" to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
                                     stringResource(R.string.waffle_slab_shear_reinf) to String.format("φ%.0f @%.0f mm", rib.shearReinforcement.stirrupDiameter, rib.shearReinforcement.stirrupSpacing),
-                                    stringResource(R.string.waffle_slab_shear_reinf) to String.format("φ%.0f @%.0f mm", rib.shearReinforcement.stirrupDiameter, rib.shearReinforcement.stirrupSpacing),
                                     "Rib Utilization" to String.format("%.1f%%", rib.utilizationRatio * 100),
                                     "Rib Safe" to if (rib.isSafe) "PASS ✓" else "FAIL ✗"
                                 ),
@@ -349,23 +348,18 @@ fun WaffleSlabScreen(
                         }
                     }
 
-                    // Solid Head Design
-                    res.solidHeadDesign?.let { head ->
-                        item {
-                            ResultDataCard(
-                                stringResource(R.string.waffle_slab_solid_head_design),
-                                listOf(
-                                    "Flexure Rebar" to head.flexureReinforcement.barString,
-                                    "As prov/req" to String.format("%.0f / %.0f mm²", head.flexureReinforcement.providedArea, head.flexureReinforcement.requiredArea),
-                                    "Punching Vu" to String.format("%.1f kN", head.punchingShear.vu),
-                                    "Punching Vc" to String.format("%.1f kN", head.punchingShear.vc),
-                                    "Punching" to if (head.punchingShear.isSafe) "PASS ✓" else "FAIL ✗",
-                                    "Head Safe" to if (head.isSafe) "PASS ✓" else "FAIL ✗"
-                                ),
-                                icon = Icons.Default.Dashboard,
-                                accentColor = if (head.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
-                            )
-                        }
+                    // Solid head flexure and deflection: not computed (no sourced procedure)
+                    item {
+                        ResultDataCard(
+                            stringResource(R.string.waffle_slab_solid_head_design),
+                            listOf(
+                                "Head flexure" to "not computed",
+                                "Deflection" to "not computed",
+                                "Status" to "PRELIMINARY"
+                            ),
+                            icon = Icons.Default.Dashboard,
+                            accentColor = Color(0xFFF9A825)
+                        )
                     }
 
                     // Punching Shear (top-level)
@@ -381,24 +375,6 @@ fun WaffleSlabScreen(
                                 ),
                                 icon = Icons.Default.Shield,
                                 accentColor = if (punch.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
-                            )
-                        }
-                    }
-
-                    // Deflection Check
-                    res.deflectionCheck?.let { defl ->
-                        item {
-                            ResultDataCard(
-                                stringResource(R.string.waffle_slab_deflection_check),
-                                listOf(
-                                    "Immediate" to String.format("%.2f mm", defl.immediate),
-                                    "Long-Term" to String.format("%.2f mm", defl.longTerm),
-                                    "Allowable" to String.format("%.2f mm", defl.allowable),
-                                    "Ratio" to String.format("%.2f", defl.ratio),
-                                    "Status" to if (defl.isSafe) "PASS ✓" else "FAIL ✗"
-                                ),
-                                icon = Icons.Default.Straighten,
-                                accentColor = if (defl.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
                             )
                         }
                     }
@@ -483,8 +459,8 @@ fun WaffleSlabScreen(
                                         ribBottomCount = res.ribDesign?.flexureReinforcement?.bars ?: 2,
                                         ribTopDia = res.ribDesign?.shearReinforcement?.stirrupDiameter ?: 10.0,
                                         ribTopCount = res.ribDesign?.shearReinforcement?.numLegs ?: 2,
-                                        headBottomDia = res.solidHeadDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
-                                        headBottomCount = res.solidHeadDesign?.flexureReinforcement?.bars ?: 4,
+                                        headBottomDia = 0.0,
+                                        headBottomCount = 0,
                                         cover = input.clearCover,
                                         viewMode = viewMode,
                                         resultSummary = waffleSlabDrawingSummary(res),
@@ -518,8 +494,8 @@ fun WaffleSlabScreen(
                                         ribBottomCount = res.ribDesign?.flexureReinforcement?.bars ?: 2,
                                         ribTopDia = res.ribDesign?.shearReinforcement?.stirrupDiameter ?: 10.0,
                                         ribTopCount = res.ribDesign?.shearReinforcement?.numLegs ?: 2,
-                                        headBottomDia = res.solidHeadDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
-                                        headBottomCount = res.solidHeadDesign?.flexureReinforcement?.bars ?: 4,
+                                        headBottomDia = 0.0,
+                                        headBottomCount = 0,
                                         cover = input.clearCover,
                                         viewMode = viewMode,
                                         resultSummary = waffleSlabDrawingSummary(res),

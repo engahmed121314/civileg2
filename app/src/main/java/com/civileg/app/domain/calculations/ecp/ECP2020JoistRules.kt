@@ -126,7 +126,7 @@ object ECP2020JoistRules {
         return needed <= webWidthMm - 2 * (coverMm + linkMm)
     }
 
-    /** Eq4-29 / doc4-18 (PDF98). Concrete-only threshold, not total shear
+    /** Eq4-29 / p.4-19 (PDF98). Concrete-only threshold, not total shear
      * resistance where web reinforcement is required. No ACI phi factor.
      */
     fun concreteOnlyShearKn(fcu: Double, webWidth: Double, effectiveDepth: Double): Double {

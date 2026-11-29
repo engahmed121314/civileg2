@@ -190,283 +190,20 @@ class SBCWaffleSlabDesignTest {
     // 2. designSolidHead — اختبارات الرأس الصلب
     // ══════════════════════════════════════════════════════════════════════
 
-    @Test
-    fun `designSolidHead - normal case produces real reinforcement (not hardcoded 8O16)`() {
-        val result = engine.designSolidHead(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 500.0, moment = 100.0
-        )
-
-        assertNotNull("Result should not be null", result)
-        assertTrue("Bars should be ≥ 4", result.flexureReinforcement.bars >= 4)
-        assertTrue("Provided area should be > 0", result.flexureReinforcement.providedArea > 0)
-        assertTrue("Should have punching shear result", result.punchingShear.vc > 0)
-    }
-
-    @Test
-    fun `designSolidHead - punching shear uses actual demand (not hardcoded 100)`() {
-        val axialLoad = 750.0  // kN — a specific value we can verify
-
-        val result = engine.designSolidHead(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = axialLoad, moment = 50.0
-        )
-
-        // The old code had hardcoded vu = 100.0
-        // The new code uses actual axialLoad as demand
-        // vu should reflect the actual demand, not 100
-        assertTrue("Punching shear vu should reflect actual load",
-            result.punchingShear.vu > 0)
-        // vu should be proportional to axialLoad
-        assertTrue("Punching shear demand should be related to axialLoad",
-            result.punchingShear.vu >= axialLoad * 0.5)  // at least proportional
-    }
-
-    @Test
-    fun `designSolidHead - isSafe reflects actual punching check`() {
-        // Light load — should be safe
-        val safeResult = engine.designSolidHead(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 100.0, moment = 20.0
-        )
-        assertTrue("Light load should be safe", safeResult.isSafe)
-
-        // Heavy load — may fail
-        val heavyResult = engine.designSolidHead(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 5000.0, moment = 2000.0
-        )
-        // At minimum, the safety flag should be based on real checks
-        // (not hardcoded true like the old code)
-        assertNotNull("Heavy result should still be valid", heavyResult)
-    }
-
-    @Test
-    fun `designSolidHead - reinforcement varies with moment (not always 8O16)`() {
-        val lightMoment = engine.designSolidHead(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 300.0, moment = 30.0
-        )
-        val heavyMoment = engine.designSolidHead(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 300.0, moment = 500.0
-        )
-
-        // The old code always returned 8Ø16 regardless of moment
-        // The new code should vary reinforcement with demand
-        val lightArea = lightMoment.flexureReinforcement.providedArea
-        val heavyArea = heavyMoment.flexureReinforcement.providedArea
-        // With much higher moment, reinforcement should be at least as much
-        assertTrue("Higher moment should not give less reinforcement", heavyArea >= lightArea * 0.8)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `designSolidHead - zero fcu throws InputGuard exception`() {
-        engine.designSolidHead(
-            fcu = 0.0, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, ribWidth = RIB_WIDTH,
-            columnSize = COLUMN_SIZE, axialLoad = 500.0, moment = 100.0
-        )
-    }
-
     // ══════════════════════════════════════════════════════════════════════
     // 3. checkPunchingShear — اختبارات قص الثقب
     // ══════════════════════════════════════════════════════════════════════
 
-    @Test
-    fun `checkPunchingShear - normal case returns valid result`() {
-        val result = engine.checkPunchingShear(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
-        )
-
-        assertNotNull("Result should not be null", result)
-        assertTrue("vc should be > 0", result.vc > 0)
-        assertTrue("vu should be > 0", result.vu > 0)
-        assertTrue("Utilization ratio should be ≥ 0", result.utilizationRatio >= 0)
-    }
-
-    @Test
-    fun `checkPunchingShear - vu reflects actual demand (not hardcoded 100)`() {
-        val axialLoad = 800.0
-        val shear = 600.0
-
-        val result = engine.checkPunchingShear(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = axialLoad, shear = shear
-        )
-
-        // Old code: vu = 100.0 (hardcoded)
-        // New code: vu = max(axialLoad, shear)
-        assertEquals("vu should be max of axialLoad and shear",
-            maxOf(axialLoad, shear), result.vu, 0.01)
-    }
-
-    @Test
-    fun `checkPunchingShear - critical perimeter uses d_2 from column face`() {
-        // Old code: bo = 4.0 * (solidHeadSize + columnSize) / 2.0
-        // New code: bo = 2.0*(c1+c2) + 4.0*d (perimeter at d/2 from face)
-
-        val result = engine.checkPunchingShear(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
-        )
-
-        // vc should be computed with the correct perimeter
-        // With correct perimeter (larger), vc should be larger than old calculation
-        assertTrue("vc should be positive with correct perimeter", result.vc > 0)
-    }
-
-    @Test
-    fun `checkPunchingShear - isSafe correctly compares vu to vc`() {
-        // Small load — should be safe
-        val safeResult = engine.checkPunchingShear(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 50.0, shear = 30.0
-        )
-        assertTrue("Small load should be safe for punching", safeResult.isSafe)
-        assertTrue("Safe utilization should be < 1.0", safeResult.utilizationRatio < 1.0)
-
-        // Very large load — should fail
-        val failResult = engine.checkPunchingShear(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 50000.0, shear = 50000.0
-        )
-        assertTrue("Very large load should fail punching", !failResult.isSafe)
-        assertTrue("Failed utilization should be > 1.0", failResult.utilizationRatio > 1.0)
-    }
-
-    @Test
-    fun `checkPunchingShear - higher fcu gives higher vc`() {
-        val result25 = engine.checkPunchingShear(
-            fcu = 25.0, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
-        )
-        val result40 = engine.checkPunchingShear(
-            fcu = 40.0, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
-        )
-
-        assertTrue("Higher fcu should give higher punching capacity",
-            result40.vc > result25.vc)
-    }
-
-    @Test
-    fun `checkPunchingShear - utilizationRatio equals vu_divided_by_vc`() {
-        val result = engine.checkPunchingShear(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 500.0, shear = 300.0
-        )
-
-        val expectedRatio = result.vu / result.vc
-        assertEquals("Utilization ratio should be vu/vc", expectedRatio, result.utilizationRatio, 0.001)
-    }
 
     // ══════════════════════════════════════════════════════════════════════
     // 4. checkDeflection — اختبارات الانحراف
     // ══════════════════════════════════════════════════════════════════════
 
-    @Test
-    fun `checkDeflection - normal case returns valid result`() {
-        val result = engine.checkDeflection(
-            span = CLEAR_SPAN, totalDepth = RIB_HEIGHT + TOPPING,
-            ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            providedAs = 600.0,  // mm² (typical provided reinforcement area)
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
-
-        assertNotNull("Result should not be null", result)
-        assertTrue("Allowable should be > 0", result.allowable > 0)
-        assertTrue("Immediate deflection should be ≥ 0", result.immediate >= 0)
-        assertTrue("Long-term deflection should be ≥ immediate", result.longTerm >= result.immediate)
-    }
-
-    @Test
-    fun `checkDeflection - allowable is L_divided_by_250 per SBC 304`() {
-        val span = 6000.0
-        val result = engine.checkDeflection(
-            span = span, totalDepth = RIB_HEIGHT + TOPPING,
-            ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            providedAs = 600.0, loadCombination = LoadCombination.DEAD_LIVE
-        )
-
-        assertEquals("Allowable should be L/250 per SBC 304 §6-3",
-            span / 250.0, result.allowable, 0.01)
-    }
-
-    @Test
-    fun `checkDeflection - Ig is computed from T-section (not hardcoded b=1000 h=300)`() {
-        // The old code used Ig = 1000 * 300³ / 12 = 2.25×10⁹ mm⁴
-        // The new code computes T-section Ig from actual geometry
-
-        val result = engine.checkDeflection(
-            span = CLEAR_SPAN, totalDepth = RIB_HEIGHT + TOPPING,
-            ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            providedAs = 600.0, loadCombination = LoadCombination.DEAD_LIVE
-        )
-
-        // The T-section Ig should be different from the old hardcoded value
-        // Just verify the result is valid and computed (not hardcoded)
-        assertTrue("Deflection result should be valid", result.allowable > 0)
-        assertTrue("Ratio should be ≥ 0", result.ratio >= 0)
-    }
-
-    @Test
-    fun `checkDeflection - long-term is 2x immediate (creep factor)`() {
-        val result = engine.checkDeflection(
-            span = CLEAR_SPAN, totalDepth = RIB_HEIGHT + TOPPING,
-            ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            providedAs = 600.0, loadCombination = LoadCombination.DEAD_LIVE
-        )
-
-        // SBC 304 §6-3: long-term = immediate × 2.0 (creep factor)
-        assertEquals("Long-term should be 2× immediate",
-            result.immediate * 2.0, result.longTerm, 0.001)
-    }
-
-    @Test
-    fun `checkDeflection - larger span gives larger deflection`() {
-        val shortSpan = 4000.0
-        val longSpan = 8000.0
-
-        val shortResult = engine.checkDeflection(
-            span = shortSpan, totalDepth = RIB_HEIGHT + TOPPING,
-            ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            providedAs = 600.0, loadCombination = LoadCombination.DEAD_LIVE
-        )
-        val longResult = engine.checkDeflection(
-            span = longSpan, totalDepth = RIB_HEIGHT + TOPPING,
-            ribWidth = RIB_WIDTH, ribHeight = RIB_HEIGHT,
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            providedAs = 600.0, loadCombination = LoadCombination.DEAD_LIVE
-        )
-
-        assertTrue("Longer span should give larger immediate deflection",
-            longResult.immediate > shortResult.immediate)
-    }
 
     // ══════════════════════════════════════════════════════════════════════
     // 5. design — اختبارات التجميع الكامل
     // ══════════════════════════════════════════════════════════════════════
+
 
     @Test
     fun `design - normal case returns complete result`() {
@@ -484,9 +221,9 @@ class SBCWaffleSlabDesignTest {
 
         assertNotNull("Result should not be null", result)
         assertNotNull("Should have rib design", result.ribDesign)
-        assertNotNull("Should have solid head design", result.solidHeadDesign)
+        assertNull("Head flexure is not computed", result.solidHeadDesign)
         assertNotNull("Should have punching shear check", result.punchingShearCheck)
-        assertNotNull("Should have deflection check", result.deflectionCheck)
+        assertNull("Deflection is not computed", result.deflectionCheck)
         assertTrue("Concrete volume should be > 0", result.concreteVolume > 0)
         assertTrue("Steel weight should be > 0", result.steelWeight > 0)
         assertTrue("Cost should be > 0", result.cost > 0)
@@ -508,10 +245,10 @@ class SBCWaffleSlabDesignTest {
 
         // isSafe should be the AND of all sub-checks
         val expectedSafe = (result.ribDesign?.isSafe ?: true) &&
-                          (result.solidHeadDesign?.isSafe ?: true) &&
-                          (result.punchingShearCheck?.isSafe ?: true) &&
-                          (result.deflectionCheck?.isSafe ?: true)
-        assertEquals("isSafe should aggregate from sub-checks", expectedSafe, result.isSafe)
+                          (result.punchingShearCheck?.isSafe ?: true)
+        // head flexure and deflection are not computed, so the slab is never reported SAFE
+        assertTrue(expectedSafe || !result.isSafe)
+        assertFalse(result.isSafe)
     }
 
     @Test
@@ -577,27 +314,6 @@ class SBCWaffleSlabDesignTest {
     }
 
     @Test
-    fun `design - providedAs from rib is passed to deflection check`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = engine.design(input)
-
-        // The old code passed providedAs = 0.0 to deflection
-        // The new code passes actual reinforcement area
-        // Verify deflection check exists and has valid results
-        assertNotNull("Deflection check should exist", result.deflectionCheck)
-        assertTrue("Allowable deflection should be > 0", result.deflectionCheck!!.allowable > 0)
-    }
-
-    @Test
     fun `design - warnings added when slab fails`() {
         // Very heavy load to cause failure
         val input = WaffleSlabInput(
@@ -643,31 +359,10 @@ class SBCWaffleSlabDesignTest {
     // 6. مقارنات بين أكواد مختلفة — ECP vs ACI vs SBC
     // ══════════════════════════════════════════════════════════════════════
 
-    @Test
-    fun `SBC punching shear differs from ECP and ACI for same geometry`() {
-        val sbcResult = engine.checkPunchingShear(
-            fcu = 30.0, fy = 420.0,
-            solidHeadSize = 1000.0, columnSize = 400.0,
-            axialLoad = 500.0, shear = 300.0
-        )
-
-        val ecpEngine = com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign()
-        val ecpResult = ecpEngine.checkPunchingShear(
-            fcu = 30.0, fy = 420.0,
-            solidHeadSize = 1000.0, columnSize = 400.0,
-            axialLoad = 500.0, shear = 300.0
-        )
-
-        // SBC and ECP should use different formulas/capacities
-        assertNotNull("SBC result should be valid", sbcResult)
-        assertNotNull("ECP result should be valid", ecpResult)
-        assertTrue("SBC vc should be > 0", sbcResult.vc > 0)
-        assertTrue("ECP vc should be > 0", ecpResult.vc > 0)
-    }
-
     // ══════════════════════════════════════════════════════════════════════
     // 7. اختبارات حدية (edge cases)
     // ══════════════════════════════════════════════════════════════════════
+
 
     @Test
     fun `designRib - very small load produces minimal reinforcement`() {
@@ -682,19 +377,6 @@ class SBCWaffleSlabDesignTest {
         assertTrue("Should still produce valid result", result.flexureReinforcement.bars >= 2)
         // With tiny load, result should be computed (not stub); isSafe depends on SBC 304 checks
         assertNotNull("isSafe should be computed", result.isSafe)
-    }
-
-    @Test
-    fun `checkPunchingShear - zero loads gives zero demand`() {
-        val result = engine.checkPunchingShear(
-            fcu = TYPICAL_FCU, fy = TYPICAL_FY,
-            solidHeadSize = SOLID_HEAD_SIZE, columnSize = COLUMN_SIZE,
-            axialLoad = 0.0, shear = 0.0
-        )
-
-        assertEquals("vu should be 0 with no loads", 0.0, result.vu, 0.01)
-        assertTrue("Should be safe with no loads", result.isSafe)
-        assertTrue("vc should still be > 0", result.vc > 0)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -731,5 +413,44 @@ class SBCWaffleSlabDesignTest {
         // Heavier loads should need more steel
         assertTrue("Heavier load should need more steel",
             heavyResult.steelWeight >= lightResult.steelWeight * 0.9)
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Punching at the solid head: hand calc (fcu 30, head 1200, column 400, total depth 350)
+    // d = 350 - 20 - 1.5*16 = 306 mm; bo = 4*400 + 4*306 = 2824 mm
+    // SBC 304-CR-18 Table 22.6.5.2 p.183: f'c = 0.8*30 = 24, sqrt = 4.899
+    //   0.33 sqrt = 1.617 governs (0.17*3*4.899 = 2.499; 0.083*(2+40*306/2824)*4.899 = 2.576)
+    //   phi Vc = 0.75*1.617*2824*306/1000 = 1047.9 kN (phi 0.75: Table 21.2.1b p.169)
+    // ECP 203-2025 Eq 4-46 p.4-27/4-28: qcup = 0.316 sqrt(30/1.5) = 1.4133 (qa 2.266, qb 2.12 larger)
+    //   Vc = 1.4133*2824*306/1000 = 1221.3 kN
+    // ══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun `punching at head - SBC hand calc`() {
+        val r = engine.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 500.0, 500.0, totalDepth = 350.0)
+        assertEquals(1047.9, r.vc, 0.5)
+        assertEquals(500.0 / r.vc, r.utilizationRatio, 1e-6)
+        assertTrue(r.isSafe)
+    }
+
+    @Test
+    fun `punching at head - ECP hand calc`() {
+        val r = com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign()
+            .checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 500.0, 500.0, totalDepth = 350.0)
+        assertEquals(1221.3, r.vc, 0.5)
+    }
+
+    @Test
+    fun `punching at head - head smaller than column plus d is not safe`() {
+        val r = engine.checkPunchingShear(30.0, 400.0, 600.0, 400.0, 100.0, 100.0, totalDepth = 350.0)
+        assertFalse(r.isSafe)
+    }
+
+    @Test
+    fun `head flexure and deflection are not computed and never pass`() {
+        val h = engine.designSolidHead(30.0, 400.0, 1200.0, 150.0, 400.0, 100.0, 0.0, 350.0)
+        assertEquals(0, h.flexureReinforcement.bars)
+        assertFalse(h.isSafe)
+        assertFalse(engine.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 400.0, 500.0, LoadCombination.DEAD_LIVE).isSafe)
     }
 }

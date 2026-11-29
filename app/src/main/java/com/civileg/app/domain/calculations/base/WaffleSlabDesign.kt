@@ -48,7 +48,8 @@ interface WaffleSlabDesign {
         ribWidth: Double,
         columnSize: Double,
         axialLoad: Double,
-        moment: Double
+        moment: Double,
+        totalDepth: Double = 0.0
     ): SolidHeadDesignResult
 
     /**
@@ -60,7 +61,8 @@ interface WaffleSlabDesign {
         solidHeadSize: Double,
         columnSize: Double,
         axialLoad: Double,
-        shear: Double
+        shear: Double,
+        totalDepth: Double = 0.0
     ): PunchingShearCheck
 
     /**

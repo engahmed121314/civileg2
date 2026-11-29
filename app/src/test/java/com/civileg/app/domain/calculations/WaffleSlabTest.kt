@@ -74,9 +74,8 @@ class WaffleSlabTest {
         assertTrue(result.steelWeight > 0)
         assertTrue(result.cost > 0)
         assertNotNull(result.ribDesign)
-        assertNotNull(result.solidHeadDesign)
         assertNotNull(result.punchingShearCheck)
-        assertNotNull(result.deflectionCheck)
+        assertNull(result.deflectionCheck)
     }
 
     @Test
@@ -97,7 +96,6 @@ class WaffleSlabTest {
         assertTrue(result.concreteVolume > 0)
         assertTrue(result.steelWeight > 0)
         assertNotNull(result.ribDesign)
-        assertNotNull(result.solidHeadDesign)
     }
 
     @Test
@@ -118,7 +116,6 @@ class WaffleSlabTest {
         assertTrue(result.concreteVolume > 0)
         assertTrue(result.steelWeight > 0)
         assertNotNull(result.ribDesign)
-        assertNotNull(result.solidHeadDesign)
     }
 
     @Test
@@ -141,59 +138,13 @@ class WaffleSlabTest {
     }
 
     @Test
-    fun `Solid head design produces valid reinforcement for all codes`() {
-        val ecpHead = ecpWaffle.designSolidHead(30.0, 400.0, 1000.0, 150.0, 400.0, 1000.0, 50.0)
-        val aciHead = aciWaffle.designSolidHead(30.0, 60.0, 1000.0, 150.0, 400.0, 1000.0, 50.0)
-        val sbcHead = sbcWaffle.designSolidHead(30.0, 400.0, 1000.0, 150.0, 400.0, 1000.0, 50.0)
-
-        assertNotNull(ecpHead.flexureReinforcement)
-        assertTrue(ecpHead.flexureReinforcement.bars > 0)
-        assertNotNull(ecpHead.punchingShear)
-
-        assertNotNull(aciHead.flexureReinforcement)
-        assertTrue(aciHead.flexureReinforcement.bars > 0)
-
-        assertNotNull(sbcHead.flexureReinforcement)
-        assertTrue(sbcHead.flexureReinforcement.bars > 0)
-    }
-
-    @Test
-    fun `Punching shear check works for all codes`() {
-        val ecpPunch = ecpWaffle.checkPunchingShear(30.0, 400.0, 1000.0, 400.0, 1000.0, 200.0)
-        val aciPunch = aciWaffle.checkPunchingShear(30.0, 60.0, 1000.0, 400.0, 1000.0, 200.0)
-        val sbcPunch = sbcWaffle.checkPunchingShear(30.0, 400.0, 1000.0, 400.0, 1000.0, 200.0)
-
-        assertNotNull(ecpPunch)
-        assertTrue(ecpPunch.vu >= 0.0)
-        assertTrue(ecpPunch.vc > 0.0)
-
-        assertNotNull(aciPunch)
-        assertTrue(aciPunch.vu >= 0.0)
-        assertTrue(aciPunch.vc > 0.0)
-
-        assertNotNull(sbcPunch)
-        assertTrue(sbcPunch.vu >= 0.0)
-        assertTrue(sbcPunch.vc > 0.0)
-    }
-
-    @Test
-    fun `Deflection check works for all codes`() {
-        val loadCombination = LoadCombination.DEAD_LIVE
-
-        val ecpDefl = ecpWaffle.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 400.0, 500.0, loadCombination)
-        val aciDefl = aciWaffle.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 60.0, 500.0, loadCombination)
-        val sbcDefl = sbcWaffle.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 400.0, 500.0, loadCombination)
-
-        assertNotNull(ecpDefl)
-        assertTrue(ecpDefl.allowable > 0.0)
-        assertTrue(ecpDefl.immediate >= 0.0)
-        assertTrue(ecpDefl.longTerm >= 0.0)
-
-        assertNotNull(aciDefl)
-        assertTrue(aciDefl.allowable > 0.0)
-
-        assertNotNull(sbcDefl)
-        assertTrue(sbcDefl.allowable > 0.0)
+    fun `Punching shear at head is sourced for all codes`() {
+        val ecp = ecpWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
+        val aci = aciWaffle.checkPunchingShear(30.0, 60.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
+        val sbc = sbcWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
+        assertEquals(1221.3, ecp.vc, 0.5)
+        assertEquals(1047.9, aci.vc, 0.5)
+        assertEquals(1047.9, sbc.vc, 0.5)
     }
 
     @Test
