@@ -411,11 +411,16 @@ fun BeamScreen(
 
                 item {
                     var selectedViewMode by remember { mutableStateOf(0) }
-                    val drawingHeightDp = when (selectedViewMode) {
+                    val baseHeightDp = when (selectedViewMode) {
                         1 -> 400
                         2 -> 350
                         3 -> 300
                         else -> 780
+                    }
+                    // The sheet is the same in every view mode; size the card to the fitted sheet so no empty dark area is left below it.
+                    val cardWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 32f
+                    val drawingHeightDp = remember(res, cardWidthDp) {
+                        viewModel.buildDxfDrawing(true)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, cardWidthDp, 780) } ?: baseHeightDp
                     }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },

@@ -134,14 +134,7 @@ private fun layerColor(layer: String): Color = when {
     else -> Color(0xFF9AA6B2)
 }
 
-@Composable
-fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize()) {
-    val density = LocalDensity.current.density
-    val entities = remember(drawing) {
-        runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
-    }
-    // Text drawn in monospace at (height * 1.2) px per sheet unit at scale 1. The width is measured, not estimated.
-    val bounds = remember(entities) {
+internal fun dxfSheetBounds(entities: List<DxfSheetEntity>): DoubleArray {
         val measure = android.graphics.Paint().apply { typeface = android.graphics.Typeface.MONOSPACE }
         var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
         for (e in entities) {
@@ -159,7 +152,25 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
             }
         }
         doubleArrayOf(x0, y0, x1, y1)
+}
+
+/** Card height (dp) that fits the whole sheet at the given card width, never above maxDp, so the card has no empty dark area below the sheet. */
+fun dxfSheetCardHeightDp(drawing: DxfDrawable, cardWidthDp: Float, maxDp: Int): Int {
+    val ents = runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
+    val b = dxfSheetBounds(ents)
+    if (!(b[2] > b[0] && b[3] > b[1])) return maxDp
+    val h = cardWidthDp * ((b[3] - b[1]) / (b[2] - b[0])).toFloat() + 24f + 64f
+    return min(maxDp.toFloat(), h).toInt().coerceAtLeast(200)
+}
+
+@Composable
+fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize()) {
+    val density = LocalDensity.current.density
+    val entities = remember(drawing) {
+        runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
     }
+    // Text drawn in monospace at (height * 1.2) px per sheet unit at scale 1. The width is measured, not estimated.
+    val bounds = remember(entities) { dxfSheetBounds(entities) }
     var zoom by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }   // offset of the sheet centre from the frame centre, in px
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
