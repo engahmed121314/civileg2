@@ -541,9 +541,9 @@ fun HordiSlabScreen(
                                 "Shear Capacity" to String.format("%.1f kN", res.shearCapacity),
                                 "Min Thickness" to String.format("%.0f mm", res.minThickness),
                                 "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio, 1),
-                                "Engine Check (unverified)" to when {
+                                "Engine Check (legacy method)" to when {
                                     !res.bondClassAssessed -> "ESTIMATE ONLY - bar surface undeclared, cannot be accepted"
-                                    res.isSafe -> "PASS - method not verified"
+                                    res.isSafe -> "PASS (legacy method)"
                                     else -> "FAIL"
                                 },
                                 "Serviceability (deflection)" to if (res.serviceabilityAssessed) "assessed" else "pending input - declare support + loading applicability (Table 4-10 gate)",

@@ -249,21 +249,43 @@ fun WaffleSlabScreen(
                         label = stringResource(R.string.waffle_slab_design_button),
                         onClick = {
                             viewModel.clearResult()
+                            // Blank or non-numeric fields are rejected with field names, never
+                            // replaced by a default value.
+                            fun num(v: String): Double? = v.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+                            val positives = linkedMapOf(
+                                "Lx" to num(lx), "Ly" to num(ly),
+                                "Rib spacing" to num(ribSpacing), "Rib width" to num(ribWidth),
+                                "Rib height" to num(ribHeight), "Topping thickness" to num(toppingThickness),
+                                "Solid head size" to num(solidHeadSize), "Column width" to num(columnWidth),
+                                "Column depth" to num(columnDepth), "fcu" to num(fcu), "fy" to num(fy),
+                                "Clear cover" to num(clearCover)
+                            )
+                            val nonNegatives = linkedMapOf(
+                                "Live load" to num(liveLoad), "Dead load" to num(deadLoad)
+                            )
+                            val bad = positives.filterValues { it == null || it <= 0.0 }.keys +
+                                nonNegatives.filterValues { it == null || it < 0.0 }.keys
+                            if (bad.isNotEmpty()) {
+                                viewModel.reportInputError(
+                                    "Invalid input: ${bad.joinToString(", ")} - enter a number greater than zero (loads may be zero)"
+                                )
+                                return@AppButton
+                            }
                             viewModel.calculateWaffleSlab(
-                                lx = lx.toDoubleOrNull() ?: 6000.0,
-                                ly = ly.toDoubleOrNull() ?: 7500.0,
-                                ribSpacing = ribSpacing.toDoubleOrNull() ?: 600.0,
-                                ribWidth = ribWidth.toDoubleOrNull() ?: 150.0,
-                                ribHeight = ribHeight.toDoubleOrNull() ?: 300.0,
-                                toppingThickness = toppingThickness.toDoubleOrNull() ?: 50.0,
-                                solidHeadSize = solidHeadSize.toDoubleOrNull() ?: 1000.0,
-                                columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                columnDepth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                fcu = fcu.toDoubleOrNull() ?: 30.0,
-                                fy = fy.toDoubleOrNull() ?: 400.0,
-                                liveLoad = liveLoad.toDoubleOrNull() ?: 3.0,
-                                deadLoad = deadLoad.toDoubleOrNull() ?: 3.0,
-                                clearCover = clearCover.toDoubleOrNull() ?: 25.0,
+                                lx = positives.getValue("Lx")!!,
+                                ly = positives.getValue("Ly")!!,
+                                ribSpacing = positives.getValue("Rib spacing")!!,
+                                ribWidth = positives.getValue("Rib width")!!,
+                                ribHeight = positives.getValue("Rib height")!!,
+                                toppingThickness = positives.getValue("Topping thickness")!!,
+                                solidHeadSize = positives.getValue("Solid head size")!!,
+                                columnWidth = positives.getValue("Column width")!!,
+                                columnDepth = positives.getValue("Column depth")!!,
+                                fcu = positives.getValue("fcu")!!,
+                                fy = positives.getValue("fy")!!,
+                                liveLoad = nonNegatives.getValue("Live load")!!,
+                                deadLoad = nonNegatives.getValue("Dead load")!!,
+                                clearCover = positives.getValue("Clear cover")!!,
                                 designCode = designCode
                             )
                         },
