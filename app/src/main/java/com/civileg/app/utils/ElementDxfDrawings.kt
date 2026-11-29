@@ -560,11 +560,13 @@ object ElementDxfDrawings {
     }
 
     /**
-     * Isolated footing sheet driven by the calc result: plan with the bar mesh and the column, section with the column stub,
-     * bottom bars turned up at both ends (90 degree hook, SBC 304-CR-2018 Table 25.3.1 p.211) and the mesh in the other direction,
-     * mark callouts (1 bars across the width, 2 bars across the length), shapes panel and schedule with cut lengths and kg.
-     * Anchorage check of mark 1 from the column face: ld from SBC 304-CR-2018 Table 25.4.2.2 p.212 (fc' = 0.8 fcu, assumption).
-     * Column dowels and top steel are not in the calc result and are not drawn (NOT ASSESSED).
+     * Isolated footing sheet driven by the calc result: plan with the bottom mesh (mark 1 running
+     * across the width, mark 2 running across the length, both at the calc bar size and spacing),
+     * section A-A with the column stub and the bars turned up at both ends (90 degree hook,
+     * SBC 304-CR-2018 Table 25.3.1 p.211), bar shapes panel and schedule with cut lengths, kg and TOTAL.
+     * The calc result carries only the bottom mesh of a footing in bearing, so no top steel or column
+     * dowels are drawn.
+     * Anchorage of each mark from the column face: ld from SBC 304-CR-2018 Table 25.4.2.2 p.212 (fc' = 0.8 fcu, assumption).
      */
     fun footingSheet(
         title: String,
@@ -582,36 +584,22 @@ object ElementDxfDrawings {
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
-        val sp = barSpacingMm.coerceAtLeast(50.0)
+        val sp = barSpacingMm  // exactly the calc spacing; the fit note below flags a spacing that violates 25.2.1
         val hookLeg = (thicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
-        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1 // bars running across the width
-        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp).toInt() + 1  // bars running across the length
+        // Mark 1 bars run along the width and are spaced across the length; mark 2 along the length, spaced across the width.
+        val nW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / sp).toInt() + 1
+        val nL = kotlin.math.floor((widthMm - 2.0 * coverMm) / sp).toInt() + 1
         val colW = columnWidthMm.coerceAtLeast(0.0)
         val colD = columnDepthMm.coerceAtLeast(0.0)
         val abar = Math.PI * barDiaMm * barDiaMm / 4.0
-        val fcP = 0.8 * fcuMpa
         val haveMat = fyMpa > 0.0 && fcuMpa > 0.0
-        // Top mat: minimum flexural steel (Table 8.6.1.1 p.61) with spacing limit min(2h, 450) (8.7.2.2 p.54), same bar size as the bottom mat (assumption).
-        val topSp = (kotlin.math.floor(abar / (Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * thicknessMm) / 25.0) * 25.0).coerceIn(50.0, minOf(2.0 * thicknessMm, 450.0))
-        val nTW = kotlin.math.floor((lengthMm - 2.0 * coverMm) / topSp).toInt() + 1
-        val nTL = kotlin.math.floor((widthMm - 2.0 * coverMm) / topSp).toInt() + 1
-        // Column dowels: area at least 0.005 Ag (16.3.4.1 p.112); bar size assumed, the calc has no column bars.
-        val dd = 16.0
-        val adw = Math.PI * dd * dd / 4.0
-        var nDow = kotlin.math.ceil(0.005 * colW * colD / adw).toInt().coerceAtLeast(4)
-        if (nDow % 2 == 1) nDow += 1
-        val ldcV = if (haveMat) Detailing.ldc(dd, fyMpa, fcP) else 0.0
-        val lscV = if (haveMat) Detailing.lsc(dd, fyMpa) else 0.0
-        val ext = maxOf(ldcV, lscV)
-        val dowY0 = coverMm + 2.0 * barDiaMm
-        val stub = maxOf(600.0, ext + 150.0)
-        val planT = thicknessMm + stub + 1500.0
-        val planY = planT + lengthMm + 900.0
+        val stub = 600.0
+        val planY = thicknessMm + stub + 1500.0
         val H = planY + lengthMm + 500.0
         val panelLeft = widthMm + 1600.0
         val panelW = maxOf(2400.0, widthMm * 1.1)
         ex.sheetFrame(panelLeft + panelW, H)
-        // Plan
+        // Plan of the bottom mat
         ex.addText(0.0, planY + lengthMm + 150.0, "PLAN - BOTTOM MAT", r * 0.9, "TEXT")
         ex.rect(0.0, planY, widthMm, lengthMm, "FOOTINGS")
         if (colW > 0.0 && colD > 0.0) ex.rect((widthMm - colW) / 2.0, planY + (lengthMm - colD) / 2.0, colW, colD, "COLUMNS")
@@ -623,7 +611,7 @@ object ElementDxfDrawings {
         val planBarsL = minOf(nL, 60)
         for (i in 0 until planBarsL) {
             val xx = coverMm + i * (widthMm - 2.0 * coverMm) / maxOf(planBarsL - 1, 1)
-            ex.addLine2D(xx, planY + coverMm, xx, planY + lengthMm - coverMm, "0_REBAR_DISTRIBUTION")
+            ex.addLine2D(xx, planY + coverMm, xx, planY + lengthMm - coverMm, "0_REBAR_BOTTOM")
         }
         ex.addDimensionH(0.0, widthMm, planY - 250.0, fmt(widthMm), offset = 100.0)
         ex.addDimensionV(planY, planY + lengthMm, widthMm + 250.0, fmt(lengthMm), offset = 100.0)
@@ -631,34 +619,6 @@ object ElementDxfDrawings {
         val xMark2 = coverMm + (widthMm - 2.0 * coverMm) * (planBarsL * 3 / 4) / maxOf(planBarsL - 1, 1)
         callout(ex, "1", -r * 2.6, yMark1, coverMm + 5.0, yMark1, r)
         callout(ex, "2", xMark2, planY + lengthMm + r * 2.2, xMark2, planY + lengthMm - coverMm - 5.0, r)
-        // Plan of the top mat and the column dowels
-        ex.addText(0.0, planT + lengthMm + 150.0, "PLAN - TOP MAT AND COLUMN DOWELS", r * 0.9, "TEXT")
-        ex.rect(0.0, planT, widthMm, lengthMm, "FOOTINGS")
-        for (i in 0 until minOf(nTW, 60)) {
-            val yy = planT + coverMm + i * (lengthMm - 2.0 * coverMm) / maxOf(minOf(nTW, 60) - 1, 1)
-            ex.addLine2D(coverMm, yy, widthMm - coverMm, yy, "0_REBAR_TOP")
-        }
-        for (i in 0 until minOf(nTL, 60)) {
-            val xx2 = coverMm + i * (widthMm - 2.0 * coverMm) / maxOf(minOf(nTL, 60) - 1, 1)
-            ex.addLine2D(xx2, planT + coverMm, xx2, planT + lengthMm - coverMm, "0_REBAR_DISTRIBUTION")
-        }
-        val dcx = widthMm / 2.0
-        val dcy = planT + lengthMm / 2.0
-        val dowPts = ArrayList<Pair<Double, Double>>()
-        if (colW > 0.0 && colD > 0.0) {
-            ex.rect(dcx - colW / 2.0, dcy - colD / 2.0, colW, colD, "COLUMNS")
-            val cc = 40.0 + dd / 2.0
-            val x0 = dcx - colW / 2.0 + cc; val x1 = dcx + colW / 2.0 - cc
-            val y0 = dcy - colD / 2.0 + cc; val y1 = dcy + colD / 2.0 - cc
-            dowPts += listOf(x0 to y0, x1 to y0, x0 to y1, x1 to y1)
-            val k = (nDow - 4) / 2
-            for (j in 1..k) { val yy = y0 + (y1 - y0) * j / (k + 1); dowPts += (x0 to yy); dowPts += (x1 to yy) }
-            dowPts.forEach { ex.rebar(it.first, it.second, dd, "0_REBAR_BOTTOM") }
-        }
-        ex.addDimensionH(0.0, widthMm, planT - 250.0, fmt(widthMm), offset = 100.0)
-        callout(ex, "3", -r * 2.6, planT + coverMm + (lengthMm - 2.0 * coverMm) * 0.25, coverMm + 5.0, planT + coverMm + (lengthMm - 2.0 * coverMm) * 0.25, r)
-        callout(ex, "4", widthMm + r * 2.6, planT + lengthMm * 0.8, widthMm - coverMm - 5.0, planT + lengthMm * 0.8, r)
-        if (dowPts.isNotEmpty()) callout(ex, "5", widthMm + r * 2.6, dcy - lengthMm * 0.15, dowPts[3].first, dowPts[3].second, r)
         // Section A-A (through the width)
         ex.addText(0.0, thicknessMm + stub + 150.0, "SECTION A-A", r * 0.9, "TEXT")
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
@@ -671,62 +631,33 @@ object ElementDxfDrawings {
         var xx = coverMm + sp
         var n2 = 0
         while (xx < widthMm - coverMm - sp * 0.5 && n2 < 80) { ex.rebar(xx, yb2, barDiaMm); xx += sp; n2++ }
-        val yt = thicknessMm - coverMm - barDiaMm / 2.0
-        ex.addLine2D(coverMm, yt, widthMm - coverMm, yt, "0_REBAR_TOP")
-        val yt2 = yt - barDiaMm
-        var xt = coverMm + topSp
-        var nt2 = 0
-        while (xt < widthMm - coverMm - topSp * 0.5 && nt2 < 80) { ex.rebar(xt, yt2, barDiaMm, "0_REBAR_TOP"); xt += topSp; nt2++ }
-        if (colW > 0.0) {
-            val xa = (widthMm - colW) / 2.0 + 40.0 + dd / 2.0
-            val xb = widthMm - xa
-            val top = thicknessMm + ext
-            ex.addLine2D(xa, dowY0, xa, top, "0_REBAR_BOTTOM")
-            ex.addLine2D(xb, dowY0, xb, top, "0_REBAR_BOTTOM")
-            ex.addLine2D(xa, dowY0, xa + 12.0 * dd, dowY0, "0_REBAR_BOTTOM")
-            ex.addLine2D(xb, dowY0, xb - 12.0 * dd, dowY0, "0_REBAR_BOTTOM")
-            ex.addDimensionV(thicknessMm, top, (widthMm - colW) / 2.0 - 350.0, fmt(ext), offset = 100.0)
-            callout(ex, "5", widthMm + r * 2.6, thicknessMm + stub * 0.5, xb, thicknessMm + stub * 0.5, r)
-        }
         ex.addDimensionV(0.0, thicknessMm, widthMm + 250.0, fmt(thicknessMm), offset = 100.0)
-        callout(ex, "3", -r * 2.6, thicknessMm - coverMm - r * 0.5, coverMm, yt, r)
-        callout(ex, "4", widthMm * 0.12, thicknessMm + r * 2.4, widthMm * 0.12 + topSp, yt2, r)
-        callout(ex, "1", -r * 2.6, thicknessMm * 0.45, coverMm, thicknessMm * 0.45, r)
+        callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
         callout(ex, "2", -r * 2.6, thicknessMm * 0.1, coverMm + sp, yb2, r)
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
         val barLenW = widthMm - 2.0 * coverMm
         val barLenL = lengthMm - 2.0 * coverMm
-        val pW = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg)
-        val pL = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg)
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", pW, barDiaMm, sp, nW, cutMm = Detailing.cutLength(pW, barDiaMm))
-        shapes += BarShape("2", pL, barDiaMm, sp, nL, cutMm = Detailing.cutLength(pL, barDiaMm))
-        val barLenTW = widthMm - 2.0 * coverMm
-        val barLenTL = lengthMm - 2.0 * coverMm
-        shapes += BarShape("3", listOf(0.0 to 0.0, barLenTW to 0.0), barDiaMm, topSp, nTW, cutMm = barLenTW)
-        shapes += BarShape("4", listOf(0.0 to 0.0, barLenTL to 0.0), barDiaMm, topSp, nTL, cutMm = barLenTL)
-        if (colW > 0.0 && haveMat) {
-            val vert = (thicknessMm - dowY0) + ext
-            val pD = listOf(12.0 * dd to 0.0, 0.0 to 0.0, 0.0 to vert)
-            shapes += BarShape("5", pD, dd, 0.0, nDow, cutMm = Detailing.cutLength(pD, dd))
-        }
+        shapes += BarShape("1", listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg), barDiaMm, sp, nW, cutMm = Detailing.cutLength(listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg), barDiaMm))
+        shapes += BarShape("2", listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg), barDiaMm, sp, nL, cutMm = Detailing.cutLength(listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg), barDiaMm))
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
         val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
-        anchorNotes += "Bottom mat minimum steel (SBC 304-CR-2018 Table 8.6.1.1 p.61, applied to two-way isolated footings by 13.3.3.1 p.96): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
-        anchorNotes += "Top mat marks 3 and 4: the calc has no uplift or top moment, and the code gives no top steel for a footing in bearing. Drawn as the minimum steel of Table 8.6.1.1 p.61, bar size taken equal to the bottom mat (assumption), spacing at most the lesser of 2h and 450 mm (8.7.2.2 p.54). PROVISIONAL, not a calc result."
+        anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1 p.61, applied to two-way isolated footings by 13.3.3.1 p.96): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+        val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
+        val clear = sp - barDiaMm
+        anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 p.201, 20 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
         if (haveMat && colW > 0.0) {
-            val avail = thicknessMm - dowY0
-            anchorNotes += "Column dowels mark 5: Dia ${fmt(dd)} assumed (no column bars in the calc), count from at least 0.005 Ag of the column (16.3.4.1 p.112). Into the footing at least ldc ${fmt(ldcV)} mm, available ${fmt(avail)} mm: " + (if (avail >= ldcV) "OK" else "NOT SATISFIED") + ". Into the column ${fmt(ext)} mm, the greater of ldc ${fmt(ldcV)} and lap ${fmt(lscV)} (16.3.5.4 p.112, 25.4.9.1-2 p.204, 25.5.5.1(a) p.205)."
-        }
-        if (fyMpa > 0.0 && fcuMpa > 0.0 && colW > 0.0) {
             val ldv = Detailing.ld(barDiaMm, fyMpa, 0.8 * fcuMpa, false)
-            val avail = (widthMm - colW) / 2.0 - coverMm
-            anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail)} mm: " + if (avail >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
+            val avail1 = (widthMm - colW) / 2.0 - coverMm
+            anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
+            val avail2 = (lengthMm - colD) / 2.0 - coverMm
+            anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
         }
         ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", reviewNotes + anchorNotes)
     }
+
 
     /** Shear wall elevation: outline with vertical and horizontal reinforcement grid. */
     fun wallElevation(

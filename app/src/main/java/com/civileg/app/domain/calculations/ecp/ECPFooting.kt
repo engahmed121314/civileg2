@@ -27,8 +27,11 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203 البند 2-3-1
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203 جدول 4-8
-        private const val MIN_REIN_RATIO = 0.0015 // 0.15% للقواعد per ECP 203 Table 4-8
+        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج (Eq 4-9, printed p.4-100):
+        // mu_min = 0.225*sqrt(fcu)/fy >= 1.1/fy, floored at 0.15% of the concrete area for fcu <= 30
+        // (0.18% for fcu >= 40). NOTE: the engine formula above uses the 2018 coefficient 0.26, not 0.225 -
+        // conservative; number change deferred to the lead (no engine-number edits without CI).
+        private const val MIN_REIN_RATIO = 0.0015 // 0.15% per ECP 203-2025 §4-2-1-2-ج (printed p.4-100)
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm
     }
@@ -358,7 +361,7 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203 جدول 4-8)
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 Eq 4-9, printed p.4-100; the old Table 4-8 cite was wrong - 2025 Table 4-8 is development-length betas)
         val asMin = max(0.26 * sqrt(fcu) / fy, MIN_REIN_RATIO) * b * d  // ECP 203 §4-2-1-2
 
         val asFinal = max(asRequired, asMin)
