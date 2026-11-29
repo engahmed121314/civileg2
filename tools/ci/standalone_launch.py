@@ -622,6 +622,10 @@ if os.path.exists("tools/ci/SHEETS_ONLY"):
             log.append((prefix + "_calc", got)); time.sleep(4)
             for k in range(6):
                 scroll_up(2); shot(prefix + f"-res-{k}"); dump(prefix + f"-res-{k}")
+            scroll_top(1)
+            for hk, (xa, xb) in enumerate(((200, 1000), (200, 1000), (1000, 200), (1000, 200), (1000, 200))):
+                adb("shell", "input", "swipe", str(xa), "1000", str(xb), "1000", "300"); time.sleep(0.8)
+                shot(prefix + f"-h{hk}")
             log.append((prefix + "_reinf_tab", tap_text(["تسليح"], prefix + "-reinf", exact=True))); time.sleep(2)
             for k in range(4):
                 shot(prefix + f"-reinf-{k}"); dump(prefix + f"-reinf-{k}"); scroll_up(1)
