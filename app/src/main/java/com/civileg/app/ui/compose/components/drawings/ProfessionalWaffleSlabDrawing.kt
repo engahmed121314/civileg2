@@ -356,7 +356,8 @@ private fun DrawScope.drawWafflePlanView(
         drawRect(color = colStroke, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx), style = Stroke(1.5f))
 
         // Punching critical perimeter bo (dashed orange line)
-        val dPx = ((totalDepthMm * 0.5) * scale).toFloat().coerceIn(4f, 15f)
+        // Critical section d/2 from the column face, d = total depth - 20 - 1.5x16 (WaffleHeadCalc), true to the plan scale
+        val dPx = (com.civileg.app.domain.calculations.base.WaffleHeadCalc.effectiveDepth(totalDepthMm) * 0.5 * scale).toFloat().coerceAtLeast(1f)
         drawRect(color = shearPerimColor,
             topLeft = Offset(cX - dPx, cY - dPx),
             size = Size(colWPx + 2 * dPx, colWPx + 2 * dPx),
@@ -514,7 +515,7 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     drawRect(color = colStroke, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx), style = Stroke(2f))
 
     // ── Punching Shear Critical Perimeter bo (at d/2) ─────────────────────
-    val dPx = (colWPx * 0.40f).coerceIn(10f, 30f)
+    val dPx = (com.civileg.app.domain.calculations.base.WaffleHeadCalc.effectiveDepth(totalDepthMm) * 0.5 * headSizePx / safeSolidHead).toFloat().coerceAtLeast(1f)
     drawRect(color = shearPerimColor,
         topLeft = Offset(cX - dPx, cY - dPx),
         size = Size(colWPx + 2 * dPx, colWPx + 2 * dPx),

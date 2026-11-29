@@ -186,15 +186,22 @@ class WaffleSlabViewModel @Inject constructor(
 
                 val resultsMap = mutableMapOf(
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
-                    "Is Safe" to if (res.isSafe) "YES" else "NO",
+                    "Status" to "PRELIMINARY: head flexure and deflection are not computed",
                     "Concrete Volume" to "${"%.3f".format(res.concreteVolume)} m³",
                     "Steel Weight" to "${"%.1f".format(res.steelWeight)} kg"
                 )
                 res.ribDesign?.let { rib ->
                     resultsMap["Rib Flexure Rebar"] = rib.flexureReinforcement.barString
-                    resultsMap["Rib Shear Rebar"] = "φ${rib.shearReinforcement.stirrupDiameter.toInt()}@${rib.shearReinforcement.stirrupSpacing.toInt()} mm"
+                    resultsMap["Rib Shear Rebar"] = if (rib.shearReinforcement.stirrupSpacing > 0.0)
+                        "φ${rib.shearReinforcement.stirrupDiameter.toInt()}@${rib.shearReinforcement.stirrupSpacing.toInt()} mm" else "stirrups not computed"
                     resultsMap["Rib Utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
                 }
+                res.ribDesignY?.let { ry ->
+                    resultsMap["Rib Flexure Rebar (along Y)"] = ry.flexureReinforcement.barString
+                    resultsMap["Rib Utilization (along Y)"] = "${(ry.utilizationRatio * 100).toInt()}%"
+                }
+                resultsMap["Head flexure"] = "not computed"
+                resultsMap["Deflection"] = "not computed"
                 res.punchingShearCheck?.let { punch ->
                     resultsMap["Punching Vu"] = "${"%.1f".format(punch.vu)} kN"
                     resultsMap["Punching Vc"] = "${"%.1f".format(punch.vc)} kN"

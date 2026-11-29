@@ -1938,9 +1938,16 @@ object ElementDxfDrawings {
             val ky = if (cy == 0.0) planY else planY + lyMm - cq
             ex.rect(kx, ky, cq, cq, "COLUMNS")
         }
-        if (!oneWay) ex.addText(hq + 60.0, planY + 60.0, "SOLID HEAD ${fmt(solidHeadMm)} (COLUMN ${fmt(columnMm)})", r * 0.7, "TEXT")
-        ex.addText(lxMm * 0.25, planY + lyMm * 0.5, if (oneWay) "RIBS SPAN ${fmt(lxMm)}: ${nRibsX} RIBS, BARS BY CASE INPUT" else "RIBS ALONG X (SPAN ${fmt(lxMm)}): BARS BY CALC, ${nRibsX} RIBS", r * 0.8, "TEXT")
-        if (!oneWay) ex.addText(lxMm * 0.25, planY + lyMm * 0.5 - r * 2.2, if (hasY) "RIBS ALONG Y (SPAN ${fmt(lyMm)}): BARS BY CALC, ${nRibsY} RIBS" else "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT COMPUTED", r * 0.8, "TEXT")
+        // Plan labels sit above the plan outline and its heading, never over rib lines or dimensions
+        val labY = planY + lyMm + 150.0 + r * 1.9
+        ex.addText(0.0, labY, if (oneWay) "RIBS SPAN ${fmt(lxMm)}: ${nRibsX} RIBS, BARS BY CASE INPUT" else "RIBS ALONG X (SPAN ${fmt(lxMm)}): BARS BY CALC, ${nRibsX} RIBS", r * 0.7, "TEXT")
+        var labLines = 1
+        if (!oneWay) {
+            ex.addText(0.0, labY + r * 1.1, if (hasY) "RIBS ALONG Y (SPAN ${fmt(lyMm)}): BARS BY CALC, ${nRibsY} RIBS" else "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT COMPUTED", r * 0.7, "TEXT")
+            ex.addText(0.0, labY + r * 2.2, "SOLID HEAD ${fmt(solidHeadMm)} AT EACH COLUMN (COLUMN ${fmt(columnMm)})", r * 0.7, "TEXT")
+            labLines = 3
+        }
+        val labTop = labY + r * 1.1 * labLines
         ex.addDimensionH(0.0, lxMm, planY - 300.0, fmt(lxMm), offset = 100.0)
         if (!oneWay) ex.addDimensionV(planY, planY + lyMm, -300.0, fmt(lyMm), offset = 100.0)
         // Shapes panel and schedule
@@ -1962,7 +1969,7 @@ object ElementDxfDrawings {
         }
         val panelW = maxOf(3000.0, lxMm * 0.5) * textScale.coerceIn(1.0, 3.0).let { 1.0 + (it - 1.0) * 0.8 }
         val panelLeft = lxMm + 500.0
-        val sheetH = planY + lyMm + 300.0
+        val sheetH = labTop + 300.0
         barShapesPanel(ex, panelLeft, sheetH, panelW, minOf(sheetH, (shapes.size * 1800.0 + 2600.0) * textScale.coerceIn(1.0, 3.0)), shapes, "BAR SHAPES")
         val n = ArrayList<String>()
         n += "Mark 1: ${bottomCount} bars per rib in ${rows.size} row(s) ${rows.joinToString("+")}, laid out by BeamBarLayout (same bar count as the calc); marks scheduled for the ${nRibsX} ribs spanning ${fmt(lxMm)} mm only"

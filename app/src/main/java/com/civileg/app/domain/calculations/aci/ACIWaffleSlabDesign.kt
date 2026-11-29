@@ -64,7 +64,6 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(CodeReference.ACI.SLAB_TWO_WAY)
-        codeNotes.add("ACI 318 Ch.8: Waffle Slab Design (Two-Way Joist System)")
         codeNotes.add("φ_flexure = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", input.fcu * 0.8)} MPa")
 

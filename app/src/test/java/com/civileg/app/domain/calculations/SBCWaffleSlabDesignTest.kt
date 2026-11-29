@@ -306,8 +306,8 @@ class SBCWaffleSlabDesignTest {
 
         val result = engine.design(input)
 
-        val hasWaffleRef = result.codeNotes.any { it.contains("§6-4") || it.contains("Waffle") }
-        assertTrue("Should reference waffle slab section", hasWaffleRef)
+        val hasWaffleRef = result.codeNotes.any { it.contains("Rib:") && it.contains("wL2/8") }
+        assertTrue("Should state the rib design basis", hasWaffleRef)
 
         val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.7") }
         assertTrue("Should reference SBC load factors (1.4DL + 1.7LL)", hasLoadFactor)
