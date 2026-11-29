@@ -85,7 +85,7 @@ class ACIPileFoundation : PileFoundationDesign {
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_TIED (ACI 318 §21.2.1)")
         codeNotes.add("Load combos: 1.2D+1.6L governing, 1.4D checked (ACI 318 §5.3.1)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("Literature/app values, not code clauses: Nc, Nq, Es, settlement limit 25 mm, Broms (1964) lateral. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
+        codeNotes.add("Literature methods (books, not code clauses): clay alpha-method + Nc*cu (Skempton 1951); sand Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate with Es=25 MPa and 25 mm limit as app values. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -349,14 +349,17 @@ class ACIPileFoundation : PileFoundationDesign {
         val fc = input.fcu * CUBE_TO_CYLINDER  // MPa cylinder
         val fsDesign = input.fy  // ACI uses fy directly with φ
 
+        // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
+        // factor with max(1.2, 1.6) = 1.6 (ACI 318-14 5.3), conservative for an unknown D/L split.
+        val lf = LF_LL
         // Load per pile (with eccentricity)
-        val PperPile = input.axialLoad / n
+        val PperPile = input.axialLoad * lf / n
 
         // ── Punching shear (ACI 22.6.5) ───────────────────────────
         val b1 = colW + dCap
         val b2 = colL + dCap
         val bo = 2.0 * (b1 + b2)
-        val VuPunch = input.axialLoad
+        val VuPunch = input.axialLoad * lf
         // vc = min(0.33, 0.17(1+2/β), 0.083(2+αs·d/bo))·√f'c — interior αs=40
         val beta = max(colW, colL) / min(colW, colL).coerceAtLeast(1.0)
         val vc1 = 0.33 * sqrt(fc)
@@ -370,7 +373,7 @@ class ACIPileFoundation : PileFoundationDesign {
 
         // ── Beam shear (ACI 22.5.5: Vc = 0.17·λ·√f'c·b·d) ──────────
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        val VuBeam = input.axialLoad / 2.0
+        val VuBeam = input.axialLoad * lf / 2.0
         val vcBeam = PHI_SHEAR * 0.17 * sqrt(fc) * capLength * dCap / 1000.0
         val beamOk = VuBeam <= vcBeam
         val beamShearStress = VuBeam / (capLength * dCap).coerceAtLeast(1.0) * 1000.0

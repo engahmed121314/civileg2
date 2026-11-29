@@ -156,7 +156,7 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
         codeNotes.add("Pile reinforcement: ${pileReinforcement.barString}")
-        codeNotes.add("Literature/app values, not code clauses: Nc=9, Nq(sand)=40, Es(clay)=25 MPa, settlement limit 25 mm, Broms (1964) lateral. Pile-shaft cover and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1 p.165 gives 75 mm cast against ground; no ECP 203-2025 pile clause located)")
+        codeNotes.add("Literature methods (books, not code clauses): clay capacity alpha-method shaft + Nc*cu end bearing (Skempton 1951, Nc=9); sand end bearing Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate. Es(clay)=25 MPa and the 25 mm settlement limit are app values. Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1 p.165; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
             warnings.add("Negative skin friction reduces net capacity by ${"%.1f".format(negFriction)} kN")
@@ -408,17 +408,20 @@ class ECPPileFoundation : PileFoundationDesign {
         val capThickness = ceil(minThickness / 50.0) * 50.0
         val d = capThickness - input.cover - 10.0  // effective depth
 
-        // 3. Calculate pile loads with eccentricity
-        val loadPerPile = input.axialLoad / n
-        val Mx = input.momentX
-        val My = input.momentY
+        // 3. Calculate pile loads with eccentricity.
+        // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity); the checks below
+        // are ULS (design strengths), so factor with max(gD, gL) = 1.6 (ECP 203 load factors; no D/L split in PileInput).
+        val lf = 1.6  // max(1.4, 1.6): ECP 203 load factors, unknown D/L split
+        val loadPerPile = input.axialLoad * lf / n
+        val Mx = input.momentX * lf
+        val My = input.momentY * lf
         val ex = input.eccentricityX
         val ey = input.eccentricityY
 
         // Eccentricity of the column in x produces a moment about the Y axis (and the reverse); momentX/momentY are
         // taken as moments ABOUT the X and Y axes. Pile reactions: R = P/n + My*x/Sum(x^2) + Mx*y/Sum(y^2).
-        val totalMx = Mx + input.axialLoad * ey
-        val totalMy = My + input.axialLoad * ex
+        val totalMx = Mx + input.axialLoad * lf * ey
+        val totalMy = My + input.axialLoad * lf * ex
         val gx = (0 until nCols).map { (it - (nCols - 1) / 2.0) * spacing / 1000.0 }
         val gy = (0 until nRows).map { (it - (nRows - 1) / 2.0) * spacing / 1000.0 }
         val sumX2 = gx.sumOf { it * it } * nRows
@@ -444,7 +447,7 @@ class ECPPileFoundation : PileFoundationDesign {
         for (x in xs) for (y in ys) {
             if (abs(x) < colL / 2.0 + d / 2.0 && abs(y) < colW / 2.0 + d / 2.0) pilesInside++
         }
-        val Vpunch = (input.axialLoad - pilesInside * loadPerPile).coerceAtLeast(0.0)  // kN
+        val Vpunch = (input.axialLoad * lf - pilesInside * loadPerPile).coerceAtLeast(0.0)  // kN
         val punchingStress = (Vpunch * 1000.0) / (bo * d)  // MPa
         // ECP 203-2025 Eq 4-46 a/b/c (PDF p.107-108); interior column assumed
         val punchingCapacity = ECP2025ConcreteShear.punchingQcup(input.fcu, d, bo, colW, colL)  // MPa
