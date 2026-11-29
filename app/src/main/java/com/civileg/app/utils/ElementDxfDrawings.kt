@@ -251,9 +251,12 @@ object ElementDxfDrawings {
         while (rem >= 2) { if ((x1 - x0) / (a + 1) >= (y1 - y0) / (b + 1)) a++ else b++; rem -= 2 }
         val pts = ArrayList<Pair<Double, Double>>()
         pts += x0 to y0; pts += x1 to y0; pts += x0 to y1; pts += x1 to y1
-        for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); pts += xx to y0; pts += xx to y1 }
+        // Odd count: the bottom face carries one more interior bar than the top face, all equally spaced on their face
+        // (a bar added at mid-face would sit on top of the existing mid bar and the drawing would show one bar fewer than the schedule).
+        for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); pts += xx to y1 }
+        val nBottom = a + (if (rem == 1) 1 else 0)
+        for (k in 1..nBottom) { val xx = x0 + k * (x1 - x0) / (nBottom + 1); pts += xx to y0 }
         for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); pts += x0 to yy; pts += x1 to yy }
-        if (rem == 1) pts += (x0 + x1) / 2.0 to y0
         pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
         val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
         val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm

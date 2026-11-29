@@ -538,6 +538,8 @@ if os.path.exists("tools/ci/EXPORT_ONLY"):
                 shot(prefix + "-" + kind + "-after"); dump(prefix + "-" + kind + "-after")
                 if kind == "pdf":
                     tap_text(["Got it", "حسنًا", "حسناً"], prefix + "-gotit")
+                    adb("shell", "input", "swipe", "540", "700", "540", "1150", "400"); time.sleep(1)
+                    shot(prefix + "-pdf-eq")
                     for k in range(1, 4):
                         adb("shell", "input", "swipe", "540", "1900", "540", "500", "400"); time.sleep(1)
                         shot(prefix + "-pdf-" + str(k))
