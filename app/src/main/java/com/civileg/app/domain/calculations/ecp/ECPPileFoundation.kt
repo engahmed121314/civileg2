@@ -34,7 +34,7 @@ class ECPPileFoundation : PileFoundationDesign {
         private const val GAMMA_CONCRETE = 25.0       // kN/m³
 
         // ECP 203 minimum reinforcement ratios
-        private const val MIN_LONGITUDINAL_RATIO = 0.005  // 0.5% for piles (ECP 203 Table 4-8)
+        private const val MIN_LONGITUDINAL_RATIO = 0.005  // 0.5% for piles (app value; ECP 203-2025 Table 4-8 is dev-length betas, not this)
         private const val MAX_LONGITUDINAL_RATIO = 0.04   // 4%
 
         // Bearing capacity factors (Terzaghi, modified for piles)
@@ -46,7 +46,7 @@ class ECPPileFoundation : PileFoundationDesign {
         private const val Es_SOIL = 25.0      // MPa (typical modulus for clay)
         private const val ALLOWABLE_SETTLEMENT = 25.0  // mm (typical)
 
-        // Concrete cover for piles (ECP 203 Table 4-3)
+        // Pile-shaft cover: app value 75 mm (matches SBC 304-CR-18 Table 20.6.1.3.1 p.165, cast against ground); ECP 203-2025 clause not located. Old cite "Table 4-3" removed (unverified)
         private const val PILE_COVER = 75.0   // mm
 
         // Minimum pile diameter per type (mm)
@@ -156,6 +156,7 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
         codeNotes.add("Pile reinforcement: ${pileReinforcement.barString}")
+        codeNotes.add("Literature/app values, not code clauses: Nc=9, Nq(sand)=40, Es(clay)=25 MPa, settlement limit 25 mm, Broms (1964) lateral. Pile-shaft cover and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1 p.165 gives 75 mm cast against ground; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
             warnings.add("Negative skin friction reduces net capacity by ${"%.1f".format(negFriction)} kN")
@@ -969,7 +970,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val steelDemand = (abs(Mu) - concreteCapacity * leverArm / 2.0).coerceAtLeast(0.0)
         val asRequired = steelDemand / (fy / GAMMA_S * leverArm)
 
-        // Minimum reinforcement per ECP 203 Table 4-8
+        // Minimum reinforcement: app value 0.5% Ag (not a located ECP clause)
         val asMin = MIN_LONGITUDINAL_RATIO * Ag
 
         // Maximum reinforcement

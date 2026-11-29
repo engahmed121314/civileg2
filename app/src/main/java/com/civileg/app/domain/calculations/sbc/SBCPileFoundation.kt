@@ -80,6 +80,7 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add(CodeReference.SBC.PILE_CAPACITY)
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
+        codeNotes.add("Literature/app values, not code clauses: Nc, Nq, Es, settlement limit 25 mm, Broms (1964) lateral. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
 
         // ── 1. Geotechnical capacity ──────────────────────────────

@@ -85,6 +85,7 @@ class ACIPileFoundation : PileFoundationDesign {
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_TIED (ACI 318 §21.2.1)")
         codeNotes.add("Load combos: 1.2D+1.6L governing, 1.4D checked (ACI 318 §5.3.1)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
+        codeNotes.add("Literature/app values, not code clauses: Nc, Nq, Es, settlement limit 25 mm, Broms (1964) lateral. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
