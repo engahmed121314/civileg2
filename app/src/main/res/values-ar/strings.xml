@@ -2725,7 +2725,7 @@
     <string name="stp_slab_title">خطوات حساب البلاطة</string>
     <string name="steel_soil_bearing" formatted="false">تحمل التربة المسموح (kN/m²) - مطلوب لحجم القاعدة</string>
     <string name="steel_braced_bays" formatted="false">البحور المدعمة، مثال 1,10 (فارغ = البحور الطرفية)</string>
-    <string name="steel_brace_lateral_load" formatted="false">الحمل الجانبي H لكل بحر مدعم (kN)، فارغ = قوة الشد NOT ASSESSED</string>
+    <string name="steel_brace_lateral_load" formatted="false">الحمل الجانبي H لكل بحر مدعم (kN)، فارغ = قوة الشد غير محسوبة</string>
     <string name="steel_brace_fy" formatted="false">Fy للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_fu" formatted="false">Fu للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_ae" formatted="false">المساحة الصافية Ae للشداد (mm²، بعد الفتحات وتأخر القص)</string>

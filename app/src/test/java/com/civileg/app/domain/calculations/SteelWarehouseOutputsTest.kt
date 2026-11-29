@@ -85,7 +85,7 @@ class SteelWarehouseBracingTest {
     @Test fun noEnteredLoadMeansForceNotAssessed() {
         val b = engine.designSteelWarehouse(inp(null)).bracing!!
         assertNull(b.braceForceKn)
-        assertTrue(b.lines.any { it.contains("NOT ASSESSED") })
+        assertTrue(b.lines.any { it.contains("not computed") })
     }
 
     @Test fun userBracedBaysAndInvalidBays() {

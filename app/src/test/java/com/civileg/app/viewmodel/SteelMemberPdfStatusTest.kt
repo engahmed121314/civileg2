@@ -43,7 +43,7 @@ class SteelMemberPdfStatusTest {
 
     @Test
     fun incompleteAssessmentNeverReadsAsAllClear() {
-        assertTrue(steelMemberPdfStatus(member(isSafe = true, complete = false)).startsWith("NOT ASSESSED"))
+        assertTrue(steelMemberPdfStatus(member(isSafe = true, complete = false)).startsWith("PRELIMINARY"))
     }
 
     @Test

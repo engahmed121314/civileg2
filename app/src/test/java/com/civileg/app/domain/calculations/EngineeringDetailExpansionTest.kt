@@ -561,8 +561,8 @@ class EngineeringDetailExpansionTest {
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
-        assertEquals("six design steps plus the base punching NOT ASSESSED note", 7, r.calculationSteps.size)
-        assertEquals("NOT ASSESSED", r.calculationSteps.last().result)
+        assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
+        assertTrue("no step may read NOT ASSESSED", r.calculationSteps.none { it.result.contains("NOT ASSESSED") })
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         r.calculationSteps.filter { it.title == "Wall Reinforcement" || it.title == "Base Reinforcement" }.forEach {
             assertTrue("step text must show provided steel: ${it.formulaWithValues}", it.formulaWithValues.contains("provided"))
