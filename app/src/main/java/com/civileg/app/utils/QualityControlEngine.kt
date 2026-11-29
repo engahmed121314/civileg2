@@ -57,6 +57,33 @@ object QualityControlEngine {
         DesignCode.SBC -> "SBC 306-2018 (steel)"
     }
 
+    /**
+     * Steel resistance factors by code. ECP 205-LRFD uses phi = 0.85 in flexure and 0.80 in
+     * compression (Al-Azhar CERM, Table 5 printed p.254: E.C.P LRFD yield 0.85; section 7
+     * comparison printed p.260: "value is 0.8 in compression, 0.85 in flexure for E.C.P (LRFD)").
+     * AISC 360-22 and SBC 306-2018 use 0.90 for both.
+     */
+    private fun flexurePhi(code: DesignCode): Double =
+        if (code == DesignCode.ECP) 0.85 else 0.90
+
+    private fun compressionPhi(code: DesignCode): Double =
+        if (code == DesignCode.ECP) 0.80 else 0.90
+
+    /**
+     * Shear resistance factor. AISC 360 G2.1(a) with V_n = 0.60·F_y·A_w is 1.00; 0.90 is kept
+     * here because it is the smaller value, and the ECP 205 shear factor was not verified
+     * against a printed source, so it is not raised.
+     */
+    private const val SHEAR_PHI = 0.90
+
+    /**
+     * A check that could not be assessed ([GenericSafetyCheck.notAssessed]) is neither a pass
+     * nor a failure: it is excluded from both counts, so an outcome passes only when every
+     * assessed check passes.
+     */
+    private fun List<GenericSafetyCheck>.allAssessedPassed(): Boolean =
+        none { !it.passed && !it.notAssessed }
+
     // ==================================================================
     // CONCRETE
     // ==================================================================
@@ -92,7 +119,7 @@ object QualityControlEngine {
                 concreteTemp in 5.0..40.0, "Preliminary range only; verify placement and project requirements")
         )
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = if (fcu > 0) strength28DaysMpa / fcu else 0.0
         val details = listOf(
             "Element" to elementId.ifBlank { "-" },
@@ -166,7 +193,7 @@ object QualityControlEngine {
                 minClearSpacing, "mm", if (n > 1) clearSpacing >= minClearSpacing else true, selectedBasis)
         )
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = if (rhoMax > 0) rho / rhoMax else 0.0
         val details = listOf(
             "Bar diameter" to "%.0f mm".format(barDiameterMm),
@@ -229,8 +256,8 @@ object QualityControlEngine {
         val wx = sec.effectiveSx * 1_000.0
         val zx = sec.effectiveZx * 1_000.0
         val ag = sec.area * 100.0
-        val phiB = 0.90
-        val phiV = 0.90
+        val phiB = flexurePhi(code)
+        val phiV = SHEAR_PHI
         val mn = phiB * fy * zx / 1e6
         val vn = phiV * 0.60 * fy * aw / 1e3
 
@@ -251,7 +278,7 @@ object QualityControlEngine {
                 lambdaW <= lambdaPw, "$reference / section classification")
         )
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = maxOf(
             if (mn > 0) muKnM / mn else 0.0,
             if (vn > 0) vuKn / vn else 0.0
@@ -332,9 +359,9 @@ object QualityControlEngine {
         val wx = sec.effectiveSx * 1_000.0
         val rx = sec.ry * 10.0
         val ry = sec.rz * 10.0
-        val phiB = 0.90
-        val phiV = 0.90
-        val phiC = 0.90
+        val phiB = flexurePhi(code)
+        val phiV = SHEAR_PHI
+        val phiC = compressionPhi(code)
         val mn = phiB * fy * zx / 1e6
         val vn = phiV * 0.60 * fy * aw / 1e3
         val reference = steelCodeBasis(code)
@@ -364,7 +391,8 @@ object QualityControlEngine {
 
         if (normalizedMemberType != "COLUMN" && unbracedLengthMm > 0.0) {
             checks.add(GenericSafetyCheck("Lateral-torsional buckling analysis available", 0.0, 1.0, "input",
-                false, "$reference / detailed LTB capacity is not calculated by this QC screening"))
+                false, "$reference / detailed LTB capacity is not calculated by this QC screening",
+                notAssessed = true))
         }
 
         if (normalizedMemberType == "COLUMN" || normalizedMemberType == "BEAM_COLUMN") {
@@ -386,7 +414,8 @@ object QualityControlEngine {
             } else {
                 val missingInput = if (unbracedLengthMm <= 0.0) "length" else "axial load"
                 checks.add(GenericSafetyCheck("Compression member inputs provided", 0.0, 1.0, "input",
-                    false, "$reference / compression buckling cannot be checked without positive $missingInput"))
+                    false, "$reference / compression buckling cannot be checked without positive $missingInput",
+                    notAssessed = true))
             }
         }
 
@@ -417,10 +446,11 @@ object QualityControlEngine {
                 interaction <= 1.0, "$reference / combined axial force and flexure (screening)"))
         } else if (normalizedMemberType == "BEAM_COLUMN") {
             checks.add(GenericSafetyCheck("Beam-column interaction inputs available", 0.0, 1.0, "input",
-                false, "$reference / provide positive axial load and compression member length"))
+                false, "$reference / provide positive axial load and compression member length",
+                notAssessed = true))
         }
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = checks.map { if (it.limit > 0) it.calculated / it.limit else 0.0 }.maxOrNull() ?: 0.0
 
         val details = mutableListOf<Pair<String, String>>()
@@ -515,7 +545,7 @@ object QualityControlEngine {
                 va in 3.0..5.0, "ASTM D3203")
         )
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val passedCount = checks.count { it.passed }
         val details = listOf(
             "Surface course" to "%.0f mm".format(surfaceThicknessMm),
@@ -573,7 +603,7 @@ object QualityControlEngine {
             )
         )
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = maxOf(
             requiredConcreteStrengthMpa / concreteStrengthMpa,
             measuredDeflectionMm / allowableDeflectionMm
@@ -623,7 +653,7 @@ object QualityControlEngine {
                 supportThicknessMm >= minSupport, "NFPA 502 / ISRM")
         )
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = if (1.0 > 0) convRatio / 1.0 else 0.0
         val details = listOf(
             "Rock class" to rockClass,
@@ -698,7 +728,7 @@ object QualityControlEngine {
         checks.add(GenericSafetyCheck("Absolute convergence ≤ limit", convergenceMm, maxConv, "mm",
             convergenceMm <= maxConv, "Tunnel monitoring criterion"))
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = checks.map { if (it.limit > 0) it.calculated / it.limit else 0.0 }.maxOrNull() ?: 0.0
 
         val details = mutableListOf<Pair<String, String>>()
@@ -761,7 +791,7 @@ object QualityControlEngine {
                 hn <= 100.0, "ASCE 7-16 §12.8.2")
         )
 
-        val passed = checks.all { it.passed }
+        val passed = checks.allAssessedPassed()
         val utilization = storyDrift / allowableDrift
         val details = listOf(
             "Building type floors" to numFloors.toString(),
