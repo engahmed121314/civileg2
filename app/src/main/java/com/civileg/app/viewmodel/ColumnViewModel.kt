@@ -52,7 +52,11 @@ data class ColumnUiState(
     /** Bumped on every failed attempt so the screen re-focuses even when the issue list is equal. */
     val validationTick: Int = 0,
     /** Parsed inputs, code, combination and adjusted Pu that [result] was solved with. Drives ALL outputs. */
-    val snapshot: ColumnCalcSnapshot? = null
+    val snapshot: ColumnCalcSnapshot? = null,
+    /** Diameter/count relationship for the bars shown (ColumnBarFit): fit, spacing, steel ratio, exact field errors. */
+    val rebarFit: com.civileg.app.domain.calculations.column.ColumnBarFit.Fit? = null,
+    /** What the last Economic / Safer choice picked and why, or the reason none fits. */
+    val rebarChoiceNote: String = ""
 ) {
     val rebarDraftKey: String get() = "$autoOptimize|$manualNumBars|$preferredDiameter"
     val solvedHeightM: Double? get() = snapshot?.heightM
@@ -150,22 +154,13 @@ class ColumnViewModel @Inject constructor(
         }
     }
 
-    fun applyEconomicalDesign() {
-        _uiState.update { it.copy(autoOptimize = true) }
-        calculate()
-    }
+    /** Economic: the diameter (12..25 mm) that fits the section with the least steel. See ColumnBarFit. */
+    fun applyEconomicalDesign() { calculate(RebarMode.ECONOMIC) }
 
-    fun applySafetyDesign() {
-        _uiState.update { state ->
-            val currentDia = state.preferredDiameter.toIntOrNull() ?: 16
-            state.copy(
-                autoOptimize = false,
-                preferredDiameter = (currentDia + 2).toString(), // Suggest larger bar
-                manualNumBars = ( (state.result?.reinforcement?.numBars ?: 4) + 2).toString()
-            )
-        }
-        calculate()
-    }
+    /** Safer: the economic choice plus one pair of bars of the same diameter, if that still fits. See ColumnBarFit. */
+    fun applySafetyDesign() { calculate(RebarMode.SAFER) }
+
+    private enum class RebarMode { CURRENT, ECONOMIC, SAFER }
 
     fun updateDesignCode(code: DesignCode) {
         _uiState.update {
@@ -254,10 +249,11 @@ class ColumnViewModel @Inject constructor(
         )
     }
 
-    private fun calculate() {
+    private fun calculate(mode: RebarMode = RebarMode.CURRENT) {
         pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
         val state = _uiState.value
-        val checked = validateInputs(state)
+        // Economic / Safer choose their own bars, so the custom-bar fields are not required for them.
+        val checked = validateInputs(if (mode == RebarMode.CURRENT) state else state.copy(autoOptimize = true))
         if (!checked.isValid) {
             _uiState.update {
                 // Keep the shown result only when every issue is on the custom-rebar card
@@ -295,24 +291,57 @@ class ColumnViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                val res = calculatorEngine.designColumn(
-                    width = w,
-                    depth = d,
-                    pu = adjustedPu,
-                    mx = mxVal,
-                    my = myVal,
-                    fcu = fcuVal,
-                    fy = fyVal,
-                    code = mapDesignCode(state.designCode),
-                    isCircular = state.isCircular,
-                    connectedSlab = state.connectedSlab,
-                    hasCap = state.hasCap,
-                    clearHeight = h * 1000.0,
-                    preferredDiameter = dia,
-                    autoOptimize = state.autoOptimize,
-                    manualNumBars = manualBars,
-                    autoIncludeSelfWeight = true,
-                    isSeismic = state.isSeismic
+                val engineCode = mapDesignCode(state.designCode)
+                // The engine's own automatic design gives As required for the applied loads; the bar fit is checked against it.
+                val auto = calculatorEngine.designColumn(
+                    width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
+                    code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
+                    hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = dia,
+                    autoOptimize = true, manualNumBars = null, autoIncludeSelfWeight = true, isSeismic = state.isSeismic
+                )
+                val fitIn = com.civileg.app.domain.calculations.column.ColumnBarFit.Input(
+                    code = if (engineCode == DesignCode.ECP) com.civileg.app.domain.calculations.column.ColumnBarFit.Code.ECP
+                           else com.civileg.app.domain.calculations.column.ColumnBarFit.Code.SBC_ACI,
+                    widthMm = w, depthMm = d, circular = state.isCircular,
+                    coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(engineCode),
+                    tieDiaMm = auto.stirrups.diameter.toDouble(),
+                    asRequiredMm2 = auto.astRequiredMm2
+                )
+                val bar = com.civileg.app.domain.calculations.column.ColumnBarFit
+                var useAuto = state.autoOptimize && mode == RebarMode.CURRENT
+                var useDia = dia
+                var useBars: Int? = manualBars
+                var fit: com.civileg.app.domain.calculations.column.ColumnBarFit.Fit? = null
+                var note = ""
+                when (mode) {
+                    RebarMode.ECONOMIC, RebarMode.SAFER -> {
+                        val choice = if (mode == RebarMode.ECONOMIC) bar.economic(fitIn) else bar.safer(fitIn)
+                        note = choice.reason
+                        val f = choice.fit
+                        if (f == null) {
+                            _uiState.update { it.copy(rebarFit = null, rebarChoiceNote = note) }
+                            return@launch
+                        }
+                        fit = f; useDia = f.diameter; useBars = f.count; useAuto = false
+                    }
+                    RebarMode.CURRENT -> if (!state.autoOptimize) {
+                        // Custom bars: diameter given, count given. Exact field errors, no silent clamp.
+                        val f = bar.check(fitIn, dia, manualBars)
+                        fit = f
+                        if (!f.fits) {
+                            _uiState.update { it.copy(rebarFit = f, rebarChoiceNote = "") }
+                            return@launch
+                        }
+                    } else {
+                        // Auto: show what the typed diameter would need, without changing the design.
+                        fit = bar.check(fitIn, dia)
+                    }
+                }
+                val res = if (useAuto) auto else calculatorEngine.designColumn(
+                    width = w, depth = d, pu = adjustedPu, mx = mxVal, my = myVal, fcu = fcuVal, fy = fyVal,
+                    code = engineCode, isCircular = state.isCircular, connectedSlab = state.connectedSlab,
+                    hasCap = state.hasCap, clearHeight = h * 1000.0, preferredDiameter = useDia,
+                    autoOptimize = false, manualNumBars = useBars, autoIncludeSelfWeight = true, isSeismic = state.isSeismic
                 )
                 
                 // Validate consistency & Dead Load (Axial logic)
@@ -320,7 +349,19 @@ class ColumnViewModel @Inject constructor(
                 val dlReport = CalculationValidator.inspectDeadLoadConsistency("COLUMN", mapOf("width" to w, "depth" to d, "height" to h), load)
                 
                 val combinedWarnings = report.warnings + dlReport.warnings
-                _uiState.update { it.copy(result = res, validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null, snapshot = snap) }
+                _uiState.update {
+                    it.copy(
+                        result = res, validationReport = report.copy(warnings = combinedWarnings), errors = emptyList(), validation = null,
+                        autoOptimize = if (mode == RebarMode.CURRENT) it.autoOptimize else false,
+                        preferredDiameter = if (mode == RebarMode.CURRENT) it.preferredDiameter else useDia.toString(),
+                        manualNumBars = if (mode == RebarMode.CURRENT) it.manualNumBars else useBars.toString(),
+                        snapshot = snap.copy(autoOptimize = if (mode == RebarMode.CURRENT) snap.autoOptimize else false,
+                            manualNumBars = if (mode == RebarMode.CURRENT) snap.manualNumBars else useBars,
+                            preferredDiameter = if (mode == RebarMode.CURRENT) snap.preferredDiameter else useDia,
+                            rebarKey = if (mode == RebarMode.CURRENT) snap.rebarKey else "false|$useBars|$useDia"),
+                        rebarFit = fit, rebarChoiceNote = note
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = "Column calculation error / خطأ في حساب العمود: ${e.message}"

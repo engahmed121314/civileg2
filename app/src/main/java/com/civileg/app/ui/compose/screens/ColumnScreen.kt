@@ -393,6 +393,22 @@ fun ColumnScreen(
                                 )
                                 ValidatedNumberField(form, "preferredDiameter", uiState.preferredDiameter, stringResource(R.string.column_bar_diameter_label), { form.clear("preferredDiameter"); viewModel.updateInputs(preferredDiameter = it) }, Modifier.weight(1f))
                             }
+                            uiState.rebarFit?.let { f ->
+                                Spacer(Modifier.height(8.dp))
+                                f.diameterError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                                f.countError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                                AppText(
+                                    "Dia ${f.diameter} mm: ${f.countForArea} bars (even) give ${"%.0f".format(f.countForArea * Math.PI * f.diameter * f.diameter / 4.0)} mm2 for the required steel; " +
+                                        "at most ${f.maxCountThatFits} fit on the perimeter at ${"%.0f".format(f.minClearMm)} mm clear. " +
+                                        "Shown bars: ${f.count} dia ${f.diameter}, ${"%.2f".format(f.ratioPercent)}% of Ag.",
+                                    fontSize = 12.sp
+                                )
+                                f.notes.forEach { AppText(it, fontSize = 11.sp) }
+                            }
+                            if (uiState.rebarChoiceNote.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                AppText(uiState.rebarChoiceNote, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                             if (!uiState.autoOptimize) {
                                 Spacer(Modifier.height(8.dp))
                                 AppButton(

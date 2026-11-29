@@ -1,0 +1,160 @@
+package com.civileg.app.domain.calculations.column
+
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+
+/**
+ * Relationship between bar diameter and bar count for a column section, per selected code.
+ *
+ * Every limit carries its source (book page, edition). A limit without a source is not in this file.
+ *  - El-Leithy, Design of Short Columns, p.5: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
+ *    perimeter only; clear spacing at most 250 and at least 70 mm; one bar in every corner; 4 bars at least (rectangular),
+ *    6 (circular); the number of bars of each diameter is even and symmetric about the C.G.
+ *  - El-Leithy p.4: steel ratio at most 4% (interior column); ECP 203-2025 p.6-55 gives 4% / 5% / 6% by position.
+ *  - SBC 304-CR 2018 10.6.1.1 (p.78): 1% to 8% of Ag. 10.7.3.1 (p.78): 4 bars in rectangular ties, 6 in spirals/circular.
+ *  - SBC 304-CR 2018 25.2.3 (p.201): clear spacing at least the greatest of 40 mm, 1.5 db and 4/3 dagg.
+ * The even, symmetric count is the app's drawing rule (El-Leithy p.5); SBC 304 itself does not ask for it.
+ */
+object ColumnBarFit {
+
+    enum class Code { ECP, SBC_ACI }
+
+    /** Diameters allowed by El-Leithy p.5. */
+    val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
+
+    data class Input(
+        val code: Code,
+        val widthMm: Double,
+        val depthMm: Double,          // for circular: ignored, widthMm is the diameter
+        val circular: Boolean,
+        val coverMm: Double,
+        val tieDiaMm: Double,
+        val asRequiredMm2: Double,
+        val aggregateMm: Double = 20.0 // assumed maximum aggregate size, shown in the report when it governs
+    )
+
+    data class Fit(
+        val diameter: Int,
+        val countForArea: Int,        // smallest even count that gives As >= As,req
+        val count: Int,               // count checked (given, or countForArea)
+        val asProvidedMm2: Double,
+        val ratioPercent: Double,
+        val minClearMm: Double,
+        val maxClearMm: Double,
+        val maxCountThatFits: Int,    // largest even count with clear spacing >= minClear on the perimeter
+        val minCountForMaxSpacing: Int,
+        val fits: Boolean,
+        val countError: String?,      // exact text for the count field, null if fine
+        val diameterError: String?,   // exact text for the diameter field
+        val notes: List<String>
+    )
+
+    private fun area(d: Int) = PI * d * d / 4.0
+
+    private fun minClear(code: Code, d: Int, aggregate: Double): Double = when (code) {
+        Code.ECP -> 70.0
+        Code.SBC_ACI -> maxOf(40.0, 1.5 * d, 4.0 / 3.0 * aggregate)
+    }
+
+    private fun maxClear(code: Code): Double? = if (code == Code.ECP) 250.0 else null
+
+    private fun ratioLimits(code: Code): Pair<Double, Double> =
+        if (code == Code.ECP) Pair(0.0, 4.0) else Pair(1.0, 8.0)   // El-Leithy p.4 / ECP p.6-55 interior; SBC 10.6.1.1
+
+    private fun minBars(code: Code, circular: Boolean) = if (circular) 6 else 4
+
+    private fun evenUp(n: Int) = if (n % 2 == 0) n else n + 1
+
+    /** Largest even count that fits on the perimeter at clear spacing >= minClear. */
+    fun maxCount(i: Input, d: Int): Int {
+        val mc = minClear(i.code, d, i.aggregateMm)
+        val edge = i.coverMm + i.tieDiaMm + d / 2.0   // bar centre from the concrete face
+        return if (i.circular) {
+            val dc = i.widthMm - 2 * edge
+            val n = floor(PI * dc / (d + mc)).toInt()
+            n - (n % 2)
+        } else {
+            val nW = floor((i.widthMm - 2 * edge) / (d + mc)).toInt() + 1
+            val nD = floor((i.depthMm - 2 * edge) / (d + mc)).toInt() + 1
+            if (nW < 2 || nD < 2) 0 else 2 * (nW + nD) - 4   // always even
+        }
+    }
+
+    /** Smallest count that keeps clear spacing <= the maximum (El-Leithy p.5, ECP only). */
+    fun minCountForMaxSpacing(i: Input, d: Int): Int {
+        val mx = maxClear(i.code) ?: return 0
+        val edge = i.coverMm + i.tieDiaMm + d / 2.0
+        return if (i.circular) {
+            val dc = i.widthMm - 2 * edge
+            ceil(PI * dc / (d + mx)).toInt()
+        } else {
+            val gW = ceil((i.widthMm - 2 * edge) / (d + mx)).toInt().coerceAtLeast(1)
+            val gD = ceil((i.depthMm - 2 * edge) / (d + mx)).toInt().coerceAtLeast(1)
+            2 * (gW + gD)
+        }
+    }
+
+    fun check(i: Input, d: Int, givenCount: Int? = null): Fit {
+        val a = area(d)
+        val forArea = evenUp(max(ceil(i.asRequiredMm2 / a - 1e-9).toInt(), minBars(i.code, i.circular)))
+        val n = givenCount ?: forArea
+        val mc = minClear(i.code, d, i.aggregateMm)
+        val mx = maxClear(i.code)
+        val maxFit = maxCount(i, d)
+        val minForSpacing = minCountForMaxSpacing(i, d)
+        val ag = if (i.circular) PI * i.widthMm * i.widthMm / 4.0 else i.widthMm * i.depthMm
+        val asProv = n * a
+        val rho = asProv / ag * 100.0
+        val (rMin, rMax) = ratioLimits(i.code)
+        val src = if (i.code == Code.ECP) "El-Leithy Design of Short Columns p.5 / ECP 203-2025 p.6-55" else "SBC 304-CR 2018 25.2.3 p.201"
+        val notes = mutableListOf<String>()
+        var countErr: String? = null
+        var diaErr: String? = null
+
+        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm (El-Leithy Design of Short Columns p.5)."
+        if (n < minBars(i.code, i.circular))
+            countErr = "At least ${minBars(i.code, i.circular)} bars are required for a ${if (i.circular) "circular" else "rectangular"} column (" +
+                (if (i.code == Code.ECP) "El-Leithy p.5" else "SBC 304-CR 2018 10.7.3.1 p.78") + ")."
+        else if (n % 2 != 0)
+            countErr = "The number of bars must be even and symmetric about the C.G. (El-Leithy Design of Short Columns p.5): use ${n + 1}."
+        else if (n > maxFit)
+            countErr = "$n bars of dia $d mm do not fit: the perimeter takes at most $maxFit at ${"%.0f".format(mc)} mm clear spacing ($src)."
+        else if (mx != null && n < minForSpacing)
+            countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars (El-Leithy p.5): use at least $minForSpacing."
+        if (countErr == null && rho > rMax + 1e-9)
+            countErr = "Steel ratio ${"%.2f".format(rho)}% is above the ${"%.0f".format(rMax)}% maximum (" +
+                (if (i.code == Code.ECP) "El-Leithy p.4 / ECP 203-2025 p.6-55" else "SBC 304-CR 2018 10.6.1.1 p.78") + ")."
+        if (countErr == null && rho < rMin - 1e-9)
+            countErr = "Steel ratio ${"%.2f".format(rho)}% is below the ${"%.0f".format(rMin)}% minimum (SBC 304-CR 2018 10.6.1.1 p.78)."
+        if (countErr == null && asProv + 1e-6 < i.asRequiredMm2)
+            countErr = "$n bars of dia $d mm give ${"%.0f".format(asProv)} mm2, less than the required ${"%.0f".format(i.asRequiredMm2)} mm2: use at least $forArea."
+
+        if (i.code == Code.SBC_ACI) notes.add("Maximum aggregate size taken as ${"%.0f".format(i.aggregateMm)} mm in the 4/3 dagg term of SBC 304-CR 2018 25.2.3 (assumed, not an input).")
+        val fits = countErr == null && diaErr == null
+        return Fit(d, forArea, n, asProv, rho, mc, mx ?: Double.NaN, maxFit, minForSpacing, fits, countErr, diaErr, notes)
+    }
+
+    /**
+     * Economic = the fitting diameter with the least steel area (ties: the larger bar, fewer bars).
+     * Safer = the economic choice with one more pair of bars of the same diameter, only if that still fits and stays
+     * under the maximum steel ratio; otherwise the economic choice is returned unchanged (flag [Choice.saferAvailable]).
+     */
+    data class Choice(val fit: Fit?, val reason: String, val saferAvailable: Boolean = true)
+
+    fun economic(i: Input): Choice {
+        val ok = DIAMETERS.map { check(i, it) }.filter { it.fits }
+        val best = ok.minWithOrNull(compareBy<Fit> { it.asProvidedMm2 }.thenByDescending { it.diameter })
+            ?: return Choice(null, "No diameter in 12..25 mm fits this section for As required = ${"%.0f".format(i.asRequiredMm2)} mm2: increase the section.")
+        return Choice(best, "Least steel: ${best.count} dia ${best.diameter} = ${"%.0f".format(best.asProvidedMm2)} mm2 (required ${"%.0f".format(i.asRequiredMm2)} mm2).")
+    }
+
+    fun safer(i: Input): Choice {
+        val e = economic(i)
+        val base = e.fit ?: return e
+        val more = check(i, base.diameter, base.count + 2)
+        return if (more.fits) Choice(more, "Economic choice plus one pair of bars: ${more.count} dia ${more.diameter} = ${"%.0f".format(more.asProvidedMm2)} mm2, ratio ${"%.2f".format(more.ratioPercent)}%.")
+        else Choice(base, "No larger option fits (${more.countError}). Economic choice kept.", false)
+    }
+}

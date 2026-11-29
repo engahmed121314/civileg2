@@ -206,7 +206,9 @@ class CalculatorEngine @Inject constructor(
         val assessmentComplete: Boolean = false,
         /** False when the axial formula's own domain does not cover the case (ECP 203-2020 Eq. 4-12-a needs
          *  e <= max(0.05t, 20 mm)). Then axialCapacity is 0 only as a placeholder and must be shown as "not assessed". */
-        val axialAssessed: Boolean = true
+        val axialAssessed: Boolean = true,
+        /** As required by the engine for the applied loads (mm2), before bar selection. */
+        val astRequiredMm2: Double = 0.0
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -1022,9 +1024,10 @@ class CalculatorEngine @Inject constructor(
         InputGuard.nonNegative("my", my)
         InputGuard.positive("clearHeight", clearHeight)
 
-        require(autoOptimize && manualNumBars == null) {
-            "Manual column reinforcement is not implemented on this calculation path. No automatic result may be issued as a manual-bar check."
-        }
+        // Custom bars: the count and diameter are applied to the engine's own required steel below, so every capacity
+        // check uses the chosen steel. The fit rules (ColumnBarFit) are checked by the caller before this point.
+        val manualBars: Int? = if (!autoOptimize) manualNumBars else null
+        require(autoOptimize || manualBars != null) { "Custom reinforcement needs a bar count." }
         val domainCode = code
         val engine = CalculationFactory.getColumnDesign(domainCode)
 
@@ -1076,6 +1079,14 @@ class CalculatorEngine @Inject constructor(
                     loadCombination = LoadCombination.DEAD_LIVE
                 )
             }
+        }
+
+        if (manualBars != null) {
+            val chosenArea = manualBars * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0
+            res = res.copy(
+                numberOfBars = manualBars, barDiameter = preferredDiameter.toDouble(), astProvided = chosenArea,
+                isSafe = res.isSafe && chosenArea >= res.astRequired - 1e-6
+            )
         }
 
         // ── Axial capacity (kN). For circular columns the engine uses b×h, so pass an
@@ -1205,6 +1216,7 @@ class CalculatorEngine @Inject constructor(
                 else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
             axialAssessed = axialAssessed,
+            astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.",
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
