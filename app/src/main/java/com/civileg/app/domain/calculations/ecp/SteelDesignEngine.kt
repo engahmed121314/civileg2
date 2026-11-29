@@ -12,10 +12,11 @@ import kotlin.math.*
 class SteelDesignEngine {
 
     companion object {
-        // معاملات المقاومة حسب LRFD
-        private const val PHI_BENDING = 0.9       // معامل المقاومة للانحناء
-        private const val PHI_COMPRESSION = 0.9   // معامل المقاومة للضغط
-        private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص
+        // معاملات المقاومة حسب ECP 205-LRFD (2008): انحناء 0.85، ضغط 0.80، شد خضوع 0.85 / تمزق 0.70
+        // (وليست قيم AISC 0.90) - المرجع: Khaled/Mahmoud/Salem, Al-Azhar CERM, جدول (5) ص 254
+        private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD
+        private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205-LRFD
+        private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص - لم يرد في المصادر المفتوحة لـ ECP 205؛ محتفظ بقيمة AISC
         private const val E_STEEL = 200000.0       // معامل مرونة الصلب MPa
         private const val G_STEEL = 76923.0        // معامل القص MPa
     }
@@ -105,8 +106,8 @@ class SteelDesignEngine {
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
         val Zx_mm3 = section.Zx // mm³
-        // C-65: nominal capacity with local-buckling reduction (was always Fy·Zx,
-        // with a NOT ASSESSED warning for noncompact/slender sections).
+        // C-65: nominal capacity with local-buckling reduction (before C-65 it was always Fy·Zx
+        // and the page flagged noncompact/slender sections as not assessed).
         val Mn = localBucklingMn(section, grade) // kN.m (القدرة الإسمية)
 
         // فحص الالتواء البعرضي (LTB)
@@ -500,7 +501,7 @@ class SteelDesignEngine {
      *    λp = 3.76√(E/Fy) p.16.1-19): Mn = Mp = Fy·Zx (F2-1).
      *   noncompact flange (λp < λf ≤ λr = 1.0√(E/Fy)): Mn = Mp − (Mp − 0.7Fy·Sx)·
      *    (λf − λpf)/(λrf − λpf) — F3-1, printed p.16.1-49.
-     *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/(h/tw) limited 0.35..0.76 —
+     *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/sqrt(h/tw) limited 0.35..0.76 —
      *    F3-2, printed pp.16.1-49/16.1-50.
      *  Slender web (λw > 5.70√(E/Fy)): Chapter F5 (printed p.16.1-55) with Rpg (F5-6):
      *   compact flange: Mn = Rpg·Fy·Sx (F5-1);

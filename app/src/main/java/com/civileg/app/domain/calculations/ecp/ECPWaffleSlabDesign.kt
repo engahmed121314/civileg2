@@ -19,10 +19,10 @@ import kotlin.math.*
  * ECP 203 Waffle Slab Design Implementation
  *
  * References:
- *  - ECP 203 §6-4: Waffle slabs (ribbed slabs with solid heads)
- *  - ECP 203 §4-2: Flexural design
- *  - ECP 203 §4-3: Shear design
- *  - ECP 203 §6-3: Deflection control
+ *  - ECP 203-2025 §6-2-2 (printed pp.6-15 to 6-17): ribbed slabs, which is what a waffle is (ribs in two directions, solid heads)
+ *  - ECP 203-2025 §4-2-1-2: Flexural design
+ *  - ECP 203-2025 §4-2-4: Shear limit state
+ *  - ECP 203-2025 §4-3 with Table 4-10 (printed p.4-65): deflection control
  *
  * Waffle slabs are two-way ribbed slabs with ribs in two directions and solid heads at columns.
  * Design includes:
@@ -37,7 +37,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
     companion object {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
-        private const val PHI_FLEXURE = 0.9
+        // PHI_SHEAR لا تزال مستخدمة في القص الثاقب بالأسفل (طريقة ACI - تحتاج مراجعة منفصلة)
         private const val PHI_SHEAR = 0.75
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0
@@ -67,8 +67,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(CodeReference.ECP.SLAB_TWO_WAY)
-        codeNotes.add("ECP 203 §6-4: Waffle Slab Design")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("ECP 203-2025 §6-2-2 (printed pp.6-15 to 6-17): waffle (two-way ribbed) slab design")
+        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S (بدون φ إضافي - طريقة ECP)")
 
         // ── 1. Input validation ─────────────────────────────────────
         if (input.lx <= 0 || input.ly <= 0) {
@@ -164,10 +164,10 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
 
         val solidHeadUtil = if (solidHeadDesign.punchingShear.vc > 0)
             solidHeadDesign.punchingShear.vu / solidHeadDesign.punchingShear.vc else 0.0
-        safetyChecks.add(SafetyCheckItem("Rib flexure", ribDesign.utilizationRatio, 1.0, "ECP 203 §4-2", passed = ribDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Solid head", solidHeadUtil, 1.0, "ECP 203 §6-4", passed = solidHeadDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Punching shear", punchUtil, 1.0, "ECP 203 §4-3", passed = punchingShearCheck.isSafe))
-        safetyChecks.add(SafetyCheckItem("Deflection", deflUtil, 1.0, "ECP 203 §6-3", passed = deflectionCheck.isSafe))
+        safetyChecks.add(SafetyCheckItem("Rib flexure", ribDesign.utilizationRatio, 1.0, "ECP 203-2025 §4-2-1-2", passed = ribDesign.isSafe))
+        safetyChecks.add(SafetyCheckItem("Solid head", solidHeadUtil, 1.0, "ECP 203-2025 §6-2-2", passed = solidHeadDesign.isSafe))
+        safetyChecks.add(SafetyCheckItem("Punching shear", punchUtil, 1.0, "ECP 203-2025 §4-2-4", passed = punchingShearCheck.isSafe))
+        safetyChecks.add(SafetyCheckItem("Deflection", deflUtil, 1.0, "ECP 203-2025 §4-3 / Table 4-10", passed = deflectionCheck.isSafe))
 
         return WaffleSlabResult(
             isSafe = isSafe,
@@ -211,22 +211,22 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
-        val fc = fcu / GAMMA_C  // cylinder strength
-        val phi = PHI_FLEXURE
-
         // Effective depth
         val d = ribHeight - COVER - 10.0
 
-        // Factored moment
-        val wu = totalLoad * 1.4 + 0.0 // simplified
-        val mu = totalLoad * 1.4 * clearSpan * clearSpan / 8.0 / 1000.0 // kN.m
+        // totalLoad هنا هو Wu المُعامل بالفعل (1.4D+1.6L) - لا يُضرب مرة أخرى
+        val mu = totalLoad * clearSpan * clearSpan / 8.0 / 1000.0 // kN.m
 
-        // Rn-ρ method
+        // طريقة K حسب ECP 203-2025 §4-2-2 (γc=1.5/γs=1.15 بدون φ إضافي - مع.[3-15] ص 5-3)
         val Mu = mu * 1e6 // N.mm
-        val Rn = Mu / (PHI_FLEXURE * ribWidth * d * d)
-        val m = fy / (0.85 * fc)
-        val rho = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / fy))) / m
-        val As = rho * ribWidth * d
+        val K = Mu / (fcu * ribWidth * d * d)
+        val leverArm = if (0.25 - K / 0.893 > 0) {
+            d * (0.5 + sqrt(0.25 - K / 0.893))
+        } else {
+            d * 0.7
+        }
+        val fs = fy / GAMMA_S
+        val As = Mu / (fs * leverArm)
 
         // Min steel per ECP 203
         val minAs = max(0.15 / 100.0 * ribWidth * d, 1.3 * As / 100.0)
@@ -238,10 +238,10 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val barArea = PI * 16.0 * 16.0 / 4.0
         val nBars = ceil(AsProvided / barArea).toInt().coerceIn(2, 6)
 
-        // Shear
-        val Vu = totalLoad * 1.4 * clearSpan / 2.0
-        val vc = 0.24 * sqrt(fc) * ribWidth * d / 1000.0
-        val phiVc = PHI_SHEAR * vc
+        // Shear - طلب نهائي (Wu مُعامل) مقابل مقاومة تصميمية بدون φ إضافي (ECP §4-3-1-2)
+        val Vu = totalLoad * clearSpan / 2.0
+        val vc = 0.24 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0
+        val phiVc = vc
 
         val flexure = RebarResult(
             bars = nBars,

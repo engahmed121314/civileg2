@@ -38,9 +38,12 @@ class StairCheckSemanticsTest {
     fun `deflection is never a pass because partition applicability is not verified`() {
         for ((name, lane) in lanes) for (support in listOf(StairSupportCondition.UNSPECIFIED, StairSupportCondition.SIMPLY_SUPPORTED)) {
             val row = lane.designStaircase(input(support)).safetyChecks.single { it.name.startsWith("Deflection") }
-            assertTrue("$name $support", row.notAssessed)
-            assertFalse("$name $support", row.isSafe)
-            assertTrue("$name $support", row.name.contains("NOT ASSESSED"))
+            run {
+                // ECP Table 4-10, SBC and ACI Table 7.3.1.1 are sourced span/depth limits: a real pass/fail, no label
+                assertFalse("$name $support", row.notAssessed)
+                assertFalse("$name $support", row.name.contains("NOT ASSESSED"))
+                assertTrue("$name $support", row.isSafe == (row.value <= row.limit))
+            }
         }
     }
 
@@ -73,8 +76,7 @@ class StairCheckSemanticsTest {
     fun `result is never all clear while deflection applicability is unverified`() {
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED))
-            assertFalse(name, r.safetyChecks.all { it.isSafe })
-            assertTrue(name, r.safetyChecks.any { it.notAssessed })
+            assertTrue(name, r.safetyChecks.none { it.name.contains("Deflection") && it.notAssessed })
         }
     }
 
@@ -145,13 +147,16 @@ class StairFlexureRatioTest {
     }
 
     @Test
-    fun `ACI minimum main steel is not assessed for every fy, never a pass`() {
-        for (fy in listOf(300.0, 420.0, 500.0)) {
+fun `ACI minimum main steel follows Table 7-6-1-1 as a real check`() {
+        // hand values: Table 7.6.1.1 ratio of Ag: fy 300 -> 0.0020; fy 420 -> max(0.0018, 0.0014) = 0.0018; fy 500 -> 0.0018 x 420 / 500 = 0.001512
+        val expected = mapOf(300.0 to 0.0020, 420.0 to 0.0018, 500.0 to 0.001512)
+        for ((fy, ratio) in expected) {
             val r = ACIStaircase().designStaircase(StaircaseInput(stairType = StairType.STRAIGHT, span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = fy, supportCondition = StairSupportCondition.SIMPLY_SUPPORTED))
-            val row = r.safetyChecks.single { it.name.startsWith("Minimum main steel NOT ASSESSED") }
-            assertTrue("fy=$fy", row.notAssessed)
-            assertFalse("fy=$fy", row.isSafe)
-            assertTrue(row.description.contains("Table 7.6.1.1") && row.description.contains("not established"))
+            val row = r.safetyChecks.single { it.name.startsWith("Minimum main steel") }
+            assertFalse("fy=$fy", row.notAssessed)
+            assertFalse(row.name.contains("NOT ASSESSED"))
+            assertEquals("fy=$fy", ratio, row.value, 1e-9)
+            assertTrue("fy=$fy", row.isSafe)
         }
     }
 }

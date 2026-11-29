@@ -695,7 +695,7 @@ object ProfessionalEnglishPdfReporter {
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.passed) "PASS" else if (check.notAssessed) "NOT ASSESSED" else "FAIL"
+                val statusStr = if (check.passed) "PASS" else if (check.notAssessed) "PRELIMINARY" else "FAIL"
                 val statusClr = if (check.passed) SUCCESS else if (check.notAssessed) WARNING else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))

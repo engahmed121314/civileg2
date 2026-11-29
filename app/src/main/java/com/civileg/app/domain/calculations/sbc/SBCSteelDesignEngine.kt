@@ -1361,40 +1361,38 @@ class SBCSteelDesignEngine {
     ): List<SBCLoadCombination> {
         val combinations = mutableListOf<SBCLoadCombination>()
 
-        // 1. SBC 306 / ASCE 7-16: 1.2D + 1.6L (الحمل الأساسي)
+        // 1. SBC 304-CR-2018 جدول 5.3.1 (ص 30): الافتراضي 1.4D + 1.7L
         combinations.add(SBCLoadCombination(
-            name = "SBC 306 (1): 1.2D + 1.6L",
-            factorD = 1.2, factorL = 1.6, factorW = 0.0, factorE = 0.0,
-            Pu = 1.2 * deadLoad + 1.6 * liveLoad,
+            name = "SBC 304 جدول 5.3.1 (1): 1.4D + 1.7L",
+            factorD = 1.4, factorL = 1.7, factorW = 0.0, factorE = 0.0,
+            Pu = 1.4 * deadLoad + 1.7 * liveLoad,
             Mu = 0.0 // تُحسب من التوزيع الفعلي
         ))
 
-        // 2. SBC 306 / ASCE 7-16: 1.2D + 1.6L + 0.5W (مع رياح)
+        // 1ب. 1.2D + 1.6L لا يجوز إلا مع مهندس فحص خاص معتمد - ملاحظة [1] من الجدول
+        combinations.add(SBCLoadCombination(
+            name = "SBC 304 جدول 5.3.1 (1ب): 1.2D + 1.6L (فحص خاص معتمد فقط)",
+            factorD = 1.2, factorL = 1.6, factorW = 0.0, factorE = 0.0,
+            Pu = 1.2 * deadLoad + 1.6 * liveLoad,
+            Mu = 0.0
+        ))
+
+        // 2. SBC 304 جدول 5.3.1: 1.2D + 1.0L + 1.0W (الرياح بمستوى القوة 1.0W)
         if (windLoad > 0) {
             combinations.add(SBCLoadCombination(
-                name = "SBC 306 (2): 1.2D + 1.6L + 0.5W",
-                factorD = 1.2, factorL = 1.6, factorW = 0.5, factorE = 0.0,
-                Pu = 1.2 * deadLoad + 1.6 * liveLoad + 0.5 * windLoad,
+                name = "SBC 304 جدول 5.3.1 (2): 1.2D + 1.0L + 1.0W",
+                factorD = 1.2, factorL = 1.0, factorW = 1.0, factorE = 0.0,
+                Pu = 1.2 * deadLoad + 1.0 * liveLoad + 1.0 * windLoad,
                 Mu = 0.0
             ))
         }
 
-        // 3. SBC 306 / ASCE 7-16: 1.2D + 0.5L + 1.6W (الرياح حاكمة)
+        // 3. SBC 304 جدول 5.3.1: 0.9D + 1.0W (رفع بالرياح)
         if (windLoad > 0) {
             combinations.add(SBCLoadCombination(
-                name = "SBC 306 (3): 1.2D + 0.5L + 1.6W",
-                factorD = 1.2, factorL = 0.5, factorW = 1.6, factorE = 0.0,
-                Pu = 1.2 * deadLoad + 0.5 * liveLoad + 1.6 * windLoad,
-                Mu = 0.0
-            ))
-        }
-
-        // 4. SBC 306 / ASCE 7-16: 0.9D + 1.6W (رفع بالرياح)
-        if (windLoad > 0) {
-            combinations.add(SBCLoadCombination(
-                name = "SBC 306 (4): 0.9D + 1.6W",
-                factorD = 0.9, factorL = 0.0, factorW = 1.6, factorE = 0.0,
-                Pu = 0.9 * deadLoad + 1.6 * windLoad,
+                name = "SBC 304 جدول 5.3.1 (3): 0.9D + 1.0W",
+                factorD = 0.9, factorL = 0.0, factorW = 1.0, factorE = 0.0,
+                Pu = 0.9 * deadLoad + 1.0 * windLoad,
                 Mu = 0.0
             ))
         }

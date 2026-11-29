@@ -427,23 +427,26 @@ data class FrameAnalysisSettings(
          */
         fun defaultLoadCombinations(code: DesignCode): List<LoadCombinationFrame> = when (code) {
             DesignCode.ECP -> listOf(
-                // ECP 203 البند 2-3-1
-                LoadCombinationFrame("1.4DL + 1.6LL (ECP 203)", 1.4, 1.6, 0.0),
-                LoadCombinationFrame("1.4DL + 1.0LL + 1.4WL (ECP 203)", 1.4, 1.0, 1.4)
+                // ECP 203-2025 الباب الثالث (ص 2-3 و 3-3)
+                LoadCombinationFrame("1.4DL + 1.6LL (ECP 203-2025 مع.3-1)", 1.4, 1.6, 0.0),
+                // مع.[3-4]: U = 0.8(1.4D+1.6L+1.6W) = 1.12D+1.28L+1.28W
+                LoadCombinationFrame("0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203-2025 مع.3-4)", 1.12, 1.28, 1.28),
+                // مع.[3-8]: U = 0.9D + 1.3W
+                LoadCombinationFrame("0.9DL + 1.3WL (ECP 203-2025 مع.3-8)", 0.9, 0.0, 1.3)
             )
             DesignCode.ACI -> listOf(
-                // ACI 318-19 البند 5.3
+                // ACI 318-19 البند 5.3 (الرياح بمستوى القوة 1.0W منذ ACI 318-11)
                 LoadCombinationFrame("1.2DL + 1.6LL (ACI 318)", 1.2, 1.6, 0.0),
-                LoadCombinationFrame("1.2DL + 1.6LL + 0.5WL (ACI 318)", 1.2, 1.6, 0.5),
                 LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (ACI 318)", 1.2, 1.0, 1.0),
-                LoadCombinationFrame("0.9DL + 1.6WL (ACI 318)", 0.9, 0.0, 1.6)
+                LoadCombinationFrame("0.9DL + 1.0WL (ACI 318)", 0.9, 0.0, 1.0)
             )
             DesignCode.SBC -> listOf(
-                // SBC 304-2018 (follows ACI 318) / ASCE 7-16
-                LoadCombinationFrame("1.2DL + 1.6LL (SBC 304)", 1.2, 1.6, 0.0),
-                LoadCombinationFrame("1.2DL + 1.6LL + 0.5WL (SBC 304/ASCE 7)", 1.2, 1.6, 0.5),
-                LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (SBC 304/ASCE 7)", 1.2, 1.0, 1.0),
-                LoadCombinationFrame("0.9DL + 1.6WL (SBC 304/ASCE 7)", 0.9, 0.0, 1.6)
+                // SBC 304-CR-2018 جدول 5.3.1 (ص 30): الافتراضي 1.4D+1.7L
+                LoadCombinationFrame("1.4DL + 1.7LL (SBC 304 جدول 5.3.1)", 1.4, 1.7, 0.0),
+                // لا يجوز إلا مع مهندس فحص خاص معتمد - ملاحظة [1] من الجدول
+                LoadCombinationFrame("1.2DL + 1.6LL (SBC 304 - فحص خاص معتمد فقط)", 1.2, 1.6, 0.0),
+                LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (SBC 304 جدول 5.3.1)", 1.2, 1.0, 1.0),
+                LoadCombinationFrame("0.9DL + 1.0WL (SBC 304 جدول 5.3.1)", 0.9, 0.0, 1.0)
             )
         }
 

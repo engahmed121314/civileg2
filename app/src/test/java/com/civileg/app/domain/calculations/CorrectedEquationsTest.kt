@@ -154,15 +154,16 @@ class CorrectedEquationsTest {
         // Use Lb = Lp/2 (well within plastic zone)
         val Lb = Lp / 2.0
 
-        // Mu just below φMn
+        // Mu just below φMn — φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5, printed
+        // p.254); adopted basis AISC 360-16. The engine used AISC's 0.90 until audit-D #21.
         val Mn = grade.fy * section.Zx / 1e6 // kN.m
-        val phiMn = 0.9 * Mn
+        val phiMn = 0.85 * Mn
         val Mu = phiMn * 0.9 // 90% utilization
 
         val result = engine.checkBeamMoment(Mu, section, grade, Lb)
 
         assertTrue("Beam should be safe at Lb < Lp", result.isSafe)
-        // Utilization should match Mu/(0.9*Mn) = 0.9
+        // Utilization should match Mu/(0.85*Mn) = 0.9
         assertEquals(0.9, result.utilizationRatio, 0.05)
     }
 
@@ -227,6 +228,7 @@ class CorrectedEquationsTest {
     @Test
     fun columnCombinedInteractionH1_1a() {
         // For Pu/φPn ≥ 0.2, use H1-1a: Pu/φPn + 8/9*(Mux/φMnx + Muy/φMny) ≤ 1.0
+        // φc = 0.80, φb = 0.85 per ECP 205-LRFD (Al-Azhar CERM Table 5, printed p.254).
 
         val section = ipe300()
         val engine = SteelDesignEngine()
@@ -243,7 +245,7 @@ class CorrectedEquationsTest {
         val Fe = PI * PI * 200_000.0 / (lambda * lambda)
         val Fcr = if (lambda <= 4.71 * sqrt(200_000.0 / 240.0))
             0.658.pow(240.0 / Fe) * 240.0 else 0.877 * Fe
-        val phiPn = 0.9 * Fcr * section.A / 1000.0
+        val phiPn = 0.80 * Fcr * section.A / 1000.0
         val pr = 200.0 / phiPn
 
         assertTrue("Pu/φPn should be ≥ 0.2 for H1-1a", pr >= 0.2)
@@ -254,8 +256,8 @@ class CorrectedEquationsTest {
         // J = 3.09e5); Lb = L = 3000 is in the inelastic range (F2-2):
         // Mn = 133.704 − (133.704−93.593)x(3000−1702)/(6383.7−1702) = 122.58 kN.m
         val MnxLtb = 122.58  // Cb = 1.0, engine applies LTB at Lb = L (documented)
-        val phiMnx = 0.9 * MnxLtb
-        val phiMny = 0.9 * MnyFull
+        val phiMnx = 0.85 * MnxLtb
+        val phiMny = 0.85 * MnyFull
 
         val expectedInteraction = pr + (8.0 / 9.0) * (30.0 / phiMnx + 5.0 / phiMny)
 
@@ -1007,9 +1009,9 @@ class CorrectedEquationsTest {
 
         // Zx_mm3 = 500 * 1000 = 500000 mm³
         // nominalCapacity = 240 * 500000 / 1e6 = 120 kN.m
-        // designCapacity = 0.9 * 120 = 108 kN.m
-        // ratio = 100 / 108 = 0.926
-        val expectedRatio = 100.0 / (0.9 * 240.0 * 500_000.0 / 1e6)
+        // designCapacity = 0.85 * 120 = 102 kN.m (ECP 205-LRFD φb, printed p.254)
+        // ratio = 100 / 102 = 0.980
+        val expectedRatio = 100.0 / (0.85 * 240.0 * 500_000.0 / 1e6)
         assertEquals("Backward compat ratio", expectedRatio, result.utilizationRatio, 0.01)
         assertTrue("Should be safe", result.isSafe)
     }

@@ -43,18 +43,19 @@ class ECPFlatSlabDeflectionTest {
     @Test
     fun `cracked section uses effective inertia Eq 4-70 and fails L-250`() {
         // Ma = 40 > Mcr: (Mcr/Ma)³ = 0.16432
-        // n = 200000/24099.79 = 8.2988; Icr = n·1000·169²·0.5 = 1.1851e8 → coerced to 0.3·Ig = 2.0e8
-        // Ie = 0.16432·6.6667e8 + 0.83568·2.0e8 = 2.7668e8
-        // immediate = 5·40e6·6000² / (48·24099.79·2.7668e8) = 22.496 mm; longTerm = 67.487 mm
+        // n = 200000/24099.79 = 8.2988; n·As = 8298.8; cracked axis x = (-nAs + sqrt(nAs² + 2·1000·nAs·d))/1000 = 45.31 mm
+        // Icr = 1000·x³/3 + nAs·(d - x)² = 1.5797e8 (below Ig)
+        // Ie = 0.16432·6.6667e8 + 0.83568·1.5797e8 = 2.4156e8
+        // immediate = 5·40e6·6000² / (48·24099.79·2.4156e8) = 25.766 mm; longTerm = 77.299 mm
         val r = slab.checkDeflection(
             span = 6000.0, slabThickness = 200.0, fcu = 30.0, fy = 420.0,
             serviceMoment = 40.0, effectiveDepth = 169.0, providedAs = 1000.0
         )
-        assertEquals(22.4956, r.immediate, 0.01)
-        assertEquals(67.4869, r.longTerm, 0.02)
+        assertEquals(25.7664, r.immediate, 0.01)
+        assertEquals(77.2992, r.longTerm, 0.03)
         assertEquals(24.0, r.allowable, 1e-9)
         assertFalse(r.isSafe)
-        assertEquals(2.8120, r.ratio, 0.001)
+        assertEquals(3.2208, r.ratio, 0.001)
     }
 
     @Test

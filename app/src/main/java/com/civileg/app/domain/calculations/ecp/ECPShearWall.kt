@@ -7,14 +7,14 @@ import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
 
 /**
- * ECP 203 / ECP 201-2020 Shear Wall Design Implementation
+ * ECP 203-2025 / ECP 201 Shear Wall Design Implementation
  *
  * References:
- *  - ECP 203 §6-7: Structural walls (general provisions)
- *  - ECP 203 §4-2: Flexural design (K-method / strain compatibility)
- *  - ECP 203 §4-3: Shear design
+ *  - ECP 203-2025 §6-8: Structural walls (general provisions)
+ *  - ECP 203-2025 §4-2-1-2: Flexural design (K-method / strain compatibility)
+ *  - ECP 203-2025 §4-2-4: Shear limit state
  *  - ECP 201 (Seismic): Special and ordinary wall requirements
- *  - ECP 203 §4-2-6: Ties and confinement
+ *  - Ties and confinement: no ECP 203-2025 clause located for walls; the spacing limits below are the app's
  *
  * Material safety factors: γc = 1.5, γs = 1.15
  *
@@ -44,7 +44,7 @@ class ECPShearWall : ShearWallDesign {
         private const val EPSILON_CU = 0.003    // extreme fiber strain at failure
         private const val ES = 200000.0         // steel modulus (MPa)
 
-        // Reinforcement limits — ECP 203 §6-7
+        // Reinforcement limits — ECP 203-2025 §6-8 (structural walls)
         private const val RHO_V_MIN = 0.0025   // min vertical reinforcement ratio
         private const val RHO_H_MIN = 0.0025   // min horizontal reinforcement ratio
         private const val RHO_V_MAX = 0.06     // max vertical reinforcement ratio
@@ -78,7 +78,7 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203 §6-7 / ECP 201: Shear Wall Design")
+        codeNotes.add("ECP 203-2025 §6-8 / ECP 201: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
@@ -253,7 +253,7 @@ class ECPShearWall : ShearWallDesign {
 
     /**
      * Calculate flexural (Mn) and axial (Pn) capacity.
-     * Uses simplified K-method per ECP 203 §4-2.
+     * Uses the simplified K-method per ECP 203-2025 §4-2-1-2.
      *
      * Treats the wall section as a column with:
      *  - Distributed reinforcement (minimum ρ = 0.0025)
@@ -349,7 +349,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — ECP 203 §4-3
+    // 3. SHEAR STRENGTH — ECP 203-2025 §4-2-4
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -380,7 +380,7 @@ class ECPShearWall : ShearWallDesign {
         val NuN = Nu * 1000.0           // N
 
         // ── Concrete shear capacity ────────────────────────────────
-        // ECP 203 §4-3 for walls with axial load:
+        // ECP 203-2025 §4-2-4 for walls with axial load:
         // Vc = 0.24 × √(fcu + 0.1 × Nu/(b×d)) × b × d / γc
         // ECP 203-2025 (scan PDF p.285-286, printed 6-92/6-93) replaces the former 0.24 formula:
         //  SPECIAL/COUPLED (ductile shear walls): Vc = 0.9 αc √(fcu/γc) bw d, Eq 6-65 concrete term.
@@ -708,7 +708,7 @@ class ECPShearWall : ShearWallDesign {
      * - Oscillation detection via history tracking
      * - Robust fallback for non-convergence
      *
-     * ECP 203 §4-2: K-method for wall sections under combined M + P
+     * ECP 203-2025 §4-2-1-2: K-method for wall sections under combined M + P
      */
     private fun calculateNeutralAxisDepth(
         Mu: Double, Pu: Double, Lw: Double, bw: Double,
@@ -789,7 +789,7 @@ class ECPShearWall : ShearWallDesign {
             c = fallbackC.coerceIn(10.0, 0.5 * d)
         }
 
-        return c.coerceIn(0.0, 0.5 * d)  // limit c/d ≤ 0.5 for ductility per ECP §4-2-1-3
+        return c.coerceIn(0.0, 0.5 * d)  // app cap c/d <= 0.5; the 2025 text sets c_max/d by grade in Table 4-1 (printed p.4-6)
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -1000,7 +1000,8 @@ class ECPShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Calculate development length per ECP 203 §5-2.
+     * Calculate development length: no ECP 203-2025 clause was located in the supplied scan for it, so the
+     * relation below is the app's.
      * Ld = (fy / (4 × √fcu)) × db  (simplified, normal weight concrete)
      * Minimum Ld = 20 × db
      */

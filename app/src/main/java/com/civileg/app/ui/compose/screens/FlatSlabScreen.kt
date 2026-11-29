@@ -465,7 +465,7 @@ item {
                     }
 
                     // Deflection
-                    item {
+                    if (res.deflectionAssessed) item {
                         ResultDataCard(
                             stringResource(R.string.fs_deflection),
                             listOf(

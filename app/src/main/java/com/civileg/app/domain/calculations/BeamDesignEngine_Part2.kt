@@ -189,6 +189,8 @@ object BeamDesignEnginePart2 {
         InputGuard.nonNegative("Vu", Vu)
         InputGuard.nonNegative("cover", cover)
 
+        if (code == DesignCode.ECP) return designTorsionEcp(b, h, d, Tu, Vu, fcu, fy, cover)
+
         val steps = mutableListOf<CalculationStep>()
 
         // Torsional threshold (below which torsion can be neglected)
@@ -249,6 +251,48 @@ object BeamDesignEnginePart2 {
             reinforcementDesc = "Additional torsional legs + ${longBarCount}Ø${longBarDia} longitudinal",
             stirrupSpacing = clampedSpacing,
             longitudinalAs = Al, longitudinalBarsDesc = "${longBarCount}Ø$longBarDia",
+            steps = steps
+        )
+    }
+
+    /** ECP 203-2025 4-2-3 torsion (Eq 4-27, 4-28, 4-57 to 4-63), see [com.civileg.app.domain.calculations.ecp.ECPTorsion]. */
+    private fun designTorsionEcp(
+        b: Double, h: Double, d: Double, Tu: Double, Vu: Double, fcu: Double, fy: Double, cover: Double
+    ): TorsionDesignResult {
+        val steps = mutableListOf<CalculationStep>()
+        val qu = Vu * 1000.0 / (b * d)
+        val r = com.civileg.app.domain.calculations.ecp.ECPTorsion.design(Tu, qu, b, h, cover, fcu, fy)
+        val g = r.geometry
+        val thresholdKnm = r.qtuNeglectLimit * 2.0 * g.ao * g.te / 1e6
+        if (r.torsionNeglected) {
+            steps.add(CalculationStep(
+                1, "Torsion Check (PDF-10)",
+                codeReference = "ECP 203-2025 Eq 4-57, Eq 4-28 (printed 4-43, 4-18)",
+                formula = "qtu = Mtu / (2 Ao te) <= 0.06 sqrt(fcu/gc)",
+                formulaWithValues = "qtu = ${String.format("%.3f", r.qtu)} N/mm2 <= ${String.format("%.3f", r.qtuNeglectLimit)} N/mm2 (Tu = ${String.format("%.3f", Tu)} kN.m, equivalent threshold ${String.format("%.3f", thresholdKnm)} kN.m) -> torsion neglected",
+                result = "No torsion design needed",
+                unit = "N/mm2",
+                status = StepStatus.INFO
+            ))
+            return TorsionDesignResult(threshold = thresholdKnm, combinedStress = r.combinedStress, combinedCapacity = r.qumax, isSafe = r.combinedOk, steps = steps)
+        }
+        val ok = r.combinedOk
+        steps.add(CalculationStep(
+            1, "Torsion Design (PDF-10)",
+            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
+            formula = "qtu = Mtu/(2 Ao te); sqrt(qu^2 + qtu^2) <= qu,max\nAstr/s = Mtu/(2 Ao fy,st/gs)\nAsl = (Astr/s) Ph (fy,st/fy)",
+            formulaWithValues = "qu = ${String.format("%.3f", qu)}, qtu = ${String.format("%.3f", r.qtu)} N/mm2\nsqrt(qu^2 + qtu^2) = ${String.format("%.3f", r.combinedStress)} N/mm2 <= ${String.format("%.3f", r.qumax)} -> ${if (ok) "OK" else "FAIL"}\nAstr/s = ${String.format("%.4f", r.astrOverS)} mm2/mm, Asl = ${String.format("%.0f", r.aslDesign)} mm2",
+            result = "Closed torsion stirrups Ø${r.stirrupDia.toInt()} @ ${String.format("%.0f", r.stirrupSpacing)} mm (one leg each, added to shear per Table 4-5)\nLongitudinal torsion: ${r.longBars}Ø${r.longDia.toInt()}",
+            unit = "N/mm2",
+            isPass = ok,
+            status = if (ok) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+        ))
+        return TorsionDesignResult(
+            threshold = thresholdKnm, combinedStress = r.combinedStress, combinedCapacity = r.qumax,
+            isSafe = ok,
+            reinforcementDesc = "Torsion stirrups Ø${r.stirrupDia.toInt()} @ ${String.format("%.0f", r.stirrupSpacing)} + ${r.longBars}Ø${r.longDia.toInt()} longitudinal",
+            stirrupSpacing = r.stirrupSpacing,
+            longitudinalAs = r.aslDesign, longitudinalBarsDesc = "${r.longBars}Ø${r.longDia.toInt()}",
             steps = steps
         )
     }

@@ -59,11 +59,11 @@ object HordiDeemedToSatisfy {
     /** ECP 203-2025 Table 4-10 (printed p.4-65, PDF 145 of the supplied scan):
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
-     * base steel fy = 420, other grades scale by Eq. 4-81: 0.40 + fy/700.
+     * base steel fy = 420, other grades divided by Eq. 4-81: 0.40 + fy/700.
      * The span input is treated as the clear span Ln (a center-to-center input
      * is conservative here). Values verified against the 2025 edition scan. */
     fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
-        gate(cond, loading, "ECP Table 4-10 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
+        gate(cond, loading, "ECP 203-2025 Table 4-10 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
             return DeemedToSatisfy(false, true,
@@ -76,8 +76,10 @@ object HordiDeemedToSatisfy {
             SlabSupportCondition.CANTILEVER -> 8.0
             SlabSupportCondition.UNSPECIFIED -> return DeemedToSatisfy(false, true, "unreachable: gated above")
         }
-        val factor = 0.40 + fy / 700.0 // Eq. 4-81
-        val limit = base * factor
+        // Eq 4-81, printed p.4-65 note ب: for steel other than fy 420 (and not above 500) the Table 4-10
+        // values are DIVIDED by (0.40 + fy/700). The former code multiplied them, which loosened the limit.
+        val factor = 0.40 + fy / 700.0
+        val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(true, ratio <= limit,
             "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, Eq. 4-81 factor ${String.format("%.3f", factor)})")
@@ -98,7 +100,7 @@ object HordiDeemedToSatisfy {
             SlabSupportCondition.UNSPECIFIED -> return DeemedToSatisfy(false, true, "unreachable: gated above")
         }
         // 9.3.1.1.1 multiplies the minimum DEPTH h = l/base by (0.4 + fy/700), so the allowed l/h is base / factor.
-        // (ECP Eq. 4-81 is the opposite: it multiplies the allowed Ln/t itself.)
+        // ECP Eq. 4-81 (printed p.4-65 note ب) divides the Table 4-10 values by the same factor: same direction.
         val factor = 0.4 + fy / 700.0
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm

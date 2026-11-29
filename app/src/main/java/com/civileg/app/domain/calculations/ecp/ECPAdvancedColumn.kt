@@ -124,7 +124,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val isSlender = slendernessRatio > limit
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
-            codeNotes.add("ECP 203-4.2.7: Slenderness ratio λ=$slendernessRatio > $limit")
+            codeNotes.add("ECP 203-2025 6-4 / Table 6-7 (printed p.6-43): Slenderness ratio λ=$slendernessRatio > $limit")
         }
         
         // حساب القدرة المحورية القصوى
@@ -177,16 +177,16 @@ class ECPAdvancedColumn : ColumnDesign {
         }
         
         val biaxialCheck = if (abs(momentX) > 0.1 && abs(momentY) > 0.1) {
-            checkBiaxialLoading(columnType, axialLoad, momentX, momentY, axialCapacity)
+            checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult.astProvided)
         } else null
         
-        codeNotes.add("ECP 203: Section 4.2 Design of Compression Members")
+        codeNotes.add("ECP 203-2025 6-4 (printed p.6-41): Design of Compression Members")
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("Column Cap provided - improved punching resistance")
         
         val steelWeight = (inventoryAnalysis?.totalWeight ?: (Ag * 0.01 * 7850 / 1e6)) * unsupportedLength
         
-        // حساب قدرة العزم الحقيقية حسب ECP 203 البند 4-2-2
+        // حساب قدرة العزم الحقيقية حسب ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-6)
         val h_eff = when(columnType) {
             is ColumnType.Rectangular -> columnType.depth
             is ColumnType.Circular -> columnType.diameter
@@ -228,22 +228,35 @@ class ECPAdvancedColumn : ColumnDesign {
         )
     }
     
-    private fun checkPunching(type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean, footingDepth: Double = 200.0): PunchingCheckResult {
-        // ECP 203 البند 4-3-2: فحص قص الاختراق
-        val d = footingDepth - 20.0 - 10.0  // d = سمك البلاطة - cover - bar/2
+    internal fun checkPunching(type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean, footingDepth: Double = 200.0): PunchingCheckResult {
+        // ECP 203-2025 4-2-4-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
+        // Critical section at d/2 from the loaded area (Fig 4-13).
+        val d = footingDepth - 20.0 - 10.0  // d = slab thickness - cover - bar/2
+        val (aDim, bDim) = when (type) {
+            is ColumnType.Rectangular -> min(type.width, type.depth) to max(type.width, type.depth)
+            is ColumnType.Circular -> type.diameter to type.diameter
+            else -> sqrt(type.getGrossArea()).let { it to it }
+        }
         val perimeter = when (type) {
             is ColumnType.Rectangular -> 2.0 * (type.width + type.depth) + 4.0 * d
             is ColumnType.Circular -> PI * (type.diameter + d)
             else -> 4.0 * (sqrt(type.getGrossArea()) + d)
         }
-        
-        // ضغط القص المطبق = Vu / (bo × d)
-        val punchingStress = (pu * 0.90 * 1000.0) / (perimeter * d)
-        // BUG FIX: قدرة قص الاختراق: qp = 0.316 × √(fcu) / γc (ECP 203)
-        // Previously was 0.316 * sqrt(fcu/1.5) which incorrectly embeds γc inside the sqrt
-        val GAMMA_C = 1.5
-        val capacity = (if (hasCap) 1.5 else 1.0) * 0.316 * sqrt(fcu) / GAMMA_C
-        
+
+        val gammaC = 1.5
+        val root = sqrt(fcu / gammaC)                 // gamma_c stays inside the root (Eq 4-46)
+        val lambdaS = min(1.0, (1000.0 / d).pow(0.25))
+        // alpha: 4 interior, 3 edge, 2 corner column. The column position is not an input here, so the
+        // conservative corner value 2 is used in Eq 4-46-a.
+        val alpha = 2.0
+        val qa = 0.8 * lambdaS * (alpha * d / perimeter + 0.2) * root          // Eq 4-46-a
+        val qb = 0.316 * lambdaS * (0.5 + aDim / bDim) * root                    // Eq 4-46-b
+        val qc = 0.316 * lambdaS * root                                          // Eq 4-46-c
+        val capacity = min(min(qa, qb), min(qc, 1.70))                           // N/mm2, upper bound 1.70
+
+        // Applied stress qup = Vu / (b0 d), Vu is the factored column load (no reduction factor)
+        val punchingStress = (pu * 1000.0) / (perimeter * d)
+
         return PunchingCheckResult(
             appliedShear = pu,
             capacity = capacity * perimeter * d / 1000.0,  // kN
@@ -272,60 +285,30 @@ class ECPAdvancedColumn : ColumnDesign {
         return analyzer.analyze(result.astRequired, result.numberOfBars * height, inventory, DesignCode.ECP, height)
     }
     
-    // فحص الانحناء الثنائي بطريقة Bresler التقريبية (ECP 203-4.2.6)
-    // 1/Pn ≈ 1/Pnx + 1/Pny - 1/Po
-    // أو طريقة الحد الأقصى المبسطة: (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1
-    private fun checkBiaxialLoading(type: ColumnType, Pu: Double, Mx: Double, My: Double, Pn: Double, fy: Double = 360.0): BiaxialCheckResult {
-        // حساب أبعاد المقطع
-        val dimensions = when (type) {
+    // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-c, printed p.6-54): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
+    // Mux0 and Muy0 are the uniaxial capacities of the section WITH THE STEEL PROVIDED at the actual Pu, taken from the
+    // P-M interaction of ECPColumn; a = alpha_n(Pu/Po) with Po the axial capacity of the same section and steel.
+    internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double): BiaxialCheckResult {
+        val (b, h) = when (type) {
             is ColumnType.Rectangular -> type.width to type.depth
             is ColumnType.Circular -> type.diameter to type.diameter
-            else -> sqrt(type.getGrossArea()) to sqrt(type.getGrossArea())
+            else -> sqrt(type.getGrossArea()).let { it to it }
         }
-        val b = dimensions.first
-        val h = dimensions.second
-        
-        // نسبة التسليح التقريبية (1%)
-        val Ag = b * h
-        val ast = 0.01 * Ag
-        val d_eff = h - 40.0 - 10.0  // خصم الغطاء والكانة
-        
-        // قدرة العزم التصميمية لكل اتجاه (تقريبي)
-        // Mnx = φ × (fy/γs) × As × (d - d') × 0.8
-        val fs = fy / 1.15
-        val d_prime = 40.0 + 10.0  // cover + stirrup
-        val leverArm = (d_eff - d_prime).coerceAtLeast(d_eff * 0.5)
-        val Mnx = 0.65 * fs * ast * leverArm / 1e6  // kN.m (مع φ=0.65 للضغط)
-        
-        // للمقطع الدائري: Mnx = Mny (تماثل)
-        // للمستطيل: Mny يُحسب بنفس الطريقة لكن b و h يتبدلان
-        val Mny = if (type is ColumnType.Rectangular && abs(b - h) > 10.0) {
-            val d_eff_y = b - d_prime
-            val leverArmY = (d_eff_y - d_prime).coerceAtLeast(d_eff_y * 0.5)
-            0.65 * fs * ast * leverArmY / 1e6
-        } else {
-            Mnx  // للمربع والدائري
-        }
-        
-        // معامل α حسب Bresler المبسط (ECP 203 البند 4-2-6)
-        // α = 1.0 للعزوم المتساوية، يزيد مع عدم التماثل
-        val alpha = if (Mnx > 0 && Mny > 0) {
-            val beta = min(abs(Mx) / Mnx, abs(My) / Mny).coerceAtMost(1.0)
-            // α يتراوح بين 1.0 و 2.0 حسب نسبة الحمل المحوري
-            EcpColumnRules.alphaN(if (Pn > 0) Pu / Pn else 0.0)  // Table 6-12-c (p.6-54)
-        } else 1.0
-        
-        val interactionFactor = if (Mnx > 0 && Mny > 0) {
-            (abs(Mx) / Mnx).pow(alpha) + (abs(My) / Mny).pow(alpha)
-        } else 0.0
-        
+        // Mx acts about the x axis (depth h resists), My about the y axis (depth b resists)
+        val mx0 = baseDesign.uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu)
+        val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu)
+        val po = calculateAxialCapacity(fcu, fy, type, b * h, astProvided)
+        val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
+        val factor = if (mx0 > 0 && my0 > 0) {
+            (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
+        } else 2.0   // Pu above the capacity of the section: the check fails
         return BiaxialCheckResult(
-            abs(Mx), abs(My), interactionFactor,
-            interactionFactor <= 1.0,
-            String.format("Bresler's reciprocal approximation (ECP 203 Sec 4.2.6), α=%.2f", alpha)
+            abs(Mx), abs(My), factor,
+            factor <= 1.0,
+            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2", alpha, mx0, my0, Pu, astProvided)
         )
     }
-    
+
     override fun calculateAxialCapacity(fcu: Double, fy: Double, width: Double, depth: Double, 
                                        reinforcementArea: Double, loadCombination: LoadCombination): Double {
         // ── InputGuard (ADR-010) — ECP 203 ──
@@ -351,7 +334,10 @@ class ECPAdvancedColumn : ColumnDesign {
     override fun getMinReinforcementRatio(): Double = 0.008
     override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // p.6-55
     override fun getMinSpacing(): Double = 100.0
-    override fun getMaxSpacing(): Double = 300.0 // ECP 203 البند 4-2-6: min(16×db, min(b,h), 300mm)
+    // ECP 203-2025 6-4-7 (ز), printed p.6-55: tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
+    // No bar diameter reaches this override, so it returns the 200 mm ceiling of that rule; the column's own
+    // tie-spacing routine applies min(15 x bar, 200) where the bar is known. The former 300 mm had no source.
+    override fun getMaxSpacing(): Double = 200.0
     override fun getMinCover(): Double = 40.0
 
     // ──────────────────────────────────────────────────────────────────────────────
@@ -369,7 +355,8 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 1) منحنى التفاعل P-M  —  ECP 203 البند 4-2-4
+    // 1) منحنى التفاعل P-M — app method (strain compatibility); the stress block and steel stresses are
+    //    ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-6) with fy/γs per Eq 4-1
     //    Interaction Diagram Generation
     // ──────────────────────────────────────────────────────────────────────────────
 

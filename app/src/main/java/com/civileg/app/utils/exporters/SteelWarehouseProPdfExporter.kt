@@ -93,7 +93,6 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         // 4. Schedules
         addMemberSchedule(document, inputs, result)
         addBracingSection(document, result)
-        addConnectionSchedule(document, result)
         
         // 5. BOQ & Cost
         addMaterialTakeoff(document, result, inputs)
@@ -125,7 +124,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
             val ref = when (sel) {
                 com.civileg.app.domain.entities.DesignCode.ECP.displayName -> "steel reference ECP 205 LRFD 2008 (tension and slenderness of bracing only)"
                 com.civileg.app.domain.entities.DesignCode.ACI.displayName -> "steel reference AISC 360-10 (14th ed. Manual) D2 (bracing tension only)"
-                else -> "no sourced steel code text: code checks NOT ASSESSED"
+                else -> "no sourced steel code text available: code checks not included"
             }
             addRow("Design Code", "$sel, $ref")
         }
@@ -138,7 +137,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         // member capacity is not confirmed, so a pass must not read as an overall approval.
         val statusColor = if (result.safetyStatus) DeviceRgb(239, 108, 0) else ERROR
         document.add(Paragraph("\n"))
-        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - deflection check passes; member capacity NOT ASSESSED" else "STATUS: REVIEW REQUIRED")
+        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - deflection check passes; member capacity not checked" else "STATUS: REVIEW REQUIRED")
             .setFont(helvetica(true)).setFontSize(12f).setFontColor(statusColor).setTextAlignment(TextAlignment.CENTER)
             .setPadding(10f).setBorder(SolidBorder(statusColor, 1f)))
     }
@@ -155,7 +154,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         document.add(data)
         
         result.footingPreliminary?.let { f ->
-            val txt = if (f.issued) "PRELIMINARY column footing plan: ${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm (service load ${f.serviceLoadPerColumnKn.fmt(1)} kN per column incl. steel self-weight, allowable bearing ${f.allowableBearingKnM2.fmt(0)} kN/m2 as entered, gravity only). Wind uplift, horizontal thrust, overturning, sliding, thickness and reinforcement: NOT ASSESSED."
+            val txt = if (f.issued) "PRELIMINARY column footing plan: ${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm (service load ${f.serviceLoadPerColumnKn.fmt(1)} kN per column incl. steel self-weight, allowable bearing ${f.allowableBearingKnM2.fmt(0)} kN/m2 as entered, gravity only). Wind uplift, horizontal thrust, overturning, sliding, thickness and reinforcement are not covered here."
                       else "Footing plan: ${f.reason}"
             document.add(Paragraph(txt).setFontSize(9f).setBold())
         }
@@ -263,14 +262,14 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
             }
             table.addCell(dataCell(qtyText, false, bg))
             // Weights come from the design takeoff (section area x length x 7850, tons). A member without a computed weight
-            // reads NOT ASSESSED. No per-member capacity check backs this schedule; do not print SAFE.
+            // shows a dash. No per-member capacity check backs this schedule; do not print SAFE.
             val tons = result.materialTakeoff.entries.firstOrNull { e ->
                 when (m.first) { "C1" -> e.key.startsWith("Columns"); "R1" -> e.key.startsWith("Rafters"); "P1" -> e.key.startsWith("Purlins"); else -> false }
             }?.value
             val bracing = if (m.first == "B1") result.bracing?.takeIf { it.issued } else null
             if (bracing != null) table.addCell(dataCell("${bracing.totalWeightKg.fmt(0)} (geometry only)", true, bg))
             else if (tons != null) table.addCell(dataCell((tons * 1000.0).fmt(0), true, bg))
-            else table.addCell(dataCell("NOT ASSESSED", true, bg, NOT_ASSESSED_GRAY))
+            else table.addCell(dataCell("-", true, bg, NOT_ASSESSED_GRAY))
         }
         document.add(table)
     }
@@ -282,7 +281,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         if (!b.issued) { document.add(Paragraph(b.reason ?: "NOT ISSUED").setFontSize(9f)); return }
         val american = result.resultsByCode == com.civileg.app.domain.entities.DesignCode.ACI.displayName
         val ecp = result.resultsByCode == com.civileg.app.domain.entities.DesignCode.ECP.displayName
-        document.add(Paragraph(if (ecp) "Selected design code: ${result.resultsByCode}. Steel reference: ECP 205 LRFD 2008, tension yielding/fracture (3.1.1, p.3-1) and slenderness limit (Table 2.3, p.2-8) only. Load combinations, connections, bolts, block shear and frame stability are NOT ASSESSED." else if (american) "Selected design code: ${result.resultsByCode}. Steel reference: AISC 360-10 (14th ed. Manual), Section D2 tension yielding and rupture only (Specification p.16.1-26). Load combinations, slenderness limit, connections (J3, J4.3) and frame stability are NOT ASSESSED." else "Selected design code: ${result.resultsByCode}. Code-specific bracing checks (load combinations, brace slenderness limit, capacity, connections) are NOT ASSESSED: no sourced steel code text is available for this code. The lines below are geometry and statics only.").setFontSize(8f).setBold())
+        document.add(Paragraph(if (ecp) "Selected design code: ${result.resultsByCode}. Steel reference: ECP 205 LRFD 2008, tension yielding/fracture (3.1.1, p.3-1) and slenderness limit (Table 2.3, p.2-8) only. Load combinations, connections, bolts, block shear and frame stability are outside this sheet." else if (american) "Selected design code: ${result.resultsByCode}. Steel reference: AISC 360-10 (14th ed. Manual), Section D2 tension yielding and rupture only (Specification p.16.1-26). Load combinations, slenderness limit, connections (J3, J4.3) and frame stability are outside this sheet." else "Selected design code: ${result.resultsByCode}. No sourced steel code text is available for this code, so the lines below are bracing geometry and statics only; code-specific capacity, slenderness, connections and load combinations are outside this sheet.").setFontSize(8f).setBold())
         b.lines.forEach { document.add(Paragraph(it).setFontSize(8f)) }
         try {
             val bmp = PdfDrawingGenerator.generateBracingDrawing(b)
@@ -294,23 +293,6 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         }
     }
 
-    private fun addConnectionSchedule(document: Document, result: SteelWarehouseAnalysisResult) {
-        document.add(Paragraph("\nConnection, Plates & Anchor Bolt Schedule").setFontSize(12f).setBold().setFontColor(PRIMARY))
-        document.add(LineSeparator(SolidLine(0.5f)).setMarginBottom(5f))
-        
-        val table = Table(UnitValue.createPercentArray(floatArrayOf(25f, 40f, 15f, 20f))).useAllAvailableWidth()
-        table.addHeaderCell(headerCell("COMPONENT")).addHeaderCell(headerCell("SPECIFICATIONS / DETAILING")).addHeaderCell(headerCell("UNIT")).addHeaderCell(headerCell("STATUS"))
-        
-        // These rows mix result values with typical placeholders and no capacity check is
-        // run behind them, so none may carry PASS/SAFE.
-        table.addCell(dataCell("Base Plates (PL)", true)).addCell(dataCell("Thickness: ${result.mainFrame.basePlateThickness.toInt()}mm, Grade: S355")).addCell(dataCell("mm")).addCell(dataCell("NOT ASSESSED", true, null, NOT_ASSESSED_GRAY))
-        table.addCell(dataCell("Anchor Bolts", true, ROW_ALT)).addCell(dataCell("Type: M24 Grade 8.8, Qty: ${result.mainFrame.basePlateBoltsCount} per base", false, ROW_ALT)).addCell(dataCell("Nos", false, ROW_ALT)).addCell(dataCell("NOT ASSESSED", true, ROW_ALT, NOT_ASSESSED_GRAY))
-        table.addCell(dataCell("End Plates (PL)")).addCell(dataCell("Thickness: 20mm, Grade: S355, High-Strength Bolted (typical, not designed)")).addCell(dataCell("mm")).addCell(dataCell("NOT ASSESSED", true, null, NOT_ASSESSED_GRAY))
-
-        // The note is the last row of the table so it cannot be orphaned onto the next page.
-        table.addCell(Cell(1, 4).setBorder(null).add(Paragraph("Connection details above are typical values, not designed against the calculated forces.").setFontSize(7f).setFontColor(ColorConstants.GRAY)))
-        document.add(table)
-    }
 
     private fun addMaterialTakeoff(document: Document, result: SteelWarehouseAnalysisResult, inputs: SteelWarehouseInputs) {
         document.add(Paragraph("\nQuantity Take-off (weights from section area x length x 7850 kg/m3)").setFontSize(12f).setBold().setFontColor(PRIMARY))

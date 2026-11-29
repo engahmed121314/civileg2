@@ -136,11 +136,11 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203 Section 4-2-2-2
+    //  1. تصميم كمرة T - T-Section Beam Design per ECP 203-2025 4-2-1-2-4 (printed pp.4-4 to 4-8)
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203 البند 4-2-2-2
+     * تصميم كمرة بمقطع T حسب الكود المصري ECP 203-2025 البند 4-2-1-2-4 (مطبوع ص.4-4 إلى 4-8)
      * 
      * @param beamType نوع الكمرة
      * @param flangeWidth mm - عرض الشفة (b)
@@ -536,11 +536,11 @@ class ECPAdvancedBeam {
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203 Section 4-2-8
+    //  3. تصميم كمرة عميقة - Deep Beam Design per ECP 203-2025 Section 6-2-6 (printed pp.6-40, 6-41)
     // ═══════════════════════════════════════════════════════════════════
 
     /**
-     * تصميم كمرة عميقة حسب الكود المصري ECP 203 البند 4-2-8
+     * تصميم كمرة عميقة حسب الكود المصري ECP 203-2025 البند 6-2-6 (مطبوع ص.6-40)
      * معيار الكمرة العميقة: L/d < 4 (البحر الصافي / العمق الكلي)
      * 
      * @param span m - البحر
@@ -581,7 +581,7 @@ class ECPAdvancedBeam {
         val d = depth - COVER
         val spanToDepthRatio = span * 1000.0 / depth
 
-        codeNotes.add("ECP 203: Section 4-2-8 (Deep Beam Design)")
+        codeNotes.add("ECP 203-2025 6-2-6 (printed pp.6-40, 6-41): Deep Beam Design")
         codeNotes.add("L/d = ${"%.2f".format(spanToDepthRatio)} ${if (spanToDepthRatio < 4.0) "→ Deep Beam (L/d < 4)" else "→ NOT a Deep Beam (L/d ≥ 4)"}")
 
         if (spanToDepthRatio >= 4.0) {
@@ -597,7 +597,7 @@ class ECPAdvancedBeam {
         val leverArm = d * 0.5
         var astFlexure = Mu / (fsDesign * leverArm)
 
-        // حد أدنى للتسليح الطولي (ECP 203-4-2-8)
+        // حد أدنى للتسليح الطولي (ECP 203-2025 6-2-6-4-أ، مطبوع ص.6-41: نسبة التسليح الرئيسي لا تقل عما ورد في 4-2-1-2-4-ج)
         val Ag = width * d
         val minLongSteel = 0.0025 * Ag
         astFlexure = max(astFlexure, minLongSteel)
@@ -662,7 +662,7 @@ class ECPAdvancedBeam {
             stirrupSpacing = spacing_v,
             isSafe = isShearSafe,
             utilizationRatio = if (maxVn > 0) Vu / maxVn else 2.0,
-            codeNotes = listOf("Deep beam shear per ECP 203 Section 4-2-8")
+            codeNotes = listOf("Deep beam shear per ECP 203-2025 6-2-6 (printed pp.6-40, 6-41)")
         )
 
         // ── الانحراف غير حرج للكمرات العميقة ──
@@ -674,7 +674,7 @@ class ECPAdvancedBeam {
             ratio = 0.0,
             isSafe = true,
             message = "الانحراف غير حرج للكمرة العميقة (L/d < 4)",
-            recommendation = "Deflection is NOT critical for deep beams per ECP 203 Section 4-2-8"
+            recommendation = "Deflection is not critical for deep beams per ECP 203-2025 6-2-6"
         )
 
         val flexureResult = ReinforcementResult(
@@ -1232,136 +1232,29 @@ class ECPAdvancedBeam {
         InputGuard.positive("depth", depth)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        codeNotes.add("ECP 203: Section 4-3-4 (Torsion Design)")
-
+        // ECP 203-2025 4-2-3 (Eq 4-28, 4-57 to 4-63, printed pp.4-18, 4-43..4-47) via ECPTorsion.
         val b = min(width, depth)
         val h = max(width, depth)
-        val fsDesign = fy / GAMMA_S
-
-        // ── عزم اللي الحرج (Threshold Torque) ──
-        // Tu_th = 0.083 × √fcu × b² × d (N.mm → kN.m)
-        // هنا نستخدم وحدات N و mm ثم نحول
-        val Tu = designTorque * 1e6  // kN.m → N.mm
-        val Tu_th = 0.083 * sqrt(fcu / GAMMA_C) * b * b * h  // N.mm
-        val Tu_th_kNm = Tu_th / 1e6  // kN.m
-
-        codeNotes.add("Tu = ${"%.2f".format(designTorque)} kN.m")
-        codeNotes.add("Tu_threshold = 0.083×√(fcu/γc)×b²×h = ${"%.3f".format(Tu_th_kNm)} kN.m")
-
-        // ── التحقق: هل يلزم تصميم الالتواء؟ ──
-        if (Tu <= Tu_th) {
-            codeNotes.add("Tu ≤ Tu_th → لا يلزم تصميم الالتواء - التسليح الأدنى يكفي")
+        val r = ECPTorsion.design(designTorque, 0.0, b, h, COVER, fcu, fy)
+        val g = r.geometry
+        val thresholdKnm = r.qtuNeglectLimit * 2.0 * g.ao * g.te / 1e6
+        val warnings = r.warnings.toMutableList()
+        if (r.torsionNeglected) {
             return TorsionReinforcementResult(
-                designTorque = designTorque,
-                thresholdTorque = Tu_th_kNm,
-                torsionRequired = false,
-                stirrupAreaPerLeg = 0.0,
-                stirrupSpacing = 200.0,
-                additionalLongitudinalArea = 0.0,
-                longitudinalBars = 0,
-                longitudinalDiameter = 0.0,
-                aoh = 0.0,
-                ao = 0.0,
-                ph = 0.0,
-                isSafe = true,
-                codeReference = "ECP 203: Section 4-3-4 (Tu < Tu_threshold - No torsion design required)",
+                designTorque = designTorque, thresholdTorque = thresholdKnm, torsionRequired = false,
+                stirrupAreaPerLeg = 0.0, stirrupSpacing = 200.0, additionalLongitudinalArea = 0.0,
+                longitudinalBars = 0, longitudinalDiameter = 0.0,
+                aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = true,
+                codeReference = "ECP 203-2025 Eq 4-28: qtu = ${"%.3f".format(r.qtu)} <= ${"%.3f".format(r.qtuNeglectLimit)} N/mm2, torsion neglected",
                 warnings = warnings
             )
         }
-
-        // ── المساحات المحاطة بمحور الكانات ──
-        // Aoh = (b - 2×cover) × (h - 2×cover)
-        val aoh = (b - 2 * COVER) * (h - 2 * COVER)  // mm²
-        val ao = 0.85 * aoh  // المساحة الفعالة
-        val ph = 2.0 * ((b - 2 * COVER) + (h - 2 * COVER))  // محيط محور الكانات
-
-        codeNotes.add("Aoh = (b-2×${COVER.toInt()})×(h-2×${COVER.toInt()}) = ${"%.0f".format(aoh)} mm²")
-        codeNotes.add("Ao = 0.85 × Aoh = ${"%.0f".format(ao)} mm²")
-        codeNotes.add("Ph = 2×((b-2c)+(h-2c)) = ${"%.0f".format(ph)} mm")
-
-        // ── التحقق من الحد الأقصى ──
-        // الحد الأقصى لعزم اللي: Tu_max = 0.333 × √(fcu/γc) × b² × d
-        val Tu_max = 0.333 * sqrt(fcu / GAMMA_C) * b * b * h
-        if (Tu > Tu_max) {
-            warnings.add("تحذير: عزم اللي يتجاوز الحد الأقصى! زد أبعاد المقطع أو مقاومة الخرسانة")
-            codeNotes.add("Tu_max = ${"%.3f".format(Tu_max / 1e6)} kN.m - EXCEEDED!")
-        }
-
-        // ── زاوية الميل (θ) ──
-        // θ = 45° للخرسانة المسلحة العادية
-        val theta = PI / 4.0  // 45° بالراديان
-        val cotTheta = 1.0 / tan(theta)  // = 1.0 لـ 45°
-
-        codeNotes.add("θ = 45° (standard for RC), cotθ = ${"%.2f".format(cotTheta)}")
-
-        // ── مساحة الكانة لكل فرع ──
-        // At = Tu × s / (1.5 × Ao × fy/γs × cotθ)
-        // نحسب At/s أولاً
-        val At_per_s = Tu / (1.5 * ao * fsDesign * cotTheta)  // mm²/mm
-
-        // اختيار قطر الكانة وحساب التباعد
-        // نستخدم كانة مغلقة (فرعين على الأقل)
-        val availableStirrups = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
-        var selectedStirrupDia = availableStirrups.firstOrNull { dia ->
-            val area = PI * dia * dia / 4.0
-            // التباعد = area / (At_per_s), يجب أن يكون ≥ 75mm و ≤ ph/8
-            val spacing = area / At_per_s
-            spacing >= 75.0 && spacing <= ph / 8.0
-        } ?: availableStirrups.last()
-
-        val stirrupAreaPerLeg = PI * selectedStirrupDia * selectedStirrupDia / 4.0
-        var stirrupSpacing = stirrupAreaPerLeg / At_per_s
-
-        // حدود التباعد
-        val minSpacing = 75.0
-        val maxSpacingTorsion = min(ph / 8.0, 300.0)
-        stirrupSpacing = stirrupSpacing.coerceIn(minSpacing, maxSpacingTorsion)
-
-        // تقريب لأقرب 25 مم
-        stirrupSpacing = ceil(stirrupSpacing / 25.0) * 25.0
-
-        codeNotes.add("At/s = ${"%.4f".format(At_per_s)} mm²/mm")
-        codeNotes.add("Selected: Ø${selectedStirrupDia.toInt()} @ ${"%.0f".format(stirrupSpacing)} mm (At = ${"%.1f".format(stirrupAreaPerLeg)} mm²)")
-
-        // ── الحديد الطولي الإضافي للالتواء ──
-        // Al = At × (fy_stirrup/fy_longitudinal) × (Ao/Ph) × cot²θ
-        // إذا كان fy_stirrup = fy_longitudinal:
-        val Al = At_per_s * (ao / ph) * cotTheta * cotTheta * stirrupSpacing  // mm² (لكل فرع)
-
-        val Al_total = Al * 2  // فرعين على الأقل (أعلى وأسفل)
-        val longBarDia = if (Al_total < 100) 12.0 else if (Al_total < 200) 14.0 else 16.0
-        val longBarArea = PI * longBarDia * longBarDia / 4.0
-        val numLongBars = max(2, ceil(Al_total / longBarArea).toInt())
-
-        codeNotes.add("Al (total) = ${"%.0f".format(Al_total)} mm²")
-        codeNotes.add("Additional longitudinal: ${numLongBars}Ø${longBarDia.toInt()} (${"%.0f".format(numLongBars * longBarArea)} mm²)")
-
-        // حد أدنى للحديد الطولي
-        val Al_min = 0.0025 * b * h  // ECP 203
-        val finalAl = max(Al_total, Al_min)
-        if (Al_total < Al_min) {
-            codeNotes.add("Minimum longitudinal torsion steel applied: ${"%.0f".format(Al_min)} mm²")
-        }
-
-        val isSafe = Tu <= Tu_max
-
         return TorsionReinforcementResult(
-            designTorque = designTorque,
-            thresholdTorque = Tu_th_kNm,
-            torsionRequired = true,
-            stirrupAreaPerLeg = stirrupAreaPerLeg,
-            stirrupSpacing = stirrupSpacing,
-            additionalLongitudinalArea = finalAl,
-            longitudinalBars = numLongBars,
-            longitudinalDiameter = longBarDia,
-            aoh = aoh,
-            ao = ao,
-            ph = ph,
-            isSafe = isSafe,
-            codeReference = "ECP 203: Section 4-3-4 (Torsion Design)",
+            designTorque = designTorque, thresholdTorque = thresholdKnm, torsionRequired = true,
+            stirrupAreaPerLeg = PI * r.stirrupDia * r.stirrupDia / 4.0, stirrupSpacing = r.stirrupSpacing,
+            additionalLongitudinalArea = r.aslDesign, longitudinalBars = r.longBars, longitudinalDiameter = r.longDia,
+            aoh = g.aoh, ao = g.ao, ph = g.ph, isSafe = r.combinedOk,
+            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
             warnings = warnings
         )
     }

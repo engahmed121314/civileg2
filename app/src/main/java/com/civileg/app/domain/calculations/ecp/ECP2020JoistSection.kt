@@ -2,9 +2,9 @@ package com.civileg.app.domain.calculations.ecp
 
 import kotlin.math.max
 
-/** Positive-moment, singly reinforced T-rib section check, ECP203-2020.
- * Eqs4-1/2, equivalent block a=0.8c (primary PDF84), Table4-1 (PDF86),
- * web minimum-steel rule (PDF89). No redistribution, axial force, compression
+/** Positive-moment, singly reinforced T-rib section check, ECP 203-2025 4-2-1-2.
+ * Eqs 4-1/4-2 (printed pp.4-4/4-5), Table 4-1 (p.4-6),
+ * web minimum-steel rule Eq 4-9 (p.4-10). No redistribution, axial force, compression
  * reinforcement credit, negative moment, shear, anchorage or serviceability.
  * Its result cannot authorize an adopted detailing schedule.
  */
@@ -63,7 +63,7 @@ object ECP2020JoistSection {
             val webDepth = max(0.0, a - p.toppingMm)
             val flangeForce = stress * p.effectiveFlangeWidthMm * flangeDepth
             val webForce = stress * p.webWidthMm * webDepth
-            // Eq4-1 lever arm cannot exceed0.95d (primary PDF85).
+            // Eq 4-1 lever arm cannot exceed 0.95d (printed p.4-4).
             val lever = minOf(0.95 * d, d - (flangeForce * flangeDepth / 2 + webForce * (p.toppingMm + webDepth / 2)) / (flangeForce + webForce))
             return (flangeForce + webForce) * lever / 1e6
         }

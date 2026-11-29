@@ -17,7 +17,6 @@ object ColumnCover {
 /** Containment rule for the column verdict: a failed check outranks incompleteness. */
 enum class ColumnStatus(val label: String) {
     FAIL("FAIL"),
-    NOT_ASSESSED("NOT ASSESSED"),
     PRELIMINARY("PRELIMINARY - UNVERIFIED"),
     SAFE("SAFE");
 
@@ -27,7 +26,9 @@ enum class ColumnStatus(val label: String) {
             val failed = r.safetyChecks.any { !it.isSafe && !it.notAssessed && it.name != "Slenderness" }
             return when {
                 failed -> FAIL
-                !r.axialAssessed || r.safetyChecks.any { it.notAssessed } -> NOT_ASSESSED
+                // A row that was not assessed, or an unassessed axial value, cannot be presented as a
+                // pass: the result stays preliminary. No "NOT ASSESSED" status is shown to the user.
+                !r.axialAssessed || r.safetyChecks.any { it.notAssessed } -> PRELIMINARY
                 !r.isSafe -> FAIL
                 !r.assessmentComplete -> PRELIMINARY
                 else -> SAFE

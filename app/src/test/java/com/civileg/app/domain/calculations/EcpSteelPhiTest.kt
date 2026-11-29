@@ -1,0 +1,59 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.calculations.ecp.SteelDesignEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Audit-D finding #21: ECP steel pages used AISC phi = 0.90 for all member checks.
+ * ECP 205-LRFD (2008): flexure 0.85, compression 0.80, tension yield 0.85,
+ * fracture 0.70 (not AISC's 0.90).
+ * Sources (opened): Khaled, Mahmoud, Salem, "Comparison Between Different Steel
+ * Codes", Al-Azhar CERM journal, Table 5 (printed p.254) and p.15 text
+ * ("0.8 in compression, 0.85 in flexure for E.C.P (LRFD)"); corroborated by the
+ * ecp205-lrfd reference implementation (githubhelp.com/ahmedalisteel-star/ecp205-lrfd).
+ * Effect of the bug: ECP capacities overstated ~6% (flexure) to 12.5% (compression).
+ *
+ * The factors are asserted through the engine's public checks rather than by
+ * reflecting on the private `const` fields: a `const val` is inlined by the compiler
+ * and emitted as a static field on SteelDesignEngine itself, not on the Companion, so
+ * the previous `SteelDesignEngine.Companion::class.java.getDeclaredField(...)` lookup
+ * threw NoSuchFieldException in CI instead of testing anything.
+ */
+class EcpSteelPhiTest {
+
+    /** IPE300 — the section the other steel tests use. */
+    private val ipe300 = SteelDesignEngine.SectionProperties(
+        name = "IPE 300",
+        h = 300.0, b = 150.0, tw = 7.1, tf = 10.7,
+        Ix = 8.356e7, Iy = 6.038e6,
+        Zx = 5.571e5, Zy = 8.05e4,
+        Sx = 5.571e5, Sy = 8.05e4,
+        rx = 124.9, ry = 33.5,
+        A = 5380.0, J = 3.09e5
+    )
+
+    @Test
+    fun bendingPhiIs085() {
+        // checkBeamCapacity: Mn = Fy·Zx = 240 × 500 000 / 1e6 = 120.0 kN.m
+        // φb = 0.85 → φMn = 102.0 kN.m (AISC's 0.90 would give 108.0)
+        val r = SteelDesignEngine().checkBeamCapacity(mu = 85.0, fy = 240.0, zx = 500.0)
+        assertEquals(85.0 / 102.0, r.utilizationRatio, 1e-9)
+        assertTrue("φMn must be 0.85×120 = 102.0, got: ${r.details}", r.details.contains("φMn = 102.0"))
+    }
+
+    @Test
+    fun compressionPhiIs080() {
+        // λ = K·L/ry = 3000/33.5 = 89.55
+        // Fe = π²E/λ² = 246.14 MPa; Fcr = 0.658^(240/246.14)×240 = 159.58 MPa (inelastic)
+        // φPn = 0.80 × 159.58 × 5380/1000 = 686.8 kN (AISC's 0.90 would give 772.7)
+        val r = SteelDesignEngine().checkColumnCompression(
+            Pu = 343.4, section = ipe300, grade = SteelDesignEngine.SteelGrade.ST37,
+            K = 1.0, L = 3000.0
+        )
+        assertEquals(343.4 / 686.818, r.axialCheck.utilizationRatio, 0.001)
+        assertTrue("φPn must be 0.80×858.5 = 686.8, got: ${r.axialCheck.details}",
+            r.axialCheck.details.contains("φPn=686.8"))
+    }
+}
