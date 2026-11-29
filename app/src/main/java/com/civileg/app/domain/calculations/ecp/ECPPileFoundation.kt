@@ -133,23 +133,55 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 7. Structural pile reinforcement design
         val maxMomentOnPile = kotlin.math.max(input.momentLoad / input.numberOfPiles, lateralResult.maxBendingMoment)
-        val maxAxialOnPile = (input.axialLoad + negFriction) / input.numberOfPiles
+        // PILE-UTIL-1: calculateNegativeSkinFriction returns the dragload of ONE pile, so it is added per pile.
+        // The old (axialLoad + negFriction) / numberOfPiles added a per-pile force to the group total and then
+        // divided by n, understating the design axial force by (n - 1) x negFriction.
+        val loadPerPile = input.axialLoad / input.numberOfPiles
+        val maxAxialOnPile = loadPerPile + negFriction
         val pileReinforcement = designPileReinforcement(input, maxAxialOnPile, maxMomentOnPile)
 
-        // 8. Overall utilization
-        val totalGroupCapacity = groupResult.groupCapacity - negFriction
-        val loadPerPile = input.axialLoad / input.numberOfPiles
-        val utilizationRatio = loadPerPile / (totalGroupCapacity / input.numberOfPiles)
+        // 8. Overall checks and utilisation (PILE-UTIL-1).
+        // Every ratio below is demand / capacity for ONE pile. The old utilisation was
+        // loadPerPile / ((groupCapacity - negFriction) / n): it took the PER-PILE negative skin friction
+        // (929 kN for the default 2x2 case) off the GROUP total and then divided by n, which left 9.6 kN of
+        // "capacity" per pile and printed UTIL 5235% on the pile page. Negative skin friction is a per-pile
+        // dragload: it is added to the per-pile design load (the same treatment the pile shaft steel gets
+        // above), and the capacity is the group efficiency times the single-pile allowable capacity.
+        val allowablePerPile = capacityResult.allowableCapacity * groupResult.efficiencyFactor
+        val axialDemandPerPile = loadPerPile + negFriction
+        val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        val settlementUtil = if (settlementResult.allowableSettlement > 0.0)
+            settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
+        val punchingUtil = if (capResult.punchingShearCapacity > 0.0)
+            capResult.punchingShearStress / capResult.punchingShearCapacity else 0.0
+        val beamShearUtil = if (capResult.beamShearCapacity > 0.0)
+            capResult.beamShearStress / capResult.beamShearCapacity else 0.0
+        val lateralUtil = if (lateralResult.allowableLateralCapacity > 0.0)
+            input.lateralLoad / lateralResult.allowableLateralCapacity else 0.0
+        // A failed bar check has no continuous demand/capacity ratio (the provided area is always >= the
+        // required one); it reports 100% so a steel failure can never sit under a passing utilisation figure.
+        val steelUtil = if (pileReinforcement.isSafe) 0.0 else 1.0
 
-        val isSafe = capacityResult.allowableCapacity * groupResult.efficiencyFactor >= loadPerPile
-                && settlementResult.isOk
-                && capResult.punchingShearOk
-                && capResult.beamShearOk
-                && pileReinforcement.isSafe
-                && (lateralResult as com.civileg.app.domain.calculations.base.LateralLoadResult).allowableLateralCapacity >= input.lateralLoad
+        val utilizationRatio = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil)
+        val isSafe = utilizationRatio <= 1.0
+        val governingCheck = listOf(
+            "axial capacity (load + dragload)" to axialUtil,
+            "settlement" to settlementUtil,
+            "cap punching shear" to punchingUtil,
+            "cap one-way shear" to beamShearUtil,
+            "lateral load" to lateralUtil,
+            "pile longitudinal steel" to steelUtil
+        ).maxByOrNull { it.second }?.first ?: "none"
 
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
+        codeNotes.add(
+            "Utilisation " + String.format(java.util.Locale.US, "%.3f", utilizationRatio) +
+                " (demand/capacity, one pile): governing check " + governingCheck +
+                "; design axial " + String.format(java.util.Locale.US, "%.1f", axialDemandPerPile) + " kN = load " +
+                String.format(java.util.Locale.US, "%.1f", loadPerPile) + " + dragload " +
+                String.format(java.util.Locale.US, "%.1f", negFriction) + " kN per pile"
+        )
         codeNotes.add("Pile: ${input.pileType.displayName}, Ø${input.pileDiameter.toInt()}mm x ${input.pileLength}m")
         codeNotes.add("Soil: ${input.soilType.displayName}, FS=${input.safetyFactor}")
         codeNotes.add("Ultimate capacity: ${"%.1f".format(capacityResult.ultimateCapacity)} kN")
@@ -159,7 +191,7 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Literature methods (books, not code clauses): clay capacity alpha-method shaft + Nc*cu end bearing (Skempton 1951, Nc=9); sand end bearing Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate. Es(clay)=25 MPa and the 25 mm settlement limit are app values. Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1 p.165; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
-            warnings.add("Negative skin friction reduces net capacity by ${"%.1f".format(negFriction)} kN")
+            warnings.add("Negative skin friction (dragload) ${"%.1f".format(negFriction)} kN per pile is added to the design load")
         }
 
         return PileDesignResult(
