@@ -187,7 +187,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
     BoxWithConstraints(modifier = modifier.clipToBounds()) {
     // The canvas is only as tall as the fitted sheet (never taller than the card), pinned to the top of the card, so the
     // sheet is not centred in a card that runs below the screen.
-    val canvasH = min(maxHeight.value, maxWidth.value * sheetH / sheetW + 24f).dp
+    val canvasH = min(maxHeight.value, maxWidth.value * sheetH / sheetW + 24f + 64f).dp
     Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(canvasH).clipToBounds()) {
     Canvas(
         modifier = Modifier.fillMaxSize()
@@ -265,6 +265,8 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                     if (zoom <= 1.001f && e.rotation == 0.0) {
                         val tw = paint.measureText(e.text)
                         tx = min(tx, size.width - pad - tw).coerceAtLeast(pad / 2f)
+                        // A line longer than the whole frame is shrunk to fit it at 1x (zoom in to read it).
+                        if (tw > size.width - pad) paint.textSize = textPx * (size.width - pad) / tw
                     }
                     val nc = drawContext.canvas.nativeCanvas
                     nc.save()
@@ -276,7 +278,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
         }
     }
     // Buttons for zoom without a pinch (also used by the launch evidence): zoom in, zoom out, reset.
-    Row(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+    Row(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
         listOf("+", "-", "1:1").forEach { label ->
             Text(
                 text = label, color = Color.White, fontSize = 16.sp,
