@@ -1,7 +1,5 @@
 package com.civileg.app.domain.calculations.sbc
 
-import com.civileg.app.domain.calculations.beam.BeamBarLayout
-import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.InputGuard
 import kotlin.math.*
 
@@ -118,47 +116,6 @@ class SBCDoublyReinforcedBeam {
         tensionBarDia: Int = 20,
         compBarDia: Int = 16
     ): DoublyReinforcedBeamResult {
-        // Bars are laid out by the section width via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 p.201 clear spacing and
-        // layer gap, at most 3 rows). More than one row moves the steel centroid: d and d' change and the design is repeated
-        // with them until the counts settle (same method as ECP/ACI doubly).
-        val code = BeamBarLayout.Code.SBC_ACI
-        var shiftT = 0.0
-        var shiftC = 0.0
-        var res = designAt(mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
-        var tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
-        var cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
-        var converged = false
-        for (i in 0 until 6) {
-            val nt = BeamRowFit.shiftMm(tl)
-            val nc = cl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
-            if (kotlin.math.abs(nt - shiftT) < 0.01 && kotlin.math.abs(nc - shiftC) < 0.01) { converged = true; break }
-            shiftT = nt; shiftC = nc
-            res = designAt(mu, b, h, fcu, fy, cover, tensionBarDia, compBarDia, shiftT, shiftC)
-            tl = BeamRowFit.layout(code, b, tensionBarDia, res.tensionBarCount, cover)
-            cl = if (res.compressionBarCount > 0) BeamRowFit.layout(code, b, compBarDia, res.compressionBarCount, cover) else null
-        }
-        val notes = res.warnings.toMutableList()
-        notes.add("Tension bars: ${tl.sentence}")
-        cl?.let { notes.add("Compression bars: ${it.sentence}") }
-        if (shiftT > 0.5) notes.add("Tension steel needs ${tl.rows.size} rows: d reduced by ${"%.0f".format(shiftT)} mm to the steel centroid and the design repeated with it")
-        if (shiftC > 0.5) notes.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(shiftC)} mm and the design repeated with it")
-        if (!converged) notes.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d and needs more steel. The section is too small for this moment. Enlarge it; the numbers shown are not a design.")
-        val layoutOk = converged && tl.ok && (cl?.ok ?: true)
-        return res.copy(isSafe = res.isSafe && layoutOk, warnings = notes)
-    }
-
-    private fun designAt(
-        mu: Double,
-        b: Double,
-        h: Double,
-        fcu: Double,
-        fy: Double,
-        cover: Double,
-        tensionBarDia: Int,
-        compBarDia: Int,
-        shiftT: Double,
-        shiftC: Double
-    ): DoublyReinforcedBeamResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("mu", mu)
         InputGuard.positive("b", b)
@@ -172,8 +129,8 @@ class SBCDoublyReinforcedBeam {
         val warnings = mutableListOf<String>()
 
         // ==================== Section Geometry ====================
-        val d = h - cover - tensionBarDia / 2.0 - shiftT    // Effective depth to tension steel (shiftT: centroid shift when >1 row)
-        val dPrime = cover + compBarDia / 2.0 + shiftC       // Depth to compression steel centroid (shiftC: centroid shift when >1 row)
+        val d = h - cover - tensionBarDia / 2.0     // Effective depth to tension steel
+        val dPrime = cover + compBarDia / 2.0        // Depth to compression steel centroid
 
         // ==================== Material Properties ====================
         val fs = fy / GAMMA_S  // Design steel stress (MPa)
@@ -200,17 +157,12 @@ class SBCDoublyReinforcedBeam {
         var asTensionFromCompression = 0.0
         var asCompression = 0.0
         var asTotal = 0.0
-        var as1Mm2 = 0.0      // tension steel balancing the concrete block, mm2
-        var zBal = 0.0
-        var fsPrimeUsed = fs
-        val leverExcess = d - dPrime
 
         if (needsCompSteel) {
             // Balanced moment resisted by concrete alone (K-method)
             val MuBalanced = kBal * fcu * b * d * d  // N.mm
             val zBalanced = d * (0.5 + sqrt(max(0.0, 0.25 - kBal / 0.893)))
             val asTensionConcrete = MuBalanced / (fs * zBalanced)  // mm^2
-            as1Mm2 = asTensionConcrete; zBal = zBalanced
 
             // Excess moment resisted by the compression/tension steel couple
             val MuExcess = Mu - MuBalanced  // N.mm
@@ -219,7 +171,6 @@ class SBCDoublyReinforcedBeam {
             val cBalanced = (EPSILON_CU / (EPSILON_CU + fy / (E_S * GAMMA_S))) * d
             val fsPrime = minOf(EPSILON_CU * (1.0 - dPrime / cBalanced) * E_S, fs)
 
-            fsPrimeUsed = fsPrime
             val asComp = if (leverArmExcess > 0) MuExcess / (fsPrime * leverArmExcess) else 0.0  // mm^2
 
             asCompression = asComp / 100.0                              // cm^2
@@ -250,8 +201,8 @@ class SBCDoublyReinforcedBeam {
         val tensionBarArea = PI * tensionBarDia * tensionBarDia / 4.0 / 100.0  // cm^2
         val compBarArea = PI * compBarDia * compBarDia / 4.0 / 100.0  // cm^2
 
-        val nTension = ceil(asTotal / tensionBarArea - 1e-9).toInt().coerceAtLeast(2)   // no upper cap: a cap provides less steel than required; the layout check reports what does not fit
-        val nComp = if (needsCompSteel) ceil(asCompression / compBarArea - 1e-9).toInt().coerceAtLeast(2) else 0
+        val nTension = ceil(asTotal / tensionBarArea).toInt().coerceIn(2, 8)
+        val nComp = if (needsCompSteel) ceil(asCompression / compBarArea).toInt().coerceIn(2, 4) else 0
 
         val asProvidedTension = nTension * tensionBarArea
         val asProvidedComp = nComp * compBarArea
@@ -266,21 +217,8 @@ class SBCDoublyReinforcedBeam {
         val na = max(0.0, netTensionForce / (fcd * b)) / 0.8
 
         // ==================== Safety Check ====================
-        // Utilization = Mu / capacity of the PROVIDED steel (was K / K_bal, which is above 1 for every doubly section yet still showed safe).
-        // Doubly: capacity = As1 fs z_bal + As2 fs (d - d'), As2 limited by the compression force As' fs' and the tension steel left after As1.
-        // Singly: capacity = As fs (d - a/2), a = As fs / (fcd b). Same forms as ECPDoublyReinforcedBeam; not an SBC page citation (see report).
-        val asTensionMm2 = asProvidedTension * 100.0
-        val capacityNmm = if (needsCompSteel) {
-            val a1 = minOf(as1Mm2, asTensionMm2)
-            val a2 = minOf(asProvidedComp * 100.0 * fsPrimeUsed / fs, (asTensionMm2 - a1).coerceAtLeast(0.0))
-            a1 * fs * zBal + a2 * fs * leverExcess
-        } else {
-            val aBlock = asTensionMm2 * fs / (fcd * b)
-            asTensionMm2 * fs * (d - aBlock / 2.0)
-        }
-        val capacity = capacityNmm / 1e6
-        val utilizationRatio = if (capacity > 0) mu / capacity else 2.0
-        val isSafe = asTotal <= asMax && asProvidedTension >= asTotal - 1e-9 && utilizationRatio <= 1.0
+        val utilizationRatio = if (kBal > 0) k / kBal else 2.0
+        val isSafe = asTotal <= asMax
 
         if (!isSafe) {
             warnings.add("Section over-reinforced: K > K_bal")
