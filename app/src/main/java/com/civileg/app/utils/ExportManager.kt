@@ -284,7 +284,8 @@ class ExportManager(private val context: Context) {
                         description = step.title,
                         equation = step.formulaWithValues.ifBlank { step.formula },
                         reference = step.codeReference.ifBlank { null },
-                        result = listOf(step.result, step.unit)
+                        // Many step results already end with their unit; do not print it twice.
+                        result = listOf(step.result, step.unit.takeUnless { u -> u.isNotBlank() && step.result.trimEnd().endsWith(u.trim()) } ?: "")
                             .filter { it.isNotBlank() }
                             .joinToString(" ")
                     )

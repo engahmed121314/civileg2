@@ -178,7 +178,7 @@ class BeamViewModel @Inject constructor(
         if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
         val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
         val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
-            title = "BEAM ${lastSupportType.displayName}",
+            title = "BEAM ${lastSupportType.displayNameEn}",
             widthMm = res.width,
             depthMm = res.depth,
             spanMm = res.span * 1000.0,
@@ -226,7 +226,7 @@ class BeamViewModel @Inject constructor(
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
-            baseName = "Beam_${lastSupportType.displayName}",
+            baseName = "Beam_${lastSupportType.displayNameEn}",
             scope = viewModelScope,
             bbsEntries = bbs,
             onComplete = onComplete
@@ -291,7 +291,7 @@ class BeamViewModel @Inject constructor(
                     "Span" to "${lastSpan} m",
                     "Width" to "${res.width} mm",
                     "Depth" to "${res.depth} mm",
-                    "Support" to lastSupportType.displayName,
+                    "Support" to lastSupportType.displayNameEn,
                     "f'cu" to "${lastFcu} MPa",
                     "fy" to "${lastFy} MPa",
                     "Dead Load" to "${lastDeadLoad} kN/m",
@@ -331,10 +331,10 @@ class BeamViewModel @Inject constructor(
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? - ${lastSupportType.displayName}",
-                    titleEn = "Beam Design Report - ${lastSupportType.displayName}",
+                    titleAr = "????? ????? ????? - ${lastSupportType.displayNameEn}",
+                    titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
-                    designType = "Beam (${lastSupportType.displayName})",
+                    designType = "Beam (${lastSupportType.displayNameEn})",
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
