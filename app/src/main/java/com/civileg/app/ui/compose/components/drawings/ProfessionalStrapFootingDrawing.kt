@@ -148,8 +148,8 @@ fun ProfessionalStrapFootingDrawing(
 
         // ── Responsive section separators & zone labels ───────
         if (viewMode == 0) {
-            drawCombinedSectionLabel(h * 0.015f, w, listOf("Plan", "Section", "Detail", "Table"), cfg)
-            drawSectionSeparator(planTop - h * 0.01f, w, "PLAN / SECTION", cfg)
+            // (combined bracket label and separator pills removed: they overprinted the zone headings)
+            drawSectionSeparator(planTop - h * 0.01f, w, "", cfg)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, planTop + 4f, "PLAN", cfg)
         } else if (viewMode == 2) {
@@ -288,7 +288,7 @@ fun ProfessionalStrapFootingDrawing(
 
         // ── Section separator: plan → section ─────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(secTop - h * 0.01f, w, "SECTION / DETAIL", cfg)
+            drawSectionSeparator(secTop - h * 0.01f, w, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -410,7 +410,7 @@ fun ProfessionalStrapFootingDrawing(
 
         // ── Section separator: section → detail ───────────────
         if (viewMode == 0) {
-            drawSectionSeparator(detTop - h * 0.01f - cfg.sectionLabelTextSize * 0.6f, w, "STRAP BEAM DETAIL", cfg)
+            drawSectionSeparator(detTop - h * 0.01f - cfg.sectionLabelTextSize * 0.6f, w, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
