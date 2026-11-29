@@ -9,13 +9,15 @@ import org.junit.Test
  * Finding 5: punching demand is the column load minus the factored soil reaction under
  * the critical perimeter (statics), not a flat x0.90 factor with no code basis.
  *
- * Hand calculation (axial=1792 kN factored, SBC=562.5 kPa, t=500 mm, column 400x400,
- * side=1600 mm, q_factored=700 kPa, d=415 mm):
+ * Hand calculation (SBC DEAD_LIVE average factor 1.55, SBC 304-CR-2018 Table 5.3.1 p.30;
+ * axial=1984 kN factored, SBC=562.5 kPa, t=500 mm, column 400x400):
+ *   P_service = 1984/1.55 = 1280 kN; netSBC = 550 kPa; area = 1280*1.1/550 = 2.56 m2
+ *   side=1600 mm, q_avg = 500 kPa, q_factored = 500*1.55 = 775 kPa, d = 415 mm
  *   zone inside critical perimeter = (400+415)^2 = 0.664225 m2
- *   net force = 1792 - 700*0.664225 = 1327.04 kN
+ *   net force = 1984 - 775*0.664225 = 1469.23 kN
  *   b0 = 2*(400+400) + 4*415 = 3260 mm
- *   v_applied = 1327.04e3 / (3260*415) = 0.9809 MPa
- * Pre-fix: 0.90*1792e3/(3260*415) = 1.1912 MPa (+21% demand error).
+ *   v_applied = 1469.23e3 / (3260*415) = 1.0860 MPa
+ * Pre-fix: 0.90*1984e3/(3260*415) = 1.3197 MPa (+21% demand error).
  */
 class SBCFootingPunchingNetStaticsTest {
     private val footing = SBCFooting()
@@ -23,9 +25,9 @@ class SBCFootingPunchingNetStaticsTest {
     @Test
     fun punchingDemandIsColumnLoadMinusSoilReactionInsidePerimeter() {
         val r = footing.designIsolatedFooting(
-            25.0, 400.0, 400.0, 400.0, 1792.0, 0.0, 0.0, 562.5, 500.0,
+            25.0, 400.0, 400.0, 400.0, 1984.0, 0.0, 0.0, 562.5, 500.0,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(), null
         )
-        assertEquals(0.9809, r.punchingShearCheck.appliedShear, 0.001)
+        assertEquals(1.0860, r.punchingShearCheck.appliedShear, 0.001)
     }
 }
