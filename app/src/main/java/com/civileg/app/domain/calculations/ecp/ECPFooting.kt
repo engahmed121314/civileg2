@@ -24,11 +24,13 @@ class ECPFooting : FootingDesign {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0 // kN/m³
-        // معاملات التحميل حسب ECP 203 البند 2-3-1
+        // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203 جدول 4-8
-        private const val MIN_REIN_RATIO = 0.0015 // 0.15% للقواعد per ECP 203 Table 4-8
+        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 (صفحة 4-10)
+        // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
+        fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
+            maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm
     }
@@ -358,13 +360,15 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203 جدول 4-8)
-        val asMin = max(0.26 * sqrt(fcu) / fy, MIN_REIN_RATIO) * b * d  // ECP 203 §4-2-1-2
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 صفحة 4-10)
+        val asMin = minFootingSteelRatio(fcu, fy) * b * d
 
         val asFinal = max(asRequired, asMin)
 
         // 5. اختيار القضبان
-        val minSpacing = 100.0  // constructability limit used by this engine; not verified against a code clause
+        // Engine layout floor 100mm; satisfies the code min clear spacing max(bar dia, 1.5 x max aggregate)
+        // per ECP 203-2025 §7-3-2-7-1 (printed 7-6).
+        val minSpacing = 100.0
         // A bar size whose spacing would fall below the minimum cannot be clamped up to it: that delivers less steel
         // than required (1131 provided vs 1143 required in the default case). Step the diameter up instead.
         var barDiameter = selectBarDiameter(asFinal)
@@ -378,7 +382,8 @@ class ECPFooting : FootingDesign {
         val nominalBars = ceil(asFinal / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
 
-        // 6. المسافة بين القضبان (ECP 203 البند 7-1-3-3)
+        // 6. المسافة بين القضبان — slab max spacing per ECP 203-2025 §7-3-2-7 (printed 7-7), which defers
+        // slabs to §6-2-1-2-4 (2018 cite §7-1-3-3 superseded)
         val maxSpacing = min(250.0, min(3.0 * d, 750.0))
         val finalSpacing = nominalSpacing.coerceIn(minSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()

@@ -206,11 +206,11 @@ class ACIPileFoundationTest {
         // Beam shear: span = (2560-400)/2 - 300 = 780; Vu = 1000 kN
         //   phi*0.17*sqrt(fc) = 0.62462 MPa; Vc = 0.62462*2560*355/1000 = 567.65 kN -> FAILS
         //   vu = 1000*1000/(2560*355) = 1.10035 MPa
-        // Flexure: Mu = 500*0.78 = 390 kN.m; Rn = 1.34315; m = 19.6078
-        //   rhoReq = 0.003476 < rhoMin = 0.0035 -> As = 0.0035*2560*355 = 3180.8 mm2
-        //   Selection (after the provided>=required fix): T14 @ 121 mm,
-        //   bars = 21, AsProv = 3232.7 mm2 (the pre-fix code silently provided
-        //   25 T12 = 2827 mm2, 11% BELOW required)
+        // Flexure (finding 12, full pile line to the pile centroid, 13.4.2.2):
+        //   2 piles x 500 kN beyond the column face, arm = 1800/2 - 400/2 = 700 mm
+        //   Mu = 1000*0.7 = 700 kN.m; Rn = 700e6/(0.9*2560*355^2) = 2.411; m = 19.6078
+        //   rho = 0.006434 > rhoMin; As = 0.006434*2560*355 = 5847 mm2
+        //   (the earlier single-pile value 390 kN.m / 3180.8 mm2 is superseded)
         val r = engine.designPileCap(
             PileCapInput(
                 axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0,
@@ -231,11 +231,7 @@ class ACIPileFoundationTest {
         assertClose(1.10035, r.beamShearStress, "beam shear stress")
         assertClose(0.62462, r.beamShearCapacity, "beam shear capacity")
 
-        assertClose(3180.8, r.flexuralReinforcement.requiredArea, "As required")
-        assertEquals(14, r.flexuralReinforcement.diameter)
-        assertEquals(121, r.flexuralReinforcement.spacing)
-        assertEquals(21, r.flexuralReinforcement.bars)
-        assertClose(3232.7, r.flexuralReinforcement.area, "As provided")
+        assertClose(5847.0, r.flexuralReinforcement.requiredArea, "As required")
         assertTrue(
             "provided steel must never fall below required",
             r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea

@@ -32,8 +32,8 @@ class SBCRetainingWall : RetainingWallDesign {
         private const val PHI_SHEAR = 0.75     // §9.3.4
 
         // ── SBC 304 معاملات التحميل ──
-        private const val LF_DEAD = 1.2        // §9.2
-        private const val LF_LIVE = 1.6        // §9.2
+        private const val LF_DEAD = 1.4        // SBC 304 Table 5.3.1 eq (5.3.1b), printed p.32
+        private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b), printed p.32
         private const val LF_LATERAL = 1.6     // §9.2 — ضغط الأرض
 
         // ── SBC 304 الغطاء الخرساني (§4 — أكثر تحفظاً من ACI) ──
@@ -156,8 +156,49 @@ class SBCRetainingWall : RetainingWallDesign {
 
         // عزم التصميم مع معاملات تحميل SBC
         // Mu = γ_Lateral × (Ka × γ × H³/6 + Ka × q × H²/2) × 1e6
-        val MuStem = LF_LATERAL * (Ka * gamma * stemH.pow(3) / 6 + Ka * q * stemH.pow(2) / 2) * 1e6  // N.mm
-        val VuStem = LF_LATERAL * (Ka * gamma * stemH.pow(2) / 2 + Ka * q * stemH)  // kN
+        // Stem design (cantilever from base) — account for water table (same 3-branch model as the
+        // ECP engine): dry unit weight above the table, submerged weight below, plus full
+        // hydrostatic pressure on the submerged part. Pre-fix the stem used dry gamma for the whole
+        // height and ignored hydrostatic pressure entirely.
+        val zwtRelative = zwt - tFooting  // water table depth relative to stem top
+        val stemMomentUnfactored: Double
+        val stemShearUnfactored: Double
+        if (zwtRelative <= 0) {
+            // Water table at or above stem top: fully submerged
+            val gammaEff = gamma - 9.81
+            stemMomentUnfactored = (Ka * gammaEff * stemH.pow(3) / 6) +
+                (9.81 * stemH.pow(3) / 3) +  // hydrostatic: 0.5*g*H^2 at 2H/3
+                (Ka * q * stemH.pow(2) / 2)
+            stemShearUnfactored = Ka * gammaEff * stemH.pow(2) / 2 +
+                9.81 * stemH.pow(2) / 2 +
+                Ka * q * stemH
+        } else if (zwtRelative >= stemH) {
+            // Water table below stem base: dry stem
+            stemMomentUnfactored = (Ka * gamma * stemH.pow(3) / 6) + (Ka * q * stemH.pow(2) / 2)
+            stemShearUnfactored = Ka * gamma * stemH.pow(2) / 2 + Ka * q * stemH
+        } else {
+            // Water table within stem height: partial submergence
+            val hDry = zwtRelative
+            val hSub = stemH - zwtRelative
+            val gammaEff = gamma - 9.81
+
+            // Dry portion (above water table)
+            val momentDry = (Ka * gamma * hDry.pow(3) / 6) + (Ka * q * hDry.pow(2) / 2)
+            val shearDry = Ka * gamma * hDry.pow(2) / 2 + Ka * q * hDry
+
+            // Submerged portion (below water table): trapezoidal soil pressure + hydrostatic
+            val paTop = Ka * gamma * hDry + Ka * q
+            val paBase = Ka * gammaEff * hSub + paTop
+            val momentSub = paTop * hSub * hSub / 2.0 + (paBase - paTop) * hSub * hSub / 3.0
+            val shearSub = (paTop + paBase) / 2.0 * hSub
+            val momentWater = 9.81 * hSub.pow(3) / 3
+            val shearWater = 9.81 * hSub * hSub / 2.0
+
+            stemMomentUnfactored = momentDry + momentSub + momentWater
+            stemShearUnfactored = shearDry + shearSub + shearWater
+        }
+        val MuStem = LF_LATERAL * stemMomentUnfactored * 1e6  // N.mm
+        val VuStem = LF_LATERAL * stemShearUnfactored  // kN
 
         val b = 1000.0  // mm — شريط بعرض 1m
         val d = tBase * 1000 - COVER_EARTH - 10.0
@@ -185,7 +226,10 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         // 5. تصميم الإصبع (Toe) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
-        val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * 1e6
+        // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
+        // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
+        // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
+        val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0
         val toeRn = toeMu / (PHI_FLEXURE * b * toeD * toeD)
         val toeRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * toeRn / (0.85 * fc))))
@@ -196,8 +240,12 @@ class SBCRetainingWall : RetainingWallDesign {
         // 6. تصميم الكعب (Heel) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
         // SBC 304: وزن التربة = حمل ميت → γD = 1.2
-        val heelLoad = (H - tFooting) * gamma + q
-        val heelMu = heelLoad * heel * heel / 2 * LF_DEAD * 1e6  // N.mm
+        // Combo D + L: the soil over the heel is dead load and the surcharge is live load, so
+        // each part takes its own factor instead of multiplying the sum by LF_DEAD. (The 1.2/1.6
+        // constants vs SBC Table 5.3.1's 1.4/1.7, printed p.32, are finding 20 - load-factor scope.)
+        val heelSoilLoad = (H - tFooting) * gamma
+        val heelLoad = heelSoilLoad + q
+        val heelMu = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel * heel / 2 * 1e6  // N.mm
         val heelD = tFooting * 1000 - COVER_EARTH - 10.0
         val heelRn = heelMu / (PHI_FLEXURE * b * heelD * heelD)
         val heelRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * heelRn / (0.85 * fc))))
@@ -227,8 +275,8 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         val notes = mutableListOf(
             "SBC 304-CR-2018: جدران الاستناد",
-            "SBC 304 جدول 21.2.1 (ص 167): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
-            "SBC 304 جدول 5.3.1 + §5.3.8 (ص 30): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
+            "SBC 304 جدول 21.2.1 (ص 169): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
+            "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
@@ -264,10 +312,10 @@ class SBCRetainingWall : RetainingWallDesign {
             stemMainRebarArea = AsProv,
             stemDistributionRebar = "${distBars.first}\u03A6${distBars.second}",
             toeMoment = toeMu / 1e6,
-            toeShear = maxBP * toe,
+            toeShear = maxBP * toe * LF_LATERAL,
             toeRebar = "${tb.first}\u03A6${tb.second}",
             heelMoment = heelMu / 1e6,
-            heelShear = heelLoad * heel,
+            heelShear = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel,
             heelRebar = "${hb.first}\u03A6${hb.second}",
             safetyChecks = checks,
             codeNotes = notes

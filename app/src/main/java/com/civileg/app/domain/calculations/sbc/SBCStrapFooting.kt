@@ -18,9 +18,10 @@ import com.civileg.core.engineering.StrapFootingDesignEngine
 class SBCStrapFooting : StrapFootingDesign {
 
     companion object {
-        // SBC 304 §9.2: معاملات التحميل
-        private const val LF_DEAD = 1.2
-        private const val LF_LIVE = 1.6
+        // SBC 304-CR-18 Table 5.3.1 (printed p.32), Eq (5.3.1b): U = 1.4.D + 1.7.L (+ 0.5(Lr or R)).
+        // 1.2.D + 1.6.L is allowed only with approved special inspection (note [1], printed p.32-32).
+        private const val LF_DEAD = 1.4
+        private const val LF_LIVE = 1.7
 
         // SBC 304 §4: الغطاء الخرساني
         private const val SBC_COVER_CORROSIVE = 75.0  // mm — البيئة المالحة (السعودية)
@@ -40,7 +41,7 @@ class SBCStrapFooting : StrapFootingDesign {
         InputGuard.nonNegative("column1Width", inputs.column1Width)
         InputGuard.nonNegative("column2Width", inputs.column2Width)
 
-        // ── حقن معاملات تحميل SBC 304 §9.2 ──
+        // ── حقن معاملات تحميل SBC 304 جدول 5.3.1 (ص 31) ──
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
             liveLoadFactor = LF_LIVE
@@ -50,7 +51,7 @@ class SBCStrapFooting : StrapFootingDesign {
 
         // ── إضافة ملاحظات الكود السعودي ──
         val notes = result.codeNotes.toMutableList()
-        notes.add("SBC 304 §9.2: γD=${LF_DEAD}, γL=${LF_LIVE}")
+        notes.add("SBC 304 Table 5.3.1 (printed p.32): γD=${LF_DEAD}, γL=${LF_LIVE}")
         notes.add("SBC 304 §13: Strap Footing Design")
         notes.add(CodeReference.SBC.FOOTING_BEARING)
         notes.add(CodeReference.SBC.FOOTING_REINFORCEMENT)
