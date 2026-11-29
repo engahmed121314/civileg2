@@ -109,5 +109,12 @@ data class PileGroupInput(
     val pattern: String = "2x2",
     val soilType: SoilType = SoilType.CLAY,
     val pileLength: Double = 15.0,     // m
-    val pileType: PileType = PileType.BORED
+    val pileType: PileType = PileType.BORED,
+    // PILE-GROUP-EFF-1: the single-pile capacity used for the group was built from hardcoded
+    // soil parameters (cu 50, phi 30, gamma 18, SF 3), so the group capacity ignored the user's
+    // soil inputs entirely. These carry the real inputs through to the single-pile calculation.
+    val cu: Double = 50.0,             // kPa
+    val phi: Double = 30.0,            // degrees
+    val gammaSoil: Double = 18.0,      // kN/m3
+    val safetyFactor: Double = 3.0
 )

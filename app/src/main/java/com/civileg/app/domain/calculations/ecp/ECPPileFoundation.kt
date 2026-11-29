@@ -98,7 +98,11 @@ class ECPPileFoundation : PileFoundationDesign {
             pattern = input.pileGroupPattern,
             soilType = input.soilType,
             pileLength = input.pileLength,
-            pileType = input.pileType
+            pileType = input.pileType,
+            cu = input.cu,
+            phi = input.phi,
+            gammaSoil = input.gammaSoil,
+            safetyFactor = input.safetyFactor
         )
         val groupResult = checkGroupEfficiency(groupInput)
 
@@ -786,7 +790,11 @@ class ECPPileFoundation : PileFoundationDesign {
             1.0
         }
 
-        // Single pile capacity for reference
+        // Single pile capacity for reference. PILE-GROUP-EFF-1: this used to hardcode cu 50,
+        // phi 30, gamma 18 and SF 3, so the group capacity was the same for cu = 25 kPa and
+        // cu = 100 kPa. It now takes the user's soil inputs (El-Leithy, Deep Foundations,
+        // p.35-37: Q_all is a property of the single pile in that soil; p.90: load on pile =
+        // total load / number of piles).
         val singlePileInput = PileInput(
             pileType = input.pileType,
             pileDiameter = input.pileDiameter,
@@ -794,11 +802,13 @@ class ECPPileFoundation : PileFoundationDesign {
             numberOfPiles = 1,
             spacing = input.spacing,
             axialLoad = 0.0,
+            lateralLoad = 0.0,
+            momentLoad = 0.0,
             soilType = input.soilType,
-            cu = 50.0,
-            phi = 30.0,
-            gammaSoil = 18.0,
-            safetyFactor = 3.0
+            cu = input.cu,
+            phi = input.phi,
+            gammaSoil = input.gammaSoil,
+            safetyFactor = input.safetyFactor
         )
         val singleCapacity = calculatePileCapacity(singlePileInput)
         val individualCapacity = singleCapacity.allowableCapacity

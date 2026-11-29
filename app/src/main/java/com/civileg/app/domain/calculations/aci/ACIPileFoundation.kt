@@ -111,7 +111,11 @@ class ACIPileFoundation : PileFoundationDesign {
             pattern = input.pileGroupPattern,
             soilType = input.soilType,
             pileLength = input.pileLength,
-            pileType = input.pileType
+            pileType = input.pileType,
+            cu = input.cu,
+            phi = input.phi,
+            gammaSoil = input.gammaSoil,
+            safetyFactor = input.safetyFactor
         )
         val groupResult = checkGroupEfficiency(groupInput)
         codeNotes.add(String.format(
@@ -601,7 +605,25 @@ class ACIPileFoundation : PileFoundationDesign {
         val thetaDeg = atan(d / s.coerceAtLeast(0.01)) * 180.0 / PI
         val efficiency = 1.0 - thetaDeg * ((m - 1) * ncols + (ncols - 1) * m) / (90.0 * m * ncols)
 
-        val singleCapacity = 500.0  // kN conservative default
+        // PILE-GROUP-EFF-1: the literal 500.0 kN default is replaced by the single-pile allowable
+        // capacity from the user's own soil inputs (El-Leithy, Deep Foundations, p.35-37, p.90).
+        val singleCapacity = calculatePileCapacity(
+            PileInput(
+                pileType = input.pileType,
+                pileDiameter = input.pileDiameter,
+                pileLength = input.pileLength,
+                numberOfPiles = 1,
+                spacing = input.spacing,
+                axialLoad = 0.0,
+                lateralLoad = 0.0,
+                momentLoad = 0.0,
+                soilType = input.soilType,
+                cu = input.cu,
+                phi = input.phi,
+                gammaSoil = input.gammaSoil,
+                safetyFactor = input.safetyFactor
+            )
+        ).allowableCapacity
         val groupCapacity = efficiency * n * singleCapacity
 
         val rows = ceil(sqrt(n.toDouble())).toInt()
