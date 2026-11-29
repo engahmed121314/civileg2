@@ -29,15 +29,14 @@ import kotlin.math.*
  *
  * Structural design:
  *  - Pile as short column under axial + lateral loads
- *  - φ = 0.9 for compression, φ = 0.75 for shear
- *  - Minimum reinforcement: 1% of gross area
+ *  - φ = 0.65 compression (tied), 0.9 flexure, 0.75 shear (SBC 304 Table 21.2.1, p.169)
+ *  - Minimum reinforcement: 1% of gross area (SBC 304 10.6.1.1, p.78)
  */
 class SBCPileFoundation : PileFoundationDesign {
 
     companion object {
-        // SBC 304 material safety factors
-        private const val GAMMA_C = 1.5
-        private const val GAMMA_S = 1.15
+        // SBC 304 has NO gamma_c/gamma_s material factors (ACI 318-14 format): nominal strengths + phi factors.
+        // f'c (cylinder) = 0.8 * fcu (cube).
 
         // SBC 304 strength reduction factors
         private const val PHI_FLEXURE = 0.9
@@ -81,7 +80,7 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
         codeNotes.add("Literature/app values, not code clauses: Nc, Nq, Es, settlement limit 25 mm, Broms (1964) lateral. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1 p.169); fc' = 0.8*fcu; service loads factored with max(γD,γL) = $LF_LL")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -348,52 +347,57 @@ class SBCPileFoundation : PileFoundationDesign {
         val capThickness = max(300.0, dPile * 0.5 + 150.0)  // SBC min 300mm
 
         val dCap = capThickness - input.cover - 20.0  // effective depth (assume 20mm bar)
-        val fcDesign = 0.67 * input.fcu / GAMMA_C
-        val fsDesign = input.fy / GAMMA_S
+        val fpc = 0.8 * input.fcu  // fc' cylinder from cube input (SBC 304 uses fc')
+        // PileInput loads are service (the geotechnical path compares them to the ALLOWABLE capacity); factor them here.
+        val lf = LF_LL  // = max(1.4, 1.6), conservative for an unknown D/L split
+        val puTotal = input.axialLoad * lf
 
         // ── Load per pile (with eccentricity) ─────────────────────
-        val PperPile = input.axialLoad / n
-        val MxPerPile = input.momentX / n
-        val MyPerPile = input.momentY / n
+        val PperPile = puTotal / n
+        val MxPerPile = input.momentX * lf / n
+        val MyPerPile = input.momentY * lf / n
 
         // ── Punching shear check (at column face + d/2) ───────────
         val b1 = colW + dCap
         val b2 = colL + dCap
         val bo = 2.0 * (b1 + b2)
-        val VuPunch = input.axialLoad  // factored
-        val vcPunch = PHI_SHEAR * 0.24 * sqrt(input.fcu) * bo * dCap / 1000.0  // kN
+        val VuPunch = puTotal  // piles lie outside the column critical perimeter (conservative, no deduction)
+        // SBC 304 Table 22.6.5.2 (printed p.178): vc = min of 0.33, 0.17(1+2/beta), 0.083(2+as*d/bo), all *sqrt(fc'); as=40 interior (22.6.5.3)
+        val beta = max(colW, colL) / min(colW, colL)
+        val vcStress = PHI_SHEAR * minOf(0.33, 0.17 * (1 + 2.0 / beta), 0.083 * (2 + 40.0 * dCap / bo)) * sqrt(fpc)
+        val vcPunch = vcStress * bo * dCap / 1000.0  // kN
         val punchOk = VuPunch <= vcPunch
-        val punchStress = VuPunch / (bo * dCap) * 1000.0  // MPa
-        val punchCapacity = PHI_SHEAR * 0.24 * sqrt(input.fcu)  // MPa
+        val punchStress = VuPunch * 1000.0 / (bo * dCap)  // MPa
+        val punchCapacity = vcStress  // MPa
 
         // ── Beam shear check (at pile face) ───────────────────────
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        val VuBeam = input.axialLoad / 2.0  // one-way shear
-        val vcBeam = PHI_SHEAR * 0.17 * sqrt(input.fcu) * capLength * dCap / 1000.0  // kN
+        val VuBeam = puTotal / 2.0  // one-way shear, one pile row
+        val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed p.173)
         val beamOk = VuBeam <= vcBeam
-        val beamShearStress = VuBeam / (capLength * dCap) * 1000.0
-        val beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(input.fcu)
+        val beamShearStress = VuBeam * 1000.0 / (capLength * dCap)  // MPa
+        val beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fpc)
 
-        // ── Flexural reinforcement ────────────────────────────────
-        val Mu = PperPile * shearSpan  // kN.m per meter strip
+        // ── Flexural reinforcement (SBC 304 / ACI 318-14 Rn method) ──
+        val Mu = PperPile * shearSpan / 1000.0  // kN.m (kN x mm -> kN.mm, /1000) — cantilever-strip model
         val MuNmm = Mu * 1e6
         val b = capLength  // mm
 
-        // K-method with fcu directly (SBC approach)
-        val K = MuNmm / (input.fcu * b * dCap * dCap)
-        val leverArm = dCap * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
-        val AsRequired = MuNmm / (fsDesign * leverArm)
-        val AsMin = 0.0018 * b * dCap  // SBC min for foundations
+        val rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)  // MPa
+        val rhoTerm = 2.0 * rn / (0.85 * fpc)
+        val AsRequired = if (rhoTerm >= 1.0) b * dCap * 0.04  // over-reinforced
+        else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * dCap
+        val AsMin = 0.0018 * b * capThickness  // SBC 304 Table 8.6.1.1 (printed p.61), gross thickness
         val AsDesign = max(AsRequired, AsMin)
 
-        // Select bars
-        var selDia = 16.0
-        var selSpacing = 200
+        // Select bars: first diameter whose required count lands a spacing within 100..300 mm
+        var selDia = BAR_DIAMETERS.last()
+        var selSpacing = 100
         for (dia in BAR_DIAMETERS) {
             val area = PI * dia * dia / 4
             val nBars = ceil(AsDesign / area).toInt().coerceAtLeast(4)
-            val sp = floor(b / nBars).toInt().coerceAtLeast(100)
-            if (sp <= 300) {
+            val sp = floor(b / nBars).toInt()
+            if (sp in 100..300) {
                 selDia = dia; selSpacing = sp; break
             }
         }
@@ -424,7 +428,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // ── Quantities ────────────────────────────────────────────
         val concreteVolume = capWidth * capLength * capThickness / 1e9  // m³
-        val steelWeight = (AsProvided * capWidth / 1e6 + AsProvided * capLength / 1e6) * STEEL_UNIT_WEIGHT
+        val steelWeight = (AsProvided * capWidth / 1e9 + AsProvided * capLength / 1e9) * STEEL_UNIT_WEIGHT  // mm2 x mm / 1e9 = m3
 
         return PileCapResult(
             capWidth = capWidth,
@@ -631,33 +635,27 @@ class SBCPileFoundation : PileFoundationDesign {
         val d = D - cover - tieDia       // effective depth mm
         val Ag = PI * (D / 2.0).pow(2)   // gross area mm²
 
-        // Factored loads
-        val Pu = axialLoad * LF_DL       // kN (use DL factor as conservative)
-        val Mu = moment * LF_DL          // kN.m
+        // Factored loads: PileInput loads are service (geotech path compares to ALLOWABLE); factor with max(γD,γL)
+        val Pu = axialLoad * LF_LL       // kN
+        val Mu = moment * LF_LL          // kN.m
+        val fpc = 0.8 * input.fcu        // fc' cylinder from cube input
 
-        // Design stresses with SBC material factors
-        val fcDesign = 0.67 * input.fcu / GAMMA_C  // MPa
-        val fsDesign = input.fy / GAMMA_S          // MPa
-
-        // ── Axial capacity check ──────────────────────────────────
-        // φPn = φ[0.67×fcu/γc × (Ag - As) + fy/γs × As]
-        val minAs = MIN_REIN_RATIO * Ag
-        val maxAs = 0.08 * Ag
+        // SBC 304: Po = 0.85*fc'*(Ag-As) + fy*As (Eq 22.4.2.2, printed p.172); Pn,max = 0.80*Po tied (Table 22.4.2.1, p.172); φ = 0.65 (Table 21.2.1, p.169)
+        val minAs = MIN_REIN_RATIO * Ag  // 0.01*Ag: SBC 304 10.6.1.1 (printed p.78), pile as column
+        val maxAs = 0.08 * Ag            // 10.6.1.1 (p.78)
 
         // Required As from combined axial + moment
         val MuNmm = Mu * 1e6
         val PuN = Pu * 1000.0
-        val leverArm = d * 0.7  // conservative
+        val leverArm = d * 0.7  // app value, conservative
 
         var AsRequired = 0.0
         if (MuNmm > 0 && leverArm > 0) {
-            AsRequired = max(0.0, (MuNmm - PuN * (d - D / 2.0)) / (PHI_FLEXURE * fsDesign * leverArm))
+            AsRequired = max(0.0, (MuNmm - PuN * (d - D / 2.0)) / (PHI_FLEXURE * input.fy * leverArm))
         }
 
-        // Minimum from axial: As_min from φPn ≥ Pu
-        val AsMinAxial = if (fcDesign > 0) {
-            max(0.0, (PuN / PHI_COMPRESSION - fcDesign * Ag) / (fsDesign - fcDesign))
-        } else minAs
+        // Minimum from axial: solve 0.80*0.65*(0.85*fc'*(Ag-As) + fy*As) >= Pu
+        val AsMinAxial = max(0.0, (PuN / (0.80 * PHI_COMPRESSION) - 0.85 * fpc * Ag) / (input.fy - 0.85 * fpc))
 
         AsRequired = maxOf(AsRequired, AsMinAxial, minAs).coerceAtMost(maxAs)
 
@@ -682,8 +680,8 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // ── Capacity check ────────────────────────────────────────
         val AsTotal = AsProvided
-        val Pn = PHI_COMPRESSION * (
-            fcDesign * (Ag - AsTotal) + fsDesign * AsTotal
+        val Pn = 0.80 * PHI_COMPRESSION * (
+            0.85 * fpc * (Ag - AsTotal) + input.fy * AsTotal
         ) / 1000.0  // kN
         val isSafe = Pn >= Pu
 

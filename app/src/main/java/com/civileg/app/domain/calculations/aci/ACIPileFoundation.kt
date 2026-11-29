@@ -436,7 +436,7 @@ class ACIPileFoundation : PileFoundationDesign {
         } else null
 
         val concreteVolume = capWidth * capLength * capThickness / 1e9
-        val steelWeight = (AsProvided * capWidth / 1e6 + AsProvided * capLength / 1e6) * STEEL_UNIT_WEIGHT
+        val steelWeight = (AsProvided * capWidth / 1e9 + AsProvided * capLength / 1e9) * STEEL_UNIT_WEIGHT  // mm2 x mm / 1e9 = m3
 
         return PileCapResult(
             capWidth = capWidth,
