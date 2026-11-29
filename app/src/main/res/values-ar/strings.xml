@@ -2616,6 +2616,9 @@
     <string name="st_beam_stir_dia" formatted="false">قطر الكانة (مم)، مدخل المستخدم</string>
     <string name="st_beam_stir_sp" formatted="false">تباعد الكانات (مم)، مدخل المستخدم</string>
     <string name="st_beam_span" formatted="false">بحر الكمرة (م)</string>
+    <string name="st_cage_h" formatted="false">ارتفاع قفص الكانات (مم)، اختياري، فارغ = 250</string>
+    <string name="st_cage_len" formatted="false">طول قفص الكانات (مم)، اختياري، فارغ = 400</string>
+    <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري، فارغ = غير محدد</string>
     <string name="st_no_model" formatted="false">لا يوجد نموذج تحليل لهذه الحالة. هذه ليست تصميمًا لهذه الحالة ولا تُعرض نتائج، والنتائج والرسم والكميات والحفظ وPDF غير متاحة.</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
     <string name="st_flex_unavail" formatted="false">نسبة الانحناء غير متاحة</string>

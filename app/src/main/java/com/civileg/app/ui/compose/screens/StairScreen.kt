@@ -135,6 +135,9 @@ fun StairScreen(
     var stirDia by remember { mutableStateOf("") }
     var stirSp by remember { mutableStateOf("") }
     var beamSpan by remember { mutableStateOf("") }
+    var cageH by remember { mutableStateOf("") }
+    var cageL by remember { mutableStateOf("") }
+    var cageSp by remember { mutableStateOf("") }
     var expandedType by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
 
@@ -147,7 +150,8 @@ fun StairScreen(
         "liveLoad" to 4, "fcu" to 4, "fy" to 5, "stairWidth" to 5,
         "landingLength" to 6, "landingWidth" to 6, "landingThickness" to 6,
         "botDia" to 7, "botSp" to 7, "topDia" to 8, "topSp" to 8,
-        "beamW" to 8, "beamH" to 8, "beamCover" to 8, "stirDia" to 8, "stirSp" to 8, "beamSpan" to 8
+        "beamW" to 8, "beamH" to 8, "beamCover" to 8, "stirDia" to 8, "stirSp" to 8, "beamSpan" to 8,
+        "cageH" to 8, "cageL" to 8, "cageSp" to 8
     )
     // Any input change makes the shown result stale: drop it and that field's old error.
     fun touch(id: String) {
@@ -284,6 +288,10 @@ fun StairScreen(
                         ValidatedNumberField(form, "stirSp", stirSp, stringResource(R.string.st_beam_stir_sp), { stirSp = it; touch("stirSp") })
                         ValidatedNumberField(form, "beamSpan", beamSpan, stringResource(R.string.st_beam_span), { beamSpan = it; touch("beamSpan") })
                     }
+                    // Optional stirrup-cage detail: blank = default size, spacing not defined. Construction detail, not calculated.
+                    ValidatedNumberField(form, "cageH", cageH, stringResource(R.string.st_cage_h), { cageH = it; touch("cageH") })
+                    ValidatedNumberField(form, "cageL", cageL, stringResource(R.string.st_cage_len), { cageL = it; touch("cageL") })
+                    ValidatedNumberField(form, "cageSp", cageSp, stringResource(R.string.st_cage_sp), { cageSp = it; touch("cageSp") })
                 }
             }
 
@@ -328,7 +336,11 @@ fun StairScreen(
                                 FieldSpec("stirDia", stirDia, FieldKind.POSITIVE),
                                 FieldSpec("stirSp", stirSp, FieldKind.POSITIVE),
                                 FieldSpec("beamSpan", beamSpan, FieldKind.POSITIVE)
-                            ) else emptyList()),
+                            ) else emptyList()) + listOfNotNull(
+                                if (cageH.isNotBlank()) FieldSpec("cageH", cageH, FieldKind.POSITIVE) else null,
+                                if (cageL.isNotBlank()) FieldSpec("cageL", cageL, FieldKind.POSITIVE) else null,
+                                if (cageSp.isNotBlank()) FieldSpec("cageSp", cageSp, FieldKind.POSITIVE) else null
+                            ),
                             crossRules = if (beamSupported) listOf(
                                 CrossRule("beamCover", setOf("beamCover", "beamW", "beamH"), "beamCoverTooLarge") { v ->
                                     2.0 * v.getValue("beamCover") < minOf(v.getValue("beamW"), v.getValue("beamH"))
@@ -371,7 +383,10 @@ fun StairScreen(
                                 widthMm = checked.value("beamW"), depthMm = checked.value("beamH"), coverMm = checked.value("beamCover"),
                                 stirrupDiaMm = checked.value("stirDia"), stirrupSpacingMm = checked.value("stirSp"),
                                 spanMm = checked.value("beamSpan") * 1000.0
-                            ) else null
+                            ) else null,
+                            cageHeightMm = if (cageH.isNotBlank()) checked.value("cageH") else null,
+                            cageLengthMm = if (cageL.isNotBlank()) checked.value("cageL") else null,
+                            cageSpacingMm = if (cageSp.isNotBlank()) checked.value("cageSp") else null
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
