@@ -156,7 +156,31 @@ class HordiSlabViewModel @Inject constructor(
      * Export results to PDF report.
      */
     /** Standalone DXF sheet for the current hordi slab design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val snapshot = calculatedCase.snapshot ?: return null
+        val p = snapshot.input
+        // Only an explicit case with adopted main bars that passed the review draws; never legacy or assumed bars.
+        if (scheduleFor(snapshot) == null) return null
+        val det = p.detailCase.detailing ?: return null
+        if (det.barsPerRib <= 0 || det.mainBarDiaMm <= 0) return null
+        val span = p.detailCase.clearSpanMm ?: p.span
+        val ribs = (p.detailCase.actualRibCount ?: 0).coerceIn(1, 12)
+        return com.civileg.app.utils.ElementDxfDrawings.ribSheet(
+            title = "HORDI SLAB",
+            lxMm = span, lyMm = ribs * p.ribSpacing,
+            ribSpacingMm = p.ribSpacing, ribWidthMm = p.ribWidth,
+            ribHeightMm = p.totalThickness - p.toppingThickness,
+            toppingMm = p.toppingThickness, solidHeadMm = 0.0, columnMm = 0.0,
+            coverMm = det.coverToLinkOutsideMm,
+            bottomDiaMm = det.mainBarDiameterMm.toDouble(), bottomCount = det.barsPerRib,
+            stirrupDiaMm = det.linkDiameterMm, stirrupSpacingMm = 0.0,
+            code = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP else com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI,
+            fyMpa = p.fy, fcuMpa = p.fcu,
+            reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; link spacing is not computed, so no links are drawn"),
+            oneWay = true, ribCount = ribs
+        )
+    }
 
     /** Explicit main-bar-body review takeoff, not a complete adopted layout. */
     private fun scheduleFor(snapshot: com.civileg.app.domain.calculations.utils.CalculatedCaseState.Snapshot<HordiSlabInputParams, SlabDesignResult>): com.civileg.app.domain.calculations.utils.AdoptedReinforcementSchedule? {

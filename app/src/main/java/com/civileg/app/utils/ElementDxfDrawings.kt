@@ -1833,14 +1833,18 @@ object ElementDxfDrawings {
         reviewNotes: List<String> = emptyList(),
         /** Bars of the ribs spanning [lyMm]; 0 means not computed (concrete outline only). */
         bottomDiaYMm: Double = 0.0,
-        bottomCountY: Int = 0
+        bottomCountY: Int = 0,
+        /** One-way ribs (hordi): strip plan along the span, no solid heads, no ribs the other way. */
+        oneWay: Boolean = false,
+        /** Number of ribs of the panel when known (0 = floor of width / spacing). */
+        ribCount: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && ribSpacingMm > ribWidthMm && ribWidthMm > 0 && ribHeightMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
-        val r = (ribHeightMm / 3.0).coerceIn(50.0, 110.0)
+        val r = maxOf((ribHeightMm / 3.0).coerceIn(50.0, 110.0), lxMm / 50.0)
         val f = 3.0
         val hTot = ribHeightMm + toppingMm
         val withStir = stirrupSpacingMm > 0.0 && stirrupDiaMm > 0.0
-        val stirDia = if (withStir) stirrupDiaMm else 0.0
+        val stirDia = stirrupDiaMm.coerceAtLeast(0.0)
         // Sections (bottom of sheet): one per designed direction, drawn by the same code
         val secY = 800.0
         val flangeW = ribSpacingMm * f
@@ -1907,9 +1911,9 @@ object ElementDxfDrawings {
         ex.addDimensionH(0.0, lxMm, elevY - 420.0, fmt(lxMm), offset = 100.0)
         // Plan of one panel, true scale: ribs both ways, quarter heads and columns at the corners
         val planY = elevY + hTot + 900.0
-        ex.addText(0.0, planY + lyMm + 150.0, "PLAN (ONE PANEL, RIB LAYOUT SCHEMATIC)", r * 0.9, "TEXT")
+        ex.addText(0.0, planY + lyMm + 150.0, if (oneWay) "PLAN (${ribCount} RIBS ALONG THE SPAN)" else "PLAN (ONE PANEL, RIB LAYOUT SCHEMATIC)", r * 0.9, "TEXT")
         ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
-        val nRibsX = kotlin.math.floor(lyMm / ribSpacingMm).toInt().coerceAtLeast(1)
+        val nRibsX = if (ribCount > 0) ribCount else kotlin.math.floor(lyMm / ribSpacingMm).toInt().coerceAtLeast(1)
         val nRibsY = kotlin.math.floor(lxMm / ribSpacingMm).toInt().coerceAtLeast(1)
         for (i in 0 until nRibsX) {
             val yc = planY + (lyMm - (nRibsX - 1) * ribSpacingMm) / 2.0 + i * ribSpacingMm
@@ -1917,14 +1921,14 @@ object ElementDxfDrawings {
             ex.addLine2D(0.0, yc + ribWidthMm / 2.0, lxMm, yc + ribWidthMm / 2.0, "SLABS")
             ex.addLine2D(coverMm, yc, lxMm - coverMm, yc, "0_REBAR_BOTTOM")
         }
-        for (i in 0 until nRibsY) {
+        for (i in 0 until (if (oneWay) 0 else nRibsY)) {
             val xc = (lxMm - (nRibsY - 1) * ribSpacingMm) / 2.0 + i * ribSpacingMm
             ex.addLine2D(xc - ribWidthMm / 2.0, planY, xc - ribWidthMm / 2.0, planY + lyMm, "SLABS")
             ex.addLine2D(xc + ribWidthMm / 2.0, planY, xc + ribWidthMm / 2.0, planY + lyMm, "SLABS")
         }
         val hq = solidHeadMm / 2.0
         val cq = columnMm / 2.0
-        listOf(0.0 to 0.0, lxMm to 0.0, 0.0 to lyMm, lxMm to lyMm).forEach { (cx, cy) ->
+        (if (oneWay) emptyList() else listOf(0.0 to 0.0, lxMm to 0.0, 0.0 to lyMm, lxMm to lyMm)).forEach { (cx, cy) ->
             val sx = if (cx == 0.0) 0.0 else lxMm - hq
             val sy = if (cy == 0.0) planY else planY + lyMm - hq
             ex.rect(sx, sy, hq, hq, "COLUMNS")
@@ -1932,11 +1936,11 @@ object ElementDxfDrawings {
             val ky = if (cy == 0.0) planY else planY + lyMm - cq
             ex.rect(kx, ky, cq, cq, "COLUMNS")
         }
-        ex.addText(hq + 60.0, planY + 60.0, "SOLID HEAD ${fmt(solidHeadMm)} (COLUMN ${fmt(columnMm)})", r * 0.7, "TEXT")
-        ex.addText(lxMm * 0.25, planY + lyMm * 0.5, "RIBS ALONG X (SPAN ${fmt(lxMm)}): BARS BY CALC, ${nRibsX} RIBS", r * 0.8, "TEXT")
-        ex.addText(lxMm * 0.25, planY + lyMm * 0.5 - r * 1.6, if (hasY) "RIBS ALONG Y (SPAN ${fmt(lyMm)}): BARS BY CALC, ${nRibsY} RIBS" else "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT COMPUTED", r * 0.8, "TEXT")
+        if (!oneWay) ex.addText(hq + 60.0, planY + 60.0, "SOLID HEAD ${fmt(solidHeadMm)} (COLUMN ${fmt(columnMm)})", r * 0.7, "TEXT")
+        ex.addText(lxMm * 0.25, planY + lyMm * 0.5, if (oneWay) "RIBS SPAN ${fmt(lxMm)}: ${nRibsX} RIBS, BARS BY CASE INPUT" else "RIBS ALONG X (SPAN ${fmt(lxMm)}): BARS BY CALC, ${nRibsX} RIBS", r * 0.8, "TEXT")
+        if (!oneWay) ex.addText(lxMm * 0.25, planY + lyMm * 0.5 - r * 1.6, if (hasY) "RIBS ALONG Y (SPAN ${fmt(lyMm)}): BARS BY CALC, ${nRibsY} RIBS" else "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT COMPUTED", r * 0.8, "TEXT")
         ex.addDimensionH(0.0, lxMm, planY - 300.0, fmt(lxMm), offset = 100.0)
-        ex.addDimensionV(planY, planY + lyMm, -300.0, fmt(lyMm), offset = 100.0)
+        if (!oneWay) ex.addDimensionV(planY, planY + lyMm, -300.0, fmt(lyMm), offset = 100.0)
         // Shapes panel and schedule
         val barLen = lxMm - 2.0 * coverMm
         val fcP = 0.8 * fcuMpa // cylinder strength taken as 0.8 fcu (assumption, labelled in the notes)
@@ -1954,16 +1958,16 @@ object ElementDxfDrawings {
             shapes += BarShape("S", closedStirrupPath(cw, ch, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, stirrupSpacingMm,
                 nRibsX * (kotlin.math.ceil(lxMm / stirrupSpacingMm).toInt()), closedStirrupNoLabel, Detailing.stirrupCut(cw, ch, stirrupDiaMm))
         }
-        val panelW = maxOf(1800.0, lxMm * 0.3)
+        val panelW = maxOf(3000.0, lxMm * 0.5)
         val panelLeft = lxMm + 500.0
         val sheetH = planY + lyMm + 300.0
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        barShapesPanel(ex, panelLeft, sheetH, panelW, minOf(sheetH, shapes.size * 1800.0 + 2600.0), shapes, "BAR SHAPES")
         val n = ArrayList<String>()
         n += "Mark 1: ${bottomCount} bars per rib in ${rows.size} row(s) ${rows.joinToString("+")}, laid out by BeamBarLayout (same bar count as the calc); marks scheduled for the ${nRibsX} ribs spanning ${fmt(lxMm)} mm only"
         if (!withStir) n += "Stirrups: not computed for this code, none drawn or scheduled"
-        n += "Solid head steel, topping mesh and deflection: not computed, not drawn"
+        n += if (oneWay) "Topping mesh, support steel and deflection: not computed, not drawn" else "Solid head steel, topping mesh and deflection: not computed, not drawn"
         if (hasY) n += "Mark 3: ${bottomCountY}Ø${fmt(bottomDiaYMm)} per rib in ${rowsY.size} row(s) ${rowsY.joinToString("+")} for the ${nRibsY} ribs spanning ${fmt(lyMm)} mm. Each direction is a simply supported rib carrying the full factored load (no two-way load sharing, conservative); the books' two-way method is not applied"
-        else n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
+        else if (!oneWay) n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
         n += "Section 3:1, plan at true scale, rib positions are a schematic (centred in the panel); cover ${fmt(coverMm)} mm"
         ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n)
     }
