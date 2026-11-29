@@ -442,10 +442,7 @@ fun ColumnScreen(
                     }
                 }
 
-                item {
-                    AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    EngineeringFormulasCard(uiState.designCode)
-                }
+                // The design-equations card held only placeholder titles with no equations; removed until each equation is page-cited from its code edition.
 
                 item {
                     var selectedViewMode by remember { mutableStateOf(0) }
