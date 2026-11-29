@@ -823,8 +823,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         }
         item {
             ResultCard("Deflection / الترخيم") {
-                ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
-                ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
+                if (r.deflectionCheck.allowableDeflection > 0.0) {
+                    ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
+                    ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
+                }
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
@@ -1570,8 +1572,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         item {
             ResultCard("Deflection / الترخيم") {
-                ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection))
-                ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                if (r.deflectionCheck.allowableDeflection > 0.0) {
+                    ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection))
+                    ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
+                }
                 ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
                 ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "Yes / نعم" else "No / لا")
             }

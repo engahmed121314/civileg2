@@ -151,8 +151,10 @@ class EngineeringDetailExpansionTest {
     fun `flat slab engines publish calculation steps`() {
         val ecp = ECPFlatSlab().design(FlatSlabInput())
         val aci = ACIFlatSlab().design(FlatSlabInput())
+        // ACI: six steps. ECP: five, the deflection step is removed because ECP 203-2025 has no sourced flat-slab deflection method.
+        assertEquals("ACI: six traceable steps", 6, aci.calculationSteps.size)
+        assertEquals("ECP: five traceable steps (no deflection step)", 5, ecp.calculationSteps.size)
         listOf(ecp, aci).forEach { r ->
-            assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
             assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
             assertTrue("punching step must exist", r.calculationSteps.any { it.title == "Punching Shear" })
         }
@@ -552,7 +554,7 @@ class EngineeringDetailExpansionTest {
             preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("six design steps plus the base punching NOT ASSESSED note", 7, r.calculationSteps.size)
-        assertEquals("NOT ASSESSED", r.calculationSteps.last().result)
+        assertEquals("PRELIMINARY", r.calculationSteps.last().result)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         r.calculationSteps.filter { it.title == "Wall Reinforcement" || it.title == "Base Reinforcement" }.forEach {
             assertTrue("step text must show provided steel: ${it.formulaWithValues}", it.formulaWithValues.contains("provided"))

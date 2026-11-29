@@ -27,7 +27,7 @@ import kotlin.math.pow
  *  Table 12-1 R, Omega0, Cd, height limits (subset of rows below)                                                p.98-99
  *
  * Story drift and P-delta checks on user-entered elastic deflections: [SbcDrift301] (12.8.6, 12.8.7, 12.12.1, Table 12-8).
- * NOT ASSESSED (no calculation is made, the result says so): site-specific ground motion (Chapter 21), irregularity checks (Tables 12-2,
+ * Not calculated here (the result says so): site-specific ground motion (Chapter 21), irregularity checks (Tables 12-2,
  * 12-3), redundancy factor rho (12.3.4, entered by the user, default 1.0 only where the code says so), torsion (12.8.4.3 to 12.8.4.5),
  * modal response spectrum analysis, diaphragm design, footnotes of Table 12-1, the drift itself (needs an elastic analysis, 12.8.6).
  */

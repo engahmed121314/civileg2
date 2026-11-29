@@ -28,7 +28,7 @@ class SBCRetainingWall : RetainingWallDesign {
 
     companion object {
         // ── SBC 304 معاملات الاختزال ──
-        private const val PHI_FLEXURE = 0.9    // §9.3.3
+        private const val PHI_FLEXURE = 0.9    // Table 21.2.2 (printed p.169): tension-controlled
         private const val PHI_SHEAR = 0.75     // §9.3.4
 
         // ── SBC 304 معاملات التحميل ──
@@ -203,11 +203,11 @@ class SBCRetainingWall : RetainingWallDesign {
         val b = 1000.0  // mm — شريط بعرض 1m
         val d = tBase * 1000 - COVER_EARTH - 10.0
 
-        // طريقة Rn-ρ — SBC 304 §9.3.3
+        // طريقة Rn-ρ — φ من SBC 304 جدول 21.2.2 (مطبوع ص.169)
         val Rn = MuStem / (PHI_FLEXURE * b * d * d)
         val rho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * Rn / (0.85 * fc))))
         val rhoMin = MIN_STEEL_RATIO
-        val rhoMax = 0.025  // SBC 304 §9.3.3.1
+        val rhoMax = 0.025  // app cap; SBC 304 sets the tension-controlled limit εt ≥ 0.005 (Table 21.2.2, printed p.169), not 2.5%
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
         val As = rhoFinal * b * d
 

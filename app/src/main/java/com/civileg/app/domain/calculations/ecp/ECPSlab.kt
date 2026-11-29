@@ -75,8 +75,9 @@ class ECPSlab : SlabDesign {
         // As = Mu / (fy/γs × z) حسب ECP 203
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0 // mm²/m
         
-        // Min. steel on gross area b x h: ECP 203-2025 6-2-1-2-3 (p.6-6): max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade)
-        val minSteel = max(0.6 / fy, ECPBeam.muMinFloor(fcu, fy)) * width * slabThickness
+        // Min. steel on the actual concrete area b x h: ECP 203-2025 6-2-1-3-2 item 1, printed p.6-6,
+        // max(0.6/fy, 0.25% mild | 0.15-0.18% high grade), in the shared [EcpMinSteel] rule.
+        val minSteel = EcpMinSteel.slabArea(fcu, fy, width, slabThickness)
         if (astRequired < minSteel) {
             astRequired = minSteel
             warnings.add("Minimum reinforcement applied")
@@ -295,7 +296,7 @@ class ECPSlab : SlabDesign {
     override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
         // ECP 203-2025 6-2-1-2-1 (p.6-4): one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
         // not less than 80 mm (static loads). CONTINUOUS has no end-count here, so L/35 is used (conservative vs L/40).
-        // CANTILEVER: clause not read, the earlier L/10 value is unsourced (NOT ASSESSED by the code).
+        // CANTILEVER: the clause was not read and the earlier L/10 value has no source, so no cantilever ratio is applied here.
         val ratio = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
             SupportCondition.CONTINUOUS -> 35.0

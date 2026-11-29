@@ -68,22 +68,48 @@ class ECPColumnTest {
     }
 }
 
+/**
+ * Steel from the P-M interaction at the design moment Pu x max(e, e_min) (ECP 203-2025 4-1, Table 4-1).
+ * Section 300 x 300, fcu 25, fy 420, d' = 50 mm. Before: Eq 4-12-a domain flag made every column with
+ * e > max(0.05 t, 20 mm) fail, and steel was scaled by the unsourced factor 1 + Mu/(Pu 0.1 h).
+ */
 class ECPColumnEq412DomainTest {
     private val column = ECPColumn()
 
     @org.junit.Test
-    fun `eccentricity above max 0_05t and 20 mm is outside Eq 4-12-a and never passes`() {
-        // 300x300: e_min = max(20, 15) = 20 mm. Pu 500 kN, M 50 kN.m -> e = 100 mm.
-        val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 500.0, 50.0, 0.0,
-            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
-        org.junit.Assert.assertFalse(r.isSafe)
-        org.junit.Assert.assertTrue(r.warnings.any { it.contains("OUTSIDE FORMULA DOMAIN") })
+    fun `interaction point for c 150 is reproduced by hand`() {
+        // b = h = 300, d = 250, As = 2000 (1000 per face), fc = 0.67 x 25 / 1.5 = 11.1667, a = 0.8 x 150 = 120
+        // Cc = 11.1667 x 300 x 120 = 402 000 N; eps_s1 = eps_s2 = 0.003 x 100 / 150 = 0.002 -> fs = 365.22 MPa (fy/gs, below 400)
+        // Fs1 = 365 217 N tension; Fs2 = 1000 x (365.22 - 11.17) = 354 058 N compression (concrete displaced)
+        // Pu = 402 000 + 354 058 - 365 217 = 390.84 kN
+        // Mu = 402 000 x 90 + 354 058 x 100 + 365 217 x 100 = 108.11 kN.m (tension steel moment adds; the old code subtracted it)
+        val pts = column.generateInteractionDiagram(25.0, 420.0, 300.0, 300.0, 2000.0, 50.0, 24)
+        org.junit.Assert.assertEquals(108.11, pts[10].first, 0.05)
+        org.junit.Assert.assertEquals(390.84, pts[10].second, 0.05)
     }
 
     @org.junit.Test
-    fun `small eccentricity inside domain has no domain warning`() {
-        val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 300.0, 3.0, 0.0,
+    fun `eccentric column is sized by the interaction and passes`() {
+        // Pu 500 kN, M 100 kN.m: capacity at 1935 mm2 is 100.4 kN.m (hand-checked point above scales the same way)
+        val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 500.0, 100.0, 0.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
-        org.junit.Assert.assertTrue(r.warnings.none { it.contains("OUTSIDE FORMULA DOMAIN") })
+        org.junit.Assert.assertTrue(r.isSafe)
+        org.junit.Assert.assertEquals(1935.0, r.astRequired, 50.0)
+        org.junit.Assert.assertTrue(r.astProvided >= r.astRequired)
+    }
+
+    @org.junit.Test
+    fun `small moment keeps the minimum steel`() {
+        val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 500.0, 5.0, 0.0,
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
+        org.junit.Assert.assertTrue(r.isSafe)
+        org.junit.Assert.assertEquals(720.0, r.astRequired, 1.0) // 0.8 % of 90 000
+    }
+
+    @org.junit.Test
+    fun `section too small for the demand fails`() {
+        val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 1000.0, 200.0, 0.0,
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
+        org.junit.Assert.assertFalse(r.isSafe)
     }
 }

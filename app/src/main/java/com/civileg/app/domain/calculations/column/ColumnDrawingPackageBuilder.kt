@@ -37,9 +37,11 @@ object ColumnDrawingPackageBuilder {
         val barDia = if (result.finalBarDia > 0) result.finalBarDia else 18
 
         val tieDia = if (result.tieDia > 0) result.tieDia else 8
-        val tieSpacingConf = if (result.tieSpacingDense > 0) result.tieSpacingDense else 100.0
+        // No end-zone (dense) spacing is sourced for ordinary columns (ECP 203-2025 6-4-7 (ز) gives one
+        // spacing over the full clear height), so a dense zone is drawn only when the result carries one.
         val tieSpacingMid = if (result.tieSpacingNormal > 0) result.tieSpacingNormal else 150.0
-        val confinementLen = if (result.condensationZoneLength > 0) result.condensationZoneLength else maxOf(b, t, 500.0)
+        val tieSpacingConf = if (result.tieSpacingDense > 0) result.tieSpacingDense else tieSpacingMid
+        val confinementLen = result.condensationZoneLength
 
         val groups = mutableListOf<BarGroup>()
 
@@ -80,7 +82,9 @@ object ColumnDrawingPackageBuilder {
         // Group 03: Perimeter Ties / Stirrups
         val tieA = b - 2 * cover
         val tieB = t - 2 * cover
-        val approxTieCount = ((confinementLen / tieSpacingConf) * 2 + ((h - 2 * confinementLen) / tieSpacingMid)).toInt() + 2
+        val approxTieCount = if (confinementLen > 0)
+            ((confinementLen / tieSpacingConf) * 2 + ((h - 2 * confinementLen) / tieSpacingMid)).toInt() + 2
+        else (h / tieSpacingMid).toInt() + 1
         groups.add(
             BarGroup(
                 mark = "03",
@@ -97,8 +101,12 @@ object ColumnDrawingPackageBuilder {
             )
         )
 
-        // Group 04: Cross-Ties (for columns with > 4 bars)
-        if (barCount > 4) {
+        // Group 04: Cross-Ties. The condition is the code rule, not a bar count:
+        // ECP 203-2025 6-4-7 (و), printed p.6-55; SBC 304-CR-18 25.7.2.3, printed p.207.
+        val crosstiesRequired = if (result.designCode == DesignCode.SBC)
+            ColumnTieRules.sbcCrosstiesRequired(b, t, barCount, cover)
+        else ColumnTieRules.ecpCrosstiesRequired(b, t, barCount, cover)
+        if (crosstiesRequired) {
             groups.add(
                 BarGroup(
                     mark = "04",
@@ -111,7 +119,9 @@ object ColumnDrawingPackageBuilder {
                     shapeParams = BbsShapeParams(a = tieA),
                     startLocationMm = 0.0,
                     endLocationMm = h,
-                    clause = "ECP 203 §4-4-2 / ACI 318 §25.7.2.2"
+                    clause = if (result.designCode == DesignCode.SBC)
+                        "SBC 304-CR-18 25.7.2.3 (printed p.207)"
+                    else "ECP 203-2025 6-4-7 (و) (printed p.6-55)"
                 )
             )
         }
@@ -119,8 +129,8 @@ object ColumnDrawingPackageBuilder {
         val asProv = RebarCatalog.totalAreaMm2(barCount, barDia)
         val asReq = if (result.AsRequired > 0) result.AsRequired else asProv * 0.8
 
-        val groupMarksBase = if (barCount > 4) listOf("01", "02", "03", "04") else listOf("01", "02", "03")
-        val groupMarksMid = if (barCount > 4) listOf("01", "03", "04") else listOf("01", "03")
+        val groupMarksBase = if (crosstiesRequired) listOf("01", "02", "03", "04") else listOf("01", "02", "03")
+        val groupMarksMid = if (crosstiesRequired) listOf("01", "03", "04") else listOf("01", "03")
 
         val cuts = listOf(
             SectionCut(
@@ -163,8 +173,7 @@ object ColumnDrawingPackageBuilder {
 
         val details = mutableListOf(
             DetailSpec("D1", "Rectangular Tie & Cross-Tie Arrangement", "تفصيلة توزيع الكانات والكانة الحابسة", "ALWAYS", listOf("03", "04")),
-            DetailSpec("D2", "Base Dowel Lap Splice Detail", "تفصيلة أصلة الأشاير عند القاعدة", "ALWAYS", listOf("01", "02")),
-            DetailSpec("D3", "Seismic Confinement Zone Spacing", "تفصيلة تكثيف الكانات للزلازل", "CONFINEMENT", listOf("03"))
+            DetailSpec("D2", "Base Dowel Lap Splice Detail", "تفصيلة أصلة الأشاير عند القاعدة", "ALWAYS", listOf("01", "02"))
         )
 
         val concreteVol = if (result.concreteVolume > 0) result.concreteVolume else b * t * h / 1e9

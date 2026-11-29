@@ -31,7 +31,7 @@ fun flatSlabCalculationSteps(
         DesignCode.ACI -> DesignCode.ACI.version
         DesignCode.SBC -> DesignCode.SBC.version
     }
-    return listOf(
+    return listOfNotNull(
         CalculationStep(
             stepNumber = 1, title = "Factored Load",
             formula = "wu = γD·DL + γL·LL",
@@ -70,7 +70,7 @@ fun flatSlabCalculationSteps(
             codeReference = ref, isPass = punchingOk,
             status = if (punchingOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
         ),
-        CalculationStep(
+        if (!deflectionAssessed) null else CalculationStep(
             stepNumber = 6, title = "Deflection",
             formula = "Δ ≤ L/250",
             formulaWithValues = "Δ = ${"%.2f".format(deflection)} mm vs ${"%.2f".format(allowableDeflection)} mm",

@@ -246,13 +246,16 @@ class SBCStaircaseTest {
     }
 
     @Test
-    fun `SBC minimum main steel is not assessed for every fy, never a pass`() {
-        for (fy in listOf(300.0, 420.0, 500.0)) {
-            val result = engine.designStaircase(StaircaseInput(span = 3.0, totalRise = 2.1, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = fy))
-            val row = result.safetyChecks.single { it.name.startsWith("Minimum main steel NOT ASSESSED") }
-            assertTrue("fy=$fy", row.notAssessed)
-            assertFalse("fy=$fy", row.isSafe)
-            assertTrue(row.description.contains("Table 7.6.1.1") && row.description.contains("not established"))
+fun `SBC minimum main steel follows Table 7-6-1-1 as a real check`() {
+        // hand values: Table 7.6.1.1 ratio of Ag: fy 300 -> 0.0020; fy 420 -> max(0.0018, 0.0014) = 0.0018; fy 500 -> 0.0018 x 420 / 500 = 0.001512
+        val expected = mapOf(300.0 to 0.0020, 420.0 to 0.0018, 500.0 to 0.001512)
+        for ((fy, ratio) in expected) {
+            val r = engine.designStaircase(StaircaseInput(span = 3.0, totalRise = 2.1, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = fy))
+            val row = r.safetyChecks.single { it.name.startsWith("Minimum main steel") }
+            assertFalse("fy=$fy", row.notAssessed)
+            assertFalse(row.name.contains("NOT ASSESSED"))
+            assertEquals("fy=$fy", ratio, row.value, 1e-9)
+            assertTrue("fy=$fy", row.isSafe)
         }
     }
 }

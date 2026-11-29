@@ -29,7 +29,7 @@ class SbcSeismic301Test {
     }
 
     @Test fun `site class F needs a site-specific study`() {
-        try { SbcSeismic301.fa(SbcSiteClass.F, 0.5); fail() } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("site-specific ground motion")) }
+        try { SbcSeismic301.fa(SbcSiteClass.F, 0.5); fail() } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("Site Class F needs a site-specific ground motion study")) }
     }
 
     @Test fun `ELF five-story concrete moment frame`() {

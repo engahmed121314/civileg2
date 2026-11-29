@@ -9,7 +9,7 @@ import kotlin.math.*
  * تصميم السلالم حسب الكود السعودي SBC 304
  *
  * SBC 304 يعتمد على ACI 318 مع تعديلات سعودية محددة:
- * - معاملات تحميل: 1.2D + 1.6L (SBC 304)
+ * - معاملات تحميل: 1.4D + 1.7L (SBC 304-CR-2018 Table 5.3.1b)
  * - ρmin = 0.0020 (SBC 304-CR-2018 Table 7.6.1.1 for fy < 420); not a climate-based rule
  * - غطاء خرساني أكبر: 40mm داخلي، 65mm خارجي (بيئة مالحة/تآكل)
  * - في المناطق الساحلية: زيادة الغطاء 10mm، مراعاة أسياك مطليمة بالإيبوكسي
@@ -26,8 +26,8 @@ class SBCStaircase : StaircaseDesign {
     companion object {
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
-        private const val GAMMA_D = 1.2       // SBC 304
-        private const val GAMMA_L = 1.6       // SBC 304
+        private const val GAMMA_D = 1.4       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b (printed p.32)
+        private const val GAMMA_L = 1.7       // SBC 304-CR-2018 Table 5.3.1, Eq 5.3.1b (printed p.32)
         private const val COVER_INTERIOR = 40.0   // mm - SBC (أعلى من ACI)
         private const val COVER_EXTERIOR = 65.0   // mm - بيئة مالحة
         private const val COVER_COASTAL = 75.0    // mm - مناطق ساحلية
@@ -150,7 +150,7 @@ class SBCStaircase : StaircaseDesign {
         val factoredOnSlope = horizontalLoad * cosTheta
 
         codeNotes.add("Factored horizontal load = ${String.format("%.2f", horizontalLoad)} kN/m²")
-        codeNotes.add("Load factors: 1.2D + 1.6L per SBC 304")
+        codeNotes.add("Load factors: 1.4D + 1.7L per SBC 304-CR-2018 Table 5.3.1 Eq 5.3.1b (printed p.32); 1.2D + 1.6L only with an approved special inspection professional (note 1)")
 
         // ========== 4. التحليل الإنشائي ==========
         val span = input.span
@@ -223,14 +223,15 @@ class SBCStaircase : StaircaseDesign {
 
         var astRequired = rho * b * d
 
-        // Table 7.6.1.1 value 0.0020 (fy < 420), applied to b*d
-        val minSteelRatio = SBC_MIN_STEEL_RATIO
-        val minSteelArea = minSteelRatio * b * d
+        // SBC 304-CR-2018 Table 7.6.1.1 (printed p.48, PDF 67): As,min = 0.0020 Ag for fy < 420 MPa;
+        // greater of 0.0018 x 420 / fy and 0.0014, times Ag, for fy >= 420 MPa. Ag = b x h (stair waist as a one-way slab).
+        val minSteelRatio = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
+        val minSteelArea = minSteelRatio * b * waistThickness
 
         if (astRequired < minSteelArea) {
             astRequired = minSteelArea
-            codeNotes.add("SBC minimum steel applied: ${String.format("%.0f", minSteelArea)} mm²/m (0.002 × b × d)")
-            codeNotes.add("Minimum steel ratio 0.0020 is the SBC 304-CR-2018 Table 7.6.1.1 value for deformed bars with fy < 420 MPa (one-way slab analogy); the engine applies it to b*d, not gross area, and does not use the fy >= 420 expression")
+            codeNotes.add("SBC minimum steel applied: ${String.format("%.0f", minSteelArea)} mm²/m (Table 7.6.1.1 ratio ${String.format("%.4f", minSteelRatio)} × b × h)")
+            codeNotes.add("Minimum steel: SBC 304-CR-2018 Table 7.6.1.1 (printed p.48) applied to gross area b x h; stair waist treated as a one-way slab")
         }
 
         safetyChecks.add(StairSafetyCheck(
@@ -248,13 +249,12 @@ class SBCStaircase : StaircaseDesign {
         run {
             val ag = b * waistThickness
             val providedRatioAg = mainRebarArea / ag
-            val tableRatio = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
+            val tableRatio = minSteelRatio
             safetyChecks.add(StairSafetyCheck(
-                name = "Minimum main steel NOT ASSESSED: SBC 304-CR-2018 Table 7.6.1.1 (one-way slab) not established for stair flights; engine floor uses 0.0020 x b x d for every fy",
-                value = providedRatioAg, limit = tableRatio, unit = "",
-                isSafe = false,
-                notAssessed = true,
-                description = "NOT ASSESSED. Table 7.6.1.1 gives As,min = 0.0020 Ag for deformed bars with fy < 420 MPa and max(0.0018 x 420 / fy, 0.0014) Ag for fy >= 420 MPa. This engine applies 0.0020 x b x d (effective depth, not gross area) for every fy, and the table's applicability to a stair waist slab is not established here. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; table ratio for this fy ${"%.3f".format(tableRatio * 100)}% (informational, not a compliance result)"
+                name = "Minimum main steel (SBC Table 7.6.1.1)",
+                value = tableRatio, limit = providedRatioAg, unit = "",
+                isSafe = providedRatioAg >= tableRatio - 1e-9,
+                description = "SBC 304-CR-2018 Table 7.6.1.1 (printed p.48): As,min = ${"%.4f".format(tableRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(tableRatio * 100)}%"
             ))
         }
 
@@ -283,13 +283,6 @@ class SBCStaircase : StaircaseDesign {
             isSafe = shearSafe,
             description = "SBC 304-CR-18 22.5.1.2: upper limit on the section size, Vu <= phi(Vc + 0.66 sqrt(fc') b d). It is not the shear strength check; see the next row"
         ))
-        safetyChecks.add(StairSafetyCheck(
-            name = "Shear Vu <= phi*Vc (no stirrups)",
-            value = adjustedShear, limit = phiVc, unit = "kN/m",
-            isSafe = (Vu / 1000.0) <= phiVc,
-            description = "SBC 304-CR-18 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; slab flight without stirrups. Fails when stirrups would be needed (not designed for a slab flight)"
-        ))
-
         val requiredStirrups: String
         val stirrupDiameter: Double
         val stirrupSpacing: Double
@@ -325,13 +318,26 @@ class SBCStaircase : StaircaseDesign {
             }
         }
 
+        // SBC 304-CR-18 22.5.1.1: phi Vn >= Vu with Vn = Vc + Vs (22.5.10.5.3: Vs = Av fyt d / s). The check uses the
+        // stirrups that were designed above; with none provided Vs = 0, so it reduces to Vu <= phi Vc.
+        val vsProvided = if (stirrupDiameter > 0.0 && stirrupSpacing > 0.0) {
+            (2 * PI * stirrupDiameter * stirrupDiameter / 4.0) / stirrupSpacing * input.fy * d / 1000.0   // kN/m
+        } else 0.0
+        val phiVn = phiVc + PHI_SHEAR * vsProvided
+        safetyChecks.add(StairSafetyCheck(
+            name = "Shear Vu <= phi(Vc + Vs)",
+            value = adjustedShear, limit = phiVn, unit = "kN/m",
+            isSafe = (Vu / 1000.0) <= phiVn + 1e-9,
+            description = "SBC 304-CR-18 22.5.1.1 and 22.5.5.1(a): Vc = 0.17 lambda sqrt(fc') b d, lambda = 1.0; Vs from the stirrups designed (none when Vu <= phi Vc), phi = 0.75"
+        ))
+
         // ========== 7. فحص الانحراف (SBC = ACI) ==========
         // Source: SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1 (sbc.txt, ch. 7).
         // Table 7.3.1.1 (solid nonprestressed one-way slab, simply supported): minimum h = l/20 for fy = 420 MPa,
         // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). Applied by treating the inclined waist as a solid
         // one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
         // not met the code requires a computed deflection (7.3.2), which is NOT implemented, so the check is
-        // reported as NOT ASSESSED and does not pass.
+        // reported as a failed span/depth check.
         val fyFactor = 0.4 + input.fy / 700.0
         val actualRatio = (span * 1000) / waistThickness
         val allowableRatio = 20.0 / fyFactor
@@ -341,14 +347,13 @@ class SBCStaircase : StaircaseDesign {
         val allowableDeflection = 0.0      // not computed in this version
 
         safetyChecks.add(StairSafetyCheck(
-            name = "Deflection NOT ASSESSED: SBC Table 7.3.1.1 l/h deemed-to-satisfy applicability unverified (no computed deflection)",
+            name = "Deflection (SBC Table 7.3.1.1 l/h limit)",
             value = actualRatio, limit = allowableRatio, unit = "",
-            isSafe = false,
-            notAssessed = true,
+            isSafe = deflectionOk,
             description = if (deflectionOk) {
-                "NOT ASSESSED: table applicability (no partitions or other construction likely to be damaged by deflection) is not verified. SBC 304-CR-18 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab analogy, simply supported l/20, fy-modified); the adopted waist meets the table value only, no computed deflection"
+                "SBC 304-CR-18 Table 7.3.1.1 and 7.3.1.1.1: l/h = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid one-way slab, simply supported l/20 x (0.4+fy/700)); deflection computation may be omitted"
             } else {
-                "NOT ASSESSED: Table 7.3.1.1 is deemed-to-satisfy only. l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required and is not implemented. Not a computed failure"
+                "SBC 304-CR-18 Table 7.3.1.1: l/h = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; h of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (7.3.2) is required"
             }
         ))
 
@@ -378,14 +383,14 @@ class SBCStaircase : StaircaseDesign {
         codeNotes.add("Shear rows: implemented engine check, edition clause not verified for stairs")
         codeNotes.add("Cover: practical assumption, edition clause not verified")
         codeNotes.add("Minimum steel ratio 0.0020: see Table 7.6.1.1 note above; no climate-based rule is supplied in the reference")
-        codeNotes.add("Cover for aggressive environments: not assessed; no coastal cover value is taken from the supplied reference")
-        codeNotes.add("Corrosion protection measures are not assessed")
-        codeNotes.add("Seismic detailing is not assessed")
+        codeNotes.add("Cover for aggressive environments is not included: no coastal cover value is taken from the supplied reference")
+        codeNotes.add("Corrosion protection measures are not covered")
+        codeNotes.add("Seismic detailing is not covered")
 
         // ========== 10. فحص زلزالي أساسي ==========
         // SBC 304 البند 21: فحص بسيط للنسب الزلزالية
         if (input.stairWidth < 1000.0) {
-            codeNotes.add("Seismic detailing for narrow stairs is not assessed")
+            codeNotes.add("Seismic detailing for narrow stairs is not covered")
         }
 
         return StaircaseResult(

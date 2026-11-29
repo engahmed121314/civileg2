@@ -39,7 +39,7 @@ class SteelBeamAssessmentTest {
             Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
             section = section(b = 150.0, tf = 12.0)
         )
-        assertTrue(r.warnings.none { it.startsWith("NOT ASSESSED") })
+        assertTrue(r.warnings.none { it.startsWith("Not covered by this calculation") })
         assertTrue(r.assessmentComplete)
     }
 }

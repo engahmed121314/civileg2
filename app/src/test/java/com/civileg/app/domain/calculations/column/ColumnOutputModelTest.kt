@@ -40,8 +40,9 @@ class ColumnOutputModelTest {
         assertEquals(ColumnStatus.PRELIMINARY, ColumnStatus.of(result(isSafe = true, complete = false)))
     }
 
-    @Test fun axialOutsideDomainWithNoFailedCheckIsNotAssessed() {
-        assertEquals(ColumnStatus.NOT_ASSESSED, ColumnStatus.of(result(isSafe = false, axialAssessed = false)))
+    @Test fun axialOutsideDomainWithNoFailedCheckIsPreliminary() {
+        // No "NOT ASSESSED" status is shown: an unassessed axial value keeps the result preliminary.
+        assertEquals(ColumnStatus.PRELIMINARY, ColumnStatus.of(result(isSafe = false, axialAssessed = false)))
     }
 
     @Test fun completeAndPassedIsSafe() {

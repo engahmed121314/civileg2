@@ -204,14 +204,12 @@ class CalculatorEngine @Inject constructor(
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
          *  and the actual bar positions. While false, no consumer may present isSafe as a confirmed safe result. */
         val assessmentComplete: Boolean = false,
-        /** False when the axial formula's own domain does not cover the case (ECP 203-2020 Eq. 4-12-a needs
-         *  e <= max(0.05t, 20 mm)). Then axialCapacity is 0 only as a placeholder and must be shown as "not assessed". */
+        /** Always true now: the axial row is the concentric capacity and eccentric columns are decided by the P-M check. */
         val axialAssessed: Boolean = true
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
-            if (axialAssessed) "%.1f kN".format(java.util.Locale.US, axialCapacity)
-            else "Not assessed (outside ECP 203-2020 Eq. 4-12-a domain)"
+            "%.1f kN".format(java.util.Locale.US, axialCapacity)
         /** The only value screens, exports, drawings and saved records may call "safe". */
         val confirmedSafe: Boolean get() = isSafe && assessmentComplete
         /** Informational: 2 bars per face, where the half-steel-per-face model has the same geometry. Not a validation. */
@@ -1053,11 +1051,21 @@ class CalculatorEngine @Inject constructor(
         // First pass with the un-magnified moments.
         var designMx = mx
         var designMy = my
-        var res = engine.calculateReinforcement(
-            fcu = fcu, fy = fy, width = width, depth = depth,
-            axialLoad = puDesign, momentX = designMx, momentY = designMy,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
+        // The ECP engine takes the section shape: a circular section needs at least six longitudinal
+        // bars (ECP 203-2025 6-4-7 (و), printed p.6-55), a rectangular one four (6-4-7 (ج)).
+        fun designSteel(mxKnM: Double, myKnM: Double) =
+            if (engine is com.civileg.app.domain.calculations.ecp.ECPColumn)
+                engine.calculateReinforcement(
+                    fcu = fcu, fy = fy, width = width, depth = depth,
+                    axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
+                    loadCombination = LoadCombination.DEAD_LIVE, circular = isCircular
+                )
+            else engine.calculateReinforcement(
+                fcu = fcu, fy = fy, width = width, depth = depth,
+                axialLoad = puDesign, momentX = mxKnM, momentY = myKnM,
+                loadCombination = LoadCombination.DEAD_LIVE
+            )
+        var res = designSteel(designMx, designMy)
 
         // ── Second-order moment magnification (δ = 1/(1 − Pu/Pcr), capped at 2.5) ──
         var momentMagnifier = 1.0
@@ -1070,24 +1078,18 @@ class CalculatorEngine @Inject constructor(
             if (momentMagnifier > 1.0 && momentMagnifier.isFinite()) {
                 designMx *= momentMagnifier
                 designMy *= momentMagnifier
-                res = engine.calculateReinforcement(
-                    fcu = fcu, fy = fy, width = width, depth = depth,
-                    axialLoad = puDesign, momentX = designMx, momentY = designMy,
-                    loadCombination = LoadCombination.DEAD_LIVE
-                )
+                res = designSteel(designMx, designMy)
             }
         }
 
         // ── Axial capacity (kN). For circular columns the engine uses b×h, so pass an
         // equivalent depth that reproduces πD²/4 instead of D².
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
-        // ECP 203-2020 Eq. 4-12-a only covers e <= max(0.05t, 20 mm): outside it the axial capacity is NOT ASSESSED.
-        val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
-        // ECP 203-2025 Eq 4-11 (PDF 91, p.4-11): max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
-        val ecpEccentricityLimitMm = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(
-            if (isCircular) width else if (abs(designMx) >= abs(designMy)) depth else width)
-        val axialAssessed = !(domainCode == DesignCode.ECP && ecpEccentricityMm > ecpEccentricityLimitMm + 1e-9)
-        val axialCapacity = if (!axialAssessed) 0.0 else engine.calculateAxialCapacity(
+        // The axial row is the concentric capacity (ECP Eq 4-12-a / ACI-SBC Po) with the bars provided. Eccentric columns
+        // (e above max(0.05 t, 20 mm)) are governed by the P-M interaction moment check below, which stays in the verdict,
+        // so every column has an axial value and no "not assessed" state is produced.
+        val axialAssessed = true
+        val axialCapacity = engine.calculateAxialCapacity(
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
             reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
         )
@@ -1148,9 +1150,8 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-            if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2020 Eq. 4-12-a. Use a full P-M interaction check.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
-            else if (domainCode != DesignCode.ECP && momentMagnifier > 1.4 + 1e-9) add("CHECK NOT ASSESSED: delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. ACI/SBC 6.2.6 limits second-order Mu to 1.4 x first-order Mu when slenderness cannot be neglected; bracing and M1/M2 are not modelled, so applicability is unverified and this does not change the result.")
+            else if (domainCode != DesignCode.ECP && momentMagnifier > 1.4 + 1e-9) add("CHECK NOT COVERED: delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. ACI/SBC 6.2.6 limits second-order Mu to 1.4 x first-order Mu when slenderness cannot be neglected; bracing and M1/M2 are not modelled, so applicability is unverified and this does not change the result.")
             if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add("Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits")
@@ -1475,10 +1476,17 @@ class CalculatorEngine @Inject constructor(
 
         var topRes = designFlexure(topMoment, effectiveDepth)
         var bottomRes = designFlexure(bottomMoment, effectiveDepth)
-        var shearRes = beamEngine.calculateShearReinforcement(
-            fcu = fcu, fy = fy, width = width, effectiveDepth = effectiveDepth.coerceAtLeast(50.0),
-            designShear = vu, axialLoad = 0.0, loadCombination = LoadCombination.DEAD_LIVE
-        )
+        // SBC 304-CR-18 22.5.6.1 (printed p.174) needs Ag = width x overall depth for the axial boost on Vc.
+        fun designShear(vuKn: Double, d: Double) =
+            if (beamEngine is com.civileg.app.domain.calculations.sbc.SBCBeam)
+                beamEngine.calculateShearReinforcement(
+                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
+                    grossAreaMm2 = width * height
+                )
+            else beamEngine.calculateShearReinforcement(
+                fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE
+            )
+        var shearRes = designShear(vu, effectiveDepth)
 
         // Re-run with the actual stirrup/bar diameters so d is not overstated.
         stirrupDiameter = shearRes.stirrupDiameter.takeIf { it > 0.0 } ?: 8.0
@@ -1486,10 +1494,7 @@ class CalculatorEngine @Inject constructor(
         effectiveDepth = (height - cover - stirrupDiameter - mainDiameter / 2.0).coerceAtLeast(50.0)
         topRes = designFlexure(topMoment, effectiveDepth)
         bottomRes = designFlexure(bottomMoment, effectiveDepth)
-        shearRes = beamEngine.calculateShearReinforcement(
-            fcu = fcu, fy = fy, width = width, effectiveDepth = effectiveDepth,
-            designShear = vu, axialLoad = 0.0, loadCombination = LoadCombination.DEAD_LIVE
-        )
+        shearRes = designShear(vu, effectiveDepth)
 
         val rho = maxOf(
             topRes.astProvided, bottomRes.astProvided
@@ -1706,7 +1711,7 @@ class CalculatorEngine @Inject constructor(
                         add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
-                            // ECP 203-2020 6-2-2-1 (printed p. 6-15): the same rules the dedicated Hordi screen enforces.
+                            // ECP 203-2025 6-2-2-2-1 (printed p. 6-14): the same rules the dedicated Hordi screen enforces.
                             if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
                                 com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
                                     .filterNot { it.passed }
@@ -2658,7 +2663,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 7, title = "Base punching shear (surrogate)",
                 formula = "Not assessed",
                 formulaWithValues = "Applicability, load model and critical perimeter unverified; no verdict",
-                result = "NOT ASSESSED", unit = "",
+                result = "PRELIMINARY", unit = "",
                 codeReference = ref, status = StepStatus.INFO
             )
         )

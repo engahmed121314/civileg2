@@ -501,7 +501,7 @@ class SteelDesignEngine {
      *    λp = 3.76√(E/Fy) p.16.1-19): Mn = Mp = Fy·Zx (F2-1).
      *   noncompact flange (λp < λf ≤ λr = 1.0√(E/Fy)): Mn = Mp − (Mp − 0.7Fy·Sx)·
      *    (λf − λpf)/(λrf − λpf) — F3-1, printed p.16.1-49.
-     *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/(h/tw) limited 0.35..0.76 —
+     *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/sqrt(h/tw) limited 0.35..0.76 —
      *    F3-2, printed pp.16.1-49/16.1-50.
      *  Slender web (λw > 5.70√(E/Fy)): Chapter F5 (printed p.16.1-55) with Rpg (F5-6):
      *   compact flange: Mn = Rpg·Fy·Sx (F5-1);

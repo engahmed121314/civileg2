@@ -19,10 +19,10 @@ import kotlin.math.*
  * ECP 203 Waffle Slab Design Implementation
  *
  * References:
- *  - ECP 203 §6-4: Waffle slabs (ribbed slabs with solid heads)
- *  - ECP 203 §4-2: Flexural design
- *  - ECP 203 §4-3: Shear design
- *  - ECP 203 §6-3: Deflection control
+ *  - ECP 203-2025 §6-2-2 (printed pp.6-15 to 6-17): ribbed slabs, which is what a waffle is (ribs in two directions, solid heads)
+ *  - ECP 203-2025 §4-2-1-2: Flexural design
+ *  - ECP 203-2025 §4-2-4: Shear limit state
+ *  - ECP 203-2025 §4-3 with Table 4-10 (printed p.4-65): deflection control
  *
  * Waffle slabs are two-way ribbed slabs with ribs in two directions and solid heads at columns.
  * Design includes:
@@ -67,7 +67,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(CodeReference.ECP.SLAB_TWO_WAY)
-        codeNotes.add("ECP 203 §6-4: Waffle Slab Design")
+        codeNotes.add("ECP 203-2025 §6-2-2 (printed pp.6-15 to 6-17): waffle (two-way ribbed) slab design")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S (بدون φ إضافي - طريقة ECP)")
 
         // ── 1. Input validation ─────────────────────────────────────
@@ -164,10 +164,10 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
 
         val solidHeadUtil = if (solidHeadDesign.punchingShear.vc > 0)
             solidHeadDesign.punchingShear.vu / solidHeadDesign.punchingShear.vc else 0.0
-        safetyChecks.add(SafetyCheckItem("Rib flexure", ribDesign.utilizationRatio, 1.0, "ECP 203 §4-2", passed = ribDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Solid head", solidHeadUtil, 1.0, "ECP 203 §6-4", passed = solidHeadDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Punching shear", punchUtil, 1.0, "ECP 203 §4-3", passed = punchingShearCheck.isSafe))
-        safetyChecks.add(SafetyCheckItem("Deflection", deflUtil, 1.0, "ECP 203 §6-3", passed = deflectionCheck.isSafe))
+        safetyChecks.add(SafetyCheckItem("Rib flexure", ribDesign.utilizationRatio, 1.0, "ECP 203-2025 §4-2-1-2", passed = ribDesign.isSafe))
+        safetyChecks.add(SafetyCheckItem("Solid head", solidHeadUtil, 1.0, "ECP 203-2025 §6-2-2", passed = solidHeadDesign.isSafe))
+        safetyChecks.add(SafetyCheckItem("Punching shear", punchUtil, 1.0, "ECP 203-2025 §4-2-4", passed = punchingShearCheck.isSafe))
+        safetyChecks.add(SafetyCheckItem("Deflection", deflUtil, 1.0, "ECP 203-2025 §4-3 / Table 4-10", passed = deflectionCheck.isSafe))
 
         return WaffleSlabResult(
             isSafe = isSafe,

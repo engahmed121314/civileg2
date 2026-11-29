@@ -11,7 +11,7 @@ import kotlin.math.*
  * المراجع (تم التحقق منها على نسخة ممسوحة من ECP 203-2025):
  * - الانحناء: ECP 203-2025 البند 4-2-1-2 وجدول (4-1) بدون إعادة توزيع (مطبوع 4-6/4-7)
  * - القص: ECP 203-2025 معادلة 4-27 (مطبوع 4-18) ومعادلة 4-29 (مطبوع 4-19)
- *   والبند 4-2-2-2-1 (مطبوع 4-25): البلاطات والقواعد تقاوم القص بالخرسانة فقط
+ *   والبند 4-2-4-2-1 (مطبوع 4-25): البلاطات والقواعد تقاوم القص بالخرسانة فقط
  * - الترخيم: ECP 203-2025 البند 4-3 وجدول 4-10 (مطبوع 4-65) ومعادلة 4-81
  * - السمك الأدنى للبلاطات: معادلة 6-6a (مطبوع 6-7): tmin = a/35 بسيطة الارتكاز
  * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-3-2 (مطبوع 6-5..6-6)
@@ -367,7 +367,7 @@ class ECPStaircase : StaircaseDesign {
         //      steel is required even with the simply supported positive-moment model.
         //  (b) §6-2-1-3-2 item 9 (printed 6-6): slabs thicker than 160 mm need a top mesh
         //      in each direction ≥ 20% of the main steel and not less than 5Ø8/m.
-        // Extension/anchorage lengths (§4-2-5) are not computed — noted, not invented.
+        // Extension/anchorage lengths are not computed — no clause for them was located in the supplied scan.
         val muNeg = horizontalLoad * span * span / 16.0 * 1e6
         val kNeg = muNeg / (input.fcu * b * d * d)
         val leverArmNeg = if (0.25 - kNeg / K_DIVISOR > 0) {
@@ -401,9 +401,9 @@ class ECPStaircase : StaircaseDesign {
             isSafe = topRebarArea >= topRequired,
             description = "ECP 203-2025: negative support moment −w·L²/16 (Eq. 6-2, printed 6-5, partial fixity at monolithic supports)" +
                 (if (topMeshFloor > 0.0) "; waist > 160 mm → mandatory top mesh ≥ max(20% of main, 5Ø8/m) (§6-2-1-3-2 item 9, printed 6-6)" else "") +
-                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension per §4-2-5 not computed"
+                ". Required ${"%.0f".format(topRequired)} mm²/m, provided ${"%.0f".format(topRebarArea)} mm²/m; anchorage/extension not computed (no clause located in the scan)"
         ))
-        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span per §4-2-5 not computed")
+        codeNotes.add("Top steel at supports: $topRebar (${"%.0f".format(topRebarArea)} mm²/m) per Eq. 6-2" + (if (topMeshFloor > 0.0) " and the t>160 mm top-mesh rule" else "") + "; extension into the span not computed (no clause located)")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
@@ -424,22 +424,22 @@ class ECPStaircase : StaircaseDesign {
         val stirrupDiameter: Double
         val stirrupSpacing: Double
 
-        // §4-2-2-1-6-د-1 (printed 4-23) and §4-2-2-2-1 "البلاطات والقواعد" (printed 4-25):
+        // §4-2-4-1-6-د-1 (printed 4-23) and §4-2-4-2-1 "البلاطات والقواعد" (printed 4-25):
         // slabs and footings resist shear by CONCRETE ONLY per Eq. 4-29, and their
         // thickness is set on that basis. Web reinforcement (links) is NOT a permitted
         // shear path for the waist: when Vu exceeds the Eq. 4-29 capacity the compliant
         // response is a thicker waist, not links.
         if ((Vu / 1000.0) <= concreteShearCapacity) {
-            requiredStirrups = "None (links not permitted in slabs, §4-2-2-2-1)"
+            requiredStirrups = "None (links not permitted in slabs, §4-2-4-2-1)"
             stirrupDiameter = 0.0
             stirrupSpacing = 0.0
             codeNotes.add("Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m ≥ Vu = ${String.format("%.2f", adjustedShear)} kN/m (Eq. 4-29, concrete-only basis)")
-            codeNotes.add("No shear reinforcement: §4-2-2-2-1 requires slabs to be designed on a concrete-only shear basis")
+            codeNotes.add("No shear reinforcement: §4-2-4-2-1 (printed 4-25) requires slabs to be designed on a concrete-only shear basis")
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = true,
-                description = "ECP 203-2025 Eq. 4-29 (printed 4-19) + §4-2-2-1-6-د-1 (printed 4-23) + §4-2-2-2-1 (printed 4-25): slabs designed on concrete-only shear basis"
+                description = "ECP 203-2025 Eq. 4-29 (printed 4-19) + §4-2-4-1-6-د-1 (printed 4-23) + §4-2-4-2-1 (printed 4-25): slabs designed on concrete-only shear basis"
             ))
         } else {
             // Vu > Eq. 4-29 concrete capacity: links are NOT permitted — the waist
@@ -447,12 +447,12 @@ class ECPStaircase : StaircaseDesign {
             requiredStirrups = "None (waist inadequate — increase thickness)"
             stirrupDiameter = 0.0
             stirrupSpacing = 0.0
-            codeNotes.add("WARNING: Vu = ${String.format("%.2f", adjustedShear)} kN/m > Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m (Eq. 4-29). Links are not permitted in slabs (§4-2-2-2-1) — increase waist thickness")
+            codeNotes.add("WARNING: Vu = ${String.format("%.2f", adjustedShear)} kN/m > Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m (Eq. 4-29). Links are not permitted in slabs (§4-2-4-2-1) — increase waist thickness")
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = false,
-                description = "ECP 203-2025 Eq. 4-29 (printed 4-19) + §4-2-2-2-1 (printed 4-25): Vu exceeds concrete-only capacity — increase waist thickness (links not permitted in slabs)"
+                description = "ECP 203-2025 Eq. 4-29 (printed 4-19) + §4-2-4-2-1 (printed 4-25): Vu exceeds concrete-only capacity — increase waist thickness (links not permitted in slabs)"
             ))
         }
 
@@ -460,8 +460,8 @@ class ECPStaircase : StaircaseDesign {
         // ECP 203-2025 §4-3-1-3 and Table 4-10 (printed 4-65, scan PDF 145): deflection
         // computation may be skipped for one-way slabs of span <= 6 m when Ln/t does not
         // exceed the tabulated value: solid slab 25 simply supported, 28 continuous one end,
-        // 31 continuous both ends, 10 cantilever; for fy other than 420 N/mm2 the value is
-        // multiplied by (0.40 + fy/700) (Eq. 4-81). Applied here by treating the inclined
+        // 31 continuous both ends, 10 cantilever; for fy other than 420 N/mm2 (not above 500) the
+        // tabulated value is DIVIDED by (0.40 + fy/700) (Eq. 4-81, note b, printed 4-65). Applied here by treating the inclined
         // waist as a solid one-way slab (an analogy: the 2025 contents list no stair-specific
         // clause). No landing continuity is credited, so the simply supported value is used.
         // If the limit is not met the code requires a computed deflection; that computation
@@ -469,7 +469,7 @@ class ECPStaircase : StaircaseDesign {
         // modification factor.
         val table410SimplySupportedSolid = 25.0
         val fyFactor = 0.40 + input.fy / 700.0
-        val allowableRatio = table410SimplySupportedSolid * fyFactor
+        val allowableRatio = table410SimplySupportedSolid / fyFactor
         val actualRatio = (span * 1000) / waistThickness
         val spanWithinTable = span <= 6.0
         val deflectionOk = spanWithinTable && actualRatio <= allowableRatio
@@ -478,16 +478,15 @@ class ECPStaircase : StaircaseDesign {
         val allowableDeflection = 0.0      // not computed in this version
 
         safetyChecks.add(StairSafetyCheck(
-            name = "Deflection NOT ASSESSED: ECP Table 4-10 L/t deemed-to-satisfy applicability unverified (no computed deflection)",
+            name = "Deflection (ECP Table 4-10 Ln/t limit)",
             value = actualRatio, limit = allowableRatio, unit = "",
-            isSafe = false,
-            notAssessed = true,
+            isSafe = deflectionOk,
             description = if (!spanWithinTable) {
-                "NOT ASSESSED: span over 6 m is outside Table 4-10 applicability; a computed deflection (ECP 4-3) is required and is not implemented. Not a demonstrated failure, not a pass"
+                "ECP 203-2025 Table 4-10 applies to spans up to 6 m (printed 4-65); this span is outside it, so a computed deflection (ECP 4-3) is required"
             } else if (deflectionOk) {
-                "NOT ASSESSED: Table 4-10 conditions of use are not verified for this stair. ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 x (0.40+fy/700)); the adopted waist meets the table value only, no computed deflection"
+                "ECP 203-2025 Table 4-10 (printed 4-65): Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
             } else {
-                "NOT ASSESSED: Table 4-10 is deemed-to-satisfy only. Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}, so deflection is NOT demonstrated (not a computed failure). Waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, or a computed deflection (ECP 4-3) is required and is not implemented in this version"
+                "ECP 203-2025 Table 4-10 (printed 4-65): Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (ECP 4-3) is required"
             }
         ))
         // ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7, scan PDF 198): in any case the slab
@@ -501,7 +500,7 @@ class ECPStaircase : StaircaseDesign {
             isSafe = waistThickness >= tMinSlabMm,
             description = "ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7): t ≥ a/35 simply supported one-way slabs; stair waist treated as a slab (analogy); analysis span used as the effective span a (conservative)"
         ))
-        codeNotes.add("Deflection: ECP 203-2025 Table 4-10 (printed 4-65) deemed-to-satisfy only; no computed deflection is reported")
+        codeNotes.add("Deflection: ECP 203-2025 Table 4-10 (printed 4-65) span/depth limit (computed deflection not performed)")
 
         // ========== 8. فحوصات هندسية ==========
         safetyChecks.add(StairSafetyCheck(
@@ -593,25 +592,14 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-     * ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6, scan PDF 197): one-way slab main
-     * steel ratio not less than 0.6/fy of the effective concrete area, and not less
-     * than 0.25% for mild steel, or 0.15% (fcu ≤ 30 N/mm²) / 0.18% (fcu ≥ 40 N/mm²)
-     * for high-strength deformed steel, with linear interpolation between.
-     * Steel class follows the grade implied by fy: ≤ 280 MPa is mild (240/350, 280/450);
-     * higher grades (360/520, 400/600, 500/650) are high-strength.
+     * ECP 203-2025 6-2-1-3-2 item 1 (printed p.6-6): one-way slab main steel ratio not less
+     * than 0.6/fy of the actual concrete area, and not less than 0.25% for mild steel, or
+     * 0.15% (fcu <= 30 N/mm2) / 0.18% (fcu >= 40 N/mm2) for high-grade ribbed steel, with
+     * linear interpolation between. Steel class follows the grade implied by fy: <= 280 MPa
+     * is mild (240/350, 280/450); higher grades (360/520, 400/600, 500/650) are high-grade.
+     * The rule lives in [EcpMinSteel] so the slab and stair engines share it.
      */
-    private fun minMainSteelRatioSlab(fcu: Double, fy: Double): Double {
-        val classFloor = if (fy <= 280.0) {
-            0.0025
-        } else {
-            when {
-                fcu <= 30.0 -> 0.0015
-                fcu >= 40.0 -> 0.0018
-                else -> 0.0015 + (0.0018 - 0.0015) * (fcu - 30.0) / 10.0
-            }
-        }
-        return max(0.6 / fy, classFloor)
-    }
+    private fun minMainSteelRatioSlab(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
 
     /**
      * Gooseneck (حبة البط) detail calculation per ECP 203 §4-2
