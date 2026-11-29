@@ -352,10 +352,16 @@ class SBCPileFoundation : PileFoundationDesign {
         val lf = LF_LL  // = max(1.4, 1.6), conservative for an unknown D/L split
         val puTotal = input.axialLoad * lf
 
-        // ── Load per pile (with eccentricity) ─────────────────────
+        // ── Load per pile with the column moments (statics: R = P/n + My*x/Sum(x^2) + Mx*y/Sum(y^2)) ──
+        // momentX/Y are moments ABOUT the X/Y axes. Piles on a square grid at +/- s/2 about the cap centre.
         val PperPile = puTotal / n
-        val MxPerPile = input.momentX * lf / n
-        val MyPerPile = input.momentY * lf / n
+        val muX = input.momentX * lf
+        val muY = input.momentY * lf
+        val nSide = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
+        val xMax = (nSide - 1) / 2.0 * s / 1000.0  // m
+        val sum2 = 2.0 * xMax * xMax * nSide  // Sum(x^2) = Sum(y^2) for a square grid, m2
+        val maxPileReaction = PperPile +
+            (if (xMax > 1e-9) (abs(muX) + abs(muY)) * xMax / sum2 else 0.0)
 
         // ── Punching shear check (at column face + d/2) ───────────
         val b1 = colW + dCap
@@ -372,14 +378,14 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // ── Beam shear check (at pile face) ───────────────────────
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        val VuBeam = puTotal / 2.0  // one-way shear, one pile row
+        val VuBeam = maxPileReaction * (n / 2.0)  // one-way shear: the pile row beyond the section, at max reaction
         val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed p.173)
         val beamOk = VuBeam <= vcBeam
         val beamShearStress = VuBeam * 1000.0 / (capLength * dCap)  // MPa
         val beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fpc)
 
         // ── Flexural reinforcement (SBC 304 / ACI 318-14 Rn method) ──
-        val Mu = PperPile * shearSpan / 1000.0  // kN.m (kN x mm -> kN.mm, /1000) — cantilever-strip model
+        val Mu = maxPileReaction * shearSpan / 1000.0  // kN.m (kN x mm -> kN.mm, /1000) — cantilever-strip model
         val MuNmm = Mu * 1e6
         val b = capLength  // mm
 

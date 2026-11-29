@@ -949,9 +949,11 @@ class ECPPileFoundation : PileFoundationDesign {
         val fcu = input.fcu
         val fy = input.fyp
 
-        // Convert to N and N.mm
-        val Nu = axialLoad * 1000.0 * GAMMA_C  // factored axial load, N
-        val Mu = moment * 1e6 * GAMMA_C         // factored moment, N.mm
+        // Convert to N and N.mm. Loads are service (geotech path compares to ALLOWABLE); factor with max(1.4, 1.6).
+        // GAMMA_C is the concrete MATERIAL factor (used below); it is not the load factor.
+        val lf = 1.6
+        val Nu = axialLoad * 1000.0 * lf  // factored axial load, N
+        val Mu = moment * 1e6 * lf         // factored moment, N.mm
 
         // Eccentricity
         val e = if (Nu > 0) abs(Mu) / Nu else 0.0  // mm
