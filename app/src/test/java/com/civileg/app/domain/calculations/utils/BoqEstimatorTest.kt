@@ -95,9 +95,6 @@ class BoqEstimatorTest {
             groupResult = com.civileg.app.domain.calculations.base.PileGroupResult(
                 0.85, 5100.0, 1500.0, 1800.0, 4, "2x2"
             ),
-            settlementResult = com.civileg.app.domain.calculations.base.PileSettlementResult(
-                5.0, 3.0, 8.0, 25.0, true
-            ),
             capResult = com.civileg.app.domain.calculations.base.PileCapResult(
                 capWidth = 2400.0, capLength = 2400.0, capThickness = 800.0,
                 punchingShearOk = true, punchingShearStress = 1.2, punchingShearCapacity = 2.0,
@@ -108,7 +105,6 @@ class BoqEstimatorTest {
                 punchingReinforcement = null,
                 concreteVolume = 4.6, steelWeight = 380.0
             ),
-            lateralCapacity = 200.0, lateralUtilizationRatio = 0.4,
             negativeSkinFriction = 0.0,
             pileReinforcement = com.civileg.app.domain.PileReinforcementResult(
                 8, 20, 2513.0, 2000.0, 8, 200, true, 0.01

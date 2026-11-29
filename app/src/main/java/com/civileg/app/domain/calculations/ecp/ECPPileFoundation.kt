@@ -33,10 +33,6 @@ class ECPPileFoundation : PileFoundationDesign {
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0       // kN/m³
 
-        // ECP 203 minimum reinforcement ratios
-        private const val MIN_LONGITUDINAL_RATIO = 0.005  // 0.5% for piles (ECP 203 Table 4-8)
-        private const val MAX_LONGITUDINAL_RATIO = 0.04   // 4%
-
         // Bearing capacity factors — LITERATURE, not code (ECP 202 not available free):
         // Terzaghi static formula qu = c*Nc + gamma*Df*Nq + 0.5*gamma*B*Nr; for piles in
         // clay N*c = 9.0 for cu >= 100 kPa (O'Neill & Reese 1999, FHWA drilled-shaft manual,
@@ -45,13 +41,6 @@ class ECPPileFoundation : PileFoundationDesign {
         private const val Nc = 9.0
         private const val Nq_SAND = 40.0
         private const val Nr = 0.0   // negligible for deep foundations
-
-        // Settlement parameters
-        private const val Es_SOIL = 25.0      // MPa (typical modulus for clay)
-        private const val ALLOWABLE_SETTLEMENT = 25.0  // mm (typical)
-
-        // Concrete cover for piles (ECP 203 Table 4-3)
-        private const val PILE_COVER = 75.0   // mm
 
         // Minimum pile diameter per type (mm)
         private const val MIN_DIAMETER_MICROPILE = 150.0
@@ -106,9 +95,6 @@ class ECPPileFoundation : PileFoundationDesign {
         )
         val groupResult = checkGroupEfficiency(groupInput)
 
-        // 3. Settlement
-        val settlementResult = calculateSettlement(input)
-
         // 4. Pile cap design
         val capInput = PileCapInput(
             axialLoad = input.axialLoad,
@@ -129,14 +115,11 @@ class ECPPileFoundation : PileFoundationDesign {
         )
         val capResult = designPileCap(capInput)
 
-        // 5. Lateral capacity (Broms)
-        val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
-
         // 6. Negative skin friction
         val negFriction = calculateNegativeSkinFriction(input)
 
         // 7. Structural pile reinforcement design
-        val maxMomentOnPile = kotlin.math.max(input.momentLoad / input.numberOfPiles, lateralResult.maxBendingMoment)
+        val maxMomentOnPile = input.momentLoad / input.numberOfPiles
         val maxAxialOnPile = (input.axialLoad + negFriction) / input.numberOfPiles
         val pileReinforcement = designPileReinforcement(input, maxAxialOnPile, maxMomentOnPile)
 
@@ -146,11 +129,9 @@ class ECPPileFoundation : PileFoundationDesign {
         val utilizationRatio = loadPerPile / (totalGroupCapacity / input.numberOfPiles)
 
         val isSafe = capacityResult.allowableCapacity * groupResult.efficiencyFactor >= loadPerPile
-                && settlementResult.isOk
                 && capResult.punchingShearOk
                 && capResult.beamShearOk
                 && pileReinforcement.isSafe
-                && (lateralResult as com.civileg.app.domain.calculations.base.LateralLoadResult).allowableLateralCapacity >= input.lateralLoad
 
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
@@ -179,10 +160,7 @@ class ECPPileFoundation : PileFoundationDesign {
             columnLength = input.columnLength,
             capacityResult = capacityResult,
             groupResult = groupResult,
-            settlementResult = settlementResult,
             capResult = capResult,
-            lateralCapacity = lateralResult.allowableLateralCapacity,
-            lateralUtilizationRatio = input.lateralLoad / lateralResult.allowableLateralCapacity,
             negativeSkinFriction = negFriction,
             pileReinforcement = pileReinforcement,
             isSafe = isSafe,
@@ -620,66 +598,6 @@ class ECPPileFoundation : PileFoundationDesign {
     }
 
     // ══════════════════════════════════════════════════════════
-    // SETTLEMENT CALCULATION (Meyerhof's Method)
-    // ══════════════════════════════════════════════════════════
-
-    override fun calculateSettlement(input: PileInput): PileSettlementResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.notNull("input", input)
-        InputGuard.positive("pileDiameter", input.pileDiameter)
-        InputGuard.positive("pileLength", input.pileLength)
-        InputGuard.nonNegative("axialLoad", input.axialLoad)
-
-        val D = input.pileDiameter / 1000.0  // m
-        val L = input.pileLength
-        val loadPerPile = input.axialLoad / input.numberOfPiles
-
-        // Immediate settlement (Meyerhof, 1956)
-        // Si = Q * sqrt(D) / (Es * L)
-        // Using an average soil modulus based on soil type
-        val Es = when (input.soilType) {
-            SoilType.CLAY -> Es_SOIL
-            SoilType.SAND -> 50.0      // MPa (stiffer)
-            SoilType.ROCK -> 500.0     // MPa (very stiff)
-            SoilType.MIXED -> 35.0
-        }
-
-        // Correction factor for pile type
-        val typeFactor = when (input.pileType) {
-            PileType.DRIVEN -> 0.8
-            PileType.BORED -> 1.2
-            PileType.CFA -> 1.0
-            PileType.MICROPILE -> 1.5
-        }
-
-        val immediateSettlement = loadPerPile * sqrt(D) / (Es * L) * 1000.0 * typeFactor  // mm
-
-        // Consolidation settlement (for clay layers)
-        val consolidationSettlement = if (input.soilType == SoilType.CLAY || input.soilType == SoilType.MIXED) {
-            // Sc = Cc / (1+e0) * H * log10((sigma0 + delta_sigma)/sigma0)
-            val Cc = 0.009 * (input.cu - 25.0)  // compression index (simplified)
-            val e0 = 0.8  // initial void ratio
-            val H = 2.0   // compressible layer thickness below tip (m)
-            val sigma0 = input.gammaSoil * (L + H / 2.0)  // average effective stress
-            val deltaSigma = loadPerPile / (PI * D * D / 4.0 * 4.0)  // stress increase at midpoint
-            val ratio = (sigma0 + deltaSigma) / sigma0
-            if (ratio > 1.0) Cc / (1 + e0) * H * log10(ratio) * 1000.0 else 0.0  // mm
-        } else {
-            0.0
-        }
-
-        val totalSettlement = immediateSettlement + consolidationSettlement
-
-        return PileSettlementResult(
-            immediateSettlement = immediateSettlement,
-            consolidationSettlement = consolidationSettlement,
-            totalSettlement = totalSettlement,
-            allowableSettlement = ALLOWABLE_SETTLEMENT,
-            isOk = totalSettlement <= ALLOWABLE_SETTLEMENT
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════
     // PILE GROUP EFFICIENCY (Converse-Labarre Formula)
     // ══════════════════════════════════════════════════════════
 
@@ -741,133 +659,6 @@ class ECPPileFoundation : PileFoundationDesign {
             spacing = spacing * 1000.0,  // mm
             numberOfPiles = totalPilesCount.toInt(),
             pattern = input.pattern
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════
-    // LATERAL LOAD CAPACITY (Broms Method, 1964)
-    // ══════════════════════════════════════════════════════════
-
-    override fun calculateLateralCapacity(input: PileInput): LateralLoadResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.notNull("input", input)
-        InputGuard.positive("pileDiameter", input.pileDiameter)
-        InputGuard.positive("pileLength", input.pileLength)
-        InputGuard.nonNegative("lateralLoad", input.lateralLoad)
-
-        val D = input.pileDiameter / 1000.0  // m
-        val L = input.pileLength
-        val H = input.lateralLoad             // kN
-
-        // Broms method differentiates between cohesive and cohesionless soil
-        val result = when (input.soilType) {
-            SoilType.CLAY, SoilType.MIXED -> bromsCohesive(input, D, L, H)
-            SoilType.SAND, SoilType.ROCK -> bromsCohesionless(input, D, L, H)
-        }
-
-        return result
-    }
-
-    /**
-     * Broms method for piles in cohesive soil (clay).
-     * Uses undrained shear strength (cu).
-     */
-    private fun bromsCohesive(input: PileInput, D: Double, L: Double, H: Double): LateralLoadResult {
-        val cu = input.cu / 1000.0  // convert kPa to MPa... no, keep kN/m²
-        // cu in kN/m²
-        val cu_kPa = input.cu  // kPa = kN/m²
-
-        // Soil resistance per unit length: p = 9 * cu * D — Broms (1964) ultimate lateral soil
-        // resistance for rigid piles in cohesive soil (LITERATURE, not code): Padmavathi, Saibaba Reddy
-        // & Madhav (2008), Lowland Technology International 10(1):27-41,
-        // https://cot.unhas.ac.id/journals/index.php/ialt_lti/article/download/377/271
-        // NOTE: Broms' distribution is zero over the top 1.5*D; applying 9cu over the full
-        // length (as below) overestimates near-surface resistance — flagged to lead.
-        val p = 9.0 * cu_kPa * D  // kN/m
-
-        // Ultimate lateral capacity (free head, short pile)
-        // Hu = 2 * p * L (for short pile, rotation about pile tip)
-        // For long pile: Hu = p * L² / (e + 1.5 * D + 0.5 * L)
-        // Simplified: use both and take minimum
-        val Hu_short = 2.0 * p * L  // short pile assumption
-        val f = 1.5 * D
-        val Hu_long = p * L * L / (f + L / 2.0)  // long pile assumption
-
-        val Hu = kotlin.math.min(Hu_short, Hu_long)
-        val allowableHu = Hu / 2.5  // FS = 2.5 for lateral
-
-        // Maximum bending moment (at depth of zero shear)
-        val depthToMaxMoment = if (Hu_short <= Hu_long) {
-            L * 0.5  // short pile: max moment at mid-depth
-        } else {
-            sqrt(2.0 * H * f / p).coerceAtMost(L * 0.7)  // long pile
-        }
-        val maxMoment = H * (input.momentLoad / kotlin.math.max(H, 1.0) + depthToMaxMoment)
-
-        // Depth to fixity
-        val depthToFixity = 1.5 * D * sqrt(p / (H + 1.0))
-            .coerceIn(1.5 * D, L * 0.8)
-
-        // Deflection at pile head (simplified elastic approach)
-        val Ep = 30.0 * 1e6 * PI * D * D / 4.0 * (D / 2.0) * (D / 2.0)  // EI (kN.m²)
-        // EI = E * I = 30e6 kPa * π/64 * D⁴
-        val EI = 30e6 * PI * D.pow(4) / 64.0  // kN.m²
-        val kh = 5.0 * cu_kPa / D  // subgrade modulus kN/m³
-        val nh = kh / D  // rate of increase
-        val deflection = if (nh > 0.01) {
-            (H * L * L * L / (3.0 * EI) * 1000.0).coerceAtMost(25.0)
-        } else {
-            (H * L * L * L / (3.0 * EI) * 1000.0).coerceAtMost(25.0)
-        }
-
-        return LateralLoadResult(
-            ultimateLateralCapacity = Hu,
-            allowableLateralCapacity = allowableHu,
-            maxBendingMoment = maxMoment,
-            depthToFixity = depthToFixity,
-            deflectionAtHead = deflection
-        )
-    }
-
-    /**
-     * Broms method for piles in cohesionless soil (sand).
-     * Uses friction angle and unit weight.
-     */
-    private fun bromsCohesionless(input: PileInput, D: Double, L: Double, H: Double): LateralLoadResult {
-        val phi = input.phi
-        val gamma = input.gammaSoil
-        val Kp = (1.0 + sin(phi * PI / 180.0)) / (1.0 - sin(phi * PI / 180.0))  // passive earth pressure coeff
-
-        // Soil resistance per unit length increases linearly: p = 3 * Kp * gamma * z * D
-        // At depth z: p(z) = 3 * Kp * gamma * z * D
-        // Average over pile length: p_avg = 3 * Kp * gamma * L/2 * D = 1.5 * Kp * gamma * L * D
-        val pAvg = 1.5 * Kp * gamma * L * D  // kN/m (average soil resistance)
-
-        // Ultimate lateral capacity
-        val Hu_short = 1.5 * pAvg * L  // short pile
-        val f = 1.5 * D
-        val Hu_long = pAvg * L * L / (f + L / 2.0)
-        val Hu = kotlin.math.min(Hu_short, Hu_long)
-        val allowableHu = Hu / 2.5
-
-        // Maximum bending moment
-        val depthToMaxMoment = L * 0.4
-        val maxMoment = H * (input.momentLoad / kotlin.math.max(H, 1.0) + depthToMaxMoment)
-
-        // Depth to fixity
-        val depthToFixity = (2.0 * H / (3.0 * Kp * gamma * D)).pow(1.0 / 3.0)
-            .coerceIn(1.5 * D, L * 0.8)
-
-        // Deflection
-        val EI = 30e6 * PI * D.pow(4) / 64.0
-        val deflection = (H * L * L * L / (3.0 * EI) * 1000.0).coerceAtMost(25.0)
-
-        return LateralLoadResult(
-            ultimateLateralCapacity = Hu,
-            allowableLateralCapacity = allowableHu,
-            maxBendingMoment = maxMoment,
-            depthToFixity = depthToFixity,
-            deflectionAtHead = deflection
         )
     }
 
@@ -949,7 +740,7 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.nonNegative("axialLoad", axialLoad)
         InputGuard.nonNegative("moment", moment)
         val D = input.pileDiameter  // mm
-        val d = D - PILE_COVER - 20.0  // effective depth (mm), assuming 20mm bar + cover
+        val d = D - input.pileConcreteCover - 20.0  // effective depth (mm), assuming 20mm bar + user cover
         val Ag = PI * D * D / 4.0    // gross area mm²
         val fcu = input.fcu
         val fy = input.fyp
@@ -968,7 +759,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // For combined axial + bending (simplified column approach)
         // As = (Nu * e - 0.45 * fcu * Ag * (D/2 - d')) / (fy/gamma_s * (d - d'))
         // where d' = cover + bar/2
-        val dPrime = PILE_COVER + 10.0  // mm
+        val dPrime = input.pileConcreteCover + 10.0  // mm
 
         // Concrete contribution
         val concreteCapacity = 0.45 * fcu * Ag / GAMMA_C  // N
@@ -978,19 +769,16 @@ class ECPPileFoundation : PileFoundationDesign {
         val steelDemand = (abs(Mu) - concreteCapacity * leverArm / 2.0).coerceAtLeast(0.0)
         val asRequired = steelDemand / (fy / GAMMA_S * leverArm)
 
-        // Minimum reinforcement per ECP 203 Table 4-8
-        val asMin = MIN_LONGITUDINAL_RATIO * Ag
+        // No code minimum/maximum pile reinforcement ratio is applied: ECP 203-2025 pile
+        // provisions are not available in a free citable source, and the old Table 4-8 cite was
+        // wrong (2025 Table 4-8 is development-length beta values, printed p.4-52). The area
+        // shown is the computed demand only.
+        val asFinal = asRequired.coerceAtLeast(0.0)
 
-        // Maximum reinforcement
-        val asMax = MAX_LONGITUDINAL_RATIO * Ag
-
-        // Final area
-        val asFinal = asRequired.coerceIn(asMin, asMax)
-
-        // Select longitudinal bars (minimum 6 for piles per ECP 203)
-        val barDia = selectPileBarDiameter(asFinal, D)
+        // Select longitudinal bars; no code minimum bar count applied (see note above).
+        val barDia = selectPileBarDiameter(asFinal, D, input.pileConcreteCover)
         val barArea = PI * barDia * barDia / 4.0
-        val nBars = kotlin.math.max(6, ceil(asFinal / barArea).toInt())
+        val nBars = ceil(asFinal / barArea).toInt().coerceAtLeast(1)
         val asProvided = nBars * barArea
 
         // Ties/spirals (ECP 203 (clause unverified))
@@ -1004,7 +792,7 @@ class ECPPileFoundation : PileFoundationDesign {
         ).coerceAtLeast(100)
 
         val ratio = asProvided / Ag
-        val isSafe = asProvided >= asMin && ratio <= MAX_LONGITUDINAL_RATIO
+        val isSafe = asProvided >= asRequired
 
         return PileReinforcementResult(
             longitudinalBars = nBars,
@@ -1037,9 +825,9 @@ class ECPPileFoundation : PileFoundationDesign {
     /**
      * Select bar diameter for pile longitudinal reinforcement.
      */
-    private fun selectPileBarDiameter(asRequired: Double, pileDia: Double): Double {
+    private fun selectPileBarDiameter(asRequired: Double, pileDia: Double, cover: Double): Double {
         val availableBars = listOf(16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        val maxBars = (pileDia - 2 * PILE_COVER) / (3.0 * availableBars.first())  // min 3x bar spacing
+        val maxBars = (pileDia - 2 * cover) / (3.0 * availableBars.first())  // min 3x bar spacing
         return availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4
             val barsNeeded = ceil(asRequired / area).toInt().coerceAtLeast(6)

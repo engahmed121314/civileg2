@@ -31,22 +31,10 @@ interface PileFoundationDesign {
     fun designPileCap(input: PileCapInput): PileCapResult
 
     /**
-     * Pile settlement estimation
-     * (immediate + consolidation, per Meyerhof's method).
-     */
-    fun calculateSettlement(input: PileInput): PileSettlementResult
-
-    /**
      * Pile group efficiency analysis (Converse-Labarre formula)
      * and group capacity.
      */
     fun checkGroupEfficiency(input: PileGroupInput): PileGroupResult
-
-    /**
-     * Lateral load capacity using Broms method.
-     * @return ultimate lateral capacity in kN
-     */
-    fun calculateLateralCapacity(input: PileInput): LateralLoadResult
 
     /**
      * Negative skin friction calculation for compressible soil layers.
@@ -101,14 +89,6 @@ data class RebarDetail(
         get() = if (bars > 0) "${bars}Ø$diameter @$spacing" else "N/A"
 }
 
-data class PileSettlementResult(
-    val immediateSettlement: Double,     // mm
-    val consolidationSettlement: Double, // mm
-    val totalSettlement: Double,         // mm
-    val allowableSettlement: Double,     // mm
-    val isOk: Boolean
-)
-
 data class PileGroupResult(
     val efficiencyFactor: Double,
     val groupCapacity: Double,           // kN
@@ -118,13 +98,3 @@ data class PileGroupResult(
     val pattern: String                  // "2x2", "3x3", etc.
 )
 
-/**
- * Result for lateral load analysis via Broms method.
- */
-data class LateralLoadResult(
-    val ultimateLateralCapacity: Double,  // kN
-    val allowableLateralCapacity: Double, // kN
-    val maxBendingMoment: Double,         // kN.m
-    val depthToFixity: Double,            // m
-    val deflectionAtHead: Double          // mm
-)

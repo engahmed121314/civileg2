@@ -2,13 +2,12 @@ package com.civileg.app.domain
 
 import com.civileg.app.domain.calculations.base.PileCapacityResult
 import com.civileg.app.domain.calculations.base.PileCapResult
-import com.civileg.app.domain.calculations.base.PileSettlementResult
 import com.civileg.app.domain.calculations.base.PileGroupResult
 
 /**
  * Comprehensive result for the complete pile foundation design.
- * Aggregates capacity, settlement, group efficiency, pile cap,
- * lateral capacity, and structural pile design.
+ * Aggregates capacity, group efficiency, pile cap, and structural
+ * pile design.
  */
 data class PileDesignResult(
     // ── Input summary ──
@@ -30,15 +29,8 @@ data class PileDesignResult(
     // ── Pile group efficiency ──
     val groupResult: PileGroupResult,
 
-    // ── Settlement ──
-    val settlementResult: PileSettlementResult,
-
     // ── Pile cap design ──
     val capResult: PileCapResult,
-
-    // ── Lateral load capacity (Broms) ──
-    val lateralCapacity: Double,          // kN
-    val lateralUtilizationRatio: Double,
 
     // ── Negative skin friction ──
     val negativeSkinFriction: Double,     // kN
@@ -52,7 +44,7 @@ data class PileDesignResult(
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
-    /** Never true yet: capacity/group/settlement/lateral/negative-friction rows are geotechnical estimates and the cap/pile-steel rules are not verified clause by clause. */
+    /** Never true yet: capacity/group/negative-friction rows are geotechnical estimates and the cap/pile-steel rules are not verified clause by clause. */
     val codeAcceptanceComplete: Boolean = false,
     val qualificationNotes: List<String> = PileQualification.NOTES
 )
@@ -61,7 +53,7 @@ enum class PileStatus { CHECKS_FAILED, PRELIMINARY, ACCEPTED }
 
 object PileQualification {
     val NOTES: List<String> = listOf(
-        "PRELIMINARY: single-pile capacity (alpha/beta, Nc, Nq), group efficiency, settlement, lateral (Broms) and negative skin friction are geotechnical estimates from engine formulas. They are not checks taken from the selected concrete code. A geotechnical report and an independent check are required.",
+        "PRELIMINARY: single-pile capacity (alpha/beta, Nc, Nq), group efficiency and negative skin friction are geotechnical estimates from engine formulas; Nc = 9 and Nq are literature-sourced, not code. Settlement and lateral-capacity checks are not provided: no free, citable code source exists for pile-specific values. They are not checks taken from the selected concrete code. A geotechnical report and an independent check are required.",
         "Pile cap and pile reinforcement rules are not verified clause by clause against the selected edition. The result is not a code-accepted pile design."
     )
 

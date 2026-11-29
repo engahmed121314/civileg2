@@ -531,10 +531,6 @@ class BbsGeneratorTest {
                 efficiencyFactor = 0.85, groupCapacity = 5100.0, individualCapacity = 1500.0,
                 spacing = 1800.0, numberOfPiles = 4, pattern = "2x2"
             ),
-            settlementResult = com.civileg.app.domain.calculations.base.PileSettlementResult(
-                immediateSettlement = 5.0, consolidationSettlement = 3.0,
-                totalSettlement = 8.0, allowableSettlement = 25.0, isOk = true
-            ),
             capResult = com.civileg.app.domain.calculations.base.PileCapResult(
                 capWidth = 2400.0, capLength = 2400.0, capThickness = 800.0,
                 punchingShearOk = true, punchingShearStress = 1.2, punchingShearCapacity = 2.0,
@@ -546,8 +542,6 @@ class BbsGeneratorTest {
                 punchingReinforcement = null,
                 concreteVolume = 4.6, steelWeight = 380.0
             ),
-            lateralCapacity = 200.0,
-            lateralUtilizationRatio = 0.4,
             negativeSkinFriction = 0.0,
             pileReinforcement = com.civileg.app.domain.PileReinforcementResult(
                 longitudinalBars = 8, longitudinalDiameter = 20,

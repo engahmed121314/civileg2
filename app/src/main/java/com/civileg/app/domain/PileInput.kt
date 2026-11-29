@@ -30,6 +30,7 @@ data class PileInput(
     val scourDepth: Double = 0.0,           // m
     // Pile cap inputs
     val capConcreteCover: Double = 75.0,    // mm
+    val pileConcreteCover: Double = 50.0,   // mm (user value; no code cover table applied - ECP 2025 cover clause not located in a free source)
     val columnWidth: Double = 400.0,        // mm
     val columnLength: Double = 400.0        // mm
 )

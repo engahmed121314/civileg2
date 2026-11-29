@@ -77,6 +77,7 @@ class PileFoundationViewModel @Inject constructor(
         eccentricityY: Double,
         scourDepth: Double,
         capConcreteCover: Double,
+        pileConcreteCover: Double,
         columnWidth: Double,
         columnLength: Double,
         code: DesignCode = DesignCode.ECP
@@ -98,6 +99,7 @@ class PileFoundationViewModel @Inject constructor(
                 InputGuard.positive("spacing", spacing)
                 InputGuard.inRange("phi", phi, 0.0, 45.0)
                 InputGuard.positive("gammaSoil", gammaSoil)
+                InputGuard.positive("pileConcreteCover", pileConcreteCover)
 
                 // Per-code engine dispatch (ADR-002: Factory only)
                 val designEngine: PileFoundationDesign =
@@ -126,6 +128,7 @@ class PileFoundationViewModel @Inject constructor(
                     eccentricityY = eccentricityY,
                     scourDepth = scourDepth,
                     capConcreteCover = capConcreteCover,
+                    pileConcreteCover = pileConcreteCover,
                     columnWidth = columnWidth,
                     columnLength = columnLength
                 )
@@ -160,7 +163,7 @@ class PileFoundationViewModel @Inject constructor(
             title = "PILE ${res.pileType}",
             lengthMm = res.pileLengthM * 1000.0,
             diameterMm = res.pileDiameterMm,
-            coverMm = 75.0,
+            coverMm = 50.0,  // drawing geometry only; user pile cover is not threaded into drawing params
             mainBarDiaMm = reinf.longitudinalDiameter.toDouble(),
             mainBarCount = reinf.longitudinalBars,
             tieDiaMm = reinf.tiesDiameter.toDouble(),
@@ -205,7 +208,6 @@ class PileFoundationViewModel @Inject constructor(
 
                 val capacity = res.capacityResult
                 val group = res.groupResult
-                val settlement = res.settlementResult
                 val cap = res.capResult
                 val reinf = res.pileReinforcement
 
@@ -216,8 +218,6 @@ class PileFoundationViewModel @Inject constructor(
                     "End Bearing" to "${"%.1f".format(capacity.endBearingResistance)} kN",
                     "Group Efficiency" to "${"%.2f".format(group.efficiencyFactor)}",
                     "Group Capacity" to "${"%.1f".format(group.groupCapacity)} kN",
-                    "Settlement" to "${"%.2f".format(settlement.totalSettlement)} mm",
-                    "Lateral Capacity" to "${"%.1f".format(res.lateralCapacity)} kN",
                     "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
                     "Pile Rebar" to reinf.barString,
                     "Qualification" to res.qualificationNotes.joinToString(" ")
@@ -244,15 +244,6 @@ class PileFoundationViewModel @Inject constructor(
                         calculated = cap.beamShearStress,
                         limit = cap.beamShearCapacity,
                         unit = "MPa"
-                    )
-                )
-                safetyChecks.add(
-                    GenericSafetyCheck(
-                        name = "Settlement",
-                        passed = settlement.isOk,
-                        calculated = settlement.totalSettlement,
-                        limit = settlement.allowableSettlement,
-                        unit = "mm"
                     )
                 )
 
