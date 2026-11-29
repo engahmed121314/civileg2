@@ -80,7 +80,7 @@ fun WaffleSlabScreen(
     var toppingThickness by remember { mutableStateOf("50") }
     var solidHeadSize by remember { mutableStateOf("1000") }
     var columnWidth by remember { mutableStateOf("400") }
-    var columnDepth by remember { mutableStateOf("400") }
+    var columnDepth by remember { mutableStateOf("") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var liveLoad by remember { mutableStateOf("3") }
