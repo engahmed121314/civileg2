@@ -261,21 +261,14 @@ class SBCPileFoundation : PileFoundationDesign {
 
         when (input.soilType) {
             com.civileg.app.domain.SoilType.CLAY -> {
-                // Alpha method — geotechnical method, no SBC 304 clause supplied
-                val alpha = calculateAlphaFactor(input.cu, input.pileType)
-                Qs = alpha * input.cu * PI * D * L
-                Qb = 9.0 * input.cu * PI * D * D / 4.0  // Nc = 9
+                // PILE-GEO-1: El-Leithy Deep Foundations p.40, p.44 (see BookPileGeotech); no concrete-code method
+                val (qs, qb) = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
+                Qs = qs; Qb = qb
             }
             com.civileg.app.domain.SoilType.SAND -> {
-                // Beta method — geotechnical method, no SBC 304 clause supplied
-                val K = calculateKFactor(input.pileType)
-                val beta = K * tan(input.phi * PI / 180.0)
-                val avgEffStress = input.gammaSoil * L / 2.0
-                Qs = beta * avgEffStress * PI * D * L
-                // End bearing: Nq from Berezantzev
-                val Nq = exp(PI * tan(input.phi * PI / 180.0)) *
-                         tan(PI / 4 + input.phi * PI / 360.0).pow(2)
-                Qb = Nq * input.gammaSoil * L * PI * D * D / 4.0
+                // PILE-GEO-1: El-Leithy Deep Foundations p.41, p.42, p.45 (see BookPileGeotech)
+                val (qs, qb) = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
+                Qs = qs; Qb = qb
             }
             com.civileg.app.domain.SoilType.ROCK -> {
                 // Socket capacity — geotechnical method, no SBC 304 clause supplied
@@ -300,8 +293,11 @@ class SBCPileFoundation : PileFoundationDesign {
             else -> {}
         }
 
+        // The legacy water-table factor applies only to ROCK and MIXED. CLAY and SAND (El-Leithy) take the water table
+        // through the effective stress, so applying the factor again would count it twice.
+        val legacyWaterFactor = input.soilType == SoilType.ROCK || input.soilType == SoilType.MIXED
         // Water table correction — geotechnical method, no SBC 304 clause supplied
-        if (input.waterTableDepth < L) {
+        if (legacyWaterFactor && input.waterTableDepth < L) {
             val submergedLength = maxOf(0.0, L - input.waterTableDepth)
             val correction = submergedLength / L
             Qs *= (1.0 - 0.5 * correction)

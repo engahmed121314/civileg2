@@ -311,43 +311,15 @@ class ECPPileFoundation : PileFoundationDesign {
      * Other pile types: alpha * c (BORED alpha 0.35 p.40; CFA 0.7 and micropile 0.4 are app values, no
      * source), never above 100 kN/m2 (p.40).
      */
-    internal fun clayUnitAdhesion(pileType: PileType, cu: Double): Double {
-        if (pileType == PileType.DRIVEN) {
-            val c = doubleArrayOf(0.0, 12.5, 25.0, 50.0, 100.0, 200.0)
-            val ca = doubleArrayOf(0.0, 12.5, 24.0, 37.5, 47.5, 65.0)
-            if (cu >= c.last()) return ca.last()
-            for (i in 1 until c.size) {
-                if (cu <= c[i]) return ca[i - 1] + (ca[i] - ca[i - 1]) * (cu - c[i - 1]) / (c[i] - c[i - 1])
-            }
-        }
-        return kotlin.math.min(pileType.alpha * cu, MAX_UNIT_SHAFT)
-    }
+    internal fun clayUnitAdhesion(pileType: PileType, cu: Double): Double =
+        com.civileg.app.domain.BookPileGeotech.clayUnitAdhesion(pileType, cu)
 
     private fun calculateClayCapacity(
         input: PileInput,
         D: Double, L: Double,
         perimeter: Double, area: Double
-    ): Pair<Double, Double> {
-        val alpha = input.pileType.alpha
-        val cu = input.cu  // kPa
+    ): Pair<Double, Double> = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
 
-        // Average undrained shear strength along shaft (simplified: uniform)
-        // For layered soil, integrate cu(z) over length
-        // PILE-ALPHA-1: El-Leithy, Deep Foundations (2016) p.40: Fs = alpha * c_soil, not more than 100 kN/m2
-        val unitShaft = clayUnitAdhesion(input.pileType, cu)
-        val shaftResistance = unitShaft * perimeter * L  // kN
-
-        // End bearing: 9*cu for deep foundations (ECP 203 (clause unverified))
-        val embedmentFactor = kotlin.math.min(input.embedmentDepth / (5.0 * D), 1.0)
-        val endBearing = Nc * cu * area * embedmentFactor  // kN
-
-        return Pair(shaftResistance, endBearing)
-    }
-
-    /**
-     * Sand capacity: beta-method for shaft, Nq*sigma_v' for end bearing.
-     * Uses effective stress analysis per ECP 203 (clause unverified).
-     */
     /**
      * Sand capacity per El-Leithy, Deep Foundations (2016):
      *  - shaft (p.41): Fs = K_HC * sigma' * tan(delta), delta = 3/4 phi (p.41), sigma' = effective stress at the
@@ -361,39 +333,9 @@ class ECPPileFoundation : PileFoundationDesign {
         input: PileInput,
         D: Double, L: Double,
         perimeter: Double, area: Double
-    ): Pair<Double, Double> {
-        val phi = input.phi  // degrees
-        val gamma = input.gammaSoil  // kN/m³
-        val gammaSub = gamma - 9.81  // submerged unit weight
-        val wtDepth = input.waterTableDepth
-        fun effectiveStressAt(z: Double): Double =
-            if (z <= wtDepth) gamma * z else gamma * wtDepth + gammaSub * (z - wtDepth)
+    ): Pair<Double, Double> = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
 
-        // Shaft: Fs = K_HC * sigma'(L/2) * tan(3/4 phi)
-        val delta = 0.75 * phi * PI / 180.0
-        val fs = input.pileType.kHc * effectiveStressAt(L / 2.0) * tan(delta)
-        val shaftResistance = fs * perimeter * L
-
-        // Tip: qb = q * Nq, Nq from table 4-5 with phi'
-        val phiPrime = if (input.pileType == PileType.DRIVEN) (phi + 40.0) / 2.0 else phi - 3.0
-        val Nq = nqTable45(phiPrime)
-        val embedmentFactor = kotlin.math.min(input.embedmentDepth / (5.0 * D), 1.0)
-        val endBearing = Nq * effectiveStressAt(L) * area * embedmentFactor  // kN
-
-        return Pair(shaftResistance, endBearing)
-    }
-
-    /** El-Leithy Deep Foundations (2016) p.45 table 4-5: phi' 25/30/35/40 -> Nq 15/30/75/150, linear between. */
-    internal fun nqTable45(phiPrime: Double): Double {
-        val ph = doubleArrayOf(25.0, 30.0, 35.0, 40.0)
-        val nq = doubleArrayOf(15.0, 30.0, 75.0, 150.0)
-        if (phiPrime <= ph.first()) return nq.first()
-        if (phiPrime >= ph.last()) return nq.last()
-        for (i in 1 until ph.size) {
-            if (phiPrime <= ph[i]) return nq[i - 1] + (nq[i] - nq[i - 1]) * (phiPrime - ph[i - 1]) / (ph[i] - ph[i - 1])
-        }
-        return nq.last()
-    }
+    internal fun nqTable45(phiPrime: Double): Double = com.civileg.app.domain.BookPileGeotech.nqTable45(phiPrime)
 
     private fun calculateRockCapacity(
         input: PileInput,

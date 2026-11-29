@@ -11,8 +11,8 @@ import org.junit.Test
  *
  * Default pile page inputs: 2x2, 4 piles, D 600 mm, L 15 m, P 2000 kN, lateral 100 kN, clay cu 50 kPa,
  * fcu 30, fy 400.
- *   Qa (one pile)          = 179.071 kN;  group efficiency 0.734944  -> 131.60 kN allowable per pile
- *   design axial per pile  = 2000/4 + 40.524 (dragload, PILE-NSF-2: 0.3*0.7*20.475*pi*0.6*5; was 35.118) = 540.524 kN -> axial ratio 4.107
+ *   Qa (one pile)          = 186.139 kN (PILE-GEO-1: El-Leithy clay p.40, bored alpha 0.35, was 179.071);  group efficiency 0.734944  -> 136.80 kN allowable per pile
+ *   design axial per pile  = 2000/4 + 40.524 (dragload, PILE-NSF-2: 0.3*0.7*20.475*pi*0.6*5; was 35.118) = 540.524 kN -> axial ratio 3.951
  *   settlement per pile    = 500/(7500*0.6)*0.5*1000 = 55.556 mm + 30% = 72.222 mm -> ratio 2.889
  *   cap punching 1.1577/1.2125 = 0.955, one-way 0.5639/0.6246 = 0.903
  *   lateral: momentCapacity = 2*50*0.36 = 36 kN.m/m;
@@ -27,7 +27,7 @@ class SBCPileAxialUtilisationHandCheckTest {
     @Test
     fun utilisationIsTheGoverningPerPileRatioNotAClamp() {
         val r = engine.designPile(PileInput())
-        assertEquals(179.071, r.capacityResult.allowableCapacity, 0.01)
+        assertEquals(186.139, r.capacityResult.allowableCapacity, 0.01)
         assertEquals(0.734944, r.groupResult.efficiencyFactor, 1e-5)
         assertEquals(40.524, r.negativeSkinFriction, 0.01)
         assertEquals(72.222, r.settlementResult.totalSettlement, 0.01)
@@ -37,7 +37,7 @@ class SBCPileAxialUtilisationHandCheckTest {
 
         // the axial ratio is per pile and is no longer the total load over a per-pile capacity
         val allowablePerPile = r.capacityResult.allowableCapacity * r.groupResult.efficiencyFactor
-        assertEquals(4.107, (500.0 + r.negativeSkinFriction) / allowablePerPile, 1e-3)
+        assertEquals(3.951, (500.0 + r.negativeSkinFriction) / allowablePerPile, 1e-3)
         // and the reported utilisation is the largest named ratio, here the lateral one
         assertEquals(100.0 / r.lateralCapacity, r.utilizationRatio, 1e-9)
     }

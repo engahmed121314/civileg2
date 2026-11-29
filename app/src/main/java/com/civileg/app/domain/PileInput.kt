@@ -159,3 +159,65 @@ fun pileSpacingWarnings(input: PileInput): List<String> {
     }
     return out
 }
+
+/**
+ * Single-pile geotechnical capacity in clay and sand per El-Leithy, "Deep Foundations" (Eng. Yasser El-Leathy, 2016).
+ * Shared by the ECP, SBC and ACI engines: none of the three concrete codes gives a geotechnical capacity method
+ * (SBC 304-CR-18 and ACI 318-14 are structural concrete codes), so the book applies to all of them.
+ *  - clay: Fs = alpha * c, max 100 kN/m2, alpha 0.35 bored (p.40); driven: Ca from table 4-4 (p.44); qb = 9 c (p.40)
+ *  - sand: Fs = K_HC sigma' tan(3/4 phi), sigma' at mid length (p.41, p.42), K_HC table 4-6 (p.45);
+ *          qb = q Nq, Nq table 4-5 (p.45), phi' = (phi+40)/2 driven, phi-3 bored (p.41)
+ * App values (not in the book): CFA 0.7 and micropile 0.4 clay alpha, CFA K_HC 0.8, CFA/micropile phi' rule,
+ * Nq clamps 15 (phi' <= 25) and 150 (phi' >= 40), end-bearing embedment factor min(embedment/5D, 1) for clay and sand.
+ */
+object BookPileGeotech {
+    const val MAX_UNIT_SHAFT = 100.0  // kN/m2, p.40
+    const val NC = 9.0                // p.40
+
+    fun clayUnitAdhesion(pileType: PileType, cu: Double): Double {
+        if (pileType == PileType.DRIVEN) {
+            val c = doubleArrayOf(0.0, 12.5, 25.0, 50.0, 100.0, 200.0)
+            val ca = doubleArrayOf(0.0, 12.5, 24.0, 37.5, 47.5, 65.0)
+            if (cu >= c.last()) return ca.last()
+            for (i in 1 until c.size) {
+                if (cu <= c[i]) return ca[i - 1] + (ca[i] - ca[i - 1]) * (cu - c[i - 1]) / (c[i] - c[i - 1])
+            }
+        }
+        return kotlin.math.min(pileType.alpha * cu, MAX_UNIT_SHAFT)
+    }
+
+    fun nqTable45(phiPrime: Double): Double {
+        val ph = doubleArrayOf(25.0, 30.0, 35.0, 40.0)
+        val nq = doubleArrayOf(15.0, 30.0, 75.0, 150.0)
+        if (phiPrime <= ph.first()) return nq.first()
+        if (phiPrime >= ph.last()) return nq.last()
+        for (i in 1 until ph.size) {
+            if (phiPrime <= ph[i]) return nq[i - 1] + (nq[i] - nq[i - 1]) * (phiPrime - ph[i - 1]) / (ph[i] - ph[i - 1])
+        }
+        return nq.last()
+    }
+
+    /** Returns (shaft kN, end bearing kN) for a pile of length L (m), diameter D (m) in clay. */
+    fun clay(input: PileInput, D: Double, L: Double): Pair<Double, Double> {
+        val perimeter = Math.PI * D
+        val area = Math.PI * D * D / 4.0
+        val shaft = clayUnitAdhesion(input.pileType, input.cu) * perimeter * L
+        val embedmentFactor = kotlin.math.min(input.embedmentDepth / (5.0 * D), 1.0)
+        return Pair(shaft, NC * input.cu * area * embedmentFactor)
+    }
+
+    /** Returns (shaft kN, end bearing kN) for a pile of length L (m), diameter D (m) in sand. */
+    fun sand(input: PileInput, D: Double, L: Double): Pair<Double, Double> {
+        val perimeter = Math.PI * D
+        val area = Math.PI * D * D / 4.0
+        val gamma = input.gammaSoil
+        val gammaSub = gamma - 9.81
+        val wt = input.waterTableDepth
+        fun sig(z: Double) = if (z <= wt) gamma * z else gamma * wt + gammaSub * (z - wt)
+        val delta = 0.75 * input.phi * Math.PI / 180.0
+        val fs = input.pileType.kHc * sig(L / 2.0) * kotlin.math.tan(delta)
+        val phiPrime = if (input.pileType == PileType.DRIVEN) (input.phi + 40.0) / 2.0 else input.phi - 3.0
+        val embedmentFactor = kotlin.math.min(input.embedmentDepth / (5.0 * D), 1.0)
+        return Pair(fs * perimeter * L, nqTable45(phiPrime) * sig(L) * area * embedmentFactor)
+    }
+}

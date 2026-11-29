@@ -266,20 +266,14 @@ class ACIPileFoundation : PileFoundationDesign {
 
         when (input.soilType) {
             SoilType.CLAY -> {
-                // Alpha method — FHWA-NHI-16-009 §8.3, ACI 318 Ch.13 (geotechnical)
-                val alpha = calculateAlphaFactor(input.cu, input.pileType)
-                Qs = alpha * input.cu * PI * D * L
-                Qb = 9.0 * input.cu * PI * D * D / 4.0  // Nc = 9 (Skempton)
+                // PILE-GEO-1: El-Leithy Deep Foundations p.40, p.44 (see BookPileGeotech); no concrete-code method
+                val (qs, qb) = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
+                Qs = qs; Qb = qb
             }
             SoilType.SAND -> {
-                // Beta method — FHWA-NHI-16-009 §8.4
-                val K = calculateKFactor(input.pileType)
-                val beta = K * tan(input.phi * PI / 180.0)
-                val avgEffStress = input.gammaSoil * L / 2.0
-                Qs = beta * avgEffStress * PI * D * L
-                val Nq = exp(PI * tan(input.phi * PI / 180.0)) *
-                    tan(PI / 4 + input.phi * PI / 360.0).pow(2)  // Berezantzev
-                Qb = Nq * input.gammaSoil * L * PI * D * D / 4.0
+                // PILE-GEO-1: El-Leithy Deep Foundations p.41, p.42, p.45 (see BookPileGeotech)
+                val (qs, qb) = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
+                Qs = qs; Qb = qb
             }
             SoilType.ROCK -> {
                 // Rock socket — FHWA §10
@@ -299,8 +293,11 @@ class ACIPileFoundation : PileFoundationDesign {
             }
         }
 
+        // The legacy water-table factor applies only to ROCK and MIXED. CLAY and SAND (El-Leithy) take the water table
+        // through the effective stress, so applying the factor again would count it twice.
+        val legacyWaterFactor = input.soilType == SoilType.ROCK || input.soilType == SoilType.MIXED
         // Water table correction
-        if (input.waterTableDepth < L) {
+        if (legacyWaterFactor && input.waterTableDepth < L) {
             val submergedLength = maxOf(0.0, L - input.waterTableDepth)
             val correction = submergedLength / L
             Qs *= (1.0 - 0.5 * correction)
