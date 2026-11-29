@@ -226,7 +226,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         if (!areaSufficient) warnings.add("Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
-        if (!serv.assessed) codeNotes.add("Deflection/serviceability NOT assessed — explicit absence, not a pass (serviceabilityAssessed=false)")
+        if (!serv.assessed) codeNotes.add("Deflection is not computed here (serviceabilityAssessed=false); this is not a pass")
 
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,

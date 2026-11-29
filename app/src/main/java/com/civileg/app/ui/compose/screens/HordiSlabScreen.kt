@@ -546,7 +546,7 @@ fun HordiSlabScreen(
                                     res.isSafe -> "PASS - method not verified"
                                     else -> "FAIL"
                                 },
-                                "Serviceability (deflection)" to if (res.serviceabilityAssessed) "assessed" else "NOT ASSESSED - no code-grounded deflection check (see notes)",
+                                "Serviceability (deflection)" to if (res.serviceabilityAssessed) "assessed" else "not computed (no sourced deflection check)",
                                 "Engineering acceptance" to if (res.engineeringAcceptance) "ACCEPTED" else "NO - qualification incomplete"
                             ),
                             icon = Icons.Default.Shield,

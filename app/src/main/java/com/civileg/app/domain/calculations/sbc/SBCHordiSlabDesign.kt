@@ -165,11 +165,13 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val numBars = ceil(asRequired / area).toInt()
-            numBars in 2..6  // reasonable range for rib
+            val l = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, ribWidth, dia.toInt(), numBars.coerceAtLeast(2), coverMm, linkDiaMm)
+            l.ok  // first diameter whose bars fit the rib width by SBC 304-CR 25.2.1/25.2.2 p.201
         } ?: 16.0
 
         val barArea = PI * barDiameter * barDiameter / 4.0
-        val numBars = ceil(asRequired / barArea).toInt().coerceIn(2, 6)
+        val numBars = ceil(asRequired / barArea).toInt().coerceAtLeast(2)
         val asProvided = numBars * barArea
 
         // Bars by rib width: SBC 304-CR 2018 25.2.1 (clear spacing max(25, db, 4/3 dagg)) and 25.2.2 (25 mm between layers, p.201)

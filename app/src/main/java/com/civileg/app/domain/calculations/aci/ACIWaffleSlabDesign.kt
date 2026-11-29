@@ -35,6 +35,8 @@ import kotlin.math.*
 class ACIWaffleSlabDesign : WaffleSlabDesign {
 
     companion object {
+        private const val COVER_MM_RIB = 20.0   // app's assumed cover for the rib layout
+        private const val STIRRUP_MM_RIB = 8.0  // app's assumed link dia for the rib layout
         private const val PHI_FLEXURE = 0.9
         private const val PHI_SHEAR = 0.75
         private const val BETA_1 = 0.85
@@ -196,7 +198,21 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         // Bar selection
         val barDia = 16.0
         val barArea = PI * 16.0 * 16.0 / 4.0
-        val nBars = ceil(AsProvided / barArea).toInt().coerceIn(2, 6)
+        val nBars = ceil(AsProvided / barArea).toInt().coerceAtLeast(2)
+        val ribLayout = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, ribWidth, barDia.toInt(), nBars, COVER_MM_RIB, STIRRUP_MM_RIB)
+        var ribLayoutOk = ribLayout.ok
+        var dRib = d
+        if (!ribLayout.ok) {
+            warnings.add(ribLayout.problem ?: "Bars do not fit the rib")
+        } else {
+            codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
+            if (ribLayout.rows.size > 1) dRib = d - (ribLayout.centroidMm - ribLayout.rowCentroidMm[0])
+        }
+        val aBlockRib = nBars * barArea * fy / (0.85 * fc * ribWidth)
+        val mCapRib = PHI_FLEXURE * nBars * barArea * fy * (dRib - aBlockRib / 2.0) / 1e6 // kN.m per rib
+        val flexOk = ribLayoutOk && mCapRib >= mu - 1e-6
+        if (ribLayoutOk && !flexOk) warnings.add("Rib resists ${String.format("%.1f", mCapRib)} kN.m with d = ${String.format("%.0f", dRib)} mm < ${String.format("%.1f", mu)} kN.m; enlarge the rib or use larger bars")
 
         // Shear
         val Vu = totalLoad * 1.2 * clearSpan / 2.0
@@ -224,8 +240,8 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         return WaffleSlabDesign.RibDesignResult(
             flexureReinforcement = flexure,
             shearReinforcement = shear,
-            isSafe = true,
-            utilizationRatio = 0.7
+            isSafe = flexOk,
+            utilizationRatio = if (flexOk) 0.7 else 2.0
         )
     }
 

@@ -511,7 +511,7 @@ fun SlabScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText("Serviceability (deflection)", modifier = Modifier.weight(1f), fontSize = 13.sp)
                                         AppText(
-                                            if (res.serviceabilityAssessed) "assessed" else "NOT ASSESSED - no deflection check",
+                                            if (res.serviceabilityAssessed) "assessed" else "not computed (no sourced deflection check)",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.serviceabilityAssessed) Color(0xFF2E7D32) else Color.Red
