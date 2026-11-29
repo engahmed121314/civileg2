@@ -1,8 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
-import com.civileg.app.domain.calculations.beam.BeamBarLayout
-import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
@@ -611,23 +609,29 @@ class ACIAdvancedBeam {
             if (dia == selectedDia) continue
 
             val area = PI * dia * dia / 4.0
-            // Bars laid out by the width: clear spacing and layer gap per SBC 304-CR 2018 25.2.1 and 25.2.2 p.201 (BeamBarLayout);
-            // no count cap. More than one row moves the steel centroid, so d for this alternative is reduced by that shift.
-            val numBars = ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
+            val numBars = ceil(astRequired / area).toInt().coerceIn(2, 12)
             val asProv = numBars * area
-            val lay = BeamRowFit.layout(BeamBarLayout.Code.SBC_ACI, width, dia.toInt(), numBars, DEFAULT_COVER + 10.0)  // 10 = estimated stirrup, as in designBeam
-            if (!lay.ok) continue
-            val dAlt = effectiveDepth - BeamRowFit.shiftMm(lay)
+
+            // التحقق من التباعد - ACI 25.2
+            val clearSpacing = if (numBars > 1) {
+                (width - 2 * DEFAULT_COVER - numBars * dia) / (numBars - 1)
+            } else {
+                width - 2 * DEFAULT_COVER
+            }
+
+            // الحد الأدنى للتباعد - ACI 25.2.1
+            val minSpacing = maxOf(25.0, dia, 25.0)  // max(25mm, db, حجم الركام)
+            if (clearSpacing < minSpacing) continue
 
             // حساب السعة
             val aBlock = if (fcPrime > 0) asProv * fy / (0.85 * fcPrime * width) else 0.0
-            val Mn = asProv * fy * (dAlt - aBlock / 2.0)
+            val Mn = asProv * fy * (effectiveDepth - aBlock / 2.0)
             val capacity = PHI_FLEXURE * Mn / 1e6  // kN.m
             val utilization = if (capacity > 0) designMoment / capacity else 2.0
 
             // التحقق من نسبة التسليح القصوى - ACI 9.3.3.1
             val beta1 = calculateBeta1(fcPrime)
-            val rhoProv = asProv / (width * dAlt)
+            val rhoProv = asProv / (width * effectiveDepth)
             val rhoMax = 0.85 * beta1 * (fcPrime / fy) * 0.375
 
             if (rhoProv > rhoMax) continue  // يتجاوز الحد الأقصى
