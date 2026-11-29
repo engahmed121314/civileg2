@@ -80,6 +80,7 @@ fun WaffleSlabScreen(
     var toppingThickness by remember { mutableStateOf("50") }
     var solidHeadSize by remember { mutableStateOf("1000") }
     var columnWidth by remember { mutableStateOf("400") }
+    var columnDepth by remember { mutableStateOf("400") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var liveLoad by remember { mutableStateOf("3") }
@@ -210,6 +211,16 @@ fun WaffleSlabScreen(
                             columnWidth, "Column Width (mm)", { columnWidth = it },
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PremiumInputField(
+                            columnDepth, "Column Depth (mm)", { columnDepth = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
 
