@@ -24,7 +24,8 @@ fun flatSlabCalculationSteps(
     deflection: Double,
     allowableDeflection: Double,
     deflectionOk: Boolean,
-    punchingStuds: Boolean = false
+    punchingStuds: Boolean = false,
+    deflectionAssessed: Boolean = true
 ): List<CalculationStep> {
     val ref = when (code) {
         DesignCode.ECP -> "ECP 203-2025 (flat slab: Eq 6-18, Table 6-5, punching Eq 4-46/4-47, Table 6-3; deflection §4-3-1)"
