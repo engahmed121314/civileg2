@@ -688,9 +688,9 @@ if os.path.exists("tools/ci/ZOOM_ONLY"):
                 cx, cy = (box[0]+box[2])//2, (box[1]+box[3])//2
                 time.sleep(1); shot(prefix + "-fit-1x")
                 log.append((prefix + "_pinch", pinch(cx, cy, 150, 600, prefix))); shot(prefix + "-pinched")
-                for _z in range(3): tap_text(["+"], prefix + "-plus", exact=True)
+                for _z in range(2): tap_text(["+"], prefix + "-plus", exact=True)
                 shot(prefix + "-zoomed")
-                adb("shell", "input", "swipe", str(cx+250), str(cy), str(cx-250), str(cy), "300"); time.sleep(1); shot(prefix + "-zoomed-panned")
+                adb("shell", "input", "swipe", str(cx+300), str(cy+250), str(cx-300), str(cy-250), "400"); time.sleep(1); shot(prefix + "-zoomed-panned")
                 tap_text(["1:1"], prefix + "-one", exact=True); time.sleep(1); shot(prefix + "-reset")
         except Exception as e:
             log.append((prefix + "_exception", repr(e)))
