@@ -12,21 +12,19 @@ import kotlin.math.*
 /**
  * تصميم البلاطات الهوردي (Joist / Ribbed Slab) حسب الكود السعودي SBC 304
  *
- * تنفيذ كامل لـ SBC 304 مع مراعاة الفروق الجوهرية عن ECP و ACI:
- *  - SBC 304 §8.4: Ribbed / Joist slab provisions
- *  - SBC 304 §4.2: Flexural design (partial-factor format γc=1.5, γs=1.15)
- *  - SBC 304 §4.3: Shear design (معامل 0.25 بدل 0.24)
- *  - SBC 304 §8.4.5: Effective flange width للـ T-section
- *  - SBC 304 §8.4.6: Joist shear enhancement factor
- *  - SBC 304 §8.4.7: Minimum topping thickness
- *  - SBC 304 §4.2.2: Maximum reinforcement ratio
+ * تنفيذ كامل لـ SBC 304-CR-18 (تنسيق ACI 318-14) مع مراعاة الفروق الجوهرية عن ECP و ACI:
+ *  - SBC 304 §9.8 (printed p.71): Joist construction — rib >= 100 mm, rib depth <= 3.5*width,
+ *    clear spacing <= 750 mm, topping >= max(clear/12, 40 mm), joist shear factor 1.1 (§9.8.1.5)
+ *  - SBC 304 §22.2: Flexural design (Whitney block, phi format — NO gamma_c/gamma_s)
+ *  - SBC 304 §22.5.6.1 (printed p.174): Shear Vc = 0.17*sqrt(fc')*bw*d
+ *  - SBC 304 Table 6.3.2.1 (printed p.34): Effective flange width للـ T-section
+ *  - SBC 304 Table 21.2.1 (printed p.169): phi 0.9 flexure / 0.75 shear
+ *  - SBC 304 §9.6.1.2 (printed p.67): Minimum rib reinforcement
  *
  * الفروق الرئيسية عن ECP 203:
- *  - معامل القص: 0.25 بدل 0.24 (SBC 304 §4.3.2)
- *  - عرض الجناح الفعال محسوب حسب SBC §8.4.5
- *  - معامل تعزيز القص للجويسات القريبة (§8.4.6)
- *  - فحص سمك التوبينغ الأدنى (§8.4.7)
- *  - نسبة تسليح قصوى حسب SBC §4.2.2
+ *  - تنسيق phi (fc' = 0.8*fcu، fy مباشرة) بدل معاملات الجزء γc/γs
+ *  - معامل القص: 0.17*sqrt(fc') بدل 0.16*sqrt(fcu/γc)
+ *  - حدود هندسية وتسليح أدنى بنصوص §9.8 / §9.6.1.2
  */
 class SBCJoistSlab : HordiSlabDesign {
 
@@ -56,7 +54,7 @@ class SBCJoistSlab : HordiSlabDesign {
         // SBC 304 §22.5.6.1 (printed p.174): Vc = 0.17*lambda*sqrt(fc')*bw*d at Nu=0
         private const val SBC_SHEAR_COEFF = 0.17
 
-        // SBC 304-4.2.2: Maximum reinforcement ratio for tension-controlled
+        // Practical ceiling on rib reinforcement ratio (no numbered SBC clause for a flat 4% cap)
         private const val MAX_REIN_RATIO = 0.04  // 4% gross area (SBC upper bound)
     }
 
@@ -155,7 +153,7 @@ class SBCJoistSlab : HordiSlabDesign {
                 AsReq = rho * beff * d
             }
         } else {
-            // ── Case 2: Neutral axis in web → T-section design (SBC 304-4.2.3) ──
+            // ── Case 2: Neutral axis in web → T-section design (SBC 304 §22.2) ──
             codeNotes.add("SBC 304 §22.2 (Whitney block): neutral axis in web — T-section design")
 
             // Moment capacity of flange: M_flange = 0.85 × fc × (beff - bw) × hf × (d - hf/2)
@@ -179,7 +177,7 @@ class SBCJoistSlab : HordiSlabDesign {
                     AsReq = AsWeb + AsFlange
                     rho = AsReq / (bw * d)
                 } else {
-                    warnings.add("SBC 304-4.2.3: Web compression failure — increase rib width or depth")
+                    warnings.add("SBC 304 §22.2: Web compression failure — increase rib width or depth")
                     AsReq = 0.025 * bw * d + 0.85 * fc * (beff - bw) * hf / fsd
                     rho = AsReq / (bw * d)
                 }
@@ -193,10 +191,11 @@ class SBCJoistSlab : HordiSlabDesign {
             }
         }
 
-        // ── SBC 304-4.2.2: Maximum reinforcement ratio check ──
+        // 0.375*beta1*fc'/fy tension-controlled strain ceiling (SBC 304 §21.2.2);
+        // 0.04 gross-area bound is a practical ceiling, not a numbered SBC clause.
         val rhoMax = min(MAX_REIN_RATIO, 0.375 * calculateBeta1(fcu) * fc / fsd)
         if (rho > rhoMax) {
-            warnings.add(String.format("SBC 304-4.2.2: ρ=%.4f > ρ_max=%.4f — section may be over-reinforced", rho, rhoMax))
+            warnings.add(String.format("SBC 304 §21.2.2 (tension-controlled limit): ρ=%.4f > ρ_max=%.4f — section may be over-reinforced", rho, rhoMax))
         }
 
         // ── Minimum reinforcement — SBC 304 §9.6.1.2 (printed p.67): greater of
@@ -211,8 +210,12 @@ class SBCJoistSlab : HordiSlabDesign {
         val barArea = PI * barDia * barDia / 4.0
         val nBars = ceil(AsDesign / barArea).toInt().coerceIn(1, 4)
         val AsProvided = nBars * barArea
+        val isAdequatelyProvided = AsProvided >= AsDesign
+        if (!isAdequatelyProvided) {
+            warnings.add(String.format("SBC 304: provided reinforcement (%dΦ%.0f = %.0f mm²) < required %.0f mm² — arrangement capped at 4 bars per rib; widen the rib or reduce spacing", nBars, barDia, AsProvided, AsDesign))
+        }
 
-        // ── Shear Design (SBC 304-4.3) ──
+        // ── Shear Design (SBC 304 §22.5) ──
         // Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1, printed p.174) x phi 0.75 (Table 21.2.1, printed p.169)
         // SBC 304 §9.8.1.5 (printed p.71): for joist construction Vc may be 1.1x the 22.5 value (flat,
         // not the engine's invented spacing-gated interpolation, which had no code basis)
@@ -222,7 +225,7 @@ class SBCJoistSlab : HordiSlabDesign {
 
         val isShearSafe = designShear <= Vc
         if (!isShearSafe) {
-            warnings.add("SBC 304-4.3: Design shear ${String.format("%.1f", designShear)} kN exceeds capacity ${String.format("%.1f", Vc)} kN")
+            warnings.add("SBC 304 §22.5.6.1: Design shear ${String.format("%.1f", designShear)} kN exceeds capacity ${String.format("%.1f", Vc)} kN")
         }
 
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
@@ -235,17 +238,17 @@ class SBCJoistSlab : HordiSlabDesign {
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
-        val isSafe = isGeometrySafe && isShearSafe && rho <= rhoMax && (!serv.evaluated || serv.safe)
+        val isSafe = isGeometrySafe && isShearSafe && isAdequatelyProvided && rho <= rhoMax && (!serv.evaluated || serv.safe)
         val utilizationRatio = if (Vc > 0) designShear / Vc else 2.0
 
         // ── Code notes ──
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
-        codeNotes.add("SBC 304 §8.4: Hordi/Joist Slab Design")
+        codeNotes.add("SBC 304 §9.8: Joist construction (Hordi/ribbed slab)")
         codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169); fc' = 0.8*fcu, fy direct")
         codeNotes.add(String.format("fcu=%.0f MPa → fcd=%.1f MPa, fsd=%.1f MPa", fcu, fc, fsd))
-        codeNotes.add(String.format("beff=%.0f mm (SBC 304-8.4.5), bw=%.0f mm", beff, bw))
+        codeNotes.add(String.format("beff=%.0f mm (SBC 304 Table 6.3.2.1, printed p.34), bw=%.0f mm", beff, bw))
         codeNotes.add(String.format("d=%.0f mm, As_req=%.1f mm², As_prov=%.1f mm² (%dΦ%.0f)", d, AsReq, AsProvided, nBars, barDia))
-        codeNotes.add(String.format("Shear coeff=%.2f (SBC 304-4.3.2), joist factor=%.2f", SBC_SHEAR_COEFF, joistShearFactor))
+        codeNotes.add(String.format("Shear Vc per SBC 304 §22.5.6.1 (printed p.174), joist factor=%.2f (§9.8.1.5, printed p.71)", joistShearFactor))
 
         return SlabDesignResult(
             requiredReinforcement = AsReq,
