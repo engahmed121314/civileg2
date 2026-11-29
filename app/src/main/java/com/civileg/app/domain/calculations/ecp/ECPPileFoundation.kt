@@ -304,6 +304,25 @@ class ECPPileFoundation : PileFoundationDesign {
      * Clay capacity: alpha-method for shaft, Nc*cu for end bearing.
      * ECP 203 references Meyerhof (1951) for cohesive soils.
      */
+    /**
+     * Unit adhesion on the shaft in clay (kN/m2).
+     * DRIVEN (displacement) concrete pile: El-Leithy, Deep Foundations (2016) printed p.44, table 4-4,
+     * timber/concrete rows, maximum adhesion Ca against cohesion c, linear between the table points.
+     * Other pile types: alpha * c (BORED alpha 0.35 p.40; CFA 0.7 and micropile 0.4 are app values, no
+     * source), never above 100 kN/m2 (p.40).
+     */
+    internal fun clayUnitAdhesion(pileType: PileType, cu: Double): Double {
+        if (pileType == PileType.DRIVEN) {
+            val c = doubleArrayOf(0.0, 12.5, 25.0, 50.0, 100.0, 200.0)
+            val ca = doubleArrayOf(0.0, 12.5, 24.0, 37.5, 47.5, 65.0)
+            if (cu >= c.last()) return ca.last()
+            for (i in 1 until c.size) {
+                if (cu <= c[i]) return ca[i - 1] + (ca[i] - ca[i - 1]) * (cu - c[i - 1]) / (c[i] - c[i - 1])
+            }
+        }
+        return kotlin.math.min(pileType.alpha * cu, MAX_UNIT_SHAFT)
+    }
+
     private fun calculateClayCapacity(
         input: PileInput,
         D: Double, L: Double,
@@ -315,7 +334,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // Average undrained shear strength along shaft (simplified: uniform)
         // For layered soil, integrate cu(z) over length
         // PILE-ALPHA-1: El-Leithy, Deep Foundations (2016) p.40: Fs = alpha * c_soil, not more than 100 kN/m2
-        val unitShaft = kotlin.math.min(alpha * cu, MAX_UNIT_SHAFT)
+        val unitShaft = clayUnitAdhesion(input.pileType, cu)
         val shaftResistance = unitShaft * perimeter * L  // kN
 
         // End bearing: 9*cu for deep foundations (ECP 203 (clause unverified))
@@ -1002,7 +1021,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // as the positive shaft resistance; sand keeps the beta method K * sigmaV' * tan(2/3 phi).
         val nsfStress = when (input.soilType) {
             com.civileg.app.domain.SoilType.CLAY,
-            com.civileg.app.domain.SoilType.MIXED -> kotlin.math.min(input.pileType.alpha * input.cu, MAX_UNIT_SHAFT)
+            com.civileg.app.domain.SoilType.MIXED -> clayUnitAdhesion(input.pileType, input.cu)
             com.civileg.app.domain.SoilType.SAND -> K * sigmaV * tan(input.phi * 0.67 * PI / 180.0)
             com.civileg.app.domain.SoilType.ROCK -> 0.0
         }
