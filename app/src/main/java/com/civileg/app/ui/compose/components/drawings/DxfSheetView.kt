@@ -131,6 +131,10 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
     }
     val aspect = if (bounds[2] > bounds[0] && bounds[3] > bounds[1]) ((bounds[2] - bounds[0]) / (bounds[3] - bounds[1])).toFloat().coerceIn(0.3f, 4f) else 1.4f
     // No drag or pinch handler: a one-finger drag over the sheet must keep scrolling the page.
+    // The sheet is an English drawing: lay it out left to right even inside the Arabic (RTL) screens, so it opens at its left edge.
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+    ) {
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
     ) {
@@ -184,6 +188,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                 }
             }
         }
+    }
     }
     }
 }
