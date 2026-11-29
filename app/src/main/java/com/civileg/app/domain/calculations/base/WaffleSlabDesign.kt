@@ -90,6 +90,8 @@ interface WaffleSlabDesign {
         val codeNotes: List<String> = emptyList(),
         val safetyChecks: List<SafetyCheckItem> = emptyList(),
         val ribDesign: RibDesignResult? = null,
+        /** Ribs spanning ly, designed as simply supported ribs under the full factored load (no two-way sharing). */
+        val ribDesignY: RibDesignResult? = null,
         val solidHeadDesign: SolidHeadDesignResult? = null,
         val punchingShearCheck: PunchingShearCheck? = null,
         val deflectionCheck: FlatSlabDesign.DeflectionResult? = null,

@@ -1830,7 +1830,10 @@ object ElementDxfDrawings {
         code: com.civileg.app.domain.calculations.beam.BeamBarLayout.Code,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
-        reviewNotes: List<String> = emptyList()
+        reviewNotes: List<String> = emptyList(),
+        /** Bars of the ribs spanning [lyMm]; 0 means not computed (concrete outline only). */
+        bottomDiaYMm: Double = 0.0,
+        bottomCountY: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && ribSpacingMm > ribWidthMm && ribWidthMm > 0 && ribHeightMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val r = (ribHeightMm / 3.0).coerceIn(50.0, 110.0)
@@ -1838,54 +1841,59 @@ object ElementDxfDrawings {
         val hTot = ribHeightMm + toppingMm
         val withStir = stirrupSpacingMm > 0.0 && stirrupDiaMm > 0.0
         val stirDia = if (withStir) stirrupDiaMm else 0.0
-        // Section (bottom of sheet)
+        // Sections (bottom of sheet): one per designed direction, drawn by the same code
         val secY = 800.0
-        val sxL = 300.0
         val flangeW = ribSpacingMm * f
         val ribW = ribWidthMm * f
-        val ribX = sxL + (flangeW - ribW) / 2.0
         val sc = coverMm * f
-        ex.addText(sxL, secY + hTot * f + 150.0, "RIB SECTION A-A (3:1)", r * 0.9, "TEXT")
-        // T outline: rib below, topping flange above
-        val yFl = secY + ribHeightMm * f
-        ex.addLine2D(ribX, secY, ribX + ribW, secY, "SLABS")
-        ex.addLine2D(ribX + ribW, secY, ribX + ribW, yFl, "SLABS")
-        ex.addLine2D(ribX + ribW, yFl, sxL + flangeW, yFl, "SLABS")
-        ex.addLine2D(sxL + flangeW, yFl, sxL + flangeW, secY + hTot * f, "SLABS")
-        ex.addLine2D(sxL + flangeW, secY + hTot * f, sxL, secY + hTot * f, "SLABS")
-        ex.addLine2D(sxL, secY + hTot * f, sxL, yFl, "SLABS")
-        ex.addLine2D(sxL, yFl, ribX, yFl, "SLABS")
-        ex.addLine2D(ribX, yFl, ribX, secY, "SLABS")
         val dia = bottomDiaMm * f
         val sdia = stirDia * f
-        if (withStir) {
-            val cw = ribW - 2.0 * sc
-            val ch = (hTot * f) - 2.0 * sc
-            val tail = Detailing.stirrupExt(stirrupDiaMm) * f
-            ex.addPolyline(closedStirrupPath(cw, ch, tail).map { (px, py) -> px + ribX + sc to py + secY + sc }, "0_REBAR_STIRRUP", closed = false)
-        }
         val sIns = sc + sdia
-        val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(code, ribWidthMm, bottomDiaMm.toInt(), bottomCount, coverMm, stirDia)
-        val rows = if (lay.rows.isEmpty()) listOf(bottomCount) else lay.rows
-        val rowStep = (bottomDiaMm + com.civileg.app.domain.calculations.beam.BeamBarLayout.rowGap(code)) * f
-        val innerL = ribX + sIns + dia / 2.0
-        val innerR = ribX + ribW - sIns - dia / 2.0
-        rows.forEachIndexed { row, n ->
-            val yy = secY + sIns + dia / 2.0 + row * rowStep
-            for (k in 0 until n) {
-                val xx = if (n == 1) (innerL + innerR) / 2.0 else innerL + k * (innerR - innerL) / (n - 1)
-                ex.rebar(xx, yy, dia)
+        val hasY = bottomCountY > 0 && bottomDiaYMm > 0.0
+        val rowsX = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(code, ribWidthMm, bottomDiaMm.toInt(), bottomCount, coverMm, stirDia).rows.ifEmpty { listOf(bottomCount) }
+        val rowsY = if (hasY) com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(code, ribWidthMm, bottomDiaYMm.toInt(), bottomCountY, coverMm, stirDia).rows.ifEmpty { listOf(bottomCountY) } else emptyList()
+        fun drawSection(sxL: Double, heading: String, mark: String, d0: Double, rows: List<Int>) {
+            val ribX = sxL + (flangeW - ribW) / 2.0
+            val dd = d0 * f
+            ex.addText(sxL, secY + hTot * f + 150.0, heading, r * 0.9, "TEXT")
+            val yFl = secY + ribHeightMm * f
+            ex.addLine2D(ribX, secY, ribX + ribW, secY, "SLABS")
+            ex.addLine2D(ribX + ribW, secY, ribX + ribW, yFl, "SLABS")
+            ex.addLine2D(ribX + ribW, yFl, sxL + flangeW, yFl, "SLABS")
+            ex.addLine2D(sxL + flangeW, yFl, sxL + flangeW, secY + hTot * f, "SLABS")
+            ex.addLine2D(sxL + flangeW, secY + hTot * f, sxL, secY + hTot * f, "SLABS")
+            ex.addLine2D(sxL, secY + hTot * f, sxL, yFl, "SLABS")
+            ex.addLine2D(sxL, yFl, ribX, yFl, "SLABS")
+            ex.addLine2D(ribX, yFl, ribX, secY, "SLABS")
+            if (withStir) {
+                val cw = ribW - 2.0 * sc
+                val ch = (hTot * f) - 2.0 * sc
+                val tail = Detailing.stirrupExt(stirrupDiaMm) * f
+                ex.addPolyline(closedStirrupPath(cw, ch, tail).map { (px, py) -> px + ribX + sc to py + secY + sc }, "0_REBAR_STIRRUP", closed = false)
             }
+            val rowStep = (d0 + com.civileg.app.domain.calculations.beam.BeamBarLayout.rowGap(code)) * f
+            val innerL = ribX + sIns + dd / 2.0
+            val innerR = ribX + ribW - sIns - dd / 2.0
+            rows.forEachIndexed { row, n ->
+                val yy = secY + sIns + dd / 2.0 + row * rowStep
+                for (k in 0 until n) {
+                    val xx = if (n == 1) (innerL + innerR) / 2.0 else innerL + k * (innerR - innerL) / (n - 1)
+                    ex.rebar(xx, yy, dd)
+                }
+            }
+            ex.addDimensionH(ribX, ribX + ribW, secY - 320.0, fmt(ribWidthMm), offset = 100.0)
+            ex.addDimensionH(sxL, sxL + flangeW, secY - 620.0, fmt(ribSpacingMm), offset = 100.0)
+            val rc = r * 0.8
+            callout(ex, mark, sxL - rc * 3.0, secY + sIns, innerL, secY + sIns + dd / 2.0, rc)
+            if (withStir) callout(ex, "S", sxL - rc * 3.0, secY + ribHeightMm * f * 0.6, ribX + sc, secY + ribHeightMm * f * 0.6, rc)
         }
-        ex.addDimensionH(ribX, ribX + ribW, secY - 320.0, fmt(ribWidthMm), offset = 100.0)
-        ex.addDimensionH(sxL, sxL + flangeW, secY - 620.0, fmt(ribSpacingMm), offset = 100.0)
-        ex.addDimensionV(secY, secY + hTot * f, sxL + flangeW + 150.0, fmt(hTot), offset = 100.0)
-        val rc = r * 0.8
-        callout(ex, "1", sxL - rc * 3.0 + 0.0, secY + sIns, innerL, secY + sIns + dia / 2.0, rc)
-        if (withStir) callout(ex, "2", sxL - rc * 3.0, secY + ribHeightMm * f * 0.6, ribX + sc, secY + ribHeightMm * f * 0.6, rc)
+        drawSection(300.0, "RIB SECTION A-A, ALONG X (3:1)", "1", bottomDiaMm, rowsX)
+        ex.addDimensionV(secY, secY + hTot * f, 300.0 + flangeW + 150.0, fmt(hTot), offset = 100.0)
+        if (hasY) drawSection(300.0 + flangeW + 900.0, "RIB SECTION B-B, ALONG Y (3:1)", "3", bottomDiaYMm, rowsY)
+        val rows = rowsX
         // Elevation of one rib spanning lx
         val elevY = secY + hTot * f + 1100.0
-        ex.addText(0.0, elevY + hTot + 150.0, "RIB ELEVATION (SPAN ${fmt(lxMm)} mm)", r * 0.9, "TEXT")
+        ex.addText(0.0, elevY + hTot + 150.0, "RIB ELEVATION (ALONG X, SPAN ${fmt(lxMm)} mm)", r * 0.9, "TEXT")
         ex.rect(0.0, elevY, lxMm, ribHeightMm, "SLABS")
         ex.rect(0.0, elevY + ribHeightMm, lxMm, toppingMm, "SLABS")
         val yb = elevY + coverMm + stirDia + bottomDiaMm / 2.0
@@ -1895,7 +1903,7 @@ object ElementDxfDrawings {
             while (x <= lxMm - coverMm) { ex.addLine2D(x, elevY + coverMm, x, elevY + hTot - coverMm, "0_REBAR_STIRRUP"); x += stirrupSpacingMm }
         }
         callout(ex, "1", lxMm * 0.30, yb - r * 2.6, lxMm * 0.30, yb, r)
-        if (withStir) callout(ex, "2", lxMm * 0.60, elevY + hTot + r * 2.2, lxMm * 0.60, elevY + hTot - coverMm - 10.0, r)
+        if (withStir) callout(ex, "S", lxMm * 0.60, elevY + hTot + r * 2.2, lxMm * 0.60, elevY + hTot - coverMm - 10.0, r)
         ex.addDimensionH(0.0, lxMm, elevY - 420.0, fmt(lxMm), offset = 100.0)
         // Plan of one panel, true scale: ribs both ways, quarter heads and columns at the corners
         val planY = elevY + hTot + 900.0
@@ -1926,7 +1934,7 @@ object ElementDxfDrawings {
         }
         ex.addText(hq + 60.0, planY + 60.0, "SOLID HEAD ${fmt(solidHeadMm)} (COLUMN ${fmt(columnMm)})", r * 0.7, "TEXT")
         ex.addText(lxMm * 0.25, planY + lyMm * 0.5, "RIBS ALONG X (SPAN ${fmt(lxMm)}): BARS BY CALC, ${nRibsX} RIBS", r * 0.8, "TEXT")
-        ex.addText(lxMm * 0.25, planY + lyMm * 0.5 - r * 1.6, "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT DESIGNED", r * 0.8, "TEXT")
+        ex.addText(lxMm * 0.25, planY + lyMm * 0.5 - r * 1.6, if (hasY) "RIBS ALONG Y (SPAN ${fmt(lyMm)}): BARS BY CALC, ${nRibsY} RIBS" else "RIBS ALONG Y (SPAN ${fmt(lyMm)}): NOT COMPUTED", r * 0.8, "TEXT")
         ex.addDimensionH(0.0, lxMm, planY - 300.0, fmt(lxMm), offset = 100.0)
         ex.addDimensionV(planY, planY + lyMm, -300.0, fmt(lyMm), offset = 100.0)
         // Shapes panel and schedule
@@ -1935,10 +1943,15 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         val b1 = Detailing.withLaps(barLen, bottomDiaMm, fyMpa, fcP, false)
         shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount * nRibsX, cutMm = b1.first)
+        if (hasY) {
+            val barLenY = lyMm - 2.0 * coverMm
+            val b3 = Detailing.withLaps(barLenY, bottomDiaYMm, fyMpa, fcP, false)
+            shapes += BarShape("3", listOf(0.0 to 0.0, barLenY to 0.0), bottomDiaYMm, 0.0, bottomCountY * nRibsY, cutMm = b3.first)
+        }
         if (withStir) {
             val cw = ribWidthMm - 2.0 * coverMm
             val ch = hTot - 2.0 * coverMm
-            shapes += BarShape("2", closedStirrupPath(cw, ch, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, stirrupSpacingMm,
+            shapes += BarShape("S", closedStirrupPath(cw, ch, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, stirrupSpacingMm,
                 nRibsX * (kotlin.math.ceil(lxMm / stirrupSpacingMm).toInt()), closedStirrupNoLabel, Detailing.stirrupCut(cw, ch, stirrupDiaMm))
         }
         val panelW = maxOf(1800.0, lxMm * 0.3)
@@ -1949,7 +1962,8 @@ object ElementDxfDrawings {
         n += "Mark 1: ${bottomCount} bars per rib in ${rows.size} row(s) ${rows.joinToString("+")}, laid out by BeamBarLayout (same bar count as the calc); marks scheduled for the ${nRibsX} ribs spanning ${fmt(lxMm)} mm only"
         if (!withStir) n += "Stirrups: not computed for this code, none drawn or scheduled"
         n += "Solid head steel, topping mesh and deflection: not computed, not drawn"
-        n += "Ribs spanning ${fmt(lyMm)} mm are not designed by the calc: concrete outline only, no bars"
+        if (hasY) n += "Mark 3: ${bottomCountY}Ø${fmt(bottomDiaYMm)} per rib in ${rowsY.size} row(s) ${rowsY.joinToString("+")} for the ${nRibsY} ribs spanning ${fmt(lyMm)} mm. Each direction is a simply supported rib carrying the full factored load (no two-way load sharing, conservative); the books' two-way method is not applied"
+        else n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
         n += "Section 3:1, plan at true scale, rib positions are a schematic (centred in the panel); cover ${fmt(coverMm)} mm"
         ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n)
     }

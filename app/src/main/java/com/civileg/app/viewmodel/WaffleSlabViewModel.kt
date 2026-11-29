@@ -120,8 +120,25 @@ class WaffleSlabViewModel @Inject constructor(
      */
     /** Standalone DXF sheet for the current waffle slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        // The earlier sheet drew a solid slab rectangle with the rib bars at slab spacing: no ribs, no topping. No sheet until the rib sheet exists.
-        return null
+        val res = _result.value ?: return null
+        val input = lastInput ?: return null
+        // No adopted rib flexure steel means no drawing: never draw assumed bars.
+        val ribBars = res.ribDesign?.flexureReinforcement ?: return null
+        val ribY = res.ribDesignY?.flexureReinforcement
+        val stir = res.ribDesign?.shearReinforcement
+        val code = if (input.designCode == DesignCode.ECP) com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP
+                   else com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI
+        return com.civileg.app.utils.ElementDxfDrawings.ribSheet(
+            title = "WAFFLE SLAB",
+            lxMm = input.lx, lyMm = input.ly,
+            ribSpacingMm = input.ribSpacing, ribWidthMm = input.ribWidth, ribHeightMm = input.ribHeight,
+            toppingMm = input.toppingThickness, solidHeadMm = input.solidHeadSize, columnMm = input.columnWidth,
+            coverMm = input.clearCover,
+            bottomDiaMm = ribBars.diameter.toDouble(), bottomCount = ribBars.bars,
+            stirrupDiaMm = stir?.stirrupDiameter ?: 0.0, stirrupSpacingMm = stir?.stirrupSpacing ?: 0.0,
+            code = code, fyMpa = input.fy, fcuMpa = input.fcu,
+            bottomDiaYMm = ribY?.diameter?.toDouble() ?: 0.0, bottomCountY = ribY?.bars ?: 0
+        )
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */

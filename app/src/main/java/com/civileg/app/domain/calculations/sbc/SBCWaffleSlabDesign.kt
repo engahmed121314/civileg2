@@ -85,6 +85,15 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             totalLoad = wu,
             loadCombination = LoadCombination.DEAD_LIVE
         )
+        val ribDesignY = designRib(
+            fcu = input.fcu, fy = input.fy,
+            ribWidth = input.ribWidth, ribHeight = input.ribHeight,
+            ribSpacing = input.ribSpacing,
+            clearSpan = input.ly,
+            totalLoad = wu,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        warnings.addAll(ribDesignY.warnings.map { "Ribs along Y: $it" })
         warnings.addAll(ribDesign.warnings)
         codeNotes.addAll(ribDesign.codeNotes)
 
@@ -118,11 +127,12 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
                 (input.lx / input.ribSpacing * input.ly / input.ribSpacing)
         val concreteVolume = ribVolume + toppingVolume + solidHeadVolume
         val providedSteel = ribDesign.flexureReinforcement.providedArea
-        val steelWeight = ((numRibsX * providedSteel * (input.ly / 1000.0) / 1e6) + (numRibsY * providedSteel * (input.lx / 1000.0) / 1e6)) * STEEL_UNIT_WEIGHT
+        val providedSteelY = ribDesignY.flexureReinforcement.providedArea
+        val steelWeight = ((numRibsX * providedSteelY * (input.ly / 1000.0) / 1e6) + (numRibsY * providedSteel * (input.lx / 1000.0) / 1e6)) * STEEL_UNIT_WEIGHT
 
-        val isSafe = ribDesign.isSafe && punchingShearCheck.isSafe && com.civileg.app.domain.calculations.base.WaffleHeadCalc.HEAD_FLEXURE_AND_DEFLECTION_COMPUTED
+        val isSafe = ribDesign.isSafe && ribDesignY.isSafe && punchingShearCheck.isSafe && com.civileg.app.domain.calculations.base.WaffleHeadCalc.HEAD_FLEXURE_AND_DEFLECTION_COMPUTED
         val punchUtil = punchingShearCheck.utilizationRatio
-        val utilizationRatio = maxOf(ribDesign.utilizationRatio, punchUtil)
+        val utilizationRatio = maxOf(ribDesign.utilizationRatio, ribDesignY.utilizationRatio, punchUtil)
 
         if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a SBC 304-CR-18 check failed or is not computed")
         if (utilizationRatio > 1.0) warnings.add("⚠ Utilization ratio = ${String.format("%.2f", utilizationRatio)} > 1.0")
@@ -137,6 +147,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
             ribDesign = ribDesign,
+            ribDesignY = ribDesignY,
             solidHeadDesign = solidHeadDesign,
             punchingShearCheck = punchingShearCheck,
             deflectionCheck = deflectionCheck,
