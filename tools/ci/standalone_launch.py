@@ -622,9 +622,16 @@ if os.path.exists("tools/ci/SHEETS_ONLY"):
             log.append((prefix + "_calc", got)); time.sleep(4)
             for k in range(6):
                 scroll_up(2); shot(prefix + f"-res-{k}"); dump(prefix + f"-res-{k}")
-            scroll_top(1)
+            # Bring the drawing card ("تفاصيل التسليح" or the slab title) into view, then sweep it sideways at the card's own height.
+            cy = 1000
+            for _try in range(10):
+                hit = [b for t, b in nodes(dump(prefix + "-card")) if t.strip() in ("تفاصيل التسليح", "لوحة تسليح البلاطة", "مسقط التسليح")]
+                if hit and 250 < hit[0][1] < 1100:
+                    cy = hit[0][3] + 500; break
+                if hit and hit[0][1] <= 250: scroll_top(1)
+                else: scroll_up(1)
             for hk, (xa, xb) in enumerate(((850, 250), (850, 250), (850, 250), (250, 850), (250, 850))):
-                adb("shell", "input", "swipe", str(xa), "1000", str(xb), "1000", "300"); time.sleep(0.8)
+                adb("shell", "input", "swipe", str(xa), str(min(cy, 1900)), str(xb), str(min(cy, 1900)), "300"); time.sleep(0.8)
                 shot(prefix + f"-h{hk}")
             log.append((prefix + "_reinf_tab", tap_text(["تسليح"], prefix + "-reinf", exact=True))); time.sleep(2)
             for k in range(4):
