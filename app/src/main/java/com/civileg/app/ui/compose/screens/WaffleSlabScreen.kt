@@ -353,7 +353,7 @@ fun WaffleSlabScreen(
                         ResultDataCard(
                             stringResource(R.string.waffle_slab_solid_head_design),
                             listOf(
-                                "Head flexure" to "not computed",
+                                "Head flexure" to "PRELIMINARY: required As in the code notes (ECP only), bars not selected",
                                 "Deflection" to "not computed",
                                 "Status" to "PRELIMINARY"
                             ),

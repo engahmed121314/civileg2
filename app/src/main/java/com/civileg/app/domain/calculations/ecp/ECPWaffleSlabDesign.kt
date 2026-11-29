@@ -118,17 +118,16 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         // ── Column load, punching at the solid head (sourced); head flexure and deflection are not computed ──
         val columnLoad = wu * input.lx * input.ly / 1e6  // kN: tributary area x factored wu (wu already includes the dead load entered)
         codeNotes.add("Column load = wu x lx x ly = ${String.format("%.1f", columnLoad)} kN (tributary area, factored once)")
-        val punchingShearCheck = checkPunchingShear(
-            fcu = input.fcu, fy = input.fy,
-            solidHeadSize = input.solidHeadSize,
-            columnSize = input.columnWidth,
-            axialLoad = columnLoad,
-            shear = columnLoad,
-            totalDepth = input.ribHeight + input.toppingThickness
-        )
+        val punchingShearCheck = com.civileg.app.domain.calculations.base.WaffleHeadCalc.punching(
+            com.civileg.app.domain.calculations.base.WaffleHeadCalc.Code.ECP, input.fcu, input.solidHeadSize, input.columnWidth,
+            input.ribHeight + input.toppingThickness, columnLoad, wu)
+        codeNotes.add("Punching: Vu = Qup = Ru - wu (c+d)^2 (ECP 203-2025 Fig 6-12c p.6-28, Eq 4-44 p.4-26); d from the assumed 16 mm head bar")
+        codeNotes.addAll(com.civileg.app.domain.calculations.base.WaffleHeadCalc.ecpHeadFlexure(
+            input.fcu, input.fy, input.lx, input.ly, input.columnWidth, input.ribHeight + input.toppingThickness,
+            wu, input.deadLoad, input.liveLoad).notes)
         val solidHeadDesign: WaffleSlabDesign.SolidHeadDesignResult? = null
         val deflectionCheck: com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult? = null
-        warnings.add("Solid head flexural reinforcement is not computed (no sourced procedure in this engine); the result is PRELIMINARY")
+        warnings.add("Solid head flexure is PRELIMINARY (flat-slab method on a waffle slab, conditions not met, see notes); the result is PRELIMINARY")
         warnings.add("Waffle slab deflection is not computed (no sourced procedure in this engine); the result is PRELIMINARY")
 
         // ── 8. Quantities ────────────────────────────────────────────
