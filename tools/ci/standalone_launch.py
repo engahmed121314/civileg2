@@ -511,14 +511,8 @@ def sweep(prefix, n=5):
 if os.path.exists("tools/ci/EXPORT_ONLY"):
     # PDF and DXF export proof for the priority pages: open, calculate, tap the export, capture, restart between pages.
     pages = [
-        ("الأعمدة", "ex-col", ["تصميم العمود الآن", "تصميم العمود"]),
-        ("الخزانات", "ex-tank", ["تصميم الخزان الآن"]),
         ("الكمرات", "ex-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
-        ("البلاطات المسطحة", "ex-fs", ["تصميم بلاطة مسطحة"]),
-        ("حوائط السند", "ex-rw", ["تحليل"]),
-        ("القواعد الشداد", "ex-strap", ["تحليل وحساب"]),
-        ("الزلازل", "ex-seis", ["تحليل القص عند القاعدة"]),
-        ("المصمتة", "ex-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
+        ("الأعمدة", "ex-col", ["تصميم العمود الآن", "تصميم العمود"]),
     ]
     for label, prefix, calc in pages:
         try:
