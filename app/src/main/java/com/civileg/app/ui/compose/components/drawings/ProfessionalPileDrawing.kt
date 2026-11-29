@@ -343,15 +343,18 @@ fun ProfessionalPileDrawing(
                 "Ø${safeDia.toInt()}", dimColor, cfg.dimTextSize, offset = 10f
             )
 
-            // Rebar label
-            drawTextAnnotated(
-                "${longitBars}Ø$longitDia",
-                pileCX + pileDrawR + 14f, pileCY - 6f, rebarColor, cfg.dimTextSize, bold = true
-            )
-            drawTextAnnotated(
-                "ties Ø$tiesDia @$tiesSpacing",
-                pileCX + pileDrawR + 14f, pileCY + 8f, stirrupColor, cfg.valueLabelTextSize
-            )
+            // Rebar label: wrapped on 3 short lines and clamped inside the sheet
+            // (one long line was cut at the page edge and the two lines overprinted)
+            val lblSize = cfg.valueLabelTextSize
+            val lblLines = listOf("${longitBars}Ø$longitDia", "ties Ø$tiesDia", "@$tiesSpacing")
+            val lblW = lblLines.maxOf { it.length } * lblSize * 0.6f
+            val lblX = min(pileCX + pileDrawR + 14f, w - margin * 0.5f - lblW)
+            lblLines.forEachIndexed { i, t ->
+                drawTextAnnotated(
+                    t, lblX, pileCY - lblSize * 0.4f + i * lblSize * 1.3f,
+                    if (i == 0) rebarColor else stirrupColor, lblSize, bold = (i == 0)
+                )
+            }
         }
 
         // ══════════════════════════════════════════════════
@@ -506,27 +509,29 @@ fun ProfessionalPileDrawing(
 
             val headers = listOf("Mark", "Description", "Dia", "Qty", "Spacing")
             val colWidths = listOf(
-                tblW * 0.08f, tblW * 0.34f, tblW * 0.14f,
-                tblW * 0.16f, tblW * 0.28f
+                tblW * 0.09f, tblW * 0.41f, tblW * 0.14f,
+                tblW * 0.12f, tblW * 0.24f
             )
             val rows = listOf(
-                listOf("\u2460", "Pile Longitudinal", "Ø$longitDia", "$longitBars", "-"),
+                listOf("\u2460", "Pile Long. Bars", "Ø$longitDia", "$longitBars", "-"),
                 listOf("\u2461", "Pile Ties", "Ø$tiesDia", "-", "@$tiesSpacing"),
                 listOf("\u2462", "Cap Bottom X", "Ø$capRebarDia", "$capRebarCount", "@200"),
                 listOf("\u2463", "Cap Bottom Y", "Ø$capRebarDia", "$capRebarCount", "@200")
             )
 
+            // sizes follow the text size (text is density-scaled, cfg row heights are not)
+            val tblText = cfg.tableTextSize * 0.8f
             drawReinforcementTable(
-                x = tblLeft, y = tblTop + 4f,
+                x = tblLeft, y = tblTop + tblText * 0.6f,
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
-                rowHeight = cfg.tableRowHeight,
-                headerHeight = cfg.tableHeaderHeight,
+                rowHeight = maxOf(cfg.tableRowHeight, tblText * 2.0f),
+                headerHeight = maxOf(cfg.tableHeaderHeight, tblText * 2.2f),
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = cfg.dimTextSize
+                textSize = tblText
             )
         }
 
