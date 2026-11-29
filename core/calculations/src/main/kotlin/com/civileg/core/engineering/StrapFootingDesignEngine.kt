@@ -42,7 +42,9 @@ object StrapFootingDesignEngine {
         /** Code hook: required tension steel mm2 for (Mu kN.m, b, d, fcu, fy); NaN when the section is over-reinforced. When null the legacy phi/Rn method is used. */
         val flexureAs: ((Double, Double, Double, Double, Double) -> Double)? = null,
         /** Code hook: concrete shear stress MPa used for the strap beam with stirrups. When null the legacy 0.17*sqrt(fcu) is used. */
-        val beamQcu: Double? = null
+        val beamQcu: Double? = null,
+        /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed pp.2-32..2-34) by exposure class, no single cast-against-earth value located. */
+        val cover: Double = 75.0
     )
 
     data class ReinforcementResult(
@@ -98,7 +100,6 @@ object StrapFootingDesignEngine {
 
     private const val PI = Math.PI
     private const val PHI_FLEXURE = 0.90
-    private const val COVER = 60.0 // mm (foundations exposed to earth)
 
     private fun barArea(dia: Double): Double = PI / 4.0 * dia * dia
     private fun roundUp(value: Double, step: Double): Double = ceil(value / step) * step
@@ -158,7 +159,7 @@ object StrapFootingDesignEngine {
         hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean
     ): Pair<Double, Double> {
         if (hook == null) {
-            val perimeter = 2.0 * ((colB + d) + (colT + d)) / 1000.0 // m
+            val perimeter = 2.0 * ((colB + d) + (colT + d))          // mm
             val vu = pu - qu * ((colB + d) * (colT + d)) / 1e6       // kN
             val vc = 0.33 * sqrt(fcu) * perimeter * d / 1000.0       // kN
             return vu to vc
@@ -176,7 +177,7 @@ object StrapFootingDesignEngine {
     /** السماكة المطلوبة من قص الاختراق (punching) عند العمود. */
     private fun requiredThickness(
         pu: Double, colB: Double, colT: Double, qu: Double, fcu: Double,
-        hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean
+        hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean, cover: Double
     ): Double {
         var d = 150.0
         while (d <= 2000.0) {
@@ -184,7 +185,7 @@ object StrapFootingDesignEngine {
             if (vc >= vu) break
             d += 10.0
         }
-        return roundUp(d + COVER, 25.0).coerceAtLeast(300.0)
+        return roundUp(d + cover, 25.0).coerceAtLeast(300.0)
     }
 
     fun design(inputs: Inputs): Result {
@@ -246,20 +247,23 @@ object StrapFootingDesignEngine {
         steps.add("Footing 2: A = R2/q = ${"%.2f".format(r2 / qAllow)} m² → ${"%.2f".format(a2)}×${"%.2f".format(b2)} m (q = ${"%.1f".format(q2)} kPa)")
 
         // ── 4. السماكة من قص الاختراق ──
+        // Vu = Pu(column) − qu·A_crit, where qu is the factored SOIL PRESSURE under each footing = R·γ/A
+        // (strap action makes R1 > P1 and R2 < P2, so qu is NOT Pu/A).
+        val cover = inputs.cover
         val pu1 = p1 * loadFactor
         val pu2 = p2 * loadFactor
-        val qu1 = pu1 / area1
-        val qu2 = pu2 / area2
-        val h1 = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true)
-        val h2 = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false)
-        val d1 = h1 - COVER
-        val d2 = h2 - COVER
+        val qu1 = r1 * loadFactor / area1
+        val qu2 = r2 * loadFactor / area2
+        val h1 = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true, cover)
+        val h2 = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false, cover)
+        val d1 = h1 - cover
+        val d2 = h2 - cover
 
         steps.add("Thickness 1 (punching) = ${"%.0f".format(h1)} mm ; Thickness 2 = ${"%.0f".format(h2)} mm")
 
         // ── 5. فحص الاختراق الفعلي ──
-        val punch1 = punching(pu1, inputs.column1Width, inputs.column1Depth, h1, qu1, fcu, inputs.punchingQcup, true)
-        val punch2 = punching(pu2, inputs.column2Width, inputs.column2Depth, h2, qu2, fcu, inputs.punchingQcup, false)
+        val punch1 = punching(pu1, inputs.column1Width, inputs.column1Depth, h1, qu1, fcu, inputs.punchingQcup, true, cover)
+        val punch2 = punching(pu2, inputs.column2Width, inputs.column2Depth, h2, qu2, fcu, inputs.punchingQcup, false, cover)
 
         // ── 6. تسليح القواعد (انحناء عند وجه العمود) ──
         val pOut1 = max(x1 - col1Half, 0.05)
@@ -282,7 +286,7 @@ object StrapFootingDesignEngine {
         val vs = abs(p1 - r1) * loadFactor       // kN
         val strapW = inputs.strapBeamWidth
         val strapDepth = 1000.0
-        val ds = strapDepth - 75.0
+        val ds = strapDepth - cover
         val asStrap = flexureSteel(ms, strapW, ds, strapDepth, fy, fcu, inputs.flexureAs, flexFails, "Strap beam")
         val strapTop = chooseBars(asStrap, strapW, 20.0, 60.0, 200.0)
         val asStrapBottom = max(0.2 * asStrap, 0.0015 * strapW * strapDepth)
@@ -316,6 +320,7 @@ object StrapFootingDesignEngine {
         if (!shearOk) warnings.add("مقاومة القص للكمر الرابط غير كافية — زد التسليح العرضي أو العمق.")
 
         codeNotes.add("Strap Footing — Unified Engine (uniform soil pressure method)")
+        codeNotes.add("Cover = ${"%.0f".format(cover)} mm (design input; SBC 304-CR-18 Table 20.6.1.3.1 p.165 = 75 mm cast against ground; ECP 203-2025 Tables 2-21..2-23 pp.2-32..2-34 durability minima by exposure)")
         codeNotes.add("ردود الفعل: R1 = ${"%.1f".format(r1)} kN, R2 = ${"%.1f".format(r2)} kN")
 
         return Result(
@@ -353,6 +358,6 @@ object StrapFootingDesignEngine {
 
     private fun punching(
         pu: Double, colB: Double, colT: Double, h: Double, qu: Double, fcu: Double,
-        hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean
-    ): Pair<Double, Double> = punchVuVc(pu, colB, colT, h - COVER, qu, fcu, hook, edge)
+        hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean, cover: Double
+    ): Pair<Double, Double> = punchVuVc(pu, colB, colT, h - cover, qu, fcu, hook, edge)
 }
