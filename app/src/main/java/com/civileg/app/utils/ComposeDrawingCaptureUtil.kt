@@ -143,7 +143,15 @@ suspend fun GraphicsLayer.captureToAndroidBitmap(): Bitmap? {
         if (size.width <= 0 || size.height <= 0) {
             null
         } else {
-            toImageBitmap().asAndroidBitmap()
+            // Hide the sheet zoom buttons for two frames so the layer is re-recorded without them.
+            com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = true
+            try {
+                androidx.compose.runtime.withFrameNanos { }
+                androidx.compose.runtime.withFrameNanos { }
+                toImageBitmap().asAndroidBitmap()
+            } finally {
+                com.civileg.app.ui.compose.components.drawings.DxfSheetControls.hidden.value = false
+            }
         }
     } catch (t: Throwable) {
         t.printStackTrace()

@@ -278,7 +278,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
         }
     }
     // Buttons for zoom without a pinch (also used by the launch evidence): zoom in, zoom out, reset.
-    Row(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
+    if (!DxfSheetControls.hidden.value) Row(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
         listOf("+", "-", "1:1").forEach { label ->
             Text(
                 text = label, color = Color.White, fontSize = 16.sp,
@@ -299,3 +299,8 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
 
 /** Draw size of sheet text in px per sheet unit of text height at scale 1 (also used to measure the bounds). */
 private const val TEXT_SCALE = 1.2
+
+/** Set while a screen is captured for a PDF, so the zoom buttons are not printed into the report. */
+object DxfSheetControls {
+    val hidden = mutableStateOf(false)
+}

@@ -172,9 +172,9 @@ class BeamViewModel @Inject constructor(
     /** Standalone DXF sheet for the current beam design (null when no result). */
     fun buildDxfDrawing(forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        // The file export stays blocked while the code review is incomplete; the on-screen card shows the same sheet
-        // with a PRELIMINARY line, next to the UNVERIFIED status the card already carries.
-        if (!res.codeAcceptanceComplete && !forScreen) return null
+        // The file export is issued once every numeric check passes. While the code review still lists unresolved
+        // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
+        if (!res.isSafe && !forScreen) return null
         if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
         val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
         val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
@@ -196,6 +196,7 @@ class BeamViewModel @Inject constructor(
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
+                *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
                 "Cover 50 mm is the page default, not a verified exposure class",
                 "Bar values: SBC 304-CR-2018 Table 25.3.2 p.212 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1 p.211, Table 25.5.2.1 p.215 (lap 1.3 ld)",
                 "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)",
@@ -211,8 +212,7 @@ class BeamViewModel @Inject constructor(
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
-        if (_result.value?.codeAcceptanceComplete != true) {
-            _errorMessage.value = "Export pending: complete the listed case/code checks before issuing drawings or BBS."
+        if (_result.value?.isSafe != true) {
             onComplete(null)
             return
         }
@@ -235,8 +235,7 @@ class BeamViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val res = _result.value ?: return
-        if (!res.codeAcceptanceComplete) {
-            _errorMessage.value = "Export pending: complete the listed case/code checks before issuing drawings or BBS."
+        if (!res.isSafe) {
             onComplete(null)
             return
         }
@@ -316,6 +315,7 @@ class BeamViewModel @Inject constructor(
                     "Steel Weight (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)" to "${String.format("%.1f", res.steelWeight)} kg",
                     "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
                 )
+                res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
                 
                 if (res.stirrups.zones.isNotEmpty()) {
                     res.stirrups.zones.forEachIndexed { i, zone ->
@@ -339,6 +339,7 @@ class BeamViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)
