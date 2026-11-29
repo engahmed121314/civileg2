@@ -208,10 +208,10 @@ class SBCRetainingWall : RetainingWallDesign {
         // 7. تجميع فحوصات الأمان — SBC 304
         // ══════════════════════════════════════════════════════════════
         val checks = listOf(
-            WallSafetyCheck("OT FS", otFS >= OT_FS_LIMIT, otFS, OT_FS_LIMIT,
-                "SBC 304: FS=${"%.2f".format(otFS)} >= ${OT_FS_LIMIT}"),
-            WallSafetyCheck("Sliding FS", slideFS >= SLIDE_FS_LIMIT, slideFS, SLIDE_FS_LIMIT,
-                "SBC 304: FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT}"),
+            WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
+                "SBC 304: FS=${"%.2f".format(otFS)} >= ${otLimit}"),
+            WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
+                "SBC 304: FS=${"%.2f".format(slideFS)} >= ${slideLimit}"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As * 0.95, AsProv, As,
@@ -233,7 +233,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
-            "FS_OT ≥ ${OT_FS_LIMIT}, FS_Slide ≥ ${SLIDE_FS_LIMIT} (SBC §13)"
+            "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (SBC §13)"
         )
 
         if (hWater > 0) {
