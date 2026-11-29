@@ -188,6 +188,8 @@ class ACIPileFoundation : PileFoundationDesign {
         val allowablePerPile = capacity.allowableCapacity * groupResult.efficiencyFactor
         val axialDemandPerPile = loadPerPile + negSkinFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        // PILE-CONC-1: El-Leithy Deep Foundations p.36, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
+        val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val axialOk = axialUtil <= 1.0
         val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
             input.lateralLoad / lateralResult.allowableLateralCapacity
@@ -205,12 +207,13 @@ class ACIPileFoundation : PileFoundationDesign {
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
             "lateral load" to lateralUtilRatio,
-            "pile longitudinal steel" to steelUtil
+            "pile longitudinal steel" to steelUtil,
+            "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
-        val maxUtil = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil)
+        val maxUtil = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
         // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
         val overallSafe = axialOk && lateralOk && settlement.isOk && pileReinf.isSafe &&
-            capResult.punchingShearOk && capResult.beamShearOk
+            capResult.punchingShearOk && capResult.beamShearOk && concreteUtil <= 1.0
 
         if (!axialOk) warnings.add(String.format(
             "Pile axial %.0f kN per pile (load %.0f + dragload %.0f) > allowable %.0f kN per pile",

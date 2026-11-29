@@ -155,6 +155,8 @@ class ECPPileFoundation : PileFoundationDesign {
         val allowablePerPile = capacityResult.allowableCapacity * groupResult.efficiencyFactor
         val axialDemandPerPile = loadPerPile + negFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        // PILE-CONC-1: El-Leithy Deep Foundations p.36, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
+        val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.allowableSettlement > 0.0)
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
         val punchingUtil = if (capResult.punchingShearCapacity > 0.0)
@@ -167,7 +169,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // required one); it reports 100% so a steel failure can never sit under a passing utilisation figure.
         val steelUtil = if (pileReinforcement.isSafe) 0.0 else 1.0
 
-        val utilizationRatio = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil)
+        val utilizationRatio = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         val isSafe = utilizationRatio <= 1.0
         val governingCheck = listOf(
             "axial capacity (load + dragload)" to axialUtil,
@@ -175,7 +177,8 @@ class ECPPileFoundation : PileFoundationDesign {
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
             "lateral load" to lateralUtil,
-            "pile longitudinal steel" to steelUtil
+            "pile longitudinal steel" to steelUtil,
+            "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
 
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)

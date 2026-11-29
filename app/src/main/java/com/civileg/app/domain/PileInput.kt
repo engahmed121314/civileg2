@@ -235,3 +235,17 @@ object BookPileGeotech {
         return Pair(fs * perimeter * L, nqTable45(phiPrime) * sig(L) * area * embedmentFactor)
     }
 }
+
+/**
+ * Pile concrete working-stress check. El-Leithy, Deep Foundations (2016) printed p.36: Qall(pile) = A_pile x F_co,
+ * F_co = axial compressive strength of concrete = 4.0 to 5.0 N/mm2 (the book's worked examples use 4.5, p.37, and 5.0, p.47).
+ * The lower bound 4.0 N/mm2 is used (conservative; the book gives no rule to choose inside the range).
+ * Demand is the service load on one pile including dragload (kN). Returns demand / (A_pile x 4.0 N/mm2).
+ */
+fun pileConcreteWorkingUtil(pileDiameterMm: Double, demandPerPileKn: Double): Double {
+    val areaMm2 = Math.PI * pileDiameterMm * pileDiameterMm / 4.0
+    val capacityKn = areaMm2 * PILE_CONCRETE_FCO_N_MM2 / 1000.0
+    return if (capacityKn > 0.0) demandPerPileKn / capacityKn else 0.0
+}
+
+const val PILE_CONCRETE_FCO_N_MM2 = 4.0  // El-Leithy p.36 lower bound of 4.0 to 5.0
