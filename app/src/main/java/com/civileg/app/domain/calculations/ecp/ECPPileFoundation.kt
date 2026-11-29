@@ -948,16 +948,19 @@ class ECPPileFoundation : PileFoundationDesign {
             PileType.MICROPILE -> 0.6
         }
 
-        // Delta = friction angle between pile and soil
-        val deltaFactor = when (input.soilType) {
-            com.civileg.app.domain.SoilType.CLAY -> 0.5  // delta = 0.5 * cu approach
-            com.civileg.app.domain.SoilType.SAND -> tan(input.phi * 0.67 * PI / 180.0)  // delta ≈ 2/3 * phi
-            com.civileg.app.domain.SoilType.MIXED -> 0.4
+        // Unit negative skin friction (kN/m2).
+        // PILE-NSF-1: clay used K * sigmaV * 0.5 under the comment "delta = 0.5 * cu approach". That 0.5 is not
+        // an angle and not an adhesion: it is a multiplier on the effective stress, and for the default cu = 50 kPa
+        // it gave 36.5 kPa of negative unit friction against the pile's own POSITIVE unit shaft resistance of
+        // alpha * cu = 25 kPa. The same soil-pile interface cannot carry more load in reverse than forward.
+        // Clay (and the clay half of a mixed profile) now uses adhesion alpha * cu with the same adhesion factor
+        // as the positive shaft resistance; sand keeps the beta method K * sigmaV' * tan(2/3 phi).
+        val nsfStress = when (input.soilType) {
+            com.civileg.app.domain.SoilType.CLAY,
+            com.civileg.app.domain.SoilType.MIXED -> input.pileType.alpha * input.cu
+            com.civileg.app.domain.SoilType.SAND -> K * sigmaV * tan(input.phi * 0.67 * PI / 180.0)
             com.civileg.app.domain.SoilType.ROCK -> 0.0
         }
-
-        // Unit negative skin friction (kN/m²)
-        val nsfStress = K * sigmaV * deltaFactor
 
         // Total negative skin friction force
         val negativeFriction = nsfStress * perimeter * compressibleDepth  // kN
