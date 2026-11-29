@@ -61,8 +61,8 @@ class ECPCombinedFooting {
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-        private const val MIN_COVER = 75.0       // mm - footing cover per ECP 203
-        private const val MIN_REIN_RATIO = 0.0015  // 0.15% for footings per ECP 203 Table 4-8
+        private const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) cast against ground; ECP 203-2025 footing-cover clause not located
+        private const val MIN_REIN_RATIO = 0.0015  // lower bound only; ECP 203-2025 Eq 4-9 (printed 4-100) min steel applied below
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
 
@@ -339,30 +339,31 @@ class ECPCombinedFooting {
 
         // ==================== 12. Select Reinforcement ====================
         // Longitudinal bottom steel - bars distributed across footing width
-        val longBottomBarResult = selectFootingBars(longBottomAsMm2, (length * 1000.0).toInt())
+        val longBottomBarResult = selectFootingBars(longBottomAsMm2, (width * 1000.0).toInt())  // longitudinal bars spread across the footing WIDTH
         val longTopBarResult = if (longTopAsMm2 > 0) {
-            selectFootingBars(longTopAsMm2, (length * 1000.0).toInt())
+            selectFootingBars(longTopAsMm2, (width * 1000.0).toInt())
         } else {
-            Pair(0, "None")
+            Triple(0, "None", 0)
         }
 
         // Transverse bottom steel - bars distributed along footing length
         // Place concentrated under each column (within transverse effective width)
-        val transSpreadingWidthMm = (width * 1000.0).toInt()
-        val transBottomBarResult = selectFootingBars(transBottomAsMm2, transSpreadingWidthMm, minSpacing = 100.0, maxSpacing = 200.0)
+        // transBottomAsMm2 is PER METER (b = 1000); total along the footing = perMeter * length.
+        val transSpreadingWidthMm = (length * 1000.0).toInt()
+        val transBottomBarResult = selectFootingBars(transBottomAsMm2 * length, transSpreadingWidthMm, minSpacing = 100.0, maxSpacing = 200.0)
 
         // ==================== 13. Quantities ====================
         val concreteVolume = length * width * tMeters  // m^3
 
         // Steel weight estimate
         val longBottomWeight = if (longBottomBarResult.first > 0) {
-            longBottomBarResult.first * PI * (20.0 / 2.0).pow(2) / 1e6 * (width * 1000.0) * STEEL_DENSITY
+            longBottomBarResult.first * PI * (longBottomBarResult.third / 2.0).pow(2) / 1e6 * length * STEEL_DENSITY  // area m2 x length m  // longitudinal bars run along the length
         } else 0.0
         val longTopWeight = if (longTopBarResult.first > 0) {
-            longTopBarResult.first * PI * (16.0 / 2.0).pow(2) / 1e6 * (width * 1000.0) * STEEL_DENSITY
+            longTopBarResult.first * PI * (longTopBarResult.third / 2.0).pow(2) / 1e6 * length * STEEL_DENSITY
         } else 0.0
         val transWeight = if (transBottomBarResult.first > 0) {
-            transBottomBarResult.first * PI * (16.0 / 2.0).pow(2) / 1e6 * (length * 1000.0) * STEEL_DENSITY
+            transBottomBarResult.first * PI * (transBottomBarResult.third / 2.0).pow(2) / 1e6 * width * STEEL_DENSITY  // transverse bars run across the width
         } else 0.0
         val steelWeight = longBottomWeight + longTopWeight + transWeight
 
@@ -440,12 +441,8 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Minimum steel per ECP 203
-        val asMin = if (isFooting) {
-            MIN_REIN_RATIO * b * d
-        } else {
-            max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d  // ECP 203 §4-2-1-2 (fixed: added missing sqrt)
-        }
+        // Minimum steel: ECP 203-2025 Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(fcu)/fy, 1.1/fy), with the app floor 0.0015.
+        val asMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
 
         asRequired = max(asRequired, asMin)
 
@@ -519,8 +516,8 @@ class ECPCombinedFooting {
         spreadingWidth: Int,
         minSpacing: Double = 100.0,
         maxSpacing: Double = 200.0
-    ): Pair<Int, String> {
-        if (requiredArea <= 0) return 0 to "None"
+    )  : Triple<Int, String, Int> {
+        if (requiredArea <= 0) return Triple(0, "None", 0)
 
         // Choose bar diameter based on required area
         val availableBars = listOf(12, 14, 16, 18, 20, 22, 25)
@@ -542,7 +539,7 @@ class ECPCombinedFooting {
             numBars = floor((spreadingWidth - 2 * MIN_COVER) / minSpacing + 1).toInt().coerceAtLeast(2)
         }
 
-        return numBars to "${numBars}\u03A6${barDia}"
+        return Triple(numBars, "${numBars}\u03A6${barDia}", barDia)
     }
 
     /**

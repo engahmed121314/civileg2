@@ -1,0 +1,55 @@
+package com.civileg.app.domain.calculations.ecp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Hand check of ECPCombinedFooting statics.
+ * P1=1500, P2=1800 kN (ultimate), cols 400x500, c-c 4.0 m, SBC=200 kPa net, t=500, fcu=25, fy=360.
+ *   service=2200, netSBC=187.5, Areq=12.907 -> L=5.70, B=2.30, A=13.11, q=251.72 kPa
+ *   col1X=0.6682, d=415, cantRight=0.7818 -> muPos=176.9 kN.m; muNeg=940.3 kN.m; muTrans=113.6 kN.m/m
+ *   min steel Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(25)/360, 1.1/360, 0.0015) = 0.003125
+ *   As,bottom = max(1390, 0.003125*2300*415) = 2984 mm2 = 29.83 cm2
+ *   As,top = 8240 mm2 = 82.40 cm2 ; As,trans = 1296.9 mm2/m = 12.97 cm2/m
+ *   one-way Vu at d from col2 face: V = w*4.0032 - 1500 = 818 kN; Vc = 0.16*sqrt(25/1.5)*2300*415/1000 = 623.5 kN (fails, warned)
+ *   transverse bars = total 1296.9*5.7 = 7392 mm2 spread along the length -> 49 Phi14 (was 12 Phi16 before the fix)
+ *   steel weight = 648 kg (was 468 t: mm-vs-m slip, x1000)
+ */
+class ECPCombinedFootingHandCheckTest {
+    private val r = ECPCombinedFooting().design(
+        1500.0, 1800.0, 400.0, 500.0, 400.0, 500.0, 4000.0, 200.0, 500.0, 25.0, 360.0
+    )
+
+    @Test fun geometryAndPressure() {
+        assertEquals(5.70, r.footingLength, 0.01)
+        assertEquals(2.30, r.footingWidth, 0.01)
+        assertEquals(251.72, r.qMax, 0.05)
+        assertEquals(415.0, r.effectiveDepth, 0.01)
+    }
+
+    @Test fun reinforcementAreas() {
+        assertEquals(29.83, r.longBottomAs, 0.05)
+        assertEquals(82.40, r.longTopAs, 0.05)
+        assertEquals(12.97, r.transBottomAs, 0.02)
+    }
+
+    @Test fun barCountsSpreadInTheRightDirection() {
+        // Longitudinal bars across the 2.3 m width: 20 Phi14 = 3079 mm2 >= 2984
+        assertTrue(r.longBottomBars.startsWith("20"))
+        // Transverse total 7392 mm2 along the 5.7 m length: 49 Phi14 = 7543 mm2
+        assertTrue(r.transBottomBars.startsWith("49"))
+    }
+
+    @Test fun oneWayShearIsHonestAboutFailing() {
+        assertEquals(817.63, r.oneWayShearVu, 1.0)
+        assertEquals(623.48, r.oneWayShearVc, 1.0)
+        assertFalse(r.oneWayShearSafe)
+        assertFalse(r.isSafe)
+    }
+
+    @Test fun steelWeightInKg() {
+        assertEquals(648.1, r.steelWeight, 1.0)
+    }
+}
