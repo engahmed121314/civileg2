@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
@@ -664,7 +665,10 @@ fun SlabScreen(
                                     )
                                 }
                                 else -> {
-                                    ProfessionalSlabDrawing(
+                                    run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalSlabDrawing(
                                         slabType = sol.type.displayName,
                                         slabThickness = res.thickness.toDouble(),
                                         spanX = sol.lx,
@@ -688,6 +692,7 @@ fun SlabScreen(
                                         isSafe = res.isSafe,
                                         utilizationRatio = res.utilizationRatio
                                     )
+            }
                                 }
                             }
                         }
@@ -745,7 +750,10 @@ fun SlabScreen(
                             )
                         }
                         else -> {
-                            ProfessionalSlabDrawing(
+                            run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalSlabDrawing(
                                 slabType = sol.type.displayName,
                                 slabThickness = res.thickness.toDouble(),
                                 spanX = sol.lx,
@@ -769,6 +777,7 @@ fun SlabScreen(
                                 isSafe = res.isSafe,
                                 utilizationRatio = res.utilizationRatio
                             )
+            }
                         }
                     }
                 }

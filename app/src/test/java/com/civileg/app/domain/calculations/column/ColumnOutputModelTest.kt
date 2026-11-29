@@ -66,9 +66,9 @@ class ColumnOutputModelTest {
         assertEquals("52.3 kg", m.steelWeightText)
     }
 
-    @Test fun bbsIsNotIssuedAndQuotesTheSameNetSteel() {
+    @Test fun bbsIsPreliminaryAndQuotesTheSameNetSteel() {
         val text = ColumnOutputModel.from(result()).bbsStatusText
-        assertTrue(text.contains("NOT ISSUED"))
+        assertTrue(text.contains("PRELIMINARY"))
         assertTrue(text.contains("52.3 kg"))
     }
 }

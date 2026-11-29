@@ -43,6 +43,7 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
+import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.MomentShearForceDiagram
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -425,7 +426,10 @@ fun BeamScreen(
                         onViewModeChanged = { selectedViewMode = it },
                         drawingHeightDp = drawingHeightDp,
                         drawingContent = {
-                            ProfessionalBeamDrawing(
+                            run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalBeamDrawing(
                                 beamWidth = res.width.toDouble(),
                                 beamDepth = res.depth.toDouble(),
                                 span = res.span * 1000.0,
@@ -446,6 +450,7 @@ fun BeamScreen(
                                 resultSummary = beamDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
+            }
                         }
                     )
                 }
@@ -489,7 +494,10 @@ fun BeamScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalBeamDrawing(
+                    run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalBeamDrawing(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
                         span = res.span * 1000.0,
@@ -510,6 +518,7 @@ fun BeamScreen(
                         resultSummary = beamDrawingSummary(res),
                         modifier = Modifier.fillMaxWidth()
                     )
+            }
                 }
             }
         }

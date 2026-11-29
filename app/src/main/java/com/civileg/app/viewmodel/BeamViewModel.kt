@@ -170,9 +170,11 @@ class BeamViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current beam design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        if (!res.codeAcceptanceComplete) return null
+        // The file export stays blocked while the code review is incomplete; the on-screen card shows the same sheet
+        // with a PRELIMINARY line, next to the UNVERIFIED status the card already carries.
+        if (!res.codeAcceptanceComplete && !forScreen) return null
         if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
         val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
         val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
@@ -193,6 +195,7 @@ class BeamViewModel @Inject constructor(
             fcuMpa = lastFcu,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
                 "Cover 50 mm is the page default, not a verified exposure class",
                 "Bar values: SBC 304-CR-2018 Table 25.3.2 p.212 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1 p.211, Table 25.5.2.1 p.215 (lap 1.3 ld)",
                 "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)",
