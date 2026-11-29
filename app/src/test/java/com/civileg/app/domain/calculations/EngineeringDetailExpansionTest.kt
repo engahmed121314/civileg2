@@ -307,19 +307,20 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `ECP tank base punching surrogate is reported as not assessed with the exact hand capacity`() {
-        // qp = 0.316*sqrt(fcu/1.5) [MPa]; b0 = 4*(t+d) [mm]; d = base - 50 cover - 8 (engine's assumed bar);
-        // capacity = qp*b0*d/1000 [kN]. The perimeter used to stay in metres (1000x too small).
+    fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
+        // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
+        // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
+        // (ECP 203-2025 Eq 4-29, printed 4-22), Vc = qsu x 1000 x d / 1000 kN/m.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         )
-        assertTrue("surrogate must not be a safety verdict", r.safetyChecks.none { it.name.contains("Punching") })
-        val note = r.baseReinforcement.codeNotes.first { it.contains("Base punching shear: NOT ASSESSED") }
-        val d = r.baseThickness - 58.0
-        val expected = 0.316 * Math.sqrt(30.0 / 1.5) * 4.0 * (r.wallThickness + d) * d / 1000.0
-        val got = Regex("capacity=([0-9.]+) kN").find(note)!!.groupValues[1].toDouble()
-        assertEquals(expected, got, 0.01)
+        assertTrue("no NOT ASSESSED surrogate remains",
+            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
+        val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
+        val d = r.baseThickness - 58.0  // engine: 50 cover + 8 (assumed bar)
+        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
+        assertEquals(expectedVc, check.limit, 0.01)
     }
 
     @Test

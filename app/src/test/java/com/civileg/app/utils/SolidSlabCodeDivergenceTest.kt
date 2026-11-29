@@ -102,15 +102,15 @@ class SolidSlabCodeDivergenceTest {
     }
 
     @Test
-    fun `SBC minimum steel ratio makes it differ from ACI`() {
-        // ACI ρmin = 0.0018 (ACI 318 §7.6.1.1) vs SBC ρmin = 0.25·√fc'/fy (SBC 304 §8.4)
-        // → same flexural demand, different governing minimum steel
+    fun `SBC and ACI share the ACI 318-14 minimum steel table`() {
+        // SBC 304-CR-18 adopted ACI 318-14: Table 7.6.1.1 (SBC) is the ACI 318-14
+        // Table 9.6.1.1 text, so both codes demand the SAME minimum steel (C-4/C-8;
+        // the old premise "SBC 304 §8.4: 0.25√fc'/fy" was the pre-fix wrong value).
+        // The divergence that remains real is ECP vs the ACI-format codes.
         val aci = twoWay(DesignCode.ACI)
         val sbc = twoWay(DesignCode.SBC)
-        assertNotEquals("SBC must demand more minimum steel than ACI",
+        assertEquals("SBC and ACI min steel come from the same table",
             requiredSteel(aci), requiredSteel(sbc), 1e-9)
-        assertNotEquals("different spacing", aci.reinforcementMain.spacing, sbc.reinforcementMain.spacing, 1e-9)
-        assertNotEquals("different steel weight", aci.steelWeight, sbc.steelWeight, 1e-9)
     }
 
     @Test

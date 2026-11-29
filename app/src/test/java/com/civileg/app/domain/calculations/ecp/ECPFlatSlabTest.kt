@@ -86,11 +86,12 @@ class ECPFlatSlabTest {
     }
 
     @Test
-    fun `design_deflectionIsReportedNotAssessed`() {
+    fun `design_deflectionIsReallyAssessed`() {
+        // C-62: ECP flat-slab deflection is now implemented (ECP 203-2025 §4-3-1,
+        // printed pp.4-60..4-66); C-63 removed the dead NOT ASSESSED presentation.
         val result = flatSlab.design(defaultInput())
-        assertFalse("Deflection must not be reported as assessed", result.deflectionAssessed)
-        assertFalse("No false deflection pass", result.deflectionOk)
-        assertTrue(result.warnings.any { it.contains("NOT ASSESSED") })
+        assertTrue("Deflection is assessed by a real check", result.deflectionAssessed)
+        assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
     }
 
     // ECP 203-2025 hand checks (defaultInput: 6.0 x 7.5 m, h=250, col 400, fcu 30, fy 400, LL 3, finish 2)
