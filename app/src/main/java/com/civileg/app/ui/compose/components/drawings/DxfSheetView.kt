@@ -6,7 +6,19 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -169,8 +181,9 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
     ) {
+    Box(modifier = modifier.clipToBounds()) {
     Canvas(
-        modifier = modifier
+        modifier = Modifier.fillMaxSize()
             .clipToBounds()
             .onSizeChanged { viewSize = it }
             .pointerInput(Unit) {
@@ -254,6 +267,22 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                 }
             }
         }
+    }
+    // Buttons for zoom without a pinch (also used by the launch evidence): zoom in, zoom out, reset.
+    Row(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+        listOf("+", "-", "1:1").forEach { label ->
+            Text(
+                text = label, color = Color.White, fontSize = 16.sp,
+                modifier = Modifier.padding(start = 6.dp).background(Color(0xCC1E2A38), RoundedCornerShape(6.dp))
+                    .clickable {
+                        val nz = when (label) { "+" -> (zoom * 1.6f).coerceAtMost(8f); "-" -> (zoom / 1.6f).coerceAtLeast(1f); else -> 1f }
+                        zoom = nz
+                        pan = if (nz <= 1.001f) Offset.Zero else clampPan(pan, nz, viewSize)
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+    }
     }
     }
 }
