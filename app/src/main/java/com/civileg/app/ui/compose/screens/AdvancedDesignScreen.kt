@@ -191,7 +191,7 @@ private class AdvancedFormState {
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
 
     // Composite beam
-    var compositeCode by mutableStateOf(CompositeDesignCode.ECP)
+    var compositeCode by mutableStateOf(CompositeDesignCode.AISC_LRFD)
     var cSpan by mutableStateOf("8.0")
     var cSpacing by mutableStateOf("3.0")
     var cSlab by mutableStateOf("120")
@@ -989,7 +989,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumField("Steel fy (MPa)", form.cSteelFy, Modifier.weight(1f)) { form.cSteelFy = it }
-            NumField("Concrete f'c (MPa)", form.cFcu, Modifier.weight(1f)) { form.cFcu = it }
+            NumField("Concrete fcu (MPa)", form.cFcu, Modifier.weight(1f)) { form.cFcu = it }
         }
     }
     item {

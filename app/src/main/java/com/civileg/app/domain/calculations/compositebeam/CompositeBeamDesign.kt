@@ -6,10 +6,26 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-enum class CompositeDesignCode(val code: String, val label: String) {
-    ECP("ECP 203", "Egyptian Code ECP 203"),
-    ACI("ACI 318", "American Concrete Institute ACI 318"),
-    SBC("SBC 304", "Saudi Building Code SBC 304")
+/**
+ * Composite steel-concrete beam strength basis.
+ *
+ * Composite beam member strength is NOT covered by the reinforced-concrete codes
+ * (ECP 203 / ACI 318 / SBC 304); the printed composite design reference on hand is
+ * AISC 360-16 Chapter I (printed 16.1-95..16.1-106). The two options differ ONLY
+ * in the factored load combination; member strength is AISC 360-16 Chapter I in both.
+ *
+ * The former "ECP 203" strength path (0.67fcu/1.5 concrete, 0.8*As*fu studs) and the
+ * "ACI 318 / SBC 304" labels had no printed basis for composite steel beams and were
+ * removed, together with the unsourced bf+16t / bf+12t effective-width rules (AISC
+ * 360-16 I3.1a, printed 16.1-95, has no slab-thickness term).
+ */
+enum class CompositeDesignCode(val code: String, val label: String, val deadFactor: Double, val liveFactor: Double) {
+    AISC_LRFD("AISC 360-16", "AISC 360-16 Chapter I, LRFD 1.2D + 1.6L", 1.2, 1.6),
+    AISC_ECP_LOADS(
+        "AISC 360-16 · ECP loads",
+        "AISC 360-16 Chapter I with ECP 203-2025 factored loads 1.4D + 1.6L",
+        1.4, 1.6
+    )
 }
 
 data class CompositeBeamInput(
@@ -21,6 +37,7 @@ data class CompositeBeamInput(
     val steelBeamAreaMm2: Double,
     val steelBeamInertiaMm4: Double,
     val steelYieldStrengthMPa: Double,
+    /** Concrete CUBE strength fcu (MPa); cylinder fc' = 0.8*fcu per app convention. */
     val concreteStrengthMPa: Double,
     val steelFlangeWidthMm: Double = 200.0,
     val shearStudDiameterMm: Double = 19.0,
@@ -53,8 +70,8 @@ data class CompositeBeamInput(
         require(liveLoadKPa >= 0.0) { "Live load cannot be negative" }
         require(superimposedDeadLoadKPa >= 0.0) { "Superimposed dead load cannot be negative" }
         require(steelSelfWeightKNPerM >= 0.0) { "Steel self weight cannot be negative" }
-        require(partialShearConnectionRatio in 0.4..1.0) {
-            "Partial shear connection ratio must be between 0.4 and 1.0"
+        require(partialShearConnectionRatio > 0.0 && partialShearConnectionRatio <= 1.0) {
+            "Partial shear connection ratio must be in (0, 1]"
         }
         require(deflectionLimitRatio > 0.0) { "Deflection limit ratio must be positive" }
         require(steelModulusMPa > 0.0) { "Steel modulus must be positive" }
@@ -68,7 +85,6 @@ data class CompositeBeamInput(
 data class CompositeBeamDesignResult(
     val effectiveWidthMm: Double,
     val concreteDesignStrengthMPa: Double,
-    val beta1: Double,
     val steelTensionForceKN: Double,
     val concreteCompressionForceKN: Double,
     val fullShearConnectionForceKN: Double,
@@ -99,50 +115,34 @@ object CompositeBeamDesign {
 
     const val CONCRETE_UNIT_WEIGHT_KN_M3 = 24.0
 
+    /** App-wide convention: cylinder strength fc' = 0.8 * cube strength fcu. */
+    fun cylinderStrengthMPa(input: CompositeBeamInput): Double = 0.8 * input.concreteStrengthMPa
+
+    /**
+     * AISC 360-16 I3.1a (printed 16.1-95): effective width = sum over both sides of
+     * min(L/8, half distance to adjacent beam, slab edge) -> min(L/4, beam spacing).
+     * No slab-thickness term exists in I3.1a; the former bf+16t/bf+12t rules were
+     * unsourced for composite steel beams and are removed.
+     */
     fun effectiveWidthMm(input: CompositeBeamInput): Double {
         val spanLimitMm = input.spanM * 1000.0 / 4.0
         val spacingMm = input.beamSpacingM * 1000.0
-        val slabLimitMm = when (input.code) {
-            CompositeDesignCode.ECP -> input.steelFlangeWidthMm + 12.0 * input.slabThicknessMm
-            CompositeDesignCode.ACI, CompositeDesignCode.SBC ->
-                input.steelFlangeWidthMm + 16.0 * input.slabThicknessMm
-        }
-        return minOf(spanLimitMm, spacingMm, slabLimitMm)
+        return minOf(spanLimitMm, spacingMm)
     }
 
-    fun concreteDesignStrengthMPa(input: CompositeBeamInput): Double = when (input.code) {
-        CompositeDesignCode.ECP -> 0.67 * input.concreteStrengthMPa / 1.5
-        CompositeDesignCode.ACI, CompositeDesignCode.SBC -> 0.85 * input.concreteStrengthMPa
-    }
+    /** Plastic stress distribution: uniform 0.85*fc' (AISC 360-16 I3.2a). */
+    fun concreteDesignStrengthMPa(input: CompositeBeamInput): Double =
+        0.85 * cylinderStrengthMPa(input)
 
-    fun beta1(input: CompositeBeamInput): Double = when (input.code) {
-        CompositeDesignCode.ECP -> {
-            if (input.concreteStrengthMPa <= 30.0) {
-                0.80
-            } else {
-                (0.80 - (input.concreteStrengthMPa - 30.0) / 70.0).coerceAtLeast(0.65)
-            }
-        }
-        CompositeDesignCode.ACI, CompositeDesignCode.SBC -> {
-            if (input.concreteStrengthMPa <= 28.0) {
-                0.85
-            } else {
-                (0.85 - (input.concreteStrengthMPa - 28.0) * 0.05 / 7.0).coerceAtLeast(0.65)
-            }
-        }
-    }
+    /** AISC 360-16 I3.2a (printed 16.1-97): phi_b = 0.90 (LRFD). */
+    fun flexuralResistanceFactor(@Suppress("UNUSED_PARAMETER") code: CompositeDesignCode): Double = 0.90
 
-    fun flexuralResistanceFactor(code: CompositeDesignCode): Double = when (code) {
-        CompositeDesignCode.ECP -> 0.85
-        CompositeDesignCode.ACI, CompositeDesignCode.SBC -> 0.90
-    }
-
+    /**
+     * Ec = 0.043*wc^1.5*sqrt(fc') for normal-weight concrete = 4700*sqrt(fc') MPa
+     * (AISC 360-16 I8.2a notation, printed 16.1-105; normal-weight form of ACI 318M-14 19.2.2.1).
+     */
     fun concreteModulusMPa(input: CompositeBeamInput): Double =
-        input.concreteModulusMPa ?: when (input.code) {
-            CompositeDesignCode.ECP -> 4400.0 * sqrt(input.concreteStrengthMPa)
-            CompositeDesignCode.ACI, CompositeDesignCode.SBC ->
-                4700.0 * sqrt(input.concreteStrengthMPa)
-        }
+        input.concreteModulusMPa ?: 4700.0 * sqrt(cylinderStrengthMPa(input))
 
     fun fullShearConnectionForceKN(input: CompositeBeamInput): Double {
         val steelTensionKN = input.steelBeamAreaMm2 * input.steelYieldStrengthMPa / 1000.0
@@ -151,19 +151,20 @@ object CompositeBeamDesign {
         return min(steelTensionKN, concreteCompressionKN)
     }
 
+    /**
+     * AISC 360-16 I8.2a Eq. I8-1 (printed 16.1-105):
+     * Qn = 0.5*Asa*sqrt(fc'*Ec) <= Rg*Rp*Asa*Fu.
+     * Model assumes a solid slab with studs welded directly to the steel flange:
+     * Rg = 1.0 (any number welded in a row directly to the steel shape) and Rp = 0.75
+     * (stud anchors welded directly to the steel shape).
+     */
     fun shearStudCapacityKN(input: CompositeBeamInput): Double {
         val areaMm2 = PI * input.shearStudDiameterMm * input.shearStudDiameterMm / 4.0
-        return when (input.code) {
-            CompositeDesignCode.ECP ->
-                0.8 * areaMm2 * input.shearStudUltimateStrengthMPa / 1000.0
-            CompositeDesignCode.ACI, CompositeDesignCode.SBC -> {
-                val concreteModulus = concreteModulusMPa(input)
-                val concreteLimitN = 0.5 * areaMm2 *
-                    sqrt(input.concreteStrengthMPa * concreteModulus)
-                val steelLimitN = areaMm2 * input.shearStudUltimateStrengthMPa
-                min(concreteLimitN, steelLimitN) / 1000.0
-            }
-        }
+        val fcPrime = cylinderStrengthMPa(input)
+        val concreteModulus = concreteModulusMPa(input)
+        val concreteLimitN = 0.5 * areaMm2 * sqrt(fcPrime * concreteModulus)
+        val steelLimitN = 1.0 * 0.75 * areaMm2 * input.shearStudUltimateStrengthMPa
+        return min(concreteLimitN, steelLimitN) / 1000.0
     }
 
     fun deadLoadKNPerM(input: CompositeBeamInput): Double {
@@ -176,14 +177,9 @@ object CompositeBeamDesign {
     fun liveLoadKNPerM(input: CompositeBeamInput): Double =
         input.liveLoadKPa * input.beamSpacingM
 
-    fun factoredLoadKNPerM(input: CompositeBeamInput): Double {
-        val dead = deadLoadKNPerM(input)
-        val live = liveLoadKNPerM(input)
-        return when (input.code) {
-            CompositeDesignCode.ECP -> 1.4 * dead + 1.6 * live
-            CompositeDesignCode.ACI, CompositeDesignCode.SBC -> 1.2 * dead + 1.6 * live
-        }
-    }
+    /** Factored load combination per the selected option (see [CompositeDesignCode]). */
+    fun factoredLoadKNPerM(input: CompositeBeamInput): Double =
+        input.code.deadFactor * deadLoadKNPerM(input) + input.code.liveFactor * liveLoadKNPerM(input)
 
     fun serviceLoadKNPerM(input: CompositeBeamInput): Double =
         deadLoadKNPerM(input) + liveLoadKNPerM(input)
@@ -282,7 +278,8 @@ object CompositeBeamDesign {
             )
         }
         if (input.shearStudHeightMm < 4.0 * input.shearStudDiameterMm) {
-            warnings.add("Headed stud height should be at least 4 times its diameter.")
+            // AISC 360-16 I8.2 (printed 16.1-105): stud length after installation >= 4 diameters.
+            warnings.add("Headed stud length must be at least 4 stud diameters (AISC 360-16 I8.2).")
         }
         if (input.partialShearConnectionRatio < 1.0) {
             notes.add(
@@ -293,11 +290,16 @@ object CompositeBeamDesign {
         if (requiredStuds == Int.MAX_VALUE) {
             warnings.add("Shear stud capacity is not positive; check stud properties.")
         }
+        notes.add("Strength basis: AISC 360-16 Chapter I (printed 16.1-95..16.1-106): beff per I3.1a, " +
+            "phi_b = 0.90 per I3.2a, stud Qn per Eq. I8-1 with Rg = 1.0, Rp = 0.75 (studs welded " +
+            "directly to the flange of a solid-slab beam).")
+        notes.add("Loads: ${input.code.label}.")
+        notes.add("fc' = 0.8*fcu = ${format(cylinderStrengthMPa(input))} MPa; deflection limit L/${input.deflectionLimitRatio.toInt()} applied to TOTAL service load.")
+        notes.add("Model assumes a solid concrete slab (no steel deck) and shored construction; construction-stage and longitudinal-shear checks are outside this calculator's scope.")
 
         return CompositeBeamDesignResult(
             effectiveWidthMm = effectiveWidth,
             concreteDesignStrengthMPa = concreteStress,
-            beta1 = beta1(input),
             steelTensionForceKN = steelTensionKN,
             concreteCompressionForceKN = concreteCompressionKN,
             fullShearConnectionForceKN = fullShearForceKN,
