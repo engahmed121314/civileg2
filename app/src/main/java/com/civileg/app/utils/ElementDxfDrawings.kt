@@ -432,7 +432,7 @@ object ElementDxfDrawings {
     /**
      * Solid slab sheet driven by the calc result: plan with the bottom mesh (mark 1 along lx, mark 2 along ly), section through lx,
      * mark callouts, shapes panel and schedule with cut lengths and kg. Bars are straight with the clear length less cover;
-     * support top steel, curtailment and bent-up bars are not in the calc result and are NOT ASSESSED.
+     * support top steel, curtailment and bent-up bars are not in the calc result and are not drawn.
      */
     fun slabSheet(
         title: String,
