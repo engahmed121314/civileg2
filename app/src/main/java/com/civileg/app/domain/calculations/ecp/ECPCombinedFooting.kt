@@ -45,6 +45,10 @@ data class CombinedFootingResult(
     val oneWayShearSafe: Boolean,
     val punchingCol1Safe: Boolean,
     val punchingCol2Safe: Boolean,
+    val punchingCol1Applied: Double = 0.0,   // MPa - applied punching stress at column 1
+    val punchingCol1Capacity: Double = 0.0,  // MPa - concrete punching capacity at column 1
+    val punchingCol2Applied: Double = 0.0,
+    val punchingCol2Capacity: Double = 0.0,
     // General
     val concreteVolume: Double,      // m^3
     val steelWeight: Double,         // kg
@@ -80,6 +84,8 @@ class ECPCombinedFooting {
      * @param footingThickness Footing thickness (mm), default 500
      * @param fcu Concrete compressive strength (MPa)
      * @param fy Steel yield strength (MPa)
+     * @param serviceLoadFactor Factor the caller used to turn service loads into the ultimate p1/p2;
+     *        service loads are recovered with this same factor (default ~1.5 average DL+LL).
      * @return CombinedFootingResult
      */
     fun design(
@@ -93,7 +99,8 @@ class ECPCombinedFooting {
         soilBearingCapacity: Double,
         footingThickness: Double = 500.0,
         fcu: Double = 25.0,
-        fy: Double = 360.0
+        fy: Double = 360.0,
+        serviceLoadFactor: Double = (GAMMA_G + GAMMA_Q) / 2.0
     ): CombinedFootingResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -107,8 +114,8 @@ class ECPCombinedFooting {
         overReinforced = false
 
         // ==================== 1. Service Loads ====================
-        // Approximate service loads (assuming dominant dead load; use average factor)
-        val avgFactor = (GAMMA_G + GAMMA_Q) / 2.0  // ~1.5
+        // Recover service loads with the same factor the caller used to ultimate them (~1.5 average DL+LL by default).
+        val avgFactor = serviceLoadFactor
         val p1Service = p1 / avgFactor
         val p2Service = p2 / avgFactor
         val totalService = p1Service + p2Service
@@ -307,7 +314,7 @@ class ECPCombinedFooting {
         // ECP 203-2025 Eq 4-44/4-46: critical perimeter at d/2 from the face, truncated at the footing edge
         // (edge / corner columns), net of the soil reaction inside the perimeter.
         val widthMm = width * 1000.0
-        val punchingCol1Safe = checkPunchingShear(
+        val punchingCol1 = checkPunchingShear(
             columnWidth = col1Width,
             columnDepth = col1Depth,
             d = d,
@@ -318,11 +325,12 @@ class ECPCombinedFooting {
             marginSideMm = (widthMm - col1Width) / 2.0,
             qSoil = qSoilUlt
         )
+        val punchingCol1Safe = punchingCol1.first
         if (!punchingCol1Safe) {
             warnings.add("Punching shear at Column 1 not satisfied - increase thickness")
         }
 
-        val punchingCol2Safe = checkPunchingShear(
+        val punchingCol2 = checkPunchingShear(
             columnWidth = col2Width,
             columnDepth = col2Depth,
             d = d,
@@ -333,6 +341,7 @@ class ECPCombinedFooting {
             marginSideMm = (widthMm - col2Width) / 2.0,
             qSoil = qSoilUlt
         )
+        val punchingCol2Safe = punchingCol2.first
         if (!punchingCol2Safe) {
             warnings.add("Punching shear at Column 2 not satisfied - increase thickness")
         }
@@ -391,6 +400,10 @@ class ECPCombinedFooting {
             oneWayShearSafe = oneWayShearSafe,
             punchingCol1Safe = punchingCol1Safe,
             punchingCol2Safe = punchingCol2Safe,
+            punchingCol1Applied = punchingCol1.second,
+            punchingCol1Capacity = punchingCol1.third,
+            punchingCol2Applied = punchingCol2.second,
+            punchingCol2Capacity = punchingCol2.third,
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
             isSafe = isSafe,
@@ -464,7 +477,7 @@ class ECPCombinedFooting {
      * Applied stress: qp_applied = (P - q * area inside perimeter) / (bo * d), perimeter cut at the footing edge
      * Capacity: ECP 203-2025 Eq 4-46 a/b/c via ECP2025ConcreteShear (alpha 4/3/2 interior/edge/corner)
      *
-     * @return true if punching shear is adequate
+     * @return Triple(safe, applied stress MPa, capacity MPa)
      */
     private fun checkPunchingShear(
         columnWidth: Double,   // mm, across the footing width
@@ -476,7 +489,7 @@ class ECPCombinedFooting {
         marginRightMm: Double, // same, right
         marginSideMm: Double,  // column face to footing edge, across the width (each side)
         qSoil: Double          // kPa factored soil reaction
-    ): Boolean {
+    ): Triple<Boolean, Double, Double> {
         val half = d / 2.0
         val eL = min(marginLeftMm.coerceAtLeast(0.0), half)
         val eR = min(marginRightMm.coerceAtLeast(0.0), half)
@@ -496,10 +509,10 @@ class ECPCombinedFooting {
         // Net force: column load minus the factored soil reaction inside the critical perimeter (statics; replaces the flat 0.9).
         val areaM2 = along * across / 1e6
         val net = (load - qSoil * areaM2).coerceAtLeast(0.0)
-        if (bo <= 0.0) return false
+        if (bo <= 0.0) return Triple(false, 0.0, 0.0)
         val qpApplied = net * 1000.0 / (bo * d)  // MPa
         val qpCapacity = ECP2025ConcreteShear.punchingQcup(fcu, d, bo, columnWidth, columnDepth, position)
-        return qpApplied <= qpCapacity
+        return Triple(qpApplied <= qpCapacity, qpApplied, qpCapacity)
     }
 
     /**

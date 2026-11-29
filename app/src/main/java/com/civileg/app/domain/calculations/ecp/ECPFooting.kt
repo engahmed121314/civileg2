@@ -415,6 +415,14 @@ class ECPFooting : FootingDesign {
     }
 
     // ===================== القاعدة المشتركة =====================
+    // COMB-ECP-ROUTE-1: route through the specialized ECPCombinedFooting (exact statics: bottom steel
+    // at the overhangs, TOP steel at the zero-shear point between columns, transverse strips, punching
+    // perimeter truncated at the footing edge, one-way shear at d from the column face). The previous
+    // body here used approximate statics (negative moment taken as the longer-cantilever moment) and
+    // treated the interface loads as ultimate while the SBC/ACI implementations treat them as service.
+    // Interface loads are SERVICE (same convention as designIsolated and the SBC/ACI combined ports);
+    // they are factored to ultimate here and the same factor is handed to the engine so its
+    // service-level recovery is exact for any load combination.
     override fun designCombinedFooting(
         fcu: Double,
         fy: Double,
@@ -439,94 +447,91 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
 
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        // 1. الأحمال عند مستوى الخدمة
         val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        val P1_s = axialLoad1 / factor
-        val P2_s = axialLoad2 / factor
-        val totalP_s = P1_s + P2_s
-        val L_dist = distanceBetweenColumns / 1000.0
-
-        // 2. موقع محصلة القوى من العمود الأول
-        val xR = P2_s * L_dist / totalP_s
-
-        // 3. حساب طول القاعدة (محصلة في المنتصف)
-        val areaRequired = totalP_s * 1.1 / soilBearingCapacity
-        val minProjection = 0.15 // m
-        val length_m = max(sqrt(areaRequired * 2.5), 2.0 * xR + 2.0 * minProjection)
-        val length = ceil(length_m * 1000 / 50.0) * 50.0
-
-        // عرض القاعدة
-        val width_m = areaRequired / (length / 1000.0)
-        val width = ceil(width_m * 1000 / 50.0) * 50.0
-
-        // 4. النواتئ
-        val L_actual = length / 1000.0
-        val e1 = L_actual - xR
-        val e2 = xR
-
-        // 5. ضغط التربة
-        val A = length * width / 1e6
-        val qu_s = totalP_s / A
-        val qu_u = (axialLoad1 + axialLoad2) / A
-
-        // 6. السمك الفعال
-        val d = footingDepth - getMinCover() - 10.0
-
-        // 7. عزم موجب عند النواتئ (تسليح سفلي)
-        val proj1 = e1.coerceAtLeast(0.1)
-        val proj2 = e2.coerceAtLeast(0.1)
-        val Mu_pos1 = qu_u * (width / 1000.0) * proj1 * proj1 / 2.0
-        val Mu_pos2 = qu_u * (width / 1000.0) * proj2 * proj2 / 2.0
-
-        // 8. عزم سالب بين العمودين (تسليح علوي)
-        // تقريبي: M_neg = q * e1^2 / 2 (ناتئ الجانب الأطول)
-        val negMoment = qu_u * (width / 1000.0) * proj1 * proj1 / 2.0
-
-        // 9. تصميم التسليح السفلي
-        val maxPosMoment = max(Mu_pos1, Mu_pos2)
-        val reinfBottom = calculateFootingReinforcement(
-            fcu, fy, width, length, d,
-            maxPosMoment / (width / 1000.0), FootingDirection.SHORT
+        val r = ECPCombinedFooting().design(
+            p1 = axialLoad1 * factor,
+            p2 = axialLoad2 * factor,
+            col1Width = columnWidth,
+            col1Depth = columnDepth,
+            col2Width = col2Width,
+            col2Depth = col2Depth,
+            distanceBetweenColumns = distanceBetweenColumns,
+            soilBearingCapacity = soilBearingCapacity,
+            footingThickness = footingDepth,
+            fcu = fcu,
+            fy = fy,
+            serviceLoadFactor = factor
         )
 
-        // 10. تصميم التسليح العلوي
-        val reinfTop = if (negMoment > 0) {
-            calculateFootingReinforcement(
-                fcu, fy, width, length, d,
-                negMoment / (width / 1000.0), FootingDirection.SHORT
-            )
-        } else {
-            ReinforcementResult(
-                astRequired = 0.0, astProvided = 0.0, barDiameter = 12.0,
-                numberOfBars = 0, tiesDiameter = 0.0, tiesSpacing = 0.0,
-                isSafe = true, utilizationRatio = 0.0
+        // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
+        // for the ReinforcementResult counts. The format is owned by ECPCombinedFooting.selectFootingBars.
+        fun barsToReinforcement(asTotalCm2: Double, bars: String, note: String): ReinforcementResult {
+            val req = asTotalCm2 * 100.0  // cm^2 -> mm^2
+            val parts = bars.split("Φ")
+            val n = parts.getOrNull(0)?.toIntOrNull() ?: 0
+            val dia = parts.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+            val prov = if (n > 0 && dia > 0) n * PI * dia * dia / 4.0 else 0.0
+            return ReinforcementResult(
+                astRequired = req,
+                astProvided = prov,
+                barDiameter = dia,
+                numberOfBars = n,
+                tiesDiameter = 0.0,
+                tiesSpacing = 0.0,
+                isSafe = prov + 1e-9 >= req,
+                utilizationRatio = if (prov > 0) req / prov else 0.0,
+                codeNotes = listOf(note)
             )
         }
 
-        // 11. فحص قص الاختراق عند كل عمود
-        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad1, loadCombination)
-        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, d, axialLoad2, loadCombination)  // FIX: use col2 dimensions for col2 punching
+        val reinfBottom = barsToReinforcement(
+            r.longBottomAs, r.longBottomBars,
+            "ECP combined: longitudinal bottom steel (overhang positive moment), spread across footing width"
+        )
+        val reinfTop = if (r.longTopAs > 0) barsToReinforcement(
+            r.longTopAs, r.longTopBars,
+            "ECP combined: top steel between columns (hogging at the zero-shear point)"
+        ) else null
+        // transBottomAs is per meter width; the total requirement is per-meter x footing length.
+        val reinfTrans = barsToReinforcement(
+            r.transBottomAs * r.footingLength, r.transBottomBars,
+            "ECP combined: transverse bottom steel (per-meter requirement times footing length)"
+        )
 
-        codeNotes.add("ECP 203: Combined Footing Design")
-        codeNotes.add(String.format("Resultant from Col-1: %.0f mm", xR * 1000))
-        codeNotes.add(String.format("Length=%.0f mm, Width=%.0f mm", length, width))
-        codeNotes.add(String.format("Bottom: %s", reinfBottom.barString))
-        codeNotes.add(String.format("Top: %s", reinfTop.barString))
+        val punch1Util = if (r.punchingCol1Capacity > 0) r.punchingCol1Applied / r.punchingCol1Capacity else Double.POSITIVE_INFINITY
+        val punch2Util = if (r.punchingCol2Capacity > 0) r.punchingCol2Applied / r.punchingCol2Capacity else Double.POSITIVE_INFINITY
+        val col1Governs = punch1Util >= punch2Util
+        val punching = ShearCheckResult(
+            appliedShear = if (col1Governs) r.punchingCol1Applied else r.punchingCol2Applied,
+            shearCapacity = if (col1Governs) r.punchingCol1Capacity else r.punchingCol2Capacity,
+            isSafe = r.punchingCol1Safe && r.punchingCol2Safe,
+            utilizationRatio = max(punch1Util, punch2Util),
+            warnings = if (r.punchingCol1Safe && r.punchingCol2Safe) emptyList()
+                else listOf("ECP: punching shear fails at ${if (!r.punchingCol1Safe) "column 1" else "column 2"} - increase thickness")
+        )
+
+        val codeNotes = listOf(
+            "ECP 203 combined footing via ECPCombinedFooting (exact statics)",
+            String.format("Resultant from Col-1: %.0f mm", r.centroidFromCol1 * 1000),
+            String.format("L=%.0f mm, B=%.0f mm, t=%.0f mm, d=%.0f mm",
+                r.footingLength * 1000, r.footingWidth * 1000, r.footingThickness, r.effectiveDepth),
+            String.format("Bottom: %s, Top: %s, Transverse: %s", r.longBottomBars, r.longTopBars, r.transBottomBars),
+            String.format("One-way shear Vu=%.1f kN vs Vc=%.1f kN", r.oneWayShearVu, r.oneWayShearVc)
+        )
 
         return FootingDesignResult(
-            requiredWidth = width,
-            requiredLength = length,
-            requiredThickness = footingDepth,
-            soilPressure = qu_u,
-            maxSoilPressure = qu_u,
+            requiredWidth = r.footingWidth * 1000,
+            requiredLength = r.footingLength * 1000,
+            requiredThickness = r.footingThickness,
+            soilPressure = r.qMax,
+            maxSoilPressure = r.qMax,
             reinforcement = reinfBottom,
-            punchingShearCheck = if (punching1.utilizationRatio > punching2.utilizationRatio) punching1 else punching2,
-            isSafe = punching1.isSafe && punching2.isSafe && qu_s <= soilBearingCapacity,
-            warnings = warnings,
-            codeNotes = codeNotes
+            punchingShearCheck = punching,
+            isSafe = r.isSafe,
+            warnings = r.warnings,
+            codeNotes = codeNotes,
+            topReinforcement = reinfTop,
+            transverseReinforcement = listOf(reinfTrans)
         )
     }
 
