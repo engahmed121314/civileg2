@@ -342,8 +342,14 @@ class SBCPileFoundation : PileFoundationDesign {
         val colL = input.columnLength
         val minOverhang = max(dPile * 0.3, 150.0)  // SBC 304 min overhang
 
-        val capWidth = colW + 2 * minOverhang + (if (n > 2) s else 0.0)
-        val capLength = colL + 2 * minOverhang + (if (n > 2) s else 0.0)
+        // Grid sizing (CAP-GRID-1): the old formula added ONE spacing for any n > 2, so for
+        // n >= 5 (3x3 grid) the outer pile row at +/-s from centre fell OUTSIDE the cap
+        // (n=9, s=1800, dPile=600: pile edge at 2100mm vs cap half-width 1330mm).
+        val gridSide = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
+        val gridRows = gridSide
+        val gridCols = kotlin.math.ceil(n.toDouble() / gridRows).toInt()
+        val capWidth = colW + 2 * minOverhang + (gridCols - 1) * s
+        val capLength = colL + 2 * minOverhang + (gridRows - 1) * s
         val capThickness = max(300.0, dPile * 0.5 + 150.0)  // SBC min 300mm
 
         val dCap = capThickness - input.cover - 20.0  // effective depth (assume 20mm bar)
