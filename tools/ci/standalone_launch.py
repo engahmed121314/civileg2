@@ -500,6 +500,15 @@ if os.path.exists("tools/ci/STEEL_ONLY"):
         log.append(("steel_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
+def fill_hordi_cover():
+    for t, b in nodes(dump("hordi-cover-find")):
+        if "cover" in t.lower() and b[2] > b[0]:
+            adb("shell", "input", "tap", str((b[0]+b[2])//2), str(max(b[1]-70, 200))); time.sleep(1)
+            adb("shell", "input", "text", "25"); time.sleep(1)
+            adb("shell", "input", "keyevent", "111"); time.sleep(1)  # ESCAPE closes the keyboard, not the app
+            return True
+    return False
+
 def sweep(prefix, n=5):
     """Capture, scroll, repeat; stop when two screens in a row are identical (bottom reached). n is the cap."""
     prev = None
@@ -541,6 +550,13 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 if tap_text(calc, prefix + "-calc"): got = True; break
                 scroll_up(2)
             log.append((prefix + "_calc", got)); time.sleep(3)
+            if prefix == "ex-hordi":
+                # first calculate shows the cover error; type the cover, calculate again
+                log.append((prefix + "_cover", fill_hordi_cover()))
+                for _ in range(3):
+                    if tap_text(calc, prefix + "-calc2"): break
+                    scroll_up(2)
+                time.sleep(3)
             for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
                 if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
                     continue  # these three pages have no DXF button
@@ -855,15 +871,6 @@ def pdf_try(prefix):
         scroll_up(2)
     time.sleep(5); shot(prefix + "-pdf-after"); dump(prefix + "-pdf-after")
     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5); shot(prefix + "-pdf-back")
-def fill_hordi_cover():
-    for t, b in nodes(dump("hordi-cover-find")):
-        if "cover" in t.lower() and b[2] > b[0]:
-            adb("shell", "input", "tap", str((b[0]+b[2])//2), str(max(b[1]-70, 200))); time.sleep(1)
-            adb("shell", "input", "text", "25"); time.sleep(1)
-            adb("shell", "input", "keyevent", "111"); time.sleep(1)  # ESCAPE closes the keyboard, not the app
-            return True
-    return False
-
 def calc_hordi(prefix):
     scroll_top(8)
     log.append((prefix + "_cover", fill_hordi_cover()))
