@@ -442,7 +442,10 @@ class SteelDesignEngine {
         } else {
             section.Iy * 1000.0
         }
-        val rts2 = sqrt(sqrt(section.Iy * Cw) / section.Sx.coerceAtLeast(1.0))
+        // F2-7: rts² = √(Iy×Cw)/Sx — one square root on (Iy×Cw), then rts = √(rts²).
+        // CI fix: the previous line had a DOUBLE square root (rts came out 6.3 mm
+        // instead of 39.6 mm for IPE300 → Lr collapsed → spurious elastic LTB).
+        val rts2 = sqrt(section.Iy * Cw) / section.Sx.coerceAtLeast(1.0)
         val rts = sqrt(rts2)
         val jOverSxh0 = (section.J * 1.0) / (section.Sx * h0).coerceAtLeast(1.0)
         val fOverE = 0.7 * grade.fy / E_STEEL

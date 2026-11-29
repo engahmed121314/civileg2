@@ -1624,7 +1624,9 @@ class SBCSteelDesignEngine {
         val hw = (d - 2 * tf).coerceAtLeast(1.0)
         val Iyf = bf * bf * bf * tf / 6.0
         val Cw = Iyf * h0 * h0 / 4.0
-        val rts2 = sqrt(sqrt(Iyf * Cw) / Sx.coerceAtLeast(1.0))
+        // F2-7: rts² = √(Iy×Cw)/Sx — CI fix: removed the double square root
+        // (same bug as the ECP engine; rts collapsed to ~6 mm).
+        val rts2 = sqrt(Iyf * Cw) / Sx.coerceAtLeast(1.0)
         val rts = sqrt(rts2)
         val Jt = (2.0 * bf * tf.pow(3) + hw * tw.pow(3)) / 3.0
         val jOverSxh0 = Jt / (Sx * h0).coerceAtLeast(1.0)

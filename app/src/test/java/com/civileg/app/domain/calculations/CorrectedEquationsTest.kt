@@ -250,7 +250,11 @@ class CorrectedEquationsTest {
 
         val MnxFull = 240.0 * section.Zx / 1e6
         val MnyFull = 240.0 * section.Zy / 1e6
-        val phiMnx = 0.9 * MnxFull
+        // Lp = 1.76x33.5x28.868 = 1702.0; full F2-6 Lr = 6383.7 mm (rts = 39.59,
+        // J = 3.09e5); Lb = L = 3000 is in the inelastic range (F2-2):
+        // Mn = 133.704 − (133.704−93.593)x(3000−1702)/(6383.7−1702) = 122.58 kN.m
+        val MnxLtb = 122.58  // Cb = 1.0, engine applies LTB at Lb = L (documented)
+        val phiMnx = 0.9 * MnxLtb
         val phiMny = 0.9 * MnyFull
 
         val expectedInteraction = pr + (8.0 / 9.0) * (30.0 / phiMnx + 5.0 / phiMny)

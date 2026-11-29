@@ -101,7 +101,7 @@ class SBCSteelFixesTest {
             Mu = 100.0, Vu = 50.0, w_LL = 10.0, span = 6000.0, Lb = 3000.0, Cb = 1.0
         )
         val ltb = r.ltbCheck!!
-        assertEquals(1406.6, ltb.Lp, 1.0)
+        assertEquals(1407.8, ltb.Lp, 0.5)
         assertEquals(4108.8, ltb.Lr, 2.0)
         assertEquals(157.50, ltb.Mn_lt, 0.15)
     }
