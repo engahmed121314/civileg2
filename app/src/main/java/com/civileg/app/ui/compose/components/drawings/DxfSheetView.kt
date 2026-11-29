@@ -9,6 +9,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -181,7 +184,11 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
     ) {
-    Box(modifier = modifier.clipToBounds()) {
+    BoxWithConstraints(modifier = modifier.clipToBounds()) {
+    // The canvas is only as tall as the fitted sheet (never taller than the card), pinned to the top of the card, so the
+    // sheet is not centred in a card that runs below the screen.
+    val canvasH = min(maxHeight.value, maxWidth.value * sheetH / sheetW + 24f).dp
+    Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(canvasH).clipToBounds()) {
     Canvas(
         modifier = Modifier.fillMaxSize()
             .clipToBounds()
@@ -282,6 +289,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
+    }
     }
     }
     }
