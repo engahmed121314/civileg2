@@ -531,8 +531,7 @@ class EngineeringDetailExpansionTest {
             deadLoad = 4.0, liveLoad = 3.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
-        // Settlement and lateral steps were deleted (no printed source); four sourced steps remain.
-        assertEquals("four traceable steps expected", 4, r.calculationSteps.size)
+        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
     }
 
@@ -542,8 +541,7 @@ class EngineeringDetailExpansionTest {
             height = 4.0, soilDensity = 18.0, frictionAngle = 30.0, surcharge = 10.0,
             fcu = 25.0, fy = 360.0, preferredDiameter = 16, code = DesignCode.ECP
         )
-        // Settlement and lateral steps were deleted (no printed source); four sourced steps remain.
-        assertEquals("four traceable steps expected", 4, r.calculationSteps.size)
+        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("stability checks must be present", r.calculationSteps.any { it.title == "Overturning Stability" })
     }
@@ -567,8 +565,7 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `shear wall result exposes calculation steps`() {
         val r = engine.designShearWall(ShearWallInput(), DesignCode.ECP)
-        // Settlement and lateral steps were deleted (no printed source); four sourced steps remain.
-        assertEquals("four traceable steps expected", 4, r.calculationSteps.size)
+        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("shear demand step must exist", r.calculationSteps.any { it.title == "Shear Demand" })
     }
