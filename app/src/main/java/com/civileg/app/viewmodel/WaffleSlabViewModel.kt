@@ -203,7 +203,7 @@ class WaffleSlabViewModel @Inject constructor(
                     )
                 }
 
-                val drawingBitmap = pendingDrawingBitmap ?: res.ribDesign?.flexureReinforcement?.let { ribBars ->
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: res.ribDesign?.flexureReinforcement?.let { ribBars ->
                     runCatching {
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                             slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.WAFFLE,

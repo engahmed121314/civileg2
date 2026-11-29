@@ -217,7 +217,7 @@ class SeismicViewModel @Inject constructor(
                 )
                 val safetyChecks = SeismicExportStatus.checks(res)
 
-                val drawingBitmap = pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     val fundPeriod = state.spectrumValues.maxByOrNull { it.spectralAcceleration }?.period ?: 0.0
                     val spectralAccel = state.spectrumValues.maxOfOrNull { it.spectralAcceleration } ?: 0.0
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(

@@ -167,7 +167,7 @@ class RetainingWallViewModel @Inject constructor(
                     val file = java.io.File(directory, fileName)
 
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                    val drawingBitmap = pendingDrawingBitmap ?: try {
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                         PdfDrawingGenerator.generateRetainingWallDrawing(
                             wallHeight = currentResult.height,
                             wallTopThickness = currentResult.stemThickness * 0.6,
