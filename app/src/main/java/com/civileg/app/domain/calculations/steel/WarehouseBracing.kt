@@ -79,9 +79,9 @@ object WarehouseBracing {
                 val fy = fyMpa; val fu = fuMpa; val ae = netAreaMm2
                 val missing = listOfNotNull(if (fy == null || fy <= 0.0) "Fy" else null, if (fu == null || fu <= 0.0) "Fu" else null, if (ae == null || ae <= 0.0) "net area Ae" else null)
                 if (missing.isNotEmpty()) {
-                    lines += "$ref tension check: NOT ASSESSED (enter ${missing.joinToString(", ")})"
+                    lines += "$ref tension check: not computed (enter ${missing.joinToString(", ")})"
                 } else if (ae!! > area + 1e-9) {
-                    lines += "$ref tension check: NOT ASSESSED (net area Ae ${f(ae)} mm2 exceeds the brace gross area Ag ${f(area)} mm2; Ae must be Ag or less)"
+                    lines += "$ref tension check: not computed (net area Ae ${f(ae)} mm2 exceeds the brace gross area Ag ${f(area)} mm2; Ae must be Ag or less)"
                 } else {
                     val yieldKn = phiY * fy!! * area / 1000.0
                     val ruptureKn = phiU * fu!! * ae / 1000.0
@@ -93,12 +93,13 @@ object WarehouseBracing {
                     lines += "N / phi Pn = ${f(force)} / ${f(cap)} = ${f(util, 3)} -> $tension (tension member only; Ag from the section model, Ae and Fy, Fu as entered)"
                 }
             } else {
-                lines += "Brace capacity check: NOT ASSESSED for ${code.displayName} (no sourced steel code text)"
+                // No sourced steel code text for ${code.displayName}: no capacity is claimed here.
+                // The closing line of this sheet records that brace capacity is outside its scope.
             }
         } else {
-            lines += "Brace force: NOT ASSESSED (enter the lateral load H per braced panel, kN)"
+            lines += "Brace force: not computed (enter the lateral load H per braced panel, kN)"
         }
-        lines += "NOT ASSESSED: wind derivation, base fixity, connections (bolts and block shear need bolt layout), frame stability, sway${if (code == DesignCode.ACI || code == DesignCode.ECP) "" else ", brace capacity/utilisation"}"
+        lines += "Outside this preliminary sheet: wind derivation, base fixity, connections (bolts and block shear need bolt layout), frame stability, sway${if (code == DesignCode.ACI || code == DesignCode.ECP) "" else ", brace capacity/utilisation"}"
         return BracingPreliminary(
             issued = true, numBays = numBays, bracedBays = braced, usedDefaultBays = usedDefault,
             bayM = bayM, eaveM = eaveM, lengthM = lengthM, angleDeg = angleDeg, sectionName = section.sectionName,
