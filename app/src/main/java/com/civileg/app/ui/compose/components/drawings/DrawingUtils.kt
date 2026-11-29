@@ -1480,7 +1480,7 @@ fun DrawScope.drawResultSummaryStrip(
     val total = summary.safetyChecks.size
     val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT ASSESSED"
+        else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT COMPUTED"
         else "CHECKS: $passed/$total PASS"
     drawTextAnnotated(checks, x + pad, y + rowHeight + small * 1.05f, color, small)
     drawTextAnnotated(
@@ -1610,7 +1610,7 @@ fun DrawScope.drawMeasuredSheetBlock(
         val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"
-            else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT ASSESSED"
+            else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT COMPUTED"
             else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false

@@ -1063,7 +1063,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                 AppText("Story drift and stability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 AppText(
-                    "NOT ASSESSED: the story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis. غير مقيَّم: يحتاج الانحراف الطابقي إلى تحليل إنشائي.",
+                    "Not computed: the story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis. غير محسوب: يحتاج الانحراف الطابقي إلى تحليل إنشائي.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -1073,7 +1073,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
     val drift = res.maxStoryDrift / 1000.0
     val limit = res.allowableDrift / 1000.0
     val isSafe = res.driftIsSafe
-    val assessed = true  // the NOT ASSESSED card above returns early when the engine gave no drift
+    val assessed = true  // the "not computed" card above returns early when the engine gave no drift
     val aboveReference = res.maxStoryDrift > res.allowableDrift
 
     Card(
