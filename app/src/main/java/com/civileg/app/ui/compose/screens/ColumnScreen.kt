@@ -442,7 +442,13 @@ fun ColumnScreen(
                     }
                 }
 
-                // The design-equations card held only placeholder titles with no equations; removed until each equation is page-cited from its code edition.
+                // Equations are shown only where each line is page-cited from its code edition (ECP 203-2025 scan). SBC/ACI lines are left out until their pages are cited.
+                if (uiState.designCode == DesignCode.ECP) {
+                    item {
+                        AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        EngineeringFormulasCard()
+                    }
+                }
 
                 item {
                     var selectedViewMode by remember { mutableStateOf(0) }
@@ -748,28 +754,16 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
 }
 
 @Composable
-private fun EngineeringFormulasCard(designCode: DesignCode) {
+private fun EngineeringFormulasCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            FormulaItem(
-                when (designCode) {
-                    DesignCode.ACI -> stringResource(R.string.column_formula_aci_pu)
-                    DesignCode.SBC -> stringResource(R.string.column_formula_sbc_pu)
-                    else -> stringResource(R.string.column_formula_ecp_pu)
-                }
-            )
-            FormulaItem(stringResource(R.string.column_formula_shear))
-            FormulaItem(stringResource(R.string.column_formula_punching))
-            FormulaItem(
-                when (designCode) {
-                    DesignCode.ACI -> stringResource(R.string.column_formula_as_min_aci)
-                    DesignCode.SBC -> stringResource(R.string.column_formula_as_min_sbc)
-                    else -> stringResource(R.string.column_formula_as_min_ecp)
-                }
-            )
+        Column(modifier = Modifier.padding(12.dp)) {
+            FormulaItem(stringResource(R.string.col_eq_1))
+            FormulaItem(stringResource(R.string.col_eq_2))
+            FormulaItem(stringResource(R.string.col_eq_3))
+            FormulaItem(stringResource(R.string.col_eq_4))
         }
     }
 }

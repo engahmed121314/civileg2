@@ -2761,4 +2761,8 @@
     <string name="st_dwg_final" formatted="false">Final fabrication schedule not available</string>
     <string name="st_dwg_footer" formatted="false">Stair | %1$s | review only | NTS</string>
     <string name="st_dwg_checks" formatted="false">Implemented checks: %1$s, review required</string>
+    <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied, fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a, p.4-11 and p.4-12)</string>
+    <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than the larger of 0.05 t and 20 mm (ECP 203-2025 Eq 4-11, p.4-11)</string>
+    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025 p.6-55)</string>
+    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025 p.6-55)</string>
 </resources>

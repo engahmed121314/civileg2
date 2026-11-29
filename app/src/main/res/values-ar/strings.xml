@@ -2764,4 +2764,8 @@
     <string name="st_dwg_final" formatted="false">جدول الحديد النهائي للتنفيذ غير متاح</string>
     <string name="st_dwg_footer" formatted="false">سلم | %1$s | للمراجعة فقط | بدون مقياس</string>
     <string name="st_dwg_checks" formatted="false">الفحوصات المنفّذة: %1$s، والمراجعة مطلوبة</string>
+    <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied، و fy لا تزيد عن 420 N/mm2 (ECP 203-2025 معادلة 4-12-أ، ص 4-11 و 4-12)</string>
+    <string name="col_eq_2" formatted="false">2. e min = Mu / Pu ولا تقل عن الأكبر من 0.05 t و 20 مم (ECP 203-2025 معادلة 4-11، ص 4-11)</string>
+    <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط (ECP 203-2025 ص 6-55)</string>
+    <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ (ECP 203-2025 ص 6-55)</string>
 </resources>
