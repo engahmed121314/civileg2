@@ -43,7 +43,7 @@ class ACIWaffleSlabDesignTest {
     )
 
     @Test
-    fun `solid head required area is 459.63 mm2 from real flexure (not hardcoded 1000)`() {
+    fun `solid head required area is 459_63 mm2 from real flexure (not hardcoded 1000)`() {
         val flex = engine.design(standardInput()).solidHeadDesign!!.flexureReinforcement
         assertEquals(459.63, flex.requiredArea, 0.05)
     }
@@ -58,7 +58,7 @@ class ACIWaffleSlabDesignTest {
     }
 
     @Test
-    fun `punching uses real demand 345.6 kN and vc 1636.37 kN (not hardcoded 100 or 200)`() {
+    fun `punching uses real demand 345_6 kN and vc 1636_37 kN (not hardcoded 100 or 200)`() {
         val result = engine.design(standardInput())
         val punch = result.punchingShearCheck!!
         assertEquals(345.6, punch.vu, 0.01)

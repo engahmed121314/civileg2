@@ -25,6 +25,7 @@ import kotlin.math.sqrt
  *   λpw = 3.76×28.8675 = 108.54; λrw = 5.70×28.8675 = 164.54
  */
 class ECPSteelLocalBucklingTest {
+    private val engine = SteelDesignEngine()
 
     /** IPE300: compact flange (λf=6.68 < 10.97) and compact web (λw=39.2 < 108.54). */
     private val ipe300 = SectionProperties(
@@ -53,10 +54,10 @@ class ECPSteelLocalBucklingTest {
     @Test
     fun `compact IPE300 keeps full plastic capacity`() {
         // Mp = 240 × 628000 / 1e6 = 150.72 kN.m
-        val mn = SteelDesignEngine.localBucklingMn(ipe300, SteelGrade.ST37)
+        val mn = engine.localBucklingMn(ipe300, SteelGrade.ST37)
         assertEquals(150.72, mn, 0.01)
 
-        val result = SteelDesignEngine.designBeam(
+        val result = engine.designBeam(
             Mu = 120.0, Vu = 50.0, w_LL = 10.0, span = 6000.0,
             section = ipe300, grade = SteelGrade.ST37, Lb = 0.0
         )
@@ -70,10 +71,10 @@ class ECPSteelLocalBucklingTest {
         // t = (14.80 − 10.970)/(28.868 − 10.970) = 3.830/17.898 = 0.21399
         // Mp = 240×2.0e6/1e6 = 480.0; 0.7FySx = 0.7×240×1.7e6/1e6 = 285.6
         // Mn = 480 − (480−285.6)×0.21399 = 438.41 kN.m
-        val mn = SteelDesignEngine.localBucklingMn(noncompactFlange, SteelGrade.ST37)
+        val mn = engine.localBucklingMn(noncompactFlange, SteelGrade.ST37)
         assertEquals(438.41, mn, 0.05)
 
-        val result = SteelDesignEngine.designBeam(
+        val result = engine.designBeam(
             Mu = 300.0, Vu = 50.0, w_LL = 10.0, span = 8000.0,
             section = noncompactFlange, grade = SteelGrade.ST37, Lb = 0.0
         )
@@ -90,12 +91,12 @@ class ECPSteelLocalBucklingTest {
         // aw = (1950×8)/(400×25) = 1.56 ≤ 10
         // Rpg = 1 − (1.56/(1200 + 300×1.56))×(243.75 − 164.545) = 1 − 0.07407 = 0.92593 (F5-6)
         // Mn = Rpg×Fy×Sx = 0.92593×240×2.6e6/1e6 = 577.78 kN.m (F5-1)
-        val rpg = SteelDesignEngine.webRpg(slenderWeb, SteelGrade.ST37)
+        val rpg = engine.webRpg(slenderWeb, SteelGrade.ST37)
         assertEquals(0.92593, rpg, 1e-4)
-        val mn = SteelDesignEngine.localBucklingMn(slenderWeb, SteelGrade.ST37)
+        val mn = engine.localBucklingMn(slenderWeb, SteelGrade.ST37)
         assertEquals(577.78, mn, 0.05)
 
-        val result = SteelDesignEngine.designBeam(
+        val result = engine.designBeam(
             Mu = 100.0, Vu = 50.0, w_LL = 10.0, span = 10000.0,
             section = slenderWeb, grade = SteelGrade.ST37, Lb = 0.0
         )
@@ -116,7 +117,7 @@ class ECPSteelLocalBucklingTest {
         // Mn = 1.0×(150.72 − (150.72−93.576)×0.58360) = 117.37 kN.m
         // Exercised through the public checkBeamMoment (calculateLtbCapacity is private):
         // φMn = 0.9 × 117.37 = 105.63; details carry "Mn = 117.4".
-        val moment = SteelDesignEngine.checkBeamMoment(
+        val moment = engine.checkBeamMoment(
             Mu = 100.0, section = ipe300, grade = SteelGrade.ST37, Lb = 4000.0, Cb = 1.0
         )
         assertTrue(moment.details.contains("Mn = 117.4"))
@@ -128,7 +129,7 @@ class ECPSteelLocalBucklingTest {
         // web λw = 278.6/3.87 = 72.0; limit1 = 1.10×√(5.34×200000/240) = 1.10×66.708 = 73.379
         // 72.0 ≤ 73.379 → Cv = 1.000 (with the old k = 5.0 the limit was 71.00 → Cv = 0.986)
         val slenderShearWeb = ipe300.copy(tw = 3.87)
-        val shear = SteelDesignEngine.checkBeamShear(100.0, slenderShearWeb, SteelGrade.ST37)
+        val shear = engine.checkBeamShear(100.0, slenderShearWeb, SteelGrade.ST37)
         assertTrue(shear.details.contains("Cv = 1.000"))
     }
 }

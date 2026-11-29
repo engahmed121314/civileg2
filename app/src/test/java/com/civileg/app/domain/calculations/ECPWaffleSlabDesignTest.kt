@@ -41,7 +41,7 @@ class ECPWaffleSlabDesignTest {
     )
 
     @Test
-    fun `solid head required area is min steel 673.5 mm2 (not hardcoded 1000)`() {
+    fun `solid head required area is min steel 673_5 mm2 (not hardcoded 1000)`() {
         val head = engine.design(standardInput()).solidHeadDesign
         assertNotNull(head)
         assertEquals(673.5, head!!.flexureReinforcement.requiredArea, 0.01)
@@ -57,7 +57,7 @@ class ECPWaffleSlabDesignTest {
     }
 
     @Test
-    fun `punching vu uses factored total tributary load 374.4 kN (not hardcoded 100)`() {
+    fun `punching vu uses factored total tributary load 374_4 kN (not hardcoded 100)`() {
         val result = engine.design(standardInput())
         assertEquals(374.4, result.punchingShearCheck!!.vu, 0.01)
         assertTrue(result.punchingShearCheck.vc > result.punchingShearCheck.vu)
@@ -65,7 +65,7 @@ class ECPWaffleSlabDesignTest {
     }
 
     @Test
-    fun `solid head isSafe is computed (provided >= required and punching safe)`() {
+    fun `solid head isSafe is computed (provided ge required and punching safe)`() {
         val head = engine.design(standardInput()).solidHeadDesign!!
         assertEquals(head.punchingShear.isSafe &&
             head.flexureReinforcement.providedArea >= head.flexureReinforcement.requiredArea,
@@ -73,7 +73,7 @@ class ECPWaffleSlabDesignTest {
     }
 
     @Test
-    fun `deflection uses deemed-to-satisfy span-depth (allowable > 0, no hardcoded w)`() {
+    fun `deflection uses deemed-to-satisfy span-depth (allowable gt 0, no hardcoded w)`() {
         val defl = engine.design(standardInput()).deflectionCheck
         assertNotNull(defl)
         assertTrue(defl!!.allowable > 0.0)

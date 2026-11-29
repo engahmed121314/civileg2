@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.*
+import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.base.*
 import org.junit.Assert.*
 import org.junit.Before
