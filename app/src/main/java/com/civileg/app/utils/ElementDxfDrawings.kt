@@ -124,21 +124,20 @@ object ElementDxfDrawings {
             val dia = diaT * f
             val innerL = sxL + sIns + dia / 2.0
             val innerR = sxL + sw - sIns - dia / 2.0
-            val gap = maxOf(25.0 * f, dia)
-            val fit = maxOf(1, kotlin.math.floor((innerR - innerL + gap) / (dia + gap)).toInt())
-            // Layout rule (Ahmed 00:04): bars at the sides, at most one in the centre; 5 bars = 3 + 2, 6 bars = 3 + 3.
-            val perRow = if (count <= 4) minOf(fit, count) else minOf(fit, 3)
-            var left = count
-            var row = 0
-            while (left > 0) {
-                val n = minOf(perRow, left)
-                val yy = if (fromBottom) secBottom + sIns + dia / 2.0 + row * (dia + gap)
-                         else secBottom + sd - sIns - dia / 2.0 - row * (dia + gap)
+            // Rows by width (El-Leithy, Details of Reinforcement for Beams p.3 and p.4): n = (b - 25)/(dia + 25) bars fit in a row,
+            // the bottom row is filled first, upper bars sit above lower bars, at most 3 rows.
+            val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, widthMm, diaT.toInt(), count, coverMm, stirrupDiaMm)
+            val rows = if (lay.rows.isEmpty()) listOf(count) else lay.rows
+            val rowStep = (diaT + com.civileg.app.domain.calculations.beam.BeamBarLayout.rowGap(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP)) * f
+            // Each row is spread evenly between the stirrup legs (clear spacing is at least the code minimum because n bars fit).
+            rows.forEachIndexed { row, n ->
+                val yy = if (fromBottom) secBottom + sIns + dia / 2.0 + row * rowStep
+                         else secBottom + sd - sIns - dia / 2.0 - row * rowStep
                 for (k in 0 until n) {
                     val xx = if (n == 1) (innerL + innerR) / 2.0 else innerL + k * (innerR - innerL) / (n - 1)
                     ex.rebar(xx, yy, dia)
                 }
-                left -= n; row++
             }
         }
         layers(bottomCount, bottomDiaMm, true)

@@ -74,49 +74,38 @@ class ACIBeam : BeamDesign {
         
         // Choose bar diameter مع بدائل اقتصادية وآمنة
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)  // No.4 to No.10
-        var selectedBarDia = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(astRequired / area) <= 6
-        } ?: 19.0
-        
-        // حساب البدائل (اقتصادية + آمنة إضافية)
+        // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 (p.201) via BeamBarLayout; d moves to the steel centroid.
+        val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
+        fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
+            val aC = if (fc > 0) ast * fy / (0.85 * fc * width) else 0.0
+            PHI_FLEXURE * ast * fy * (d - aC / 2) / 1e6
+        }
+        val cands = availableBars.map { candidate(it) }
+        val chosen = BL.choose(cands, designMoment)
+        val selectedBarDia = chosen.dia
+        val barArea = PI * selectedBarDia * selectedBarDia / 4
+        val numberOfBars = chosen.n
+        val astProvided = numberOfBars * barArea
+        val barDiameter = selectedBarDia
+        val dCap = chosen.dUsed
+        codeNotes.add("Bar layout: ${chosen.layout.sentence}")
+        if (dCap < effectiveDepth - 0.5) codeNotes.add("Effective depth reduced from ${"%.0f".format(effectiveDepth)} to ${"%.0f".format(dCap)} mm because the bars need ${chosen.layout.rows.size} rows; capacity uses the reduced d")
+        chosen.layout.problem?.let { warnings.add(it) }
+
         val alternatives = mutableListOf<String>()
         for (dia in availableBars) {
-            val area = PI * dia * dia / 4
-            val numBars = ceil(astRequired / area).toInt().coerceIn(2, 12)
-            val asProv = numBars * area
-            val a_calc = if (fc > 0) asProv * fy / (0.85 * fc * width) else 0.0
-            val Mn_calc = asProv * fy * (effectiveDepth - a_calc / 2)
-            val cap = PHI_FLEXURE * Mn_calc / 1e6
-            val util = if (cap > 0) designMoment / cap else 2.0
-            if (util in 0.5..1.0 && dia != selectedBarDia) {
-                alternatives.add("${numBars}Ø${dia.toInt()} (${(util*100).toInt()}%)")
-            }
+            val alt = cands[availableBars.indexOf(dia)]
+            val util = if (alt.cap > 0) designMoment / alt.cap else 2.0
+            if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) alternatives.add("${alt.n}Ø${dia.toInt()} (${(util * 100).toInt()}%)")
         }
         if (alternatives.size >= 2) {
             codeNotes.add("Economical: ${alternatives.first()}")
             codeNotes.add("Safest: ${alternatives.last()}")
         }
-        
-        val barArea = PI * selectedBarDia * selectedBarDia / 4
-        val numberOfBars = ceil(astRequired / barArea).toInt().coerceIn(2, 12)
-        val astProvided = numberOfBars * barArea
-        val barDiameter = selectedBarDia
-        
-        // Check spacing
-        val clearSpacing = if (numberOfBars > 1) {
-            (width - 2 * getMinCover() - 2 * 10 - numberOfBars * barDiameter) / (numberOfBars - 1)
-        } else {
-            width - 2 * getMinCover()
-        }
-        
-        if (clearSpacing < max(25.0, barDiameter)) {
-            warnings.add("Consider two layers for bar spacing")
-        }
-        
+
         // Calculate actual moment capacity for verification
         val a = if (fc > 0) astProvided * fy / (0.85 * fc * width) else 0.0
-        val Mn = astProvided * fy * (effectiveDepth - a / 2)
+        val Mn = astProvided * fy * (dCap - a / 2)
         val capacity = PHI_FLEXURE * Mn / 1e6  // kN.m
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         
@@ -134,7 +123,7 @@ class ACIBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc,
+            isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,

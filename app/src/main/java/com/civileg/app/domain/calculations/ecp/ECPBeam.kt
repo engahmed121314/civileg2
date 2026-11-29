@@ -106,43 +106,45 @@ class ECPBeam : BeamDesign {
             warnings.add("Minimum reinforcement applied per ECP 203-2025 4-1-2-2-h Eq 4-9 (ratios on b x d)")
         }
         
-        // اختيار قطر حديد مناسب مع بدائل اقتصادية وآمنة
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        var selectedBarDia = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(astRequired / area) <= 6  // أقصى 6 أسياخ في صف واحد
-        } ?: 16.0
-        
+        // Bar choice and layout: El-Leithy "Details of Reinforcement for Beams, Empirical Method" p.3 and p.4
+        // (dia 12..25, at most 3 rows, n = (b - 25)/(dia + 25) bars per row, 25 mm spacing) via BeamBarLayout.
+        // When the bars need more than one row the steel centroid moves up: d is reduced and the capacity re-checked with it.
+        val availableBars = com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS.map { it.toDouble() }
+        val layoutCover = getMinCover()
+        val layoutStirrup = 8.0
+        val firstRowOffset = totalDepth - effectiveDepth   // distance from the tension face to the first row, as assumed by the caller
+        val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
+        fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, width, dia, astRequired, effectiveDepth, layoutCover, layoutStirrup, designMoment) { d, ast ->
+            calculateMomentCapacity(fcu, fy, width, d, ast)
+        }
+        val cands = availableBars.map { candidate(it) }
+        val chosen = BL.choose(cands, designMoment)
+        val selectedBarDia = chosen.dia
         val barArea = PI * selectedBarDia * selectedBarDia / 4
-        val numberOfBars = ceil(astRequired / barArea).toInt().coerceIn(2, 12)
+        val numberOfBars = chosen.n
         val astProvided = numberOfBars * barArea
         val barDiameter = selectedBarDia
-        
+        val barLayout = chosen.layout
+        val dForCapacity = chosen.dUsed
+        codeNotes.add("Bar layout: ${barLayout.sentence}")
+        if (dForCapacity < effectiveDepth - 0.5) {
+            codeNotes.add("Effective depth reduced from ${"%.0f".format(effectiveDepth)} to ${"%.0f".format(dForCapacity)} mm because the bars need ${barLayout.rows.size} rows (steel centroid moves up); capacity below uses the reduced d")
+        }
+        barLayout.problem?.let { warnings.add(it) }
+
         // نسبة الاستغلال - يجب حساب capacity قبل البدائل
-        val capacity = calculateMomentCapacity(fcu, fy, width, effectiveDepth, astProvided)
+        val capacity = calculateMomentCapacity(fcu, fy, width, dForCapacity, astProvided)
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         InputGuard.finite("utilizationRatio", utilizationRatio)
-        
-        // التحقق من التباعد بين الأسياخ
-        val clearSpacing = if (numberOfBars > 1) {
-            (width - 2 * getMinCover() - 2 * 10 - numberOfBars * barDiameter) / (numberOfBars - 1)
-        } else {
-            width - 2 * getMinCover()
-        }
-        
-        if (clearSpacing < 25 || (numberOfBars > 1 && clearSpacing < barDiameter)) {
-            warnings.add("Bar spacing may be insufficient - consider two layers")
-        }
-        
+
         // حساب البدائل (اقتصادية + آمنة إضافية)
         val alternatives = mutableListOf<String>()
         for (dia in availableBars) {
             val area = PI * dia * dia / 4
-            val numBars = ceil(astRequired / area).toInt().coerceIn(2, 12)
-            val asProv = numBars * area
-            val altCapacity = calculateMomentCapacity(fcu, fy, width, effectiveDepth, asProv)
-            val util = if (altCapacity > 0) designMoment / altCapacity else 2.0
-            if (util in 0.5..1.0 && dia != selectedBarDia) {
+            val alt = candidate(dia)
+            val numBars = alt.n
+            val util = if (alt.cap > 0) designMoment / alt.cap else 2.0
+            if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) {
                 alternatives.add("${numBars}Ø${dia.toInt()} (${(util*100).toInt()}%)")
             }
         }
@@ -166,7 +168,7 @@ class ECPBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,  // ليس للكمرات
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0 && astRequired <= maxSteel,
+            isSafe = utilizationRatio <= 1.0 && astRequired <= maxSteel && barLayout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
