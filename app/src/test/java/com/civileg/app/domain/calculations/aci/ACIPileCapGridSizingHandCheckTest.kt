@@ -9,7 +9,9 @@ import org.junit.Test
  * ACI pile cap sizing for n > 4 piles - twin of the SBC case (same ACI 318-14 basis):
  * 9 piles D600 @1800, col 500x500, P=6000 kN service, fcu=30, fy=400, cover=75.
  *   Grid 3x3: cap = 4460mm (was 2660 - outer piles outside the cap, CAP-GRID-1)
- *   As = 15512 mm2 (hand: rn = 3.542 MPa, rho = 0.009797, d = 355)
+ * TEST-ACI-CAP-1: with CAP-THICK-1 the thickness is iterated to h=1300 mm, d = 1205 mm (punching 1.1682 vs 1.2125,
+ * one-way 0.5954 vs 0.6246 MPa). R = 6000*1.6/9 = 1066.67 kN, shear span 1680 mm, rho(req) = 0.000775 < rho_min = 0.0035
+ *   As = 0.0035*4460*1205 = 18810.05 mm2 (ACI 318-14 Table 8.6.1.1, SBC 304-CR-18 printed p.61); was 15512 at h=450
  */
 class ACIPileCapGridSizingHandCheckTest {
     private val r = ACIPileFoundation().designPileCap(
@@ -20,7 +22,7 @@ class ACIPileCapGridSizingHandCheckTest {
     @Test fun capCoversThreeByThreeGrid() {
         assertEquals(4460.0, r.capWidth, 0.1)
         assertEquals(4460.0, r.capLength, 0.1)
-        assertEquals(15511.8, r.flexuralReinforcement.requiredArea, 5.0)
+        assertEquals(18810.05, r.flexuralReinforcement.requiredArea, 5.0)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }
