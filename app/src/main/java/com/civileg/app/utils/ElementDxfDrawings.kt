@@ -1456,26 +1456,38 @@ object ElementDxfDrawings {
         }
         // Bar schedule table under the shapes.
         val tTop = top - th * 2.0 - cellsH - th * 0.5
-        val colX = listOf(0.0, 0.11, 0.24, 0.43, 0.63, 0.80).map { left + width * it }
         val heads = listOf("MARK", "DIA", "CUT LEN", "SPACING", "COUNT", "KG")
-        ex.addLine2D(left, tTop, left + width, tTop, "DIMENSIONS")
-        heads.forEachIndexed { c, h -> ex.addText(colX[c] + th * 0.4, tTop - rowH * 0.7, h, th * 0.7, "TEXT") }
-        ex.addLine2D(left, tTop - rowH, left + width, tTop - rowH, "DIMENSIONS")
+        // Cell texts first, so the column widths follow the longest text in each column (no letters over the next column).
         var totalKg = 0.0
-        shapes.forEachIndexed { i, sh ->
-            val y = tTop - rowH * (i + 1)
+        val rowsText = shapes.map { sh ->
             var total = 0.0
             for (k in 0 until sh.path.size - 1) total += kotlin.math.hypot(sh.path[k + 1].first - sh.path[k].first, sh.path[k + 1].second - sh.path[k].second)
             val cutShown = if (sh.cutMm > 0.0) sh.cutMm else total
             val kg = if (sh.diameterMm > 0.0 && sh.count > 0) Detailing.kgPerM(sh.diameterMm) * cutShown / 1000.0 * sh.count else 0.0
             totalKg += kg
-            val vals = listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", fmt(cutShown), if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
-            vals.forEachIndexed { c, v -> ex.addText(colX[c] + th * 0.4, y - rowH * 0.7, v, th * 0.7, "TEXT") }
+            listOf(sh.mark, if (sh.diameterMm > 0.0) "Ø${fmt(sh.diameterMm)}" else "-", fmt(cutShown), if (sh.spacingMm > 0.0) fmt(sh.spacingMm) else "-", if (sh.count > 0) sh.count.toString() else "-", if (kg > 0.0) String.format(java.util.Locale.US, "%.1f", kg) else "-")
+        }
+        val totalText = String.format(java.util.Locale.US, "%.1f", totalKg)
+        val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
+        // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
+        val firstFive = chars.take(5).sum()
+        val labelChars = "TOTAL (PRELIMINARY)".length + 2.0
+        if (firstFive < labelChars) for (c in 0 until 5) chars[c] *= labelChars / firstFive
+        val sumChars = chars.sum()
+        // Monospace text is drawn about 0.72 of its height per character; shrink the text if the table is narrower than that.
+        val tsz = minOf(th * 0.7, width * 0.97 / (sumChars * 0.75))
+        val colX = DoubleArray(6).also { var acc = 0.0; for (c in 0 until 6) { it[c] = left + width * acc / sumChars; acc += chars[c] } }.toList()
+        ex.addLine2D(left, tTop, left + width, tTop, "DIMENSIONS")
+        heads.forEachIndexed { c, h -> ex.addText(colX[c] + tsz * 0.4, tTop - rowH * 0.7, h, tsz, "TEXT") }
+        ex.addLine2D(left, tTop - rowH, left + width, tTop - rowH, "DIMENSIONS")
+        rowsText.forEachIndexed { i, vals ->
+            val y = tTop - rowH * (i + 1)
+            vals.forEachIndexed { c, v -> ex.addText(colX[c] + tsz * 0.4, y - rowH * 0.7, v, tsz, "TEXT") }
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
         val yTot = tTop - rowH * (shapes.size + 1)
-        ex.addText(colX[0] + th * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", th * 0.7, "TEXT")
-        ex.addText(colX[5] + th * 0.4, yTot - rowH * 0.7, String.format(java.util.Locale.US, "%.1f", totalKg), th * 0.7, "TEXT")
+        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", tsz, "TEXT")
+        ex.addText(colX[5] + tsz * 0.4, yTot - rowH * 0.7, totalText, tsz, "TEXT")
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
     }
