@@ -31,8 +31,22 @@ data class PileInput(
     // Pile cap inputs
     val capConcreteCover: Double = 75.0,    // mm
     val columnWidth: Double = 400.0,        // mm
-    val columnLength: Double = 400.0        // mm
-)
+    val columnLength: Double = 400.0,       // mm
+    // PILE-FOS-1: load case that sets the factor of safety on the static capacity (El-Leithy p.39)
+    val loadCase: PileLoadCase = PileLoadCase.NORMAL
+) {
+    /**
+     * Factor of safety used for Qall = Qult / FOS. NORMAL (D+L) uses the safetyFactor input (default 3.0, El-Leithy p.39);
+     * WIND (2.5) and SEISMIC (2.0) use the book values of their load case.
+     */
+    val effectiveSafetyFactor: Double
+        get() = if (loadCase == PileLoadCase.NORMAL) safetyFactor else loadCase.fos
+}
+
+/** Load case for the pile factor of safety. El-Leithy, Deep Foundations (2016) printed p.39: D+L 3.0, wind/secondary 2.5, seismic 2.0. */
+enum class PileLoadCase(val fos: Double) {
+    NORMAL(3.0), WIND(2.5), SEISMIC(2.0)
+}
 
 enum class PileType {
     DRIVEN {

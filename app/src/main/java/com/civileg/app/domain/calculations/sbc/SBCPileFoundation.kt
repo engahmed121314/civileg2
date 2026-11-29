@@ -111,7 +111,7 @@ class SBCPileFoundation : PileFoundationDesign {
             cu = input.cu,
             phi = input.phi,
             gammaSoil = input.gammaSoil,
-            safetyFactor = input.safetyFactor
+            safetyFactor = input.effectiveSafetyFactor
         )
         val groupResult = checkGroupEfficiency(groupInput)
         codeNotes.add(String.format(
@@ -254,7 +254,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         val D = input.pileDiameter / 1000.0  // m
         val L = input.pileLength             // m
-        val fs = input.safetyFactor
+        val fs = input.effectiveSafetyFactor
 
         var Qs = 0.0  // shaft resistance (kN)
         var Qb = 0.0  // end bearing (kN)

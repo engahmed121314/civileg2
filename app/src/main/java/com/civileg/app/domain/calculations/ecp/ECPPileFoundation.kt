@@ -103,7 +103,7 @@ class ECPPileFoundation : PileFoundationDesign {
             cu = input.cu,
             phi = input.phi,
             gammaSoil = input.gammaSoil,
-            safetyFactor = input.safetyFactor
+            safetyFactor = input.effectiveSafetyFactor
         )
         val groupResult = checkGroupEfficiency(groupInput)
 
@@ -188,7 +188,7 @@ class ECPPileFoundation : PileFoundationDesign {
                 String.format(java.util.Locale.US, "%.1f", negFriction) + " kN per pile"
         )
         codeNotes.add("Pile: ${input.pileType.displayName}, Ø${input.pileDiameter.toInt()}mm x ${input.pileLength}m")
-        codeNotes.add("Soil: ${input.soilType.displayName}, FS=${input.safetyFactor}")
+        codeNotes.add("Soil: ${input.soilType.displayName}, FS=${input.effectiveSafetyFactor} (${input.loadCase})")
         codeNotes.add("Ultimate capacity: ${"%.1f".format(capacityResult.ultimateCapacity)} kN")
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
@@ -287,7 +287,7 @@ class ECPPileFoundation : PileFoundationDesign {
         }
 
         val ultimateCapacity = shaftResistance + endBearingResistance
-        val allowableCapacity = ultimateCapacity / input.safetyFactor
+        val allowableCapacity = ultimateCapacity / input.effectiveSafetyFactor
         val utilizationRatio = input.axialLoad / (allowableCapacity * input.numberOfPiles)
 
         return PileCapacityResult(
@@ -295,7 +295,7 @@ class ECPPileFoundation : PileFoundationDesign {
             allowableCapacity = allowableCapacity,
             shaftResistance = shaftResistance,
             endBearingResistance = endBearingResistance,
-            fs = input.safetyFactor,
+            fs = input.effectiveSafetyFactor,
             utilizationRatio = utilizationRatio
         )
     }

@@ -69,7 +69,7 @@ class ACIPileFoundation : PileFoundationDesign {
         InputGuard.positive("pileLength", input.pileLength)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
-        InputGuard.positive("safetyFactor", input.safetyFactor)
+        InputGuard.positive("safetyFactor", input.effectiveSafetyFactor)
         InputGuard.positive("numberOfPiles", input.numberOfPiles)
         InputGuard.nonNegative("axialLoad", input.axialLoad)
         InputGuard.nonNegative("lateralLoad", input.lateralLoad)
@@ -116,7 +116,7 @@ class ACIPileFoundation : PileFoundationDesign {
             cu = input.cu,
             phi = input.phi,
             gammaSoil = input.gammaSoil,
-            safetyFactor = input.safetyFactor
+            safetyFactor = input.effectiveSafetyFactor
         )
         val groupResult = checkGroupEfficiency(groupInput)
         codeNotes.add(String.format(
@@ -255,11 +255,11 @@ class ACIPileFoundation : PileFoundationDesign {
     override fun calculatePileCapacity(input: PileInput): PileCapacityResult {
         InputGuard.positive("pileDiameter", input.pileDiameter)
         InputGuard.positive("pileLength", input.pileLength)
-        InputGuard.positive("safetyFactor", input.safetyFactor)
+        InputGuard.positive("safetyFactor", input.effectiveSafetyFactor)
 
         val D = input.pileDiameter / 1000.0  // m
         val L = input.pileLength             // m
-        val fs = input.safetyFactor
+        val fs = input.effectiveSafetyFactor
 
         var Qs = 0.0
         var Qb = 0.0
