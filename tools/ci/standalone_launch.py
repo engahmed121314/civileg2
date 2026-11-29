@@ -488,7 +488,7 @@ def steel_block():
         shot(f"steel-member-{k}"); dump(f"steel-member-{k}"); steel_up(2)
     open(f"{out}/steel-crash-log.txt", "wb").write(adb("logcat", "-b", "crash", "-d").stdout)
 # Guard: exactly one *_ONLY marker may exist, else the launch runs the wrong page.
-_markers = [m for m in ("STEEL_ONLY", "EXPORT_ONLY", "CALCPAGES_ONLY", "FOOTING_ONLY", "STAIR_ONLY") if os.path.exists("tools/ci/" + m)]
+_markers = [m for m in ("STEEL_ONLY", "EXPORT_ONLY", "CALCPAGES_ONLY", "FOOTING_ONLY", "STAIR_ONLY", "ALLPAGES_ONLY") if os.path.exists("tools/ci/" + m)]
 print("LAUNCH MARKERS:", _markers)
 if len(_markers) > 1:
     sys.exit("more than one launch marker present: " + ",".join(_markers))
@@ -508,12 +508,24 @@ def sweep(prefix, n=5):
         if cur == prev: break
         prev = cur
         scroll_up(2)
-if os.path.exists("tools/ci/EXPORT_ONLY"):
+if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_ONLY"):
     # PDF and DXF export proof for the priority pages: open, calculate, tap the export, capture, restart between pages.
     pages = [
         ("الكمرات", "ex-beam", ["تصميم الكمرة الآن", "تحليل وحساب", "احسب"]),
         ("الأعمدة", "ex-col", ["تصميم العمود الآن", "تصميم العمود"]),
     ]
+    if os.path.exists("tools/ci/ALLPAGES_ONLY"):
+        # one batched launch for every page that has a drawing: calc, PDF report frames, DXF tap
+        pages += [
+            ("المصمتة", "ex-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
+            ("البلاطات المسطحة", "ex-fs", ["تصميم بلاطة مسطحة"]),
+            ("بلاطة وافل", "ex-waffle", ["تصميم", "احسب", "تحليل وحساب"]),
+            ("بلاطة هوردي", "ex-hordi", ["تصميم البلاطة"]),
+            ("القواعد الشداد", "ex-strap", ["تحليل وحساب"]),
+            ("حوائط السند", "ex-rw", ["تحليل"]),
+            ("الخزانات", "ex-tank", ["تصميم الخزان الآن"]),
+            ("الخوازيق", "ex-pile", ["تصميم الأساسات العميقة"]),
+        ]
     for label, prefix, calc in pages:
         try:
             restart_app(); dismiss_not_responding()
@@ -554,6 +566,18 @@ if os.path.exists("tools/ci/EXPORT_ONLY"):
                     open(f"{out}/{prefix}-dxf-logcat.txt", "wb").write(adb("logcat", "-d", "-t", "300").stdout)
         except Exception as e:
             log.append((prefix + "_exception", repr(e)))
+    if os.path.exists("tools/ci/ALLPAGES_ONLY"):
+        for blk in (footing_block, stair_block):
+            try:
+                restart_app(); dismiss_not_responding(); blk()
+            except Exception as e:
+                log.append((blk.__name__ + "_exception", repr(e)))
+        try:
+            restart_app(); dismiss_not_responding()
+            log.append(("plan2d_open", tap_text(["مخطط 2D"], "plan2d-find")))
+            time.sleep(3); sweep("plan2d", 4)
+        except Exception as e:
+            log.append(("plan2d_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 if os.path.exists("tools/ci/CALCPAGES_ONLY"):
