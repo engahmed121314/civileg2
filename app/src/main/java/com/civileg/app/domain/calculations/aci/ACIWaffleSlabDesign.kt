@@ -63,7 +63,6 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
-        codeNotes.add(CodeReference.ACI.SLAB_TWO_WAY)
         codeNotes.add("φ_flexure = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", input.fcu * 0.8)} MPa")
 

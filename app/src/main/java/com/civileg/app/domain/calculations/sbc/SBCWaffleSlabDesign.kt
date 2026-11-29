@@ -65,7 +65,6 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
-        codeNotes.add(CodeReference.SBC.SLAB_TWO_WAY)
         codeNotes.add("φ_shear = $PHI_SHEAR (SBC 304-CR-18 Table 21.2.1b p.169); φ_flex = $PHI_FLEXURE assumes a tension-controlled section (21.2.2, not checked)")
         codeNotes.add("Load: Wu = 1.4×DL + 1.7×LL (SBC 304-CR-18 Table 5.3.1b, p.32; 1.2D + 1.6L only with approved special inspection)")
 

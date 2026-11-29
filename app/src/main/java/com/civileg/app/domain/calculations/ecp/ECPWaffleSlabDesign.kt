@@ -68,7 +68,6 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
-        codeNotes.add(CodeReference.ECP.SLAB_TWO_WAY)
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S (ECP 203-2025); no phi factor in ECP flexure and shear")
 
         // ── 1. Input validation ─────────────────────────────────────

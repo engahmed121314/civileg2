@@ -174,4 +174,33 @@ class WaffleSlabTest {
                           (ecpResult.steelWeight != sbcResult.steelWeight)
         assertTrue(allDifferent)
     }
+
+    // Hand-computed, ECP 203-2025: fcu 30, fy 400, lx 6.0 m, ly 7.5 m, h = 300 + 50 = 350 mm, column 400 mm, DL 5, LL 3.
+    // wu = 1.4x5 + 1.6x3 = 11.80 kN/m2; d = 350 - 20 - 1.5x16 = 306 mm.
+    @Test
+    fun `ECP punching Qup deducts wu (c+d)^2 (Fig 6-12c p6-28, Eq 4-44 p4-26)`() {
+        // Ru = 11.8 x 6 x 7.5 = 531.0; wu (c+d)^2 = 11.8 x 0.706^2 = 5.881; Qup = 525.1 kN
+        assertEquals(525.1, com.civileg.app.domain.calculations.base.WaffleHeadCalc.qup(531.0, 11.8, 400.0, 306.0), 0.1)
+    }
+
+    @Test
+    fun `ECP head flexure Eq 6-18 and Table 6-5 hand check`() {
+        val r = com.civileg.app.domain.calculations.base.WaffleHeadCalc.ecpHeadFlexure(30.0, 400.0, 6000.0, 7500.0, 400.0, 350.0, 11.8, 5.0, 3.0)
+        // M0 = (11.8 x 6 / 8)(7.5 - 2 x 0.4 / 3)^2 = 8.85 x 7.2333^2 = 463.0 kNm; column strip negative 0.45 M0 = 208.4 kNm
+        assertEquals(208.4, r.mNegColumnStripKnM, 0.2)
+        // b = 3000 mm, d = 306 mm, z = 0.95 d = 290.7 mm, As = 208.4e6 / (400/1.15 x 290.7) = 2061 mm2
+        assertEquals(2061.0, r.asReqMm2, 10.0)
+        assertTrue(r.notes.any { it.contains("not met") })
+        // Table 6-3 p6-18, fy 400 uses the 420 row, Ln/33: Ln = 7100 -> 215 mm; h = 350 passes
+        assertTrue(r.notes.any { it.contains("Ln/33 = 215") })
+    }
+
+    @Test
+    fun `ECP waffle result carries no unverified clause note`() {
+        val r = ecpWaffle.design(WaffleSlabInput(fcu = 30.0, fy = 400.0, lx = 6000.0, ly = 7500.0, ribHeight = 300.0, ribWidth = 150.0,
+            ribSpacing = 600.0, toppingThickness = 50.0, solidHeadSize = 1200.0, columnWidth = 400.0, deadLoad = 5.0, liveLoad = 3.0))
+        assertFalse(r.codeNotes.any { it.contains("clause not verified") })
+        assertEquals(525.1, r.punchingShearCheck!!.vu, 0.1)
+        assertFalse(r.isSafe)
+    }
 }
