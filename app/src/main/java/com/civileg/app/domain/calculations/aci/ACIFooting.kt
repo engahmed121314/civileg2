@@ -88,13 +88,14 @@ class ACIFooting : FootingDesign {
         val q_avg = P_service / A_actual
         val ex = Mx_service / P_service
         val ey = My_service / P_service
-        val q_max_x = q_avg * (1.0 + 6.0 * ex / (B / 1000.0))
-        val q_max_y = q_avg * (1.0 + 6.0 * ey / (L / 1000.0))
-        val q_max = max(q_max_x, q_max_y)
-        val q_min = min(
-            q_avg * (1.0 - 6.0 * ex / (B / 1000.0)),
-            q_avg * (1.0 - 6.0 * ey / (L / 1000.0))
-        )
+        // Biaxial eccentricity: the linear (Winkler) corner pressure is the SUM of both
+        // uniaxial terms, q_avg*(1 + 6ex/B + 6ey/L); taking max(q_max_x, q_max_y) drops the
+        // second eccentricity and under-predicts the corner pressure (statics; same fix as the
+        // ECP engine on review/foundations-20261126).
+        val exTerm = 6.0 * ex / (B / 1000.0)
+        val eyTerm = 6.0 * ey / (L / 1000.0)
+        val q_max = q_avg * (1.0 + exTerm + eyTerm)
+        val q_min = q_avg * (1.0 - exTerm - eyTerm)
 
         if (q_max > soilBearingCapacity) {
             warnings.add(String.format("ACI: q_max=%.1f kPa > SBC=%.1f kPa", q_max, soilBearingCapacity))
@@ -115,9 +116,11 @@ class ACIFooting : FootingDesign {
         val Mu_x = q_factored * (L / 1000.0) * cantX * cantX / 2.0  // kN.m
         val Mu_y = q_factored * (B / 1000.0) * cantY * cantY / 2.0  // kN.m
 
-        // 10. فحص القص الأحادي عند بعد d/2 من وجه العمود (ACI 318-22.5) — factored pressure
-        val Vu_x = q_factored * (L / 1000.0) * max(cantX - d / 2000.0, 0.0)  // kN
-        val Vu_y = q_factored * (B / 1000.0) * max(cantY - d / 2000.0, 0.0)  // kN
+        // 10. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود — ACI 318-14 البند 7.4.3.2
+        // (مطابق نصاً لـ SBC 304 البند 7.4.3.2، ص 44 من الطبعة المطبوعة، المصدر المفتوح في التدقيق)؛
+        // d/2 هو مقطع قص الاختراق. استخدام d/2 يبالغ في تقدير الطلب.
+        val Vu_x = q_factored * (L / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
+        val Vu_y = q_factored * (B / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
         // One-way shear capacity: Vc = φ × 0.17√f'c × b × d (ACI 318-22.5.5.1)
         val fc_prime = 0.8 * fcu
         val vc_oneWay = 0.17 * sqrt(fc_prime)  // MPa
@@ -300,18 +303,20 @@ class ACIFooting : FootingDesign {
         
         // اختيار القضبان
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        // A diameter is accepted only if the area provided at the coerced spacing (100 mm minimum
+        // pitch, maximum per ACI 318 below) is at least the required area.
+        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
-            val barsPerMeter = ceil(asRequired / area).toInt()
-            barsPerMeter in 5..20
-        } ?: 16.0
+            val n = ceil(asRequired / area).toInt()
+            val sp = max(floor(1000.0 / n), 100.0).coerceAtMost(maxSpacing)
+            ceil(1000.0 / sp).toInt() * area + 1e-6 >= asRequired
+        } ?: availableBars.last()
         
         val barArea = PI * barDiameter * barDiameter / 4.0
         val nominalBars = ceil(asRequired / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
         
-        // ACI 318: max spacing = min(3h, 450mm)
-        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val finalSpacing = max(nominalSpacing, 100.0).coerceAtMost(maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
@@ -515,25 +520,38 @@ class ACIFooting : FootingDesign {
         val soilPressure = totalLoads / totalArea
         val effectiveDepth = raftThickness - getMinCover() - 10.0
         
-        // ACI Punching check for max column load (estimated)
-        val maxColumnLoad = totalLoads * 0.15
-        val punchingCheck = checkPunchingShear(fcu, 600.0, 600.0, effectiveDepth, maxColumnLoad, LoadCombination.DEAD_LIVE)
-        
-        val designMoment = soilPressure * (sqrt(totalArea) / 3.0).pow(2) / 10.0
-        
+        // ACI 318-14 13.3.4.3: the pressure distribution under a mat depends on the soil
+        // properties, so mat moments and punching require a plate analysis with real column
+        // loads and positions. The previous "max column load = 15% of total load" (with a fixed
+        // 600x600 column) and "moment = q.(sqrt(A)/3)^2/10" values are not from the code and are
+        // removed, not replaced by other estimates. This result covers the bearing check and the
+        // minimum mat reinforcement of 13.3.4.4 (Table 7.6.1.1/8.6.1.1) only.
         val reinforcement = flexurePerMeter(
-            fcu, fy, raftThickness, effectiveDepth, designMoment, FootingDirection.LONG
+            fcu, fy, raftThickness, effectiveDepth, 0.0, FootingDirection.LONG
         )
-        
+
+        // No column loads are known, so punching is not assessable here; it fails loud instead
+        // of passing silently (ADR-010). Overall safety is the bearing check only.
+        val punchingCheck = ShearCheckResult(
+            appliedShear = 0.0,
+            shearCapacity = 0.0,
+            isSafe = false,
+            utilizationRatio = 0.0,
+            criticalPerimeter = 0.0,
+            warnings = listOf("ACI: punching not assessable without column loads and a plate analysis (13.3.4.3)")
+        )
+
         return FootingDesignResult(
             requiredWidth = sqrt(totalArea) * 1000,
             requiredLength = sqrt(totalArea) * 1000,
             requiredThickness = raftThickness,
             soilPressure = soilPressure,
-            maxSoilPressure = soilPressure * 1.1,
+            maxSoilPressure = soilPressure,
             reinforcement = reinforcement,
             punchingShearCheck = punchingCheck,
-            isSafe = soilPressure <= soilBearingCapacity && punchingCheck.isSafe
+            isSafe = soilPressure <= soilBearingCapacity,
+            warnings = listOf("ACI: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only"),
+            codeNotes = listOf("ACI 318-14 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
         )
     }
 

@@ -702,7 +702,7 @@ class CorrectedEquationsTest {
 
         val qAvg = (qMax + qMin) / 2.0
         val deltaQ = qMax - qMin
-        val expectedToeMoment = (qAvg + deltaQ / 3.0) * toe * toe / 2.0 * 1.4 // LOAD_FACTOR_DEAD
+        val expectedToeMoment = (qAvg + deltaQ / 3.0) * toe * toe / 2.0 * 1.6 // LOAD_FACTOR_LIVE (ECP 203-2025 Eq 3-3)
 
         assertEquals("Toe moment should use 3rd-point formula",
             expectedToeMoment, result.toeMoment, expectedToeMoment * 0.01)
@@ -711,7 +711,7 @@ class CorrectedEquationsTest {
         assertTrue("Toe moment should be positive", result.toeMoment > 0.0)
 
         // Verify 3rd-point vs flat average would differ
-        val flatAverageToeMoment = qAvg * toe * toe / 2.0 * 1.4
+        val flatAverageToeMoment = qAvg * toe * toe / 2.0 * 1.6
         if (deltaQ > 0.001) {
             assertNotEquals("3rd-point should differ from flat average when Δq > 0",
                 flatAverageToeMoment, result.toeMoment, flatAverageToeMoment * 0.001)
