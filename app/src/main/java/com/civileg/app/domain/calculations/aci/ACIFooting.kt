@@ -300,19 +300,21 @@ class ACIFooting : FootingDesign {
         
         // اختيار القضبان
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        // Smallest diameter whose count gives spacing >= 100mm WITHOUT clamping
+        // (ACI-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than
+        // required whenever more than 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m)
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
-            val barsPerMeter = ceil(asRequired / area).toInt()
-            barsPerMeter in 5..20
-        } ?: 16.0
+            floor(1000.0 / ceil(asRequired / area).toInt()) >= 100.0
+        } ?: availableBars.last()
         
         val barArea = PI * barDiameter * barDiameter / 4.0
         val nominalBars = ceil(asRequired / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
         
-        // ACI 318: max spacing = min(3h, 450mm)
+        // ACI 318: max spacing = min(3h, 450mm) for footings; capping DOWN only adds steel
         val maxSpacing = min(450.0, min(3.0 * d, 750.0))
-        val finalSpacing = max(nominalSpacing, 100.0).coerceAtMost(maxSpacing)
+        val finalSpacing = min(nominalSpacing, maxSpacing)
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
         
@@ -397,9 +399,12 @@ class ACIFooting : FootingDesign {
         val a2 = a1 + distanceBetweenColumns / 1000.0          // m, col2 center
         val lengthM = footingLength / 1000.0
 
+        // Sagging-positive: M(x) = w*x^2/2 - P1*(x-a1) - P2*(x-a2). The old NEGATED
+        // form swapped the designations: overhang (bottom-tension) steel was designed
+        // as top steel and the between-columns hogging peak as bottom steel (COMB-6).
         fun momentAt(xi: Double) =
-            -wLin * xi * xi / 2.0 +
-            axialLoad1 * maxOf(0.0, xi - a1) +
+            wLin * xi * xi / 2.0 -
+            axialLoad1 * maxOf(0.0, xi - a1) -
             axialLoad2 * maxOf(0.0, xi - a2)
 
         val xStar = axialLoad1 / wLin   // zero-shear point between columns
