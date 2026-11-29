@@ -24,6 +24,7 @@ object DxfBitmapRenderer {
     /** DXF text carries non-ASCII characters as \\U+XXXX escapes; turn them back into characters. */
     fun decodeUnicode(s: String): String =
         Regex("\\\\U\\+([0-9A-Fa-f]{4})").replace(s) { m -> m.groupValues[1].toInt(16).toChar().toString() }
+            .replace("%%c", "\u00D8").replace("%%C", "\u00D8").replace("%%d", "\u00B0").replace("%%p", "\u00B1")
 
     /** Pure parser of the DXF ENTITIES section (group code / value pairs). */
     fun parse(dxf: String): List<Prim> {
