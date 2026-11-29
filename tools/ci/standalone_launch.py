@@ -667,11 +667,21 @@ if os.path.exists("tools/ci/ZOOM_ONLY"):
                 scroll_up(2)
             log.append((prefix + "_calc", got)); time.sleep(4)
             box = None
-            for k in range(14):
-                adb("shell", "input", "swipe", "540", "1700", "540", "1000", "300"); time.sleep(0.8)
-                shot(prefix + f"-scan-{k}")
-                box = canvas_box(prefix + f"-scan-{k}")
-                if box: break
+            anchor_y = None
+            for k in range(16):
+                ns = [(t, bb) for t, bb in nodes(dump(prefix + f"-scan-{k}")) if bb[2] > bb[0] and bb[3] > bb[1] and (t.split("|")[0].strip() in ("DXF", "تفاصيل التسليح", "لوحة تسليح البلاطة", "مسقط التسليح") or "DXF" == t.split("|")[0].strip())]
+                ns = [bb for t, bb in ns if 200 < bb[1] < 2100]
+                if ns:
+                    anchor_y = ns[0][1]
+                    if 250 < anchor_y < 600: break
+                    d = max(-900, min(900, anchor_y - 400))
+                    ya, yb = (1500, 1500 - d) if d > 0 else (800, 800 - d)
+                    adb("shell", "input", "swipe", "100", str(ya), "100", str(yb), "400"); time.sleep(1)
+                    continue
+                adb("shell", "input", "swipe", "100", "1700", "100", "1000", "300"); time.sleep(0.8)
+            shot(prefix + "-scan-final")
+            if anchor_y is not None:
+                box = [42, 400 + 90, 1038, 400 + 90 + 700]
             log.append((prefix + "_canvas", box))
             if box:
                 cx, cy = (box[0]+box[2])//2, (box[1]+box[3])//2
