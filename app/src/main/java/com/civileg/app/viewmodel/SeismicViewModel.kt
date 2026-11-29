@@ -157,22 +157,8 @@ class SeismicViewModel @Inject constructor(
         }
     }
 
-    /** Standalone DXF sheet for the current seismic summary (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val state = _uiState.value
-        val res = state.result ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.generic(
-            title = "SEISMIC LOAD SUMMARY - Zone ${state.seismicZone}",
-            widthMm = 600.0,
-            heightMm = 400.0,
-            summaryLines = listOf(
-                "Base shear V = ${"%.1f".format(res.baseShear)} kN",
-                "Z = ${"%.3f".format(res.zoneFactor)}  S = ${"%.3f".format(res.soilFactor)}",
-                "I = ${"%.2f".format(res.importanceFactor)}  R = ${"%.1f".format(res.responseModification)}",
-                "Code: ${res.codeReference}"
-            )
-        )
-    }
+    /** No sheet: a base-shear result has no geometry to draw. The old sheet was a 600 x 400 mm rectangle with invented W/H dimensions. */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {

@@ -1412,7 +1412,7 @@ object ElementDxfDrawings {
     // STEEL ELEMENTS
     // ───────────────────────────────────────────────────────────────────────────
 
-    /** Steel I-section outline (flanges + web). */
+    /** Steel I-section outline (flanges + web), drawn on a canvas wide enough that the notes and title block clear the section. */
     fun steelISection(
         title: String,
         heightMm: Double,
@@ -1421,7 +1421,8 @@ object ElementDxfDrawings {
         flangeThicknessMm: Double,
         summaryLines: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, heightMm)
+        val canvasW = maxOf(widthMm, heightMm * 2.6)
+        ex.sheetFrame(canvasW, heightMm)
         val fw = (widthMm - webThicknessMm) / 2.0
         // bottom flange
         ex.rect(0.0, 0.0, widthMm, flangeThicknessMm, "COLUMNS")
@@ -1431,8 +1432,8 @@ object ElementDxfDrawings {
         ex.rect(fw, flangeThicknessMm, webThicknessMm, heightMm - 2 * flangeThicknessMm, "COLUMNS")
         dimensionOutline(ex, widthMm, heightMm)
         ex.notes(
-            title, widthMm, heightMm,
-            "h=${fmt(heightMm)} mm", "b=${fmt(widthMm)} mm",
+            title, canvasW, heightMm,
+            "h=${fmt(heightMm)} b=${fmt(widthMm)} mm", "tw=${fmt(webThicknessMm)} tf=${fmt(flangeThicknessMm)} mm",
             summaryLines
         )
     }
