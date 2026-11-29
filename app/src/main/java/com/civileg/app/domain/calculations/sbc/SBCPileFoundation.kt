@@ -350,9 +350,6 @@ class SBCPileFoundation : PileFoundationDesign {
         val gridCols = kotlin.math.ceil(n.toDouble() / gridRows).toInt()
         val capWidth = colW + 2 * minOverhang + (gridCols - 1) * s
         val capLength = colL + 2 * minOverhang + (gridRows - 1) * s
-        val capThickness = max(300.0, dPile * 0.5 + 150.0)  // SBC min 300mm
-
-        val dCap = capThickness - input.cover - 20.0  // effective depth (assume 20mm bar)
         val fpc = 0.8 * input.fcu  // fc' cylinder from cube input (SBC 304 uses fc')
         // PileInput loads are service (the geotechnical path compares them to the ALLOWABLE capacity); factor them here.
         val lf = LF_LL  // = max(1.4, 1.6), conservative for an unknown D/L split
@@ -369,37 +366,67 @@ class SBCPileFoundation : PileFoundationDesign {
         val maxPileReaction = PperPile +
             (if (xMax > 1e-9) (abs(muX) + abs(muY)) * xMax / sum2 else 0.0)
 
-        // ── Punching shear check (at column face + d/2) ───────────
-        val b1 = colW + dCap
-        val b2 = colL + dCap
-        val bo = 2.0 * (b1 + b2)
-        val VuPunch = puTotal  // piles lie outside the column critical perimeter (conservative, no deduction)
-        // SBC 304 Table 22.6.5.2 (printed p.178): vc = min of 0.33, 0.17(1+2/beta), 0.083(2+as*d/bo), all *sqrt(fc'); as=40 interior (22.6.5.3)
-        val beta = max(colW, colL) / min(colW, colL)
-        val vcStress = PHI_SHEAR * minOf(0.33, 0.17 * (1 + 2.0 / beta), 0.083 * (2 + 40.0 * dCap / bo)) * sqrt(fpc)
-        val vcPunch = vcStress * bo * dCap / 1000.0  // kN
-        val punchOk = VuPunch <= vcPunch
-        val punchStress = VuPunch * 1000.0 / (bo * dCap)  // MPa
-        val punchCapacity = vcStress  // MPa
-
-        // ── Beam shear check (at pile face) ───────────────────────
+        // Thickness-independent demands
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
         val VuBeam = maxPileReaction * (n / 2.0)  // one-way shear: the pile row beyond the section, at max reaction
-        val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed p.173)
-        val beamOk = VuBeam <= vcBeam
-        val beamShearStress = VuBeam * 1000.0 / (capLength * dCap)  // MPa
-        val beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fpc)
-
-        // ── Flexural reinforcement (SBC 304 / ACI 318-14 Rn method) ──
         val Mu = maxPileReaction * shearSpan / 1000.0  // kN.m (kN x mm -> kN.mm, /1000) — cantilever-strip model
         val MuNmm = Mu * 1e6
         val b = capLength  // mm
+        val beta = max(colW, colL) / min(colW, colL)
 
-        val rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)  // MPa
-        val rhoTerm = 2.0 * rn / (0.85 * fpc)
-        val AsRequired = if (rhoTerm >= 1.0) b * dCap * 0.04  // over-reinforced
-        else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * dCap
-        val AsMin = 0.0018 * b * capThickness  // SBC 304 Table 8.6.1.1 (printed p.61), gross thickness
+        // ── CAP-THICK-1: size the thickness for punching and one-way shear ──
+        // The lower bound max(300, dPile/2+150) frequently failed punching or one-way shear and the
+        // engine only reported the failure (or, in flexure, fell back to a silent 4% ratio). Iterate
+        // +50 mm until punching (SBC 304 Table 22.6.5.2, printed p.178), one-way shear (Eq 22.5.5.1,
+        // printed p.173) and the flexure singly-reinforced limit all pass; capped at 2500 mm, where
+        // the checks stay false and the result fails honestly.
+        var capThickness = max(300.0, dPile * 0.5 + 150.0)  // SBC min 300mm lower bound
+        val maxCapThickness = 2500.0
+        var dCap = 0.0
+        var bo = 0.0
+        var VuPunch = 0.0
+        var vcPunch = 0.0
+        var punchOk = false
+        var punchStress = 0.0
+        var punchCapacity = 0.0
+        var beamOk = false
+        var beamShearStress = 0.0
+        var beamShearCapacity = 0.0
+        var AsRequired = 0.0
+        var AsMin = 0.0
+        var overReinforced = false
+        while (true) {
+            dCap = capThickness - input.cover - 20.0  // effective depth (assume 20mm bar)
+
+            // ── Punching shear check (at column face + d/2) ───────────
+            val b1 = colW + dCap
+            val b2 = colL + dCap
+            bo = 2.0 * (b1 + b2)
+            VuPunch = puTotal  // piles lie outside the column critical perimeter (conservative, no deduction)
+            // SBC 304 Table 22.6.5.2 (printed p.178): vc = min of 0.33, 0.17(1+2/beta), 0.083(2+as*d/bo), all *sqrt(fc'); as=40 interior (22.6.5.3)
+            val vcStress = PHI_SHEAR * minOf(0.33, 0.17 * (1 + 2.0 / beta), 0.083 * (2 + 40.0 * dCap / bo)) * sqrt(fpc)
+            vcPunch = vcStress * bo * dCap / 1000.0  // kN
+            punchOk = VuPunch <= vcPunch
+            punchStress = VuPunch * 1000.0 / (bo * dCap)  // MPa
+            punchCapacity = vcStress  // MPa
+
+            // ── Beam shear check (at pile face) ───────────────────────
+            val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed p.173)
+            beamOk = VuBeam <= vcBeam
+            beamShearStress = VuBeam * 1000.0 / (capLength * dCap)  // MPa
+            beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fpc)
+
+            // ── Flexure singly-reinforced limit (SBC 304 / ACI 318-14 Rn method) ──
+            val rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)  // MPa
+            val rhoTerm = 2.0 * rn / (0.85 * fpc)
+            overReinforced = rhoTerm >= 1.0
+            AsRequired = if (overReinforced) b * dCap * 0.04  // only reachable at the 2500 mm cap
+            else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * dCap
+            AsMin = 0.0018 * b * capThickness  // SBC 304 Table 8.6.1.1 (printed p.61), gross thickness
+
+            if ((punchOk && beamOk && !overReinforced) || capThickness >= maxCapThickness) break
+            capThickness += 50.0
+        }
         val AsDesign = max(AsRequired, AsMin)
 
         // Select bars: first diameter whose required count lands a spacing within 100..300 mm

@@ -403,10 +403,11 @@ class ECPPileFoundation : PileFoundationDesign {
             else -> ((nCols - 1) * spacing + Dp + 2 * edgeDist)
         }.let { ceil(it / 50.0) * 50.0 }
 
-        // 2. Cap thickness: max(spacing/3, 400mm) per ECP 203 (clause unverified)
+        // 2. Cap thickness (CAP-THICK-1): start at the lower bound max(spacing/3, 400mm) per ECP 203
+        // (clause unverified) and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear
+        // (Eq 4-29) pass; capped at 2500 mm, where the checks stay false and the result fails honestly.
         val minThickness = kotlin.math.max(spacing / 3.0, 400.0)
-        val capThickness = ceil(minThickness / 50.0) * 50.0
-        val d = capThickness - input.cover - 10.0  // effective depth
+        val startThickness = ceil(minThickness / 50.0) * 50.0
 
         // 3. Calculate pile loads with eccentricity.
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity); the checks below
@@ -439,40 +440,57 @@ class ECPPileFoundation : PileFoundationDesign {
         val xs = (0 until nCols).map { (it - (nCols - 1) / 2.0) * spacing }
         val ys = (0 until nRows).map { (it - (nRows - 1) / 2.0) * spacing }
 
-        // 4. Punching shear check (ECP 203-2025 Eq 4-44, critical perimeter d/2 from the column face)
-        // Net force = column load minus the reactions of piles whose centres lie inside the critical perimeter
-        // (statics; replaces the flat 0.9 factor that had no source).
-        val bo = 2.0 * (colW + colL) + 4.0 * d  // mm
-        var pilesInside = 0
-        for (x in xs) for (y in ys) {
-            if (abs(x) < colL / 2.0 + d / 2.0 && abs(y) < colW / 2.0 + d / 2.0) pilesInside++
+        // ECP 203-2025 Eq 4-29 (PDF p.105, printed 4-25): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
+        val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
+
+        // Thickness iteration (CAP-THICK-1): punching and one-way shear both gain from a deeper cap.
+        val maxCapThickness = 2500.0
+        var capThickness = startThickness
+        var d = 0.0
+        var bo = 0.0
+        var Vpunch = 0.0
+        var punchingStress = 0.0
+        var punchingCapacity = 0.0
+        var punchingOk = false
+        var beamShearStress = 0.0
+        var beamShearOk = false
+        while (true) {
+            d = capThickness - input.cover - 10.0  // effective depth
+
+            // 4. Punching shear check (ECP 203-2025 Eq 4-44, critical perimeter d/2 from the column face)
+            // Net force = column load minus the reactions of piles whose centres lie inside the critical perimeter
+            // (statics; replaces the flat 0.9 factor that had no source).
+            bo = 2.0 * (colW + colL) + 4.0 * d  // mm
+            var pilesInside = 0
+            for (x in xs) for (y in ys) {
+                if (abs(x) < colL / 2.0 + d / 2.0 && abs(y) < colW / 2.0 + d / 2.0) pilesInside++
+            }
+            Vpunch = (input.axialLoad * lf - pilesInside * loadPerPile).coerceAtLeast(0.0)  // kN
+            punchingStress = (Vpunch * 1000.0) / (bo * d)  // MPa
+            // ECP 203-2025 Eq 4-46 a/b/c (PDF p.107-108); interior column assumed
+            punchingCapacity = ECP2025ConcreteShear.punchingQcup(input.fcu, d, bo, colW, colL)  // MPa
+            punchingOk = punchingStress <= punchingCapacity
+
+            // 5. Beam shear at d from the column face: piles whose centres lie beyond the section count in full,
+            // the others not at all (centre rule; fractional pile-diameter rule NOT ASSESSED). Section across the full cap
+            // width for shear along X, and across the full cap length for shear along Y.
+            val nBeyondX = xs.count { it > colL / 2.0 + d } * nRows
+            val nBeyondY = ys.count { it > colW / 2.0 + d } * nCols
+            val Vu_x = nBeyondX * maxPileReaction  // kN, per side
+            val Vu_y = nBeyondY * maxPileReaction
+            beamShearStress = kotlin.math.max(
+                (Vu_x * 1000.0) / (capWidth * d),
+                (Vu_y * 1000.0) / (capLength * d)
+            )
+            beamShearOk = beamShearStress <= qcu
+
+            if ((punchingOk && beamShearOk) || capThickness >= maxCapThickness) break
+            capThickness += 50.0
         }
-        val Vpunch = (input.axialLoad * lf - pilesInside * loadPerPile).coerceAtLeast(0.0)  // kN
-        val punchingStress = (Vpunch * 1000.0) / (bo * d)  // MPa
-        // ECP 203-2025 Eq 4-46 a/b/c (PDF p.107-108); interior column assumed
-        val punchingCapacity = ECP2025ConcreteShear.punchingQcup(input.fcu, d, bo, colW, colL)  // MPa
-        val punchingOk = punchingStress <= punchingCapacity
 
         if (!punchingOk) {
             warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
         }
-
-        // 5. Beam shear at d from the column face: piles whose centres lie beyond the section count in full,
-        // the others not at all (centre rule; fractional pile-diameter rule NOT ASSESSED). Section across the full cap
-        // width for shear along X, and across the full cap length for shear along Y.
-        val nBeyondX = xs.count { it > colL / 2.0 + d } * nRows
-        val nBeyondY = ys.count { it > colW / 2.0 + d } * nCols
-        val Vu_x = nBeyondX * maxPileReaction  // kN, per side
-        val Vu_y = nBeyondY * maxPileReaction
-
-        // ECP 203-2025 Eq 4-29 (PDF p.105, printed 4-25): qcu = 0.16 sqrt(fcu/gc)
-        val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
-        val beamShearStress = kotlin.math.max(
-            (Vu_x * 1000.0) / (capWidth * d),
-            (Vu_y * 1000.0) / (capLength * d)
-        )
-        val beamShearOk = beamShearStress <= qcu
-
         if (!beamShearOk) {
             warnings.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }

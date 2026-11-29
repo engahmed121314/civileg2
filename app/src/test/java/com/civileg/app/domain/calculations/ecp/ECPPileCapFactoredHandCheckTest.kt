@@ -2,16 +2,18 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.PileCapInput
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * ECP pile cap on factored loads (max(1.4,1.6)=1.6; PileCapInput loads are service).
  * Case: 4 piles D600 @1800, col 400x400, P=2000 service, M_x=50, fcu=30, fy=400, cover=75.
- *   cap 3200x3200x600, d=515; Rmax per pile = 800 + 80*0.9/3.24 = 822.2 kN
- *   punching: bo=3660, Vu=3200 -> 1.6977 MPa vs 0.316*sqrt(30/1.5)=1.4132 (Eq 4-46a) -> fails
- *   beam: Vu=2*822.2=1644.4 -> 0.9978 MPa vs 0.16*sqrt(30/1.5)=0.7155 (Eq 4-29, printed 4-25)
- *   flexure: Mu_x=0.7*822.2*2=1151.1 kN.m; K=0.0452, z=487.5 -> As=6789 mm2
+ *   cap 3200x3200; Rmax per pile = 800 + 80*0.9/3.24 = 822.2 kN
+ *   CAP-THICK-1: the old fixed t=600 (d=515) failed punching (1.6977 vs 1.4132 MPa) and one-way
+ *   shear (0.9978 vs 0.7155); the thickness now iterates to t=800 (d=715): punching 1.0035 vs
+ *   1.4132 MPa, and the section at d from the column face reaches past the pile row (900mm),
+ *   so one-way shear demand is zero. Flexure: Mu_x=0.7*822.2*2=1151.1 kN.m; K=0.0235, z=679.25
+ *   -> As=4872.2 mm2 -> 32T14@100 (prov 4926.0).
  */
 class ECPPileCapFactoredHandCheckTest {
     private val r = ECPPileFoundation().designPileCap(
@@ -20,14 +22,18 @@ class ECPPileCapFactoredHandCheckTest {
     )
 
     @Test fun punchingFactored() {
-        assertEquals(1.6977, r.punchingShearStress, 0.001)
-        assertEquals(1.4132, r.punchingShearCapacity, 0.001)
-        assertFalse(r.punchingShearOk)
+        assertEquals(800.0, r.capThickness, 0.01)
+        assertEquals(1.003481, r.punchingShearStress, 0.0005)
+        assertEquals(1.413195, r.punchingShearCapacity, 0.0005)
+        assertTrue(r.punchingShearOk)
     }
 
     @Test fun beamShearFactored() {
-        assertEquals(0.9978, r.beamShearStress, 0.001)
-        assertEquals(0.7155, r.beamShearCapacity, 0.001)
+        // At d=715 the section at d from the column face (915mm from centre) lies beyond the
+        // pile row at 900mm, so no piles are beyond the section: demand 0, capacity Eq 4-29.
+        assertEquals(0.0, r.beamShearStress, 0.0001)
+        assertEquals(0.715542, r.beamShearCapacity, 0.0005)
+        assertTrue(r.beamShearOk)
     }
 
     @Test fun shaftUsesLoadFactorNotGammaC() {
@@ -42,7 +48,7 @@ class ECPPileCapFactoredHandCheckTest {
     }
 
     @Test fun flexureHandValue() {
-        assertEquals(6789.2, r.flexuralReinforcement.requiredArea, 1.0)
+        assertEquals(4872.20, r.flexuralReinforcement.requiredArea, 0.5)
         assertEquals(true, r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }

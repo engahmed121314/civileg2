@@ -349,9 +349,6 @@ class ACIPileFoundation : PileFoundationDesign {
         val gridCols = kotlin.math.ceil(n.toDouble() / gridRows).toInt()
         val capWidth = colW + 2 * minOverhang + (gridCols - 1) * s
         val capLength = colL + 2 * minOverhang + (gridRows - 1) * s
-        val capThickness = max(300.0, dPile * 0.5 + 150.0)
-
-        val dCap = capThickness - input.cover - 20.0
         val fc = input.fcu * CUBE_TO_CYLINDER  // MPa cylinder
         val fsDesign = input.fy  // ACI uses fy directly with φ
 
@@ -361,31 +358,9 @@ class ACIPileFoundation : PileFoundationDesign {
         // Load per pile (with eccentricity)
         val PperPile = input.axialLoad * lf / n
 
-        // ── Punching shear (ACI 22.6.5) ───────────────────────────
-        val b1 = colW + dCap
-        val b2 = colL + dCap
-        val bo = 2.0 * (b1 + b2)
-        val VuPunch = input.axialLoad * lf
-        // vc = min(0.33, 0.17(1+2/β), 0.083(2+αs·d/bo))·√f'c — interior αs=40
-        val beta = max(colW, colL) / min(colW, colL).coerceAtLeast(1.0)
-        val vc1 = 0.33 * sqrt(fc)
-        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc)
-        val vc3 = 0.083 * (2.0 + 40.0 * dCap / bo.coerceAtLeast(1.0)) * sqrt(fc)
-        val vcPunchStress = minOf(vc1, vc2, vc3)
-        val vcPunch = PHI_SHEAR * vcPunchStress * bo * dCap / 1000.0  // kN
-        val punchOk = VuPunch <= vcPunch
-        val punchStress = VuPunch / (bo * dCap).coerceAtLeast(1.0) * 1000.0
-        val punchCapacity = PHI_SHEAR * vcPunchStress
-
-        // ── Beam shear (ACI 22.5.5: Vc = 0.17·λ·√f'c·b·d) ──────────
+        // Thickness-independent demands
         val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
         val VuBeam = input.axialLoad * lf / 2.0
-        val vcBeam = PHI_SHEAR * 0.17 * sqrt(fc) * capLength * dCap / 1000.0
-        val beamOk = VuBeam <= vcBeam
-        val beamShearStress = VuBeam / (capLength * dCap).coerceAtLeast(1.0) * 1000.0
-        val beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fc)
-
-        // ── Flexure (ACI Rn-ρ, φ=0.9) ──────────────────────────────
         val Mu = PperPile * shearSpan  // kN*mm (PperPile kN x shearSpan mm)
         // Mu is in kN*mm, so N*mm = kN*mm x 1e3. The old factor 1e6 inflated
         // the moment 1000x, driving Rn to ~1343 MPa, rhoReq past the 0.025 cap,
@@ -393,13 +368,66 @@ class ACIPileFoundation : PileFoundationDesign {
         // inputs). (AUDIT 2026-11-21, golden vector: As drops 22720 -> 3181 mm2)
         val MuNmm = Mu * 1e3
         val b = capLength
-        val Rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)
+        // vc = min(0.33, 0.17(1+2/β), 0.083(2+αs·d/bo))·√f'c — interior αs=40
+        val beta = max(colW, colL) / min(colW, colL).coerceAtLeast(1.0)
+        val vc1 = 0.33 * sqrt(fc)
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc)
         val m = input.fy / (0.85 * fc)
-        val rhoReq = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / input.fy))) / m
         val rhoMin = max(0.25 * sqrt(fc) / input.fy, 1.4 / input.fy)
-        val rho = max(rhoReq, rhoMin).coerceAtMost(0.025)
-        val AsRequired = rho * b * dCap
-        val AsMin = rhoMin * b * dCap
+
+        // ── CAP-THICK-1: size the thickness for punching and one-way shear ──
+        // The lower bound max(300, dPile/2+150) frequently failed punching or one-way shear and the
+        // engine only reported the failure (or clamped rho at 0.025, silently under-providing steel).
+        // Iterate +50 mm until punching (ACI 318-14 Table 22.6.5.2), one-way shear (Eq 22.5.5.1) and
+        // the rho <= 0.025 flexure limit all pass; capped at 2500 mm, where the checks stay false and
+        // the result fails honestly.
+        var capThickness = max(300.0, dPile * 0.5 + 150.0)
+        val maxCapThickness = 2500.0
+        var dCap = 0.0
+        var bo = 0.0
+        var VuPunch = 0.0
+        var vcPunch = 0.0
+        var punchOk = false
+        var punchStress = 0.0
+        var punchCapacity = 0.0
+        var beamOk = false
+        var beamShearStress = 0.0
+        var beamShearCapacity = 0.0
+        var AsRequired = 0.0
+        var AsMin = 0.0
+        var overReinforced = false
+        while (true) {
+            dCap = capThickness - input.cover - 20.0
+
+            // ── Punching shear (ACI 22.6.5) ───────────────────────────
+            val b1 = colW + dCap
+            val b2 = colL + dCap
+            bo = 2.0 * (b1 + b2)
+            VuPunch = input.axialLoad * lf
+            val vc3 = 0.083 * (2.0 + 40.0 * dCap / bo.coerceAtLeast(1.0)) * sqrt(fc)
+            val vcPunchStress = minOf(vc1, vc2, vc3)
+            vcPunch = PHI_SHEAR * vcPunchStress * bo * dCap / 1000.0  // kN
+            punchOk = VuPunch <= vcPunch
+            punchStress = VuPunch / (bo * dCap).coerceAtLeast(1.0) * 1000.0
+            punchCapacity = PHI_SHEAR * vcPunchStress
+
+            // ── Beam shear (ACI 22.5.5: Vc = 0.17·λ·√f'c·b·d) ──────────
+            val vcBeam = PHI_SHEAR * 0.17 * sqrt(fc) * capLength * dCap / 1000.0
+            beamOk = VuBeam <= vcBeam
+            beamShearStress = VuBeam / (capLength * dCap).coerceAtLeast(1.0) * 1000.0
+            beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fc)
+
+            // ── Flexure (ACI Rn-ρ, φ=0.9) ──────────────────────────────
+            val Rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)
+            val rhoReq = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / input.fy))) / m
+            overReinforced = rhoReq > 0.025
+            val rho = max(rhoReq, rhoMin).coerceAtMost(0.025)  // the clamp is only reachable at the 2500 mm cap
+            AsRequired = rho * b * dCap
+            AsMin = rhoMin * b * dCap
+
+            if ((punchOk && beamOk && !overReinforced) || capThickness >= maxCapThickness) break
+            capThickness += 50.0
+        }
         val AsDesign = max(AsRequired, AsMin)
 
         // Bar selection must PROVIDE at least AsDesign, not just space the

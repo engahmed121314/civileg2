@@ -2,15 +2,18 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.PileCapInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * SBC pile cap with column moments: Rmax = P/n + (|Mx|+|My|)*xMax/Sum(x^2).
  * Case: 4 piles D600 @1800, col 400x400, P=2000 service, Mx=50, fcu=30 (f'c=24), fy=400, cover=75.
  *   Pu=3200, P/n=800; muX=80, xMax=0.9, Sum(x^2)=3.24 -> Rmax = 800 + 80*0.9/3.24 = 822.2 kN
- *   beam shear Vu = 822.2*2 = 1644.4 kN -> 1644.4e3/(2560*355) = 1.8095 MPa vs 0.6246
- *   flexure Mu = 822.2*780/1000 = 641.3 kN.m; Rn=2.209, rho=0.00585 -> As=5316..5324 mm2 (engine 5324.0)
- *   (moments were ignored before: As was 5171 with P/n only)
+ *   beam shear Vu = 822.2*2 = 1644.4 kN
+ *   CAP-THICK-1: the old fixed t=450 failed one-way shear (1.8095 vs 0.6246 MPa); the thickness
+ *   now iterates to t=1150 (d=1055): beam 0.6089 vs 0.6246 MPa passes; punching 0.5212 vs 1.2125.
+ *   Flexure at d=1055: Mu = 822.2*780/1000 = 641.3 kN.m -> As 1699.1 mm2, min steel
+ *   0.0018*2560*1150 = 5299.2 governs.
  */
 class SBCPileCapMomentHandCheckTest {
     private val r = SBCPileFoundation().designPileCap(
@@ -19,12 +22,15 @@ class SBCPileCapMomentHandCheckTest {
     )
 
     @Test fun beamShearUsesMaxPileReaction() {
-        assertEquals(1.8095, r.beamShearStress, 0.001)
-        assertEquals(0.6246, r.beamShearCapacity, 0.001)
+        assertEquals(1150.0, r.capThickness, 0.01)
+        assertEquals(0.608873, r.beamShearStress, 0.0005)
+        assertEquals(0.624620, r.beamShearCapacity, 0.0005)
+        assertTrue(r.beamShearOk)
     }
 
     @Test fun flexureUsesMaxPileReaction() {
-        assertEquals(5324.0, r.flexuralReinforcement.requiredArea, 1.0)
-        assertEquals(true, r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
+        assertEquals(1699.09, r.flexuralReinforcement.requiredArea, 0.5)
+        assertTrue(r.flexuralReinforcement.area >= 5299.20)  // min steel at t = 1150
+        assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }
