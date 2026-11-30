@@ -407,12 +407,14 @@ class DesignRepository @Inject constructor(
         caseReview: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? = null
     ) {
         val inputData = JSONObject().apply {
-            put("requiredReinforcement", result.requiredReinforcement)
-            put("providedReinforcement", result.providedReinforcement)
-            put("barDiameter", result.barDiameter)
-            put("barSpacing", result.barSpacing)
+            // JSONObject.put throws on Infinity/NaN (an engine can report an infinite ratio for a failed check): store null instead of crashing the save.
+            fun finite(d: Double): Any = if (d.isFinite()) d else JSONObject.NULL
+            put("requiredReinforcement", finite(result.requiredReinforcement))
+            put("providedReinforcement", finite(result.providedReinforcement))
+            put("barDiameter", finite(result.barDiameter))
+            put("barSpacing", finite(result.barSpacing))
             put("isSafe", result.isSafe)
-            put("utilizationRatio", result.utilizationRatio)
+            put("utilizationRatio", finite(result.utilizationRatio))
             put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,
                 com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classify(result, com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(caseReview)).kind))
         }.toString()
