@@ -317,6 +317,10 @@ class DesignRepository @Inject constructor(
             put("numberOfPiles", result.numberOfPiles)
             put("fcu", result.fcu)
             put("fy", result.fy)
+            // Same summary the drawing sheet uses, so the saved verdict cannot disagree with it.
+            val sheet = com.civileg.app.ui.compose.components.drawings.pileDrawingSummary(result)
+            put("listedChecksFailed", sheet.listedChecksFailed)
+            put("codeAcceptanceComplete", sheet.codeAcceptanceComplete)
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
