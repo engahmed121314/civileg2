@@ -1181,7 +1181,21 @@ class CalculatorEngine @Inject constructor(
 
         if (manualBars != null) {
             val chosenArea = manualArea ?: 0.0
+            // Ties follow the ENTERED bar diameter with the same rules the automatic design uses per code
+            // (ECP 203-2025 Sec 6-4-7 (g,h) p.6-55; SBC 304-CR-18 25.7.2.1-25.7.2.2 pp.206-207, ACI rule as SBC).
+            val barD = preferredDiameter.toDouble()
+            val manualTieDia: Double
+            val manualTieSpacing: Double
+            if (domainCode == DesignCode.ECP) {
+                manualTieDia = max(10.0, com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMinDia(barD))
+                manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), engine.getMaxSpacing())
+            } else {
+                manualTieDia = if (barD <= 32.0) 10.0 else 12.0
+                manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, minDimension, 300.0)
+                    .coerceIn(engine.getMinSpacing(), engine.getMaxSpacing())
+            }
             res = res.copy(
+                tiesDiameter = manualTieDia, tiesSpacing = manualTieSpacing,
                 numberOfBars = manualBars, barDiameter = preferredDiameter.toDouble(), astProvided = chosenArea,
                 isSafe = res.isSafe && chosenArea >= res.astRequired - 1e-6
             )
@@ -1257,7 +1271,7 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-            if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check. Ties (diameter and spacing) come from the automatic design and are NOT checked against the entered bar diameter.")
+            if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2020 Eq. 4-12-a. Use a full P-M interaction check.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
             else if (domainCode != DesignCode.ECP && momentMagnifier > 1.4 + 1e-9) add("CHECK NOT ASSESSED: delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. ACI/SBC 6.2.6 limits second-order Mu to 1.4 x first-order Mu when slenderness cannot be neglected; bracing and M1/M2 are not modelled, so applicability is unverified and this does not change the result.")

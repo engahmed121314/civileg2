@@ -39,6 +39,19 @@ class ColumnActivePathTest {
    assertTrue(r.warnings.any{it.contains("Entered bars")})
   }
  }
+ // Ties follow the entered bar. ECP 203-2025 Sec 6-4-7 (g,h) p.6-55: dia >= max(8, bar/4), s <= min(15 x bar, 200).
+ // phi12: 15*12 = 180 mm (below the 200 cap); phi20: 15*20 = 300 -> 200. App keeps its 10 mm tie floor.
+ // SBC 304-CR-18 25.7.2.1-2 pp.206-207: s <= min(16 db, 48 dtie, smallest dimension); phi12: 16*12 = 192 mm, tie dia 10 (bars <= 32).
+ @Test fun manualBarsSizeTheTiesFromTheEnteredDiameter() {
+  val ecp=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,DesignCode.ECP,
+    clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=12)
+  assertEquals(10,ecp.stirrups.diameter)
+  assertEquals(180.0,ecp.stirrups.spacing,0.01)
+  val sbc=engine().designColumn(400.0,400.0,1000.0,10.0,10.0,30.0,400.0,DesignCode.SBC,
+    clearHeight=1000.0,autoOptimize=false,manualNumBars=8,preferredDiameter=12)
+  assertEquals(10,sbc.stirrups.diameter)
+  assertEquals(192.0,sbc.stirrups.spacing,0.01)
+ }
  @Test fun incompleteAssessmentIsNeverConfirmedSafe() {
   for(code in DesignCode.values()) {
    val r=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,code,clearHeight=3000.0)
