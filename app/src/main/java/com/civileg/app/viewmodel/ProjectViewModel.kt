@@ -204,6 +204,7 @@ class ProjectViewModel @Inject constructor(
                 put("storyDrift", result.storyDrift)
                 put("timePeriod", result.timePeriod)
                 put("spectralAcceleration", result.spectralAcceleration)
+                put("status", result.status)
             }.toString()
             val design = Design(
                 projectId = projectId,

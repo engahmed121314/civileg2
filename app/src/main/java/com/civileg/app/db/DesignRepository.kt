@@ -288,6 +288,7 @@ class DesignRepository @Inject constructor(
             put("storyDrift", result.storyDrift)
             put("timePeriod", result.timePeriod)
             put("spectralAcceleration", result.spectralAcceleration)
+            put("status", result.status)
         }.toString()
         saveGeneralDesign(projectId, DesignType.SEISMIC, name, result.isSafe, 0.0, 0.0, 0.0, 0.0, result, result.code.displayName, inputData)
     }

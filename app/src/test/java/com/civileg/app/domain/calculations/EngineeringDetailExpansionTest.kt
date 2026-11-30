@@ -163,10 +163,9 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `seismic engines compute storey drift`() {
         val ecp = ECPSeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0)
-        val aci = ACISeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0)
         val sbc = SBCSeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0)
 
-        listOf(ecp, aci, sbc).forEach { r ->
+        listOf(ecp, sbc).forEach { r ->
             assertTrue("period must be computed", r.fundamentalPeriod > 0.0)
             assertTrue("roof displacement must be positive", r.roofDisplacement > 0.0)
             assertTrue("storey drift must be positive", r.maxStoryDrift > 0.0)

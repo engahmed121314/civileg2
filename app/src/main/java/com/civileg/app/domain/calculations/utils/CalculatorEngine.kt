@@ -479,6 +479,8 @@ class CalculatorEngine @Inject constructor(
         val timePeriod: Double = 0.0, val spectralAcceleration: Double = 0.0,
         val forcesPerFloor: Map<Int, Double> = emptyMap(),
         val isSafe: Boolean, val code: DesignCode,
+        /** "FAIL" = a source-supported check failed; "INCOMPLETE" = required checks not assessed. isSafe is false for both: do not display INCOMPLETE as a known failure. */
+        val status: String = "INCOMPLETE",
         val zone: Double = 0.0,
         val importance: Double = 1.0,
         val reductionFactor: Double = 5.0,
@@ -2950,6 +2952,11 @@ class CalculatorEngine @Inject constructor(
      * ECP 201 / ASCE 7 / SBC 301 seismic design implementations.
      */
     fun calculateSeismicLoads(input: SeismicInput, code: DesignCode = DesignCode.ECP): SeismicResult {
+        // Only the ECP 201 path is sourced (Farghal notes). ACI/ASCE zone->SDS values were invented and
+        // the legacy SBC engine is marked unverified: neither may produce a number here.
+        if (code != DesignCode.ECP) {
+            throw UnsupportedOperationException("Seismic loads for $code are withheld: no sourced inputs (ECP 201 only here)")
+        }
         InputGuard.positive("height", input.height)
         InputGuard.positive("totalWeight", input.totalWeight)
         // Zone feeds the bucket mapping below; NaN or a negative factor previously fell through

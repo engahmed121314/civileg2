@@ -657,19 +657,26 @@ object ProfessionalEnglishPdfReporter {
         return if (knownFailure) SafetyBannerState.UNSAFE else if (assessmentPending) SafetyBannerState.PENDING else if (isSafe) SafetyBannerState.SAFE else SafetyBannerState.UNSAFE
     }
 
+    /** Same priority as [safetyBannerState]; "FAIL" marks a listed, assessed failure (as opposed to an unqualified UNSAFE flag). */
+    internal fun statusBannerKind(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
+        if (safetyChecks.any { !it.passed && !it.notAssessed }) "FAIL"
+        else safetyBannerState(safetyChecks, isSafe, assessmentPending).name
+
+    internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
+        when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
+            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
+            "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
+            "SAFE" -> "STATUS: SAFE - Design Complies with Code"
+            else -> "STATUS: UNSAFE - Design Review Required"
+        }
+
     private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
         document.add(sectionTitle(heading))
         document.add(separator())
 
-        // Status Banner
-        // A known failed check outranks "pending" and "safe": never let a PASS flag or an incomplete label hide it.
-        val state = safetyBannerState(safetyChecks, isSafe, assessmentPending)
-        val statusText = when (state) {
-            SafetyBannerState.PENDING -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
-            SafetyBannerState.SAFE -> "STATUS: SAFE - Design Complies with Code"
-            SafetyBannerState.UNSAFE -> "STATUS: UNSAFE - Design Review Required"
-        }
-        val statusColor = when (state) { SafetyBannerState.PENDING -> SECONDARY; SafetyBannerState.SAFE -> SUCCESS; SafetyBannerState.UNSAFE -> ERROR }
+        // Status Banner: one helper decides, a listed failed check outranks pending and safe.
+        val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending)
+        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) { "PENDING" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
         val banner = Paragraph().add(text(statusText, createBoldFont(), 11f, statusColor))
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)

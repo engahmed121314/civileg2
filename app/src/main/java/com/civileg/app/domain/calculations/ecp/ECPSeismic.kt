@@ -111,9 +111,12 @@ class ECPSeismic(
         // معامل التصحيح λ — المذكرة ص 23: T1 < 2TC → 0.85، وإلا 1.00
         val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
         if (storeys == null && period < 2.0 * params.tc) {
-            warnings.add("Number of storeys not supplied: lambda taken as 1.00 (0.85 needs T1 < 2TC and more than 2 storeys)")
+            warnings.add("Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)")
         }
 
+        // lambda 1.00 with T1 < 2TC means the 0.85 reduction was NOT applied because the storey count
+        // is unknown or <= 2: an unreduced fallback, not a verified applicability finding.
+        val lambdaNote = if (lambda == 1.00 && period < 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
         val baseShear = sdValue * lambda * totalWeight
 
         // ── الإزاحة الكلية المقدرة (نموذج المذبذب المكافئ من الطيف التصميمي) ──
@@ -136,7 +139,7 @@ class ECPSeismic(
             soilFactor = params.s,
             importanceFactor = importanceFactor,
             responseModification = responseModificationFactor,
-            calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}, T1 = ${"%.2f".format(ct)} × H^0.75)",
+            calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
             warnings = warnings,
             fundamentalPeriod = period,

@@ -49,16 +49,15 @@ class SeismicViewModelTest {
     // 2. calculate() with valid ACI inputs → result has baseShear > 0
     // ═══════════════════════════════════════════════════════════════════════
     @Test
-    fun `calculate with valid ACI inputs produces positive base shear`() {
-        val result = aciSeismic.calculateBaseShear(
+    fun `ACI base shear is withheld, no invented zone-to-SDS number`() {
+        try { aciSeismic.calculateBaseShear(
             totalWeight = 50000.0,
             seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.C,
             importanceFactor = 1.0,
             responseModificationFactor = 5.0,
             buildingHeight = 30.0
-        )
-        assertTrue("Base shear should be positive for ACI", result.baseShear > 0)
+        ); fail("ACI must not produce a base shear from invented SDS") } catch (e: UnsupportedOperationException) { }
     }
 
     // ═══════════════════════════════════════════════════════════════════════

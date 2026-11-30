@@ -208,6 +208,13 @@ fun SeismicScreen(
             val w = totalWeight.toDoubleOrNull()?.takeIf { it > 0.0 }
                 ?: throw IllegalArgumentException("Total weight must be a positive number (kN) / الوزن الكلي رقم موجب (kN)")
 
+            if (selectedCode == SeismicCodeOption.ASCE_7) {
+                throw IllegalArgumentException(
+                    "ASCE 7-16 / ACI seismic is not available yet: it needs SDS and SD1 from site data (Ss, S1, site class). " +
+                        "No values are shown rather than invented ones / حساب ASCE 7 غير متاح: يلزم SDS و SD1 من بيانات الموقع"
+                )
+            }
+
             if (selectedCode == SeismicCodeOption.SBC_301) {
                 val ss = ssText.toDoubleOrNull()?.takeIf { it > 0.0 }
                     ?: throw IllegalArgumentException("Enter Ss (g) from SBC 301 Figure 22-1 / أدخل Ss من الشكل 22-1")
@@ -926,7 +933,9 @@ fun SeismicScreen(
                                             designType = "Seismic Analysis — ${selectedCode.displayName}",
                                             inputs = details,
                                             results = emptyMap(),
-                                            safetyChecks = emptyList(),
+                                            safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus.checks(
+                                                totalHeight, res.sbcElf?.heightLimit, res.sbcElf?.heightLimitOk
+                                            ),
                                             isSafe = res.sbcElf?.heightLimitOk != false,
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
@@ -1097,6 +1106,7 @@ fun SeismicScreen(
                                 timePeriod = res.fundamentalPeriod,
                                 spectralAcceleration = res.spectralAccel,
                                 isSafe = com.civileg.app.viewmodel.SeismicExportStatus.archivedIsSafe(res.baseShearResult),
+                                status = com.civileg.app.viewmodel.SeismicExportStatus.statusLabel(res.sbcElf?.heightLimitOk),
                                 code = when (res.code) {
                                     DesignCode.ECP -> DesignCode.ECP
                                     DesignCode.ACI -> DesignCode.ACI

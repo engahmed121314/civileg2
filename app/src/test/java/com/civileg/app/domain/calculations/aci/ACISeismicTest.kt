@@ -16,21 +16,10 @@ class ACISeismicTest {
         engine = ACISeismic()
     }
 
-    @Test
-    fun testBaseShearCalculation_goldenVector() {
-        val result = engine.calculateBaseShear(
-            totalWeight = 10000.0,      // kN
-            seismicZone = SeismicZone.ZONE_3,
-            soilType = SoilType.C,
-            importanceFactor = 1.0,
-            responseModificationFactor = 5.5,
-            buildingHeight = 20.0       // m
-        )
-
-        assertNotNull(result)
-        assertTrue(result.baseShear > 0.0)
-        assertTrue(result.zoneFactor > 0.0)
-        assertTrue(result.fundamentalPeriod > 0.0)
+    @Test(expected = UnsupportedOperationException::class)
+    fun baseShear_isWithheld_noInventedZoneToSds() {
+        // The zone -> SDS map was invented; no ASCE 7 number is produced without sourced SDS/SD1.
+        engine.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.5, 20.0)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -45,19 +34,8 @@ class ACISeismicTest {
         )
     }
 
-    @Test
-    fun testHighRiseBuildingSeismic() {
-        val result = engine.calculateBaseShear(
-            totalWeight = 50000.0,
-            seismicZone = SeismicZone.ZONE_4,
-            soilType = SoilType.E,
-            importanceFactor = 1.25,
-            responseModificationFactor = 8.0,
-            buildingHeight = 60.0
-        )
-
-        assertNotNull(result)
-        assertTrue(result.baseShear > 0.0)
-        assertTrue(result.maxStoryDrift >= 0.0)
+    @Test(expected = UnsupportedOperationException::class)
+    fun highRise_isWithheld() {
+        engine.calculateBaseShear(50000.0, SeismicZone.ZONE_4, SoilType.E, 1.25, 8.0, 60.0)
     }
 }

@@ -5,24 +5,41 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
 
 /**
  * One verdict contract for seismic output. Source-supported checks: ECP 201 base shear (Farghal notes)
- * and SBC 301 height limit. Equivalent-SDOF roof displacement is an indicative estimate, not a
- * multi-storey interstorey drift check, and stability/P-delta/structural checks are not assessed.
- * Therefore: never PASS; INCOMPLETE (assessmentPending) unless a known failure exists (FAIL).
+ * and the SBC 301 height limit. Equivalent-SDOF roof displacement is an indicative estimate, not a
+ * multi-storey interstorey drift check; stability, P-delta and member checks are not assessed.
+ * Verdict: FAIL when a source-supported check failed, otherwise INCOMPLETE. Never PASS.
  */
 internal object SeismicExportStatus {
-    /** Known failure only: a source-supported check failed. SDOF estimate alone is not one. */
-    @Suppress("UNUSED_PARAMETER")
-    fun driftFailed(r: SeismicBaseShearResult): Boolean = false
+    enum class Verdict { FAIL, INCOMPLETE }
 
-    /** false = known failure (caller passes SBC height-limit failure); otherwise not a verified pass. */
-    @Suppress("UNUSED_PARAMETER")
-    fun isSafe(r: SeismicBaseShearResult): Boolean = true
+    /** FAIL outranks INCOMPLETE. Only a real SBC 301 height-limit failure is a known failure today. */
+    fun verdict(heightLimitOk: Boolean?): Verdict =
+        if (heightLimitOk == false) Verdict.FAIL else Verdict.INCOMPLETE
 
-    /** Required checks (interstorey drift, P-delta, member design) are absent: always INCOMPLETE. */
+    /** Persisted/exported status string; INCOMPLETE is stored explicitly so it is not read as a failure. */
+    fun statusLabel(heightLimitOk: Boolean?): String = verdict(heightLimitOk).name
+
+    /** Listed assessed check for the report: shown as a FAIL row (passed=false, notAssessed=false). */
+    fun checks(heightM: Double, heightLimitM: Double?, heightLimitOk: Boolean?): List<GenericSafetyCheck> =
+        if (heightLimitOk == false && heightLimitM != null) listOf(
+            GenericSafetyCheck(
+                name = "Building height limit for the structural system / seismic design category",
+                calculated = heightM, limit = heightLimitM, unit = "m", passed = false,
+                reference = "SBC 301-CR-2018 Table 12.2-1", notAssessed = false
+            )
+        ) else emptyList()
+
+    /** Required checks (interstorey drift, P-delta, member design) are absent: always pending. */
     @Suppress("UNUSED_PARAMETER")
     fun assessmentPending(r: SeismicBaseShearResult): Boolean = true
 
-    /** Archived designs are never stored as a verified pass. */
+    @Suppress("UNUSED_PARAMETER")
+    fun driftFailed(r: SeismicBaseShearResult): Boolean = false
+
+    @Suppress("UNUSED_PARAMETER")
+    fun isSafe(r: SeismicBaseShearResult): Boolean = true
+
+    /** Archived flag is never a pass. It is not a failure either: read [statusLabel]. */
     @Suppress("UNUSED_PARAMETER")
     fun archivedIsSafe(r: SeismicBaseShearResult): Boolean = false
 
