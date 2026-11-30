@@ -361,4 +361,46 @@ class ACIStaircaseTest {
         assertTrue("Steeper stair should have larger slope angle",
             resultSteep.slopeAngle > resultGentle.slopeAngle)
     }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Distribution steel: ACI 318-14 Table 24.4.3.2 ratio and 24.4.3.3 spacing
+    // (printed 636 of the supplied bilingual translation, unofficial)
+    // ══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun distributionSteel_fy400_usesRatio0020_notFlat0018() {
+        // h = 200, width 1.2 m: 0.0020 x 1000 x 200 = 400 mm2/m -> 480 mm2 over the width.
+        // The old flat 0.0018 gave 360 mm2/m -> 432 mm2.
+        val r = stair.designStaircase(typicalInput(waistThickness = 200.0, stairWidth = 1.2, fy = 400.0))
+        assertTrue(r.distributionRebarArea >= 0.0020 * 1000.0 * 200.0 * 1.2)
+    }
+
+    @Test
+    fun distributionSteel_fy420_usesRatio0018() {
+        // fy = 420: greater of 0.0018 x 420 / 420 = 0.0018 and 0.0014 -> 360 mm2/m -> 432 mm2.
+        val r = stair.designStaircase(typicalInput(waistThickness = 200.0, stairWidth = 1.2, fy = 420.0))
+        assertTrue(r.distributionRebarArea >= 0.0018 * 1000.0 * 200.0 * 1.2)
+    }
+
+    private fun distSpacing(s: String) = s.substringAfter(" @ ").substringBefore(" mm").trim().toInt()
+
+    @Test
+    fun distributionSpacing_h150_cap450_boundary() {
+        // cap = min(5 x 150, 450) = 450. 1.8 m / 4 bars = 450 exactly (allowed); 1.81 m needs 5 bars.
+        assertEquals(450, distSpacing(stair.selectDistBars(10.0, 1.8, 150.0)))
+        assertEquals(362, distSpacing(stair.selectDistBars(10.0, 1.81, 150.0)))
+    }
+
+    @Test
+    fun distributionSpacing_thinSlab_capIs5h() {
+        // h = 80: cap = 400. 1.6 m / 4 = 400 (allowed); 1.61 m needs 5 bars.
+        assertEquals(400, distSpacing(stair.selectDistBars(10.0, 1.6, 80.0)))
+        assertEquals(322, distSpacing(stair.selectDistBars(10.0, 1.61, 80.0)))
+    }
+
+    @Test
+    fun distributionSpacing_wideStair_neverExceedsCap() {
+        val s = distSpacing(stair.selectDistBars(100.0, 3.0, 200.0))
+        assertTrue(s <= 450)
+    }
 }
