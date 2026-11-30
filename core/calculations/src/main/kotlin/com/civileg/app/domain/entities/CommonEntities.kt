@@ -30,7 +30,11 @@ data class ShearCheckResult(
     val utilizationRatio: Double = 0.0,
     val criticalSection: Double = 0.0,
     val criticalPerimeter: Double = 0.0,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** false = the check could not be computed for this geometry (no verified method). isSafe is then true only in the sense
+     *  that nothing failed; it is NOT a pass. Consumers must show NOT ASSESSED / preliminary, never PASS or FAIL. */
+    val assessed: Boolean = true,
+    val notAssessedReason: String? = null
 ) : Parcelable
 
 @Parcelize

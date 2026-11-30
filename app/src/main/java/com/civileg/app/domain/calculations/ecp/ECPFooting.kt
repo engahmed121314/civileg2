@@ -533,7 +533,8 @@ class ECPFooting : FootingDesign {
             warnings = r.warnings,
             codeNotes = codeNotes,
             topReinforcement = reinfTop,
-            transverseReinforcement = listOf(reinfTrans)
+            transverseReinforcement = listOf(reinfTrans),
+            assessmentIncomplete = r.assessmentIncomplete
         )
     }
 

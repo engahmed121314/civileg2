@@ -230,7 +230,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
                         "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
-                    )
+                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
                     val fr = footingRes!!
                     mutableMapOf(
@@ -239,9 +239,16 @@ class CombinedFootingViewModel @Inject constructor(
                         "Soil Pressure" to "${"%.1f".format(fr.soilPressure)} kPa",
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
                         "Is Safe" to if (fr.isSafe) "YES" else "NO",
-                        "Punching Col1" to if (fr.punchingShearCheck.isSafe) "PASS" else "FAIL",
+                        "Punching Col1" to when {
+                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            fr.punchingShearCheck.isSafe -> "PASS"
+                            else -> "FAIL"
+                        },
                         "Punching Utilization" to "${"%.2f".format(fr.punchingShearCheck.utilizationRatio)}"
                     ).also { map ->
+                        if (fr.assessmentIncomplete.isNotEmpty()) {
+                            map["Not assessed"] = fr.assessmentIncomplete.joinToString("; ")
+                        }
                         if (fr.warnings.isNotEmpty()) {
                             map["Warnings"] = fr.warnings.joinToString("; ")
                         }
@@ -261,7 +268,9 @@ class CombinedFootingViewModel @Inject constructor(
                     )
                 } else {
                     val fr = footingRes
-                    if (fr != null) {
+                    // An unassessed punching check is not a safety-check row (neither PASS nor FAIL); it is reported through
+                    // "Not assessed" in the results and the preliminary status of the export.
+                    if (fr != null && fr.punchingShearCheck.assessed) {
                         listOf(
                             GenericSafetyCheck("Punching Shear", fr.punchingShearCheck.appliedShear,
                                 fr.punchingShearCheck.shearCapacity, "kN", fr.punchingShearCheck.isSafe)
@@ -362,6 +371,8 @@ class CombinedFootingViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = isSafe,
+                    // A computed failure (isSafe false) outranks pending: the report must read UNSAFE, not PRELIMINARY.
+                    assessmentPending = isSafe && ((ecpRes?.assessmentIncomplete ?: footingRes?.assessmentIncomplete)?.isNotEmpty() == true),
                     bbsEntries = eR?.let { r ->
                         runCatching {
                             com.civileg.app.domain.calculations.utils.BbsGenerator.generateCombinedFootingBbs("CF1", r)
@@ -409,7 +420,8 @@ class CombinedFootingViewModel @Inject constructor(
                 code = engineCode,
                 concreteVolume = ecpRes.concreteVolume,
                 steelWeight = ecpRes.steelWeight,
-                cost = 0.0
+                cost = 0.0,
+                assessmentIncomplete = ecpRes.assessmentIncomplete
             ))
         }
     }

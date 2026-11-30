@@ -256,7 +256,9 @@ class CalculatorEngine @Inject constructor(
         /** Minimum cover (mm) the engine used for the effective depth; drawings must show the same value. */
         val coverMm: Double = 70.0,
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
-        val serviceLoadKn: Double? = null
+        val serviceLoadKn: Double? = null,
+        /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
+        val assessmentIncomplete: List<String> = emptyList()
     ) : Parcelable
 
     @Parcelize
@@ -2107,7 +2109,11 @@ class CalculatorEngine @Inject constructor(
             val cost = concreteVolume * 120.0 + steelWeight * 1.5
             val safetyChecks = listOf(
                 DesignSafetyCheck("Soil Bearing", combinedRes.soilPressure, soil, "kPa", combinedRes.soilPressure <= soil),
-                DesignSafetyCheck("Punching Shear", combinedRes.punchingShearCheck.appliedShear, combinedRes.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa", combinedRes.punchingShearCheck.isSafe),
+                // An unsupported punching geometry is listed as not assessed (isSafe false + notAssessed true, the convention
+                // footingListedChecksFailed already understands), never as a failing check.
+                DesignSafetyCheck("Punching Shear", combinedRes.punchingShearCheck.appliedShear, combinedRes.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
+                    isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
+                    notAssessed = !combinedRes.punchingShearCheck.assessed),
                 DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe)
             )
             return FootingResult(
@@ -2125,7 +2131,8 @@ class CalculatorEngine @Inject constructor(
                 column2Size = Pair(colB, colT),
                 isCombined = true,
                 distanceBetweenColumns = distance,
-                coverMm = footingEngine.getMinCover()
+                coverMm = footingEngine.getMinCover(),
+                assessmentIncomplete = combinedRes.assessmentIncomplete
             )
         }
 

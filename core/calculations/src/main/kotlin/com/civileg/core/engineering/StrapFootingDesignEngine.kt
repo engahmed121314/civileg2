@@ -48,7 +48,9 @@ object StrapFootingDesignEngine {
         /** Max usable section stress for sizing the strap beam depth, MPa (code-provided: ECP = kLimit(fy)*fcu of Table 4-1/Eq 4-4; SBC/ACI = phi*Mn/bd^2 of the balanced section). Default 4.0 MPa is an app value. */
         val beamRnMax: Double? = null,
         /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed pp.2-32..2-34) by exposure class, no single cast-against-earth value located. */
-        val cover: Double = 75.0
+        val cover: Double = 75.0,
+        /** Minimum flexural steel ratio on the gross area b*h for the two FOOTING slabs (code table value). When null the legacy 0.0015 is used. Not applied to the strap beam. */
+        val footingMinSteelRatio: Double? = null
     )
 
     data class ReinforcementResult(
@@ -113,9 +115,9 @@ object StrapFootingDesignEngine {
     private fun flexureSteel(
         mu: Double, b: Double, d: Double, h: Double, fy: Double, fcu: Double,
         hook: ((Double, Double, Double, Double, Double) -> Double)? = null,
-        fails: MutableList<String>? = null, label: String = ""
+        fails: MutableList<String>? = null, label: String = "", minRatio: Double = 0.0015
     ): Double {
-        val asMin = 0.0015 * b * h
+        val asMin = minRatio * b * h
         if (mu <= 0.0) return asMin
         if (hook != null) {
             val req = hook(mu, b, d, fcu, fy)
@@ -276,12 +278,12 @@ object StrapFootingDesignEngine {
         val mu1Len = qu1 * max(pOut1, pIn1).pow(2) / 2.0                          // kN.m/m, length direction
         val mu1W = qu1 * (a1 - inputs.column1Width / 1000.0).pow(2) / 8.0          // kN.m/m, width direction: 2·q·proj²/2 over 1 m
         val mu1 = max(mu1Len, mu1W)
-        val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1")
+        val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015)
         val bar1 = chooseBars(as1, a1 * 1000.0, 16.0, 100.0, 200.0)
 
         val p2Proj = max((a2 - inputs.column2Depth / 1000.0) / 2.0, 0.05)
         val mu2 = qu2 * p2Proj.pow(2) / 2.0
-        val as2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2")
+        val as2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015)
         val bar2 = chooseBars(as2, b2 * 1000.0, 16.0, 100.0, 200.0)
 
         steps.add("As footing 1 = ${"%.0f".format(as1)} mm²/m → ${bar1.numberOfBars}Ø${bar1.barDiameter.toInt()}@${"%.0f".format(bar1.spacing)}")

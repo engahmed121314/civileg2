@@ -52,4 +52,11 @@ class ECPCombinedFootingHandCheckTest {
     @Test fun steelWeightInKg() {
         assertEquals(648.1, r.steelWeight, 1.0)
     }
+
+    @Test fun rigidFootingConditionIsGatedNotHidden() {
+        // ECP 203-2025 6-7-3-2 (printed p.6-74): linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
+        assertEquals(listOf(ECPCombinedFooting.RIGIDITY_NOT_ASSESSED), r.assessmentIncomplete)
+        // The gate never turns a computed failure into pending: the one-way shear failure above still gives isSafe = false.
+        assertFalse(r.isSafe)
+    }
 }

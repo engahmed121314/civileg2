@@ -584,8 +584,8 @@ fun FootingScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            if (check.isSafe) "✓" else if (check.notAssessed) "?" else "✗",
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
@@ -593,10 +593,15 @@ fun FootingScreen(
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                             AppText(localizedCheckName(check.name), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                             AppText(
-                                                "${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}",
+                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}",
                                                 fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                            if (check.notAssessed) {
+                                                res.assessmentIncomplete.forEach { reason ->
+                                                    AppText(reason, fontSize = 11.sp, color = Color(0xFFEF6C00))
+                                                }
+                                            }
                                         }
                                     }
                                 }

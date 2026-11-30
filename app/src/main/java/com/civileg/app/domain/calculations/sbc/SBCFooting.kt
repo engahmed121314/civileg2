@@ -17,7 +17,6 @@ class SBCFooting : FootingDesign {
         private const val GAMMA_C = 1.5  // ACI doesn't divide f'c by gamma, but SBC uses similar approach
         private const val GAMMA_S = 1.15
         private const val MIN_THICKNESS = 300.0  // mm
-        private const val PUNCHING_SHEAR_REDUCTION = 0.90  // SBC/ECP: approximate reduction for soil reaction within critical perimeter
     }
     
     // SBC 304 follows ACI 318 closely for footing design
@@ -130,7 +129,11 @@ class SBCFooting : FootingDesign {
         }
 
         // 8. فحص قص الاختراق
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad, loadCombination)
+        // Vu = Pu - qu*(c1+d)(c2+d): factored column load minus the factored soil reaction inside the critical
+        // perimeter at d/2 from the face (SBC 304-CR-18 22.6.4.1 / 22.6.5, same statics as the ECP engine).
+        val punchArea_m2 = (columnWidth + d) / 1000.0 * (columnDepth + d) / 1000.0
+        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
+        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchForce, loadCombination)
 
         // 9. تصميم التسليح في الاتجاهين
         val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT)
@@ -199,13 +202,13 @@ class SBCFooting : FootingDesign {
         val vc = minOf(
             0.33 * sqrt(fc_prime),
             0.17 * (1.0 + 2.0 / beta) * sqrt(fc_prime),
-            0.083 * (2.0 + 4.0 * effectiveDepth / b0) * sqrt(fc_prime)
+            0.083 * (2.0 + 40.0 * effectiveDepth / b0) * sqrt(fc_prime)  // alpha_s = 40 interior, SBC 304-CR-18 22.6.5.3 (printed p.183)
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
         val phi = 0.75
         // القوة القاطعة المطبقة (خصم رد فعل التربة داخل المحيط)
         val punchingArea = (columnWidth + 2.0 * effectiveDepth) * (columnDepth + 2.0 * effectiveDepth)
-        val V_net = punchingShearForce * PUNCHING_SHEAR_REDUCTION  // 90% تقريباً من الحمل
+        val V_net = punchingShearForce  // caller passes the NET factored force (column load minus soil reaction inside b0)
         val vp_applied = (V_net * 1000.0) / (b0 * effectiveDepth)  // MPa
 
         val capacity = phi * vc * b0 * effectiveDepth / 1000.0  // kN
@@ -218,6 +221,58 @@ class SBCFooting : FootingDesign {
             utilizationRatio = if (phi * vc > 0) vp_applied / (phi * vc) else 2.0,
             criticalPerimeter = b0,
             warnings = if (!isSafe) listOf(String.format("SBC: قص الاختراق %.2f > %.2f MPa - زِد السمك", vp_applied, phi * vc)) else emptyList()
+        )
+    }
+
+    /**
+     * Punching at a footing END column of a combined footing, where the footing edge can lie closer than d/2 to the column face.
+     * Critical section (SBC 304-CR-18 22.6.4.1, printed p.177): perimeter bo minimal, not closer than d/2 to the column faces; where a
+     * footing edge (end or side) is nearer than d/2 the section stops at that edge, alpha_s 30 with one cut edge; more cut edges are reported not assessed (22.6.5.3, printed p.177; Table 22.6.5.2 printed p.183); otherwise 4 sides, alpha_s = 40.
+     * Vu = Pu - qu * (area enclosed by the section). Rectangular columns: cLong along the footing length, cTrans across it.
+     * eOut = clear distance from the column face to the footing end edge, widthMm = footing width.
+     */
+    internal fun checkPunchingAtFootingEnd(
+        fcu: Double, cLong: Double, cTrans: Double, d: Double, pu: Double, qu: Double, eOut: Double, widthMm: Double
+    ): ShearCheckResult {
+        val half = d / 2.0
+        val extOut = min(half, eOut.coerceAtLeast(0.0))
+        val sideMargin = ((widthMm - cTrans) / 2.0).coerceAtLeast(0.0)
+        val extSide = min(half, sideMargin)
+        val endCut = eOut < half
+        val sideCut = sideMargin < half
+        val along = cLong + half + extOut
+        val across = cTrans + 2.0 * extSide
+        // Sections stop at every footing edge nearer than d/2: end edge removes one 'across' side, each side edge removes an 'along' side.
+        var bo = 2.0 * (along + across)
+        if (endCut) bo -= across
+        if (sideCut) bo -= 2.0 * along
+        // 22.6.5.3 tabulates interior 40 and edge 30 only for this geometry. A footing edge cut on BOTH sides (or an end plus the
+        // sides, a corner) is outside what has been verified here: reported as a failure with a "not assessed" message, never approved.
+        val cuts = (if (endCut) 1 else 0) + (if (sideCut) 2 else 0)
+        if (cuts >= 2) {
+            val reason = "Punching not assessed: the footing edge is closer than d/2 to the column on more than one side (no verified critical-section method); increase the footing width/length"
+            return ShearCheckResult(
+                appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
+                warnings = listOf(reason), assessed = false, notAssessedReason = reason
+            )
+        }
+        val alphaS = if (cuts == 1) 30.0 else 40.0
+        val vu = (pu - qu * along * across / 1e6).coerceAtLeast(0.001)
+        val fcPrime = 0.8 * fcu
+        val beta = max(cLong, cTrans) / min(cLong, cTrans).coerceAtLeast(1.0)
+        val vc = minOf(
+            0.33 * sqrt(fcPrime),
+            0.17 * (1.0 + 2.0 / beta) * sqrt(fcPrime),
+            0.083 * (2.0 + alphaS * d / bo) * sqrt(fcPrime)
+        )
+        val phi = 0.75
+        return ShearCheckResult(
+            appliedShear = vu * 1000.0 / (bo * d),
+            shearCapacity = phi * vc,
+            isSafe = vu * 1000.0 / (bo * d) <= phi * vc,
+            utilizationRatio = (vu * 1000.0 / (bo * d)) / (phi * vc),
+            criticalPerimeter = bo,
+            warnings = emptyList()
         )
     }
 
@@ -443,9 +498,19 @@ class SBCFooting : FootingDesign {
         }
 
         // Punching shear at BOTH columns
-        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
-        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
+        // Net force = Pu - qu*(c1+d)(c2+d) (soil reaction inside the critical perimeter, 22.6.4.1)
+        // The end overhang can be shorter than d/2 beyond the column face, then the section stops at the footing edge (see helper).
+        val punching1 = checkPunchingAtFootingEnd(fcu, columnDepth, columnWidth, effectiveDepth, axialLoad1, qu,
+            a1 * 1000.0 - columnDepth / 2.0, footingWidth)
+        val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
+            (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
 
+        // Unassessed punching (assessed = false) is not a failure and not a pass: isSafe covers computed checks only and the
+        // reasons travel in assessmentIncomplete. A computed punching failure at the other column still gives isSafe = false.
+        val incomplete = listOfNotNull(punching1.notAssessedReason?.let { "Column 1: $it" }, punching2.notAssessedReason?.let { "Column 2: $it" })
+        val shownPunching = listOf(punching1, punching2).let { l ->
+            l.firstOrNull { it.assessed && !it.isSafe } ?: l.firstOrNull { !it.assessed } ?: l.maxByOrNull { it.utilizationRatio }!!
+        }
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
                      punching1.isSafe && punching2.isSafe &&
                      isOneWayShearSafe &&
@@ -462,12 +527,13 @@ class SBCFooting : FootingDesign {
             soilPressure = soilPressure,
             maxSoilPressure = maxSoilPressure,
             reinforcement = bottomReinf,
-            punchingShearCheck = if (punching1.utilizationRatio > punching2.utilizationRatio) punching1 else punching2,
+            punchingShearCheck = shownPunching,
             isSafe = isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
             topReinforcement = topReinf,
-            transverseReinforcement = transverse
+            transverseReinforcement = transverse,
+            assessmentIncomplete = incomplete
         )
     }
 
