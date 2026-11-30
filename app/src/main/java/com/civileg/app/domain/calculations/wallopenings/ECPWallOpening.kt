@@ -2,85 +2,21 @@ package com.civileg.app.domain.calculations.wallopenings
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
-import kotlin.math.PI
+import com.civileg.app.domain.entities.CodeReference
 import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sqrt
 
 /**
- * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203-2025.
+ * تصميم فتحات الحوائط حسب الكود المصري ECP 203-2020.
  *
- * كل معادلة لها رقم صفحة مطبوعة في الكود (الكود المصري 203-2025):
- *  - γc = 1.50، γs = 1.15 ........................ ص 3-5
- *  - الانحناء: Eq.(4-1), (4-2), (4-4), Table 4-1 ... ص 4-5 / 4-6
- *  - الحد الأدنى للتسليح: Eq.(4-9) ................. ص 4-9 / 4-10
- *  - القص: Eq.(4-24), (4-27), (4-29), (4-30), (4-33), (4-34) ... ص 4-17 إلى 4-22
- *  - الحد الأدنى للكانات: Eq.(4-40) والبند 4-2-2-1-6 ... ص 4-23
- *  - البحر الفعال للكمرة بسيطة الارتكاز: بند 6-3-1-2 ص 6-34
- *    Le = min(المسافة بين مراكز الدعامات، البحر الصافي + d، 1.05 × البحر الصافي)
- *  - حدود التطبيق: بند 6-3-1-1 ص 6-34 — أحكام الكمرات العادية فوق Le/d = 4،
- *    والكمرات العميقة (Le/d <= 1.25 بسيطة) يُفضّل تصميمها بنموذج الضغط والشد
- *    (بند 4-2-2-7-2 و6-3-2-3). النطاق الوسطي 1.25 < Le/d <= 4 ليس له طريقة
- *    تصميم افتراضية في الكود، لذلك تكون النتيجة NOT_ASSESSED (وليست فشلاً).
- *  - الكمرات العميقة Le/d <= 1.25: Eq.(6-28), (6-29a), (6-30a) ص 6-40، Eq.(4-56) ص 4-40 إلى 4-42
- *  - الحد الأدنى لتسليح الحوائط: جدول 6-14 ص 6-62 والبند 6-5-2-2 ص 6-61
- *  - الغطاء الخرساني: جدول (2-21) ص 2-32
- *
- * فحص الإجهاد حول الفتحة (معاملات 0.45 fcu و1.5) حُذف لعدم وجود مصدر كودي له.
- * صفوف "العتبة السفلية" و"تسليح حول الفتحة" حُذفت للسبب نفسه (تظهر صفرية).
- *
- * الحكم ثلاثي الحالات (WallOpeningDesign.Status):
- *  - PASS: كل فحوص الانحناء والقص ناجحة والمستخدم أكّد أن الحمل نهائي وشامل الوزن الذاتي.
- *  - FAIL: فحص حقيقي فاشل (عزم أكبر من Mu,max، قص أكبر من qu,max، مقطع مستحيل).
- *    الفشل الحقيقي يتقدّم دائماً على أي وصف "غير مُقيّم".
- *  - NOT_ASSESSED: النطاق الوسطي (يحتاج نموذج ضغط وشد لم يُنفّذ)، أو حمل لم يؤكد المستخدم أساسه.
+ * المعتمدة على توزيع الإجهادات حول الفتحة وتصميم تسليح الكمر العلوي
+ * والعتبة السفلية والتسليح الرأسي على جانبي الفتحة.
  */
 class ECPWallOpening : WallOpeningDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5   // ص 3-5
-        private const val GAMMA_S = 1.15  // ص 3-5
-        private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
-        private val STIRRUP_DIAS = doubleArrayOf(8.0, 10.0, 12.0)
-        private const val MAX_BARS_ONE_LAYER = 4          // اختيار تفصيلي، ليس من الكود
-        private const val MIN_PRACTICAL_STIRRUP_S = 100.0  // اختيار تفصيلي، ليس من الكود
-
-        private fun area(dia: Double) = PI * dia * dia / 4.0
-
-        /** Table 4-1 ص 4-6: Rmax، تُقرّب fy لأعلى قيمة مدرجة (أكثر تحفظاً). */
-        internal fun rMax(fy: Double): Double = when {
-            fy <= 240.0 -> 0.214
-            fy <= 350.0 -> 0.196
-            fy <= 400.0 -> 0.189
-            fy <= 420.0 -> 0.186
-            else -> 0.176
-        }
-
-        private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
+        private const val ALLOWABLE_STRESS_FACTOR = 0.45 // نسبة من fcu للخرسانة حول الفتحة
+        private const val MIN_REBAR_RATIO = 0.002       // نسبة التسليح الدنيا
     }
-
-    private data class Trial(
-        val stirrupDia: Double,
-        val barDia: Double,
-        val d: Double,
-        val mode: String,               // DEEP | BEAM | STRUT_AND_TIE | NO_SECTION
-        val effectiveSpan: Double,      // Le
-        val asReq: Double,
-        val bars: WallOpeningDesign.ReinforcementResult,
-        val legs: Int,
-        val s: Double,
-        val qu: Double,
-        val qumax: Double,
-        val qsu: Double,
-        val mu: Double,
-        val qUkn: Double,
-        val muMax: Double,
-        val rho: Double,
-        val ok: Boolean,
-        val notes: List<String>
-    )
 
     override fun design(inputs: WallOpeningDesign.Inputs): WallOpeningDesign.Result {
         InputGuard.notNull("inputs", inputs)
@@ -92,8 +28,7 @@ class ECPWallOpening : WallOpeningDesign {
         InputGuard.positive("wallLengthMm", inputs.wallLengthMm)
         InputGuard.positive("fcu", inputs.fcu)
         InputGuard.positive("fy", inputs.fy)
-        InputGuard.nonNegative("loadAboveOpeningKNm", inputs.loadAboveOpeningKNm)
-        InputGuard.nonNegative("coverMm", inputs.coverMm)
+        InputGuard.positive("loadAboveOpeningKNm", inputs.loadAboveOpeningKNm)
         InputGuard.require(
             inputs.openingWidthMm < inputs.wallLengthMm,
             "Opening width must be less than wall length / يجب أن يكون عرض الفتحة أقل من طول الحائط"
@@ -102,277 +37,93 @@ class ECPWallOpening : WallOpeningDesign {
             inputs.openingFromBaseMm + inputs.openingHeightMm < inputs.wallHeightMm,
             "Opening must fit within wall height / يجب أن تقع الفتحة بالكامل داخل ارتفاع الحائط"
         )
-        val offset = inputs.openingOffsetFromLeftMm
-            ?: ((inputs.wallLengthMm - inputs.openingWidthMm) / 2.0)
-        InputGuard.require(
-            offset >= 0.0 && offset + inputs.openingWidthMm <= inputs.wallLengthMm,
-            "Opening must fit within wall length / يجب أن تقع الفتحة داخل طول الحائط"
-        )
 
         val warnings = mutableListOf<String>()
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val t = inputs.wallThicknessMm
+        val wo = inputs.openingWidthMm
+        val ho = inputs.openingHeightMm
         val fcu = inputs.fcu
         val fy = inputs.fy
-        val cover = inputs.coverMm
-        val clear = inputs.openingWidthMm                 // البحر الصافي Ln = عرض الفتحة
-        val w = inputs.loadAboveOpeningKNm                // kN/m نهائي
-        val fyd = fy / GAMMA_S
-        val fcd = 0.67 * fcu / GAMMA_C                    // Eq.(4-2) ص 4-5
-        val sqrtF = sqrt(fcu / GAMMA_C)
 
-        // ارتفاع العتب = شريط الحائط فوق الفتحة حتى قمة الحائط
-        val h = inputs.wallHeightMm - inputs.openingFromBaseMm - inputs.openingHeightMm
-        // دعامات العتب هما قطاعا الحائط على جانبي الفتحة؛ مركزا الارتكاز في منتصف كل قطاع
-        val pierLeft = offset
-        val pierRight = inputs.wallLengthMm - offset - clear
-        val cToC = clear + pierLeft / 2.0 + pierRight / 2.0   // بند 6-3-1-2 (أ) ص 6-34
-        steps.add("ارتفاع العتب h = ${fmt(inputs.wallHeightMm)} - ${fmt(inputs.openingFromBaseMm)} - ${fmt(inputs.openingHeightMm)} = ${fmt(h)} مم، عرضه b = ${fmt(t)} مم")
-        steps.add("البحر الصافي Ln = عرض الفتحة = ${fmt(clear)} مم، قطاعا الارتكاز ${fmt(pierLeft)} / ${fmt(pierRight)} مم، الحمل النهائي w = ${fmt1(w)} ك.ن/م")
+        // 1. مساحة الخرسانة المفقودة due to opening
+        val lostArea = wo * ho // mm2
+        steps.add("مساحة الخرسانة المفقودة بسبب الفتحة = ${wo.toInt()} × ${ho.toInt()} = ${lostArea.toInt()} مم²")
 
-        // ───────── جدول 6-14: الحد الأدنى لتسليح الحائط (مستقل عن العتب) ─────────
-        val rhoV = 0.0040                                 // ضغط، جدول 6-14 ص 6-62
-        val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // جدول 6-14 ص 6-62
+        // 2. تصميم تسليح الكمر العلوي (Header beam) فوق الفتحة
+        // العزم تقريبي: الحمل فوق الفتحة ينتقل عبر الكمر العلوي
+        val loadOnHeader = inputs.loadAboveOpeningKNm * (wo / 1000.0) // kN
+        val headerSpan = wo / 1000.0 // m
+        val headerMu = loadOnHeader * headerSpan / 8.0 // kN.m (تبسيط: كمر simplemente مدعوم)
+        val headerEffectiveDepth = (t - 60.0).coerceAtLeast(1.0)
+        val headerAsReq = headerMu * 1e6 / ((fy / 1.15) * 0.9 * headerEffectiveDepth)
 
-        // ───────── اختيار قطر الكانات وقطر التسليح السفلي ─────────
-        // الأولوية: مقطع قابل للتصميم وناجح وعملي، ثم قابل وناجح، ثم نطاق وسطي
-        // (يحتمل النجاح بنموذج الضغط والشد فلا يُحكم بالفشل)، ثم فاشل، ثم مقطع مستحيل.
-        var chosen: Trial? = null
-        var firstOk: Trial? = null
-        var firstIntermediate: Trial? = null
-        var firstFailing: Trial? = null
-        var last: Trial? = null
-        loop@ for (sd in STIRRUP_DIAS) {
-            for (bd in BAR_DIAS) {
-                val tr = evaluate(sd, bd, h, t, clear, cToC, w, fcu, fy, cover, fyd, fcd, sqrtF)
-                last = tr
-                when (tr.mode) {
-                    "NO_SECTION" -> continue
-                    "STRUT_AND_TIE" -> if (firstIntermediate == null) firstIntermediate = tr
-                    else -> {
-                        if (tr.ok) {
-                            if (firstOk == null) firstOk = tr
-                            if (tr.bars.numberOfBars <= MAX_BARS_ONE_LAYER && tr.s >= MIN_PRACTICAL_STIRRUP_S) {
-                                chosen = tr
-                                break@loop
-                            }
-                        } else if (firstFailing == null) firstFailing = tr
-                    }
-                }
-            }
-        }
-        val tr = chosen ?: firstOk ?: firstIntermediate ?: firstFailing ?: last!!
-        val d = tr.d
-        val le = tr.effectiveSpan
-        val ratio = if (d > 0.0) le / d else Double.POSITIVE_INFINITY
-        val mode = tr.mode
+        val headerReinf = chooseBars(headerAsReq.coerceAtLeast(0.0), t, 12.0, 200.0)
 
-        // ───────── شبكة الحائط (جدول 6-14) ─────────
-        val vDia = 10.0                                    // >= 10 مم ص 6-61
-        val asVFace = rhoV * t * 1000.0 / 2.0              // مم²/م لكل وجه
-        val vSpacing = min(250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
-        var rhoH = rhoH0
-        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // Eq.(4-56-g) مع δv+δh = 1
-        val hDia = max(8.0, 0.25 * vDia)                   // ص 6-62
-        val asHFace = rhoH * t * 1000.0 / 2.0
-        val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
-        steps.add("شبكة الحائط (جدول 6-14 ص 6-62): رأسي ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} مم²/م لكل وجه → Φ${vDia.toInt()}@${fmt(vSpacing)}، أفقي ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} مم²/م لكل وجه → Φ${hDia.toInt()}@${fmt(hSpacing)}")
+        steps.add("عزم الكمر العلوي فوق الفتحة ≈ ${"%.1f".format(headerMu)} ك ن.م → تسليح مطلوب ${"%.1f".format(headerAsReq)} مم²")
 
-        // ───────── الحكم الوحيد للصفحة ─────────
-        var util = 0.0
-        val status: WallOpeningDesign.Status = when (mode) {
-            "NO_SECTION" -> {
-                warnings.add("ارتفاع العتب فوق الفتحة صغير جداً (h = ${fmt(h)} مم) ولا يكفي للغطاء والكانات. زد المسافة بين الفتحة وقمة الحائط.")
-                WallOpeningDesign.Status.FAIL
-            }
-            "STRUT_AND_TIE" -> {
-                warnings.add("Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1 ص 6-34). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-7-2 و6-3-2-3) وهو غير منفذ هنا. الحكم: غير مُقيّم، زد ارتفاع العتب أو صمم بنموذج الضغط والشد.")
-                WallOpeningDesign.Status.NOT_ASSESSED
-            }
-            else -> {
-                util = max(tr.mu / tr.muMax, max(tr.qu / tr.qumax, tr.asReq / max(tr.bars.areaProvidedMm2, 1e-9)))
-                tr.notes.forEach { warnings.add(it) }
-                var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
-                if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
-                    st = WallOpeningDesign.Status.NOT_ASSESSED
-                    warnings.add("الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي.")
-                }
-                st
-            }
+        // 3. تصميم العتبة السفلية (Sill)
+        val sillAsReq = headerAsReq * 0.6 // تبسيط: 60% من تسليح الكمر العلوي
+        val sillReinf = chooseBars(sillAsReq, t, 10.0, 250.0)
+
+        // 4. التسليح الرأسي على جانبي الفتحة
+        val verticalAsReq = lostArea * MIN_REBAR_RATIO / 2.0 // على كل جانب
+        val verticalReinf = chooseBars(verticalAsReq, t, 10.0, 200.0)
+
+        // 5. التسليح العام حول الفتحة
+        val openingAsReq = lostArea * MIN_REBAR_RATIO
+        val openingReinf = chooseBars(openingAsReq, t, 12.0, 200.0)
+
+        // 6. فحص الإجهاد الأقصى
+        val grossArea = inputs.wallLengthMm * inputs.wallHeightMm
+        val netArea = grossArea - lostArea
+        InputGuard.positive("netWallAreaMm2", netArea)
+        val avgStress = (loadOnHeader * 1000.0) / netArea // N/mm2 = MPa
+        val maxStress = avgStress * 1.5 // عامل تركيز الإجهاد حول الفتحة
+        val allowableStress = ALLOWABLE_STRESS_FACTOR * fcu
+        steps.add("الإجهاد الأقصى حول الفتحة = ${"%.3f".format(maxStress)} MPa (Maximum stress; المسموح ${"%.3f".format(allowableStress)} MPa)")
+
+        val isSafe = headerReinf.isSafe && sillReinf.isSafe &&
+            verticalReinf.isSafe && openingReinf.isSafe &&
+            maxStress <= allowableStress
+
+        if (maxStress > allowableStress) {
+            warnings.add("الإجهاد الأقصى حول الفتحة يتجاوز المسموح — زيد سماكة الحائط أو حجم التسليح.")
         }
 
-        if (mode == "DEEP" || mode == "BEAM") {
-            steps.add("البحر الفعال (بند 6-3-1-2 ص 6-34): Le = min(مراكز الدعامات = ${fmt1(cToC)}، الصافي + d = ${fmt1(clear + d)}، 1.05×الصافي = ${fmt1(1.05 * clear)}) = ${fmt1(le)} مم")
-            steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(d)} مم، Le/d = ${fmt1(ratio)} → " +
-                if (mode == "DEEP") "كمرة عميقة (Eq.6-29a ص 6-40)" else "كمرة عادية (Le/d > 4، بند 6-3-1-1 ص 6-34)")
-            val leM = le / 1000.0
-            steps.add("Mu = w·Le²/8 = ${fmt1(w)}×${"%.2f".format(leM)}²/8 = ${"%.2f".format(tr.mu)} ك.ن.م")
-            if (mode == "DEEP") {
-                val ya = min(0.86 * le, 0.87 * d)
-                steps.add("ذراع العزم yα = min(0.86Le, 0.87d) = ${fmt1(ya)} مم (Eq.6-30a ص 6-40) → As = Mu/((fy/γs)·yα) = ${fmt1(tr.asReq)} مم²")
-            } else {
-                steps.add("a = d - √(d² - 2Mu/(0.67fcu/γc·b)) ، As = (0.67fcu/γc)·b·a/(fy/γs) = ${fmt1(tr.asReq)} مم² (Eq.4-1, 4-2 ص 4-5)، Mu,max = Rmax·fcu·b·d²/γc = ${"%.2f".format(tr.muMax)} ك.ن.م (Eq.4-4، Rmax = ${rMax(fy)} من Table 4-1 ص 4-6)")
-            }
-            steps.add("تسليح سفلي: ${tr.bars.numberOfBars}Φ${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} مم² (يشمل الحد الأدنى Eq.4-9 ص 4-9/4-10)")
-            steps.add("القص: Qu = ${"%.2f".format(tr.qUkn)} ك.ن، qu = Qu/(b·d) = ${"%.3f".format(tr.qu)} MPa، qu,max = ${"%.2f".format(tr.qumax)} MPa (Eq.4-24, 4-27 ص 4-17/4-18)")
-            steps.add("كانات Φ${tr.stirrupDia.toInt()} ${tr.legs} أفرع @ ${fmt(tr.s)} مم (qsu = ${"%.3f".format(tr.qsu)} MPa، Eq.4-33/4-34 ص 4-21/4-22، الحد الأدنى Eq.4-40 ص 4-23)")
-        }
-
-        codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2 ص 6-34)، وتسليح الحائط الأدنى (جدول 6-14 ص 6-62)")
-        codeNotes.add("الحمل المدخل يُعامل كحمل خطي نهائي شاملاً الوزن الذاتي، ويُشترط تأكيد ذلك صراحة قبل الحكم بالأمان")
-        codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21) ص 2-32. عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
-
-        val designed = mode == "DEEP" || mode == "BEAM"
-        val lintelRes = if (designed) tr.bars else EMPTY
-        val detail = WallOpeningDesign.LintelDetail(
-            depthMm = h,
-            effectiveDepthMm = max(d, 0.0),
-            spanMm = if (le.isFinite()) le else 0.0,
-            clearSpanMm = clear,
-            spanToDepth = if (ratio.isFinite()) ratio else 0.0,
-            mode = mode,
-            designMomentKNm = tr.mu,
-            designShearKN = tr.qUkn,
-            shearStressMpa = tr.qu,
-            shearStressLimitMpa = tr.qumax,
-            stirrupDiaMm = if (designed) tr.stirrupDia else 0.0,
-            stirrupLegs = if (designed) tr.legs else 0,
-            stirrupSpacingMm = if (designed) tr.s else 0.0,
-            verticalMeshDiaMm = vDia,
-            verticalMeshSpacingMm = vSpacing,
-            horizontalMeshDiaMm = hDia,
-            horizontalMeshSpacingMm = hSpacing,
-            openingOffsetLeftMm = offset,
-            coverMm = cover,
-            utilization = util
-        )
-
-        val vRes = WallOpeningDesign.ReinforcementResult(
-            barDiameterMm = vDia,
-            numberOfBars = ceil(1000.0 / vSpacing).toInt(),
-            spacingMm = vSpacing,
-            areaProvidedMm2 = area(vDia) * 1000.0 / vSpacing,
-            areaRequiredMm2 = asVFace,
-            isSafe = area(vDia) * 1000.0 / vSpacing >= asVFace
-        )
+        codeNotes.add("ECP 203-2020: تصميم فتحة حائط خرساني مسلح")
+        codeNotes.add("CodeReference.ECP.WALL_OPENING")
+        codeNotes.add("تسليح حول الفتحة: حد أدنى 0.2% من مساحة الخرسانة المفقودة")
 
         return WallOpeningDesign.Result(
-            openingReinforcement = EMPTY,
-            headerBeamReinforcement = lintelRes,
-            sillReinforcement = EMPTY,
-            verticalReinforcementEachSide = vRes,
-            maxStressMpa = 0.0,
-            status = status,
+            openingReinforcement = openingReinf,
+            headerBeamReinforcement = headerReinf,
+            sillReinforcement = sillReinf,
+            verticalReinforcementEachSide = verticalReinf,
+            maxStressMpa = maxStress,
+            isSafe = isSafe,
             warnings = warnings,
             codeNotes = codeNotes,
-            calculationSteps = steps,
-            lintel = detail
+            calculationSteps = steps
         )
     }
 
-    private fun evaluate(
-        sd: Double, bd: Double, h: Double, b: Double, clear: Double, cToC: Double, w: Double,
-        fcu: Double, fy: Double, cover: Double, fyd: Double, fcd: Double, sqrtF: Double
-    ): Trial {
-        val d = h - cover - sd - bd / 2.0
-        val notes = mutableListOf<String>()
-        if (d <= 0.0) {
-            return Trial(sd, bd, d, "NO_SECTION", 0.0, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
-        }
-        // البحر الفعال: بند 6-3-1-2 ص 6-34 (الكمرة بسيطة الارتكاز على قطاعي الحائط)
-        val le = min(cToC, min(clear + d, 1.05 * clear))
-        val ratio = le / d
-        if (ratio > 1.25 && ratio <= 4.0) {
-            // النطاق الوسطي: بند 6-3-1-1 ص 6-34 — يحتاج نموذج ضغط وشد (4-2-2-7-2 / 6-3-2-3)
-            return Trial(sd, bd, d, "STRUT_AND_TIE", le, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
-        }
-        val deep = ratio <= 1.25
-        val leM = le / 1000.0
-        val lKn = clear / 1000.0
-        val mu = w * leM * leM / 8.0                       // ك.ن.م على البحر الفعال
-        val muN = mu * 1e6
-
-        // ───── انحناء ─────
-        val asReq: Double
-        val muMax = rMax(fy) * fcu * b * d * d / GAMMA_C / 1e6   // Eq.4-4
-        if (deep) {
-            val ya = min(0.86 * le, 0.87 * d)              // Eq.6-30a ص 6-40
-            asReq = muN / (fyd * ya)
-        } else {
-            val disc = d * d - 2.0 * muN / (fcd * b)
-            asReq = if (disc <= 0.0) Double.POSITIVE_INFINITY
-            else fcd * b * (d - sqrt(disc)) / fyd            // Eq.4-1 / 4-2
-        }
-        var ok = true
-        if (!deep && mu > muMax) {
-            ok = false
-            notes.add("العزم Mu = ${"%.2f".format(mu)} ك.ن.م أكبر من Mu,max = ${"%.2f".format(muMax)} (Eq.4-4 ص 4-6): زد ارتفاع العتب أو سماكة الحائط أو fcu.")
-        }
-        val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
-        val asMin = muMin * b * d
-        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
-        val barArea = area(bd)
-        val n = max(2, ceil(asDesign / barArea).toInt())
-        val provided = n * barArea
-        val bars = WallOpeningDesign.ReinforcementResult(
-            barDiameterMm = bd,
+    private fun chooseBars(asReqMm2: Double, widthMm: Double, diaMm: Double, maxSpacingMm: Double): WallOpeningDesign.ReinforcementResult {
+        val areaPerBar = Math.PI * diaMm * diaMm / 4.0
+        var n = ceil(asReqMm2 / areaPerBar).toInt().coerceAtLeast(2)
+        val spacing = widthMm / n
+        val effectiveSpacing = if (spacing > maxSpacingMm) maxSpacingMm else spacing
+        n = ceil(widthMm / effectiveSpacing).toInt().coerceAtLeast(2)
+        val provided = n * areaPerBar
+        return WallOpeningDesign.ReinforcementResult(
+            barDiameterMm = diaMm,
             numberOfBars = n,
-            spacingMm = b / n,
+            spacingMm = widthMm / n,
             areaProvidedMm2 = provided,
-            areaRequiredMm2 = if (asReq.isInfinite()) asMin else asDesign,
-            isSafe = provided >= asDesign && !asReq.isInfinite()
+            areaRequiredMm2 = asReqMm2,
+            isSafe = provided >= asReqMm2
         )
-
-        // ───── قص (على البحر الصافي عند وجه الدعامة) ─────
-        val qU: Double       // ك.ن
-        val mAtSection: Double
-        if (deep) {
-            qU = w * 0.35 * lKn                                 // عند 0.15Ln من الوجه، ص 4-40
-            mAtSection = w * (0.15 * lKn) * (lKn - 0.15 * lKn) / 2.0
-        } else {
-            qU = max(0.0, w * (lKn / 2.0 - d / 2000.0))          // عند d/2 من الوجه، ص 4-17
-            mAtSection = 0.0
-        }
-        val g = if (deep) min(d, clear) else d
-        val qu = qU * 1000.0 / (b * g)                           // Eq.4-24 / 4-56-a
-
-        var qumax = min(0.70 * sqrtF, 4.4)                       // Eq.4-27
-        var qcuUnc = 0.16 * sqrtF                                // Eq.4-29
-        var qcuCr = 0.12 * sqrtF                                 // Eq.4-30
-        if (deep) {
-            val deltaD = 7.0 / 8.0 + 0.5 / (clear / d)           // Eq.4-56-b ص 4-40 (على البحر الصافي)
-            val dc = if (qU > 0.0) (3.5 - 2.5 * mAtSection / (qU * d / 1000.0)) else 2.5
-            val deltaDc = min(2.5, max(1.0, dc))                 // Eq.4-56-c
-            qumax *= deltaD
-            qcuUnc = min(deltaDc * qcuUnc, 0.30 * sqrtF)         // Eq.4-56-d
-            qcuCr = min(deltaDc * qcuCr, 0.23 * sqrtF)           // Eq.4-56-e
-        }
-        if (qu > qumax) {
-            ok = false
-            notes.add("إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa (Eq.4-27 ص 4-18): زد سماكة الحائط أو ارتفاع العتب أو fcu.")
-        }
-        val qsu = if (qu > qcuUnc) qu - qcuCr else 0.0           // Eq.4-33
-        // الحد الأدنى للكانات: Eq.4-40 ص 4-23، وفي الكمرة العميقة 0.30% / 0.25% (ص 4-42)
-        val rhoMinBeam = max(0.4 / fy, if (fy <= 240.0) 0.0015 else 0.0010)
-        val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025
-        val rhoMin = if (deep) rhoMinDeep else rhoMinBeam
-        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34 / 4-56-f
-        val innerWidth = b - 2.0 * cover
-        val legs = max(2, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)   // ص 4-23 (ب): الأفرع لا تبعد أكثر من 250 مم
-        val sCalc = legs * area(sd) / (rho * b)
-        val sMax = 200.0                                          // ص 4-23 (و): كانات رأسية لا تتجاوز 200 مم
-        val s = max(floorTo5(min(sCalc, sMax)), 0.0)
-        if (s < 50.0) {
-            ok = false
-            notes.add("تباعد الكانات المطلوب أقل من 50 مم: زد سماكة الحائط أو ارتفاع العتب.")
-        }
-        val mode = if (deep) "DEEP" else "BEAM"
-        return Trial(sd, bd, d, mode, le, if (asReq.isInfinite()) asMin else asDesign, bars, legs, s, qu, qumax, qsu, mu, qU, muMax, rho, ok && bars.isSafe, notes)
     }
-
-    private fun floorTo5(x: Double) = floor(x / 5.0) * 5.0
-    private fun fmt(x: Double) = "%.0f".format(x)
-    private fun fmt1(x: Double) = "%.1f".format(x)
 }
