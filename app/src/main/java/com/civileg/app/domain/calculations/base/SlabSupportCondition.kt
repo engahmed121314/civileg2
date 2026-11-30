@@ -59,7 +59,7 @@ object HordiDeemedToSatisfy {
     /** ECP 203-2020 Table 4-10 (doc page 4-64, PDF 147 of the supplied scan):
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
-     * base steel fy = 420, other grades scale by Eq. 4-81: 0.40 + fy/700.
+     * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (p. 4-65 note b).
      * The span input is treated as the clear span Ln (a center-to-center input
      * is conservative here). */
     fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
@@ -82,10 +82,11 @@ object HordiDeemedToSatisfy {
             SlabSupportCondition.UNSPECIFIED -> return DeemedToSatisfy(false, true, "unreachable: gated above")
         }
         val factor = 0.40 + fy / 700.0 // Eq. 4-81
-        val limit = base * factor
+        // ECP 203-2025 p. 4-65 note (b): for steel other than fy 420 the table values are DIVIDED by Eq. 4-81 (قسمة), not multiplied.
+        val limit = base / factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 (p. 4-65) ribbed slabs, ${label(cond)}, Eq. 4-81 factor ${String.format("%.3f", factor)})")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 (p. 4-65) ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)})")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed

@@ -472,7 +472,7 @@ fun HordiSlabScreen(
                             ResultDataCard(
                                 "غير مكتمل للتنفيذ / INCOMPLETE FOR CONSTRUCTION",
                                 listOf("Status" to "${params.referenceBasis.edition}: computed checks pass; adopted detailing not issued",
-                                    *(if (!res.bondClassAssessed) arrayOf("Input needed" to "Declare the bar surface/bond class (plain or deformed)") else emptyArray()),
+                                    *viewModel.missingForAcceptance().map { "Input needed" to it }.toTypedArray(),
                                     "Takeoff basis" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION),
                                 icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)
                             )

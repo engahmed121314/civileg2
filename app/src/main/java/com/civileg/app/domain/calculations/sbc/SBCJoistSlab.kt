@@ -235,13 +235,13 @@ class SBCJoistSlab : HordiSlabDesign {
         // NB: this engine's span arrives in METERS (see beff line below) — convert to mm.
         val serv = HordiDeemedToSatisfy.sbc(span * 1000.0, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            codeNotes.add("Deflection/serviceability NOT assessed: ${serv.summary}")
+            warnings.add("Deflection not assessed: ${serv.summary}")
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
-        val isSafe = isGeometrySafe && isShearSafe && rho <= rhoMax && (!serv.evaluated || serv.safe)
+        val isSafe = isGeometrySafe && isShearSafe && rho <= rhoMax && serv.evaluated && serv.safe
         val utilizationRatio = if (Vc > 0) designShear / Vc else 2.0
 
         // ── Code notes ──

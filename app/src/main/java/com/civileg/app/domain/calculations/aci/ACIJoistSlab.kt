@@ -73,14 +73,14 @@ class ACIJoistSlab : HordiSlabDesign {
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
         if (!serv.evaluated) {
-            servNotes.add("ACI 318M-14: " + serv.summary)
+            servWarnings.add("Deflection not assessed: " + serv.summary)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
         } else {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
-        val isSafe = isGeometrySafe && designShear <= phiVc && (!serv.evaluated || serv.safe)
+        val isSafe = isGeometrySafe && designShear <= phiVc && serv.evaluated && serv.safe
 
         return SlabDesignResult(
             requiredReinforcement = astRequired,

@@ -1,0 +1,90 @@
+package com.civileg.app.domain.calculations.utils
+
+import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
+import com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
+import com.civileg.app.domain.calculations.base.SlabSupportCondition
+import com.civileg.app.domain.calculations.ecp.ECPHordiSlabDesign
+import com.civileg.app.domain.calculations.sbc.SBCJoistSlab
+import com.civileg.app.domain.entities.BarBondClass
+import com.civileg.app.domain.entities.LoadCombination
+import org.junit.Assert.*
+import org.junit.Test
+
+/** ECP 203-2025 Table 4-10 (p. 4-65): values DIVIDED by 0.40 + fy/700 (note b). */
+class HordiVerdictAndDeflectionTest {
+    private val ss = SlabSupportCondition.SIMPLY_SUPPORTED
+    private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
+
+    private fun limitOf(summary: String): Double =
+        Regex("limit ([0-9.]+)").find(summary)!!.groupValues[1].toDouble()
+
+    @Test fun `ribbed simply supported limit divides by Eq 4-81 at fy 240 420 500`() {
+        // t = 250, span chosen only to read the printed limit from the summary.
+        val r240 = HordiDeemedToSatisfy.ecp(4000.0, 250.0, 240.0, ss, ordinary)
+        val r420 = HordiDeemedToSatisfy.ecp(4000.0, 250.0, 420.0, ss, ordinary)
+        val r500 = HordiDeemedToSatisfy.ecp(4000.0, 250.0, 500.0, ss, ordinary)
+        assertEquals(20.0 / (0.40 + 240.0 / 700.0), limitOf(r240.summary), 0.06) // 26.9
+        assertEquals(20.0, limitOf(r420.summary), 0.06)
+        assertEquals(20.0 / (0.40 + 500.0 / 700.0), limitOf(r500.summary), 0.06) // 17.9
+        assertTrue(r240.assessed && r420.assessed && r500.assessed)
+    }
+
+    @Test fun `boundary ratio passes at limit and fails just above for fy 500`() {
+        // limit 17.95 -> t 250 -> span 4487 mm passes, 4500 mm fails
+        assertTrue(HordiDeemedToSatisfy.ecp(4487.0, 250.0, 500.0, ss, ordinary).safe)
+        assertFalse(HordiDeemedToSatisfy.ecp(4500.0, 250.0, 500.0, ss, ordinary).safe)
+    }
+
+    @Test fun `fy above 500 is not assessed`() {
+        val r = HordiDeemedToSatisfy.ecp(4000.0, 250.0, 520.0, ss, ordinary)
+        assertFalse(r.assessed)
+    }
+
+    private fun ecp(moment: Double, shear: Double, span: Double, support: SlabSupportCondition,
+                    loading: DeflectionLoadingApplicability, bond: BarBondClass) =
+        ECPHordiSlabDesign().designHordiSlab(
+            30.0, 400.0, 150.0, 600.0, 250.0, 50.0, span, moment, shear, LoadCombination.DEAD_LIVE,
+            barBondClass = bond, supportCondition = support, loadingApplicability = loading)
+
+    @Test fun `all inputs declared and passing is COMPLETE`() {
+        val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.DEFORMED)
+        assertEquals(HordiVerdict.Kind.COMPLETE, HordiVerdict.classify(r).kind)
+    }
+
+    @Test fun `unknown deflection exemption is INCOMPLETE and never safe`() {
+        val r = ecp(10.0, 5.0, 4500.0, SlabSupportCondition.UNSPECIFIED, ordinary, BarBondClass.DEFORMED)
+        assertFalse(r.isSafe)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
+        assertTrue(v.inputsNeeded.isNotEmpty())
+        val u = ecp(10.0, 5.0, 4500.0, ss, DeflectionLoadingApplicability.UNDECLARED, BarBondClass.DEFORMED)
+        assertFalse(u.isSafe)
+        assertEquals(HordiVerdict.Kind.INCOMPLETE, HordiVerdict.classify(u).kind)
+    }
+
+    @Test fun `unknown bond class is INCOMPLETE not FAIL`() {
+        val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.UNKNOWN)
+        assertFalse(r.isSafe)
+        assertEquals(HordiVerdict.Kind.INCOMPLETE, HordiVerdict.classify(r).kind)
+    }
+
+    @Test fun `failed check outranks incomplete when inputs are also missing`() {
+        // shear far above concrete-only capacity AND bond unknown AND support unspecified
+        val r = ecp(10.0, 500.0, 4500.0, SlabSupportCondition.UNSPECIFIED, ordinary, BarBondClass.UNKNOWN)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertTrue(v.failReasons.isNotEmpty())
+        assertTrue(v.failReasons.none { it.startsWith("Deflection not assessed") || it.startsWith("Bar surface/bond class UNKNOWN") })
+    }
+
+    @Test fun `SBC joist path with unspecified support is not safe`() {
+        val r = SBCJoistSlab().designHordiSlab(
+            fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 600.0,
+            totalThickness = 250.0, toppingThickness = 60.0, span = 4.0,
+            designMoment = 5.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
+            supportCondition = SlabSupportCondition.UNSPECIFIED, loadingApplicability = ordinary)
+        assertFalse(r.serviceabilityAssessed)
+        assertFalse(r.isSafe)
+        assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
+    }
+}

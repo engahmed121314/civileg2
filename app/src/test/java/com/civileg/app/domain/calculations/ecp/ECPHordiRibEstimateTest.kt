@@ -19,8 +19,7 @@ class ECPHordiRibEstimateTest {
     private fun design(
         t: Double = 250.0, topping: Double = 50.0, moment: Double, shear: Double = 5.0,
         // span never enters the flexure/shear arithmetic; 4500 keeps Ln/t = 18 <=
-        // 19.43 (Table 4-10 ribbed, simply supported, Eq. 4-81 factor 0.97143 for
-        // fy=400) so the flexure-focused tests stay on the passing side.
+        // 20.59 (Table 4-10 ribbed, simply supported, 20 / (0.4+400/700) = 20.59, ECP 203-2025 p. 4-65 note b divides) so the flexure-focused tests stay on the passing side.
         span: Double = 4500.0,
         support: com.civileg.app.domain.calculations.base.SlabSupportCondition =
             com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
@@ -52,7 +51,7 @@ class ECPHordiRibEstimateTest {
         assertTrue(r.isSafe)
         assertTrue(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.DEFORMED, r.barBondClass)
-        // span 4500/250 = 18 <= 20x0.97143 = 19.43: deemed-to-satisfy PASS (Table 4-10)
+        // span 4500/250 = 18 <= 20/0.97143 = 20.59: deemed-to-satisfy PASS (Table 4-10)
         assertTrue(r.serviceabilityAssessed)
         assertTrue(r.codeNotes.any { it.contains("Table 4-10") })
         assertTrue(r.engineeringAcceptance) // all three dimensions now qualified
@@ -169,7 +168,7 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `Table 4-10 deemed-to-satisfy failure gates isSafe`() {
-        // span 6000/250 = 24 > 20x(0.4+400/700) = 19.43 (ribbed, simply supported)
+        // span 6000/250 = 24 > 20/(0.4+400/700) = 20.59 (ribbed, simply supported)
         val r = design(moment = 10.0, span = 6000.0,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(r.serviceabilityAssessed)
@@ -185,14 +184,15 @@ class ECPHordiRibEstimateTest {
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.engineeringAcceptance)
-        assertTrue(r.isSafe) // flexure/shear/bond pass; serviceability is open, not failed
-        assertTrue(r.codeNotes.any { it.contains("detailed deflection") })
+        assertFalse(r.isSafe) // deflection not assessed can never be SAFE
+        assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
+        assertTrue(r.warnings.any { it.contains("detailed deflection") })
     }
 
     @Test
     fun `cantilever deemed limit uses the 8 base ratio`() {
-        // cantilever: base 8; 2000/250 = 8.0 > 8x0.97143 = 7.77 -> fail
-        val r = design(moment = 10.0, span = 2000.0,
+        // cantilever: base 8; 2000/240 = 8.33 > 8/0.97143 = 8.24 -> fail
+        val r = design(t = 240.0, moment = 10.0, span = 2000.0,
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(r.serviceabilityAssessed)
@@ -213,21 +213,21 @@ class ECPHordiRibEstimateTest {
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(noSupport.serviceabilityAssessed)
         assertFalse(noSupport.engineeringAcceptance)
-        assertTrue(noSupport.isSafe)
-        assertTrue(noSupport.codeNotes.any { it.contains("support condition not specified") })
+        assertFalse(noSupport.isSafe)
+        assertTrue(noSupport.warnings.any { it.contains("support condition not specified") })
         // Support selected but loading applicability UNDECLARED: still no check.
         val noLoading = design(moment = 10.0,
             loading = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(noLoading.serviceabilityAssessed)
         assertFalse(noLoading.engineeringAcceptance)
-        assertTrue(noLoading.codeNotes.any { it.contains("not declared") })
+        assertTrue(noLoading.warnings.any { it.contains("not declared") })
         // Declared sensitive/irregular: table inapplicable, detailed calc required.
         val sensitive = design(moment = 10.0,
             loading = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(sensitive.serviceabilityAssessed)
         assertFalse(sensitive.engineeringAcceptance)
-        assertTrue(sensitive.codeNotes.any { it.contains("detailed deflection calculation required") })
+        assertTrue(sensitive.warnings.any { it.contains("detailed deflection calculation required") })
     }
 }

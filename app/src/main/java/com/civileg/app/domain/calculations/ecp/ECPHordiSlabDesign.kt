@@ -218,14 +218,15 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         // ── Serviceability — Table 4-10 deemed-to-satisfy Ln/t (ribbed slabs) ──
         val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.assessed) {
-            codeNotes.add(serv.summary)
+            // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
+            warnings.add("Deflection not assessed: ${serv.summary}")
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
 
-        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && (!serv.assessed || serv.safe)
+        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && serv.assessed && serv.safe
 
         if (!areaSufficient) warnings.add("Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")

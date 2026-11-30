@@ -215,13 +215,17 @@ class HordiSlabViewModel @Inject constructor(
     fun verdictFailReasons(): List<String> {
         val res = calculatedCase.snapshot?.result ?: return emptyList()
         val review = codeSpecificReview()
-        return buildList {
-            // Undeclared bar surface is a missing input (INCOMPLETE), not a failed check.
-            val genuine = res.warnings.filterNot { it.startsWith("Bar surface/bond class UNKNOWN") }
-            if (!res.isSafe && (res.bondClassAssessed || genuine.isNotEmpty())) addAll(genuine.ifEmpty { listOf("Engine check failed") })
+        val extra = buildList {
             review?.section?.let { if (!it.sectionPasses) add("Section check failed (ECP rib section)") }
             review?.shearDemandWithinConcreteThreshold?.let { if (!it) add("Shear demand exceeds the concrete-only threshold") }
-        }.distinct()
+        }
+        return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res, extra).failReasons
+    }
+
+    /** Inputs/conditions still missing for an acceptance (shown on the INCOMPLETE card). */
+    fun missingForAcceptance(): List<String> {
+        val res = calculatedCase.snapshot?.result ?: return emptyList()
+        return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res).inputsNeeded
     }
 
     fun codeSpecificReview(): com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? {
