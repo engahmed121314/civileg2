@@ -314,7 +314,7 @@ class ShearWallViewModel @Inject constructor(
                     "Horizontal Rebar" to "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm",
                     "Boundary Element" to (if (res.boundaryElementReinforcement == null) "n/a (ordinary wall)" else res.boundaryElementType.displayName),
                     "Concrete/Story" to "${"%.3f".format(res.concreteVolumePerStory)} m³",
-                    "Steel/Story" to "${"%.1f".format(res.steelWeightPerStory)} kg",
+                    "Steel/Story" to "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (PROVISIONAL: bar layout not verified, not a design quantity)"),
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%"
                 )
                 val safetyChecks = res.safetyChecks.map {

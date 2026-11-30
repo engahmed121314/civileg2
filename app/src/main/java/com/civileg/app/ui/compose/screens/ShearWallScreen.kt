@@ -393,6 +393,10 @@ fun ShearWallScreen(
                                 "${"%.3f".format(result.concreteVolumePerStory)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
                                 "${"%.1f".format(result.steelWeightPerStory)} kg")
+                            if (result.unassessed.isNotEmpty()) {
+                                Text("Provisional: bar layout is not a verified design, do not use for BOQ",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
