@@ -338,7 +338,7 @@ fun WaffleSlabScreen(
                                 listOf(
                                     stringResource(R.string.waffle_slab_bottom_bars) to rib.flexureReinforcement.barString,
                                     "As prov/req" to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
-                                    stringResource(R.string.waffle_slab_shear_reinf) to String.format("φ%.0f @%.0f mm", rib.shearReinforcement.stirrupDiameter, rib.shearReinforcement.stirrupSpacing),
+                                    "Rib shear (concrete only)" to String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity),
                                     "Rib Utilization" to String.format("%.1f%%", rib.utilizationRatio * 100),
                                     "Rib Safe" to if (rib.isSafe) "PASS ✓" else "FAIL ✗"
                                 ),
@@ -346,20 +346,6 @@ fun WaffleSlabScreen(
                                 accentColor = if (rib.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
                             )
                         }
-                    }
-
-                    // Solid head flexure and deflection: not computed (no sourced procedure)
-                    item {
-                        ResultDataCard(
-                            stringResource(R.string.waffle_slab_solid_head_design),
-                            listOf(
-                                "Head flexure" to "PRELIMINARY: required As in the code notes (ECP only), bars not selected",
-                                "Deflection" to "not computed",
-                                "Status" to "PRELIMINARY"
-                            ),
-                            icon = Icons.Default.Dashboard,
-                            accentColor = Color(0xFFF9A825)
-                        )
                     }
 
                     // Punching Shear (top-level)
@@ -457,8 +443,8 @@ fun WaffleSlabScreen(
                                         columnWidth = input.columnWidth,
                                         ribBottomDia = res.ribDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
                                         ribBottomCount = res.ribDesign?.flexureReinforcement?.bars ?: 2,
-                                        ribTopDia = res.ribDesign?.shearReinforcement?.stirrupDiameter ?: 10.0,
-                                        ribTopCount = res.ribDesign?.shearReinforcement?.numLegs ?: 2,
+                                        ribTopDia = 0.0,
+                                        ribTopCount = 0,
                                         headBottomDia = 0.0,
                                         headBottomCount = 0,
                                         cover = input.clearCover,
@@ -492,8 +478,8 @@ fun WaffleSlabScreen(
                                         columnWidth = input.columnWidth,
                                         ribBottomDia = res.ribDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
                                         ribBottomCount = res.ribDesign?.flexureReinforcement?.bars ?: 2,
-                                        ribTopDia = res.ribDesign?.shearReinforcement?.stirrupDiameter ?: 10.0,
-                                        ribTopCount = res.ribDesign?.shearReinforcement?.numLegs ?: 2,
+                                        ribTopDia = 0.0,
+                                        ribTopCount = 0,
                                         headBottomDia = 0.0,
                                         headBottomCount = 0,
                                         cover = input.clearCover,

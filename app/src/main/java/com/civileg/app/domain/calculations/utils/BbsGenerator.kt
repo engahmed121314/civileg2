@@ -722,58 +722,33 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
 
         // 01 - Ribs spanning the short direction (bars run along lx)
-        val ribsX = ((lyMm - 2 * cover) / ribSpacingMm).toInt().coerceAtLeast(1) + 1
-        val xBarLength = (lxMm - 2 * cover) + 2 * 9 * dia
+        val ribsX = (lyMm / ribSpacingMm).toInt().coerceAtLeast(1) * rib.flexureReinforcement.bars  // ribs x bars per rib, as the engine steel weight
+        val xBarLength = lxMm  // span length, hooks and laps are not computed
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = dia, shapeCode = 0, count = ribsX,
-                lengthA = lxMm - 2 * cover,
+                lengthA = lxMm,
                 totalLengthPerBar = xBarLength,
                 totalWeightKg = ribsX * xBarLength / 1000.0 * (dia.toDouble().pow(2) / 162.0)
             )
         )
 
         // 02 - Ribs spanning the long direction (bars run along ly)
-        val ribsY = ((lxMm - 2 * cover) / ribSpacingMm).toInt().coerceAtLeast(1) + 1
-        val yBarLength = (lyMm - 2 * cover) + 2 * 9 * dia
+        val ribY = result.ribDesignY ?: rib
+        val diaY = ribY.flexureReinforcement.diameter
+        val ribsY = (lxMm / ribSpacingMm).toInt().coerceAtLeast(1) * ribY.flexureReinforcement.bars
+        val yBarLength = lyMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "02",
-                diameter = dia, shapeCode = 0, count = ribsY,
-                lengthA = lyMm - 2 * cover,
+                diameter = diaY, shapeCode = 0, count = ribsY,
+                lengthA = lyMm,
                 totalLengthPerBar = yBarLength,
-                totalWeightKg = ribsY * yBarLength / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                totalWeightKg = ribsY * yBarLength / 1000.0 * (diaY.toDouble().pow(2) / 162.0)
             )
         )
 
-        val head = result.solidHeadDesign ?: return entries
-        val headDia = head.flexureReinforcement.diameter
-        val headSpacing = head.flexureReinforcement.spacing
-        if (headDia <= 0 || headSpacing <= 0) return entries
-
-        val headCount = ((solidHeadSizeMm - 2 * cover) / headSpacing).toInt().coerceAtLeast(1) + 1
-        val headBarLength = (solidHeadSizeMm - 2 * cover) + 2 * 9 * headDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "03",
-                diameter = headDia, shapeCode = 0, count = headCount,
-                lengthA = solidHeadSizeMm - 2 * cover,
-                totalLengthPerBar = headBarLength,
-                totalWeightKg = headCount * headBarLength / 1000.0 *
-                    (headDia.toDouble().pow(2) / 162.0)
-            )
-        )
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "04",
-                diameter = headDia, shapeCode = 0, count = headCount,
-                lengthA = solidHeadSizeMm - 2 * cover,
-                totalLengthPerBar = headBarLength,
-                totalWeightKg = headCount * headBarLength / 1000.0 *
-                    (headDia.toDouble().pow(2) / 162.0)
-            )
-        )
         return entries
     }
 
