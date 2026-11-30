@@ -377,11 +377,20 @@ item {
                                 mark = "FS1",
                                 result = res,
                                 lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
-                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0
+                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
+                                columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
+                                hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0
                             )
                         }.getOrDefault(emptyList())
                         if (bbsEntries.isNotEmpty()) {
                             item { BbsTableCard(bbsEntries, title = "Flat Slab Bar Bending Schedule") }
+                            item {
+                                val withheld = BbsGenerator.flatSlabBbsWithheld(
+                                    hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true)
+                                AppText("INCOMPLETE schedule, totals exclude: " + withheld.joinToString("; "),
+                                    fontSize = 12.sp, color = Color(0xFFF57C00))
+                            }
                         }
 
                         val boqRows = runCatching {

@@ -488,20 +488,22 @@ private fun DrawScope.drawFlatSlabSectionAA(
     val curtailPx = lnPx * 0.30f // El-Leithy Flat Slabs p.65 (no drop): column-strip top bars extend 0.30 Ln from the column face
     val topRebarY = secY + 6f
 
+    // With a drop panel the top-bar extension is not established (El-Leithy pp.67-68): draw the bar over the drop only, no length claim.
+    val topExtPx = if (dropWPx > 0f) (dropWPx - colWPx).coerceAtLeast(0f) / 2f else curtailPx
     // Left negative steel
-    drawLine(color = topBarColor, start = Offset(secL - 10f, topRebarY), end = Offset(secL + colWPx + curtailPx, topRebarY),
+    drawLine(color = topBarColor, start = Offset(secL - 10f, topRebarY), end = Offset(secL + colWPx + topExtPx, topRebarY),
         strokeWidth = 3f, cap = StrokeCap.Round)
     // 90° hook at left end
     drawLine(color = topBarColor, start = Offset(secL - 10f, topRebarY), end = Offset(secL - 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
     // Right negative steel
-    drawLine(color = topBarColor, start = Offset(secR - colWPx - curtailPx, topRebarY), end = Offset(secR + 10f, topRebarY),
+    drawLine(color = topBarColor, start = Offset(secR - colWPx - topExtPx, topRebarY), end = Offset(secR + 10f, topRebarY),
         strokeWidth = 3f, cap = StrokeCap.Round)
     drawLine(color = topBarColor, start = Offset(secR + 10f, topRebarY), end = Offset(secR + 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
-    drawTextAnnotated("Top Steel: ${colTopRebar.barString}" + (if (dropWPx <= 0f) " (0.30 Ln)" else ""), secL + colWPx + curtailPx / 2f, topRebarY - 8f,
+    drawTextAnnotated("Top Steel: ${colTopRebar.barString}" + (if (dropWPx <= 0f) " (0.30 Ln)" else " (extension not established)"), secL + colWPx + curtailPx / 2f, topRebarY - 8f,
         topBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Bottom Positive Reinforcement (continuous through midspan) ────────
@@ -517,7 +519,19 @@ private fun DrawScope.drawFlatSlabSectionAA(
         drawLine(color = botBarColor, start = Offset(secL + bendX, y2), end = Offset(secL + bendX - 8f, yUp), strokeWidth = 3f, cap = StrokeCap.Round)
         drawLine(color = botBarColor, start = Offset(secR - bendX, y2), end = Offset(secR - bendX + 8f, yUp), strokeWidth = 3f, cap = StrokeCap.Round)
     }
-    drawTextAnnotated("Bot Steel: ${colBotRebar.barString}" + (if (dropWPx <= 0f) " (0.5 As cont. + 0.5 As bent at 0.125 L)" else " (min. 2 bars to column face)"), secL + spanPx / 2f, botRebarY + 12f,
+    if (dropWPx > 0f) {
+        // El-Leithy Flat Slabs pp.67-68 (with drop): at least 0.5 As of the column-strip bottom steel as U-bars in the drop at each column;
+        // at least two bottom bars must pass through the column core.
+        val uTop = botRebarY - 4f
+        val uBot = botRebarY + 4f
+        listOf(secL, secR - dropWPx * 0.8f).forEach { x0 ->
+            val x1 = x0 + dropWPx * 0.8f
+            drawLine(color = botBarColor, start = Offset(x0, uTop), end = Offset(x0, uBot), strokeWidth = 3f, cap = StrokeCap.Round)
+            drawLine(color = botBarColor, start = Offset(x0, uBot), end = Offset(x1, uBot), strokeWidth = 3f, cap = StrokeCap.Round)
+            drawLine(color = botBarColor, start = Offset(x1, uBot), end = Offset(x1, uTop), strokeWidth = 3f, cap = StrokeCap.Round)
+        }
+    }
+    drawTextAnnotated("Bot Steel: ${colBotRebar.barString}" + (if (dropWPx <= 0f) " (0.5 As cont. + 0.5 As bent at 0.125 L)" else " (min 0.5 As as U-bars at column; min. 2 bars through column)"), secL + spanPx / 2f, botRebarY + 12f,
         botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────

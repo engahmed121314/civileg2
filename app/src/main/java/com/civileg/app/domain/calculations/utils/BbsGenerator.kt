@@ -481,18 +481,27 @@ object BbsGenerator {
     }
 
     /**
-     * Generates a Bar Bending Schedule for a flat slab panel.
+     * Bar Bending Schedule for a flat slab panel, SOURCE-SUPPORTED ROWS ONLY.
      *
-     * Column-strip and middle-strip bars are scheduled top and bottom in both
-     * directions. Strip widths come from the design result; the middle strip is
-     * the remainder of the panel. Bars carry 9d end hooks.
+     * Sources (El-Leithy, Flat Slabs notes, p.65 no drop, pp.67-68 with drop):
+     *  - bottom steel: 0.5 As runs continuous over the full span (scheduled here); the other 0.5 As is bent up at 0.125 L
+     *    (bent length not established: withheld, see [flatSlabBbsWithheld]);
+     *  - top steel over the column, no drop: column strip 0.30 Ln and field strip 0.22 Ln each side of the column face,
+     *    bar length = column dimension + 2 x extension (+ the 9d end hooks used throughout this schedule);
+     *  - with a drop panel: top-bar extension, the min 0.5 As U-bars and the column-strip bottom detail have no stated
+     *    length, so every column-strip row is withheld.
+     * Rows whose length is not established are never emitted with the no-drop geometry.
+     * [columnWidthMm] / [columnDepthMm] = 0 means unknown: top rows are withheld.
      */
     fun generateFlatSlabBbs(
         mark: String,
         result: FlatSlabResult,
         lxMm: Double,
         lyMm: Double,
-        coverMm: Double = 25.0
+        coverMm: Double = 25.0,
+        columnWidthMm: Double = 0.0,
+        columnDepthMm: Double = 0.0,
+        hasDrop: Boolean = false
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("panelLength", lxMm)
@@ -515,13 +524,15 @@ object BbsGenerator {
         fun addStrip(
             barLengthMm: Double,
             stripWidthMm: Double,
-            rebar: RebarResult
+            rebar: RebarResult,
+            countFraction: Double = 1.0
         ) {
             val dia = rebar.diameter
             val spacing = rebar.spacing.toDouble()
-            if (dia <= 0 || spacing <= 0.0) return
-            val count = (((stripWidthMm - 2 * coverMm) / spacing).toInt() + 1).coerceAtLeast(1)
-            val barLength = barLengthMm + 2 * 9 * dia
+            if (dia <= 0 || spacing <= 0.0 || barLengthMm <= 0.0) return
+            val full = (((stripWidthMm - 2 * coverMm) / spacing).toInt() + 1).coerceAtLeast(1)
+            val count = Math.ceil(full * countFraction).toInt().coerceAtLeast(1)
+            val barLength = barLengthMm // straight length only: no source gives the end-hook length for this detail
             entries.add(
                 BbsEntry(
                     memberMark = mark,
@@ -536,15 +547,34 @@ object BbsGenerator {
 
         val xBar = lxMm - 2 * coverMm
         val yBar = lyMm - 2 * coverMm
-        addStrip(xBar, colStripX, result.columnStripBotRebar)
-        addStrip(xBar, midStripX, result.middleStripBotRebar)
-        addStrip(xBar, colStripX, result.columnStripTopRebar)
-        addStrip(xBar, midStripX, result.middleStripTopRebar)
-        addStrip(yBar, colStripY, result.columnStripBotRebar)
-        addStrip(yBar, midStripY, result.middleStripBotRebar)
-        addStrip(yBar, colStripY, result.columnStripTopRebar)
-        addStrip(yBar, midStripY, result.middleStripTopRebar)
+        // Bottom: only the continuous half (0.5 As) is scheduled.
+        if (!hasDrop) addStrip(xBar, colStripX, result.columnStripBotRebar, 0.5)
+        addStrip(xBar, midStripX, result.middleStripBotRebar, 0.5)
+        if (!hasDrop) addStrip(yBar, colStripY, result.columnStripBotRebar, 0.5)
+        addStrip(yBar, midStripY, result.middleStripBotRebar, 0.5)
+        // Top over the column.
+        if (columnWidthMm > 0 && columnDepthMm > 0) {
+            val lnX = lxMm - columnWidthMm
+            val lnY = lyMm - columnDepthMm
+            if (!hasDrop) {
+                addStrip(columnWidthMm + 2 * 0.30 * lnX, colStripX, result.columnStripTopRebar)
+                addStrip(columnDepthMm + 2 * 0.30 * lnY, colStripY, result.columnStripTopRebar)
+            }
+            addStrip(columnWidthMm + 2 * 0.22 * lnX, midStripX, result.middleStripTopRebar)
+            addStrip(columnDepthMm + 2 * 0.22 * lnY, midStripY, result.middleStripTopRebar)
+        }
         return entries
+    }
+
+    /** What [generateFlatSlabBbs] leaves out because no source gives the length. Non-empty = the schedule is INCOMPLETE. */
+    fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean): List<String> {
+        val out = mutableListOf("End hooks of all bars: hook length not established (straight lengths only)", "Bent-up half (0.5 As at 0.125 L) of the bottom bars: bent length not established")
+        if (!columnKnown) out.add("Top bars over the column: column size unknown")
+        if (hasDrop) {
+            out.add("Column-strip top and bottom bars with a drop panel: extension and anchorage lengths not established (El-Leithy pp.67-68 give no lengths)")
+            out.add("Min 0.5 As U-bars in the drop panel: length not established")
+        }
+        return out
     }
 
     /**

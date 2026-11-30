@@ -288,7 +288,8 @@ object BoqEstimator {
         mark: String = "Flat slab panel"
     ): List<BoqRow> = listOf(
         item(1, "Concrete - $mark", "m3", result.concreteVolumePerPanel),
-        item(2, "Reinforcement steel - $mark", "kg", result.steelWeightPerPanel),
+        // Steel NOT AVAILABLE: the engine value is an upper bound and the flat-slab bar schedule is incomplete (bent bars, hooks, drop detailing not established).
+        item(2, "Reinforcement steel - $mark: NOT AVAILABLE (bar schedule incomplete; engine upper bound not used)", "n/a", 0.0),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
     )
 }

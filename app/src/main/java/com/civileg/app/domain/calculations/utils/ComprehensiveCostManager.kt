@@ -318,12 +318,13 @@ object ComprehensiveCostManager {
         elementName: String? = null
     ): FullBOQReport {
         val vol = concreteVolumeM3
-        val steelKg = steelWeightKg
+        // Steel is excluded: the flat-slab bar schedule is incomplete, so the supplied weight (engine upper bound) is not priced.
+        val steelKg = 0.0
         val cementBags = (vol * 7.0).toInt()
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Flat Slab)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel NOT INCLUDED (flat-slab bar schedule incomplete)", "kg", steelKg, prices.steelPricePerTon / 1000.0))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
