@@ -52,4 +52,14 @@ class DesignAssessmentTest {
         assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.SEISMIC, "{}").assessment())
         assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.SEISMIC, "not json").assessment())
     }
+
+    @Test fun hordiAndWaffleUseTheSameInputDataContract() {
+        for (t in listOf(DesignType.HORDI_SLAB, DesignType.WAFFLE_SLAB)) {
+            assertEquals(DesignAssessment.PASS, withInput(t, """{"assessment":"COMPLETE"}""").assessment())
+            assertEquals(DesignAssessment.FAIL, withInput(t, """{"assessment":"FAIL"}""").assessment())
+            assertEquals(DesignAssessment.INCOMPLETE, withInput(t, """{"assessment":"INCOMPLETE"}""").assessment())
+            assertEquals(DesignAssessment.INCOMPLETE, withInput(t, "{}").assessment())
+            assertEquals(DesignAssessment.INCOMPLETE, withInput(t, "[[").assessment())
+        }
+    }
 }

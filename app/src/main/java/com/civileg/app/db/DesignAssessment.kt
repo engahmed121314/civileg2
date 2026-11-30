@@ -10,7 +10,7 @@ import com.google.gson.JsonParser
 enum class DesignAssessment { NOT_TRACKED, PASS, FAIL, INCOMPLETE }
 
 fun Design.assessment(): DesignAssessment {
-    if (type == DesignType.SLAB) return slabAssessment()
+    if (type == DesignType.SLAB || type == DesignType.HORDI_SLAB || type == DesignType.WAFFLE_SLAB) return slabAssessment()
     if (type == DesignType.SEISMIC) return seismicAssessment()
     if (type != DesignType.SHEAR_WALL) return DesignAssessment.NOT_TRACKED
     val obj = try { JsonParser.parseString(results).asJsonObject } catch (e: Exception) { return DesignAssessment.INCOMPLETE }
