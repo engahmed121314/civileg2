@@ -398,19 +398,19 @@ fun ProfessionalCombinedFootingDrawing(
             val transSpacing = if (transBottomCount > 1) (lenMm / (transBottomCount - 1)).toInt() else lenMm.toInt()
             val topSpacing = if (longTopCount > 1) (widMm / (longTopCount - 1)).toInt() else widMm.toInt()
 
-            val headers = listOf("Mark", "Direction", "Dia (mm)", "Count", "Spacing (mm)", "Length (mm)")
+            val headers = listOf("No.", "Dir.", "Dia", "Qty", "Spc", "Len. mm")  // short headers: the table is narrowed beside the sheet block; Dia and Spc are in mm
             val colWidths = listOf(
                 tblWidth * 0.08f, tblWidth * cfg.tableHeightFraction, tblWidth * 0.14f,
                 tblWidth * 0.14f, tblWidth * 0.20f, tblWidth * cfg.tableHeightFraction
             )
             val topLenMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover)
             val topHookMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(longTopDia, footingThickness, cover)
-            val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() + " hook" else ""
+            val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() else ""
             val rows = buildList {
-                add(listOf("\u2460", "Long. bottom", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), (lenMm - 2.0 * cover).toInt().toString()))
-                add(listOf("\u2461", "Trans. bottom", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), (widMm - 2.0 * cover).toInt().toString()))
+                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), (lenMm - 2.0 * cover).toInt().toString()))
+                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), (widMm - 2.0 * cover).toInt().toString()))
                 if (longTopCount > 0) {
-                    add(listOf("\u2462", "Long. top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
+                    add(listOf("\u2462", "Long.top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
                 }
             }
 
@@ -432,17 +432,32 @@ fun ProfessionalCombinedFootingDrawing(
             if (longTopCount > 0) {
                 // Source and bend statement for the top length (same text family as the PDF footnote and the DXF sheet).
                 val noteY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
-                drawTextAnnotated("Top bars \u2462: cover to cover + one 90\u00b0 hook (12\u03c6), no cut-off. Src: " + com.civileg.app.domain.calculations.utils.CombinedTopBar.SHORT,
-                    tblLeft, noteY, textColor, cfg.tableTextSize)
-                drawTextAnnotated(com.civileg.app.domain.calculations.utils.CombinedTopBar.BEND_NOTE,
-                    tblLeft, noteY + cfg.tableTextSize * 1.4f, textColor, cfg.tableTextSize)
+                // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
+                val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
+                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203-2025 Table 4-7 p.4-52; El-Leithy p.138/139. No bend arc; not for fabrication.", maxChars)
+                noteLines.forEachIndexed { i, line ->
+                    drawTextAnnotated(line, tblLeft, noteY + i * cfg.tableTextSize * 1.3f, textColor, cfg.tableTextSize)
+                }
             }
         } // end reinforcement table
 
         drawNorthArrow(
-            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
-            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            x = w - cfg.margin * 2.5f,  // above the sheet block, right of the table (it used to sit on the last table cell)
+            y = blockTopLeft.y - cfg.annotationTextSmall * 2.4f,
             size = cfg.annotationTextSmall * 1.4f
         )
     }
+}
+
+/** Greedy word wrap by character count (pure, unit-tested). */
+internal fun wrapNote(text: String, maxChars: Int): List<String> {
+    val out = mutableListOf<String>()
+    var cur = StringBuilder()
+    for (word in text.split(' ')) {
+        if (cur.isNotEmpty() && cur.length + 1 + word.length > maxChars) { out.add(cur.toString()); cur = StringBuilder() }
+        if (cur.isNotEmpty()) cur.append(' ')
+        cur.append(word)
+    }
+    if (cur.isNotEmpty()) out.add(cur.toString())
+    return out
 }
