@@ -179,7 +179,11 @@ class SBCJoistSlabTest {
                 fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = spacing,
                 totalThickness = 250.0, toppingThickness = 60.0, span = 6.0,
                 designMoment = 45.0, designShear = 10.0,
-                loadCombination = LoadCombination.DEAD_LIVE
+                loadCombination = LoadCombination.DEAD_LIVE,
+                // Deflection conditions declared so this test isolates shear/geometry/reinforcement
+                // divergence: an undeclared deflection check can never be SAFE (ECP Table 4-10 / ACI 9.3.1.1 gate).
+                supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
+                loadingApplicability = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
             )
 
         val sbcResult = run(sbc, 600.0)
