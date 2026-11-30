@@ -77,7 +77,9 @@ data class SteelWarehouseAnalysisResult(
     val footingPreliminary: FootingPlanPreliminary? = null,
     val bracing: BracingPreliminary? = null,
     /** Everything this result does NOT design or check. A pass is never a complete structural design while this is non-empty. */
-    val notDesigned: List<String> = emptyList()
+    val notDesigned: List<String> = emptyList(),
+    /** Which members the totalWeight / weightPerM2 / claddingless figures cover. PARTIAL: never a complete-project total. */
+    val weightBasis: String = ""
 ) : Parcelable
 
 @Parcelize

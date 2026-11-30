@@ -927,7 +927,8 @@ class CalculatorEngine @Inject constructor(
 
         val claddingArea = 2.0 * span * eave + 2.0 * length * eave + 2.0 * rafterLen * length
         val weightPerM2 = (totalWeightTons * 1000.0) / (span * length)
-        val cost = totalWeightTons * 1000.0 * 2.5
+        // No verified unit rate: cost is NOT ISSUED (0.0), as in the Pro result. The former 2.5/kg was an unsourced constant.
+        val cost = 0.0
 
         // Code-specific, real-grade member checks (previously hardcoded fy=240 for every code/section).
         // Column: axial and shear only, and only for an ENTERED section. Frame moments are not analysed.
@@ -979,7 +980,11 @@ class CalculatorEngine @Inject constructor(
 
         val notDesigned = buildList {
             add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
-            if (inputs.snowLoad > 0.0) add("Snow input ignored: snow loads are not applicable to KSA (SBC 301-CR-2018 Ch.7)")
+            if (inputs.snowLoad > 0.0) {
+                if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
+                else add("Snow: NOT DESIGNED (the entered snow load is not used for ${inputs.code.displayName})")
+            }
+            add("Cost: NOT ISSUED (no verified unit rates)")
             if (colSection == null) add("Column: NOT DESIGNED (no section entered)")
             else add("Column: entered section, axial and shear checks only; bending and frame action are not analysed")
             if (purlinSection == null && inputs.usePurlins) add("Purlins: NOT DESIGNED (no section entered); purlin weight excluded")
@@ -1010,6 +1015,7 @@ class CalculatorEngine @Inject constructor(
                 if (purlinSection != null && inputs.usePurlins) put("Purlins (${purlinSection.sectionName})", purlinWeightTons)
             },
             notDesigned = notDesigned,
+            weightBasis = listOfNotNull(if (colSection != null) "columns" else null, "rafters", if (purlinSection != null && inputs.usePurlins) "purlins" else null).joinToString(", ") + " only",
             estimatedTotalCost = cost, costPerM2 = cost / (span * length)
         )
     }

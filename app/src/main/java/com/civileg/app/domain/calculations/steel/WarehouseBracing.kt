@@ -100,8 +100,16 @@ object WarehouseBracing {
             lines += "Brace force: not computed (enter the lateral load H per braced panel, kN)"
         }
         lines += "not computed: wind derivation, base fixity, connections (bolts and block shear need bolt layout), frame stability, sway${if (code == DesignCode.ACI || code == DesignCode.ECP) "" else ", brace capacity/utilisation"}"
+        // ISSUED only when every available code check ran AND passed. Selecting a section alone issues nothing.
+        val notIssuedReasons = mutableListOf<String>()
+        if (code != DesignCode.ACI && code != DesignCode.ECP) notIssuedReasons += "no sourced steel code text for ${code.displayName}, brace capacity cannot be checked"
+        else {
+            if (tension == null) notIssuedReasons += "tension check not run (enter H, Fy, Fu and net area Ae)" else if (tension != "PASS") notIssuedReasons += "tension check FAILS"
+            if (code == DesignCode.ECP && slenderCheck != "PASS") notIssuedReasons += if (slenderCheck == null) "slenderness limit not computed" else "slenderness limit FAILS (ECP 205 Table 2.3)"
+        }
+        val verified = notIssuedReasons.isEmpty()
         return BracingPreliminary(
-            issued = true, numBays = numBays, bracedBays = braced, usedDefaultBays = usedDefault,
+            issued = verified, reason = if (verified) null else "NOT ISSUED: " + notIssuedReasons.joinToString("; ") + ". Geometry and statics shown for information only.", numBays = numBays, bracedBays = braced, usedDefaultBays = usedDefault,
             bayM = bayM, eaveM = eaveM, lengthM = lengthM, angleDeg = angleDeg, sectionName = section.sectionName,
             areaMm2 = area, weightKgM = weightKgM, weightPerBraceKg = perBraceKg, braceCount = count,
             totalWeightKg = perBraceKg * count, slenderness = slender,

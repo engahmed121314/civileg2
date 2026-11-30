@@ -156,3 +156,36 @@ class SteelWarehouseHonestStateTest {
         assertTrue(r.notDesigned.isNotEmpty())
     }
 }
+
+class SteelWarehouseBraceIssueTest {
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val c160 = SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160")
+    private fun inp(code: DesignCode, h: Double?, fy: Double?, fu: Double?, ae: Double?) = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0,
+        ridgeHeight = 7.0, baySpacing = 6.0, code = code, overrideBraceSection = c160, bracingLateralLoadKn = h, braceFyMpa = fy, braceFuMpa = fu, braceNetAreaMm2 = ae)
+
+    @Test fun selectingASectionAloneDoesNotIssue() {
+        val b = engine.designSteelWarehouse(inp(DesignCode.ACI, null, null, null, null)).bracing!!
+        assertFalse(b.issued); assertNotNull(b.reason)
+    }
+    @Test fun aiscPassIssuesAndFailDoesNot() {
+        assertTrue(engine.designSteelWarehouse(inp(DesignCode.ACI, 30.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+        assertFalse(engine.designSteelWarehouse(inp(DesignCode.ACI, 400.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+    }
+    @Test fun ecpNeedsTensionAndSlendernessAndSbcNeverIssues() {
+        // C 160 slenderness L/r = 607.9 > 300 -> not issued even though tension passes
+        assertFalse(engine.designSteelWarehouse(inp(DesignCode.ECP, 30.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+        assertFalse(engine.designSteelWarehouse(inp(DesignCode.SBC, 30.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+    }
+    @Test fun weightIsLabelledPartialAndCostNotIssued() {
+        val r = engine.designSteelWarehouse(inp(DesignCode.ACI, null, null, null, null))
+        assertEquals("rafters only", r.weightBasis)
+        assertEquals(0.0, r.estimatedTotalCost, 0.0)
+        assertTrue(r.notDesigned.any { it.startsWith("Cost: NOT ISSUED") })
+    }
+    @Test fun snowNoteIsScopedToCode() {
+        val sbc = engine.designSteelWarehouse(inp(DesignCode.SBC, null, null, null, null).copy(snowLoad = 1.0)).notDesigned
+        val ecp = engine.designSteelWarehouse(inp(DesignCode.ECP, null, null, null, null).copy(snowLoad = 1.0)).notDesigned
+        assertTrue(sbc.any { it.contains("not applicable to KSA") })
+        assertTrue(ecp.none { it.contains("not applicable to KSA") } && ecp.any { it.startsWith("Snow: NOT DESIGNED") })
+    }
+}

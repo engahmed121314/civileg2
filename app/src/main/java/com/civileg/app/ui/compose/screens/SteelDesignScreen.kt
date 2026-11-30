@@ -219,7 +219,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var roofSlope by rememberSaveable { mutableStateOf("10") }
     var deadLoad by rememberSaveable { mutableStateOf("0.25") }
     var liveLoad by rememberSaveable { mutableStateOf("0.60") }
-    var windSpeed by rememberSaveable { mutableStateOf("150") }
+    var windSpeed by rememberSaveable { mutableStateOf("") } // no default: entered only, not used by any calculation
+    var columnPick by rememberSaveable { mutableStateOf("") }
+    var purlinPick by rememberSaveable { mutableStateOf("") }
+    var bracePick by rememberSaveable { mutableStateOf("") }
     var soilBearing by rememberSaveable { mutableStateOf("") }
     var bracedBaysText by rememberSaveable { mutableStateOf("") }
     var bracingLoad by rememberSaveable { mutableStateOf("") }
@@ -285,6 +288,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
+                    AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = 11.sp)
+                    WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
+                    WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
+                    WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
                     SteelInputField(soilBearing, stringResource(R.string.steel_soil_bearing), { soilBearing = it }, Modifier.fillMaxWidth())
                     SteelInputField(bracedBaysText, stringResource(R.string.steel_braced_bays), { bracedBaysText = it }, Modifier.fillMaxWidth())
                     SteelInputField(bracingLoad, stringResource(R.string.steel_brace_lateral_load), { bracingLoad = it }, Modifier.fillMaxWidth())
@@ -298,8 +305,9 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
         }
 
         item {
-            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed)
+            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad)
                 .all { it.trim().toDoubleOrNull() != null } &&
+                (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
                 (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
                 listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().toDoubleOrNull() ?: 0.0) > 0.0 }
 
@@ -331,6 +339,9 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
                             liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
                             windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+                            overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
+                            overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
+                            overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
                             numberOfStories = numberOfStories,
                             allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
                             bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
@@ -466,8 +477,8 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            ResultRow(stringResource(R.string.steel_total_weight), "${String.format("%.1f", res.totalWeight)} Tons")
-            ResultRow(stringResource(R.string.steel_weight_m2), "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
+            ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL: ${res.weightBasis}; excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
+            ResultRow(stringResource(R.string.steel_weight_m2) + " (PARTIAL)", "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(k, "${String.format("%.2f", v)} Tons") }
             ResultRow("Base plate / anchor bolts", "Not computed (not designed)")
@@ -490,7 +501,10 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                     br.lines.forEach { AppTextBlock(it, fontSize = 11.sp) }
                     val bmp = remember(br) { com.civileg.app.shared.reporting.PdfDrawingGenerator.generateBracingDrawing(br) }
                     androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = "X-bracing elevation", modifier = Modifier.fillMaxWidth())
-                } else ResultRow("X-bracing", br.reason ?: "NOT ISSUED")
+                } else {
+                    ResultRow("X-bracing", br.reason ?: "NOT ISSUED")
+                    br.lines.forEach { AppTextBlock(it, fontSize = 11.sp) }
+                }
             }
             if (res.mainFrame.floorBeamSection != null) {
                 ResultRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
@@ -714,6 +728,34 @@ fun SectionResultCard(title: String, section: SteelSectionType) {
             AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = 13.sp)
             AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = 12.sp, color = Color.Gray)
         }
+    }
+}
+
+/** Section picker; empty = none entered. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WarehouseSectionPicker(label: String, selected: String, names: List<String>, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = selected.ifEmpty { "none" }, onValueChange = {}, readOnly = true, label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            modifier = Modifier.menuAnchor().fillMaxWidth()
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("none") }, onClick = { onSelect(""); open = false })
+            names.forEach { n -> DropdownMenuItem(text = { Text(n) }, onClick = { onSelect(n); open = false }) }
+        }
+    }
+}
+
+/** Builds the section model from the printed table row. kind 0 = wide flange (I), 1 = channel, 2 = angle (legs = depth x width, thickness = tw). */
+private fun warehouseSection(name: String, table: List<com.civileg.app.utils.SteelTables.SectionProperties>, kind: Int): SteelSectionType? {
+    val sp = table.firstOrNull { it.name == name } ?: return null
+    return when (kind) {
+        1 -> SteelSectionType.CSection(h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
+        2 -> SteelSectionType.LSection(legA = sp.depth, legB = sp.width, thickness = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
+        else -> SteelSectionType.ISection(h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
     }
 }
 
