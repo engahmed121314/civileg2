@@ -52,6 +52,7 @@ import com.civileg.app.ui.theme.PremiumTypography
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.components.ContentDirection
 import com.civileg.app.ui.theme.PremiumColorsLight
 import com.civileg.app.ui.theme.PremiumColorsDark
 import kotlin.math.min
@@ -411,27 +412,29 @@ fun ResultDataCard(
             // One card boundary only. Stack label/value so neither competes for
             // an unbounded Row width, including long Arabic labels and statuses.
             results.forEach { (label, value) ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    AppText(
-                        label,
-                        modifier = Modifier.fillMaxWidth(),
-                        fontSize = 13.sp,
-                        color = PremiumColorsLight.onSurfaceVariant
-                    )
-                    AppText(
-                        value,
-                        modifier = Modifier.fillMaxWidth(),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = PremiumColorsLight.onSurface,
-                        softWrap = true,
-                        maxLines = Int.MAX_VALUE
-                    )
+                ContentDirection(label) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        AppText(
+                            label,
+                            modifier = Modifier.fillMaxWidth(),
+                            fontSize = 13.sp,
+                            color = PremiumColorsLight.onSurfaceVariant
+                        )
+                        AppText(
+                            value,
+                            modifier = Modifier.fillMaxWidth(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = PremiumColorsLight.onSurface,
+                            softWrap = true,
+                            maxLines = Int.MAX_VALUE
+                        )
+                    }
                 }
             }
         }

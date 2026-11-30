@@ -302,7 +302,9 @@ class SBCSeismic : SeismicDesign {
     }
 
     override fun getCodeName(): DesignCode = DesignCode.SBC
-    override fun getSeismicZones(): List<SeismicZone> = SeismicZone.entries.toList()
+    // Legacy engine only: the five zones it has factors for. SBC 301 itself defines no zones (SDC from SDS/SD1), and
+    // ZONE_5B exists for ECP 201 only, so it must not be offered here with no factor behind it.
+    override fun getSeismicZones(): List<SeismicZone> = SAUDI_ZONE_FACTORS.keys.toList()
     override fun getZoneFactors(): Map<SeismicZone, Double> = SAUDI_ZONE_FACTORS
     override fun getSoilFactors(): Map<SoilType, Double> = SBC_SOIL_FACTORS_FA
 }

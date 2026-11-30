@@ -259,7 +259,8 @@ class PileFoundationViewModel @Inject constructor(
                 safetyChecks.add(
                     GenericSafetyCheck(
                         name = "Pile longitudinal steel",
-                        passed = res.pileReinforcement.isSafe,
+                        passed = !res.capChecksNotAssessed && res.pileReinforcement.isSafe,
+                        notAssessed = res.capChecksNotAssessed,
                         calculated = 0.0,
                         limit = 0.0,
                         unit = ""
@@ -268,7 +269,8 @@ class PileFoundationViewModel @Inject constructor(
                 safetyChecks.add(
                     GenericSafetyCheck(
                         name = "Punching Shear",
-                        passed = cap.punchingShearOk,
+                        passed = !res.capChecksNotAssessed && cap.punchingShearOk,
+                        notAssessed = res.capChecksNotAssessed,
                         calculated = cap.punchingShearStress,
                         limit = cap.punchingShearCapacity,
                         unit = "MPa"
@@ -277,7 +279,8 @@ class PileFoundationViewModel @Inject constructor(
                 safetyChecks.add(
                     GenericSafetyCheck(
                         name = "Beam Shear",
-                        passed = cap.beamShearOk,
+                        passed = !res.capChecksNotAssessed && cap.beamShearOk,
+                        notAssessed = res.capChecksNotAssessed,
                         calculated = cap.beamShearStress,
                         limit = cap.beamShearCapacity,
                         unit = "MPa"

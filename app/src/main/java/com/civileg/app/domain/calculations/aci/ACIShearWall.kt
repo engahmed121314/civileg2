@@ -4,6 +4,7 @@ import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ShearWallDesign
+import com.civileg.app.domain.calculations.sbc.SBCShearWall
 import kotlin.math.*
 
 /**
@@ -110,7 +111,7 @@ class ACIShearWall : ShearWallDesign {
             warnings.add("ACI 18.10.1.1: Special wall min thickness = 150mm (seismic)")
         }
 
-        codeNotes.add(String.format("f'c = %.1f MPa (from fcu = %.1f MPa)", fc, input.fcu))
+        codeNotes.add(String.format("f'c = %.1f MPa (entered value; the legacy 0.8 fcu conversion is not used by the shear row)", input.fcu))
         codeNotes.add(String.format("Lw = %.0f mm, bw = %.0f mm, Hw = %.0f mm (%d stories)",
             Lw, bw, Hw, input.numberOfStories))
 
@@ -143,7 +144,9 @@ class ACIShearWall : ShearWallDesign {
         codeNotes.add(String.format("Neutral axis c = %.1f mm, a = β1×c = %.1f mm", c, a))
 
         // ── 3. Vertical reinforcement ───────────────────────────────
-        val vertRebar = designVerticalReinforcement(input, a, d, c)
+        val sbcF = SBCShearWall().sbcFlexure(input)
+        val fr = sbcF.result
+        val vertRebar = fr?.rebar ?: designVerticalReinforcement(input, a, d, c)
         codeNotes.add(String.format("Vertical: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
             vertRebar.providedArea, vertRebar.requiredArea))
@@ -160,7 +163,9 @@ class ACIShearWall : ShearWallDesign {
             PHI_SHEAR * Vc, PHI_SHEAR * Vs, phiVn))
 
         // Horizontal reinforcement
-        val horzRebar = designHorizontalReinforcement(input, Vc, d)
+        // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
+        val aciShear = SBCShearWall().sbcWallShear(input, "ACI 318-14 via SBC 304")
+        val horzRebar = aciShear?.rebar ?: designHorizontalReinforcement(input, Vc, d)
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -208,34 +213,65 @@ class ACIShearWall : ShearWallDesign {
         val horzWeight = horzBars * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
 
         // ── 9. Overall ──────────────────────────────────────────────
-        val overallSafe = flexOk && shearOk && slenderOk && maxShearOk &&
-            (couplingResult?.isSafe ?: true)
-        val maxUtil = maxOf(flexUtilRatio, shearUtilRatio,
-            couplingResult?.utilizationRatio ?: 0.0)
+        // No printed ACI 318 source is available: every check row is removed, nothing can PASS or FAIL.
+        safetyChecks.clear()
+        codeNotes.removeAll { it.startsWith("φMn =") || it.startsWith("φPn =") || it.startsWith("Neutral axis") ||
+            it.startsWith("Boundary element") || it.startsWith("  BE:") || it.startsWith("Coupling beam:") || it.startsWith("φ_flex") }
+        codeNotes.add("ACI 318-14 evaluated from SBC 304-CR-18 text")
+        fr?.let {
+            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (ACI 318-14 via SBC 304 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
+            safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (ACI 318-14 via SBC 304 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
+            codeNotes.add(String.format(
+                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN.",
+                it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
+        }
+        val unassessed = mutableListOf(
+            "Slenderness and coupling beam: not implemented from the SBC 304-CR-18 text; not assessed",
+            "ACI 318-14 evaluated from SBC 304-CR-18 text: the strength entered is used as f'c (no cube conversion in the text)")
+        sbcF.reason?.let { unassessed.add("Flexure and axial: $it") }
+        if (input.wallType != WallType.ORDINARY) {
+            val sg = if (input.flangeThickness > 0.0) Double.NaN
+                else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
+            unassessed.add(
+                if (sg.isNaN()) "Boundary elements (18.10.6.3 via SBC 304): flanged wall not modelled; not assessed"
+                else if (sg > 0.2 * input.fcu) String.format(
+                    "Special boundary element required by 18.10.6.3 via SBC 304 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa); detailing 18.10.6.4 not implemented", sg, 0.2 * input.fcu)
+                else String.format(
+                    "Special boundary element not required by 18.10.6.3 via SBC 304 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing 18.10.6.5 not assessed", sg, 0.2 * input.fcu))
+        }
+        aciShear?.let { s ->
+            s.check?.let { safetyChecks.add(it) }
+            s.note?.let { codeNotes.add(it) }
+            s.unassessedNote?.let { unassessed.add(it) }
+        }
+        val overallSafe = false
+        val maxUtil = Double.NaN
 
         return ShearWallResult(
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
-            flexuralOk = flexOk,
-            momentCapacity = phiMn,
-            axialCapacity = phiPn,
-            compressionDepth = a,
+            flexuralOk = fr?.mnOk == true,
+            momentCapacity = fr?.phiMn ?: 0.0,
+            axialCapacity = fr?.phiPnMax ?: 0.0,
+            compressionDepth = fr?.a ?: Double.NaN,
+            neutralAxisDepth = fr?.c ?: Double.NaN,
             verticalReinforcement = vertRebar,
-            boundaryElementType = beType,
-            boundaryElementReinforcement = beRebar,
+            boundaryElementType = BoundaryElementType.NONE,
+            boundaryElementReinforcement = null,
             shearOk = shearOk,
             shearCapacity = phiVn,
             concreteShearCapacity = PHI_SHEAR * Vc,
             steelShearCapacity = PHI_SHEAR * Vs,
             horizontalReinforcement = horzRebar,
-            slendernessOk = slenderOk,
-            slendernessRatio = slendernessRatio,
-            couplingBeamResult = couplingResult,
+            slendernessOk = true,
+            slendernessRatio = 0.0,
+            couplingBeamResult = null,
             concreteVolumePerStory = concreteVol,
             steelWeightPerStory = vertWeight + horzWeight,
             warnings = warnings,
             codeNotes = codeNotes,
-            safetyChecks = safetyChecks
+            safetyChecks = safetyChecks,
+            unassessed = unassessed
         )
     }
 

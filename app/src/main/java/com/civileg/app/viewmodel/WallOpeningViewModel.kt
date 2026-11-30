@@ -69,7 +69,9 @@ class WallOpeningViewModel @Inject constructor(
                 _result.postValue(res)
                 _error.postValue(null)
             } catch (e: Exception) {
-                _error.postValue("فشل الحساب / Calculation failed: ${e.message}")
+                // UI text lives in resources (wo_error_calc_failed); only the engine
+                // message is posted here, and engine text stays English.
+                _error.postValue(e.message.orEmpty())
                 _result.postValue(null)
             } finally {
                 _isLoading.postValue(false)
@@ -131,7 +133,9 @@ class WallOpeningViewModel @Inject constructor(
                     hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
                     hMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
                     spanToDepth = res.lintel?.spanToDepth ?: 0.0,
-                    codeLabel = code.version
+                    codeLabel = code.version,
+                    // The input is f'cu on ECP and f'c (cylinder) on ACI/SBC; label it honestly.
+                    fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c"
                 )
 
                 val inputsMap = mapOf(

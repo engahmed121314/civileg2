@@ -160,12 +160,12 @@ class WaffleSlabViewModel @Inject constructor(
                     "Rib Height" to "${input.ribHeight} mm",
                     "Topping Thickness" to "${input.toppingThickness} mm",
                     "Support case" to input.supportCase.name,
-                    "f'cu" to "${input.fcu} MPa",
+                    (if (input.designCode == DesignCode.ECP) "fcu cube" else "f'c cylinder, entered directly") to "${input.fcu} MPa",
                     "fy" to "${input.fy} MPa",
                     "Superimposed Dead Load" to "${input.deadLoad} kN/m²",
                     "Live Load" to "${input.liveLoad} kN/m²",
                     "Clear Cover" to "${input.clearCover} mm",
-                    "Design Code" to input.designCode.displayName
+                    "Design Code" to if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName
                 )
 
                 val resultsMap = mutableMapOf("Status" to res.verdict)
@@ -191,7 +191,7 @@ class WaffleSlabViewModel @Inject constructor(
 
                 pendingDrawingBitmap = null
 
-                val codeName = input.designCode.displayName
+                val codeName = if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير فحص أعصاب بلاطة وافل",
                     titleEn = "Waffle Slab Design Report",

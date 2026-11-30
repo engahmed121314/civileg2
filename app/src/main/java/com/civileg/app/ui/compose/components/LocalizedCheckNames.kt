@@ -28,6 +28,7 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Wall Reinforcement Ratio" to R.string.check_wall_reinf_ratio,
     "Wall Shear" to R.string.check_wall_shear,
     "Wall Shear Capacity" to R.string.check_wall_shear,
+    "Code Scope" to R.string.check_code_scope,
     "Crack Width" to R.string.check_crack_width,
     "Crack Control (fs)" to R.string.check_crack_control,
     "Waist Thickness" to R.string.chk_st_waist,

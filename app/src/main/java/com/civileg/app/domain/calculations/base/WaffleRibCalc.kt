@@ -51,30 +51,6 @@ object WaffleRibCalc {
     }
 
     /**
-     * SBC 304-CR-18 Table 22.5.5.1 p.182 (ACI 318-14 text): Vc = least of (0.16 L sqrt(f'c) + 17 rho_w Vu d/Mu) bw d,
-     * (0.16 L sqrt(f'c) + 17 rho_w) bw d and 0.29 L sqrt(f'c) bw d; phi 0.75 from Table 21.2.1(b) p.169; L = 1 (normal weight, app's assumption).
-     */
-    fun sbcShear(fc: Double, b: Double): Shear = Shear({ d, asProv, vu, mu ->
-        val rho = asProv / (b * d)
-        val vud = if (mu > 0) vu * (d / 1000.0) / mu else Double.POSITIVE_INFINITY
-        val base = 0.16 * sqrt(fc)
-        val a = base + 17 * rho * vud
-        minOf(a, base + 17 * rho, 0.29 * sqrt(fc)) * b * d / 1000.0
-    }, 0.75, "SBC 304-CR-18 Table 22.5.5.1 p.182 (least of a, b, c), phi 0.75 Table 21.2.1(b) p.169", atD = true)
-
-    /** SBC 304 / ACI style rectangular block with phi, the engines' original formulas (unverified against the supplied SBC copy). */
-    fun phiFlex(fc: Double, fy: Double, b: Double, phi: Double): Flex {
-        val m = fy / (0.85 * fc)
-        fun req(d: Double, mu: Double): Double {
-            val rn = mu * 1e6 / (phi * b * d * d)
-            val disc = 1.0 - 2.0 * m * rn / fy
-            return if (disc < 0.0) Double.POSITIVE_INFINITY else (1.0 - sqrt(disc)) / m * b * d
-        }
-        fun cap(d: Double, a: Double): Double = phi * a * fy * (d - a * fy / (0.85 * fc * b) / 2.0) / 1e6
-        return Flex(::req, ::cap, null, "rectangular block with phi $phi (engine formula, source not verified)")
-    }
-
-    /**
      * Concrete shear capacity (kN) from (d mm, provided As mm2, Vu kN, Mu kN.m) at the checked section.
      * [atD]: check at distance d from the support face of the simple span (Vu = w(L/2 - d), Mu = w d (L - d)/2)
      * instead of at the support; ECP Eq 4-29 does not depend on Mu so it uses the support value (conservative).

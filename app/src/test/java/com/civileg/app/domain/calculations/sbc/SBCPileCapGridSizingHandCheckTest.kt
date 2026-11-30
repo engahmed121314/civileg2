@@ -12,9 +12,10 @@ import org.junit.Test
  *   1800+300 = 2100mm from centre vs cap half-width 1330mm -> piles OUTSIDE the cap)
  *   CAP-THICK-1: the old fixed t = max(300, 300+150) = 450 failed punching honestly
  *   (7.91 vs 1.21 MPa); the thickness now iterates +50mm until punching and one-way
- *   shear pass -> t = 1300mm, d = 1205 (see SBCPileCapThicknessIterationTest; CAP-SHEAR-1's
- *   proportional pile rule, SBC 304-CR-18 13.4.2.5 printed p.97, brought it down from 1850).
- *   Flexure at the final depth: As req 4162.5 mm2, min steel 0.0020*4460*1300 = 11596 governs.
+ *   shear pass -> t = 1350mm, d = 1255 with the SBC service factor 1.7 (PILE-LF-1, SBC 304-CR-18 Table 5.3.1b
+ *   printed p.32; was 1.6 -> 1300 mm). See SBCPileCapThicknessIterationTest; CAP-SHEAR-1's
+ *   proportional pile rule, SBC 304-CR-18 13.4.2.5 printed p.97, brought it down from 1850.
+ *   Flexure at the final depth: As req 4245.8 mm2, min steel 0.0020*4460*1350 = 12042 governs.
  */
 class SBCPileCapGridSizingHandCheckTest {
     private val r = SBCPileFoundation().designPileCap(
@@ -25,14 +26,14 @@ class SBCPileCapGridSizingHandCheckTest {
     @Test fun capCoversThreeByThreeGrid() {
         assertEquals(4460.0, r.capWidth, 0.1)
         assertEquals(4460.0, r.capLength, 0.1)
-        assertEquals(4162.54, r.flexuralReinforcement.requiredArea, 0.5)
+        assertEquals(4245.83, r.flexuralReinforcement.requiredArea, 0.5)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
-        assertTrue(r.flexuralReinforcement.area >= 11596.0)  // min steel 0.0020Ag at t = 1300
+        assertTrue(r.flexuralReinforcement.area >= 12042.0)  // min steel 0.0020Ag at t = 1350
     }
 
     @Test fun punchingPassesAtSizedThickness() {
-        assertEquals(1300.0, r.capThickness, 0.01)
-        assertEquals(1.1681532, r.punchingShearStress, 0.0005)
+        assertEquals(1350.0, r.capThickness, 0.01)
+        assertEquals(1.1577621, r.punchingShearStress, 0.0005)
         assertEquals(1.2124974, r.punchingShearCapacity, 0.0005)
         assertTrue(r.punchingShearOk)
     }

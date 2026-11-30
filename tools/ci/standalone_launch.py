@@ -679,6 +679,14 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 restart_app(); dismiss_not_responding(); blk()
             except Exception as e:
                 log.append((blk.__name__ + "_exception", repr(e)))
+        if want("stale"):
+            for args in (("الخزانات", "tank", ["تصميم الخزان الآن"], False, "50.0", "60.0", "0"),
+                         ("حوائط السند", "rw", ["تحليل"], True, "4.0", "5.0"),
+                         ("القواعد الشداد", "strap", ["تحليل وحساب"], False, "1200", "1300"),
+                         ("البلاطات المسطحة", "fs", ["تصميم بلاطة مسطحة"], False, "6.0", "6.5"),
+                         ("المصمتة", "slab", ["تصميم البلاطة الآن"], True, "150", "170"),
+                         ("الخوازيق", "pile", ["تصميم الأساسات العميقة"], False, "15", "18")):
+                stale_block(*args)
         try:
             if not want("plan2d"): raise StopIteration
             restart_app(); dismiss_not_responding()

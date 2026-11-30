@@ -29,6 +29,12 @@ data class ColumnStarterData(
     val heightDefined: Boolean get() = columnHeightMm > 0.0
 }
 
+/** Which part of the beam sheet a screen view draws. ALL is the full export sheet and is the default for every export. */
+enum class BeamSheetPart { ALL, ELEVATION, SECTION, REBAR }
+
+/** The beam cross-section being drawn: A the single designed section, SUPPORT / MID the two stirrup zones of the same concrete section. */
+enum class BeamSectionCut { A, SUPPORT, MID }
+
 object ElementDxfDrawings {
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -83,18 +89,24 @@ object ElementDxfDrawings {
         reviewNotes: List<String> = emptyList(),
         supportZoneMm: Double = 0.0,
         fyMpa: Double = 0.0,
-        fcuMpa: Double = 0.0
+        fcuMpa: Double = 0.0,
+        part: BeamSheetPart = BeamSheetPart.ALL,
+        sectionCut: BeamSectionCut = BeamSectionCut.A
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
+        val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
+        val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
         val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
         val sSup = supportSpacingMm.coerceAtLeast(50.0)
         val sMid = (if (midSpacingMm > 0.0) midSpacingMm else supportSpacingMm).coerceAtLeast(50.0)
         val zone = if (supportZoneMm > 0.0) supportZoneMm.coerceAtMost(spanMm / 2.0) else spanMm / 4.0
         val f = 3.0 // section drawn at 3:1 so the bars are readable next to the full-span elevation; labels keep true mm
         val secBottom = 800.0
-        val elevY = secBottom + depthMm * f + 1100.0
+        val allElevY = secBottom + depthMm * f + 1100.0
+        val elevY = if (part == BeamSheetPart.ELEVATION) 1250.0 else allElevY
         ex.sheetFrame(spanMm, elevY + depthMm + 300.0)
         // Elevation
+        if (showElev) {
         ex.addText(0.0, elevY + depthMm + 150.0, "ELEVATION", r * 0.9, "TEXT")
         ex.rect(0.0, elevY, spanMm, depthMm, "BEAMS")
         val inset = coverMm + stirrupDiaMm
@@ -123,13 +135,29 @@ object ElementDxfDrawings {
         }
         val sx = if (spanMm * 0.45 < zone) zone + sMid else spanMm * 0.5
         callout(ex, "3", sx + r * 1.5, elevY + depthMm + r * 2.2, sx, elevY + depthMm - coverMm - 10.0, r)
+        if (part == BeamSheetPart.ELEVATION) {
+            // Marks 1 to 3 need their meaning on the sheet when the schedule panel is not part of this view.
+            val lh = r * 0.7
+            var ly = elevY - 700.0
+            ex.addText(0.0, ly, "1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8
+            if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
+            val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
+            ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt", lh, "TEXT")
+        }
+        }
         // Section A-A (3:1): layers for bars that do not fit one row
         val sxL = 300.0
         val sw = widthMm * f
         val sd = depthMm * f
         val sc = coverMm * f
         val sdia = stirrupDiaMm * f
-        ex.addText(sxL, secBottom + sd + 150.0, "SECTION A-A (3:1)", r * 0.9, "TEXT")
+        if (showSec) {
+        val secTitle = if (part == BeamSheetPart.ALL) "SECTION A-A (3:1)" else when (sectionCut) {
+            BeamSectionCut.A -> "SECTION A-A (3:1)"
+            BeamSectionCut.SUPPORT -> "SECTION 1-1 SUPPORT ZONE (3:1)"
+            BeamSectionCut.MID -> "SECTION 2-2 MID-SPAN (3:1)"
+        }
+        ex.addText(sxL, secBottom + sd + 150.0, secTitle, r * 0.9, "TEXT")
         ex.rect(sxL, secBottom, sw, sd, "BEAMS")
         val cw = sw - 2.0 * sc
         val ch = sd - 2.0 * sc
@@ -165,6 +193,26 @@ object ElementDxfDrawings {
         callout(ex, "1", sxL - rc * 3.0, secBottom + sIns, sxL + sIns + bottomDiaMm * f / 2.0, secBottom + sIns + bottomDiaMm * f / 2.0, rc)
         if (topCount > 0 && topDiaMm > 0.0) callout(ex, "2", sxL - rc * 3.0, secBottom + sd - sIns, sxL + sIns + topDiaMm * f / 2.0, secBottom + sd - sIns - topDiaMm * f / 2.0, rc)
         callout(ex, "3", sxL - rc * 3.0, secBottom + sd * 0.5, sxL + sc, secBottom + sd * 0.5, rc)
+        if (part == BeamSheetPart.SECTION) {
+            val lh = r * 0.6
+            val lx = sxL + sw + 450.0
+            var ly = secBottom + sd - lh
+            fun leg(t: String) { ex.addText(lx, ly, t, lh, "TEXT"); ly -= lh * 1.9 }
+            val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
+            leg("1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)}")
+            if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
+            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}")
+            when (sectionCut) {
+                BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
+                BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
+                BeamSectionCut.A -> leg("ZONE: WHOLE SPAN, ONE STIRRUP SPACING")
+            }
+            if (sectionCut != BeamSectionCut.A) {
+                leg("BARS 1 AND 2 ARE THE SAME AT BOTH")
+                leg("SECTIONS: ONE BAR SET, NO CURTAILMENT")
+            }
+        }
+        }
         // Shapes panel and schedule
         val barLen = spanMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
@@ -180,14 +228,26 @@ object ElementDxfDrawings {
         shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
             Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
         val panelW = maxOf(1800.0, spanMm * 0.3)
-        val panelLeft = spanMm + 500.0
-        val sheetH = elevY + depthMm + 300.0
-        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
+        val sheetH = allElevY + depthMm + 300.0
+        if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
         val termNotes = ArrayList<String>()
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2 p.70: OK"
         if (fyMpa > 0.0 && fcuMpa > 0.0) termNotes += "Anchorage at the support face: required ld ${fmt(Detailing.ld(bottomDiaMm, fyMpa, 0.8 * fcuMpa, false))} mm for the bottom bars (Table 25.4.2.2 p.212); the support must provide this length (9.7.3.8.2-3 p.70)"
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3 p.69) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        ex.notes(title, panelLeft + panelW, sheetH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", reviewNotes + termNotes)
+        val frameW = when (part) {
+            BeamSheetPart.ALL -> panelLeft + panelW
+            BeamSheetPart.ELEVATION -> spanMm
+            BeamSheetPart.SECTION -> 300.0 + widthMm * f + 450.0 + 1500.0
+            BeamSheetPart.REBAR -> panelW
+        }
+        val frameH = when (part) {
+            BeamSheetPart.ALL, BeamSheetPart.REBAR -> sheetH
+            BeamSheetPart.ELEVATION -> elevY + depthMm + 300.0
+            BeamSheetPart.SECTION -> secBottom + depthMm * f + 300.0
+        }
+        val partNotes = if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) reviewNotes + termNotes else reviewNotes
+        ex.notes(title, frameW, frameH, "SPAN ${fmt(spanMm)} mm  b x h = ${fmt(widthMm)} x ${fmt(depthMm)}", "", partNotes)
     }
 
     /**
@@ -208,8 +268,12 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double,
         fyMpa: Double,
-        reviewNotes: List<String> = emptyList()
+        reviewNotes: List<String> = emptyList(),
+        /** 0 = the full sheet (export, PDF, All view). 1 = elevation only, 2 = cross-section only, 3 = bar shapes and schedule only: same drawing code, so every part equals the full sheet. Parts have no frame or title block. */
+        part: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
+        val drawElev = part == 0 || part == 1
+        val drawSec = part == 0 || part == 2
         require(widthMm > 0 && depthMm > 0 && heightMm > 0 && barCount >= 4 && barDiaMm > 0 && tieDiaMm > 0)
         val r = (widthMm / 5.0).coerceIn(60.0, 120.0)
         val sT = tieSpacingMm.coerceAtLeast(50.0)
@@ -222,7 +286,11 @@ object ElementDxfDrawings {
         val secH = widthMm * f
         // Section: width = depth direction shown horizontally
         val H = heightMm + 900.0
-        ex.sheetFrame(secX + sw + 3000.0, H)
+        if (part == 0) ex.sheetFrame(secX + sw + 3000.0, H)
+        // Tie count is needed by the schedule whichever part is drawn
+        var nTies = 0
+        run { var yy = coverMm; while (yy <= heightMm - coverMm) { nTies++; yy += sT } }
+        if (drawElev) {
         // Elevation
         ex.addText(elevX, heightMm + 250.0, "ELEVATION", r * 0.9, "TEXT")
         ex.rect(elevX, 0.0, widthMm, heightMm, "COLUMNS")
@@ -232,29 +300,38 @@ object ElementDxfDrawings {
         // starter hooks turned outward at the foot
         ex.addLine2D(elevX + ins, 0.0, elevX + ins - minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
         ex.addLine2D(elevX + widthMm - ins, 0.0, elevX + widthMm - ins + minOf(hook, 600.0), 0.0, "0_REBAR_BOTTOM")
-        var nTies = 0
         var y = coverMm
         while (y <= heightMm - coverMm) {
             ex.addLine2D(elevX + coverMm, y, elevX + widthMm - coverMm, y, "0_REBAR_STIRRUP")
-            nTies++
             y += sT
         }
         if (lap > 0.0) {
-            ex.addLine2D(elevX - 180.0, heightMm, elevX - 180.0, heightMm - lap, "TEXT")
-            ex.addText(elevX - 780.0, heightMm - lap / 2.0, "LAP ${fmt(lap)}", maxOf(r * 0.6, heightMm / 60.0), "TEXT")
+            val lx = elevX - 180.0
+            val ly = heightMm - lap / 2.0
+            ex.addLine2D(lx, heightMm, lx, heightMm - lap, "TEXT")
+            ex.addLine2D(lx, heightMm, lx + 60.0, heightMm, "TEXT")                 // bracket ends
+            ex.addLine2D(lx, heightMm - lap, lx + 60.0, heightMm - lap, "TEXT")
+            // Leader from the bracket middle to the lapped bar (left bar line at elevX + ins), dot on the bar.
+            ex.addLine2D(lx, ly, elevX + ins, ly, "TEXT")
+            ex.addCircle(elevX + ins, ly, 10.0, "TEXT")
+            // Text ends just left of the bracket. Width estimate matches the sheet view's text measure (0.72 x height per character).
+            val lapTxt = "LAP ${fmt(lap)}"
+            val lapH = maxOf(r * 0.6, heightMm / 60.0)
+            ex.addText(lx - 50.0 - lapTxt.length * lapH * 0.72, ly - lapH / 2.0, lapTxt, lapH, "TEXT")
         }
         ex.addDimensionV(0.0, heightMm, elevX + widthMm + 250.0, fmt(heightMm), offset = 100.0)
         ex.addText(elevX + widthMm + 500.0, heightMm * 0.5, "TIES @ ${fmt(sT)}", maxOf(r * 0.7, heightMm / 60.0), "TEXT", 90.0)
         callout(ex, "1", elevX - r * 2.5, heightMm * 0.35, elevX + ins, heightMm * 0.35, r)
         callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
+        }
         // Section (width b horizontal = depthMm side, h vertical = widthMm side)
-        ex.addText(secX, secH + 250.0, "SECTION (3:1)", r * 0.9, "TEXT")
-        ex.rect(secX, 0.0, sw, secH, "COLUMNS")
+        if (drawSec) ex.addText(secX, secH + 250.0, "SECTION (3:1)", r * 0.9, "TEXT")
+        if (drawSec) ex.rect(secX, 0.0, sw, secH, "COLUMNS")
         val sc = coverMm * f
         val sdia = tieDiaMm * f
         val tailT = Detailing.stirrupExt(tieDiaMm) * f
         val tie = closedStirrupPath(sw - 2.0 * sc, secH - 2.0 * sc, tailT).map { (px, py) -> px + secX + sc to py + sc }
-        ex.addPolyline(tie, "0_REBAR_STIRRUP", closed = false)
+        if (drawSec) ex.addPolyline(tie, "0_REBAR_STIRRUP", closed = false)
         val bd = barDiaMm * f
         val x0 = secX + sc + sdia + bd / 2.0
         val x1 = secX + sw - sc - sdia - bd / 2.0
@@ -273,7 +350,7 @@ object ElementDxfDrawings {
         val nBottom = a + (if (rem == 1) 1 else 0)
         for (k in 1..nBottom) { val xx = x0 + k * (x1 - x0) / (nBottom + 1); pts += xx to y0 }
         for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); pts += x0 to yy; pts += x1 to yy }
-        pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
+        if (drawSec) pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
         val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
         val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
         val crossAcross = gapAcross > 150.0 && a > 0
@@ -284,22 +361,31 @@ object ElementDxfDrawings {
             // El-Leithy, Design of Short Columns printed pp.6-7: intermediate ties are extra closed stirrups overlapped with the outer one.
             // Here a closed diamond stirrup through the four mid-face bars, so every bar is held by a tie corner.
             val mx = (x0 + x1) / 2.0; val my = (y0 + y1) / 2.0
-            ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
+            if (drawSec) ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
             nCrossSets = 1
-            callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r * 0.8)
+            if (drawSec) callout(ex, "3", secX + sw * 0.28, secH + r * 2.4, (x0 + mx) / 2.0, (my + y1) / 2.0, r * 0.8)
         } else {
             val crossAcrossL = crossAcross
-            if (crossAcrossL) { for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); ex.addLine2D(xx, y0, xx, y1, "0_REBAR_STIRRUP") }; nCrossSets += a }
-            if (crossDown) { for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); ex.addLine2D(x0, yy, x1, yy, "0_REBAR_STIRRUP") }; nCrossSets += b }
+            if (crossAcrossL) { for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); if (drawSec) ex.addLine2D(xx, y0, xx, y1, "0_REBAR_STIRRUP") }; nCrossSets += a }
+            if (crossDown) { for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); if (drawSec) ex.addLine2D(x0, yy, x1, yy, "0_REBAR_STIRRUP") }; nCrossSets += b }
             if (nCrossSets > 0) {
-                if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r * 0.8)
-                else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r * 0.8)
+                if (drawSec) { if (crossAcross) callout(ex, "3", secX + sw * 0.5, secH + r * 2.4, x0 + (x1 - x0) / (a + 1), y1, r * 0.8)
+                else callout(ex, "3", secX - r * 2.5, secH * 0.62, x0, y0 + (y1 - y0) / (b + 1), r * 0.8) }
             }
         }
-        callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r * 0.8)
-        callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r * 0.8)
-        ex.addDimensionH(secX, secX + sw, -320.0, fmt(depthMm), offset = 100.0)
-        ex.addDimensionV(0.0, secH, secX + sw + 450.0, fmt(widthMm), offset = 100.0)
+        if (drawSec) callout(ex, "1", secX - r * 2.5, y0 + 150.0, x0, y0, r * 0.8)
+        if (drawSec) callout(ex, "2", secX + sw + r * 2.2, secH * 0.5, secX + sw - sc, secH * 0.5, r * 0.8)
+        if (drawSec) ex.addDimensionH(secX, secX + sw, -320.0, fmt(depthMm), offset = 100.0)
+        if (drawSec) ex.addDimensionV(0.0, secH, secX + sw + 450.0, fmt(widthMm), offset = 100.0)
+        if (part == 2) {
+            // Mark legend for the callouts (marks as in the schedule).
+            val lt = r * 0.8
+            var ly = -760.0
+            ex.addText(secX, ly, "MARKS", lt, "TEXT"); ly -= lt * 1.8
+            ex.addText(secX, ly, "1  MAIN BARS ${barCount}\u00D8${fmt(barDiaMm)}", lt, "TEXT"); ly -= lt * 1.8
+            ex.addText(secX, ly, "2  TIE \u00D8${fmt(tieDiaMm)} @ ${fmt(sT)} mm, 135 deg hooks", lt, "TEXT"); ly -= lt * 1.8
+            if (nCrossSets > 0) ex.addText(secX, ly, if (useDiamond) "3  INNER CLOSED STIRRUP \u00D8${fmt(tieDiaMm)}" else "3  CROSSTIE \u00D8${fmt(tieDiaMm)}", lt, "TEXT")
+        }
         // Shapes and schedule
         val barLen = heightMm - coverMm
         val shapePath = listOf(-hook to 0.0, 0.0 to 0.0, 0.0 to barLen, 0.0 to barLen + lap)
@@ -344,7 +430,7 @@ object ElementDxfDrawings {
         }
         val panelLeft = secX + sw + 1800.0
         val panelW = 2600.0
-        barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
+        if (part == 0 || part == 3) barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val tieNotes = ArrayList<String>()
         val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
         val elMax = minOf(200.0, 15.0 * barDiaMm)
@@ -362,7 +448,7 @@ object ElementDxfDrawings {
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
             tieNotes += "ECP 203-2025 p.6-55 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
         }
-        ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
+        if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
     }
 
     /** Beam elevation: span outline with top/bottom bars and stirrup ticks. */
@@ -388,6 +474,40 @@ object ElementDxfDrawings {
         ex.notes(title, spanMm, depthMm, "SPAN ${fmt(spanMm)} mm", "MAIN Ø${fmt(mainBarDiaMm)}")
     }
 
+    /**
+     * Circular column cross-section: outline circle (diameter D), closed tie ring at the cover, and the longitudinal bars equally spaced on a circle.
+     * Bar centre radius = D/2 - cover - tie dia - bar dia/2 (same edge distance the bar-fit check uses). Count, diameters, tie dia and spacing come from the result.
+     */
+    fun columnSectionCircular(
+        title: String,
+        diameterMm: Double,
+        coverMm: Double,
+        mainBarDiaMm: Double,
+        mainBarCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double
+    ): DxfDrawable = DxfDrawable { ex ->
+        val rr = diameterMm / 2.0
+        val ox = sectionLeftBand(diameterMm, diameterMm)
+        ex.addCircle(ox + rr, rr, rr, "COLUMNS")
+        ex.addCircle(ox + rr, rr, (rr - coverMm).coerceAtLeast(1.0), "STIRRUPS")
+        val rb = (rr - coverMm - tieDiaMm - mainBarDiaMm / 2.0).coerceAtLeast(1.0)
+        for (i in 0 until mainBarCount) {
+            val ang = Math.PI / 2.0 + 2.0 * Math.PI * i / mainBarCount
+            ex.rebar(ox + rr + rb * Math.cos(ang), rr + rb * Math.sin(ang), mainBarDiaMm)
+        }
+        dimensionOutline(ex, diameterMm, diameterMm, ox)
+        ex.notes(
+            title,
+            diameterMm + ox,
+            diameterMm,
+            "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
+            "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
+            topGap = sectionDimBand(diameterMm, diameterMm),
+            titleBelowNotes = true
+        )
+    }
+
     /** Column cross-section: outline, tie and longitudinal bars. */
     fun columnSection(
         title: String,
@@ -399,19 +519,38 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double
     ): DxfDrawable = DxfDrawable { ex ->
-        ex.sheetFrame(widthMm, depthMm)
-        ex.rect(0.0, 0.0, widthMm, depthMm, "COLUMNS")
-        ex.stirrupRect(coverMm, coverMm, widthMm - 2 * coverMm, depthMm - 2 * coverMm)
-        ex.perimeterPoints(coverMm, coverMm, widthMm - 2 * coverMm, depthMm - 2 * coverMm, mainBarCount)
+        val ox = sectionLeftBand(widthMm, depthMm)
+        ex.rect(ox, 0.0, widthMm, depthMm, "COLUMNS")
+        ex.stirrupRect(ox + coverMm, coverMm, widthMm - 2 * coverMm, depthMm - 2 * coverMm)
+        ex.perimeterPoints(ox + coverMm, coverMm, widthMm - 2 * coverMm, depthMm - 2 * coverMm, mainBarCount)
             .forEach { (x, y) -> ex.rebar(x, y, mainBarDiaMm) }
-        dimensionOutline(ex, widthMm, depthMm)
+        dimensionOutline(ex, widthMm, depthMm, ox)
         ex.notes(
             title,
-            widthMm,
+            widthMm + ox,
             depthMm,
             "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)} mm",
-            "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}"
+            "MAIN ${mainBarCount}Ø${fmt(mainBarDiaMm)}",
+            topGap = sectionDimBand(widthMm, depthMm),
+            titleBelowNotes = true
         )
+    }
+
+    /**
+     * Clear band under a section for its horizontal dimension (line at y = -dim, text above it) so the notes and the title block start below the dimension,
+     * not on it. Same [dim] as dimensionOutline.
+     */
+    private fun sectionDimBand(widthMm: Double, heightMm: Double): Double {
+        val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
+        val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
+        return dim + th * 1.5
+    }
+
+    /** Left shift of a section so its vertical dimension line and rotated text sit inside the sheet frame (the frame starts at -pad). */
+    private fun sectionLeftBand(widthMm: Double, heightMm: Double): Double {
+        val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
+        val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
+        return dim + th * 2.5
     }
 
     /** Slab section: thickness outline with top and bottom reinforcement. */
@@ -464,6 +603,8 @@ object ElementDxfDrawings {
         secSpacingMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
+        /** Cylinder strength f'c used for lap lengths: 0.8 fcu on ECP (assumption), the entered f'c on SBC. */
+        fcCylMpa: Double = 0.8 * fcuMpa,
         topDiaMm: Double = 0.0,
         topSpacingMm: Double = 0.0,
         sbcMinSteelNote: Boolean = true,
@@ -545,13 +686,13 @@ object ElementDxfDrawings {
         val lenMain = lxMm - 2.0 * coverMm
         val lenSec = lyMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = Detailing.withLaps(lenMain, mainDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
-        shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, 0.8 * fcuMpa, false).first)
+        shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first)
+        shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, fcCylMpa, false).first)
         if (hasTop) {
             val nTop3 = kotlin.math.floor((lyMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
             val nTop4 = kotlin.math.floor((lxMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
-            shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = Detailing.withLaps(lenMain, topDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
-            shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = Detailing.withLaps(lenSec, topDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
+            shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = Detailing.withLaps(lenMain, topDiaMm, fyMpa, fcCylMpa, false).first)
+            shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = Detailing.withLaps(lenSec, topDiaMm, fyMpa, fcCylMpa, false).first)
         }
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val slabNotes = ArrayList<String>()
@@ -1019,6 +1160,7 @@ object ElementDxfDrawings {
             if (transCount > 0) ex.addText(sectionX, -th * 4.6, "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}", th, "TEXT")
             if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM", th, "TEXT")
             if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: EL-LEITHY P.138/139/163, ECP 203-2025 T4-7 P.4-52)", th * 0.8, "TEXT")
+            if (topCount > 0) ex.addText(sectionX, -th * 8.4, "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH", th * 0.8, "TEXT")
         }
         dimensionOutline(ex, lengthMm, thicknessMm + columnStubHeightMm)
         ex.notes(
@@ -1828,10 +1970,10 @@ object ElementDxfDrawings {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Overall width/height dimensions placed below and to the left of the element. */
-    private fun dimensionOutline(ex: DxfExporter, widthMm: Double, heightMm: Double) {
+    private fun dimensionOutline(ex: DxfExporter, widthMm: Double, heightMm: Double, x0: Double = 0.0) {
         val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
-        ex.addDimensionH(0.0, widthMm, -dim, fmt(widthMm), offset = dim)
-        ex.addDimensionV(0.0, heightMm, -dim, fmt(heightMm), offset = dim)
+        ex.addDimensionH(x0, x0 + widthMm, -dim, fmt(widthMm), offset = dim)
+        ex.addDimensionV(0.0, heightMm, x0 - dim, fmt(heightMm), offset = dim)
     }
 
     private fun fmt(v: Double): String =
@@ -2081,7 +2223,8 @@ object ElementDxfDrawings {
         line1: String,
         line2: String,
         summaryLines: List<String> = emptyList(),
-        topGap: Double = 0.0
+        topGap: Double = 0.0,
+        titleBelowNotes: Boolean = false
     ) {
         val th = (maxOf(widthMm, heightMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
         flushDimensionText(th * 0.85)
@@ -2101,7 +2244,8 @@ object ElementDxfDrawings {
         val blockH = (widthMm * 0.55).coerceIn(150.0, 2100.0) * 0.28
         val room = pad + blockH + 40.0
         val needed = th * 2.0 + topGap + th * 1.8 + wrapped.size * th * 1.3 + th
-        val extra = maxOf(0.0, needed - room)
+        // titleBelowNotes: the title block and its two small lines (up to 1.35 x block height above its bottom) sit entirely below the notes.
+        val extra = if (titleBelowNotes) maxOf(0.0, needed + blockH * 0.35 - pad - 40.0) else maxOf(0.0, needed - room)
         addSheetFrame(
             contentWidth = widthMm,
             contentHeight = heightMm,

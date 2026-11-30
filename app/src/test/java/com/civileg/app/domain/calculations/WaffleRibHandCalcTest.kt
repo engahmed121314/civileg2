@@ -41,22 +41,4 @@ class WaffleRibHandCalcTest {
         assertFalse(b.isSafe)
     }
 
-    /**
-     * Hand calculation, SBC 304-CR-18 rib, same geometry, fcu 30 -> f'c = 0.8 x 30 = 24 (app's cube-to-cylinder rule), phi 0.9, Mu = 27.00 kN.m.
-     *  dia 12, d = 266: Rn = 27e6/(0.9 x 150 x 266^2) = 2.8266, m = 400/(0.85 x 24) = 19.608
-     *  rho = (1 - sqrt(1 - 2 x 19.608 x 2.8266/400))/19.608;  As = 304.78 mm2;  minimum steel 9.6.1.2 p.68 = max(0.25 sqrt(24)/400, 1.4/400) x 150 x 266 = 139.65
-     *  3 dia 12 = 339.29 mm2, phiMn = 29.78 kN.m >= 27 (util 0.907)
-     *  Shear at d = 0.266 m from the support (Table 22.5.5.1 p.182): Vu = 6 x (3 - 0.266) = 16.40 kN, Mu = 6 x 0.266 x (6 - 0.266)/2 = 4.576 kN.m, Vu d/Mu = 0.9536
-     *  rho_w = 339.29/(150 x 266) = 0.008504;  (a) 0.16 sqrt(24) + 17 x 0.008504 x 0.9536 = 0.9217;  (b) 0.9284;  (c) 0.29 sqrt(24) = 1.4207
-     *  Vc = 0.9217 x 150 x 266/1000 = 36.78 kN;  phi Vc = 0.75 x 36.78 = 27.58 kN >= 16.40 (Table 21.2.1b p.169)
-     */
-    @Test fun `SBC rib matches the hand calculation`() {
-        val r = SBCWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 300.0, 600.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
-        assertEquals(3, r.flexureReinforcement.bars)
-        assertEquals(12, r.flexureReinforcement.diameter)
-        assertEquals(304.78, r.flexureReinforcement.requiredArea, 0.05)
-        assertEquals(36.78, r.shearReinforcement.concreteShearCapacity, 0.02)
-        assertEquals(27.0 / 29.78, r.utilizationRatio, 0.01)
-        assertTrue(r.isSafe)
-    }
 }

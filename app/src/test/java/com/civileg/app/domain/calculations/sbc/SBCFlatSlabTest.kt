@@ -270,8 +270,8 @@ class SBCFlatSlabTest {
     @Test
     fun `factored load follows SBC 304`() {
         val wu = engine.getFactoredLoad(deadLoad = 8.0, liveLoad = 3.0)
-        // SBC 304: Wu = 1.4×DL + 1.6×LL
-        val expected = 1.4 * 8.0 + 1.6 * 3.0
+        // SBC 304-CR-18 Table 5.3.1 b (printed p.31): U = 1.4D + 1.7L
+        val expected = 1.4 * 8.0 + 1.7 * 3.0
         assertEquals("Factored load should follow SBC 304", expected, wu, 0.01)
     }
 
@@ -287,7 +287,8 @@ class SBCFlatSlabTest {
             serviceMoment = 80.0, effectiveDepth = 210.0,
             providedAs = 1200.0
         )
-        assertTrue("Allowable deflection should be positive", result.allowable > 0)
+        // The stand-alone check is not implemented (design() carries the 24.2 estimate): it must never return a pass.
+        assertFalse("Stand-alone deflection must not pass", result.isSafe)
     }
 
     // ══════════════════════════════════════════════════════════════════════

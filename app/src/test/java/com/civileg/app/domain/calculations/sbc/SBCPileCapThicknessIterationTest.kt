@@ -7,29 +7,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * CAP-THICK-1: pile cap thickness is now sized for punching and one-way shear by
+ * CAP-THICK-1: pile cap thickness is sized for punching and one-way shear by
  * iterating +50 mm from the lower bound max(300, dPile/2+150) until all checks pass
  * (capped at 2500 mm, where the result still fails honestly).
+ * PILE-LF-1: SBC service load factor is 1.7 (upper bound of SBC 304-CR-18 Table 5.3.1b, printed p.32); was 1.6.
+ * ACI keeps 1.6 (upper bound of 1.2D + 1.6L).
  *
- * Hand case (9 piles): P=6000 kN service, D600 @ 1800, col 500x500, cover 75,
- * fcu=30 (f'c=24), fy=400, no moments. Pu = 9600 kN (x1.6); max pile reaction 1066.67.
+ * Hand case (9 piles, SBC): P=6000 kN service, D600 @ 1800, col 500x500, cover 75,
+ * fcu=30 (f'c=24), fy=400, no moments. Pu = 10200 kN (x1.7); max pile reaction 1133.33 kN.
  *   Punching (SBC 304 Table 22.6.5.2 printed p.178, 0.33*sqrt(f'c) governs):
- *     capacity stress 0.75*0.33*sqrt(24) = 1.2125 MPa needs (2000+4d)d >= 7.917e6 -> d >= 1177
- *   One-way (Eq 22.5.5.1 printed p.173) with CAP-SHEAR-1 (SBC 304-CR-18 13.4.2.5, printed p.97):
- *     a pile centre dPile/2 or more outside the section (at d from the column face) contributes
- *     its full reaction, dPile/2 or more inside contributes zero, linear interpolation between.
- *     The outer pile row at 1800 mm stays fully outside while 1800-(250+d) >= 300, i.e. d <= 1250;
- *     punching needs d >= 1177, so at the governing step the row counts in full: Vu = 3x1066.67 =
- *     3200 kN needs d >= 3200e3/(0.6246*4460) = 1148.6. Punching governs: t = 1300 mm (d = 1205):
- *     punch 1.1682 vs 1.2125 MPa; beam 0.5954 vs 0.6246 MPa; both pass.
- *     (Before CAP-SHEAR-1 the full n/2 model counted 4.5 piles and drove t to 1850 mm.)
- *   Flexure: As req 4162.5 mm2, min steel 0.0020*4460*1300 = 11596 governs (SBC, prov 11623.9);
- *     ACI rhoMin 0.0035*b*d = 18810.05 governs (prov 19144.1).
- *   Before CAP-THICK-1 the same case stopped at t=450 and reported punching 7.91 > 1.21 MPa.
+ *     capacity stress 0.75*0.33*sqrt(24) = 1.2125 MPa needs (2000+4d)d >= 10200e3/1.2125 = 8.412e6 -> d >= 1253.
+ *   One-way (Eq 22.5.5.1 printed p.173) with CAP-SHEAR-1 (13.4.2.5, printed p.97): the outer pile row at 1800 mm
+ *     is within (1800-(250+d)+300)/600 of full; at d = 1255 the section is at 1505, distOut 295, fraction 0.99167,
+ *     Vu = 3 x 1133.33 x 0.99167 = 3371.7 kN -> 0.6024 vs 0.6246 MPa passes.
+ *     Punching governs: t = 1350 mm (d = 1255): punch 10200e3/(4*(500+1255)*1255) = 1.1578 vs 1.2125 MPa; both pass.
+ *   Flexure: As req 4245.8 mm2, min steel 0.0020*4460*1350 = 12042 governs (provided 12252.2).
+ *   ACI at 1.6 keeps t = 1300 (ACI figures below), flexure rhoMin 0.0035*b*d = 18810.05.
  *
- * Small case (4 piles, P=600 service, D500 @ 1500, col 400): starts at t=400 (13.4.2.1: d >= 300
- *   -> t >= 300+cover+20 = 395), one step to t=450 (d=355): punch 0.8954 vs 1.2125;
- *   beam 0.5470 vs 0.6246 (pile at 750 vs section at 555: distOut 195 -> fraction 0.89); both pass.
+ * Small case (4 piles, SBC, P=600 service, D500 @ 1500, col 400): 1.7 x 600 = 1020 kN, reaction 255 kN,
+ *   starts at t=400 -> one step to t=450 (d=355): punch 1020e3/(4*(400+355)*355) = 0.9514 vs 1.2125;
+ *   beam 255*2*0.89 = 453.9 kN -> 0.5812 vs 0.6246 (pile at 750 vs section 555: distOut 195 -> fraction 0.89); both pass.
+ * (Hand arithmetic reproduced by an independent script that matched all old 1.6 values first.)
  */
 class SBCPileCapThicknessIterationTest {
 
@@ -44,16 +42,16 @@ class SBCPileCapThicknessIterationTest {
 
     @Test fun sbcIteratesToPassingThickness() {
         val r = SBCPileFoundation().designPileCap(big)
-        assertEquals(1300.0, r.capThickness, 0.01)
-        assertEquals(1.1681532, r.punchingShearStress, 0.0005)
+        assertEquals(1350.0, r.capThickness, 0.01)
+        assertEquals(1.1577621, r.punchingShearStress, 0.0005)
         assertEquals(1.2124974, r.punchingShearCapacity, 0.0005)
         assertTrue(r.punchingShearOk)
-        assertEquals(0.5954264, r.beamShearStress, 0.0005)
+        assertEquals(0.6023738, r.beamShearStress, 0.0005)
         assertEquals(0.6246199, r.beamShearCapacity, 0.0005)
         assertTrue(r.beamShearOk)
-        assertEquals(4162.54, r.flexuralReinforcement.requiredArea, 0.5)
-        assertEquals(11623.89, r.flexuralReinforcement.area, 1.0)
-        assertTrue(r.flexuralReinforcement.area >= 11596.0)  // min steel 0.0020Ag at the final thickness
+        assertEquals(4245.83, r.flexuralReinforcement.requiredArea, 0.5)
+        assertEquals(12252.21, r.flexuralReinforcement.area, 1.0)
+        assertTrue(r.flexuralReinforcement.area >= 12042.0)  // min steel 0.0020Ag at the final thickness
     }
 
     @Test fun aciIteratesToSameThickness() {
@@ -88,7 +86,7 @@ class SBCPileCapThicknessIterationTest {
     @Test fun smallCaseStopsAfterOneStep() {
         val r = SBCPileFoundation().designPileCap(small)
         assertEquals(450.0, r.capThickness, 0.01)  // 400 fails beam shear, 450 passes
-        assertEquals(0.8954, r.punchingShearStress, 0.0005)
+        assertEquals(0.9514, r.punchingShearStress, 0.0005)
         assertTrue(r.punchingShearOk)
         assertTrue(r.beamShearOk)
     }

@@ -429,6 +429,14 @@ fun ProfessionalCombinedFootingDrawing(
                 textColor = textColor,
                 textSize = cfg.tableTextSize
             )
+            if (longTopCount > 0) {
+                // Source and bend statement for the top length (same text family as the PDF footnote and the DXF sheet).
+                val noteY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
+                drawTextAnnotated("Top bars \u2462: cover to cover + one 90\u00b0 hook (12\u03c6), no cut-off. Src: " + com.civileg.app.domain.calculations.utils.CombinedTopBar.SHORT,
+                    tblLeft, noteY, textColor, cfg.tableTextSize)
+                drawTextAnnotated(com.civileg.app.domain.calculations.utils.CombinedTopBar.BEND_NOTE,
+                    tblLeft, noteY + cfg.tableTextSize * 1.4f, textColor, cfg.tableTextSize)
+            }
         } // end reinforcement table
 
         drawNorthArrow(

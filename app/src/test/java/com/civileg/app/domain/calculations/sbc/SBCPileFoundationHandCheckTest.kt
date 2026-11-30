@@ -11,19 +11,20 @@ import kotlin.math.sqrt
 /**
  * Hand check of the SBC 304 pile structural design.
  * Case: 4 piles D600 @1800, column 400x400, P=2000 kN service, M=50 kN.m, fcu=30, fy=400, cover=75.
- *   f'c = 0.8*30 = 24 MPa. Factored: Pu = 2000*1.6 = 3200 kN (max(1.4,1.6), no D/L split).
+ *   f'c = 0.8*30 = 24 MPa. PILE-LF-1: factored Pu = 2000*1.7 = 3400 kN (1.7 = upper bound of SBC 304-CR-18
+ *   Table 5.3.1b, printed p.32; no D/L split input). Was 1.6.
  * Pile shaft (D=600, Ag=282743, d=600-75-10=515):
- *   As,min = 0.01*Ag = 2827.4 mm2 (SBC 304 10.6.1.1, p.78); axial-driven As = (3200e3/0.52 - 0.85*24*282743)/(400-20.4) = 1016
- *   -> required 2827.4, provided 19 x Phi14 = 2924.8; phiPn,max = 0.52*(0.85*24*279819 + 400*2924.8)/1000 = 3576 kN >= 3200 OK
- * Cap: CAP-THICK-1 sizes the thickness, so the cap is 2560x2560x750, d = 750-75-20 = 655:
- *   at 700 mm (d=605, bo=4020) punching = 3200e3/(4020*605) = 1.3157 > 1.2125, so 750 is the first passing step.
- *   punching: bo=4220, Vu=3200 -> 1.1577 MPa vs phi*0.33*sqrt(24)=1.2125 (Table 22.6.5.2(a) governs, p.178) -> OK
- *   beam shear: maxPileReaction = 3200/4 + 80*0.9/3.24 = 822.222 kN; section at 200+655 = 855 mm, piles at 900
- *     -> distOut 45, fraction (45+300)/600 = 0.575; Vu = 822.222*2*0.575 = 945.556 kN
- *     -> 0.5639 MPa vs 0.75*0.17*sqrt(24)=0.6246 (Eq 22.5.5.1, p.173) -> OK
- *   flexure: Mu = 822.222*780/1000 = 641.33 kN.m; Rn=641.33e6/(0.9*2560*655^2)=0.64878 -> As=2764.5 mm2;
- *     minimum 0.0020*2560*750 = 3840 mm2 governs the bar pick: 25 x Phi14 @ 102 = 3848.5 mm2
- *   steel weight = 3848.5*(2560+2560)/1e9*7850 = 154.7 kg
+ *   As,min = 0.01*Ag = 2827.4 mm2 (SBC 304 10.6.1.1, p.78); axial-driven As = (3400e3/0.52 - 0.85*24*282743)/(400-20.4) = 2030 < 2827.4
+ *   -> required 2827.4, provided 19 x Phi14 = 2924.8; phiPn,max = 0.52*(0.85*24*279819 + 400*2924.8)/1000 = 3576.7 kN >= 3400 OK
+ * Cap: CAP-THICK-1 sizes the thickness, so the cap is 2560x2560x800, d = 800-75-20 = 705:
+ *   at 750 (d=655, bo=4220) punching = 3400e3/(4220*655) = 1.2300 > 1.2125, so 800 is the first passing step.
+ *   punching: bo=4420, Vu=3400 -> 1.0911 MPa vs phi*0.33*sqrt(24)=1.2125 (Table 22.6.5.2(a) governs, p.178) -> OK
+ *   beam shear: maxPileReaction = 3400/4 + 85*0.9/3.24 = 873.611 kN; section at 200+705 = 905 mm, piles at 900
+ *     -> distOut -5, fraction (-5+300)/600 = 0.49167; Vu = 873.611*2*0.49167 = 859.07 kN
+ *     -> 0.4760 MPa vs 0.75*0.17*sqrt(24)=0.6246 (Eq 22.5.5.1, p.173) -> OK
+ *   flexure: Mu = 873.611*780/1000 = 681.42 kN.m; Rn=681.42e6/(0.9*2560*705^2)=0.5950 -> As=2725.2 mm2;
+ *     minimum 0.0020*2560*800 = 4096 mm2 governs the bar pick: 21 x Phi16 @ 121 = 4222.3 mm2
+ *   steel weight = 4222.3*(2560+2560)/1e9*7850 = 169.7 kg
  */
 class SBCPileFoundationHandCheckTest {
     private val input = PileInput(
@@ -45,15 +46,15 @@ class SBCPileFoundationHandCheckTest {
                 pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
         )
         assertEquals(2560.0, r.capWidth, 0.01)
-        assertEquals(750.0, r.capThickness, 0.01)
-        assertEquals(1.1577, r.punchingShearStress, 0.001)
+        assertEquals(800.0, r.capThickness, 0.01)
+        assertEquals(1.0911, r.punchingShearStress, 0.001)
         assertEquals(1.2125, r.punchingShearCapacity, 0.001)
         assertTrue(r.punchingShearOk)
-        assertEquals(0.5639, r.beamShearStress, 0.001)
+        assertEquals(0.4760, r.beamShearStress, 0.001)
         assertEquals(0.6246, r.beamShearCapacity, 0.001)
         assertTrue(r.beamShearOk)
-        assertEquals(2764.5, r.flexuralReinforcement.requiredArea, 1.0)
+        assertEquals(2725.2, r.flexuralReinforcement.requiredArea, 1.0)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
-        assertEquals(154.7, r.steelWeight, 0.1)
+        assertEquals(169.7, r.steelWeight, 0.1)
     }
 }

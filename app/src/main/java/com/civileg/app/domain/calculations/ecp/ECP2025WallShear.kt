@@ -29,6 +29,20 @@ object ECP2025WallShear {
         return 0.9 * alphaC(hw, lw) * sqrt(fcu / gc)
     }
 
+    /** Design shear stress of a ductile wall, N/mm2: qu = 1.25 Q / (bw d).
+     *  1.25: 6-8-3-5 b (printed p.6-93), design shear = 1.25 x the shear computed from earthquake loads.
+     *  qu = Q/(b d): Eq 4-24 (printed p.4-17). qKn in kN, mm inputs. */
+    fun ductileDesignStress(qKn: Double, bw: Double, d: Double): Double = 1.25 * qKn * 1000.0 / (bw * d)
+
+    /** Shear steel ratio needed so that qumax of Eq 6-65 reaches qu: mu_st = (qu - concrete term)/(fyv/gs),
+     *  Eq 6-65 solved for mu_st (mu_st as Eq 4-34, printed p.4-22). 0 when the concrete term alone is enough. */
+    fun requiredShearSteelRatio(qu: Double, concreteTerm: Double, fyv: Double, gs: Double): Double =
+        maxOf(0.0, (qu - concreteTerm) / (fyv / gs))
+
+    /** Eq 6-65: qumax = concrete term + mu_st fyv/gs, not above 0.55 sqrt(fcu/gc). */
+    fun wallQumax(concreteTerm: Double, muSt: Double, fyv: Double, gs: Double, fcu: Double, gc: Double): Double =
+        minOf(concreteTerm + muSt * fyv / gs, maxShearStress(fcu, gc))
+
     fun ordinaryConcreteStress(fcu: Double, axialStressNmm2: Double, gc: Double): Double {
         val deltaC = minOf(1.5, 1.0 + 0.07 * axialStressNmm2.coerceAtLeast(0.0))
         return 0.12 * sqrt(fcu / gc) * deltaC

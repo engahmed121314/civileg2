@@ -95,7 +95,7 @@ class EngineeringDetailExpansionTest {
     fun `waffle slab ACI does not invent whole page checks`() {
         val r = ACIWaffleSlabDesign().design(WaffleSlabDesign.WaffleSlabInput())
         assertFalse(r.assessed)
-        assertTrue(r.safetyChecks.isEmpty())
+        assertEquals(4, r.safetyChecks.size)
     }
 
     // ─── Flat slab ───────────────────────────────────────────────────────
@@ -130,12 +130,12 @@ class EngineeringDetailExpansionTest {
         for ((name, r) in results) {
             val asX = r.columnStripTopRebar.providedArea + r.columnStripBotRebar.providedArea +
                 r.middleStripTopRebar.providedArea + r.middleStripBotRebar.providedArea
-            // ECP 203-2025 designs the Y direction separately (its own effective depth); the other codes mirror X.
-            val asY = if (name == "ECP" && r.columnStripTopRebarY != null) {
+            // All three engines design the Y direction separately (its own effective depth).
+            val asY = if (r.columnStripTopRebarY != null) {
                 r.columnStripTopRebarY!!.providedArea + r.columnStripBotRebarY!!.providedArea +
                     r.middleStripTopRebarY!!.providedArea + r.middleStripBotRebarY!!.providedArea
             } else asX
-            val expectedKg = if (name == "ECP") (asX * 6000.0 + asY * 6000.0) / 1e9 * 7850.0 else 2.0 * asX * (6000.0 + 6000.0) / 1e9 * 7850.0
+            val expectedKg = (asX * 6000.0 + asY * 6000.0) / 1e9 * 7850.0
             assertEquals("$name steel kg/panel", expectedKg, r.steelWeightPerPanel, 1e-6 * expectedKg + 1e-9)
             assertTrue("$name steel must be a few hundred kg for a 36 m2 panel, not 1000x", r.steelWeightPerPanel < 5000.0)
         }
@@ -545,12 +545,46 @@ class EngineeringDetailExpansionTest {
             preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
-        assertTrue("no step may read NOT ASSESSED", r.calculationSteps.none { it.result.contains("NOT ASSESSED") })
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+
+        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
+        // floor rests on soil and only the wall-supported floor slab is sourced (Mostafa notes p.3-4, 22-23),
+        // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
+        val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
+        assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)
+        notAssessedSteps.forEach { step ->
+            assertEquals("only the safety-checks verdict step may read NOT ASSESSED", "Safety Checks", step.title)
+            assertTrue("the NOT ASSESSED line must say why: ${step.result}", step.result.contains("outside sourced scope"))
+        }
+
+        // Every value step (all but the verdict line) must carry real computed values, never a placeholder.
+        val valueSteps = r.calculationSteps.filterNot { it.title == "Safety Checks" }
+        assertEquals("five value steps stay assessed with real numbers", 5, valueSteps.size)
+        assertTrue("value steps must show computed numbers: $valueSteps",
+            valueSteps.all { step -> step.result.any { it.isDigit() } })
         r.calculationSteps.filter { it.title == "Wall Reinforcement" || it.title == "Base Reinforcement" }.forEach {
             assertTrue("step text must show provided steel: ${it.formulaWithValues}", it.formulaWithValues.contains("provided"))
         }
         assertTrue("wall steel step must exist", r.calculationSteps.any { it.title == "Wall Reinforcement" })
+    }
+
+    @Test
+    fun `tank SBC and ACI pages never report SAFE`() {
+        // SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks and reservoirs, and no ACI 350 reference is verified,
+        // so the SBC/ACI tank pages are generic member checks: the verdict step must read NOT ASSESSED, never SAFE.
+        for (code in listOf(DesignCode.SBC, DesignCode.ACI)) {
+            val r = engine.designTank(
+                type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+                capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+                preferredDiameter = 12, code = code
+            )
+            val verdict = r.calculationSteps.last()
+            assertEquals("Safety Checks", verdict.title)
+            assertTrue("$code tank verdict must read NOT ASSESSED: ${verdict.result}", verdict.result.contains("NOT ASSESSED"))
+            assertFalse("$code tank page must never read SAFE", r.safetyCheck == "SAFE")
+            assertTrue("$code tank checks must carry the scope row",
+                r.safetyChecks.any { it.name == "Code Scope" && it.notAssessed })
+        }
     }
 
     @Test

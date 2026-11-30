@@ -181,11 +181,12 @@ class SlabViewModel @Inject constructor(
                 secSpacingMm = res.reinforcementSecondary.spacing,
                 fyMpa = inputs.fy,
                 fcuMpa = inputs.fcu,
+                fcCylMpa = if (res.code == DesignCode.ECP) 0.8 * inputs.fcu else inputs.fcu,
                 // A result reloaded from an older save has no top mesh field (Gson leaves it null), hence the nullable view.
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
                 sbcMinSteelNote = res.code != DesignCode.ECP,
-                reviewNotes = listOf(
+                reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
                     "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215",
@@ -256,7 +257,7 @@ class SlabViewModel @Inject constructor(
                 // Language fix (2026-08-04): ProfessionalEnglishPdfReporter uses Helvetica (English-only).
                 // Always pass English keys — Arabic keys would appear garbled.
                 val codeName = when(inputs.code) {
-                    DesignCode.ACI -> "ACI 318"
+                    DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
                 }
@@ -267,14 +268,14 @@ class SlabViewModel @Inject constructor(
                     "Long Span Ly" to "${inputs.ly} m",
                     "Dead Load" to "${inputs.deadLoad} kN/m²",
                     "Live Load" to "${inputs.liveLoad} kN/m²",
-                    "f'cu" to "${inputs.fcu} MPa",
+                    (if (res.code == DesignCode.ECP) "f'cu" else "f'c (cylinder)") to "${inputs.fcu} MPa",
                     "fy" to "${inputs.fy} MPa",
                     "Thickness" to "${res.thickness} mm",
                     "Bar Diameter" to "${inputs.preferredDiameter} mm"
                 )
                 val resultsMap = mutableMapOf(
                     "Moment Mx" to "${String.format("%.2f", res.momentX)} kN.m",
-                    "Moment My" to "${String.format("%.2f", res.momentY)} kN.m",
+                    "Moment My" to (if (res.momentY <= 0.0) "As,min governs" else "${String.format("%.2f", res.momentY)} kN.m"),
                     "Main Reinforcement" to res.reinforcementMain.barString,
                     "Secondary Reinforcement" to res.reinforcementSecondary.barString,
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",

@@ -47,6 +47,9 @@ data class ShearWallUiState(
     /** Clear storey height hu in mm. Blank = not entered (check not assessed). 0 or negative = invalid. */
     val clearHeight: String = "",
     val clearHeightError: Boolean = false,
+    /** Effective depth d in mm for the Eq 6-65 wall shear check (ductile walls). Blank = not entered (not assessed). */
+    val shearDepth: String = "",
+    val shearDepthError: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     val isLoading: Boolean = false,
@@ -147,6 +150,10 @@ class ShearWallViewModel @Inject constructor(
         }
     }
 
+    fun updateShearDepth(value: String) {
+        _uiState.update { it.copy(shearDepth = value, shearDepthError = false) }
+    }
+
     fun updateClearHeight(value: String) {
         _uiState.update { it.copy(clearHeight = value, clearHeightError = false) }
     }
@@ -191,6 +198,13 @@ class ShearWallViewModel @Inject constructor(
             return
         }
 
+        val dText = state.shearDepth.trim()
+        val shearD: Double? = if (dText.isEmpty()) null else dText.toDoubleOrNull()
+        if (dText.isNotEmpty() && (shearD == null || shearD <= 0.0 || shearD > wallLen)) {
+            _uiState.update { it.copy(shearDepthError = true, errors = listOf("Effective depth d must be greater than 0 and not more than the wall length, or left blank")) }
+            return
+        }
+
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
         InputGuard.positive("storyHeight", storyH)
@@ -225,7 +239,8 @@ class ShearWallViewModel @Inject constructor(
                     couplingBeamLength = cbLen,
                     couplingBeamHeight = cbH,
                     couplingBeamClearSpan = cbSpan,
-                    clearHeight = clearH
+                    clearHeight = clearH,
+                    shearDepth = shearD
                 )
 
                 val domainCode = when (state.designCode) {
@@ -295,7 +310,7 @@ class ShearWallViewModel @Inject constructor(
                     "Wall Thickness" to "${state.wallThickness} mm",
                     "Story Height" to "${state.storyHeight} m",
                     "Number of Stories" to state.numberOfStories,
-                    "f'cu" to "${state.fcu} MPa",
+                    (if (state.designCode != "ECP") "f'c (cylinder)" else "f'cu") to "${state.fcu} MPa",
                     "fy" to "${state.fy} MPa",
                     "fyv" to "${state.fyv} MPa",
                     "Pu" to "${state.axialLoad} kN",
@@ -305,7 +320,9 @@ class ShearWallViewModel @Inject constructor(
                 )
                 val resultsMap = mutableMapOf(
                     "Flexure capacity Mn (strain compatibility)" to (if (res.neutralAxisDepth.isNaN()) "NOT ASSESSED" else "${"%.1f".format(res.momentCapacity)} kN.m, c = ${"%.1f".format(res.neutralAxisDepth)} mm"),
-                    "Wall shear capacity" to "NOT ASSESSED",
+                    "Wall shear qu / qumax (Eq 6-65)" to (res.safetyChecks.firstOrNull { it.name.startsWith("Wall shear") }
+                        ?.let { "%.3f / %.3f N/mm2: %s".format(it.value, it.limit, if (it.isSafe) "PASS" else "FAIL") } ?: "NOT ASSESSED"),
+                    "Code basis" to (if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode),
                     "Overall verdict" to res.verdict.name,
                     "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
                     "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL",

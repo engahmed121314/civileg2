@@ -262,7 +262,7 @@ item {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, stringResource(R.string.fs_fcu), { fcu = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, stringResource(if (designCode == "ECP") R.string.fs_fcu else R.string.fs_fc), { fcu = it }, modifier = Modifier.weight(1f))
                         PremiumInputField(fy, stringResource(R.string.fs_fy), { fy = it }, modifier = Modifier.weight(1f))
                     }
                 }
@@ -351,6 +351,10 @@ item {
 
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
+                    if (designCode == "ACI") item {
+                        AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", fontSize = 13.sp, color = Color(0xFFF57C00),
+                            modifier = Modifier.padding(horizontal = 4.dp))
+                    }
                     // Utilization Gauge
                     item {
                         if (res.notAssessedReason != null) {
@@ -380,9 +384,14 @@ item {
                                 lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
                                 columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
                                 columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
-                                hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0
+                                hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
+                                sourceSupported = designCode == "ECP"
                             )
                         }.getOrDefault(emptyList())
+                        if (designCode != "ECP") item {
+                            AppText("Bar bending schedule and steel quantity NOT ISSUED: " + BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; "),
+                                fontSize = 12.sp, color = Color(0xFFF57C00))
+                        }
                         if (bbsEntries.isNotEmpty()) {
                             item { BbsTableCard(bbsEntries, title = "Flat Slab Bar Bending Schedule") }
                             item {

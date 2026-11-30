@@ -71,10 +71,12 @@ class WaffleSlabTest {
         assertTrue(ecpRib.flexureReinforcement.diameter > 0)
 
         assertNotNull(aciRib.flexureReinforcement)
-        assertTrue(aciRib.flexureReinforcement.bars > 0)
+        assertEquals(0, aciRib.flexureReinforcement.bars)
+        assertFalse(aciRib.isSafe)
 
         assertNotNull(sbcRib.flexureReinforcement)
-        assertTrue(sbcRib.flexureReinforcement.bars > 0)
+        assertEquals(0, sbcRib.flexureReinforcement.bars)
+        assertFalse(sbcRib.isSafe)
     }
 
     @Test
@@ -83,8 +85,10 @@ class WaffleSlabTest {
         val aci = aciWaffle.checkPunchingShear(30.0, 60.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
         val sbc = sbcWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
         assertEquals(1221.3, ecp.vc, 0.5)
-        assertEquals(1047.9, aci.vc, 0.5)
-        assertEquals(1047.9, sbc.vc, 0.5)
+        assertFalse(aci.isSafe)
+        assertEquals(0.0, aci.vc, 0.0)
+        assertFalse(sbc.isSafe)
+        assertEquals(0.0, sbc.vc, 0.0)
     }
 
 

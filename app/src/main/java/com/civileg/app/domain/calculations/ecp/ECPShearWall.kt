@@ -73,6 +73,7 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.nonNegative("shearForce", input.shearForce)
         InputGuard.nonNegative("bendingMoment", input.bendingMoment)
         InputGuard.notNull("wallType", input.wallType)
+        input.shearDepth?.let { InputGuard.positive("shearDepth", it) }
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -137,8 +138,18 @@ class ECPShearWall : ShearWallDesign {
         // Shear is NOT assessed: Eq 6-65 (p.6-92) is a stress limit whose d, hw and mu_st inputs the app does not
         // define from a source (d = 0.8 Lw is unsourced), and the ordinary-wall Vc is unverified. Row removed.
 
-        // Horizontal reinforcement
-        val horzRebar = designHorizontalReinforcement(input, Vc, d)
+        // ── Wall shear, ductile walls: ECP 203-2025 Eq 6-65 (printed p.6-92/6-93) ──
+        val ws = wallShearEval(input)
+
+        // Horizontal reinforcement (sized for shear when the Eq 6-65 row runs and qu is within the 0.55 sqrt cap)
+        val horzRebar = designHorizontalReinforcement(input, Vc, d, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        ws?.let {
+            it.muProv = horzRebar.providedArea / (bw * 1000.0)   // mu_st = Ast/(b s), Eq 4-34
+            // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
+            // (steel is not enlarged in that case, a minimum-steel qumax would wrongly suggest more steel helps).
+            it.qumax = if (it.qu > it.cap) it.cap
+                else ECP2025WallShear.wallQumax(it.qc, it.muProv, input.fyv, GAMMA_S, input.fcu, GAMMA_C)
+        }
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -168,7 +179,21 @@ class ECPShearWall : ShearWallDesign {
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
         if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
-        unassessed.add("Wall shear capacity (ECP Eq 6-65): required inputs/definitions not implemented")
+        if (input.wallType == WallType.ORDINARY) {
+            unassessed.add("Wall shear capacity: no ordinary-wall shear clause implemented (Eq 6-65 is the ductile-wall rule, 6-8-3-5)")
+        } else if (ws == null) {
+            unassessed.add("Wall shear capacity (ECP Eq 6-65): effective depth d not entered (the code gives no wall d for qu = Q/(bw d), Eq 4-24)")
+        } else {
+            val ok = ws.qu <= ws.qumax + 1e-9
+            safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
+            codeNotes.add(String.format(
+                "Wall shear (ECP 203-2025 Eq 6-65, printed p.6-92/6-93), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
+                "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
+                "Vu entered is taken as the shear from earthquake loads.",
+                ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
+                if (ws.qc == 0.0) ", Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c" else "",
+                ws.muProv, ws.qumax))
+        }
         if (input.wallType == WallType.COUPLED) {
             unassessed.add("Coupling beam (ECP 6-8-3-7): beam shear input and sourced checks not implemented")
         }
@@ -691,15 +716,34 @@ class ECPShearWall : ShearWallDesign {
      * Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2, p.6-91).
      * Result: bars = bars per metre of wall height (both faces), area per metre of height.
      */
+    /** Ductile-wall Eq 6-65 evaluation (ECP 203-2025 printed p.6-92/6-93), or null when it cannot run. */
+    internal class WallShearEval(
+        val qu: Double, val qc: Double, val alphaC: Double, val hwOverLw: Double,
+        val muReq: Double, val cap: Double, var muProv: Double = 0.0, var qumax: Double = 0.0
+    )
+
+    /** Needs a ductile wall and the entered effective depth d. Hw = storey height x stories (total wall height). */
+    internal fun wallShearEval(input: ShearWallInput): WallShearEval? {
+        val d = input.shearDepth ?: return null
+        if (input.wallType == WallType.ORDINARY) return null
+        val hw = input.wallHeight * input.numberOfStories
+        val ac = input.wallLength * input.wallThickness
+        val qu = ECP2025WallShear.ductileDesignStress(input.shearForce, input.wallThickness, d)
+        val qc = ECP2025WallShear.ductileConcreteStress(input.fcu, hw, input.wallLength, input.axialLoad * 1000.0, ac, GAMMA_C)
+        val muReq = ECP2025WallShear.requiredShearSteelRatio(qu, qc, input.fyv, GAMMA_S)
+        val cap = ECP2025WallShear.maxShearStress(input.fcu, GAMMA_C)
+        return WallShearEval(qu, qc, ECP2025WallShear.alphaC(hw, input.wallLength), hw / input.wallLength, muReq, cap)
+    }
+
     private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double
+        input: ShearWallInput, Vc: Double, d: Double, shearRatio: Double = 0.0
     ): RebarResult {
         val bw = input.wallThickness
         val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
         val ordinary = input.wallType == WallType.ORDINARY
         val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
         val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
-        val reqPerM = minHorizontalRatio(input) * bw * 1000.0                    // mm2/m, both faces
+        val reqPerM = max(minHorizontalRatio(input), shearRatio) * bw * 1000.0   // mm2/m, both faces
         val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
         val perM = 2 * Math.ceil(1000.0 / s).toInt()
         val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s

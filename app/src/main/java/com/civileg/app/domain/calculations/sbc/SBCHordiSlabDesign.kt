@@ -40,6 +40,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         private const val PHI_SHEAR = 0.75
 
         // SBC 304 limits
+        /** Keeps a number+unit run left-to-right inside an Arabic sentence (Unicode LTR isolate). */
+        private fun ltr(s: String) = "\u2066" + s + "\u2069"
+
         private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304 §6.4
         private const val MIN_TOPPING = 50.0            // mm — SBC (أعلى من ACI بسبب المناخ الحار)
         private const val MAX_RIB_SPACING = 700.0       // mm
@@ -88,19 +91,19 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // 1. SBC 304-specific checks
         // ══════════════════════════════════════════════════════════════════
         if (ribWidth < MIN_RIB_WIDTH) {
-            warnings.add("SBC 304-6.4: عرض الضلع ${ribWidth}مم < ${MIN_RIB_WIDTH}مم (الحد الأدنى)")
+            warnings.add("SBC 304-6.4: عرض الضلع ${ltr("%.0f mm".format(ribWidth))} < ${ltr("%.0f mm".format(MIN_RIB_WIDTH))} (الحد الأدنى)")
         }
         if (toppingThickness < MIN_TOPPING) {
-            warnings.add("SBC 304-6.4: سماكة الـ topping ${toppingThickness}مم < ${MIN_TOPPING}مم (الحد الأدنى للمناخ الحار)")
+            warnings.add("SBC 304-6.4: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < ${ltr("%.0f mm".format(MIN_TOPPING))} (الحد الأدنى للمناخ الحار)")
         }
         if (ribSpacing > MAX_RIB_SPACING) {
-            warnings.add("SBC 304-6.4: تباعد الضلوع ${ribSpacing}مم > ${MAX_RIB_SPACING}مم (الحد الأقصى)")
+            warnings.add("SBC 304-6.4: تباعد الضلوع ${ltr("%.0f mm".format(ribSpacing))} > ${ltr("%.0f mm".format(MAX_RIB_SPACING))} (الحد الأقصى)")
         }
         // SBC 304-CR-2018 9.8.1.3: rib overall depth <= 3.5 x minimum rib width; 9.8.1.8 routes
         // construction outside 9.8.1.1-4 to slab-and-beam design, so this stays a warning and the
         // Table 9.3.1.1 deemed l/h check below still governs as beams.
         if (totalThickness - toppingThickness > 3.5 * ribWidth) {
-            warnings.add("SBC 304 9.8.1.3: عمق الضلع (${totalThickness - toppingThickness}مم) > 3.5 × عرض الضلع (${3.5 * ribWidth}مم) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
+            warnings.add("SBC 304 9.8.1.3: عمق الضلع (${ltr("%.0f mm".format(totalThickness - toppingThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -198,7 +201,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val isShearSafe = designShear <= phiVc
 
         if (!isShearSafe) {
-            warnings.add("SBC 304: القص ${String.format("%.1f", designShear)} كن > φVc ${String.format("%.1f", phiVc)} كن — زِد سماكة الضلع")
+            warnings.add("SBC 304: القص ${ltr(String.format("%.1f kN", designShear))} > ${ltr(String.format("φVc = %.1f kN", phiVc))} — زِد سماكة الضلع")
         }
 
         // Seismic shear check (SBC 304-21.5)

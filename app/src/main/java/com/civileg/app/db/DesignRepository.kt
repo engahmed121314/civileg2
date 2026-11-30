@@ -339,10 +339,12 @@ class DesignRepository @Inject constructor(
         )
     }
 
-    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult) {
+    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult, codeName: String = "ECP") {
         val inputData = JSONObject().apply {
             put("panelMomentX", result.panelMomentX)
             put("panelMomentY", result.panelMomentY)
+            // COMPLETE / INCOMPLETE / FAIL, same key as the slab rows: isSafe=false alone cannot tell incomplete from failed
+            put("assessment", if (result.isSafe) "COMPLETE" else if (result.notAssessedReason != null) "INCOMPLETE" else "FAIL")
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
@@ -354,7 +356,7 @@ class DesignRepository @Inject constructor(
             steelWeight = 0.0, // NOT ISSUED: flat-slab bar schedule incomplete; the engine upper bound is not stored as a quantity
             totalCost = 0.0,
             result = result,
-            codeUsed = "ECP/ACI",
+            codeUsed = if (codeName == "ACI") "ACI 318-14 (from SBC 304-CR-18 text)" else codeName,
             inputData = inputData
         )
     }

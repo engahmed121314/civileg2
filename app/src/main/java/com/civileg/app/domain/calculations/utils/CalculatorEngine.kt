@@ -250,6 +250,8 @@ class CalculatorEngine @Inject constructor(
         val isCombined: Boolean = false,
         val distanceBetweenColumns: Double = 0.0,
         val reinforcementTopX: Int = 0,
+        /** Transverse bottom bar diameter (mm) of a combined footing; 0 = same as [barDiameter]. */
+        val transverseBarDiameter: Int = 0,
         /** Top bar straight length (mm, cover to cover) and hook tail (mm, 0 = none); source text in [topLengthSource]. */
         val topBarLength: Double = 0.0,
         val topBarHookLength: Double = 0.0,
@@ -1890,7 +1892,10 @@ class CalculatorEngine @Inject constructor(
             // The engine now owns the code-dependent design; this block only maps its result
             // onto SlabResult. lx/ly are metres here, the engines work in mm.
             // ECP: cover from Table 4-13 for the chosen exposure class (never less than the bar diameter) and d from the real bar diameter.
-            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode).getMinCover()
+            // SBC: SBC 304-CR-2018 Table 20.6.1.3.1, slab not exposed to weather or ground, 20 mm (exposure is not asked on this page; stated in the notes).
+            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
+            val sbcAci = domainCode != DesignCode.ECP
+            val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
             val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
             val shortM = min(lx, ly)
             val longM = max(lx, ly)
@@ -1914,6 +1919,15 @@ class CalculatorEngine @Inject constructor(
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED,
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED
                 )
+                if (sbcAci) {
+                    // SBC 304-CR-2018 gives no coefficient table for a simply supported two-way panel (8.10 direct design needs column-supported continuous panels).
+                    // 8.2.1 permits any procedure satisfying equilibrium: the short-direction strips carry the full load (wu lx^2/8), the long direction gets As,min (Table 8.6.1.1).
+                    val sb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
+                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Short strip")
+                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpan, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)")
+                    muX = wu * shortM * shortM / 8.0
+                    muY = 0.0
+                } else {
                 val tw = slabEngine.designTwoWaySlab(
                     fcu, fy, ts, shortSpan, longSpan, supports, wu, LoadCombination.DEAD_LIVE
                 )
@@ -1924,17 +1938,13 @@ class CalculatorEngine @Inject constructor(
                 // design for the larger of mid-span/support and pre-scale their long-direction
                 // coefficient by 1/ratio², i.e. they use lx² for both directions.
                 val c = tw.momentCoefficients
-                muX = when (domainCode) {
-                    DesignCode.ECP -> c.positiveShort * wu * shortM * shortM
-                    DesignCode.ACI, DesignCode.SBC -> max(c.positiveShort, c.negativeShort) * wu * shortM * shortM
-                }
-                muY = when (domainCode) {
-                    DesignCode.ECP -> c.positiveLong * wu * longM * longM
-                    DesignCode.ACI, DesignCode.SBC -> max(c.positiveLong, c.negativeLong) * wu * shortM * shortM
+                muX = c.positiveShort * wu * shortM * shortM
+                muY = c.positiveLong * wu * longM * longM
                 }
             } else {
                 val mu = wu * shortM * shortM / 8.0
-                mainRes = slabEngine.designOneWaySlab(
+                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Slab strip")
+                else slabEngine.designOneWaySlab(
                     fcu, fy, ts, shortSpan, mu, wu * shortM / 2.0, LoadCombination.DEAD_LIVE
                 )
                 secondaryRes = null
@@ -1948,10 +1958,15 @@ class CalculatorEngine @Inject constructor(
             // (ACISlab·SBCSlab), max min(3h, getMaxBarSpacing()).
             InputGuard.positive("preferredDiameter", preferredDiameter)
             val minSpacing = if (domainCode == DesignCode.ECP) 50.0 else 100.0
-            val maxSpacing = minOf(3.0 * ts, slabEngine.getMaxBarSpacing())
+            val sbcSb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
+            // SBC: one-way 7.7.2.3 (3h, 450) and Table 24.3.2 crack-control spacing; two-way 8.7.2.2 (2h, 450 at critical sections). ECP/legacy: min(3h, engine limit).
+            val crackLimit = if (sbcAci && !isTwoWay) sbcSb.crackSpacingLimit(fy, slabCover) else Double.POSITIVE_INFINITY
+            val maxSpacing = if (sbcAci) (if (isTwoWay) sbcSb.maxSpacingTwoWay(ts) else minOf(sbcSb.maxSpacingOneWay(ts), crackLimit)) else minOf(3.0 * ts, slabEngine.getMaxBarSpacing())
+            // One-way secondary (shrinkage and temperature) steel: spacing lesser of 4h and 300 mm (SBC 24.4.3.3).
+            val secondaryMaxSpacing = if (sbcAci && !isTwoWay) minOf(4.0 * ts, 300.0) else maxSpacing
             val barArea = PI / 4.0 * preferredDiameter * preferredDiameter
-            fun placeBar(required: Double): Pair<Double, Double> {
-                val spacing = (barArea * 1000.0 / max(required, 1.0)).coerceIn(minSpacing, maxSpacing)
+            fun placeBar(required: Double, maxS: Double = maxSpacing): Pair<Double, Double> {
+                val spacing = (barArea * 1000.0 / max(required, 1.0)).coerceIn(minSpacing, maxS)
                 return spacing to barArea * 1000.0 / spacing
             }
 
@@ -1960,8 +1975,9 @@ class CalculatorEngine @Inject constructor(
 
             val secondaryRequired = if (secondaryRes != null) secondaryRes.requiredReinforcement
                 else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7 (p.6-7): distribution steel >= 1/5 of main steel area
+                else if (sbcAci) sbcSb.asMin(fy, ts)  // SBC 24.4.3.2 / Table 7.6.1.1: shrinkage and temperature steel
                 else slabEngine.getMinReinforcementRatio() * 1000.0 * ts  // one-way temp/shrinkage steel
-            val (secondarySpacing, secondaryProvided) = placeBar(secondaryRequired)
+            val (secondarySpacing, secondaryProvided) = placeBar(secondaryRequired, secondaryMaxSpacing)
             val secondarySafe = (secondaryRes == null || secondaryRes.isSafe) &&
                 secondaryProvided >= secondaryRequired - 1e-6
             val secondaryBar = ReinforcementBar(spacing = secondarySpacing, diameter = preferredDiameter)
@@ -1981,11 +1997,14 @@ class CalculatorEngine @Inject constructor(
             val vu = wu * shortM / 2.0
             val flexureSafe = mainProvided >= mainRequired - 1e-6
             val shearSafe = vu <= mainRes.shearCapacity
-            val thicknessSafe = ts >= mainRes.minThickness
+            // SBC/ACI: Table 7.3.1.1 is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit; ECP keeps its 6-2-1-2-1 minimum.
+            val thicknessSafe = sbcAci || ts >= mainRes.minThickness
             // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
-            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed) else null
+            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed)
+                else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
+            // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
             val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
-            val serviceabilityDone = defl != null && crack != null && defl.exempt && crack.exempt
+            val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
             val serviceChecks = buildList {
                 if (defl != null) add(DesignSafetyCheck(if (defl.exempt) "Deflection (check exempt)" else "Deflection (required, NOT ASSESSED)", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt))
                 if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
@@ -1994,6 +2013,13 @@ class CalculatorEngine @Inject constructor(
                 add("Supports: all edges simply supported (continuous or fixed edges are not supported on this page); no support top steel is designed")
                 if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt, " else "check required, NOT ASSESSED, ") + defl.text)
                 if (crack != null) add("Cracking: " + crack.text)
+                if (sbcAci) {
+                    add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from SBC 304-CR-18 text (SBC adopts ACI 318-14 clause for clause); anything SBC does not print is NOT ASSESSED" else ""))
+                    add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
+                    add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
+                    if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
+                    else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
+                }
                 if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13 p.4-72, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (El-Leithy Solid Slabs p.94)")
                 if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9 p.6-7): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
             }
@@ -2009,22 +2035,22 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Design Moment",
-                    formula = if (isTwoWay) "M = α·wu·L² (coefficient method)" else "M = wu·L²/8",
-                    formulaWithValues = "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
+                    formula = if (sbcAci && isTwoWay) "Mx = wu·lx²/8 (short strips carry the full load, SBC 8.2.1; long direction As,min)" else if (isTwoWay) "M = α·wu·L² (coefficient method)" else "M = wu·L²/8",
+                    formulaWithValues = if (muY <= 0.0) "Mx = ${"%.2f".format(muX)} kN·m/m, long direction: As,min governs (no moment is designed)" else "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
                     result = "Mx = ${"%.2f".format(muX)} kN·m/m", unit = "kN·m/m",
                     codeReference = ref
                 ),
                 CalculationStep(
-                    stepNumber = 3, title = "Minimum Thickness",
-                    formula = "ts ≥ hmin (code deflection limit)",
+                    stepNumber = 3, title = if (sbcAci) "Deflection exemption (Table 7.3.1.1)" else "Minimum Thickness",
+                    formula = if (sbcAci) "h ≥ l/20·(0.4 + fy/700) exempts the deflection calculation (7.3.1.1, 7.3.1.1.1)" else "ts ≥ hmin (code deflection limit)",
                     formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(mainRes.minThickness)} mm",
-                    result = if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
+                    result = if (sbcAci) (if (defl.exempt) "exempt" else "NOT ASSESSED (deflection calculation required)") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
                     codeReference = ref, isPass = thicknessSafe,
-                    status = if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                    status = if (sbcAci && !defl.exempt) StepStatus.WARNING else if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),
                 CalculationStep(
                     stepNumber = 4, title = "Main Flexural Steel",
-                    formula = "As = M / (0.87fy·j·d)",
+                    formula = if (sbcAci) "ρ = 0.85f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))], Rn = Mu/(φ b d²), φ from Table 21.2.2, As ≥ As,min (Table 7.6.1.1)" else "As = M / (0.87fy·j·d)",
                     formulaWithValues = "As,req = ${"%.0f".format(mainRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(mainSpacing)} mm",
                     result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = flexureSafe,
@@ -2032,7 +2058,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 5, title = "Secondary Steel",
-                    formula = if (domainCode == DesignCode.ECP) "As,sec = max(0.2·As,main (6-2-1-2-3 item 7), long-direction design)" else "As,sec = ρmin·b·h (or long-direction design)",
+                    formula = if (domainCode == DesignCode.ECP) "As,sec = max(0.2·As,main (6-2-1-2-3 item 7), long-direction design)" else "As,sec = As,min (Table 7.6.1.1 / 8.6.1.1) on b·h",
                     formulaWithValues = "As,req = ${"%.0f".format(secondaryRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(secondarySpacing)} mm",
                     result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = secondarySafe,
@@ -2040,7 +2066,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 6, title = "Shear Check",
-                    formula = "vu = wu·L/2 ≤ vc",
+                    formula = if (sbcAci) "vu = wu·L/2 ≤ φVc = 0.75·0.17√f'c·b·d (22.5.6.1 with Nu = 0, Table 21.2.1)" else "vu = wu·L/2 ≤ vc",
                     formulaWithValues = "vu = ${"%.2f".format(vu)} kN/m vs vc = ${"%.2f".format(mainRes.shearCapacity)} kN/m",
                     result = if (shearSafe) "OK" else "Shear reinforcement required", unit = "kN/m",
                     codeReference = ref, isPass = shearSafe,
@@ -2069,9 +2095,9 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
-                    DesignSafetyCheck("Min Thickness", ts, mainRes.minThickness, "mm", thicknessSafe)
-                ) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe)) else emptyList()) + serviceChecks,
-                suggestions = mainRes.warnings + mainRes.codeNotes + serviceNotes,
+                ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, mainRes.minThickness, "mm", thicknessSafe))) +
+                (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe)) else emptyList()) + serviceChecks,
+                suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.warnings + mainRes.codeNotes + serviceNotes,
                 serviceabilityAssessed = serviceabilityDone,
                 coverMm = slabCover,
                 exposureClass = if (isEcp) exposureClass else 0,
@@ -2135,8 +2161,13 @@ class CalculatorEngine @Inject constructor(
                 if (code == DesignCode.ECP || r.spacing <= 0.0) r.numberOfBars else ceil(combinedRes.requiredWidth / r.spacing).toInt()
             val numBarsX = acrossWidth(combinedRes.reinforcement).takeIf { it > 0 }
                 ?: max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
+            // ACI/SBC: the transverse mat is the designed column-strip steel (engine's transverseReinforcement), the governing (largest provided) strip applied
+            // over the full length: conservative, no strip zoning is invented. ECP maps its own count (whole-width) as before.
+            val stripGov = if (code == DesignCode.ECP) null
+                else combinedRes.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
+            val transDia = stripGov?.barDiameter?.toInt() ?: barDia
             val numBarsY = (if (code == DesignCode.ECP) combinedRes.transverseReinforcement.firstOrNull()?.numberOfBars else null)?.takeIf { it > 0 }
-                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / spacing).toInt())
+                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / (stripGov?.spacing ?: spacing)).toInt())
             val topMat = combinedRes.topReinforcement
             val topCount = topMat?.let { acrossWidth(it) } ?: 0
             val barAreaSingle = PI / 4.0 * barDia * barDia
@@ -2149,7 +2180,8 @@ class CalculatorEngine @Inject constructor(
             val topHookMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, combinedRes.requiredThickness, coverTopMm) else 0.0
             val totalLengthTop = topCount * (topStraightMm + topHookMm) / 1000.0
             val topAreaSingle = PI / 4.0 * topDiaMm * topDiaMm
-            val steelWeight = ((totalLengthX + totalLengthY) * barAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
+            val transAreaSingle = PI / 4.0 * transDia * transDia
+            val steelWeight = (totalLengthX * barAreaSingle + totalLengthY * transAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
             val cost = concreteVolume * 120.0 + steelWeight * 1.5
             val safetyChecks = listOf(
                 DesignSafetyCheck("Soil Bearing", combinedRes.soilPressure, soil, "kPa", combinedRes.soilPressure <= soil),
@@ -2168,7 +2200,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = combinedRes.isSafe, code = code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
-                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),

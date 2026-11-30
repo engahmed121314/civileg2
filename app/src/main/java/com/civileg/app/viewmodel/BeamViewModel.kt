@@ -170,7 +170,24 @@ class BeamViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current beam design (null when no result). */
-    fun buildDxfDrawing(forScreen: Boolean = false): com.civileg.app.utils.DxfDrawable? {
+    /**
+     * The distinct cross-sections the current result can draw. The design gives ONE longitudinal bar set for the whole beam
+     * (no curtailment), so the only thing that differs along the span is the stirrup spacing: two sections (support zone and
+     * mid-span) when the two spacings differ, otherwise the single designed section.
+     */
+    fun drawingSectionCuts(): List<com.civileg.app.utils.BeamSectionCut> {
+        val res = _result.value ?: return emptyList()
+        val sup = res.stirrups.spacingAtSupport
+        return if (sup > 0.0 && kotlin.math.abs(sup - res.stirrups.spacing) > 1e-6)
+            listOf(com.civileg.app.utils.BeamSectionCut.SUPPORT, com.civileg.app.utils.BeamSectionCut.MID)
+        else listOf(com.civileg.app.utils.BeamSectionCut.A)
+    }
+
+    fun buildDxfDrawing(
+        forScreen: Boolean = false,
+        part: com.civileg.app.utils.BeamSheetPart = com.civileg.app.utils.BeamSheetPart.ALL,
+        sectionCut: com.civileg.app.utils.BeamSectionCut = com.civileg.app.utils.BeamSectionCut.A
+    ): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         // The file export is issued once every numeric check passes. While the code review still lists unresolved
         // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
@@ -193,6 +210,8 @@ class BeamViewModel @Inject constructor(
             supportZoneMm = res.stirrups.condensationZoneLength,
             fyMpa = lastFy,
             fcuMpa = lastFcu,
+            part = part,
+            sectionCut = sectionCut,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),

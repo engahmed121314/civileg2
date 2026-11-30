@@ -22,12 +22,20 @@ internal object SeismicExportStatus {
     /** Listed assessed check for the report: shown as a FAIL row (passed=false, notAssessed=false). */
     fun checks(heightM: Double, heightLimitM: Double?, heightLimitOk: Boolean?): List<GenericSafetyCheck> =
         if (heightLimitOk == false && heightLimitM != null) listOf(
-            GenericSafetyCheck(
-                name = "Building height limit for the structural system / seismic design category",
+            if (heightLimitM < 0.0) GenericSafetyCheck(
+                // Table 12-1 "NP": the system is not permitted in this SDC at any height.
+                name = "Structural system permitted in this seismic design category (NP = not permitted)",
+                calculated = heightM, limit = 0.0, unit = "m", passed = false,
+                reference = SBC_TABLE_12_1, notAssessed = false
+            ) else GenericSafetyCheck(
+                name = "Structural height hn <= limit for the structural system in this seismic design category",
                 calculated = heightM, limit = heightLimitM, unit = "m", passed = false,
-                reference = "SBC 301-CR-2018 Table 12.2-1", notAssessed = false
+                reference = SBC_TABLE_12_1, notAssessed = false
             )
         ) else emptyList()
+
+    /** SBC 301-CR-2018 Table 12-1, "Structural system limitations including structural height hn (m)" columns B..F (printed pp.98-99). */
+    const val SBC_TABLE_12_1 = "SBC 301-CR-2018 Table 12-1 (height limits by SDC, printed pp.98-99; section 12.2.1)"
 
     /** Required checks (interstorey drift, P-delta, member design) are absent: always pending. */
     @Suppress("UNUSED_PARAMETER")

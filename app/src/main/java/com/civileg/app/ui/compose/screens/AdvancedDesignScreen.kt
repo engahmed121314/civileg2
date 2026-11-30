@@ -165,6 +165,9 @@ private class AdvancedFormState {
     var slabCode by mutableStateOf(DesignCode.ECP)
     var slabKind by mutableStateOf(SlabKind.SOLID)
     var slabCombo by mutableStateOf(LoadCombination.DEAD_LIVE)
+    var slWaffleMoment by mutableStateOf("")
+    var slWaffleD by mutableStateOf("")
+    var slWaffleAs by mutableStateOf("")
     var slFcu by mutableStateOf("30")
     var slFy by mutableStateOf("400")
     var slDead by mutableStateOf("6")
@@ -307,7 +310,7 @@ private fun AdvancedFormState.slabSignature() = inputSignature(
     slSpan1, slSpan2, slWidth, slRibWidth, slRibSpacing, slRibDepth,
     slBlockWidth, slBlockHeight, slColumnSize, slDropThickness, slDropSize,
     slEdge, slDropPanel, slColCapital, slTendon, slPrestressForce,
-    slEccentricity, slTopping, slPrestressType
+    slEccentricity, slTopping, slPrestressType, slWaffleMoment, slWaffleD, slWaffleAs
 )
 
 private fun AdvancedFormState.settlementSignature() = inputSignature(
@@ -493,7 +496,10 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                     ribSpacing = form.slRibSpacing.num("rib spacing"),
                     shortSpan = form.slSpan1.num("short span"),
                     longSpan = form.slSpan2.num("long span"),
-                    supportConditions = supports
+                    supportConditions = supports,
+                    analysisMomentKnMPerM = if (form.slWaffleMoment.isBlank()) null else form.slWaffleMoment.num("factored positive analysis moment kNm/m"),
+                    adoptedEffectiveDepthMm = if (form.slWaffleD.isBlank()) null else form.slWaffleD.num("adopted effective depth d mm"),
+                    adoptedSteelAreaMm2PerRib = if (form.slWaffleAs.isBlank()) null else form.slWaffleAs.num("adopted As mm2 per rib")
                 )
                 SlabKind.POST_TENSIONED -> SlabType.PostTensioned(
                     thickness = form.slThickness.num("thickness"),
@@ -1412,7 +1418,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         CodeChips(
             options = DesignCode.entries,
             selected = form.slabCode,
-            label = { it.name },
+            label = { if (form.slabKind == SlabKind.WAFFLE && it == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-18 text" else it.name },
             onSelected = { form.slabCode = it }
         )
         Spacer(Modifier.height(8.dp))
@@ -1425,7 +1431,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
+            NumField(if (form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) "f'c cylinder (MPa), entered directly" else "fcu (MPa)", form.slFcu, Modifier.weight(1f)) { form.slFcu = it }
             NumField("fy (MPa)", form.slFy, Modifier.weight(1f)) { form.slFy = it }
         }
     }
@@ -1478,7 +1484,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NumField("Rib width (mm)", form.slRibWidth, Modifier.weight(1f)) { form.slRibWidth = it }
                 NumField("Rib spacing (mm)", form.slRibSpacing, Modifier.weight(1f)) { form.slRibSpacing = it }
-                NumField("Rib depth (mm)", form.slRibDepth, Modifier.weight(1f)) { form.slRibDepth = it }
+                NumField("Rib depth below topping (mm)", form.slRibDepth, Modifier.weight(1f)) { form.slRibDepth = it }
             }
         }
         SlabKind.TWO_WAY -> item {
@@ -1548,7 +1554,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             onSelected = { form.slabCombo = it }
         )
     }
+    if (form.slabKind == SlabKind.WAFFLE && form.slabCode != DesignCode.ECP) {
+        item {
+            ResultCard("Optional adopted section, positive moment only") {
+                AppTextBlock("Leave all blank for geometry checks only. Otherwise enter all three. Web-only capacity, no bar selection or fabrication approval. Negative moment, axial force and compression steel are out of scope.")
+                NumField("Factored positive design moment from analysis (kNm/m)", form.slWaffleMoment, Modifier.fillMaxWidth()) { form.slWaffleMoment = it }
+                NumField("Adopted effective depth d (mm)", form.slWaffleD, Modifier.fillMaxWidth()) { form.slWaffleD = it }
+                NumField("Adopted tensile steel As (mm² per rib)", form.slWaffleAs, Modifier.fillMaxWidth()) { form.slWaffleAs = it }
+            }
+        }
+    }
     item { CalculateButton(onCalculate) }
+    result?.waffleReview?.let { review ->
+        item { StatusBanner(isSafe = false, incomplete = !review.hasFailure) }
+        item { NotesCard(listOf(review.referenceLabel), review.notes) }
+        item { ResultCard("SBC two-way joist geometry, removable forms") {
+            review.geometryChecks.forEach { check ->
+                ResultRow(check.name + " (" + check.source + ")", "${fmt(check.actual)} / ${fmt(check.limit)} ${check.unit}: ${if (check.passed) "PASS" else "FAIL"}")
+            }
+            ResultRow("Topping temperature minimum only (24.4.3.2 p.197)", "${fmt(review.toppingTemperatureMinimumMm2PerM)} mm²/m")
+            ResultRow("Temperature spacing maximum (24.4.3.3 p.194)", "${fmt(review.toppingTemperatureMaxSpacingMm)} mm")
+        } }
+        item { ResultCard("Adopted positive-moment web section") {
+            val section = review.section
+            if (section == null) AppTextBlock("NOT ASSESSED: optional analysis moment, d and As have not been supplied.")
+            else {
+                ResultRow("Moment demand per rib", "${fmt(section.momentPerRibKnM)} kNm")
+                ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
+                ResultRow("Beta1 / tensile strain / phi", "${fmt(section.beta1,4)} / ${fmt(section.tensileStrain,5)} / ${fmt(section.phi,4)}")
+                ResultRow("phi Mn web-only", "${fmt(section.phiMnKnM)} kNm")
+                ResultRow("Capacity and strain >= 0.004 (8.3.3.1 p.51)", if (section.passed) "PASS, full design INCOMPLETE" else "FAIL, full design INCOMPLETE")
+            }
+        } }
+        return
+    }
     result?.let { r ->
         item { StatusBanner(isSafe = r.flexureResult.isSafe) }
         item {

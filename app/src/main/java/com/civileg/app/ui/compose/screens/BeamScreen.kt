@@ -5,6 +5,8 @@ import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -419,9 +421,23 @@ fun BeamScreen(
                     }
                     // The sheet is the same in every view mode; size the card to the fitted sheet so no empty dark area is left below it.
                     val cardWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 32f
-                    val drawingHeightDp = remember(res, cardWidthDp) {
-                        viewModel.buildDxfDrawing(true)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, cardWidthDp, 780) } ?: baseHeightDp
+                    // View modes: all = full sheet, elevation = side view, section = cross-section (stepped through the distinct
+                    // sections of the beam), reinforcement = bar shapes and schedule. Only the full sheet is the export sheet.
+                    val sheetPart = when (selectedViewMode) {
+                        1 -> com.civileg.app.utils.BeamSheetPart.ELEVATION
+                        2 -> com.civileg.app.utils.BeamSheetPart.SECTION
+                        3 -> com.civileg.app.utils.BeamSheetPart.REBAR
+                        else -> com.civileg.app.utils.BeamSheetPart.ALL
                     }
+                    val sectionCuts = remember(res) { viewModel.drawingSectionCuts() }
+                    var selectedCutIndex by remember(res) { mutableStateOf(0) }
+                    val sectionCut = sectionCuts.getOrElse(selectedCutIndex) { com.civileg.app.utils.BeamSectionCut.A }
+                    val viewSheet = remember(res, sheetPart, sectionCut) { viewModel.buildDxfDrawing(true, sheetPart, sectionCut) }
+                    val showCutChips = sheetPart == com.civileg.app.utils.BeamSheetPart.SECTION && sectionCuts.size > 1 && viewSheet != null
+                    val chipBarDp = if (showCutChips) 76 else 0
+                    val drawingHeightDp = remember(viewSheet, cardWidthDp) {
+                        (viewSheet?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, cardWidthDp, 780) } ?: baseHeightDp)
+                    } + chipBarDp
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.column_drawing_title),
@@ -432,8 +448,43 @@ fun BeamScreen(
                         drawingHeightDp = drawingHeightDp,
                         drawingContent = {
                             run {
-                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
-                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                val sheet = viewSheet
+                if (sheet != null) Column(Modifier.fillMaxSize()) {
+                    if (showCutChips) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            sectionCuts.forEachIndexed { i, cut ->
+                                FilterChip(
+                                    selected = i == selectedCutIndex,
+                                    onClick = { selectedCutIndex = i },
+                                    label = {
+                                        AppText(
+                                            when (cut) {
+                                                com.civileg.app.utils.BeamSectionCut.SUPPORT -> stringResource(R.string.beam_cut_support)
+                                                com.civileg.app.utils.BeamSectionCut.MID -> stringResource(R.string.beam_cut_mid)
+                                                com.civileg.app.utils.BeamSectionCut.A -> stringResource(R.string.beam_cut_single)
+                                            },
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        AppText(
+                            stringResource(R.string.beam_cut_same_bars),
+                            fontSize = 10.sp,
+                            color = androidx.compose.ui.graphics.Color(0xAAFFFFFF),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                    androidx.compose.runtime.key(sheetPart, sectionCut) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                        }
+                    }
+                }
                 else ProfessionalBeamDrawing(
                                 beamWidth = res.width.toDouble(),
                                 beamDepth = res.depth.toDouble(),
