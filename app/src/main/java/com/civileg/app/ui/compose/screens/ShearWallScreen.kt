@@ -315,7 +315,7 @@ fun ShearWallScreen(
                             "${"%.1f".format(result.momentCapacity)} kN.m")
                         DesignResultRow(stringResource(R.string.axial_capacity),
                             "${"%.1f".format(result.axialCapacity)} kN")
-                        DesignResultRow(stringResource(R.string.sw_bending_moment),
+                        DesignResultRow("Compression block depth a",
                             "${"%.1f".format(result.compressionDepth)} mm")
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
@@ -339,9 +339,9 @@ fun ShearWallScreen(
                     ResultCard(isSafe = result.shearOk) {
                         DesignResultRow(stringResource(R.string.shear_capacity),
                             "${"%.1f".format(result.shearCapacity)} kN")
-                        DesignResultRow("Concrete (φVc)",
+                        DesignResultRow("Concrete shear Vc",
                             "${"%.1f".format(result.concreteShearCapacity)} kN")
-                        DesignResultRow("Steel (φVs)",
+                        DesignResultRow("Steel shear Vs",
                             "${"%.1f".format(result.steelShearCapacity)} kN")
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
@@ -356,17 +356,16 @@ fun ShearWallScreen(
                     }
                 }
 
-                // Boundary Element
-                item { DesignSectionHeader(stringResource(R.string.sw_boundary_element), Icons.Default.SquareFoot) }
+                // End-zone (concentrated) steel, ductile walls only: ECP 203-2025 6-8-3-3-3, printed p.6-91
+                result.boundaryElementReinforcement?.let { be ->
+                    item { DesignSectionHeader(stringResource(R.string.sw_boundary_element), Icons.Default.SquareFoot) }
 
-                item {
-                    ResultCard(isSafe = result.boundaryElementType == BoundaryElementType.NONE ||
-                        result.boundaryElementReinforcement?.let { it.ratio >= 0.9 } == true) {
-                        DesignResultRow(stringResource(R.string.type), result.boundaryElementType.displayName)
-                        result.boundaryElementReinforcement?.let { be ->
-                            DesignResultRow("Rebar", "${be.bars}Φ${be.diameter} @ ${be.spacing} mm")
+                    item {
+                        ResultCard(isSafe = be.ratio >= 1.0) {
+                            DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
+                            DesignResultRow("Ties spacing s0", "${be.spacing} mm")
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
-                            DesignResultRow("As Required", "${"%.0f".format(be.requiredArea)} mm²")
+                            DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
                     }
                 }
@@ -384,15 +383,17 @@ fun ShearWallScreen(
                     }
                 }
 
-                // Slenderness
-                item { DesignSectionHeader(stringResource(R.string.sw_stability), Icons.Default.Height) }
+                // Wall thickness rule bw >= hu/10 (ECP 203-2025 6-8-3-2, printed p.6-90), ductile walls only
+                if (result.safetyChecks.any { it.name.startsWith("Thickness") }) {
+                    item { DesignSectionHeader(stringResource(R.string.sw_stability), Icons.Default.Height) }
 
-                item {
-                    ResultCard(isSafe = result.slendernessOk) {
-                        DesignResultRow(stringResource(R.string.sw_h_t_ratio), "${"%.1f".format(result.slendernessRatio)}")
-                        DesignResultRow(stringResource(R.string.sw_limit), "25.0")
-                        DesignResultRow(stringResource(R.string.status),
-                            if (result.slendernessOk) stringResource(R.string.pile_ok) else "Exceeds limit — 2nd order analysis needed")
+                    item {
+                        ResultCard(isSafe = result.slendernessOk) {
+                            DesignResultRow("hu / bw", "${"%.1f".format(result.slendernessRatio)}")
+                            DesignResultRow(stringResource(R.string.sw_limit), "10.0")
+                            DesignResultRow(stringResource(R.string.status),
+                                if (result.slendernessOk) stringResource(R.string.pile_ok) else "bw < hu/10")
+                        }
                     }
                 }
 

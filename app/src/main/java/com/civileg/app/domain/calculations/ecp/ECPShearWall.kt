@@ -51,7 +51,8 @@ class ECPShearWall : ShearWallDesign {
 
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        private val SMALL_BAR_DIAMETERS = listOf(8.0, 10.0, 12.0, 14.0, 16.0)
+        // Distributed bars >= 10 mm: ECP 203-2025 6-8-3-3-1 (b) and 6-8-3-3-2 (b), printed p.6-91
+        private val SMALL_BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0)
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -104,13 +105,7 @@ class ECPShearWall : ShearWallDesign {
                 flangeW, flangeT, effectiveBw))
         }
 
-        // Input validation
-        if (Lw < 5 * bw) {
-            warnings.add("ECP: Wall length < 5× thickness — may behave as a column")
-        }
-        if (bw < 150.0) {
-            warnings.add("ECP: Wall thickness < 150mm — minimum recommended")
-        }
+        // (Removed: "Lw < 5 bw" and "bw < 150 mm" warnings had no printed ECP 203-2025 source.)
 
         // ── 1. Compression zone depth (a) ──────────────────────────
         val c = calculateNeutralAxisDepth(
@@ -200,10 +195,14 @@ class ECPShearWall : ShearWallDesign {
 
         // ── 7. Slenderness check ───────────────────────────────────
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Slenderness (H/t)", slendernessRatio, 25.0, "ratio", slenderOk
-        ))
-        codeNotes.add(String.format("Slenderness H/t = %.1f (limit 25)", slendernessRatio))
+        if (thicknessRuleApplies(input)) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
+            ))
+            codeNotes.add(String.format(
+                "bw >= hu/10 (ECP 203-2025 6-8-3-2, printed p.6-90): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                input.wallHeight, input.wallHeight / 10.0, bw))
+        }
 
         // ── 8. Quantities per story ────────────────────────────────
         val concreteVolPerStory = Lw * bw * input.wallHeight / 1e9  // m³
@@ -216,7 +215,13 @@ class ECPShearWall : ShearWallDesign {
         val totalWeight = vertWeight + horzWeight
 
         // ── 9. Overall safety ──────────────────────────────────────
-        val overallSafe = flexOk && shearOk && slenderOk &&
+        val beOk = beRebar?.let { it.providedArea >= it.requiredArea } ?: true
+        if (beRebar != null) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "End-zone vertical steel (As,req <= As,prov)", beRebar.requiredArea, beRebar.providedArea, "mm2", beOk
+            ))
+        }
+        val overallSafe = flexOk && shearOk && slenderOk && beOk &&
             (couplingResult?.isSafe ?: true)
         val maxUtil = maxOf(flexUtilRatio, shearUtilRatio,
             couplingResult?.utilizationRatio ?: 0.0)
@@ -428,134 +433,52 @@ class ECPShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Check if boundary elements are required and design them.
-     *
-     * ECP 201 (Seismic) / ACI 18.10.6 criteria:
-     *  - Special walls: BE required when c/d > 0.3 (or strain at boundary > 0.003)
-     *  - Ordinary walls: BE when c/d > 0.5
-     *  - Coupled walls: BE when c/d > 0.3
-     *
-     * Boundary element design (when required):
-     *  - Confined end zone with closely spaced ties
-     *  - Minimum longitudinal reinforcement: ρ ≥ 0.01
-     *  - Tie spacing: min(h/4, 6db, 100mm) for special
-     *  - Volume confinement ratio per ECP 201 §8-4
+     * End-zone (concentrated) vertical steel and ties for ductile walls.
+     * ECP 203-2025 6-8-3-3-3, printed pp.6-91/6-92; ordinary walls return NONE.
      */
     override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
         InputGuard.positive("wallLength", input.wallLength)
         InputGuard.positive("wallThickness", input.wallThickness)
 
+        // ECP 203-2025 6-8-3 (concentrated end steel, ties) applies to ductile walls only (6-8-3-1, p.6-90).
+        // No printed ECP criterion for ordinary walls was found: nothing is designed or shown for them.
+        if (input.wallType == WallType.ORDINARY) return Pair(BoundaryElementType.NONE, null)
+
         val Lw = input.wallLength
         val bw = input.wallThickness
-        val d = 0.8 * Lw
-        val cover = input.clearCover
-
-        // Calculate neutral axis depth
         val c = calculateNeutralAxisDepth(
             Mu = input.bendingMoment, Pu = input.axialLoad,
             Lw = Lw, bw = bw, fcu = input.fcu, fy = input.fy
         )
-        val cOverD = c / d
 
-        // ── Determine if boundary element is needed ────────────────
-        val beType = when (input.wallType) {
-            WallType.SPECIAL -> {
-                // Special walls: c/d > 0.3 → special BE
-                // Also check if strain at boundary > 0.003
-                when {
-                    cOverD > 0.3 -> BoundaryElementType.SPECIAL
-                    cOverD > 0.2 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
-            WallType.COUPLED -> {
-                // Coupled walls: similar to special
-                when {
-                    cOverD > 0.3 -> BoundaryElementType.SPECIAL
-                    cOverD > 0.2 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
-            WallType.ORDINARY -> {
-                // Ordinary walls: less stringent
-                when {
-                    cOverD > 0.5 -> BoundaryElementType.SPECIAL
-                    cOverD > 0.35 -> BoundaryElementType.STANDARD
-                    else -> BoundaryElementType.NONE
-                }
-            }
-        }
+        // End-zone length: Fig 6-42 (printed p.6-91) marks the end zone as c/2. User value wins.
+        val beLength = (if (input.endZoneLength > 0) input.endZoneLength else c / 2.0)
+            .coerceIn(bw, Lw / 3.0)
 
-        if (beType == BoundaryElementType.NONE) {
-            return Pair(BoundaryElementType.NONE, null)
-        }
+        // ECP 203-2025 6-8-3-3-3 (c), printed p.6-91: concentrated vertical steel at each wall end
+        // >= 0.2 % of the gross wall concrete area inside the critical zone (>= 0.1 % outside it).
+        // The design section is the base, i.e. inside the critical zone, so 0.2 % governs.
+        // Hand check: Lw 4000, bw 300 -> 0.002 x 4000 x 300 = 2400 mm2 per end.
+        val reqAsBe = 0.002 * Lw * bw
 
-        // ── Boundary element length ─────────────────────────────────
-        val beLength = if (input.endZoneLength > 0) {
-            input.endZoneLength
-        } else {
-            // Auto: max(c, Lw/6) for special, max(c, Lw/4) for ordinary
-            when (input.wallType) {
-                WallType.SPECIAL, WallType.COUPLED -> max(c, Lw / 6.0).coerceAtMost(Lw / 3.0)
-                WallType.ORDINARY -> max(c, Lw / 4.0).coerceAtMost(Lw / 3.0)
-            }
-        }.coerceAtMost(Lw / 3.0).coerceAtLeast(2 * cover + 100.0)
-
-        // ── Longitudinal reinforcement in BE ───────────────────────
-        val beArea = beLength * bw
-        val minLongitAs = 0.01 * beArea  // minimum ρ = 0.01 for BE
-        val fcDesign = 0.67 * input.fcu / GAMMA_C
-        val fsDesign = input.fy / GAMMA_S
-
-        // Required As from compression: Pu_BE ≈ 0.67fcu/γc × (beArea - As) + fy/γs × As
-        val PuBe = input.axialLoad * 1000.0 * (beLength / Lw)  // approximate share
-        var reqAsBe = if (fcDesign > 0) {
-            max(minLongitAs, (PuBe / GAMMA_C - fcDesign * beArea) / (fsDesign - fcDesign))
-        } else minLongitAs
-        reqAsBe = max(0.0, reqAsBe)
-
-        // Select bars
-        var beBarDia = 16.0
-        var beBarCount = 4
-        var beBarSpacing = 100.0
-        for (dia in BAR_DIAMETERS) {
-            val area = PI * dia * dia / 4
-            val count = ceil(reqAsBe / area).toInt().coerceAtLeast(4)
-            val nLayers = ceil(count / 2.0).toInt()  // 2 bars per layer
-            val spacing = if (nLayers > 1) (beLength - 2 * 30.0) / (nLayers - 1) else beLength
-            if (spacing >= 75.0 && spacing <= 200.0 && count <= 12) {
-                beBarDia = dia; beBarCount = count; beBarSpacing = spacing; break
-            }
+        // Bars >= 12 mm (6-8-3-3-3 b). Layout choice (not a code value): first diameter needing <= 12 bars.
+        val candidates = BAR_DIAMETERS.filter { it >= 12.0 }
+        var beBarDia = candidates.last()
+        var beBarCount = ceil(reqAsBe / (PI * beBarDia * beBarDia / 4)).toInt().coerceAtLeast(4)
+        for (dia in candidates) {
+            val n = ceil(reqAsBe / (PI * dia * dia / 4)).toInt().coerceAtLeast(4)
+            if (n <= 12) { beBarDia = dia; beBarCount = n; break }
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // ── Confinement ties ───────────────────────────────────────
-        // ECP 201 §8-4: ρs ≥ 0.12 × fcu / fy × (Ag/Ach - 1)
-        val tieCover = 25.0
-        val coreLength = beLength - 2 * tieCover
-        val coreThickness = bw - 2 * tieCover
-        val Ach = coreLength * coreThickness
-        val requiredVolRatio = if (Ach > 0) {
-            0.12 * input.fcu / input.fy * (beArea / Ach - 1.0)
-        } else 0.0
-
-        // Select tie diameter and spacing
+        // Ties: 6-8-3-3-3 (d), printed p.6-92, refers to the column-tie rule of 6-8-2-2-3 (printed p.6-89, item ي):
+        // s0 = min(8 x smallest bar dia, 24 x tie dia, half the smaller section dimension, 150 mm).
+        // Tie diameter rule below is the app's (no printed value read): UNVERIFIED, listed in the patch notes.
         val tieDia = max(8.0, beBarDia / 4.0).coerceAtLeast(10.0)
-        val tieArea = PI * tieDia * tieDia / 4
-        // Spacing: min(beLength/4, 6×db, 100mm) for special
-        val maxTieSpacing = when (beType) {
-            BoundaryElementType.SPECIAL -> minOf(beLength / 4.0, 6 * beBarDia, 100.0)
-            BoundaryElementType.STANDARD -> minOf(beLength / 3.0, 8 * beBarDia, 150.0)
-            BoundaryElementType.NONE -> 200.0
-        }
-        val tieSpacing = if (requiredVolRatio > 0 && coreLength > 0) {
-            (tieArea * (coreLength - 2 * tieDia) / (requiredVolRatio * Ach))
-                .coerceIn(50.0, maxTieSpacing)
-        } else maxTieSpacing
+        val tieSpacing = minOf(8.0 * beBarDia, 24.0 * tieDia, min(beLength, bw) / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
@@ -563,10 +486,9 @@ class ECPShearWall : ShearWallDesign {
             spacing = tieSpacing.toInt(),
             providedArea = provAsBe,
             requiredArea = reqAsBe,
-            ratio = if (reqAsBe > 0) provAsBe / reqAsBe else 1.0
+            ratio = provAsBe / reqAsBe
         )
-
-        return Pair(beType, rebarResult)
+        return Pair(BoundaryElementType.SPECIAL, rebarResult)
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -690,11 +612,16 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.positive("wallThickness", input.wallThickness)
         InputGuard.positive("wallHeight", input.wallHeight)
 
-        val Hw = input.wallHeight * input.numberOfStories  // total height mm
-        val t = input.wallThickness
-        val ratio = Hw / t
-        return Pair(ratio <= 25.0, ratio)
+        // ECP 203-2025 6-8-3-2 (printed p.6-90): wall thickness >= hu/10, hu = clear storey height.
+        // The app has no clear-height input, so the storey height is used as hu (conservative).
+        // The old H_total/t <= 25 limit had no printed source and is deleted.
+        val ratio = input.wallHeight / input.wallThickness
+        return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
     }
+
+    /** 6-8-3 covers ductile walls only (6-8-3-1, p.6-90). Flanged/barbell walls: Fig 6-42-b not modelled, so skipped. */
+    private fun thicknessRuleApplies(input: ShearWallInput): Boolean =
+        input.wallType != WallType.ORDINARY && input.flangeThickness <= 0.0
 
     // ══════════════════════════════════════════════════════════════════
     // 7. NEUTRAL AXIS DEPTH CALCULATION
