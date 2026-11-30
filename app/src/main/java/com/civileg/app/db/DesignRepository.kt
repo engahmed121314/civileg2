@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.SteelMemberResult
 import com.civileg.app.domain.entities.SteelWarehouseAnalysisResult
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 import javax.inject.Inject
@@ -27,7 +28,8 @@ class DesignRepository @Inject constructor(
     private val tankDao: TankDao,
     private val inventoryDao: InventoryDao
 ) {
-    private val gson = Gson()
+    // A failed hordi check reports an infinite required/utilization value; default Gson throws on Infinity/NaN, which would crash the save (results column).
+    private val gson: Gson = GsonBuilder().serializeSpecialFloatingPointValues().create()
 
     // --- Inventory Operations ---
     fun getAllInventoryItems(): Flow<List<InventoryItem>> = inventoryDao.getAllItems()

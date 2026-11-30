@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -69,10 +70,12 @@ class HordiAssessmentPersistenceTest {
         assertFalse(cap.captured.isSafe)
     }
 
-    @Test fun `saveSlabDesign does not add assessment for other slab types`() = runBlocking {
+    @Test fun `SOLID slab saves its own slab assessment, not the hordi verdict`() = runBlocking {
         val cap = slot<Design>()
-        repo(cap).saveSlabDesign(1L, "s", CalculatorEngine.SlabResult(type = CalculatorEngine.SlabType.SOLID, isSafe = true))
-        assertFalse(JSONObject(cap.captured.inputData).has("assessment"))
+        val solid = CalculatorEngine.SlabResult(type = CalculatorEngine.SlabType.SOLID, isSafe = true)
+        repo(cap).saveSlabDesign(1L, "s", solid)
+        // the hordi classifier is only applied to HOLLOW_BLOCK; SOLID keeps the slab contract value
+        assertEquals(solid.assessment.name, JSONObject(cap.captured.inputData).getString("assessment"))
     }
 
     private fun ecp(moment: Double, bond: BarBondClass, support: SlabSupportCondition, loading: DeflectionLoadingApplicability) =
@@ -113,5 +116,20 @@ class HordiAssessmentPersistenceTest {
         // verdict with a screen-known review failure
         assertEquals(HordiVerdict.Kind.FAIL, HordiVerdict.classify(ok, listOf("Section check failed (ECP rib section)")).kind)
         assertEquals(emptyList<String>(), HordiVerdict.reviewFailures(null))
+    }
+
+    @Test fun `non-finite engine values are stored as null in inputData and the save does not throw`() = runBlocking {
+        // moment 500 kN.m: Eq 4-1/4-2 has no real root, so the engine reports requiredReinforcement = +Infinity
+        // (and utilization = +Infinity because nothing is provided). JSON cannot hold Infinity.
+        val failed = ecp(500.0, BarBondClass.DEFORMED, SlabSupportCondition.SIMPLY_SUPPORTED,
+            DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS)
+        assertFalse(failed.requiredReinforcement.isFinite())
+        val cap = slot<Design>()
+        repo(cap).saveHordiSlabDesign(1L, "inf", failed)
+        val json = JSONObject(cap.captured.inputData)
+        assertTrue(json.isNull("requiredReinforcement"))
+        assertEquals("FAIL", json.getString("assessment"))
+        // results column (gson) must also be written, not throw
+        assertTrue(cap.captured.results.isNotEmpty())
     }
 }
