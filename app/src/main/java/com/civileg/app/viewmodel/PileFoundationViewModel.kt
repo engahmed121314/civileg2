@@ -237,10 +237,12 @@ class PileFoundationViewModel @Inject constructor(
                 safetyChecks.add(
                     GenericSafetyCheck(
                         name = "Axial capacity per pile (load + dragload)",
-                        passed = axialDemandKn <= axialCapKn,
+                        // PILE-NA-1: rock/mixed capacity has no sourced method: never a pass, never a failure
+                        passed = !res.capacityNotAssessed && axialDemandKn <= axialCapKn,
                         calculated = axialDemandKn,
                         limit = axialCapKn,
-                        unit = "kN"
+                        unit = "kN",
+                        notAssessed = res.capacityNotAssessed
                     )
                 )
                 if (res.lateralLoad > 0.0) {
