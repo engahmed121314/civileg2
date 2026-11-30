@@ -130,12 +130,12 @@ class ECPHordiRibEstimateTest {
     fun `minimum steel Eq 4-9 governs very small moments with conservative UNKNOWN bond floor`() {
         // M = 1 kN·m: capped asCalc = 14.3 < min; Eq 4-9 min(1.3·14.3, 97.5)=18.6.
         // Default barBondClass = UNKNOWN → conservative plain-bar floor
-        // 0.0025·150·250 = 93.75 (not the deformed 56.25) → AsReq = 93.75, 1 bar.
+        // 0.0025·150·250 = 93.75 (not the deformed 56.25) → AsReq = 93.75 -> 1 bar by area, raised to the El-Leithy p.3 minimum of 2 bars.
         // Regression (lead): UNKNOWN is unassessed — isSafe MUST be false and
         // bondClassAssessed false even though every numeric check passed.
         val r = design(moment = 1.0)
         assertEquals(93.75, r.requiredReinforcement, 0.5)
-        assertEquals(113.10, r.providedReinforcement, 0.01)
+        assertEquals(226.19, r.providedReinforcement, 0.01) // 2 x 113.097 (was 1 bar = 113.10)
         assertFalse(r.isSafe)
         assertFalse(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.UNKNOWN, r.barBondClass)
@@ -228,5 +228,16 @@ class ECPHordiRibEstimateTest {
         assertFalse(sensitive.serviceabilityAssessed)
         assertFalse(sensitive.engineeringAcceptance)
         assertTrue(sensitive.warnings.any { it.contains("detailed deflection calculation required") })
+    }
+
+    @Test
+    fun `adopted steel is at least 2 bars per El-Leithy p3 and the declared minimum-steel rib passes`() {
+        // Hand: AsReq = 56.25 mm2 (Eq 4-9, deformed, fcu 30); one 12 mm bar = pi*144/4 = 113.10 -> ceil = 1 -> raised to 2:
+        // As,prov = 2 x 113.097 = 226.19 mm2 >= 56.25. c/d = 226.19*347.83/2010/(0.8*211) = 0.232 <= 0.42 (Table 4-1, fy 400).
+        val r = design(moment = 1.0, bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
+        assertEquals(56.25, r.requiredReinforcement, 0.5)
+        assertEquals(226.19, r.providedReinforcement, 0.01)
+        assertTrue(r.isSafe)
+        assertTrue(r.warnings.none { it.contains("At least 2 bars") })
     }
 }

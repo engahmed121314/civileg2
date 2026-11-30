@@ -151,7 +151,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val nBars: Int
         val asProvided: Double
         if (asRequired.isFinite()) {
-            nBars = ceil(asRequired / barArea).toInt().coerceAtLeast(1)
+            // at least 2 bars: El-Leithy "Details of Reinforcement for Beams" p.3 (a rib row holds >= 2 bars), the same rule BeamBarLayout enforces below
+            nBars = ceil(asRequired / barArea).toInt().coerceAtLeast(com.civileg.app.domain.calculations.beam.BeamBarLayout.MIN_BARS_PER_ROW)
             asProvided = nBars * barArea
         } else {
             nBars = 0
