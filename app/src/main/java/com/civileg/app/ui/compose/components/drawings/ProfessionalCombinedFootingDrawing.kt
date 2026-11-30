@@ -405,12 +405,12 @@ fun ProfessionalCombinedFootingDrawing(
             )
             val topLenMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover)
             val topHookMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(longTopDia, footingThickness, cover)
-            val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() + " hook" else ""
+            val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() else ""
             val rows = buildList {
-                add(listOf("\u2460", "Long. bottom", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), (lenMm - 2.0 * cover).toInt().toString()))
-                add(listOf("\u2461", "Trans. bottom", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), (widMm - 2.0 * cover).toInt().toString()))
+                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), (lenMm - 2.0 * cover).toInt().toString()))
+                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), (widMm - 2.0 * cover).toInt().toString()))
                 if (longTopCount > 0) {
-                    add(listOf("\u2462", "Long. top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
+                    add(listOf("\u2462", "Long.top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
                 }
             }
 
@@ -434,8 +434,7 @@ fun ProfessionalCombinedFootingDrawing(
                 val noteY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
                 // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
                 val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
-                val noteLines = wrapNote("Top bars \u2462: cover to cover + one 90\u00b0 hook (12\u03c6), no cut-off. Src: " + com.civileg.app.domain.calculations.utils.CombinedTopBar.SHORT, maxChars) +
-                    wrapNote(com.civileg.app.domain.calculations.utils.CombinedTopBar.BEND_NOTE, maxChars)
+                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203-2025 Table 4-7 p.4-52; El-Leithy p.138/139. No bend arc; not for fabrication.", maxChars)
                 noteLines.forEachIndexed { i, line ->
                     drawTextAnnotated(line, tblLeft, noteY + i * cfg.tableTextSize * 1.3f, textColor, cfg.tableTextSize)
                 }
