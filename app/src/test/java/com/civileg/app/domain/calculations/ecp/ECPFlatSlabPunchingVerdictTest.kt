@@ -13,6 +13,9 @@ class ECPFlatSlabPunchingVerdictTest {
     private val engine = ECPFlatSlab()
 
     private fun check(r: FlatSlabResult, name: String) = r.safetyChecks.first { it.name == name }
+    /** The governing punching row: the studs row when studs are designed, else the plain row. */
+    private fun governingPunching(r: FlatSlabResult) =
+        r.safetyChecks.firstOrNull { it.name == "Punching shear with studs (Eq 4-47)" } ?: check(r, "Punching Shear")
 
     @Test
     fun dropCase_outerSection_matchesHandCalc() {
@@ -36,10 +39,16 @@ class ECPFlatSlabPunchingVerdictTest {
         // so the section is saved with punching shear reinforcement (Eq 4-47): the check passes and studs are designed.
         val r = engine.design(FlatSlabInput())
         assertTrue(r.safetyChecks.none { it.name == "Punching outside drop panel" })
-        val c = check(r, "Punching Shear")
+        assertTrue(r.safetyChecks.none { it.name == "Punching Shear" })
+        val conc = check(r, "Punching, concrete only (Eq 4-46): studs required")
+        assertEquals(846.1, conc.calculated, 846.1 * 0.01)
+        assertEquals(766.3, conc.limit, 766.3 * 0.01)
+        // with studs (Eq 4-47): qsup = 1206 x 350 / (105 x 2476 x 1.15) = 1.412; min(0.537 + 1.412, 2.012) x 2476 x 219 = 1057 kN
+        val c = check(r, "Punching shear with studs (Eq 4-47)")
         assertEquals(846.1, c.calculated, 846.1 * 0.01)
-        assertEquals(766.0, c.limit, 766.0 * 0.01)
+        assertEquals(1057.0, c.limit, 1057.0 * 0.01)
         assertTrue(c.passed)
+        assertTrue(r.codeNotes.any { it.contains("NOT ASSESSED") && it.contains("item 3-b") })
         assertNotNull(r.punchingReinforcement)
         assertNull(r.notAssessedReason)
     }
@@ -58,7 +67,7 @@ class ECPFlatSlabPunchingVerdictTest {
         val r = engine.design(FlatSlabInput(lx = 6000.0, ly = 9000.0, slabThickness = 450.0, columnWidth = 700.0, columnDepth = 700.0))
         if (r.notAssessedReason != null) {
             assertFalse(r.isSafe)
-            assertTrue(check(r, "Punching Shear").passed)
+            assertTrue(governingPunching(r).passed)
         }
         assertFalse(r.isSafe) // aspect ratio > 1.3: never a PASS from the empirical method
     }

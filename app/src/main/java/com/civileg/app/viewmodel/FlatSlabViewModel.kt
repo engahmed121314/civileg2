@@ -230,8 +230,9 @@ class FlatSlabViewModel @Inject constructor(
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
                     // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    // A utilization row above 100% may not sit beside SAFE until the owner's hand check explains it (punching Vu > Vc).
-                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed || res.utilizationRatio > 1.0,
+                    // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
+                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
+                        res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly)

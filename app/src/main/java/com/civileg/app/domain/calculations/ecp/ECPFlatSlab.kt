@@ -277,7 +277,16 @@ class ECPFlatSlab : FlatSlabDesign {
             columnWidth = input.columnWidth, columnDepth = input.columnDepth,
             cover = input.clearCover, panelType = input.panelType
         )
-        safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
+        val studsDesigned = punchingResult.needsReinforcement && punchingResult.vsProvided > 0.0
+        // With studs the governing capacity is the reinforced one (Eq 4-47-a: 0.12 ls sqrt(fcu/gc) + qsup, capped at qsup-max Eq 4-47-c); the concrete-only Vc (Eq 4-46) is information.
+        val punchUtil = if (studsDesigned) punchingResult.vu / punchingResult.vsProvided else punchingResult.utilizationRatio
+        if (studsDesigned) {
+            safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", true))
+            safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
+            codeNotes.add("Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED")
+        } else {
+            safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
+        }
         // Second critical section at d/2 outside the drop panel (slab depth only), shear reduced by the load inside it.
         var outerOk = true
         if (dropOk) {
@@ -301,8 +310,8 @@ class ECPFlatSlab : FlatSlabDesign {
             warnings.add("Punching shear FAILED (ECP 203-2025 4-2-2-3): increase thickness or column size, add a drop panel (re-check its outer section), or revise reinforcement")
         }
         codeNotes.add(String.format(
-            "Punching: Vu=%.1f kN, Vc(concrete)=%.1f kN, bo=%.0f mm, d=%.0f mm, U=%.0f%%",
-            punchingResult.vu, punchingResult.vc, punchingResult.bo, punchingResult.d, punchingResult.utilizationRatio * 100))
+            "Punching: Vu=%.1f kN, Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%",
+            punchingResult.vu, punchingResult.vc, punchingResult.bo, punchingResult.d, punchUtil * 100))
         if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             codeNotes.add(String.format("Shear studs (Eq 4-47, fy<=350): phi%d @ %.0f mm, %d lines, total capacity %.0f kN",
                 punchingResult.studDia.toInt(), punchingResult.studSpacing, punchingResult.studRows, punchingResult.vsProvided))
@@ -367,7 +376,7 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add("Deflection is an estimate: ECP 203-2025 gives Ie, long-term and limit equations but no flat-slab analysis method; the panel is treated as a strip with the Table 6-5 service moments and the provided steel. Incremental limits (Eq 4-78/4-79) need partition data and are not checked.")
         if (!deflOk) warnings.add("Deflection estimate exceeds the ECP 203-2025 limit (Eq 4-74 / 4-76): increase thickness")
 
-        val maxUtil = maxOf(defl.total / defl.limitTotal, punchingResult.utilizationRatio, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
+        val maxUtil = maxOf(defl.total / defl.limitTotal, punchUtil, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
@@ -385,7 +394,7 @@ class ECPFlatSlab : FlatSlabDesign {
                 bars = totalStuds, diameter = punchingResult.studDia.toInt(),
                 spacing = punchingResult.studSpacing.toInt(),
                 providedArea = totalAsStuds, requiredArea = totalAsStuds * 0.9,
-                ratio = 1.0 / punchingResult.utilizationRatio
+                ratio = 1.0 / punchUtil
             )
         } else null
 
