@@ -266,16 +266,16 @@ private fun DrawScope.drawDimensions(l: Float, t: Float, w: Float, h: Float, aW:
 private fun RebarDetailDialog(info: RebarInfo, onDismiss: () -> Unit) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { AppText("تفاصيل السيخ #${info.index + 1}") },
+        title = { AppText(androidx.compose.ui.res.stringResource(R.string.icol_bar_title, info.index + 1)) },
         text = {
             androidx.compose.foundation.layout.Column {
-                AppText("القطر: Ø${info.diameter.toInt()} مم")
-                AppText("المساحة: ${"%.1f".format(info.area)} مم²")
-                AppText("طول الرباط التقديري: ${info.developmentLength.toInt()} مم")
+                AppText(androidx.compose.ui.res.stringResource(R.string.icol_bar_dia, info.diameter.toInt()))
+                AppText(androidx.compose.ui.res.stringResource(R.string.icol_bar_area, "%.1f".format(info.area)))
+                AppText(androidx.compose.ui.res.stringResource(R.string.icol_bar_dev, info.developmentLength.toInt()))
             }
         },
         confirmButton = {
-            AppButton(label = "Close", style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
+            AppButton(label = androidx.compose.ui.res.stringResource(R.string.close), style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
         }
     )
 }
