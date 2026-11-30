@@ -61,6 +61,8 @@ data class CombinedFootingResult(
 class ECPCombinedFooting {
 
     companion object {
+        /** ECP 203-2025 printed pp. 6-73 and 6-74: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
+        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed p.6-74: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
@@ -427,10 +429,6 @@ class ECPCombinedFooting {
         )
     }
 
-    companion object {
-        /** ECP 203-2025 printed pp. 6-73 and 6-74: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
-        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed p.6-74: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
-    }
 
     // ==================== Private Helper Methods ====================
 
