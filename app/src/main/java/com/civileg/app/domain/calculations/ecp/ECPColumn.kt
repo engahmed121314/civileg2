@@ -100,7 +100,7 @@ class ECPColumn : ColumnDesign {
         val denominator = steelStress - concreteStress
         var requiredSteelArea = if (inEq412Domain && abs(denominator) > 0.1) numerator / denominator else 0.0
         if (!inEq412Domain) {
-            warnings.add("OUTSIDE FORMULA DOMAIN: e=${"%.1f".format(eccentricity)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(minEccentricity)} mm. ECP 203-2020 Eq. 4-12-a does not apply; axial capacity and required steel not computed (minimum steel shown only). Design by full P-M check.")
+            warnings.add("OUTSIDE FORMULA DOMAIN: e=${"%.1f".format(eccentricity)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(minEccentricity)} mm. ECP 203-2025 Eq. 4-12-a does not apply; axial capacity and required steel not computed (minimum steel shown only). Design by full P-M check.")
         }
         InputGuard.finite("requiredSteelArea", requiredSteelArea)
         if (requiredSteelArea < 0) {
@@ -133,29 +133,30 @@ class ECPColumn : ColumnDesign {
         
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
-        val barDiameter = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(requiredSteelArea / area) <= 12 // أقصى 12 سيخ في الوجه
-        } ?: 16.0
-        
+        // El-Leithy Design of Short Columns p.5: bars even in number, symmetric, at least 70 mm between consecutive bars,
+        // on the outer perimeter only. Pick the smallest diameter whose even bar count (4 min) fits on the perimeter.
+        fun evenCount(dia: Double): Int {
+            val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(4)
+            return if (n % 2 == 0) n else n + 1
+        }
+        fun maxFitOnPerimeter(dia: Double): Int {
+            val edge = getMinCover() + 10.0 + dia / 2.0 // cover + tie (10 mm floor) + half bar
+            val pitch = 70.0 + dia
+            val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
+            val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
+            return 2 * (kx + ky)
+        }
+        val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
+        val barDiameter = fitting ?: availableBars.last()
         val barArea = PI * barDiameter * barDiameter / 4
-        // El-Leithy, Design of Short Columns p.5: the number of bars of each diameter must be even and the bars symmetric about the C.G.
-        // (4 bars at least, one in every corner), so an odd result is rounded up to the next even number.
-        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceIn(4, 32)
-        val numberOfBars = if (barsForArea % 2 == 0) barsForArea else barsForArea + 1
+        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(4)
+        val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: El-Leithy Design of Short Columns p.5 requires an even number of bars, symmetric about the C.G.")
         }
-        // El-Leithy p.5: at least 70 mm between consecutive bars, bars on the outer perimeter only. Largest bar count that fits on the perimeter:
-        run {
-            val edge = getMinCover() + 10.0 + barDiameter / 2.0 // cover + tie (10 mm floor) + half bar
-            val pitch = 70.0 + barDiameter
-            val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
-            val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
-            val maxFit = 2 * (kx + ky)
-            if (numberOfBars > maxFit) {
-                warnings.add("El-Leithy Design of Short Columns p.5: $numberOfBars bars of dia ${"%.0f".format(barDiameter)} mm do not fit on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm at 70 mm clear spacing (at most $maxFit fit). Increase the section or change the bar diameter.")
-            }
+        val barsFit = fitting != null
+        if (!barsFit) {
+            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel with bars at least 70 mm apart on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm (El-Leithy Design of Short Columns p.5). Increase the section.")
         }
         val astProvided = numberOfBars * barArea
         
@@ -173,7 +174,7 @@ class ECPColumn : ColumnDesign {
         InputGuard.finite("axialUtilization", axialUtilization)
         
         // Overall safety: P-M interaction AND axial capacity AND reinforcement limits
-        val isSafe = inEq412Domain && pmSafe && axialUtilization <= 1.0 && requiredSteelArea <= maxSteel
+        val isSafe = barsFit && inEq412Domain && pmSafe && axialUtilization <= 1.0 && requiredSteelArea <= maxSteel
         val utilizationRatio = axialUtilization
         
         // ملاحظات الكود
