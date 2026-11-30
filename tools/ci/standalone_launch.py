@@ -526,12 +526,17 @@ if os.path.exists("tools/ci/STEEL_ONLY"):
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
 def fill_hordi_cover():
-    for t, b in nodes(dump("hordi-cover-find")):
-        if "cover" in t.lower() and b[2] > b[0]:
-            adb("shell", "input", "tap", str((b[0]+b[2])//2), str(max(b[1]-70, 200))); time.sleep(1)
-            adb("shell", "input", "text", "25"); time.sleep(1)
-            adb("shell", "input", "keyevent", "111"); time.sleep(1)  # ESCAPE closes the keyboard, not the app
-            return True
+    scroll_top(8)
+    for _ in range(12):
+        for t, b in nodes(dump("hordi-cover-find")):
+            if "Actual cover" in t and "Error" not in t and b[2] > b[0] and b[3] > b[1]:
+                adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1)
+                adb("shell", "input", "text", "25"); time.sleep(1)
+                if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
+                    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
+                shot("hordi-cover-typed")
+                return True
+        scroll_up(1)
     return False
 
 def sweep(prefix, n=5):
@@ -587,7 +592,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                     continue  # these three pages have no DXF button
                 hit = False
                 if kind == "pdf" or prefix == "ex-beam": scroll_top(6)
-                for _ in range(14):
+                for _ in range(22):
                     if tap_text(words, prefix + "-" + kind + "-find"): hit = True; break
                     scroll_up(2)
                 log.append((prefix + "_" + kind + "_tap", hit)); time.sleep(6 if kind == "pdf" else 3)
