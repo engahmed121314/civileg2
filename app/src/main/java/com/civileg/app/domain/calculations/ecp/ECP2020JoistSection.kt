@@ -53,16 +53,7 @@ object ECP2020JoistSection {
         require(d > 0)
         val stress = 0.67 * p.fcuMpa / 1.5
         val steelStress = p.fyMpa / 1.15
-        // ECP 203-2025 Table 4-1 (p. 4-6); in-between grades take the next-higher grade value (conservative)
-        val cMaxRatio = when {
-            p.fyMpa <= 240.0 -> 0.50
-            p.fyMpa <= 350.0 -> 0.45
-            p.fyMpa <= 400.0 -> 0.42
-            p.fyMpa <= 420.0 -> 0.41
-            p.fyMpa <= 500.0 -> 0.39
-            p.fyMpa <= 600.0 -> 0.36
-            else -> 0.33
-        }
+        val cMaxRatio = when (p.fyMpa) { 350.0 -> 0.45; 400.0 -> 0.42; 420.0 -> 0.41; else -> 0.39 }
         val aMax = 0.8 * cMaxRatio * d
         fun force(a: Double): Double = stress * (
             p.effectiveFlangeWidthMm * minOf(a, p.toppingMm) + p.webWidthMm * max(0.0, a - p.toppingMm))

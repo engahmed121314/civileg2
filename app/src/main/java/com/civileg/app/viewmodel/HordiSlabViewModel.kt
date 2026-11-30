@@ -207,23 +207,6 @@ class HordiSlabViewModel @Inject constructor(
 
     fun reviewSchedule() = calculatedCase.snapshot?.let { scheduleFor(it) }
 
-    /**
-     * One verdict per page. A failed computed check outranks any "incomplete"
-     * label: FAIL when the engine flag is false or the ECP section / shear
-     * threshold check fails; otherwise INCOMPLETE (detailing not adopted).
-     */
-    fun verdictFailReasons(): List<String> {
-        val res = calculatedCase.snapshot?.result ?: return emptyList()
-        val review = codeSpecificReview()
-        return buildList {
-            // Undeclared bar surface is a missing input (INCOMPLETE), not a failed check.
-            val genuine = res.warnings.filterNot { it.startsWith("Bar surface/bond class UNKNOWN") }
-            if (!res.isSafe && (res.bondClassAssessed || genuine.isNotEmpty())) addAll(genuine.ifEmpty { listOf("Engine check failed") })
-            review?.section?.let { if (!it.sectionPasses) add("Section check failed (ECP rib section)") }
-            review?.shearDemandWithinConcreteThreshold?.let { if (!it) add("Shear demand exceeds the concrete-only threshold") }
-        }.distinct()
-    }
-
     fun codeSpecificReview(): com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? {
         val p = calculatedInput ?: return null
         if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
@@ -298,20 +281,21 @@ class HordiSlabViewModel @Inject constructor(
                     "f'cu" to "${params.fcu} MPa",
                     "fy" to "${params.fy} MPa",
                     "Load Combination" to params.loadCombination.description,
-                    "Selected Reference Basis" to params.referenceBasis.edition
+                    "Selected Reference Basis" to params.referenceBasis.edition,
+                    "Method Status" to "Legacy calculation pending rebuild to selected supplied reference"
                 )
 
                 val resultsMap = mapOf(
-                    "Required As" to com.civileg.app.utils.DesignNumberFormat.areaMm2(res.requiredReinforcement, 2),
-                    "Provided As" to "${"%.2f".format(res.providedReinforcement)} mm²",
+                    "Legacy Engine Required As (unverified)" to com.civileg.app.utils.DesignNumberFormat.areaMm2(res.requiredReinforcement, 2),
+                    "Legacy Engine Provided As (unverified)" to "${"%.2f".format(res.providedReinforcement)} mm²",
                     "Bar Diameter" to "${res.barDiameter} mm",
                     "Rib Pitch (not bar spacing)" to "${params.ribSpacing} mm",
                     "Min Thickness" to "${res.minThickness} mm",
-                    "Shear Capacity (concrete only)" to "${"%.1f".format(res.shearCapacity)} kN",
+                    "Legacy Engine Shear Capacity (unverified)" to "${"%.1f".format(res.shearCapacity)} kN",
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
-                    "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
+                    "Engine Check Flag (unverified)" to if (res.isSafe) "PASS (unverified method)" else "FAIL",
                     "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
-                    "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
+                    "Engineering Approval" to "NOT ISSUED - selected edition and adopted detailing not verified"
                 )
 
                 val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
@@ -334,7 +318,7 @@ class HordiSlabViewModel @Inject constructor(
                     "Main-Body Bar Source" to when {
                         specificReview != null && mainBodySchedule != null -> "Explicit case main-bar diameter/count, partial body review only"
                         specificReview != null -> "WITHHELD: explicit ECP case is incomplete, unsupported or failed section/shear checks; no legacy-bar fallback"
-                        else -> "Engine adopted diameter/count"
+                        else -> "Legacy engine adopted diameter/count, unverified"
                     }
                 )
                 fun reviewNumber(value: Double) = String.format(java.util.Locale.US, "%.2f", value)
@@ -379,7 +363,7 @@ class HordiSlabViewModel @Inject constructor(
                 val codeName = params.referenceBasis.edition
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "",
-                    titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Incomplete Detailing" else "Hordi Slab Calculation Review - FAILED CHECKS",
+                    titleEn = "Hordi Slab Calculation Review - Incomplete Detailing",
                     subtitle = "Code: $codeName | Span=${params.span/1000.0}m",
                     designType = "Hordi Slab",
                     inputs = inputsMap + reviewInputRows,
