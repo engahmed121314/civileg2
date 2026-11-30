@@ -13,7 +13,7 @@ import org.junit.Test
  *   min steel Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(25)/360, 1.1/360, 0.0015) = 0.003125
  *   As,bottom = max(1390, 0.003125*2300*415) = 2984 mm2 = 29.83 cm2
  *   As,top = 8240 mm2 = 82.40 cm2 ; As,trans = 1296.9 mm2/m = 12.97 cm2/m
- *   one-way Vu at d from col2 face: V = w*4.0032 - 1500 = 818 kN; Vc = 0.16*sqrt(25/1.5)*2300*415/1000 = 623.5 kN (fails, warned)
+ *   one-way Vu at d/2 from col2 inner face (ECP 203-2025 Fig 6-33a, printed p.6-72): x = 4.4182 - 0.2075 = 4.2107, V = 578.94*4.2107 - 1500 = 937.7 kN (inner col1 side 848.3); at d it was 817.6. Vc = 0.16*sqrt(25/1.5)*2300*415/1000 = 623.5 kN (fails, warned)
  *   transverse bars = total 1296.9*5.7 = 7392 mm2 spread along the length -> 49 Phi14 (was 12 Phi16 before the fix)
  *   steel weight = 648 kg (was 468 t: mm-vs-m slip, x1000)
  */
@@ -43,7 +43,7 @@ class ECPCombinedFootingHandCheckTest {
     }
 
     @Test fun oneWayShearIsHonestAboutFailing() {
-        assertEquals(817.63, r.oneWayShearVu, 1.0)
+        assertEquals(937.7, r.oneWayShearVu, 1.0)
         assertEquals(623.48, r.oneWayShearVc, 1.0)
         assertFalse(r.oneWayShearSafe)
         assertFalse(r.isSafe)
