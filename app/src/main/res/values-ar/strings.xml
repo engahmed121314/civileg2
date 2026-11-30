@@ -3143,4 +3143,8 @@
     <string name="column_view_circular_not_drawn">المنظور وجدول الحديد غير مرسومين للعمود الدائري. المرسوم فقط القطاع الدائري (في «قطاع» و«الكل») بعدد الأسياخ وأقطارها والكانات من التصميم.</string>
     <string name="column_view_part_note">هذا جزء من اللوحة. ملاحظات المراجعة والتحققات في عرض «الكل» وفي ملفي DXF وPDF.</string>
     <string name="pile_ratio_ok_overall_failed">نسبة الحديد ضمن الحدود، لكن فحص التصميم الكلي فشل (راجع بطاقة الحالة أعلاه)</string>
+    <string name="fs_view_sec_a">قطاع A-A</string>
+    <string name="fs_view_sec_b">قطاع B-B</string>
+    <string name="fs_view_bbs">جدول الحديد</string>
+    <string name="fs_panel_plan_subtitle">مسقط لوحة البلاطة المسطحة</string>
 </resources>

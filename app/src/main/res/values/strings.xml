@@ -3140,4 +3140,8 @@
     <string name="column_view_circular_not_drawn">The elevation and the bar schedule are not drawn for a circular column. Only the circular section (قطاع and الكل) is drawn: bar count, diameters and ties come from the design.</string>
     <string name="column_view_part_note">This shows one part of the sheet. The review notes and checks are on the All view and in the DXF and PDF.</string>
     <string name="pile_ratio_ok_overall_failed">Steel ratio within limits, but the overall design check FAILED (see the status card above)</string>
+    <string name="fs_view_sec_a">Sec A-A</string>
+    <string name="fs_view_sec_b">Sec B-B</string>
+    <string name="fs_view_bbs">BBS Table</string>
+    <string name="fs_panel_plan_subtitle">Flat Slab Panel Plan</string>
 </resources>
