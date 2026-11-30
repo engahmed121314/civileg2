@@ -15,8 +15,6 @@ internal object SoilStructureCommon {
 
     fun run(
         inputs: SoilStructureInteraction.Inputs,
-        fsOverturningMin: Double,
-        fsSlidingMin: Double,
         codeTitle: String,
         codeNotesExtra: List<String>
     ): SoilStructureInteraction.Result {
@@ -88,25 +86,30 @@ internal object SoilStructureCommon {
 
         val bearingFS = qAllow / pMax
 
-        val otOk = overturningFS >= fsOverturningMin
-        val slOk = slidingFS >= fsSlidingMin
-        if (!otOk) warnings.add("معامل الأمان ضد الانقلاب ${fsText(overturningFS)} أقل من ${fsOverturningMin}.")
-        if (!slOk) warnings.add("معامل الأمان ضد الانزلاق ${fsText(slidingFS)} أقل من ${fsSlidingMin}.")
-
-        val stabilityOk = otOk && slOk
-        val isSafe = bearingOk && stabilityOk
+        // FS values are information only: no sourced limit exists, so they do not enter the verdict.
+        // Overall stability has no sourced acceptance criteria (overturning/sliding), so the
+        // engine never reports an unqualified "safe". A known failure outranks "incomplete".
+        val isSafe = false
+        val verdict = if (!bearingOk) {
+            "غير آمن: فشل فحص ضغط التربة أو عدم الشد"
+        } else {
+            "تحقق فحص ضغط التربة وعدم الشد فقط، والاستقرار الكلي غير مكتمل"
+        }
 
         val notes = mutableListOf(codeTitle)
+        notes.add("حدود معامل الأمان للانقلاب والانزلاق غير مصدّرة: القيمتان للعلم فقط ولا تدخلان في النتيجة")
         notes.add("المرجع: م. ياسر الليثي، تصميم القواعد السطحية ص 98-100: F = N/A ± 6M/(B·L²)، الشروط F1 ≤ q_all و F2 > 0")
         notes.addAll(codeNotesExtra)
 
         return SoilStructureInteraction.Result(
             bearing = SoilStructureInteraction.BearingResult(pMax, pMin, pAvg, qAllow, bearingOk),
             settlement = SoilStructureInteraction.SettlementResult(Double.NaN, Double.NaN, true),
-            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, stabilityOk, fsOverturningMin, fsSlidingMin),
+            stability = SoilStructureInteraction.StabilityResult(overturningFS, slidingFS, bearingFS, true),
             maxSoilPressureKpa = pMax,
             minSoilPressureKpa = pMin,
             isSafe = isSafe,
+            bearingChecksPass = bearingOk,
+            verdict = verdict,
             warnings = warnings,
             codeNotes = notes,
             calculationSteps = steps

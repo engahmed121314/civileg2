@@ -218,8 +218,6 @@ fun SoilStructureScreen(
                         minPressureKpa = res.bearing.minPressureKpa,
                         averagePressureKpa = res.bearing.averagePressureKpa,
                         settlementMm = 0.0,
-                        overturningMinFS = res.stability.minFsOverturning,
-                        slidingMinFS = res.stability.minFsSliding,
                         overturningFS = res.stability.factorOfSafetyOverturning,
                         slidingFS = res.stability.factorOfSafetySliding,
                         bearingFS = res.stability.factorOfSafetyBearing,
@@ -236,7 +234,7 @@ fun SoilStructureScreen(
                 ) {
                     DesignResultRow(
                         label = "النتيجة النهائية",
-                        value = if (res.isSafe) "آمن" else "غير آمن"
+                        value = res.verdict
                     )
                     DesignResultRow(
                         label = "أقصى ضغط تربة",

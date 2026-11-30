@@ -59,8 +59,6 @@ fun ProfessionalSoilStructureDrawing(
     slidingFS: Double,
     bearingFS: Double,
     cover: Double,
-    overturningMinFS: Double = 1.5,
-    slidingMinFS: Double = 1.5,
     columnWidthMm: Double = 500.0,
     columnDepthMm: Double = 500.0,
     waterTableDepthM: Double = 2.5,
@@ -168,7 +166,7 @@ fun ProfessionalSoilStructureDrawing(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
                     maxPressureKpa, minPressureKpa, averagePressureKpa, soilBearingCapacityKpa,
                     columnLoadKN, momentKNm, safeL,
-                    overturningFS, slidingFS, bearingFS, overturningMinFS, slidingMinFS,
+                    overturningFS, slidingFS, bearingFS,
                     eccentricityMm, kernLimitMm, isFullCompression,
                     textColor, cfg
                 )
@@ -225,7 +223,7 @@ fun ProfessionalSoilStructureDrawing(
                     tblLeft, botY + 12f, halfW, botH - 16f,
                     maxPressureKpa, minPressureKpa, averagePressureKpa, soilBearingCapacityKpa,
                     columnLoadKN, momentKNm, safeL,
-                    overturningFS, slidingFS, bearingFS, overturningMinFS, slidingMinFS,
+                    overturningFS, slidingFS, bearingFS,
                     eccentricityMm, kernLimitMm, isFullCompression,
                     textColor, cfg
                 )
@@ -618,14 +616,11 @@ private fun DrawScope.drawSoilStructureTable(
     maxPressureKpa: Double, minPressureKpa: Double, averagePressureKpa: Double, soilBearingCapacityKpa: Double,
     columnLoadKN: Double, momentKNm: Double, safeL: Double,
     overturningFS: Double, slidingFS: Double, bearingFS: Double,
-    overturningMinFS: Double, slidingMinFS: Double,
     eccentricityMm: Double, kernLimitMm: Double, isFullCompression: Boolean,
     textColor: Color, cfg: DrawingDimensionsConfig
 ) {
     // Degenerate zone (tiny/negative canvas while scrolling or off-screen): nothing safe to draw.
     if (width <= 0f || height <= 0f) return
-    val otPass = overturningFS >= overturningMinFS
-    val slPass = slidingFS >= slidingMinFS
     val brPass = maxPressureKpa <= soilBearingCapacityKpa
     fun fs(v: Double) = if (v.isInfinite()) "—" else "%.2f".format(v)
 
@@ -634,13 +629,15 @@ private fun DrawScope.drawSoilStructureTable(
         listOf("Bearing (q_max)", "${String.format("%.1f", maxPressureKpa)} kPa", "${String.format("%.1f", soilBearingCapacityKpa)} kPa",
             "%.2f".format(bearingFS), if (brPass) "SAFE ✓" else "FAIL ✗"),
         listOf("Overturning", "M=${String.format("%.0f", abs(momentKNm))}", "PL/2=${String.format("%.0f", columnLoadKN * safeL / 2000.0)}",
-            fs(overturningFS), if (otPass) "SAFE ✓" else "FAIL ✗")
+            fs(overturningFS), "—")
     )
     if (!slidingFS.isInfinite()) {
-        rows.add(listOf("Sliding", "H", "P·tanφ", fs(slidingFS), if (slPass) "SAFE ✓" else "FAIL ✗"))
+        rows.add(listOf("Sliding", "H", "P·tanφ", fs(slidingFS), "—"))
     }
     rows.add(listOf("Kern (e ≤ L/6)", "${eccentricityMm.toInt()} mm", "${kernLimitMm.toInt()} mm",
         "—", if (isFullCompression) "SAFE ✓" else "FAIL ✗"))
+    rows.add(listOf("Overall stability", "—", "—", "—",
+        if (brPass && isFullCompression) "INCOMPLETE" else "FAIL ✗"))
 
     val colFracs = listOf(0.32f, 0.20f, 0.20f, 0.14f, 0.14f)
     val colWidths = colFracs.map { it * width }

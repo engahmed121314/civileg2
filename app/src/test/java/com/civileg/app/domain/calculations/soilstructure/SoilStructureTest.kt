@@ -34,7 +34,8 @@ class SoilStructureTest {
         val engines = listOf(ECPSoilStructure(), ACISOilStructure(), SBCSoilStructure())
         engines.forEach { engine ->
             val res = engine.design(baseInputs)
-            assertTrue(" must be safe", res.isSafe)
+            assertTrue(" bearing checks must pass", res.bearingChecksPass)
+            assertFalse(" never an unqualified safe", res.isSafe)
             assertTrue("max pressure > 0", res.maxSoilPressureKpa > 0.0)
             assertTrue("average pressure > 0", res.bearing.averagePressureKpa > 0.0)
             assertTrue("overturning FS > 0", res.stability.factorOfSafetyOverturning > 0.0)
@@ -176,5 +177,24 @@ class SoilStructureTest {
         // P tan30 / H = 500*0.57735/100 = 2.887
         val withH = ECPSoilStructure().design(baseInputs.copy(horizontalForceKN = 100.0))
         assertEquals(2.887, withH.stability.factorOfSafetySliding, 0.001)
+    }
+
+    @Test
+    fun fsValuesDoNotAffectVerdict() {
+        // H=1000 -> sliding FS = 500*0.57735/1000 = 0.289 (info only), bearing+kern pass -> still safe
+        val res = ECPSoilStructure().design(baseInputs.copy(horizontalForceKN = 1000.0))
+        assertEquals(0.289, res.stability.factorOfSafetySliding, 0.001)
+        assertTrue(res.bearingChecksPass)
+        assertFalse("must not be an unqualified safe", res.isSafe)
+        assertTrue(res.verdict.contains("غير مكتمل"))
+        assertTrue(res.codeNotes.any { it.contains("غير مصدّرة") })
+    }
+
+    @Test
+    fun verdictIsBearingAndNoTensionOnly() {
+        val over = ECPSoilStructure().design(baseInputs.copy(soilBearingCapacityKpa = 20.0))
+        assertFalse(over.isSafe)
+        assertFalse(over.bearingChecksPass) // qmax 31 > 20
+        assertTrue("failure outranks incomplete", over.verdict.startsWith("غير آمن") && !over.verdict.contains("غير مكتمل"))
     }
 }

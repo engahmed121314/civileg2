@@ -42,9 +42,7 @@ interface SoilStructureInteraction {
         val factorOfSafetyOverturning: Double,  // معامل الأمان ضد الانقلاب
         val factorOfSafetySliding: Double,      // معامل الأمان ضد الانزلاق
         val factorOfSafetyBearing: Double,      // نسبة الضغط المسموح إلى أقصى ضغط
-        val isSafe: Boolean,
-        val minFsOverturning: Double = 1.5,
-        val minFsSliding: Double = 1.5
+        val isSafe: Boolean
     )
 
     data class Result(
@@ -54,6 +52,8 @@ interface SoilStructureInteraction {
         val maxSoilPressureKpa: Double,
         val minSoilPressureKpa: Double,
         val isSafe: Boolean,
+        val bearingChecksPass: Boolean = false,
+        val verdict: String = "",
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList()
