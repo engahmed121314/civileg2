@@ -669,6 +669,11 @@
     <string name="pile_water_table">مستوى الماء (م)</string>
     <string name="pile_embedment">العمق (م)</string>
     <string name="pile_fos">معامل الأمان</string>
+    <string name="pile_load_case">حالة التحميل (تحدد معامل الأمان)</string>
+    <string name="pile_lc_normal">أحمال دائمة + حية</string>
+    <string name="pile_lc_wind">رياح</string>
+    <string name="pile_lc_seismic">زلازل</string>
+    <string name="pile_lc_note">معامل الأمان يتبع حالة التحميل (الليثي ص39)، وحقل معامل الأمان يسري على الأحمال الدائمة والحية فقط.</string>
     <string name="pile_cap_col_section">هامة الخوازيق والعمود</string>
     <string name="pile_col_width">عرض العمود (مم)</string>
     <string name="pile_col_length">طول العمود (مم)</string>

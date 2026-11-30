@@ -672,6 +672,11 @@
     <string name="pile_water_table">Water Table Depth (m)</string>
     <string name="pile_embedment">Embedment Depth (m)</string>
     <string name="pile_fos">Safety Factor</string>
+    <string name="pile_load_case">Load case (sets factor of safety)</string>
+    <string name="pile_lc_normal">D+L</string>
+    <string name="pile_lc_wind">Wind</string>
+    <string name="pile_lc_seismic">Seismic</string>
+    <string name="pile_lc_note">Factor of safety follows the load case (El-Leithy p.39); the Safety Factor field applies to D+L only.</string>
     <string name="pile_cap_col_section">Cap &amp; Column</string>
     <string name="pile_col_width">Col Width (mm)</string>
     <string name="pile_col_length">Col Length (mm)</string>

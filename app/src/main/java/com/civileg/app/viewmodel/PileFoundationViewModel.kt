@@ -79,7 +79,8 @@ class PileFoundationViewModel @Inject constructor(
         capConcreteCover: Double,
         columnWidth: Double,
         columnLength: Double,
-        code: DesignCode = DesignCode.ECP
+        code: DesignCode = DesignCode.ECP,
+        loadCase: com.civileg.app.domain.PileLoadCase = com.civileg.app.domain.PileLoadCase.NORMAL
     ) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -127,7 +128,8 @@ class PileFoundationViewModel @Inject constructor(
                     scourDepth = scourDepth,
                     capConcreteCover = capConcreteCover,
                     columnWidth = columnWidth,
-                    columnLength = columnLength
+                    columnLength = columnLength,
+                    loadCase = loadCase
                 )
 
                 val res = designEngine.designPile(input)

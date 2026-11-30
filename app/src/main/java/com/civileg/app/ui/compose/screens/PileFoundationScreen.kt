@@ -115,6 +115,7 @@ fun PileFoundationScreen(
     var waterTableDepth by remember { mutableStateOf("5") }
     var embedmentDepth by remember { mutableStateOf("1.5") }
     var safetyFactor by remember { mutableStateOf("3") }
+    var selectedLoadCase by remember { mutableStateOf(com.civileg.app.domain.PileLoadCase.NORMAL) }
     var scourDepth by remember { mutableStateOf("0") }
 
     // Site quantities (cap excavation / blinding)
@@ -413,6 +414,29 @@ fun PileFoundationScreen(
                                 PileInputField(embedmentDepth, stringResource(R.string.pile_embedment), { embedmentDepth = it }, Modifier.weight(1f))
                                 PileInputField(safetyFactor, stringResource(R.string.pile_fos), { safetyFactor = it }, Modifier.weight(1f))
                             }
+                            Spacer(Modifier.height(8.dp))
+                            // PILE-FOS-UI-1: load case sets the factor of safety, El-Leithy Deep Foundations p.39
+                            AppText(stringResource(R.string.pile_load_case), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                com.civileg.app.domain.PileLoadCase.values().forEach { lc ->
+                                    FilterChip(
+                                        selected = selectedLoadCase == lc,
+                                        onClick = { selectedLoadCase = lc },
+                                        label = {
+                                            AppText(
+                                                when (lc) {
+                                                    com.civileg.app.domain.PileLoadCase.NORMAL -> stringResource(R.string.pile_lc_normal)
+                                                    com.civileg.app.domain.PileLoadCase.WIND -> stringResource(R.string.pile_lc_wind)
+                                                    com.civileg.app.domain.PileLoadCase.SEISMIC -> stringResource(R.string.pile_lc_seismic)
+                                                } + " (FS " + lc.fos + ")"
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                            if (selectedLoadCase != com.civileg.app.domain.PileLoadCase.NORMAL) {
+                                AppText(stringResource(R.string.pile_lc_note), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
@@ -576,6 +600,7 @@ fun PileFoundationScreen(
                             waterTableDepth = waterTableDepth.toDoubleOrNull() ?: 5.0,
                             embedmentDepth = embedmentDepth.toDoubleOrNull() ?: 1.5,
                             safetyFactor = safetyFactor.toDoubleOrNull() ?: 3.0,
+                            loadCase = selectedLoadCase,
                             pileGroupPattern = selectedPattern,
                             eccentricityX = eccentricityX.toDoubleOrNull() ?: 0.0,
                             eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
