@@ -1323,14 +1323,15 @@ private fun DrawScope.drawReinforcementScheduleTable(
         size = Size(tableW, rowH)
     )
     val mainBarCount = (stairWidth / mainRebarSpacing).toInt().coerceAtLeast(1)
-    val mainBarLength = slopeLength + 2 * 300  // 300mm anchorage at each end
+    // Net flight length only: anchorage/hook lengths are not computed by the engine, so none is invented here.
+    val mainBarLength = slopeLength
     val mainBarWeight = mainBarCount * mainBarLength * (mainRebarDia * mainRebarDia * 0.006165 / 1000.0)
 
     val row1Data = arrayOf(
         "B1",
         "Ø${mainRebarDia.toInt()}",
         "@ ${mainRebarSpacing.toInt()}",
-        "${mainBarLength.toInt()} mm",
+        "${mainBarLength.toInt()} mm (net)",
         "$mainBarCount",
         "${"%.1f".format(mainBarWeight)} kg"
     )
@@ -1361,17 +1362,18 @@ private fun DrawScope.drawReinforcementScheduleTable(
             topLeft = Offset(tableLeft, currentY),
             size = Size(tableW, rowH)
         )
-        val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1) * 2 // both ends
-        val topBarLength = totalLength * 0.25 // ~L/4 at each support
+        // Extension length of top bars is not computed by the engine (ECP 4-2-5 not implemented): shown as "-", no invented L/4.
+        val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1)
+        val topBarLength = 0.0
         val topBarWeight = topBarCount * topBarLength * (topRebarDia * topRebarDia * 0.006165 / 1000.0)
 
         val row2Data = arrayOf(
             "T1",
             "Ø${topRebarDia.toInt()}",
             "@ ${topRebarSpacing.toInt()}",
-            "${topBarLength.toInt()} mm",
+            "-",
             "$topBarCount",
-            "${"%.1f".format(topBarWeight)} kg"
+            "-"
         )
         cx = tableLeft
         for (i in row2Data.indices) {
