@@ -124,7 +124,11 @@ fun stairFlexureStripText(ratio: Double?, basis: String): String =
 
 fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        // PASS only when no supported check failed AND the whole tank is inside the sourced scope.
+        isSafe = result.isSafe && result.codeAcceptanceComplete,
+        codeAcceptanceComplete = result.codeAcceptanceComplete,
+        // A failed, assessed listed check outranks "not assessed" on the label.
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,

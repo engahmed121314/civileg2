@@ -62,4 +62,11 @@ class DesignAssessmentTest {
             assertEquals(DesignAssessment.INCOMPLETE, withInput(t, "[[").assessment())
         }
     }
+
+    @Test fun tankVerdictMapsFromInputData() {
+        assertEquals(DesignAssessment.PASS, withInput(DesignType.WATER_TANK, """{"verdict":"SAFE"}""").assessment())
+        assertEquals(DesignAssessment.FAIL, withInput(DesignType.WATER_TANK, """{"verdict":"UNSAFE"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.WATER_TANK, """{"verdict":"NOT ASSESSED"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.WATER_TANK, "{}").assessment())
+    }
 }

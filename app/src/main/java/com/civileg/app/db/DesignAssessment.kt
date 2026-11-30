@@ -12,6 +12,7 @@ enum class DesignAssessment { NOT_TRACKED, PASS, FAIL, INCOMPLETE }
 fun Design.assessment(): DesignAssessment {
     if (type == DesignType.SLAB || type == DesignType.HORDI_SLAB || type == DesignType.WAFFLE_SLAB) return slabAssessment()
     if (type == DesignType.SEISMIC) return seismicAssessment()
+    if (type == DesignType.WATER_TANK) return tankAssessment()
     if (type != DesignType.SHEAR_WALL) return DesignAssessment.NOT_TRACKED
     val obj = try { JsonParser.parseString(results).asJsonObject } catch (e: Exception) { return DesignAssessment.INCOMPLETE }
     return when (obj.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {
@@ -39,6 +40,18 @@ private fun Design.slabAssessment(): DesignAssessment = try {
  */
 private fun Design.seismicAssessment(): DesignAssessment = try {
     if (JsonParser.parseString(inputData).asJsonObject.get("status")?.takeIf { !it.isJsonNull }?.asString == "FAIL") DesignAssessment.FAIL else DesignAssessment.INCOMPLETE
+} catch (e: Exception) { DesignAssessment.INCOMPLETE }
+
+/**
+ * Tank rows save "verdict" (SAFE / UNSAFE / NOT ASSESSED) in inputData. Only an explicit UNSAFE is FAIL;
+ * NOT ASSESSED, missing key (legacy rows) and bad JSON are INCOMPLETE. The isSafe column alone is never read as a failure.
+ */
+private fun Design.tankAssessment(): DesignAssessment = try {
+    when (JsonParser.parseString(inputData).asJsonObject.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {
+        "SAFE" -> DesignAssessment.PASS
+        "UNSAFE" -> DesignAssessment.FAIL
+        else -> DesignAssessment.INCOMPLETE
+    }
 } catch (e: Exception) { DesignAssessment.INCOMPLETE }
 
 /** True when the stored steel/capacity numbers are not a verified design quantity. */
