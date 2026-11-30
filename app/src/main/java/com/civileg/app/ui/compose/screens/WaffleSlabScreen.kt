@@ -348,7 +348,19 @@ fun WaffleSlabScreen(
                         }
                     }
 
-                    // Solid head flexure and deflection are not computed: no card row, the note is in warnings.
+                    // Solid head flexure and deflection: not computed (no sourced procedure)
+                    item {
+                        ResultDataCard(
+                            stringResource(R.string.waffle_slab_solid_head_design),
+                            listOf(
+                                "Head flexure" to "PRELIMINARY: required As in the code notes (ECP only), bars not selected",
+                                "Deflection" to "not computed",
+                                "Status" to "PRELIMINARY"
+                            ),
+                            icon = Icons.Default.Dashboard,
+                            accentColor = Color(0xFFF9A825)
+                        )
+                    }
 
                     // Punching Shear (top-level)
                     res.punchingShearCheck?.let { punch ->
