@@ -207,6 +207,21 @@ class HordiSlabViewModel @Inject constructor(
 
     fun reviewSchedule() = calculatedCase.snapshot?.let { scheduleFor(it) }
 
+    /**
+     * One verdict per page. A failed computed check outranks any "incomplete"
+     * label: FAIL when the engine flag is false or the ECP section / shear
+     * threshold check fails; otherwise INCOMPLETE (detailing not adopted).
+     */
+    fun verdictFailReasons(): List<String> {
+        val res = calculatedCase.snapshot?.result ?: return emptyList()
+        val review = codeSpecificReview()
+        return buildList {
+            if (!res.isSafe) addAll(res.warnings.ifEmpty { listOf("Engine check failed") })
+            review?.section?.let { if (!it.sectionPasses) add("Section check failed (ECP rib section)") }
+            review?.shearDemandWithinConcreteThreshold?.let { if (!it) add("Shear demand exceeds the concrete-only threshold") }
+        }.distinct()
+    }
+
     fun codeSpecificReview(): com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? {
         val p = calculatedInput ?: return null
         if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
@@ -293,9 +308,9 @@ class HordiSlabViewModel @Inject constructor(
                     "Min Thickness" to "${res.minThickness} mm",
                     "Legacy Engine Shear Capacity (unverified)" to "${"%.1f".format(res.shearCapacity)} kN",
                     "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
-                    "Engine Check Flag (unverified)" to if (res.isSafe) "PASS (unverified method)" else "FAIL",
+                    "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
                     "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
-                    "Engineering Approval" to "NOT ISSUED - selected edition and adopted detailing not verified"
+                    "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
                 )
 
                 val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
@@ -363,7 +378,7 @@ class HordiSlabViewModel @Inject constructor(
                 val codeName = params.referenceBasis.edition
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "",
-                    titleEn = "Hordi Slab Calculation Review - Incomplete Detailing",
+                    titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Incomplete Detailing" else "Hordi Slab Calculation Review - FAILED CHECKS",
                     subtitle = "Code: $codeName | Span=${params.span/1000.0}m",
                     designType = "Hordi Slab",
                     inputs = inputsMap + reviewInputRows,
