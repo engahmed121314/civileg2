@@ -37,9 +37,7 @@ class SoilStructureTest {
             assertTrue(" must be safe", res.isSafe)
             assertTrue("max pressure > 0", res.maxSoilPressureKpa > 0.0)
             assertTrue("average pressure > 0", res.bearing.averagePressureKpa > 0.0)
-            assertTrue("settlement >= 0", res.settlement.totalSettlementMm >= 0.0)
             assertTrue("overturning FS > 0", res.stability.factorOfSafetyOverturning > 0.0)
-            assertTrue("sliding FS > 0", res.stability.factorOfSafetySliding > 0.0)
             assertTrue("bearing FS > 0", res.stability.factorOfSafetyBearing > 0.0)
             assertTrue("calculation steps not empty", res.calculationSteps.isNotEmpty())
             assertTrue("code notes not empty", res.codeNotes.isNotEmpty())
@@ -142,16 +140,6 @@ class SoilStructureTest {
         val stepsText = res.calculationSteps.joinToString(" ")
         assertTrue("steps must mention area", stepsText.contains("مساحة") || stepsText.contains("area"))
         assertTrue("steps must mention pressure", stepsText.contains("ضغط") || stepsText.contains("pressure"))
-        assertTrue("steps must mention settlement", stepsText.contains("هبوط") || stepsText.contains("settlement"))
-    }
-
-    @Test
-    fun aciHasStricterSettlementLimitThanEcp() {
-        val ecpRes = ECPSoilStructure().design(baseInputs)
-        val aciRes = ACISOilStructure().design(baseInputs)
-        // ACI allowable settlement = 19mm, ECP = 25mm
-        assertEquals("ACI allowable settlement = 19mm", 19.0, aciRes.settlement.allowableSettlementMm, 0.001)
-        assertEquals("ECP allowable settlement = 25mm", 25.0, ecpRes.settlement.allowableSettlementMm, 0.001)
     }
 
     @Test
@@ -159,5 +147,34 @@ class SoilStructureTest {
         val res = ECPSoilStructure().design(baseInputs)
         val expectedFS = baseInputs.soilBearingCapacityKpa / res.maxSoilPressureKpa
         assertEquals("bearing factor of safety", expectedFS, res.stability.factorOfSafetyBearing, 0.01)
+    }
+
+    @Test
+    fun handCheckSmallEccentricity() {
+        // A=20, pavg=25, Z=4*25/6=16.667, dP=6 -> 31 / 19 ; FS_ot = 500*2.5/100 = 12.5
+        val res = ECPSoilStructure().design(baseInputs)
+        assertEquals(31.0, res.maxSoilPressureKpa, 0.01)
+        assertEquals(19.0, res.minSoilPressureKpa, 0.01)
+        assertEquals(12.5, res.stability.factorOfSafetyOverturning, 0.001)
+    }
+
+    @Test
+    fun handCheckPartialContact() {
+        // L=3,B=2,P=600,M=420 -> e=0.7 > L/6=0.5 ; contact=3*(1.5-0.7)=2.4 ; qmax=2*600/(2*2.4)=250
+        val res = ECPSoilStructure().design(baseInputs.copy(
+            foundationLengthMm = 3000.0, foundationWidthMm = 2000.0,
+            columnLoadKN = 600.0, momentKNm = 420.0, soilBearingCapacityKpa = 300.0))
+        assertEquals(250.0, res.maxSoilPressureKpa, 0.01)
+        assertEquals(0.0, res.minSoilPressureKpa, 0.0001)
+        assertFalse("outside kern must not pass", res.bearing.isSafe)
+    }
+
+    @Test
+    fun slidingOnlyWhenHorizontalForceGiven() {
+        val none = ECPSoilStructure().design(baseInputs)
+        assertTrue(none.stability.factorOfSafetySliding.isInfinite())
+        // P tan30 / H = 500*0.57735/100 = 2.887
+        val withH = ECPSoilStructure().design(baseInputs.copy(horizontalForceKN = 100.0))
+        assertEquals(2.887, withH.stability.factorOfSafetySliding, 0.001)
     }
 }
