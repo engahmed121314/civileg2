@@ -50,8 +50,12 @@ object ComprehensiveCostManager {
         val currency: String = "EGP",
         val exchangeRate: Double = 1.0,
         val elementType: String? = null,
-        val elementName: String? = null
-    )
+        val elementName: String? = null,
+        /** Cost lines that could not be priced (quantity not established). Non-empty = totalCost is a PARTIAL known subtotal, not a project cost. */
+        val missingCostItems: List<String> = emptyList()
+    ) {
+        val isCostComplete: Boolean get() = missingCostItems.isEmpty()
+    }
 
     data class ElementBOQInput(
         val name: String,
@@ -318,13 +322,13 @@ object ComprehensiveCostManager {
         elementName: String? = null
     ): FullBOQReport {
         val vol = concreteVolumeM3
-        // Steel is excluded: the flat-slab bar schedule is incomplete, so the supplied weight (engine upper bound) is not priced.
+        // Steel is not priced: the flat-slab bar schedule is incomplete, so the supplied weight (engine upper bound) is not used.
+        // It is not a free item either: it is listed in missingCostItems and the report is marked incomplete.
         val steelKg = 0.0
         val cementBags = (vol * 7.0).toInt()
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Flat Slab)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel NOT INCLUDED (flat-slab bar schedule incomplete)", "kg", steelKg, prices.steelPricePerTon / 1000.0))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
@@ -333,7 +337,8 @@ object ComprehensiveCostManager {
 
         return FullBOQReport(
             items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "FLAT_SLAB", elementName = elementName
+            elementType = "FLAT_SLAB", elementName = elementName,
+            missingCostItems = listOf("Reinforcement steel" + (elementName?.let { " ($it)" } ?: "") + ": flat-slab bar schedule incomplete")
         )
     }
 
@@ -425,6 +430,7 @@ object ComprehensiveCostManager {
         var totalSteel = 0.0
         var totalCement = 0
         val allItems = mutableListOf<BOQItem>()
+        val missing = mutableListOf<String>()
 
         elements.forEach { element ->
             val report = when (element.elementType.uppercase()) {
@@ -448,6 +454,7 @@ object ComprehensiveCostManager {
             }
 
             allItems.addAll(report.items)
+            missing.addAll(report.missingCostItems)
             totalConcrete += report.concreteM3
             totalSteel += report.steelKg
             totalCement += report.cementBags
@@ -459,7 +466,8 @@ object ComprehensiveCostManager {
             concreteM3 = totalConcrete,
             steelKg = totalSteel,
             cementBags = totalCement,
-            elementType = "PROJECT", elementName = "Project Summary"
+            elementType = "PROJECT", elementName = "Project Summary",
+            missingCostItems = missing
         )
     }
 
@@ -518,7 +526,10 @@ object ComprehensiveCostManager {
         val designCode: String?,
         val preparedBy: String?,
         val date: Long = System.currentTimeMillis()
-    )
+    ) {
+        /** false = grandTotal is a partial known subtotal (some structural cost lines are missing). */
+        val isCostComplete: Boolean get() = structuralCost.isCostComplete
+    }
 
     /**
      * مدخل للتكلفة غير الإنشائية.
@@ -541,7 +552,10 @@ object ComprehensiveCostManager {
         val differencePercent: Double,    // % differenza
         val cheaperOption: String,        // "A" أو "B" أو "EQUAL"
         val currency: String
-    )
+    ) {
+        /** false = at least one option has unpriced lines, so difference and cheaperOption are not a valid comparison. */
+        val isComparable: Boolean get() = optionA.isCostComplete && optionB.isCostComplete
+    }
 
     /**
      * تكلفة الصيانة السنوية المقدرة للعنصر الإنشائي.

@@ -72,9 +72,31 @@ class FlatSlabBoqGateTest {
     }
 
     @Test
-    fun projectBoq_excludesFlatSlabSteel() {
-        val rep = ComprehensiveCostManager.calculateFlatSlabBOQ(10.0, 900.0, ComprehensiveCostManager.MaterialPrices())
+    fun flatSlabBoq_isMarkedIncomplete_andSteelIsNotAFreeItem() {
+        val rep = ComprehensiveCostManager.calculateFlatSlabBOQ(10.0, 900.0, ComprehensiveCostManager.MaterialPrices(), "FS1")
+        assertFalse(rep.isCostComplete)
         assertEquals(0.0, rep.steelKg, 0.0)
-        assertTrue(rep.items.any { it.name.contains("NOT INCLUDED") })
+        assertTrue(rep.items.none { it.name.contains("Steel", ignoreCase = true) })
+        assertTrue(rep.missingCostItems.single().contains("Reinforcement steel"))
+    }
+
+    @Test
+    fun projectBoq_partialSubtotal_keepsOtherElementsAndPropagates() {
+        val prices = ComprehensiveCostManager.MaterialPrices()
+        val withFs = ComprehensiveCostManager.calculateProjectBOQ(listOf(
+            ComprehensiveCostManager.ElementBOQInput("B1", "BEAM", 2.0, 200.0),
+            ComprehensiveCostManager.ElementBOQInput("FS1", "FLAT_SLAB", 10.0, 900.0)), prices)
+        val beamOnly = ComprehensiveCostManager.calculateProjectBOQ(listOf(
+            ComprehensiveCostManager.ElementBOQInput("B1", "BEAM", 2.0, 200.0)), prices)
+        assertFalse(withFs.isCostComplete)
+        assertTrue(beamOnly.isCostComplete)
+        // the beam's steel is still priced and counted
+        assertEquals(200.0, withFs.steelKg, 1e-9)
+        val cmp = ComprehensiveCostManager.compareCosts(beamOnly, withFs)
+        assertFalse(cmp.isComparable)
+        val full = ComprehensiveCostManager.calculateComprehensiveProjectCost(withFs, emptyList())
+        assertFalse(full.isCostComplete)
+        val converted = ComprehensiveCostManager.convertReport(withFs, com.civileg.app.pricing.Currency.USD, 0.02)
+        assertFalse(converted.isCostComplete)
     }
 }
