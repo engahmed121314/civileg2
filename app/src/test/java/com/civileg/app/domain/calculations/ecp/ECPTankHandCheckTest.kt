@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.base.TankType
+import com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType as EngTankType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -97,13 +98,37 @@ class ECPTankHandCheckTest {
         assertTrue(check(res, "Floor Model (floor on wall supports)").notAssessed)
     }
 
-    @Test fun actualStrengthFailureOutranksNotAssessed() {
-        // Underground: floor on soil is NOT ASSESSED, but the buoyancy check is a real, computed failure (FS < 1.25).
+    @Test fun upliftIsInformationalNotAFailure() {
+        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
         val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND, true)
+        val up = check(res, "Uplift Safety Factor (informational)")
+        assertTrue(up.notAssessed)
+        assertTrue(up.value > 0.0)
+        assertFalse(res.hasFailedCheck)
         assertFalse(res.assessmentComplete)
+    }
+
+    @Test fun actualStrengthFailureOutranksNotAssessed() {
+        // Genuine supported failure: a wall far too thin for the shear it carries cannot be produced through calculateTank
+        // (thickness is sized by the code), so the rule is asserted on the contract: a failed supported check wins over notAssessed rows.
+        val failed = com.civileg.app.domain.calculations.base.TankSafetyCheck("Wall Shear Capacity", 60.0, 50.0, "kN/m", false)
+        val gap = com.civileg.app.domain.calculations.base.TankSafetyCheck("Floor Model", 0.0, 1.0, "-", false, notAssessed = true)
+        val res = r.copy(safetyChecks = listOf(failed, gap), isSafe = false)
         assertTrue(res.hasFailedCheck)
-        assertFalse(res.isSafe)
-        assertFalse(check(res, "Uplift Safety Factor").notAssessed)
+        assertFalse(res.assessmentComplete)
+    }
+
+    @Test fun floorSupportConfirmationFlowsThroughTheEngine() {
+        val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
+        val un = eng.designTank(EngTankType.RECTANGULAR_ELEVATED, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
+        assertFalse(un.floorSupportConfirmed)
+        assertTrue(un.safetyChecks.first { it.name == "Floor Support Confirmation" }.notAssessed)
+        val ok = eng.designTank(EngTankType.RECTANGULAR_ELEVATED, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, floorSupportConfirmed = true)
+        assertTrue(ok.floorSupportConfirmed)
+        assertFalse(ok.safetyChecks.first { it.name == "Floor Support Confirmation" }.notAssessed)
+        // confirmation is ignored outside the rectangular elevated ECP case
+        val g = eng.designTank(EngTankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, floorSupportConfirmed = true)
+        assertFalse(g.floorSupportConfirmed)
     }
 
     @Test fun circularIsNeverUnqualifiedSafe() {

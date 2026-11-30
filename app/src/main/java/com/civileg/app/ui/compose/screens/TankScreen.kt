@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -97,12 +98,15 @@ fun TankScreen(
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // Floor-support confirmation (ECP rectangular elevated tank only): default unconfirmed, survives rotation, clears the shown result on change
+    var floorSupportConfirmed by rememberSaveable { mutableStateOf(false) }
+    val floorConfirmApplies = selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED && selectedCode == com.civileg.app.domain.entities.DesignCode.ECP
 
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, floorSupportConfirmed) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -257,6 +261,15 @@ fun TankScreen(
                 )
             }
 
+            if (floorConfirmApplies) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = floorSupportConfirmed, onCheckedChange = { floorSupportConfirmed = it })
+                        AppText(stringResource(R.string.tank_floor_support_confirm), fontSize = 12.sp)
+                    }
+                }
+            }
+
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -279,7 +292,8 @@ fun TankScreen(
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,
-                            code = selectedCode
+                            code = selectedCode,
+                            floorSupportConfirmed = floorConfirmApplies && floorSupportConfirmed
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -293,8 +307,10 @@ fun TankScreen(
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
 
                 item {
+                    // Utilization above 1 is a failure only when the assessment is complete (it is not a verdict on an unsupported branch)
+                    val tankFailed = !res.isSafe || (res.codeAcceptanceComplete && res.utilizationRatio > 1.0)
                     val ecoColor = when {
-                        !res.isSafe || res.utilizationRatio > 1.0 -> Color.Red
+                        tankFailed -> Color.Red
                         !res.codeAcceptanceComplete -> Color(0xFF757575)   // NOT ASSESSED: neutral, a real failure above outranks it
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
@@ -314,7 +330,7 @@ fun TankScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (!res.isSafe || res.utilizationRatio > 1.0) Icons.Default.Dangerous
+                                            if (tankFailed) Icons.Default.Dangerous
                                             else if (!res.codeAcceptanceComplete) Icons.Default.Info
                                             else Icons.Default.Verified,
                                             contentDescription = null,
@@ -322,7 +338,7 @@ fun TankScreen(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (!res.isSafe || res.utilizationRatio > 1.0) stringResource(R.string.tank_design_unsafe)
+                                            if (tankFailed) stringResource(R.string.tank_design_unsafe)
                                             else if (!res.codeAcceptanceComplete) stringResource(R.string.tank_not_assessed)
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
@@ -340,7 +356,7 @@ fun TankScreen(
 
                                 Box(contentAlignment = Alignment.Center) {
                                     val animatedRatio by animateFloatAsState(
-                                        targetValue = res.utilizationRatio.toFloat(),
+                                        targetValue = if (res.codeAcceptanceComplete || tankFailed) res.utilizationRatio.toFloat() else 0f,
                                         animationSpec = tween(1000), label = ""
                                     )
                                     CircularProgressIndicator(
@@ -351,7 +367,7 @@ fun TankScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(res.utilizationRatio * 100).toInt()}%",
+                                        if (res.codeAcceptanceComplete || tankFailed) "${(res.utilizationRatio * 100).toInt()}%" else "–",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
                                     )

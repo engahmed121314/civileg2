@@ -1571,6 +1571,7 @@
     <string name="tank_design_unsafe">تصميم غير آمن</string>
     <string name="tank_not_assessed">غير مُقيَّم: خارج النطاق المرجعي</string>
     <string name="tank_check_not_assessed">غير مُقيَّم</string>
+    <string name="tank_floor_support_confirm">أؤكد أن الأرضية بلاطة محمولة على الجدران الأربعة بنفس درجة التقييد في الاتجاهين (خزان مستطيل علوي - ECP)</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
     <string name="tank_base_thickness">سمك القاعدة (مم)</string>

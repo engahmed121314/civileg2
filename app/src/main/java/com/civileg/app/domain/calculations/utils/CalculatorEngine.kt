@@ -414,7 +414,9 @@ class CalculatorEngine @Inject constructor(
         val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
         val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
-        val codeAcceptanceComplete: Boolean = true
+        val codeAcceptanceComplete: Boolean = true,
+        /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
+        val floorSupportConfirmed: Boolean = false
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -2689,7 +2691,7 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP): TankResult {
+    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP, floorSupportConfirmed: Boolean = false): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -2719,7 +2721,9 @@ class CalculatorEngine @Inject constructor(
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
-        val res = tankEngine.calculateTank(
+        val res = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) {
+            tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, floorSupportConfirmed)
+        } else tankEngine.calculateTank(
             length = sideMm, width = sideMm, height = height, waterDepth = waterDepthMm,
             fcu = fcu, fy = fy, type = baseType
         )
@@ -2806,6 +2810,7 @@ class CalculatorEngine @Inject constructor(
             isSafe = res.isSafe && !res.hasFailedCheck, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             codeAcceptanceComplete = res.assessmentComplete,
+            floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             calculationSteps = steps,
             // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
