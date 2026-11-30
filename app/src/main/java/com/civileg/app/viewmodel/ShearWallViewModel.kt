@@ -47,6 +47,9 @@ data class ShearWallUiState(
     /** Clear storey height hu in mm. Blank = not entered (check not assessed). 0 or negative = invalid. */
     val clearHeight: String = "",
     val clearHeightError: Boolean = false,
+    /** End-zone length of the concentrated steel in mm (ductile walls). Blank = not entered. */
+    val endZoneLength: String = "",
+    val endZoneLengthError: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     val isLoading: Boolean = false,
@@ -147,6 +150,10 @@ class ShearWallViewModel @Inject constructor(
         }
     }
 
+    fun updateEndZoneLength(value: String) {
+        _uiState.update { it.copy(endZoneLength = value, endZoneLengthError = false) }
+    }
+
     fun updateClearHeight(value: String) {
         _uiState.update { it.copy(clearHeight = value, clearHeightError = false) }
     }
@@ -186,6 +193,12 @@ class ShearWallViewModel @Inject constructor(
         // Blank = not entered (optional). A typed value must be a positive number.
         val huText = state.clearHeight.trim()
         val clearH: Double? = if (huText.isEmpty()) null else huText.toDoubleOrNull()
+        val ezText = state.endZoneLength.trim()
+        val endZone: Double = if (ezText.isEmpty()) 0.0 else (ezText.toDoubleOrNull() ?: -1.0)
+        if (ezText.isNotEmpty() && endZone <= 0.0) {
+            _uiState.update { it.copy(endZoneLengthError = true, errors = listOf("End-zone length must be greater than 0 mm, or left blank")) }
+            return
+        }
         if (huText.isNotEmpty() && (clearH == null || clearH <= 0.0)) {
             _uiState.update { it.copy(clearHeightError = true, errors = listOf("Clear storey height hu must be greater than 0 mm, or left blank")) }
             return
@@ -225,7 +238,8 @@ class ShearWallViewModel @Inject constructor(
                     couplingBeamLength = cbLen,
                     couplingBeamHeight = cbH,
                     couplingBeamClearSpan = cbSpan,
-                    clearHeight = clearH
+                    clearHeight = clearH,
+                    endZoneLength = endZone
                 )
 
                 val domainCode = when (state.designCode) {

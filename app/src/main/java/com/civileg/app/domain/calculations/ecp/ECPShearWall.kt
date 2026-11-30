@@ -117,6 +117,7 @@ class ECPShearWall : ShearWallDesign {
         val flexOk = flex != null && input.bendingMoment <= Mn
         val flexUtilRatio = if (flex != null && Mn > 0) input.bendingMoment / Mn else 0.0
         if (flex != null) {
+            if (input.wallType != WallType.ORDINARY) codeNotes.add("Modelling assumption: concentrated end steel of each end acts at the middle of the entered end-zone length; distributed bars inside the zone are not counted")
             safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= Mn (strain compatibility)", input.bendingMoment, Mn, "kN.m", flexOk))
             codeNotes.add(String.format("Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)",
                 c, input.axialLoad, a, Mn, input.bendingMoment))
@@ -285,10 +286,11 @@ class ECPShearWall : ShearWallDesign {
     /** Neutral axis c (mm), Mn at the applied Pu (kN.m), pMax = axial force at a = Lw (kN). */
     internal data class FlexureResult(val c: Double, val mn: Double, val pMax: Double)
 
-    /** Section of the laid-out wall: distributed bars (two curtains) plus the end-zone bars of ductile walls
-     *  (6-8-3-4 b, printed p.6-92, takes both). Distributed bars whose centre lies inside an end zone are left out,
-     *  because the concentrated end bars replace them there (no double counting).
-     *  endLen = end-zone length (mm) measured from each wall end; 0 = no end zone. */
+    /** Section of the laid-out wall: distributed bars (two curtains) plus, for ductile walls, the concentrated
+     *  end steel (6-8-3-4 b, printed p.6-92, takes both). endLen = end-zone length entered by the user (mm),
+     *  0 = no end zone. Fig 6-43 (p.6-92) gives no bar placement, so the concentrated steel of each end is modelled
+     *  as one layer at the middle of the end zone, an assumption stated in the code notes. Distributed bars whose
+     *  centre lies inside an end zone are left out (the concentrated steel replaces them: no double counting). */
     internal fun layersFor(input: ShearWallInput, endLen: Double): List<Pair<Double, Double>> {
         val Lw = input.wallLength
         val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
@@ -303,9 +305,8 @@ class ECPShearWall : ShearWallDesign {
             layers.add(Pair(x, area))
         }
         be?.let {
-            val x = input.clearCover + it.diameter / 2.0
-            layers.add(Pair(x, it.providedArea))
-            layers.add(Pair(Lw - x, it.providedArea))
+            layers.add(Pair(endLen / 2.0, it.providedArea))
+            layers.add(Pair(Lw - endLen / 2.0, it.providedArea))
         }
         return layers
     }
@@ -314,22 +315,13 @@ class ECPShearWall : ShearWallDesign {
         if (input.flangeThickness > 0.0) return Pair(null, "L/T flanged wall section is not modelled")
         val Lw = input.wallLength
         val noRange = "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not implemented)"
-        fun run(endLen: Double) = solveFlexure(Lw, input.wallThickness, input.fcu, input.fy,
-            layersFor(input, endLen), input.axialLoad * 1000.0)
-        if (input.wallType == WallType.ORDINARY) return Pair(run(0.0) ?: return Pair(null, noRange), null)
-        // End-zone length is c/2 (Fig 6-42, p.6-91) unless the user gives it: iterate, since c depends on the steel.
-        val lo = input.wallThickness
-        val hi = Lw / 3.0
-        var endLen = if (input.endZoneLength > 0) input.endZoneLength else lo
-        var r = run(endLen) ?: return Pair(null, noRange)
-        if (input.endZoneLength <= 0.0) {
-            for (k in 0 until 30) {
-                val next = (r.c / 2.0).coerceIn(lo, hi)
-                if (kotlin.math.abs(next - endLen) < 0.5) break
-                endLen = next
-                r = run(endLen) ?: return Pair(null, noRange)
-            }
+        val endLen = if (input.wallType == WallType.ORDINARY) 0.0 else input.endZoneLength
+        if (input.wallType != WallType.ORDINARY) {
+            if (endLen <= 0.0) return Pair(null, "end-zone length of the concentrated steel is not entered (Fig 6-43 gives no placement)")
+            if (endLen > Lw / 2.0) return Pair(null, "end-zone length exceeds half the wall length")
         }
+        val r = solveFlexure(Lw, input.wallThickness, input.fcu, input.fy, layersFor(input, endLen), input.axialLoad * 1000.0)
+            ?: return Pair(null, noRange)
         return Pair(r, null)
     }
 
