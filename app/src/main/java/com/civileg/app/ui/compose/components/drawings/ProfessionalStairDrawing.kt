@@ -1130,8 +1130,8 @@ private fun DrawScope.drawPlanView(
 
     // ── Tread lines in plan ──────────────────────────────────────────
     if (nTreads > 0) {
-        val treadPlanW = stairPlanW / (nTreads + 1)  // +1 for visual spacing
-        for (i in 1..nTreads) {
+        val treadPlanW = stairPlanW / nTreads  // equal going: nTreads treads span the flight run
+        for (i in 1 until nTreads) {
             val lx = planLeft + i * treadPlanW
             if (lx < planLeft + stairPlanW) {
                 drawLine(
@@ -1158,6 +1158,11 @@ private fun DrawScope.drawPlanView(
                 strokeWidth = max(mainRebarDia.toFloat() * planScale * 0.06f, 1.2f),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 4f), 0f)
             )
+            // End hooks (El-Leithy Stairs p.15, p.17: main bar bent into both supports;
+            // ECP 203-2025 Fig 4-24, printed 4-54: hook extension 10 phi). Short tick, scaled, min 4 px.
+            val hook = max(10f * mainRebarDia.toFloat() * planScale, 4f)
+            drawLine(color = RebarBlue, start = Offset(planLeft + 4f, by), end = Offset(planLeft + 4f, by + hook), strokeWidth = 1.4f)
+            drawLine(color = RebarBlue, start = Offset(planLeft + stairPlanW - 4f, by), end = Offset(planLeft + stairPlanW - 4f, by + hook), strokeWidth = 1.4f)
         }
     }
 
@@ -1180,17 +1185,8 @@ private fun DrawScope.drawPlanView(
         }
     }
 
-    // ── Top bars at both supports, extension L/4 (derived, code page pending) ──
-    if (topRebarDia > 0 && topRebarSpacing > 0) {
-        val numTop = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(2).coerceAtMost(24)
-        val topGap = planH / (numTop + 1)
-        val ext = stairPlanW / 4f
-        for (i in 1..numTop) {
-            val ty = planTop + i * topGap
-            drawLine(color = Color(0xFFFFA726), start = Offset(planLeft + 4f, ty), end = Offset(planLeft + ext, ty), strokeWidth = 1.6f)
-            drawLine(color = Color(0xFFFFA726), start = Offset(planLeft + stairPlanW - ext, ty), end = Offset(planLeft + stairPlanW - 4f, ty), strokeWidth = 1.6f)
-        }
-    }
+    // Top bars: extension beyond the inflection point is ECP 203-2025 4-2-5-3-2 (printed 4-56) and is not
+    // computed by the engine, so no extension length is drawn (the former L/4 was invented). Top steel is in the schedule.
 
     // ── Arrow indicating direction of ascent ─────────────────────────
     // Placed just inside the plan zone to avoid overlapping cross-section zone above
@@ -1242,6 +1238,11 @@ private fun DrawScope.drawPlanView(
     )
 
     // ── Number of treads label ───────────────────────────────────────
+    drawRect(
+        color = Color(0xAA000000),
+        topLeft = Offset(planLeft + stairPlanW / 2f - 26f, planTop + planH / 2f - 11f),
+        size = Size(64f, 18f)
+    )
     drawTextAnnotated(
         text = "${nTreads} treads",
         x = planLeft + stairPlanW / 2f - 22f,
