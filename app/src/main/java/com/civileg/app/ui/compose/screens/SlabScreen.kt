@@ -86,6 +86,8 @@ fun SlabScreen(
     var preferredDiameter by remember { mutableStateOf("12") }
     // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
     var exposureClass by remember { mutableStateOf(1) }
+    // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed keeps the check "NOT ASSESSED".
+    var deflectionConditionsConfirmed by remember { mutableStateOf(false) }
 
     var prestressForce by remember { mutableStateOf("0.0") }
     var dropPanelThickness by remember { mutableStateOf("0.0") }
@@ -314,6 +316,21 @@ fun SlabScreen(
                                 }
                             }
                         }
+                        if (selectedCode == DesignCode.ECP) {
+                            AppText("Deflection check can be skipped only if (ECP 203-2025 4-3-1-3-1): normal building, uniform non-heavy loads, nothing carried by the slab that deflection can damage (brittle partitions, finishes)", fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !deflectionConditionsConfirmed,
+                                    onClick = { deflectionConditionsConfirmed = false; viewModel.clearResult() },
+                                    label = { AppText("Not confirmed") }
+                                )
+                                FilterChip(
+                                    selected = deflectionConditionsConfirmed,
+                                    onClick = { deflectionConditionsConfirmed = true; viewModel.clearResult() },
+                                    label = { AppText("Confirmed") }
+                                )
+                            }
+                        }
                         AppText(
                             "Supports: all edges simply supported. Continuous or fixed edges are not supported on this page.",
                             fontSize = 12.sp,
@@ -446,7 +463,8 @@ fun SlabScreen(
                             openingLength = checked.valueOrNull("openingLength") ?: 0.0,
                             ribWidth = checked.valueOrNull("ribWidth") ?: 0.0,
                             ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0,
-                            exposureClass = exposureClass
+                            exposureClass = exposureClass,
+                            deflectionConditionsConfirmed = deflectionConditionsConfirmed
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

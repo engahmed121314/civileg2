@@ -71,7 +71,8 @@ class SlabViewModel @Inject constructor(
         val prestressForce: Double, val dropPanelThickness: Double, val columnSize: Double,
         val openingWidth: Double, val openingLength: Double,
         val ribWidth: Double, val ribSpacing: Double,
-        val exposureClass: Int = 1
+        val exposureClass: Int = 1,
+        val deflectionConditionsConfirmed: Boolean = false
     )
 
     fun calculateSlabPro(
@@ -92,7 +93,8 @@ class SlabViewModel @Inject constructor(
         openingLength: Double,
         ribWidth: Double,
         ribSpacing: Double,
-        exposureClass: Int = 1
+        exposureClass: Int = 1,
+        deflectionConditionsConfirmed: Boolean = false
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -111,7 +113,7 @@ class SlabViewModel @Inject constructor(
                 val stored = SlabStoredInputs(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,
                     code, type, prestressForce, dropPanelThickness, columnSize,
-                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass
+                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass, deflectionConditionsConfirmed
                 )
 
                 val res = calculatorEngine.designSlab(
@@ -120,7 +122,8 @@ class SlabViewModel @Inject constructor(
                     code = code, type = type, prestressForce = prestressForce,
                     dropPanelThickness = dropPanelThickness, columnSize = columnSize,
                     openingWidth = openingWidth, openingLength = openingLength,
-                    ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass
+                    ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
+                    deflectionConditionsConfirmed = deflectionConditionsConfirmed
                 )
                 
                 // Validate consistency & Dead Load logic
