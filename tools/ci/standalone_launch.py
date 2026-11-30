@@ -606,8 +606,9 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
             ("الزلازل", "ex-seis", ["تحليل القص عند القاعدة"]),
             ("فتحات الحوائط", "ex-wo", ["تصميم", "احسب"]),
             ("المنشآت المعدنية", "ex-steel", ["تحليل الهنجر"]),
+            ("تداخل التربة والمنشأ", "ex-ss", ["حساب"]),
         ]
-    SWEEP_ONLY = ("ex-sw", "ex-seis", "ex-wo", "ex-steel")
+    SWEEP_ONLY = ("ex-sw", "ex-seis", "ex-wo", "ex-steel", "ex-ss")
     # PAGES filter: tools/ci/PAGES holds comma-separated page prefixes (ex-beam, ex-strap, ...) and block names
     # (footing, combined, stair, pile, plan2d). Missing or empty file = everything.
     sel = set()
