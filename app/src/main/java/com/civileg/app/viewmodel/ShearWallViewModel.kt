@@ -308,7 +308,7 @@ class ShearWallViewModel @Inject constructor(
                     "Wall shear capacity" to "NOT ASSESSED",
                     "Overall verdict" to res.verdict.name,
                     "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
-                    "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL",
+                    "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL",
                     "hu / bw" to (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"),
                     "Vertical Rebar" to "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm",
                     "Horizontal Rebar" to "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm",

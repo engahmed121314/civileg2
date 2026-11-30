@@ -373,7 +373,7 @@ fun ShearWallScreen(
                 }
 
                 // Wall thickness rule bw >= hu/10 (ECP 203-2025 6-8-3-2, printed p.6-90), ductile walls only
-                if (result.safetyChecks.any { it.name.startsWith("Thickness") } && result.slendernessRatio > 0.0) {
+                if (result.safetyChecks.any { it.name.startsWith("Thickness (hu/bw") } && result.slendernessRatio > 0.0) {
                     item { DesignSectionHeader(stringResource(R.string.sw_stability), Icons.Default.Height) }
 
                     item {
