@@ -25,7 +25,7 @@ jobs:
         run: ./gradlew assembleFreeDebug --no-daemon
       - name: Unit tests for the changed engines
         continue-on-error: true
-        run: ./gradlew testFreeDebugUnitTest --tests 'com.civileg.app.domain.calculations.ecp.ECPCombined*' --tests 'com.civileg.app.domain.calculations.ecp.ECPRetainingWall*' --tests 'com.civileg.app.domain.calculations.ecp.ECPColumn*' --tests '*Waffle*' --tests '*FlatSlab*' --tests '*Hordi*' --tests '*Stair*' --tests '*Tank*' --tests '*Pile*' --tests '*BbsGenerator*' --no-daemon
+        run: ./gradlew testFreeDebugUnitTest --tests 'com.civileg.app.domain.calculations.ecp.ECPCombined*' --tests 'com.civileg.app.domain.calculations.ecp.ECPRetainingWall*' --tests 'com.civileg.app.domain.calculations.ecp.ECPColumn*' --tests '*Waffle*' --tests '*FlatSlab*' --tests '*Hordi*' --tests '*Stair*' --tests '*Tank*' --tests '*Pile*' --tests '*BbsGenerator*' --tests '*SBCIsolatedFootingHandCheck*' --tests '*CombinedFootingCol2Punching*' --no-daemon
       - name: Free memory before the emulator
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[launch]')
         run: |
