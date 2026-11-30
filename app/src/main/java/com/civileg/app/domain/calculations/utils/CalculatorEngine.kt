@@ -1824,6 +1824,10 @@ class CalculatorEngine @Inject constructor(
             val muX: Double
             val muY: Double
             if (isTwoWay) {
+                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 (p.6-8) apply only for live load <= 5 kN/m2
+                require(domainCode != DesignCode.ECP || liveLoad <= 5.0) {
+                    "Two-way ECP coefficient method (Table 6-1, p.6-8) is valid for live load <= 5 kN/m2; live load is $liveLoad kN/m2"
+                }
                 val supports = SlabSupportConditions(
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED,
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED
@@ -1873,6 +1877,7 @@ class CalculatorEngine @Inject constructor(
             val (mainSpacing, mainProvided) = placeBar(mainRequired)
 
             val secondaryRequired = if (secondaryRes != null) secondaryRes.requiredReinforcement
+                else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7 (p.6-7): distribution steel >= 1/5 of main steel area
                 else slabEngine.getMinReinforcementRatio() * 1000.0 * ts  // one-way temp/shrinkage steel
             val (secondarySpacing, secondaryProvided) = placeBar(secondaryRequired)
             val secondarySafe = (secondaryRes == null || secondaryRes.isSafe) &&
@@ -1887,7 +1892,7 @@ class CalculatorEngine @Inject constructor(
             val shearSafe = vu <= mainRes.shearCapacity
             val thicknessSafe = ts >= mainRes.minThickness
 
-            val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear flagged unverified)" else codeNoteRef(domainCode)
+            val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
@@ -1921,7 +1926,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 5, title = "Secondary Steel",
-                    formula = "As,sec = ρmin·b·h (or long-direction design)",
+                    formula = if (domainCode == DesignCode.ECP) "As,sec = max(0.2·As,main (6-2-1-2-3 item 7), long-direction design)" else "As,sec = ρmin·b·h (or long-direction design)",
                     formulaWithValues = "As,req = ${"%.0f".format(secondaryRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(secondarySpacing)} mm",
                     result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = secondarySafe,
