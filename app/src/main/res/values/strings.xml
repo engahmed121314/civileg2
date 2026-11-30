@@ -2822,8 +2822,8 @@
     <string name="plan2d_dxf_failed">DXF export failed</string>
     <string name="plan2d_dxf_failed_detail">DXF export failed: %1$s</string>
     <string name="plan2d_unknown">unknown</string>
-    <string name="plan2d_chip_column">%1$s %2$dx%3$d</string>
-    <string name="plan2d_chip_footing">%1$s P=%2$d</string>
+    <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
+    <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b mm</string>
     <string name="plan2d_f_h">h mm</string>
     <string name="plan2d_f_pu">Pu kN</string>
