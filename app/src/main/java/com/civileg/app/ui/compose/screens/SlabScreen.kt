@@ -84,6 +84,8 @@ fun SlabScreen(
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
     var preferredDiameter by remember { mutableStateOf("12") }
+    // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
+    var exposureClass by remember { mutableStateOf(1) }
 
     var prestressForce by remember { mutableStateOf("0.0") }
     var dropPanelThickness by remember { mutableStateOf("0.0") }
@@ -294,6 +296,34 @@ fun SlabScreen(
                 }
             }
 
+            if (selectedType == CalculatorEngine.SlabType.SOLID) {
+                reg()
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (selectedCode == DesignCode.ECP) {
+                            val fcuNow = fcu.toDoubleOrNull() ?: 25.0
+                            val coverNow = com.civileg.app.domain.calculations.ecp.ECPSlab.slabCover(exposureClass, fcuNow)
+                            AppText("Exposure class (ECP 203-2025 Table 4-13): cover ${"%.0f".format(coverNow)} mm", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                (1..4).forEach { c ->
+                                    FilterChip(
+                                        selected = exposureClass == c,
+                                        onClick = { exposureClass = c; viewModel.clearResult() },
+                                        label = { AppText("$c") }
+                                    )
+                                }
+                            }
+                        }
+                        AppText(
+                            "Supports: all edges simply supported. Continuous or fixed edges are not supported on this page.",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE65100)
+                        )
+                    }
+                }
+            }
+
             if (selectedType == CalculatorEngine.SlabType.FLAT) {
                 reg("columnSize", "dropPanelThickness")
                 item {
@@ -415,7 +445,8 @@ fun SlabScreen(
                             openingWidth = checked.valueOrNull("openingWidth") ?: 0.0,
                             openingLength = checked.valueOrNull("openingLength") ?: 0.0,
                             ribWidth = checked.valueOrNull("ribWidth") ?: 0.0,
-                            ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0
+                            ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0,
+                            exposureClass = exposureClass
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -555,10 +586,10 @@ fun SlabScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
                                         AppText(
-                                            "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
+                                            if (check.notAssessed) "NOT ASSESSED" else "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = if (check.notAssessed) Color(0xFFE65100) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
@@ -677,7 +708,7 @@ fun SlabScreen(
                                         mainRebarSpacing = res.reinforcementMain.spacing.toDouble(),
                                         distRebarDia = res.reinforcementSecondary.diameter.toDouble(),
                                         distRebarSpacing = res.reinforcementSecondary.spacing.toDouble(),
-                                        cover = 25.0,
+                                        cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                                         dropPanelSize = 0.0, // thickness is not a plan size; the slab screen has no plan-size input
                                         ribWidth = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribWidth else 0.0,
                                         ribSpacing = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribSpacing else 0.0,
@@ -690,6 +721,7 @@ fun SlabScreen(
                                         fcu = sol.fcu,
                                         fy = sol.fy,
                                         isSafe = res.isSafe,
+                                        incomplete = res.isSafe && !res.serviceabilityAssessed,
                                         utilizationRatio = res.utilizationRatio,
                                 mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
                                 distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit
@@ -764,7 +796,7 @@ fun SlabScreen(
                                 mainRebarSpacing = res.reinforcementMain.spacing.toDouble(),
                                 distRebarDia = res.reinforcementSecondary.diameter.toDouble(),
                                 distRebarSpacing = res.reinforcementSecondary.spacing.toDouble(),
-                                cover = 25.0,
+                                cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                                 dropPanelSize = 0.0, // thickness is not a plan size; the slab screen has no plan-size input
                                 ribWidth = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribWidth else 0.0,
                                 ribSpacing = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribSpacing else 0.0,
@@ -777,6 +809,7 @@ fun SlabScreen(
                                 fcu = sol.fcu,
                                 fy = sol.fy,
                                 isSafe = res.isSafe,
+                                        incomplete = res.isSafe && !res.serviceabilityAssessed,
                                 utilizationRatio = res.utilizationRatio,
                                 mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
                                 distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit
@@ -922,18 +955,33 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // One verdict. Hollow block keeps its own rule; every other type: a failing check is FAIL and outranks INCOMPLETE; SAFE only when serviceability is assessed too.
+                    val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
+                    val verdictText = when {
+                        hollow && !res.engineeringAcceptance -> "INCOMPLETE - not accepted"
+                        hollow -> "PRELIMINARY - computed checks pass, not a full safety verdict"
+                        !res.isSafe -> stringResource(R.string.slab_unsafe)
+                        !res.serviceabilityAssessed -> "INCOMPLETE - computed checks pass, deflection/cracking not assessed"
+                        else -> "SAFE - all checks pass (simply supported edges)"
+                    }
+                    val verdictColor = when {
+                        hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
+                        !res.isSafe -> Color.Red
+                        !res.serviceabilityAssessed -> Color(0xFFE65100)
+                        else -> Color(0xFF2E7D32)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            if (res.type != CalculatorEngine.SlabType.HOLLOW_BLOCK && res.isSafe || res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && res.engineeringAcceptance) Icons.Default.CheckCircle else Icons.Default.Warning,
+                            if (verdictColor == Color(0xFF2E7D32)) Icons.Default.CheckCircle else Icons.Default.Warning,
                             contentDescription = null,
-                            tint = if (if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) res.engineeringAcceptance else res.isSafe) Color(0xFFE65100) else Color.Red,
+                            tint = verdictColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         AppText(
-                            if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) "INCOMPLETE - not accepted" else if (res.isSafe) "PRELIMINARY - computed checks pass, not a full safety verdict" else stringResource(R.string.slab_unsafe),
+                            verdictText,
                             fontWeight = FontWeight.Bold,
-                            color = if (res.isSafe || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && res.engineeringAcceptance)) Color(0xFFE65100) else Color.Red
+                            color = verdictColor
                         )
                     }
                 }

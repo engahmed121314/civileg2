@@ -448,7 +448,7 @@ object ElementDxfDrawings {
     }
 
     /**
-     * Solid slab sheet driven by the calc result: plan with the bottom mesh (mark 1 along lx, mark 2 along ly), section through lx,
+     * Solid slab sheet driven by the calc result: lxMm is the SHORT span and lyMm the long span (the caller orders them). Plan with the bottom mesh (mark 1 along the short span, mark 2 along the long span), top mesh marks 3 and 4 when the calc requires one, section through the short span,
      * mark callouts, shapes panel and schedule with cut lengths and kg. Bars are straight with the clear length less cover;
      * support top steel, curtailment and bent-up bars are not in the calc result and are not drawn.
      */
@@ -464,6 +464,8 @@ object ElementDxfDrawings {
         secSpacingMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
+        topDiaMm: Double = 0.0,
+        topSpacingMm: Double = 0.0,
         sbcMinSteelNote: Boolean = true,
         reviewNotes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
@@ -500,14 +502,26 @@ object ElementDxfDrawings {
         callout(ex, "1", -r * 2.6, yMark1, coverMm + 5.0, yMark1, r)
         callout(ex, "2", xMark2, planY + lyMm + r * 2.2, xMark2, planY + lyMm - coverMm - 5.0, r)
         // Section through lx
-        ex.addText(0.0, secY + thicknessMm + 250.0, "SECTION (through lx)", r * 0.9, "TEXT")
+        ex.addText(0.0, secY + thicknessMm + 250.0, "SECTION (through short span)", r * 0.9, "TEXT")
         ex.rect(0.0, secY, lxMm, thicknessMm, "SLABS")
-        val yMain = secY + coverMm + sec + mainDiaMm / 2.0
-        val ySec = secY + coverMm + sec / 2.0
+        // Layering matches the calc: mark 1 (short span) is the bottom layer, d = t - cover - db/2; mark 2 sits on it, d lower by one db.
+        val yMain = secY + coverMm + mainDiaMm / 2.0
+        val ySec = secY + coverMm + mainDiaMm + sec / 2.0
+        val hasTop = topDiaMm > 0.0 && topSpacingMm > 0.0
+        val yTop3 = secY + thicknessMm - coverMm - topDiaMm / 2.0
+        val yTop4 = secY + thicknessMm - coverMm - topDiaMm - topDiaMm / 2.0
         ex.addLine2D(coverMm, yMain, lxMm - coverMm, yMain, "0_REBAR_BOTTOM")
         var xx = coverMm + spS / 2.0
         var n = 0
         while (xx < lxMm - coverMm && n < 90) { ex.rebar(xx, ySec, sec); xx += spS; n++ }
+        if (hasTop) {
+            ex.addLine2D(coverMm, yTop3, lxMm - coverMm, yTop3, "0_REBAR_TOP")
+            var tx = coverMm + topSpacingMm / 2.0
+            var tn = 0
+            while (tx < lxMm - coverMm && tn < 90) { ex.rebar(tx, yTop4, topDiaMm); tx += topSpacingMm; tn++ }
+            callout(ex, "3", lxMm + r * 2.6, secY + thicknessMm + r, lxMm - coverMm, yTop3, r)
+            callout(ex, "4", lxMm + r * 2.6, secY - r * 1.5, lxMm - coverMm - topSpacingMm / 2.0, yTop4, r)
+        }
         ex.addDimensionV(secY, secY + thicknessMm, lxMm + 250.0, fmt(thicknessMm), offset = 100.0)
         callout(ex, "1", -r * 2.6, secY + thicknessMm + r, coverMm, yMain, r)
         callout(ex, "2", -r * 2.6, secY - r * 1.5, coverMm + spS / 2.0, ySec, r)
@@ -519,8 +533,8 @@ object ElementDxfDrawings {
             val dy = 1200.0 - dh / 2.0
             ex.addText(0.0, dy + dh + 200.0, "DETAIL (6:1, left end)", r * 0.8, "TEXT")
             ex.rect(0.0, dy, dw, dh, "SLABS")
-            val ym = dy + (coverMm + sec + mainDiaMm / 2.0) * fz
-            val ys = dy + (coverMm + sec / 2.0) * fz
+            val ym = dy + (coverMm + mainDiaMm / 2.0) * fz
+            val ys = dy + (coverMm + mainDiaMm + sec / 2.0) * fz
             ex.addLine2D(coverMm * fz, ym, dw, ym, "0_REBAR_BOTTOM")
             var dxx = (coverMm + spS / 2.0) * fz
             while (dxx < dw) { ex.rebar(dxx, ys, sec * fz); dxx += spS * fz }
@@ -533,6 +547,12 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = Detailing.withLaps(lenMain, mainDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
         shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, 0.8 * fcuMpa, false).first)
+        if (hasTop) {
+            val nTop3 = kotlin.math.floor((lyMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
+            val nTop4 = kotlin.math.floor((lxMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
+            shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = Detailing.withLaps(lenMain, topDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
+            shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = Detailing.withLaps(lenSec, topDiaMm, fyMpa, 0.8 * fcuMpa, false).first)
+        }
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val slabNotes = ArrayList<String>()
         // The SBC ratio is not the ECP ratio; for ECP the minimum is checked by the calc (ECP 203-2025 6-2-1-2-3), not restated here.
@@ -542,6 +562,7 @@ object ElementDxfDrawings {
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
             slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 p.48 for one-way, Table 8.6.1.1 p.61 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
         }
+        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203-2025 6-2-1-2-3 item 9 p.6-7) are shown in the section and the schedule, not in the plan"
         slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2 p.46); no cut-offs are drawn, so the extension rule of 7.7.3.3 p.45 (greater of d and 12 db) does not arise"
         ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }

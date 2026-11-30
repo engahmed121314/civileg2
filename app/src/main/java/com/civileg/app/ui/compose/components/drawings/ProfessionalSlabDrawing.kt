@@ -56,6 +56,8 @@ fun ProfessionalSlabDrawing(
     fcu: Double = 25.0,
     fy: Double = 360.0,
     isSafe: Boolean = true,
+    /** true = every computed check passes but a required serviceability check is not assessed: the header says INCOMPLETE, never SAFE. A failing check (isSafe = false) still shows UNSAFE. */
+    incomplete: Boolean = false,
     utilizationRatio: Double = 0.0,
     /** As,req from the calc engine (mm2/m). null = not supplied: the table shows a dash, nothing is re-derived here. */
     mainAsReqFromEngine: Double? = null,
@@ -176,12 +178,12 @@ fun ProfessionalSlabDrawing(
         // ══════════════════════════════════════════════════════════
         // HEADER (always visible)
         // ══════════════════════════════════════════════════════════
-        val headerColor = if (isSafe) safeColor else unsafeColor
+        val headerColor = if (isSafe && !incomplete) safeColor else unsafeColor
         drawRoundRect(
             color = headerColor, topLeft = Offset(0f, 0f),
             size = Size(w, 36f), cornerRadius = CornerRadius(0f)
         )
-        val statusLabel = if (isSafe) "✓ ${"SAFE"}" else "✗ ${"UNSAFE"}"
+        val statusLabel = if (!isSafe) "✗ UNSAFE" else if (incomplete) "! INCOMPLETE" else "✓ SAFE"
         val headerText = "${"SLAB DETAIL"} — ${slabType.uppercase()}  •  $statusLabel  •  U=${(utilizationRatio * 100).toInt()}%"
         dt(headerText, w / 2f, 24f, textColor, 11f, bold = true)
 

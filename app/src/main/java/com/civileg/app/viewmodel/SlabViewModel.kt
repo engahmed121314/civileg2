@@ -70,7 +70,8 @@ class SlabViewModel @Inject constructor(
         val code: DesignCode, val type: CalculatorEngine.SlabType,
         val prestressForce: Double, val dropPanelThickness: Double, val columnSize: Double,
         val openingWidth: Double, val openingLength: Double,
-        val ribWidth: Double, val ribSpacing: Double
+        val ribWidth: Double, val ribSpacing: Double,
+        val exposureClass: Int = 1
     )
 
     fun calculateSlabPro(
@@ -90,7 +91,8 @@ class SlabViewModel @Inject constructor(
         openingWidth: Double,
         openingLength: Double,
         ribWidth: Double,
-        ribSpacing: Double
+        ribSpacing: Double,
+        exposureClass: Int = 1
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -109,7 +111,7 @@ class SlabViewModel @Inject constructor(
                 val stored = SlabStoredInputs(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,
                     code, type, prestressForce, dropPanelThickness, columnSize,
-                    openingWidth, openingLength, ribWidth, ribSpacing
+                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass
                 )
 
                 val res = calculatorEngine.designSlab(
@@ -118,7 +120,7 @@ class SlabViewModel @Inject constructor(
                     code = code, type = type, prestressForce = prestressForce,
                     dropPanelThickness = dropPanelThickness, columnSize = columnSize,
                     openingWidth = openingWidth, openingLength = openingLength,
-                    ribWidth = ribWidth, ribSpacing = ribSpacing
+                    ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass
                 )
                 
                 // Validate consistency & Dead Load logic
@@ -159,14 +161,15 @@ class SlabViewModel @Inject constructor(
         val inputs = lastInputs ?: return null
         if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
             // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
-            val engineCover = com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
+            val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
             val coverNote = if (res.code == DesignCode.ECP)
-                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13 p.4-72, slab, exposure class 1); exposure class is not an input of this page"
-            else "Cover ${engineCover.toInt()} mm is the value used in the calculation; exposure class is not an input of this page"
+                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13 p.4-72, slab, exposure class ${res.exposureClass}), chosen on the page"
+            else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
                 title = "SLAB ${inputs.type.displayName}",
-                lxMm = inputs.lx * 1000.0,
-                lyMm = inputs.ly * 1000.0,
+                // The calc designs the SHORT span as the main direction whatever order the user typed the spans in.
+                lxMm = minOf(inputs.lx, inputs.ly) * 1000.0,
+                lyMm = maxOf(inputs.lx, inputs.ly) * 1000.0,
                 thicknessMm = res.thickness,
                 coverMm = engineCover,
                 mainDiaMm = res.reinforcementMain.diameter.toDouble(),
@@ -175,6 +178,8 @@ class SlabViewModel @Inject constructor(
                 secSpacingMm = res.reinforcementSecondary.spacing,
                 fyMpa = inputs.fy,
                 fcuMpa = inputs.fcu,
+                topDiaMm = if (res.topMeshBar.spacing > 0.0) res.topMeshBar.diameter.toDouble() else 0.0,
+                topSpacingMm = res.topMeshBar.spacing,
                 sbcMinSteelNote = res.code != DesignCode.ECP,
                 reviewNotes = listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
