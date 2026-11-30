@@ -86,10 +86,13 @@ class ECPFlatSlabTest {
     }
 
     @Test
-    fun `design_deflectionIsReportedNotAssessed`() {
+    fun `design_deflectionIsAnAssessedEstimate`() {
+        // ECP 203-2025 Eq 4-70/4-72 (Ie), 4-73 (long term), 4-74 (L/250): hand estimate on the default input is about 3.8 mm vs a 30 mm limit
         val result = flatSlab.design(defaultInput())
-        assertFalse("Deflection must not be reported as assessed", result.deflectionAssessed)
-        assertFalse("No false deflection pass", result.deflectionOk)
+        assertTrue(result.deflectionAssessed)
+        assertTrue(result.deflectionOk)
+        assertEquals(3.8, result.deflection, 0.5)
+        assertEquals(30.0, result.allowableDeflection, 0.5)
         assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
     }
 

@@ -478,13 +478,18 @@ class BbsGeneratorTest {
             steelWeightPerPanel = 700.0
         )
 
-        val entries = BbsGenerator.generateFlatSlabBbs("FS1", result, lxMm = 6000.0, lyMm = 7500.0)
+        val entries = BbsGenerator.generateFlatSlabBbs("FS1", result, lxMm = 6000.0, lyMm = 7500.0,
+            columnWidthMm = 400.0, columnDepthMm = 400.0, hasDrop = false)
 
+        // 4 bottom rows (continuous 0.5 As only) + 4 top rows (0.30 Ln / 0.22 Ln extensions), El-Leithy p.65
         assertEquals(8, entries.size)
         assertEquals(listOf("01", "02", "03", "04", "05", "06", "07", "08"), entries.map { it.barMark })
-        // ((3750 - 50) / 150) + 1 = 25 bars in the column strip
-        assertEquals(25, entries.first { it.barMark == "01" }.count)
-        assertEquals((6000.0 - 50.0 + 2 * 9 * 16).toInt(), entries.first().totalLengthPerBar.toInt())
+        // ((3750 - 50) / 150) + 1 = 25 bars in the column strip; continuous half = ceil(12.5) = 13
+        assertEquals(13, entries.first { it.barMark == "01" }.count)
+        // straight length, no hooks: 6000 - 2 x 25
+        assertEquals(5950, entries.first().totalLengthPerBar.toInt())
+        // column-strip top, x: 400 + 2 x 0.30 x (6000 - 400) = 3760
+        assertEquals(3760, entries.first { it.barMark == "05" }.totalLengthPerBar.toInt())
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 

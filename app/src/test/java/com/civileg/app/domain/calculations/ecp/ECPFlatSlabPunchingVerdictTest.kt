@@ -31,14 +31,16 @@ class ECPFlatSlabPunchingVerdictTest {
     @Test
     fun noDrop_hasNoOuterSection_andInnerMatchesHandCalc() {
         // 6 x 7.5 m, 400 column, no drop: Q = 735.75 kN, Vu = 846.1 kN; bo = 4 (400 + 219) = 2476 mm
-        // qc(a) = 1.981, (b) = 2.121, (c) = 0.316 x 4.4721 = 1.413 governs; Vc = 1.413 x 2476 x 219 = 766 kN -> FAIL
+        // qc(a) = 1.981, (b) = 2.121, (c) = 0.316 x 4.4721 = 1.413 governs; Vc = 1.413 x 2476 x 219 = 766 kN < Vu.
+        // Concrete alone fails, but qu = 846.1e3 / (2476 x 219) = 1.56 N/mm2 <= 0.45 sqrt(fcu/1.5) = 2.01 (Eq 4-47-c) and h = 250 >= 250,
+        // so the section is saved with punching shear reinforcement (Eq 4-47): the check passes and studs are designed.
         val r = engine.design(FlatSlabInput())
         assertTrue(r.safetyChecks.none { it.name == "Punching outside drop panel" })
         val c = check(r, "Punching Shear")
         assertEquals(846.1, c.calculated, 846.1 * 0.01)
         assertEquals(766.0, c.limit, 766.0 * 0.01)
-        assertFalse(c.passed)
-        assertFalse(r.isSafe)
+        assertTrue(c.passed)
+        assertNotNull(r.punchingReinforcement)
         assertNull(r.notAssessedReason)
     }
 
