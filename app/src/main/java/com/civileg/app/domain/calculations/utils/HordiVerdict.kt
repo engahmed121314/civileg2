@@ -12,8 +12,10 @@ object HordiVerdict {
 
     data class Verdict(val kind: Kind, val failReasons: List<String>, val inputsNeeded: List<String>)
 
-    private fun isMissingInputWarning(w: String) =
-        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed")
+    /** Warnings that mean "an input or condition is missing", never a failed check. */
+    fun isMissingInputWarning(w: String) =
+        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed") ||
+            w.startsWith("ASSUMED INPUT") || w.contains("NOT MET with the assumed 50 mm topping")
 
     fun classify(res: SlabDesignResult, extraFailReasons: List<String> = emptyList()): Verdict {
         val genuine = res.warnings.filterNot { isMissingInputWarning(it) }
@@ -31,5 +33,24 @@ object HordiVerdict {
             else -> Kind.COMPLETE
         }
         return Verdict(kind, fails, needed)
+    }
+
+    /** Persisted key/value contract: Design.inputData.assessment = COMPLETE | INCOMPLETE | FAIL. */
+    const val KEY = "assessment"
+
+    fun label(kind: Kind): String = kind.name
+
+    /**
+     * Generic slab result of the hollow-block path (CalculatorEngine.SlabResult).
+     * A known failed check wins; missing bond / deflection / assumed topping is INCOMPLETE;
+     * COMPLETE only when engineeringAcceptance holds.
+     */
+    fun classifySlab(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabResult): Kind {
+        val genuine = res.warnings.filterNot { isMissingInputWarning(it) }
+        return when {
+            !res.isSafe && (genuine.isNotEmpty() || res.warnings.isEmpty()) -> Kind.FAIL
+            res.engineeringAcceptance && genuine.isEmpty() -> Kind.COMPLETE
+            else -> Kind.INCOMPLETE
+        }
     }
 }
