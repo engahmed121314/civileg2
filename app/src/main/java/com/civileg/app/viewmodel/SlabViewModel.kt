@@ -158,23 +158,29 @@ class SlabViewModel @Inject constructor(
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) return null
         val inputs = lastInputs ?: return null
         if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
+            // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
+            val engineCover = com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
+            val coverNote = if (res.code == DesignCode.ECP)
+                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13 p.4-72, slab, exposure class 1); exposure class is not an input of this page"
+            else "Cover ${engineCover.toInt()} mm is the value used in the calculation; exposure class is not an input of this page"
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
                 title = "SLAB ${inputs.type.displayName}",
                 lxMm = inputs.lx * 1000.0,
                 lyMm = inputs.ly * 1000.0,
                 thicknessMm = res.thickness,
-                coverMm = 25.0,
+                coverMm = engineCover,
                 mainDiaMm = res.reinforcementMain.diameter.toDouble(),
                 mainSpacingMm = res.reinforcementMain.spacing,
                 secDiaMm = res.reinforcementSecondary.diameter.toDouble(),
                 secSpacingMm = res.reinforcementSecondary.spacing,
                 fyMpa = inputs.fy,
                 fcuMpa = inputs.fcu,
+                sbcMinSteelNote = res.code != DesignCode.ECP,
                 reviewNotes = listOf(
-                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                    "Cover 25 mm is the page default, not a verified exposure class",
+                    "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
+                    coverNote,
                     "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215",
-                    "Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                    "Steel cost NOT ISSUED"
                 )
             )
         }

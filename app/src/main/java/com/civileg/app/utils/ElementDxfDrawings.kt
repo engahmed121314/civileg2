@@ -464,6 +464,7 @@ object ElementDxfDrawings {
         secSpacingMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
+        sbcMinSteelNote: Boolean = true,
         reviewNotes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
@@ -534,7 +535,8 @@ object ElementDxfDrawings {
         shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, 0.8 * fcuMpa, false).first)
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val slabNotes = ArrayList<String>()
-        if (fyMpa > 0.0) {
+        // The SBC ratio is not the ECP ratio; for ECP the minimum is checked by the calc (ECP 203-2025 6-2-1-2-3), not restated here.
+        if (sbcMinSteelNote && fyMpa > 0.0) {
             val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
             val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
