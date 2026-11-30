@@ -407,6 +407,16 @@ def footing_block():
     time.sleep(4)
     for k in range(8):
         scroll_up(2); shot(f"footing-res-{k}"); dump(f"footing-res-{k}")
+    # optional column starter inputs (blank case was captured above): fill the five fields, calculate again, sweep
+    for lab, val, nm in (("قطر سيخ العمود", "16", "dia"), ("عدد أسياخ العمود", "8", "cnt"), ("قطر كانة العمود", "8", "tdia"), ("تباعد كانات العمود", "200", "tsp"), ("ارتفاع العمود", "3000", "hgt")):
+        log.append(("footing_col_" + nm, fill_by_label(lab, val, "ft-col-" + nm)))
+    for _ in range(8):
+        if tap_text(["تصميم القاعدة الآن"], "ft-calc-find2"): log.append(("footing_calc2", True)); break
+        scroll_up(2)
+    else: log.append(("footing_calc2", False))
+    time.sleep(4)
+    for k in range(8):
+        scroll_up(2); shot(f"footing-st-{k}"); dump(f"footing-st-{k}")
     pdf_ok = False
     for _ in range(14):
         if tap_text(["تقرير PDF"], "ft-pdf-find"): pdf_ok = True; break
@@ -535,6 +545,20 @@ def fill_hordi_cover():
                 if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
                     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
                 shot("hordi-cover-typed")
+                return True
+        scroll_up(1)
+    return False
+
+def fill_by_label(label, value, name):
+    """Scroll from the top until a node text contains `label`, tap it, type `value` (for blank optional fields)."""
+    scroll_top(8)
+    for _ in range(14):
+        for t, b in nodes(dump(name)):
+            if label in t and b[2] > b[0] and b[3] > b[1] and b[1] > 250 and b[3] < 1900:
+                adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1)
+                adb("shell", "input", "text", value); time.sleep(1)
+                if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
+                    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
                 return True
         scroll_up(1)
     return False
