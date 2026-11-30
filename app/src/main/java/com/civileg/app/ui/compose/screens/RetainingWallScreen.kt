@@ -294,7 +294,7 @@ fun RetainingWallScreen(
                                         progress = { animatedRatio.coerceIn(0f, 1.2f) },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = if (res.isSafe && res.assessmentIncomplete.isNotEmpty()) Color(0xFF757575) else ecoColor,
+                                        color = ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
