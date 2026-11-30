@@ -408,28 +408,30 @@ fun ResultDataCard(
                 color = PremiumColorsLight.onSurface.copy(alpha = 0.1f)
             )
 
-            // Result rows with geometric padding
+            // One card boundary only. Stack label/value so neither competes for
+            // an unbounded Row width, including long Arabic labels and statuses.
             results.forEach { (label, value) ->
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 3.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    AppText(label, fontSize = 13.sp, color = PremiumColorsLight.onSurfaceVariant)
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = accentColor.copy(alpha = 0.08f)
-                    ) {
-                        AppText(
-                            value,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = PremiumColorsLight.onSurface,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
+                    AppText(
+                        label,
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 13.sp,
+                        color = PremiumColorsLight.onSurfaceVariant
+                    )
+                    AppText(
+                        value,
+                        modifier = Modifier.fillMaxWidth(),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = PremiumColorsLight.onSurface,
+                        softWrap = true,
+                        maxLines = Int.MAX_VALUE
+                    )
                 }
             }
         }

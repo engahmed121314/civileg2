@@ -2783,6 +2783,16 @@ class CalculatorEngine @Inject constructor(
         }
 
         val ref = codeNoteRef(code)
+        // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
+        val tankUtilization = listOfNotNull(
+            res.wallReinforcement.astRequired / res.wallReinforcement.astProvided.coerceAtLeast(1e-9),
+            res.baseReinforcement.astRequired / res.baseReinforcement.astProvided.coerceAtLeast(1e-9),
+            res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }?.let { it.value / it.limit.coerceAtLeast(1e-9) }
+        ).maxOrNull() ?: 0.0
+        // Steel demand above capacity (bar cap reached) is a real failure only inside the sourced scope; the screen shows red on the same
+        // condition, so the saved verdict, PDF and drawing must say UNSAFE too.
+        val steelShortfall = res.assessmentComplete && tankUtilization > 1.0 + 1e-9
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Tank Geometry",
@@ -2825,7 +2835,7 @@ class CalculatorEngine @Inject constructor(
                 stepNumber = 6, title = "Safety Checks",
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
                 formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
-                result = if (!res.isSafe || res.hasFailedCheck) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
+                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
                 status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
             )
@@ -2836,18 +2846,13 @@ class CalculatorEngine @Inject constructor(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
-            isSafe = res.isSafe && !res.hasFailedCheck, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
+            isSafe = res.isSafe && !res.hasFailedCheck && !steelShortfall, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
             codeAcceptanceComplete = res.assessmentComplete,
             floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             calculationSteps = steps,
-            // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
-            utilizationRatio = listOfNotNull(
-                res.wallReinforcement.astRequired / res.wallReinforcement.astProvided.coerceAtLeast(1e-9),
-                res.baseReinforcement.astRequired / res.baseReinforcement.astProvided.coerceAtLeast(1e-9),
-                res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }?.let { it.value / it.limit.coerceAtLeast(1e-9) }
-            ).maxOrNull() ?: 0.0,
+            utilizationRatio = tankUtilization,
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
             wallHorizontalBar = if (isCircularWall) wallBar else tiesBar
