@@ -97,6 +97,7 @@ internal object SoilStructureCommon {
         val isSafe = bearingOk && stabilityOk
 
         val notes = mutableListOf(codeTitle)
+        notes.add("المرجع: م. ياسر الليثي، تصميم القواعد السطحية ص 98-100: F = N/A ± 6M/(B·L²)، الشروط F1 ≤ q_all و F2 > 0")
         notes.addAll(codeNotesExtra)
 
         return SoilStructureInteraction.Result(
