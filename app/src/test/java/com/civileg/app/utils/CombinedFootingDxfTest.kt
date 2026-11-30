@@ -1,0 +1,43 @@
+package com.civileg.app.utils
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Combined footing DXF carries the engine's bars. Hand count for the ECP golden case (L 5700, B 2300, t 500, cover 75):
+ * bottom 20 D14 across the width (20 circles in the cross-section), transverse 49 D14 along the length (49 circles in the elevation),
+ * top 17 D25 across the width (17 circles in the cross-section) = 86 CIRCLE entities. The longitudinal bottom bars are one LINE in the elevation.
+ */
+class CombinedFootingDxfTest {
+    private fun count(dxf: String, entity: String): Int = Regex("\n0\n$entity\n").findAll(dxf).count()
+
+    private fun region(d: DxfDrawable): String {
+        val dxf = DxfExporter().renderToString(d)
+        val s = dxf.indexOf("2\nENTITIES")
+        return dxf.substring(s, dxf.indexOf("0\nENDSEC\n", s))
+    }
+
+    @Test fun drawsTheEnginesCountsAndMarksTheTopLengthNotAssessed() {
+        val r = region(
+            ElementDxfDrawings.combinedFootingSection(
+                "COMBINED", 5700.0, 500.0, 75.0, 14.0, 150.0, 400.0, listOf(668.0, 4668.0),
+                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0, topCount = 17, topDiaMm = 25.0
+            )
+        )
+        assertEquals(86, count(r, "CIRCLE"))
+        assertTrue(r.contains("LENGTH NOT ASSESSED"))
+    }
+
+    @Test fun noTopMatMeansNoTopBarsAndNoTopNote() {
+        val r = region(
+            ElementDxfDrawings.combinedFootingSection(
+                "COMBINED", 5700.0, 500.0, 75.0, 14.0, 150.0, 400.0, listOf(668.0, 4668.0),
+                widthMm = 2300.0, longBottomCount = 20, transCount = 49, transDiaMm = 14.0
+            )
+        )
+        assertEquals(69, count(r, "CIRCLE"))
+        assertFalse(r.contains("NOT ASSESSED"))
+    }
+}

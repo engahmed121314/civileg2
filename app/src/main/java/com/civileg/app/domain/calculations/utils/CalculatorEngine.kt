@@ -2125,11 +2125,20 @@ class CalculatorEngine @Inject constructor(
             val concreteVolume = widthM * lengthM * thickM
             val barDia = combinedRes.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
             val spacing = combinedRes.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
-            val numBarsX = max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
-            val numBarsY = max(5, ceil((combinedRes.requiredLength - 100.0) / spacing).toInt())
+            // Bar counts come from the engine's own selection. ECP reports whole-width counts (longBottomBars / transBottomBars); ACI and SBC report bars PER METRE
+            // of width at the engine's spacing, so the whole-width count is ceil(width / spacing). Only when the engine gave nothing is the preferred spacing used.
+            fun acrossWidth(r: com.civileg.app.domain.entities.ReinforcementResult): Int =
+                if (code == DesignCode.ECP || r.spacing <= 0.0) r.numberOfBars else ceil(combinedRes.requiredWidth / r.spacing).toInt()
+            val numBarsX = acrossWidth(combinedRes.reinforcement).takeIf { it > 0 }
+                ?: max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
+            val numBarsY = (if (code == DesignCode.ECP) combinedRes.transverseReinforcement.firstOrNull()?.numberOfBars else null)?.takeIf { it > 0 }
+                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / spacing).toInt())
+            val topMat = combinedRes.topReinforcement
+            val topCount = topMat?.let { acrossWidth(it) } ?: 0
             val barAreaSingle = PI / 4.0 * barDia * barDia
             val totalLengthX = numBarsX * lengthM
             val totalLengthY = numBarsY * widthM
+            // Bottom longitudinal + transverse only: the top mat has no assessed length (see reinforcementTopX), so it is not in this weight.
             val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
             val cost = concreteVolume * 120.0 + steelWeight * 1.5
             val safetyChecks = listOf(
@@ -2157,8 +2166,8 @@ class CalculatorEngine @Inject constructor(
                 isCombined = true,
                 distanceBetweenColumns = distance,
                 // Top mat between the columns (hogging strip moment) from the engine: ECPCombinedFooting.longTopAs / SBC / ACI topReinf. Null = no hogging, no top mat.
-                reinforcementTopX = combinedRes.topReinforcement?.numberOfBars ?: 0,
-                topBarDiameter = combinedRes.topReinforcement?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
+                reinforcementTopX = topCount,
+                topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
                 coverMm = footingEngine.getMinCover(),
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )

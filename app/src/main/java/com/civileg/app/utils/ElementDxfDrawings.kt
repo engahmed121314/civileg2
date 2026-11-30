@@ -953,7 +953,13 @@ object ElementDxfDrawings {
         )
     }
 
-    /** Combined footing section with two column stubs. */
+    /**
+     * Combined footing: longitudinal elevation with two column stubs, and the cross-section to its right.
+     * Every bar is the calc's own selection: [longBottomCount] x [barDiaMm] across the width (bottom mat, mark 1), [transCount] x [transDiaMm] along the length
+     * (mark 2) and, when the calc found hogging between the columns, [topCount] x [topDiaMm] across the width (top mat, mark 3). The calc gives no cut-off or
+     * development length for the top bars, so they are drawn in the cross-section only and the sheet says their length is NOT ASSESSED.
+     * The old version drew bottom, top and mid mats of one invented diameter and spacing.
+     */
     fun combinedFootingSection(
         title: String,
         lengthMm: Double,
@@ -963,7 +969,13 @@ object ElementDxfDrawings {
         barSpacingMm: Double,
         columnWidthMm: Double,
         columnPositionsMm: List<Double>,
-        columnStubHeightMm: Double = thicknessMm
+        columnStubHeightMm: Double = thicknessMm,
+        widthMm: Double = 0.0,
+        longBottomCount: Int = 0,
+        transCount: Int = 0,
+        transDiaMm: Double = barDiaMm,
+        topCount: Int = 0,
+        topDiaMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(lengthMm, thicknessMm + columnStubHeightMm)
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
@@ -971,20 +983,44 @@ object ElementDxfDrawings {
             ex.rect(c - columnWidthMm / 2.0, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
         }
         val barY = coverMm + barDiaMm / 2.0
-        // bottom, top and mid reinforcement mats
-        listOf(barY, thicknessMm - coverMm - barDiaMm / 2.0, thicknessMm / 2.0).forEach { y ->
+        val hasCounts = widthMm > 0.0 && longBottomCount > 0
+        val sectionX = if (hasCounts) lengthMm + maxOf(lengthMm * 0.15, 600.0) else 0.0
+        // Elevation: mark 1 shows as one bottom line over the length (its count is across the width, see the cross-section), mark 2 as the engine's count along the length.
+        ex.hLine(coverMm, barY, lengthMm - coverMm, "REBAR")
+        if (hasCounts && transCount > 0) {
+            val y = coverMm + barDiaMm + transDiaMm / 2.0
+            val step = if (transCount > 1) (lengthMm - 2 * coverMm) / (transCount - 1) else 0.0
+            for (i in 0 until transCount) ex.rebar(if (transCount > 1) coverMm + i * step else lengthMm / 2.0, y, transDiaMm)
+        } else if (!hasCounts) {
             var x = coverMm
-            while (x <= lengthMm - coverMm) {
-                ex.rebar(x, y, barDiaMm)
-                x += barSpacingMm.coerceAtLeast(50.0)
+            while (x <= lengthMm - coverMm) { ex.rebar(x, barY, barDiaMm); x += barSpacingMm.coerceAtLeast(50.0) }
+        }
+        val th = (maxOf(lengthMm, thicknessMm * 1.2) / 95.0).coerceIn(15.0, 150.0)
+        if (hasCounts) {
+            // Cross-section A-A at the right: width x thickness with the engine's bottom and top mats.
+            ex.rect(sectionX, 0.0, widthMm, thicknessMm, "FOOTINGS")
+            val span = widthMm - 2 * coverMm
+            for (i in 0 until longBottomCount) {
+                val x = if (longBottomCount > 1) sectionX + coverMm + i * span / (longBottomCount - 1) else sectionX + widthMm / 2.0
+                ex.rebar(x, barY, barDiaMm)
             }
+            if (topCount > 0 && topDiaMm > 0.0) {
+                for (i in 0 until topCount) {
+                    val x = if (topCount > 1) sectionX + coverMm + i * span / (topCount - 1) else sectionX + widthMm / 2.0
+                    ex.rebar(x, thicknessMm - coverMm - topDiaMm / 2.0, topDiaMm, "REBAR")
+                }
+            }
+            ex.addText(sectionX, thicknessMm + th * 1.5, "SECTION A-A", th * 1.1, "TEXT")
+            ex.addText(sectionX, -th * 3.0, "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}", th, "TEXT")
+            if (transCount > 0) ex.addText(sectionX, -th * 4.6, "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}", th, "TEXT")
+            if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, LENGTH NOT ASSESSED", th, "TEXT")
         }
         dimensionOutline(ex, lengthMm, thicknessMm + columnStubHeightMm)
         ex.notes(
             title,
-            lengthMm,
+            if (hasCounts) sectionX + widthMm else lengthMm,
             thicknessMm + columnStubHeightMm,
-            "MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
+            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} (LENGTH NOT ASSESSED)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
             "L=${fmt(lengthMm)} mm"
         )
     }

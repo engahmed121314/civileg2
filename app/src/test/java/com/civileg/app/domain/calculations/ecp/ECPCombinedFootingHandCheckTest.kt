@@ -63,7 +63,9 @@ class ECPCombinedFootingHandCheckTest {
     }
 
     @Test fun steelWeightInKg() {
-        assertEquals(648.1, r.steelWeight, 1.0)
+        // Bottom 20 Phi14 x 5.70 m + transverse 49 Phi14 x 2.30 m = 3078.8e-6*5.70*7850 + 7543.0e-6*2.30*7850 = 137.8 + 136.2 = 274.0 kg.
+        // The top mat (82.40 cm2) is NOT in the weight: the engine has no length for it (it used the full footing length, 374 kg, giving 648 kg).
+        assertEquals(274.0, r.steelWeight, 1.0)
     }
 
     @Test fun rigidFootingConditionIsGatedNotHidden() {

@@ -838,8 +838,8 @@ object BbsGenerator {
      * Generates a Bar Bending Schedule for a combined footing from its bar
      * designation strings (for example `8O16`).
      *
-     * Longitudinal bottom and top bars run the full footing length; transverse
-     * bottom bars run the footing width. Bars carry 9d end hooks.
+     * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bars carry 9d end hooks.
+     * The top mat is left out (its length is not assessed by the engine).
      */
     fun generateCombinedFootingBbs(
         mark: String,
@@ -875,7 +875,7 @@ object BbsGenerator {
         }
 
         addRow(result.longBottomBars, lengthMm - 2 * coverMm)
-        addRow(result.longTopBars, lengthMm - 2 * coverMm)
+        // Top (hogging) bars: no row. The engine gives their area and count but no cut-off or development length, so a cutting length would be invented.
         addRow(result.transBottomBars, widthMm - 2 * coverMm)
         return entries
     }

@@ -1689,7 +1689,8 @@ object PdfDrawingGenerator {
         longBarCount: Int, longBarDia: Double, longBarSpacing: Double,
         transBarCount: Int, transBarDia: Double, transBarSpacing: Double,
         cover: Double = 75.0,
-        soilPressureMax: Double = 0.0
+        soilPressureMax: Double = 0.0,
+        topBarCount: Int = 0, topBarDia: Double = 0.0   // engine's top (hogging) mat across the width; 0 = none. Its length is not assessed, so it is not drawn in plan
     ): Bitmap {
         val W = 1200; val H = 750
         val (bitmap, canvas) = createCanvas(W, H)
@@ -1722,7 +1723,7 @@ object PdfDrawingGenerator {
 
         // Longitudinal bars (along length)
         val barP = createPaint(REBAR_BLUE, 2f)
-        for (i in 0 until longBarCount.coerceAtMost(12)) {
+        for (i in 0 until longBarCount) {   // the engine's count, no clamp
             val by = planT + 20f + i * (fW - 40f) / maxOf(longBarCount - 1, 1)
             canvas.drawLine(planL + 5f, by, planL + fL - 5f, by, barP)
         }
@@ -1771,9 +1772,17 @@ object PdfDrawingGenerator {
 
         // Bottom bars
         val bR = maxOf(longBarDia.toFloat() * 0.3f, 3f)
-        for (i in 0 until longBarCount.coerceAtMost(8)) {
+        for (i in 0 until longBarCount) {
             val bx = secL + 12f + i * (secW - 24f) / maxOf(longBarCount - 1, 1)
             canvas.drawRebar(bx, secT + secH - 12f, bR, REBAR_BLUE)
+        }
+        // Top mat (mark 3) with the engine's count and diameter, same as the screen section
+        if (topBarCount > 0) {
+            val tR = maxOf(topBarDia.toFloat() * 0.3f, 3f)
+            for (i in 0 until topBarCount) {
+                val bx = if (topBarCount > 1) secL + 12f + i * (secW - 24f) / (topBarCount - 1) else secL + secW / 2f
+                canvas.drawRebar(bx, secT + 12f, tR, Color.parseColor("#4CAF50"))
+            }
         }
 
         canvas.drawTextCentered("SECTION A-A", secL + secW / 2f, secT - 50f, textPaint(DIM_TEXT, 18f, true))
@@ -1785,8 +1794,10 @@ object PdfDrawingGenerator {
                 listOf("Mark", "Dia", "No.", "Spacing", "Dir"),
                 listOf("L1", "${longBarDia.toInt()}mm", "$longBarCount", "${longBarSpacing.toInt()}mm", "Long"),
                 listOf("T1", "${transBarDia.toInt()}mm", "$transBarCount", "${transBarSpacing.toInt()}mm", "Trans")
-            )
+            ) + (if (topBarCount > 0) listOf(listOf("L3", "${topBarDia.toInt()}mm", "$topBarCount",
+                "${if (topBarCount > 1) ((footingWidth - 2 * cover) / (topBarCount - 1)).toInt() else footingWidth.toInt()}mm", "Top*")) else emptyList())
         )
+        if (topBarCount > 0) canvas.drawText("* Top bar length NOT ASSESSED (no cut-off or development length in the calculation)", 80f, H * 0.58f + 32f + 3 * 28f + 24f, textPaint(DIM_TEXT, 13f, false))
 
         // Soil pressure info
         if (soilPressureMax > 0) {

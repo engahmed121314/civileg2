@@ -294,6 +294,9 @@ class CombinedFootingViewModel @Inject constructor(
                         val transNums = Regex("\\d+").findAll(eR.transBottomBars).map { it.value.toInt() }.toList()
                         val transCount = transNums.getOrNull(0) ?: 6
                         val transDia = transNums.getOrNull(1)?.toDouble() ?: 12.0
+                        val topNums = Regex("\\d+").findAll(eR.longTopBars).map { it.value.toInt() }.toList()
+                        val topCount = if (eR.longTopAs > 0.0) (topNums.getOrNull(0) ?: 0) else 0
+                        val topDia = topNums.getOrNull(1)?.toDouble() ?: 0.0
                         val longSpacing = ((eR.footingLength * 1000.0 - 2 * 75.0) / (longCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
                         val transSpacing = ((eR.footingWidth * 1000.0 - 2 * 75.0) / (transCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
@@ -303,12 +306,16 @@ class CombinedFootingViewModel @Inject constructor(
                             distanceBetweenColumns = distDraw,
                             longBarCount = longCount, longBarDia = longDia, longBarSpacing = longSpacing,
                             transBarCount = transCount, transBarDia = transDia, transBarSpacing = transSpacing,
-                            soilPressureMax = eR.qMax
+                            soilPressureMax = eR.qMax,
+                            topBarCount = topCount, topBarDia = topDia
                         )
                     } else if (fR != null) {
                         val barDia = fR.reinforcement.barDiameter
                         val barSpacing = fR.reinforcement.spacing.takeIf { it > 0 } ?: 150.0
-                        val numBarsLong = kotlin.math.max(5, kotlin.math.ceil(fR.requiredWidth / barSpacing).toInt())
+                        // ACI/SBC give bars per metre of width at the engine's spacing; the whole-width count is width / spacing (no minimum of 5).
+                        val numBarsLong = kotlin.math.ceil(fR.requiredWidth / barSpacing).toInt().coerceAtLeast(2)
+                        val topMat = fR.topReinforcement
+                        val topCountF = topMat?.let { m -> if (m.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / m.spacing).toInt() else m.numberOfBars } ?: 0
                         val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil(fR.requiredLength / barSpacing).toInt())
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
                             footingLength = fR.requiredLength, footingWidth = fR.requiredWidth,
@@ -317,7 +324,8 @@ class CombinedFootingViewModel @Inject constructor(
                             distanceBetweenColumns = distDraw,
                             longBarCount = numBarsLong, longBarDia = barDia, longBarSpacing = barSpacing,
                             transBarCount = numBarsTrans, transBarDia = barDia, transBarSpacing = barSpacing,
-                            soilPressureMax = fR.maxSoilPressure
+                            soilPressureMax = fR.maxSoilPressure,
+                            topBarCount = topCountF, topBarDia = topMat?.barDiameter ?: 0.0
                         )
                     } else null
                 } catch (e: Exception) { e.printStackTrace(); null }
@@ -333,7 +341,21 @@ class CombinedFootingViewModel @Inject constructor(
                 var barDiaMm = 16.0
                 var barSpacingMm = 150.0
                 var hasData = false
+                var widthMmDxf = 0.0
+                var longBottomCountDxf = 0
+                var transCountDxf = 0
+                var transDiaDxf = 0.0
+                var topCountDxf = 0
+                var topDiaDxf = 0.0
                 if (eR != null) {
+                    widthMmDxf = eR.footingWidth * 1000.0
+                    val bn = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
+                    longBottomCountDxf = bn.getOrNull(0) ?: 0
+                    val tn = Regex("\\d+").findAll(eR.transBottomBars).map { it.value.toInt() }.toList()
+                    transCountDxf = tn.getOrNull(0) ?: 0
+                    transDiaDxf = tn.getOrNull(1)?.toDouble() ?: 0.0
+                    val pn = Regex("\\d+").findAll(eR.longTopBars).map { it.value.toInt() }.toList()
+                    if (eR.longTopAs > 0.0) { topCountDxf = pn.getOrNull(0) ?: 0; topDiaDxf = pn.getOrNull(1)?.toDouble() ?: 0.0 }
                     lengthMm = eR.footingLength * 1000.0
                     thicknessMm = eR.footingThickness
                     val nums = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
@@ -354,11 +376,17 @@ class CombinedFootingViewModel @Inject constructor(
                         title = "COMBINED FOOTING",
                         lengthMm = lengthMm,
                         thicknessMm = thicknessMm,
-                        coverMm = 50.0,
+                        coverMm = 75.0,  // the engine's cover (ECPCombinedFooting d = t - 75 - ...); the sheet used 50 before
                         barDiaMm = barDiaMm,
                         barSpacingMm = barSpacingMm,
                         columnWidthMm = colWidthMm,
-                        columnPositionsMm = listOf(centerMm - distMm / 2.0, centerMm + distMm / 2.0)
+                        columnPositionsMm = listOf(centerMm - distMm / 2.0, centerMm + distMm / 2.0),
+                        widthMm = widthMmDxf,
+                        longBottomCount = longBottomCountDxf,
+                        transCount = transCountDxf,
+                        transDiaMm = transDiaDxf,
+                        topCount = topCountDxf,
+                        topDiaMm = topDiaDxf
                     )
                 } else null
 

@@ -656,13 +656,14 @@ class BbsGeneratorTest {
 
         val entries = BbsGenerator.generateCombinedFootingBbs("CF1", result)
 
-        assertEquals(3, entries.size)
-        assertEquals(listOf(8, 6, 12), entries.map { it.count })
-        assertEquals(listOf(16, 16, 16), entries.map { it.diameter })
+        // The top mat (6O16) has no row: the engine gives no cut-off or development length for it.
+        assertEquals(2, entries.size)
+        assertEquals(listOf(8, 12), entries.map { it.count })
+        assertEquals(listOf(16, 16), entries.map { it.diameter })
         // longitudinal: 5200 - 2*75 + 2*9*16
         assertEquals(5200.0 - 2 * 75.0 + 2 * 9 * 16, entries[0].totalLengthPerBar, 1e-6)
         // transverse: 2400 - 2*75 + 2*9*16
-        assertEquals(2400.0 - 2 * 75.0 + 2 * 9 * 16, entries[2].totalLengthPerBar, 1e-6)
+        assertEquals(2400.0 - 2 * 75.0 + 2 * 9 * 16, entries[1].totalLengthPerBar, 1e-6)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 }

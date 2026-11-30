@@ -382,13 +382,12 @@ class ECPCombinedFooting {
         val longBottomWeight = if (longBottomBarResult.first > 0) {
             longBottomBarResult.first * PI * (longBottomBarResult.third / 2.0).pow(2) / 1e6 * length * STEEL_DENSITY  // area m2 x length m  // longitudinal bars run along the length
         } else 0.0
-        val longTopWeight = if (longTopBarResult.first > 0) {
-            longTopBarResult.first * PI * (longTopBarResult.third / 2.0).pow(2) / 1e6 * length * STEEL_DENSITY
-        } else 0.0
         val transWeight = if (transBottomBarResult.first > 0) {
             transBottomBarResult.first * PI * (transBottomBarResult.third / 2.0).pow(2) / 1e6 * width * STEEL_DENSITY  // transverse bars run across the width
         } else 0.0
-        val steelWeight = longBottomWeight + longTopWeight + transWeight
+        // The top (hogging) bars are NOT in the weight: the engine computes their area and count but no cut-off or development length, so a weight
+        // would need an invented length (it used the full footing length). BOQ and BBS carry a "top steel not included" note instead.
+        val steelWeight = longBottomWeight + transWeight
 
         // ==================== 14. Final Safety Assessment ====================
         if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4, Table 4-1) in at least one section; increase the thickness")

@@ -36,4 +36,18 @@ class ECPCombinedTopMatMappingTest {
         assertEquals(expect?.numberOfBars ?: 0, screen.reinforcementTopX)
         if (expect != null) assertEquals(expect.barDiameter.toInt(), screen.topBarDiameter)
     }
+
+    // The bottom counts on the screen are the engine's own selection (ECP: whole-width longBottomBars and transBottomBars), not a spacing derivation.
+    @Test fun screenBottomCountsAreTheEnginesBars() {
+        val screen = CalculatorEngine.calculateFooting(
+            CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
+            p2 = 1800.0, distance = 4000.0
+        )
+        val engine = ECPFooting().designCombinedFooting(
+            25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
+        )
+        assertEquals(engine.reinforcement.numberOfBars, screen.barsX)
+        assertEquals(engine.transverseReinforcement.first().numberOfBars, screen.barsY)
+        assertEquals(engine.reinforcement.barDiameter.toInt(), screen.barDiameter)
+    }
 }
