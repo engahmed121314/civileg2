@@ -1,7 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
-import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.base.*
+import com.civileg.app.domain.entities.*
 import io.mockk.mockk
 import org.junit.Assert.*
 import org.junit.Test
@@ -54,5 +55,36 @@ class ECPSolidSlabVerdictTest {
         assertFalse(CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = false).verdictComplete)
         assertFalse(CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = true).verdictComplete)
         assertTrue(CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = true).verdictComplete)
+    }
+
+    @Test fun assessment_three_states() {
+        assertEquals(CalculatorEngine.SlabAssessment.FAIL, CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = false).assessment)
+        assertEquals(CalculatorEngine.SlabAssessment.FAIL, CalculatorEngine.SlabResult(isSafe = false, serviceabilityAssessed = true).assessment)
+        assertEquals(CalculatorEngine.SlabAssessment.INCOMPLETE, CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = false).assessment)
+        assertEquals(CalculatorEngine.SlabAssessment.COMPLETE, CalculatorEngine.SlabResult(isSafe = true, serviceabilityAssessed = true).assessment)
+    }
+
+    // Long-span layer: d = t - cover - db - db/2 (one bar diameter below the short layer). Square slab t = 200, cover 20, db 12 (defaults):
+    // d_short = 200 - 20 - 6 = 174, d_long = 162. Same Mu in both directions, so As_long / As_short = z_short / z_long, and each As follows
+    // z = d (0.5 + sqrt(0.25 - K/0.893)), K = Mu/(fcu b d^2), As = Mu / (fy/1.15 z)  (ECP 203-2025 K method, 4-2-1; the same formula as the engine, with the hand d).
+    @Test fun long_layer_uses_lower_depth() {
+        val slab = ECPSlab()
+        val fcu = 25.0; val fy = 360.0; val load = 40.0; val a = 5000.0
+        val r = slab.designTwoWaySlab(fcu, fy, 200.0, a, a, SlabSupportConditions(
+            EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED,
+            EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED),
+            load, LoadCombination.DEAD_LIVE)
+        val mu = r.momentCoefficients.positiveShort * load * a * a / 1e6 * 1e6   // N.mm/m
+        fun asFor(d: Double): Double {
+            val k = mu / (fcu * 1000.0 * d * d)
+            val z = minOf(0.95 * d, d * (0.5 + Math.sqrt(0.25 - k / 0.893)))
+            return mu / (fy / 1.15 * z)
+        }
+        val expShort = maxOf(asFor(174.0), 0.0)
+        val expLong = asFor(162.0)
+        assertTrue("steel must exceed the minimum for this test to bite", expShort > 0.6 / fy * 1000 * 200)
+        assertEquals(expShort, r.shortDirection.requiredReinforcement, expShort * 0.005)
+        assertEquals(expLong, r.longDirection.requiredReinforcement, expLong * 0.005)
+        assertTrue(r.longDirection.requiredReinforcement > r.shortDirection.requiredReinforcement)
     }
 }

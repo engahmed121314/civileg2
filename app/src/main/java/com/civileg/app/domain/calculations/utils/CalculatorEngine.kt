@@ -339,9 +339,20 @@ class CalculatorEngine @Inject constructor(
         val verdictComplete: Boolean
             get() = isSafe && serviceabilityAssessed
 
+        /** Explicit three-state status for storage and lists: a false "safe" flag alone cannot tell a known failure from an incomplete assessment. */
+        val assessment: SlabAssessment
+            get() = when {
+                !isSafe -> SlabAssessment.FAIL
+                !serviceabilityAssessed -> SlabAssessment.INCOMPLETE
+                else -> SlabAssessment.COMPLETE
+            }
+
         val engineeringAcceptance: Boolean
             get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN
     }
+
+    /** FAIL = a computed check fails (outranks everything); INCOMPLETE = every computed check passes but a required check is not assessed; COMPLETE = all required checks done and passing. */
+    enum class SlabAssessment { COMPLETE, INCOMPLETE, FAIL }
 
     @Parcelize
     data class StairResult(

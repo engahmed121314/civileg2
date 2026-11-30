@@ -126,6 +126,7 @@ class DesignRepository @Inject constructor(
             put("load", result.totalLoad)
             put("type", result.type.toString())
             put("exposureClass", result.exposureClass)
+            put("assessment", result.assessment.name)   // COMPLETE / INCOMPLETE / FAIL: the saved boolean alone cannot tell incomplete from failed
             put("coverMm", result.coverMm)
             put("deflectionConditionsConfirmed", result.deflectionConditionsConfirmed)
         }.toString()
