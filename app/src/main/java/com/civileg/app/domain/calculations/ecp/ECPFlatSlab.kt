@@ -26,7 +26,7 @@ import kotlin.math.*
  *  - Min. steel: 6-2-1-2-3 (p.6-6): 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
  *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-1-2-2-a p.4-5)
- * Deflection: labelled estimate from 4-3-1 (Eq 4-70..4-74, 4-76), see estimateDeflection. Not implemented: second
+ * Not implemented: deflection (4-3-1), second
  * punching section outside a drop panel, column-head reinforcement (6-2-5-9),
  * equivalent-frame analysis, edge-beam panels, openings (6-2-5-10).
  */
@@ -335,19 +335,8 @@ class ECPFlatSlab : FlatSlabDesign {
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
         if (!flexureOk) warnings.add("Flexure not satisfied in one or more strips (reinforcement insufficient or K > Kmax: increase thickness)")
 
-        // ── 13b. Deflection estimate (ECP 203-2025 4-3-1, labelled estimate) ──
-        val defl = estimateDeflection(input, wu, totalDeadLoad, m0X, m0Y, t65, dirX, dirY, dPos, dPos - ASSUMED_BAR_DIA, dSlab, dSlab - ASSUMED_BAR_DIA)
-        val deflOk = defl.total <= defl.limitTotal && defl.live <= defl.limitLive
-        safetyChecks.add(SafetyCheckItem("Deflection (estimate)", defl.total, defl.limitTotal, "mm", defl.total <= defl.limitTotal))
-        safetyChecks.add(SafetyCheckItem("Live deflection (estimate)", defl.live, defl.limitLive, "mm", defl.live <= defl.limitLive))
-        codeNotes.add(String.format(
-            "Deflection ESTIMATE (%s-direction governs, strip of width %.0f mm; Ec=4400sqrt(fcu), Ie Eq 4-70 / 4-72, Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0), total=d(D+L)+alpha*d(D)=%.2f mm vs L/250=%.2f mm (Eq 4-74); live=%.2f mm vs L/360=%.2f mm (Eq 4-76)",
-            defl.dir, defl.width, defl.dD, defl.dDL, defl.alpha, defl.total, defl.limitTotal, defl.live, defl.limitLive))
-        codeNotes.add("Deflection is an estimate: ECP 203-2025 gives Ie, long-term and limit equations but no flat-slab analysis method; the panel is treated as a strip with the Table 6-5 service moments and the provided steel. Incremental limits (Eq 4-78/4-79) need partition data and are not checked.")
-        if (!deflOk) warnings.add("Deflection estimate exceeds the ECP 203-2025 limit (Eq 4-74 / 4-76): increase thickness")
-
-        val maxUtil = maxOf(defl.total / defl.limitTotal, punchingResult.utilizationRatio, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
-        val overallSafe = punchingResult.isSafe && minThkOk && flexureOk && applicable && deflOk
+        val maxUtil = maxOf(punchingResult.utilizationRatio, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
+        val overallSafe = punchingResult.isSafe && minThkOk && flexureOk && applicable
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4
@@ -386,9 +375,9 @@ class ECPFlatSlab : FlatSlabDesign {
             punchingReinforcement = punchingReinforcement,
             dropRequired = dropRequired,
             dropThickness = recommendedDropThickness,
-            deflectionOk = deflOk,
-            deflection = defl.total,
-            allowableDeflection = defl.limitTotal,
+            deflectionOk = false,
+            deflection = 0.0,
+            allowableDeflection = 0.0,
             concreteVolumePerPanel = concreteVolume,
             steelWeightPerPanel = steelWeight,
             warnings = warnings,
@@ -403,17 +392,17 @@ class ECPFlatSlab : FlatSlabDesign {
                 columnStripBotRebar = colBotRebarX,
                 punchingVu = punchingResult.vu, punchingVc = punchingResult.vc,
                 punchingOk = punchingResult.isSafe,
-                deflection = defl.total,
-                allowableDeflection = defl.limitTotal,
-                deflectionOk = deflOk,
+                deflection = 0.0,
+                allowableDeflection = 0.0,
+                deflectionOk = false,
                 punchingStuds = punchingResult.needsReinforcement && punchingResult.studDia > 0,
-                deflectionAssessed = true
+                deflectionAssessed = false
             ),
             columnStripTopRebarY = dirY.colTop,
             columnStripBotRebarY = dirY.colBot,
             middleStripTopRebarY = dirY.midTop,
             middleStripBotRebarY = dirY.midBot,
-            deflectionAssessed = true
+            deflectionAssessed = false
         )
     }
 
@@ -423,75 +412,6 @@ class ECPFlatSlab : FlatSlabDesign {
         val colTop: RebarResult, val colBot: RebarResult,
         val midTop: RebarResult, val midBot: RebarResult
     )
-
-
-    // ══════════════════════════════════════════════════════════════
-    // DEFLECTION ESTIMATE: ECP 203-2025 4-3-1 (Eq 4-70..4-74, 4-76)
-    // ══════════════════════════════════════════════════════════════
-
-    private data class DeflEst(
-        val dir: String, val width: Double, val dD: Double, val dDL: Double, val alpha: Double,
-        val total: Double, val live: Double, val limitTotal: Double, val limitLive: Double
-    )
-
-    /** Cracked inertia of a rectangular section b x d with tension steel As (compression steel neglected). */
-    private fun icr(b: Double, d: Double, asT: Double, n: Double): Double {
-        if (asT <= 0.0) return Double.MAX_VALUE
-        val a = b / 2.0; val bb = n * asT; val c = -n * asT * d
-        val x = (-bb + sqrt(bb * bb - 4.0 * a * c)) / (2.0 * a)
-        return b * x * x * x / 3.0 + n * asT * (d - x) * (d - x)
-    }
-
-    /** Eq 4-70: Ie = (Mcr/Ma)^3 Ig + [1-(Mcr/Ma)^3] Icr, not above Ig. Ma and Mcr in kN.m. */
-    private fun ie(mcr: Double, ma: Double, ig: Double, icrV: Double): Double {
-        if (ma <= mcr || ma <= 0.0) return ig
-        val r = (mcr / ma).pow(3)
-        return min(r * ig + (1.0 - r) * icrV, ig)
-    }
-
-    private fun estimateDeflection(
-        input: FlatSlabInput, wu: Double, wDead: Double, m0X: Double, m0Y: Double, t: Table65,
-        dx: DirResult, dy: DirResult, dPosX: Double, dPosY: Double, dNegX: Double, dNegY: Double
-    ): DeflEst {
-        val ec = 4400.0 * sqrt(input.fcu)                 // ECP 203 4-1-1-1
-        val n = ES / ec
-        val h = input.slabThickness
-        val wD = wDead
-        val wDL = wDead + input.liveLoad
-        val fctr = if (input.fy <= 500.0) 0.6 * sqrt(input.fcu) else 0.37 * sqrt(input.fcu)   // Eq 4-71-b/c
-        val limitSpan = max(input.lx, input.ly)           // 4-3-1-2: long span for flat slabs
-        val continuousBothEnds = input.panelType == PanelType.INTERIOR
-
-        fun run(dir: String, m0: Double, span: Double, width: Double, r: DirResult, dPos: Double, dNeg: Double): DeflEst {
-            val ig = width * h * h * h / 12.0
-            val mcr = fctr * ig / (h / 2.0) / 1e6          // kN.m
-            val asBot = r.colBot.providedArea + r.midBot.providedArea
-            val asTopExt = r.colTop.providedArea + r.midTop.providedArea
-            val icrPos = icr(width, dPos, asBot, n)
-            val icrNeg = icr(width, dNeg, asTopExt, n)
-            val posFrac = t.colPos + t.midPos
-            val negExtFrac = t.colNegExt + t.midNegExt
-            val negIntFrac = t.colNegInt + t.midNegInt
-            fun delta(w: Double): Double {
-                val k = w / wu
-                val mPos = m0 * posFrac * k; val m1 = m0 * negExtFrac * k; val m2 = m0 * negIntFrac * k
-                val ieMid = ie(mcr, mPos, ig, icrPos)
-                val ie1 = ie(mcr, m1, ig, icrNeg); val ie2 = ie(mcr, m2, ig, icrNeg)
-                val iEff = if (continuousBothEnds) 0.70 * ieMid + 0.15 * (ie1 + ie2) else 0.85 * ieMid + 0.15 * ie2   // Eq 4-72
-                val mSimple = mPos + (m1 + m2) / 2.0           // kN.m, simple-span moment of the strip
-                // elastic: 5 M0 L^2 / (48 E I) - (M1+M2) L^2 / (16 E I)
-                return (5.0 * mSimple / 48.0 - (m1 + m2) / 16.0) * 1e6 * span * span / (ec * iEff)
-            }
-            val dD = delta(wD); val dDL = delta(wDL)
-            val alpha = 2.0 / (1.0 + 50.0 * 0.0)          // Eq 4-73, xi = 2.0 (>= 5 years, Fig 4-31), mu' = 0 (conservative)
-            val total = dDL + alpha * dD
-            val live = dDL - dD                              // Eq 4-77
-            return DeflEst(dir, width, dD, dDL, alpha, total, live, limitSpan / 250.0, limitSpan / 360.0)
-        }
-        val a = run("X", m0X, input.lx, input.ly, dx, dPosX, dNegX)
-        val b = run("Y", m0Y, input.ly, input.lx, dy, dPosY, dNegY)
-        return if (a.total >= b.total) a else b
-    }
 
     // ══════════════════════════════════════════════════════════════
     // STATIC MOMENT — DDM  Mo = wu × l2 × ln² / 8

@@ -500,14 +500,14 @@ private fun DrawScope.drawFlatSlabSectionAA(
     drawLine(color = topBarColor, start = Offset(secR + 10f, topRebarY), end = Offset(secR + 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
-    drawTextAnnotated("Top Steel: ${colTopRebar.barString}", secL + colWPx + curtailPx / 2f, topRebarY - 8f,
+    drawTextAnnotated("Top Steel: ${colTopRebar.barString} (0.3 Ln)", secL + colWPx + curtailPx / 2f, topRebarY - 8f,
         topBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Bottom Positive Reinforcement (continuous through midspan) ────────
     val botRebarY = secY + slabThickPx - 6f
     drawLine(color = botBarColor, start = Offset(secL + colWPx * 0.5f, botRebarY), end = Offset(secR - colWPx * 0.5f, botRebarY),
         strokeWidth = 3f, cap = StrokeCap.Round)
-    drawTextAnnotated("Bot Steel: ${colBotRebar.barString}", secL + spanPx / 2f, botRebarY + 12f,
+    drawTextAnnotated("Bot Steel: ${colBotRebar.barString} (Continuous)", secL + spanPx / 2f, botRebarY + 12f,
         botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────
@@ -556,14 +556,14 @@ private fun DrawScope.drawFlatSlabSectionBB(
         strokeWidth = 2.5f, cap = StrokeCap.Round)
     drawLine(color = topBarColor, start = Offset(secR - curtailPx, topY), end = Offset(secR, topY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
-    drawTextAnnotated("Top: ${midTopRebar.barString}", secL + curtailPx / 2f, topY - 7f,
+    drawTextAnnotated("Top: ${midTopRebar.barString} (0.22 Ln)", secL + curtailPx / 2f, topY - 7f,
         topBarColor, cfg.annotationTextSmall * 0.85f, center = true)
 
     // Middle strip bottom rebar (100% continuous)
     val botY = secY + slabThickPx - 6f
     drawLine(color = botBarColor, start = Offset(secL, botY), end = Offset(secR, botY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
-    drawTextAnnotated("Bottom: ${midBotRebar.barString}", secL + spanPx / 2f, botY + 12f,
+    drawTextAnnotated("Bottom: ${midBotRebar.barString} (Continuous Mesh)", secL + spanPx / 2f, botY + 12f,
         botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // Dimensions
