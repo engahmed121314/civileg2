@@ -3540,7 +3540,9 @@ object PdfDrawingGenerator {
     }
 
     // ========== GENERATE WALL OPENING DRAWING ==========
-    // 3 Views: 1) Wall Elevation with Opening  2) Corner Diagonal Rebar Detail  3) Lintel Cross Section
+    // Every element is driven by the calc result: opening position (offset input), lintel depth, bottom bars,
+    // stirrups and wall mesh. A row is drawn only when the engine supplied it (value > 0); nothing is invented.
+    // Views: 1) Wall elevation to scale  2) Lintel section A-A to scale  3) Schedule from the engine values.
     fun generateWallOpeningDrawing(
         wallHeight: Double,
         wallThickness: Double,
@@ -3550,60 +3552,120 @@ object PdfDrawingGenerator {
         wallLength: Double,
         fcu: Double,
         fy: Double,
-        isSafe: Boolean
+        isSafe: Boolean,
+        /** Single page verdict. Defaults derive from [isSafe]; callers pass the tri-state text. */
+        verdict: String = if (isSafe) "Result: PASS" else "Result: FAIL (see warnings in the app)",
+        openingOffsetLeft: Double? = null,
+        cover: Double = 25.0,
+        lintelDepth: Double = 0.0,
+        lintelBarDia: Double = 0.0,
+        lintelBarCount: Int = 0,
+        stirrupDia: Double = 0.0,
+        stirrupLegs: Int = 0,
+        stirrupSpacing: Double = 0.0,
+        vMeshDia: Double = 0.0,
+        vMeshSpacing: Double = 0.0,
+        hMeshDia: Double = 0.0,
+        hMeshSpacing: Double = 0.0,
+        spanToDepth: Double = 0.0,
+        codeLabel: String = "ECP 203-2025"
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
         val outlineP = createPaint(Color.WHITE, 2f)
         val fillConc = fillPaint(CONCRETE)
-        val rebarP = createPaint(REBAR_BLUE, 2.5f)
+        val rebarP = createPaint(REBAR_BLUE, 3f)
+        val stirrupP = createPaint(STIRRUP, 1.5f)
         val titleP = textPaint(Color.CYAN, 18f, true)
-        val dimP = textPaint(Color.WHITE, 12f, false)
+        val textP = textPaint(Color.WHITE, 14f, false)
 
-        // View 1: Wall Elevation (Top Half)
-        val elevL = 60f; val elevT = 60f; val elevW = 420f; val elevH = 340f
-        canvas.drawRect(elevL, elevT, elevL + elevW, elevT + elevH, fillConc)
-        canvas.drawRect(elevL, elevT, elevL + elevW, elevT + elevH, outlineP)
+        // Title and the single verdict for the page
+        canvas.drawText("Wall Opening Detail  |  $codeLabel", 40f, 34f, titleP)
+        val verdictColor = when {
+            verdict.contains("PASS") -> Color.parseColor("#2ECC71")
+            verdict.contains("FAIL") -> Color.parseColor("#E74C3C")
+            else -> Color.parseColor("#F39C12") // NOT ASSESSED: neutral amber
+        }
+        val verdictP = textPaint(verdictColor, 16f, true)
+        canvas.drawText(verdict, 40f, 58f, verdictP)
 
-        // Opening Hole
-        val opW = (openingWidth / wallLength * elevW).toFloat().coerceIn(60f, elevW * 0.6f)
-        val opH = (openingHeight / wallHeight * elevH).toFloat().coerceIn(50f, elevH * 0.6f)
-        val opL = elevL + (elevW - opW) / 2f
-        val opT = elevT + elevH - (openingFromBase / wallHeight * elevH).toFloat() - opH
-        canvas.drawRect(opL, opT, opL + opW, opT + opH, fillPaint(BG_COLOR))
-        canvas.drawRect(opL, opT, opL + opW, opT + opH, createPaint(Color.YELLOW, 2f))
+        // ── View 1: elevation to scale ─────────────────────────────────────
+        val boxL = 60f; val boxT = 100f; val boxW = 560f; val boxH = 250f
+        val sc = minOf(boxW / wallLength, boxH / wallHeight).toFloat()
+        val wW = (wallLength * sc).toFloat(); val wH = (wallHeight * sc).toFloat()
+        val wL = boxL + (boxW - wW) / 2f; val wT = boxT
+        canvas.drawRect(wL, wT, wL + wW, wT + wH, fillConc)
+        val offset = openingOffsetLeft ?: ((wallLength - openingWidth) / 2.0)
+        val oL = wL + (offset * sc).toFloat()
+        val oW = (openingWidth * sc).toFloat()
+        val oH = (openingHeight * sc).toFloat()
+        val oT = wT + wH - ((openingFromBase + openingHeight) * sc).toFloat()
+        canvas.drawRect(oL, oT, oL + oW, oT + oH, fillPaint(BG_COLOR))
+        canvas.drawRect(oL, oT, oL + oW, oT + oH, createPaint(Color.YELLOW, 2f))
+        canvas.drawRect(wL, wT, wL + wW, wT + wH, outlineP)
 
-        // Diagonal Rebar at corners
-        val diagL = 25f
-        canvas.drawLine(opL, opT, opL - diagL, opT - diagL, rebarP)
-        canvas.drawLine(opL + opW, opT, opL + opW + diagL, opT - diagL, rebarP)
-        canvas.drawLine(opL, opT + opH, opL - diagL, opT + opH + diagL, rebarP)
-        canvas.drawLine(opL + opW, opT + opH, opL + opW + diagL, opT + opH + diagL, rebarP)
+        // Lintel zone: the wall strip above the opening, from the opening head to the wall top
+        val lintelH = if (lintelDepth > 0.0) lintelDepth else (wallHeight - openingFromBase - openingHeight)
+        if (lintelBarCount > 0 && lintelBarDia > 0.0) {
+            val barY = oT - ((cover + maxOf(stirrupDia, 0.0) + lintelBarDia / 2.0) * sc).toFloat().coerceAtLeast(0f)
+            // stirrups at the engine spacing over the opening width
+            if (stirrupSpacing > 0.0) {
+                val step = (stirrupSpacing * sc).toFloat().coerceAtLeast(3f)
+                var x = oL + (cover * sc).toFloat()
+                val top = wT + (cover * sc).toFloat()
+                while (x <= oL + oW - (cover * sc).toFloat() + 0.1f) {
+                    canvas.drawLine(x, top, x, oT - (cover * sc).toFloat(), stirrupP)
+                    x += step
+                }
+            }
+            canvas.drawLine(oL, barY, oL + oW, barY, rebarP)
+        }
 
-        canvas.drawText("View 1: Wall Elevation & Opening", elevL, elevT - 15f, titleP)
+        // Dimensions: two rows below the wall (offset, then overall length); sizes inside/right so nothing overprints
+        if (oL - wL > 60f) canvas.drawHDim(wL, oL, wT + wH, "${offset.toInt()}", 18f)
+        canvas.drawHDim(wL, wL + wW, wT + wH, "L = ${wallLength.toInt()} mm", 70f)
+        canvas.drawVDim(wT, wT + wH, wL + wW, "H = ${wallHeight.toInt()} mm", 30f)
+        if (oW > 120f && oH > 40f) {
+            canvas.drawText("${openingWidth.toInt()} x ${openingHeight.toInt()}", oL + 8f, oT + oH / 2f, textP)
+        }
+        canvas.drawText("View 1: Wall Elevation (opening offset ${offset.toInt()} mm from left end)", 60f, 90f, titleP)
 
-        // View 2: Corner Detail Section A-A (Bottom Left)
-        val sec1L = 60f; val sec1T = 460f; val sec1W = 320f; val sec1H = 280f
-        canvas.drawRect(sec1L, sec1T, sec1L + sec1W, sec1T + sec1H, fillConc)
-        canvas.drawRect(sec1L, sec1T, sec1L + sec1W, sec1T + sec1H, outlineP)
-        val cX = sec1L + 80f; val cY = sec1T + 80f
-        canvas.drawRect(sec1L, sec1T, cX, cY, fillPaint(BG_COLOR))
-        canvas.drawRect(sec1L, sec1T, cX, cY, createPaint(Color.YELLOW, 2f))
-        canvas.drawLine(cX, cY, cX + 80f, cY + 80f, createPaint(SECONDARY_RED, 3.5f))
-        canvas.drawText("View 2: Corner Diagonal Bar (Section A-A)", sec1L, sec1T - 15f, titleP)
+        // ── View 2: lintel section to scale ───────────────────────────────
+        val secL = 70f; val secT = 480f; val secBoxW = 260f; val secBoxH = 230f
+        canvas.drawText("View 2: Lintel Section (b = ${wallThickness.toInt()}, h = ${lintelH.toInt()} mm)", secL, secT - 14f, titleP)
+        val sc2 = minOf(secBoxW / wallThickness, secBoxH / lintelH).toFloat()
+        val bW2 = (wallThickness * sc2).toFloat(); val hH2 = (lintelH * sc2).toFloat()
+        val bx = secL + (secBoxW - bW2) / 2f
+        canvas.drawRect(bx, secT, bx + bW2, secT + hH2, fillConc)
+        canvas.drawRect(bx, secT, bx + bW2, secT + hH2, outlineP)
+        val cv = (cover * sc2).toFloat()
+        if (stirrupDia > 0.0) {
+            canvas.drawRect(bx + cv, secT + cv, bx + bW2 - cv, secT + hH2 - cv, createPaint(STIRRUP, 2f))
+        }
+        if (lintelBarCount > 0 && lintelBarDia > 0.0) {
+            val r = (lintelBarDia / 2.0 * sc2).toFloat().coerceAtLeast(3f)
+            val inset = cv + (stirrupDia * sc2).toFloat() + r
+            val y = secT + hH2 - inset
+            val x0 = bx + inset; val x1 = bx + bW2 - inset
+            for (i in 0 until lintelBarCount) {
+                val x = if (lintelBarCount == 1) (x0 + x1) / 2f else x0 + (x1 - x0) * i / (lintelBarCount - 1)
+                canvas.drawRebar(x, y, r, REBAR_BLUE)
+            }
+        }
+        canvas.drawHDim(bx, bx + bW2, secT + hH2, "b = ${wallThickness.toInt()}", 16f)
+        canvas.drawVDim(secT, secT + hH2, bx + bW2, "h = ${lintelH.toInt()}", 12f)
 
-        // View 3: Lintel Beam Section B-B (Bottom Right)
-        val sec2L = 440f; val sec2T = 460f; val sec2W = 300f; val sec2H = 280f
-        canvas.drawRect(sec2L, sec2T, sec2L + sec2W, sec2T + sec2H, fillConc)
-        canvas.drawRect(sec2L, sec2T, sec2L + sec2W, sec2T + sec2H, outlineP)
-        // Stirrup
-        canvas.drawRect(sec2L + 30f, sec2T + 30f, sec2L + sec2W - 30f, sec2T + sec2H - 30f, createPaint(STIRRUP, 2f))
-        // Rebar dots
-        canvas.drawRebar(sec2L + 40f, sec2T + 40f, 6f, REBAR_BLUE)
-        canvas.drawRebar(sec2L + sec2W - 40f, sec2T + 40f, 6f, REBAR_BLUE)
-        canvas.drawRebar(sec2L + 40f, sec2T + sec2H - 40f, 6f, REBAR_BLUE)
-        canvas.drawRebar(sec2L + sec2W - 40f, sec2T + sec2H - 40f, 6f, REBAR_BLUE)
-        canvas.drawText("View 3: Lintel Section B-B", sec2L, sec2T - 15f, titleP)
+        // ── View 3: schedule (engine values only) ─────────────────────────
+        val tx = 430f; var ty = secT + 6f
+        canvas.drawText("View 3: Schedule", tx, secT - 14f, titleP)
+        fun row(text: String) { canvas.drawText(text, tx, ty, textP); ty += 22f }
+        row("fcu = ${"%.0f".format(fcu)} MPa,  fy = ${"%.0f".format(fy)} MPa")
+        if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
+        if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
+        if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
+        if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
+        if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
+        if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Wall Opening Detail")
         return bitmap
