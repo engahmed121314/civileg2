@@ -294,7 +294,7 @@ fun TankScreen(
 
                 item {
                     val ecoColor = when {
-                        res.utilizationRatio > 1.0 -> Color.Red
+                        !res.isSafe || res.utilizationRatio > 1.0 -> Color.Red
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
@@ -313,14 +313,14 @@ fun TankScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (res.utilizationRatio <= 1.0) Icons.Default.Verified
+                                            if (res.isSafe && res.utilizationRatio <= 1.0) Icons.Default.Verified
                                             else Icons.Default.Dangerous,
                                             contentDescription = null,
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (res.utilizationRatio > 1.0) stringResource(R.string.tank_design_unsafe)
+                                            if (!res.isSafe || res.utilizationRatio > 1.0) stringResource(R.string.tank_design_unsafe)
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
                                             else stringResource(R.string.tank_section_large),
@@ -508,14 +508,15 @@ fun TankScreen(
                                 height = res.height,
                                 wallThickness = res.wallThickness,
                                 baseThickness = res.baseThickness,
-                                waterLevel = res.height * 0.85,
+                                waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
                                 verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
                                 verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
                                 horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
                                 horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
-                                foundationDepth = if (selectedType == CalculatorEngine.TankType.UNDERGROUND || selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0,
+                                foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                                 viewMode = selectedViewMode,
                                 resultSummary = tankDrawingSummary(res),
+                                designCode = res.code,
                                 modifier = Modifier.fillMaxWidth()
                             )
                             }
@@ -540,14 +541,15 @@ fun TankScreen(
                         height = res.height,
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
-                        waterLevel = res.height * 0.85,
+                        waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
                         verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
                         verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
                         horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
                         horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
-                        foundationDepth = if (selectedType == CalculatorEngine.TankType.UNDERGROUND || selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0,
+                        foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                         viewMode = 0,
                         resultSummary = tankDrawingSummary(res),
+                                designCode = res.code,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

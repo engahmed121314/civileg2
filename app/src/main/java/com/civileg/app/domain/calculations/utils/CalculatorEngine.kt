@@ -2671,7 +2671,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
-                formula = "Flexure · shear · crack width",
+                formula = "Wall shear · steel ratio · uplift (as applicable)",
                 formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed",
                 result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe,
@@ -2688,6 +2688,12 @@ class CalculatorEngine @Inject constructor(
             cost = res.cost, code = code, waterPressure = res.pressure,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             calculationSteps = steps,
+            // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
+            utilizationRatio = listOfNotNull(
+                res.wallReinforcement.astRequired / res.wallReinforcement.astProvided.coerceAtLeast(1e-9),
+                res.baseReinforcement.astRequired / res.baseReinforcement.astProvided.coerceAtLeast(1e-9),
+                res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }?.let { it.value / it.limit.coerceAtLeast(1e-9) }
+            ).maxOrNull() ?: 0.0,
             coverMm = 50.0  // MIN_COVER in ECPTank, ACITank (and SBCTank)
         )
     }
