@@ -36,4 +36,28 @@ class SBCCombinedFootingHandCheckTest {
         assertTrue(r.topReinforcement!!.astProvided >= r.topReinforcement!!.astRequired)
         assertTrue(r.isSafe)
     }
+
+    // Punching (SBC 304-CR-18 22.6.4.1 printed p.177, Table 22.6.5.2 printed p.183): qu = 2500/9.03 = 276.85 kPa, d = 515, b0 = 3660 mm
+    //   col1: Vu = 1500 - 276.85*0.915^2 = 1268.2 kN -> vu = 1268.2e3/(3660*515) = 0.673 MPa
+    //   col2: Vu = 1000 - 231.8 = 768.2 kN -> 0.408 MPa; phi*vc = 0.75*0.33*sqrt(24) = 1.2125 MPa
+    // (before: 0.9*P in place of the net force gave 0.716 MPa for col1, with no statics behind the 0.9)
+    @Test fun punchingUsesNetForce() {
+        assertEquals(0.673, r.punchingShearCheck.appliedShear, 0.003)
+        assertEquals(1.2125, r.punchingShearCheck.shearCapacity, 0.002)
+    }
+
+    // End column 2: the footing ends 350 mm from its centre, 150 mm from the face, less than d/2 = 257.5 mm, so the section stops at the edge
+    // (22.6.4.1, printed p.177): along = 400+257.5+150 = 807.5, across = 400+515 = 915, bo = 2*807.5+915 = 2530 mm, alpha_s = 30.
+    //   Vu = 1000 - 276.85*0.8075*0.915 = 795.4 kN -> vu = 795.4e3/(2530*515) = 0.610 MPa (interior assumption gave 0.408)
+    //   vc term (c) = 0.083*(2+30*515/2530)*4.899 = 3.30 > 1.617, so phi*vc = 1.2125 MPa
+    @Test fun endColumnPunchingStopsAtFootingEdge() {
+        val c = SBCFooting().checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
+        assertEquals(2530.0, c.criticalPerimeter, 0.01)
+        assertEquals(0.610, c.appliedShear, 0.003)
+        assertEquals(1.2125, c.shearCapacity, 0.002)
+        // overhang >= d/2 gives the full 4-sided section
+        val full = SBCFooting().checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1500.0, 276.85, 750.0, 2100.0)
+        assertEquals(3660.0, full.criticalPerimeter, 0.01)
+        assertEquals(0.673, full.appliedShear, 0.003)
+    }
 }

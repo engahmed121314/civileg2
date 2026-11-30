@@ -134,7 +134,11 @@ class ACIFooting : FootingDesign {
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
 
         // 11. فحص قص الاختراق
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad, loadCombination)
+        // Vu = Pu - qu*(c1+d)(c2+d): net of the factored soil reaction inside the critical perimeter at d/2
+        // (ACI 318-14 22.6.4.1; SBC 304-CR-18 22.6.4.1). Same statics as the ECP and SBC engines.
+        val punchArea_m2 = (columnWidth + d) / 1000.0 * (columnDepth + d) / 1000.0
+        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
+        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchForce, loadCombination)
 
         // 12. تصميم التسليح في الاتجاهين
         val reinfX = flexurePerMeter(fcu, fy, footingDepth, d, Mu_x / (L / 1000.0), FootingDirection.SHORT)
@@ -214,7 +218,7 @@ class ACIFooting : FootingDesign {
             0.083 * (2.0 + alphaS * effectiveDepth / b0) * sqrt(fc_prime)
         )
         val capacity = PHI_SHEAR * vn * b0 * effectiveDepth / 1000.0
-        // Note: ACI 318 applies φ=0.75 directly on capacity side (vc), so no 0.90 reduction on demand side is needed. SBC/ECP apply 0.90 on Vu side as an approximation for soil reaction within the critical perimeter.
+        // punchingShearForce is the NET factored force Vu (caller subtracts the soil reaction inside b0).
         val isSafe = punchingShearForce <= capacity
         
         return ShearCheckResult(
@@ -223,6 +227,42 @@ class ACIFooting : FootingDesign {
             isSafe = isSafe,
             utilizationRatio = if (capacity > 0) punchingShearForce / capacity else 2.0,
             criticalPerimeter = b0
+        )
+    }
+
+    /**
+     * Punching at a footing END column of a combined footing, where the footing edge can lie closer than d/2 to the column face.
+     * Critical section (ACI 318-14 22.6.4.1; SBC 304-CR-18 22.6.4.1 printed p.177): perimeter bo minimal, not closer than d/2 to the column faces; where the
+     * footing edge is nearer than d/2 the section stops at the edge (3 sides), alpha_s = 30 (22.6.5.3, printed p.177; Table 22.6.5.2 printed p.183); otherwise 4 sides, alpha_s = 40.
+     * Vu = Pu - qu * (area enclosed by the section). Rectangular columns: cLong along the footing length, cTrans across it.
+     * eOut = clear distance from the column face to the footing end edge, widthMm = footing width.
+     */
+    internal fun checkPunchingAtFootingEnd(
+        fcu: Double, cLong: Double, cTrans: Double, d: Double, pu: Double, qu: Double, eOut: Double, widthMm: Double
+    ): ShearCheckResult {
+        val half = d / 2.0
+        val extOut = min(half, eOut.coerceAtLeast(0.0))
+        val threeSided = eOut < half
+        val along = cLong + half + extOut
+        val across = cTrans + 2.0 * min(half, ((widthMm - cTrans) / 2.0).coerceAtLeast(0.0))
+        val bo = if (threeSided) 2.0 * along + across else 2.0 * (along + across)
+        val vu = (pu - qu * along * across / 1e6).coerceAtLeast(0.001)
+        val fcPrime = 0.8 * fcu
+        val beta = max(cLong, cTrans) / min(cLong, cTrans).coerceAtLeast(1.0)
+        val alphaS = if (threeSided) 30.0 else 40.0
+        val vc = minOf(
+            0.33 * sqrt(fcPrime),
+            0.17 * (1.0 + 2.0 / beta) * sqrt(fcPrime),
+            0.083 * (2.0 + alphaS * d / bo) * sqrt(fcPrime)
+        )
+        val phi = 0.75
+        return ShearCheckResult(
+            appliedShear = vu,
+            shearCapacity = phi * vc * bo * d / 1000.0,
+            isSafe = vu <= phi * vc * bo * d / 1000.0,
+            utilizationRatio = vu / (phi * vc * bo * d / 1000.0),
+            criticalPerimeter = bo,
+            warnings = emptyList()
         )
     }
 
@@ -467,8 +507,11 @@ class ACIFooting : FootingDesign {
         }
 
         // ── Step 8: punching shear at both columns (Table 22.6.5.2, αs = 40) ──
-        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
-        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
+        // The end overhang can be shorter than d/2 beyond the column face, then the section stops at the footing edge (see helper).
+        val punching1 = checkPunchingAtFootingEnd(fcu, columnDepth, columnWidth, effectiveDepth, axialLoad1, qu,
+            a1 * 1000.0 - columnDepth / 2.0, footingWidth)
+        val punching2 = checkPunchingAtFootingEnd(fcu, col2Depth, col2Width, effectiveDepth, axialLoad2, qu,
+            (lengthM - a2) * 1000.0 - col2Depth / 2.0, footingWidth)
 
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
                      punching1.isSafe && punching2.isSafe &&
