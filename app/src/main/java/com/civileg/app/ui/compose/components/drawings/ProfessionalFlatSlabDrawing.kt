@@ -60,6 +60,7 @@ fun ProfessionalFlatSlabDrawing(
     midTopRebar: RebarResult,
     midBotRebar: RebarResult,
     isSafe: Boolean = true,
+    notAssessed: Boolean = false, // verdict state: method not applicable and no known failure (FlatSlabResult.notAssessedReason)
     panelType: PanelType = PanelType.INTERIOR,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
@@ -108,7 +109,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, panelType, isSafe, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -245,7 +246,7 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, panelType: PanelType, isSafe: Boolean,
+    codeLabel: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
@@ -256,8 +257,8 @@ private fun DrawScope.drawFlatSlabHeader(
         textColor, cfg.headerTextSize, center = true, bold = true
     )
     // Subtitle
-    val statusTxt = if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
-    val statusClr = if (isSafe) safeColor else unsafeColor
+    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED (method not applicable)" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
+    val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
         "Direct Design Method per ECP 203 §6 / ACI 318 §13  •  $statusTxt",
         W / 2f, cfg.headerHeight * 0.90f,
@@ -484,7 +485,7 @@ private fun DrawScope.drawFlatSlabSectionAA(
 
     // ── Top Negative Reinforcement (over columns, curtailed at 0.3 Ln) ────
     val lnPx = spanPx - colWPx
-    val curtailPx = lnPx * 0.30f // ECP/ACI detailing rule: top steel extends 0.3 Ln
+    val curtailPx = lnPx * 0.30f // El-Leithy Flat Slabs p.65 (no drop): column-strip top bars extend 0.30 Ln from the column face
     val topRebarY = secY + 6f
 
     // Left negative steel
@@ -500,14 +501,23 @@ private fun DrawScope.drawFlatSlabSectionAA(
     drawLine(color = topBarColor, start = Offset(secR + 10f, topRebarY), end = Offset(secR + 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
-    drawTextAnnotated("Top Steel: ${colTopRebar.barString} (0.3 Ln)", secL + colWPx + curtailPx / 2f, topRebarY - 8f,
+    drawTextAnnotated("Top Steel: ${colTopRebar.barString}" + (if (dropWPx <= 0f) " (0.30 Ln)" else ""), secL + colWPx + curtailPx / 2f, topRebarY - 8f,
         topBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Bottom Positive Reinforcement (continuous through midspan) ────────
     val botRebarY = secY + slabThickPx - 6f
+    // El-Leithy Flat Slabs p.65: 0.5 As runs continuous, the other 0.5 As is bent up at 0.125 L from each column
     drawLine(color = botBarColor, start = Offset(secL + colWPx * 0.5f, botRebarY), end = Offset(secR - colWPx * 0.5f, botRebarY),
         strokeWidth = 3f, cap = StrokeCap.Round)
-    drawTextAnnotated("Bot Steel: ${colBotRebar.barString} (Continuous)", secL + spanPx / 2f, botRebarY + 12f,
+    if (dropWPx <= 0f) run {   // p.65 detail is the no-drop case; with a drop (p.67-68) the column strip has its own detail
+        val bendX = spanPx * 0.125f
+        val y2 = botRebarY - 5f
+        val yUp = secY + slabThickPx * 0.35f
+        drawLine(color = botBarColor, start = Offset(secL + bendX, y2), end = Offset(secR - bendX, y2), strokeWidth = 3f, cap = StrokeCap.Round)
+        drawLine(color = botBarColor, start = Offset(secL + bendX, y2), end = Offset(secL + bendX - 8f, yUp), strokeWidth = 3f, cap = StrokeCap.Round)
+        drawLine(color = botBarColor, start = Offset(secR - bendX, y2), end = Offset(secR - bendX + 8f, yUp), strokeWidth = 3f, cap = StrokeCap.Round)
+    }
+    drawTextAnnotated("Bot Steel: ${colBotRebar.barString}" + (if (dropWPx <= 0f) " (0.5 As cont. + 0.5 As bent at 0.125 L)" else " (min. 2 bars to column face)"), secL + spanPx / 2f, botRebarY + 12f,
         botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────
@@ -549,7 +559,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
     drawRect(color = panelStroke, topLeft = Offset(secL, secY), size = Size(spanPx, slabThickPx),
         style = Stroke(2f))
 
-    // Middle strip top rebar (curtailed at 0.22 Ln per ECP/ACI)
+    // Middle strip top rebar (field-strip top bars 0.22 Ln, El-Leithy Flat Slabs p.65)
     val curtailPx = spanPx * 0.22f
     val topY = secY + 6f
     drawLine(color = topBarColor, start = Offset(secL, topY), end = Offset(secL + curtailPx, topY),
@@ -561,9 +571,18 @@ private fun DrawScope.drawFlatSlabSectionBB(
 
     // Middle strip bottom rebar (100% continuous)
     val botY = secY + slabThickPx - 6f
+    // El-Leithy Flat Slabs p.65: 0.5 As continuous, 0.5 As bent up at 0.125 L
     drawLine(color = botBarColor, start = Offset(secL, botY), end = Offset(secR, botY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
-    drawTextAnnotated("Bottom: ${midBotRebar.barString} (Continuous Mesh)", secL + spanPx / 2f, botY + 12f,
+    run {
+        val bendX = spanPx * 0.125f
+        val y2 = botY - 5f
+        val yUp = secY + slabThickPx * 0.35f
+        drawLine(color = botBarColor, start = Offset(secL + bendX, y2), end = Offset(secR - bendX, y2), strokeWidth = 2.5f, cap = StrokeCap.Round)
+        drawLine(color = botBarColor, start = Offset(secL + bendX, y2), end = Offset(secL + bendX - 8f, yUp), strokeWidth = 2.5f, cap = StrokeCap.Round)
+        drawLine(color = botBarColor, start = Offset(secR - bendX, y2), end = Offset(secR - bendX + 8f, yUp), strokeWidth = 2.5f, cap = StrokeCap.Round)
+    }
+    drawTextAnnotated("Bottom: ${midBotRebar.barString} (0.5 As cont. + 0.5 As bent at 0.125 L)", secL + spanPx / 2f, botY + 12f,
         botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // Dimensions
