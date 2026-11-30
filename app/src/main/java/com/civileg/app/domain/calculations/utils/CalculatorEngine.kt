@@ -1433,10 +1433,10 @@ class CalculatorEngine @Inject constructor(
         slenderness: Double, slendernessLimit: Double, momentMagnifier: Double,
         axialCapacity: Double, reinforcementPercent: Double
     ): List<CalculationStep> {
-        val ref = when (code) {
-            DesignCode.ECP -> "ECP 203-2020 §4-2"
-            DesignCode.ACI -> "ACI 318-19 §22.4"
-            DesignCode.SBC -> "SBC 304-2018 §4"
+        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
+            DesignCode.ECP -> "${code.version} §4-2"
+            DesignCode.ACI -> "${code.version} §22.4"
+            DesignCode.SBC -> "${code.version} §4"
         }
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
@@ -1660,10 +1660,10 @@ class CalculatorEngine @Inject constructor(
             shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
             shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes).distinct()
-        val ref = when (code) {
-            DesignCode.ECP -> "ECP 203-2020 §4"
-            DesignCode.ACI -> "ACI 318M-14 §9"
-            DesignCode.SBC -> "SBC 304-2018 §9"
+        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
+            DesignCode.ECP -> "${code.version} §4"
+            DesignCode.ACI -> "${code.version} §9"
+            DesignCode.SBC -> "${code.version} §9"
         }
         val steps = listOf(
             CalculationStep(

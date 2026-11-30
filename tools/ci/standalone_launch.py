@@ -593,7 +593,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
     if os.path.exists("tools/ci/ALLPAGES_ONLY"):
         # one batched launch for every page that has a drawing: calc, PDF report frames, DXF tap
         pages += [
-            ("المصمتة", "ex-slab", ["تصميم البلاطة", "تصميم البلاطات", "تحليل وحساب", "احسب"]),
+            ("المصمتة", "ex-slab", ["تصميم البلاطة الآن"]),
             ("البلاطات المسطحة", "ex-fs", ["تصميم بلاطة مسطحة"]),
             ("بلاطة Waffle", "ex-waffle", ["تصميم البلاطة", "تحليل وحساب", "احسب"]),
             ("بلاطة هوردي", "ex-hordi", ["تصميم البلاطة"]),
@@ -624,6 +624,9 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
             for n in range(1, 8):
                 if tap_text([label], prefix + "-find"): ok = True; break
                 scroll_top(3); scroll_up(n)
+            if not ok and prefix == "ex-ss":
+                # the card sits far down the lazy list: full top-to-bottom search on the label and on 'التربة'
+                ok = find_tap([label, "التربة"], prefix + "-find2", passes=2, steps=30)
             log.append((prefix + "_open", ok)); time.sleep(2)
             got = tap_text(calc, prefix + "-calc") or find_tap(calc, prefix + "-calc")
             log.append((prefix + "_calc", got)); time.sleep(3)

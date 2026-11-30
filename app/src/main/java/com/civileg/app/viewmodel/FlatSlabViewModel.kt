@@ -37,6 +37,7 @@ class FlatSlabViewModel @Inject constructor(
 
     // Store last input for PDF export
     private var lastInput: FlatSlabInput? = null
+    private var lastCode: DesignCode = DesignCode.ECP   // code the shown result was computed with; the PDF header names it
 
     // Pending drawing bitmap for PDF export (set by UI before export)
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
@@ -110,6 +111,7 @@ class FlatSlabViewModel @Inject constructor(
                     "SBC" -> DesignCode.SBC
                     else -> DesignCode.ECP
                 }
+                lastCode = domainCode
                 val designer = CalculationFactory.getFlatSlabDesign(domainCode)
 
                 val result = designer.design(input)
@@ -179,7 +181,8 @@ class FlatSlabViewModel @Inject constructor(
                     "fy" to "${input.fy} MPa",
                     "DL (finish)" to "${input.floorFinish} kN/m²",
                     "LL" to "${input.liveLoad} kN/m²",
-                    "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²"
+                    "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
+                    "Design Code" to lastCode.version   // the app names the code family; no edition is claimed beyond what each cited check states
                 )
 
                 val resultsMap = mapOf(
@@ -226,6 +229,8 @@ class FlatSlabViewModel @Inject constructor(
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
+                    // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
+                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly)
