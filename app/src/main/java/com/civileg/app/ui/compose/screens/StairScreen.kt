@@ -584,7 +584,7 @@ fun StairScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
                                         AppText(
-                                            "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
+                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color.Red

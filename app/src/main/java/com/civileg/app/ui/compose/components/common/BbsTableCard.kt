@@ -78,7 +78,7 @@ fun BbsTableCard(
                 ) {
                     Cell(entry.barMark, 0.5f, TextAlign.Start)
                     Cell("Ø${entry.diameter}", 0.6f)
-                    Cell("${entry.shapeCode}", 0.5f)
+                    Cell("%02d".format(entry.shapeCode), 0.5f)
                     Cell("${entry.count}", 0.5f, TextAlign.Center)
                     Cell("${format(entry.totalLengthPerBar / 1000.0)} m", 0.9f, TextAlign.Center)
                     Cell("${format(entry.totalWeightKg)} kg", 1.0f)

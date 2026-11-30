@@ -477,12 +477,7 @@ fun FootingScreen(
                                         progress = { animatedRatio },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = when {
-                                            res.utilizationRatio > 1.0 -> Color.Red
-                                            res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
-                                            res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
-                                            else -> Color(0xFF2196F3)
-                                        },
+                                        color = if (footingFailed) Color.Red else Color(0xFF757575),
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
@@ -593,7 +588,7 @@ fun FootingScreen(
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                             AppText(localizedCheckName(check.name), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                             AppText(
-                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}",
+                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
                                                 fontSize = 11.sp,
                                                 color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )

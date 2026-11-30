@@ -602,7 +602,7 @@ class SteelViewModel @Inject constructor(
                     "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"
                 )
                 val safetyChecks = listOf(
-                    GenericSafetyCheck("Base Plate", 0.0, 1.0, "-", result.isSafe)
+                    GenericSafetyCheck("Base plate bearing pressure", result.maxBearingPressure, result.concreteCapacity, "MPa", result.maxBearingPressure <= result.concreteCapacity)
                 )
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة معدنية",

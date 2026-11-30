@@ -622,7 +622,7 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             AppText(check.name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             AppText(
-                "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
+                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

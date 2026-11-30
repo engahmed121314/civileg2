@@ -566,9 +566,9 @@ item {
                         InteractiveDrawingScreen(
                             onExportDxf = { viewModel.exportToDxf(context) },
                             title = stringResource(R.string.fs_title),
-                            subtitle = "Flat Slab Panel Plan",
+                            subtitle = stringResource(R.string.fs_panel_plan_subtitle),
                             drawingHeightDp = drawingHeight,
-                            viewModes = listOf("All", "Plan", "Sec A-A", "Sec B-B", "BBS Table"),
+                            viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
                             selectedViewMode = selectedViewMode,
                             onViewModeChanged = { selectedViewMode = it },
                             drawingContent = {

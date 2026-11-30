@@ -355,7 +355,7 @@ fun BeamScreen(
                                         progress = { animatedRatio },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = ecoColor,
+                                        color = if (res.isSafe && !res.codeAcceptanceComplete) Color(0xFF757575) else ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
