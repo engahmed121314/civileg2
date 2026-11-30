@@ -265,9 +265,9 @@ class CombinedFootingViewModel @Inject constructor(
                 // FIX: Populate safety checks from punching shear results
                 val safetyChecks = if (ecpRes != null) {
                     listOf(
-                        GenericSafetyCheck("One-Way Shear", 0.0, 0.0, "", ecpRes.oneWayShearSafe),
-                        GenericSafetyCheck("Punching Col 1", 0.0, 0.0, "", ecpRes.punchingCol1Safe),
-                        GenericSafetyCheck("Punching Col 2", 0.0, 0.0, "", ecpRes.punchingCol2Safe)
+                        GenericSafetyCheck("One-Way Shear", ecpRes.oneWayShearVu, ecpRes.oneWayShearVc, "kN", ecpRes.oneWayShearSafe),
+                        GenericSafetyCheck("Punching Col 1", ecpRes.punchingCol1Applied, ecpRes.punchingCol1Capacity, "MPa", ecpRes.punchingCol1Safe),
+                        GenericSafetyCheck("Punching Col 2", ecpRes.punchingCol2Applied, ecpRes.punchingCol2Capacity, "MPa", ecpRes.punchingCol2Safe)
                     )
                 } else {
                     val fr = footingRes

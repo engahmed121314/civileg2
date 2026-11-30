@@ -785,7 +785,7 @@ private fun RebarQCTab(
                         SafetyCheckRow(
                             label = check.name,
                             isSafe = check.passed,
-                            detail = "${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}"
+                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
                     }
                 }
@@ -986,7 +986,7 @@ private fun SteelStructureQCTab(
                         SafetyCheckRow(
                             label = check.name,
                             isSafe = check.passed,
-                            detail = "${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}"
+                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
                     }
                 }
@@ -1527,7 +1527,7 @@ private fun BuildingsQCTab(
                         SafetyCheckRow(
                             label = check.name,
                             isSafe = check.passed,
-                            detail = "${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}"
+                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
                     }
                 }

@@ -588,7 +588,7 @@ fun FootingScreen(
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                             AppText(localizedCheckName(check.name), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                             AppText(
-                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}",
+                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
                                                 fontSize = 11.sp,
                                                 color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )

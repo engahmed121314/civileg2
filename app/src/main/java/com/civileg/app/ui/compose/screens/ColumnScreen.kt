@@ -782,7 +782,7 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
                 fontSize = 14.sp, fontWeight = FontWeight.Medium
             )
             AppText(
-                "${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}",
+                "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

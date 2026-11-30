@@ -1774,7 +1774,7 @@ private fun ChecksCard(checks: List<UiCheck>) {
                     )
                     Spacer(Modifier.width(8.dp))
                     AppText(
-                        "${check.name}: ${fmt(check.calculated)} / ${fmt(check.limit)} ${check.unit}",
+                        "\u2066${check.name}: ${fmt(check.calculated)} / ${fmt(check.limit)} ${check.unit}\u2069",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

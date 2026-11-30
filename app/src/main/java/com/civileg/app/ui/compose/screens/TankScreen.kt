@@ -472,7 +472,7 @@ fun TankScreen(
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
                                         AppText(
                                             if (check.notAssessed) stringResource(R.string.tank_check_not_assessed)
-                                            else "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
+                                            else "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (check.notAssessed) Color(0xFF757575) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
