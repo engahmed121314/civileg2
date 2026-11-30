@@ -338,7 +338,15 @@ fun ShearWallScreen(
                 item { DesignSectionHeader(stringResource(R.string.sw_flexural_design), Icons.Default.Square) }
 
                 item {
-                    NotAssessedCard(result.unassessed.filter { it.startsWith("Flexure") },
+                    if (!result.neutralAxisDepth.isNaN()) {
+                        ResultCard(isSafe = result.flexuralOk) {
+                            DesignResultRow("Mn (at Pu)", "${"%.1f".format(result.momentCapacity)} kN.m")
+                            DesignResultRow("Mu / Mn", "${"%.2f".format(result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }?.let { if (it.limit > 0) it.value / it.limit else 0.0 } ?: 0.0)}")
+                            DesignResultRow("Neutral axis c", "${"%.1f".format(result.neutralAxisDepth)} mm")
+                            DesignResultRow("Block depth a = 0.8c", "${"%.1f".format(result.compressionDepth)} mm")
+                            DesignResultRow("Layout", "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
+                        }
+                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Flexure") },
                         "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 

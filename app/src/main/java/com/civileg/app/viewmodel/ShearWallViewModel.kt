@@ -304,7 +304,7 @@ class ShearWallViewModel @Inject constructor(
                     "Design Code" to state.designCode
                 )
                 val resultsMap = mutableMapOf(
-                    "Flexure / axial capacity" to "NOT ASSESSED",
+                    "Flexure capacity Mn (strain compatibility)" to (if (res.neutralAxisDepth.isNaN()) "NOT ASSESSED" else "${"%.1f".format(res.momentCapacity)} kN.m, c = ${"%.1f".format(res.neutralAxisDepth)} mm"),
                     "Wall shear capacity" to "NOT ASSESSED",
                     "Overall verdict" to res.verdict.name,
                     "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),

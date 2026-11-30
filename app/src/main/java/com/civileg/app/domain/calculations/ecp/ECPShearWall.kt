@@ -107,24 +107,20 @@ class ECPShearWall : ShearWallDesign {
 
         // (Removed: "Lw < 5 bw" and "bw < 150 mm" warnings had no printed ECP 203-2025 source.)
 
-        // ── 1. Compression zone depth (a) ──────────────────────────
-        val c = calculateNeutralAxisDepth(
-            Mu = input.bendingMoment, Pu = input.axialLoad,
-            Lw = Lw, bw = bw, fcu = input.fcu, fy = input.fy
-        )
-        val beta1 = calculateBeta1(input.fcu)
-        val a = beta1 * c  // Whitney stress block depth
-        codeNotes.add(String.format("Neutral axis c = %.1f mm, block depth a = β1×c = %.1f mm", c, a))
-
-        // ── 2. Flexural design ─────────────────────────────────────
-        val (Mn, Pn) = calculateFlexuralStrength(input)
-        val flexOk = input.bendingMoment <= Mn && input.axialLoad <= Pn
-        val flexUtilRatio = max(
-            if (Mn > 0) input.bendingMoment / Mn else 2.0,
-            if (Pn > 0) input.axialLoad / Pn else 0.0
-        )
-        // Flexure/axial capacity is NOT assessed: the Mn/Pn model (circular bar selection, ACI beta1, 0.85/0.08Ag Pn,
-        // d = 0.8 Lw) has no printed ECP source. Rows removed; strain-compatibility replacement pending.
+        // ── 1-2. Flexure: strain compatibility, ECP 203-2025 4-2-1-1 (printed pp.4-2 to 4-4) ─────────
+        // Rectangular stress block 0.67 fcu/gamma_c over a = 0.8 c, ecu = 0.003, Es = 200 kN/mm2, steel fy/gamma_s.
+        val (flex, flexReason) = flexureFor(input)
+        val c = flex?.c ?: Double.NaN
+        val a = if (flex != null) 0.8 * c else Double.NaN
+        val Mn = flex?.mn ?: 0.0
+        val Pn = flex?.pMax ?: 0.0
+        val flexOk = flex != null && input.bendingMoment <= Mn
+        val flexUtilRatio = if (flex != null && Mn > 0) input.bendingMoment / Mn else 0.0
+        if (flex != null) {
+            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= Mn (strain compatibility)", input.bendingMoment, Mn, "kN.m", flexOk))
+            codeNotes.add(String.format("Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)",
+                c, input.axialLoad, a, Mn, input.bendingMoment))
+        }
 
         // ── 3. Vertical reinforcement selection ────────────────────
         val vertRebar = designVerticalReinforcement(input, a, d, c)
@@ -171,13 +167,14 @@ class ECPShearWall : ShearWallDesign {
         // ── 7. Slenderness check ───────────────────────────────────
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
-        unassessed.add("Flexure and axial capacity: ECP strain-compatibility check not implemented")
+        if (flex == null) unassessed.add("Flexure capacity: " + flexReason)
         unassessed.add("Wall shear capacity (ECP Eq 6-65): required inputs/definitions not implemented")
         if (input.wallType == WallType.COUPLED) {
             unassessed.add("Coupling beam (ECP 6-8-3-7): beam shear input and sourced checks not implemented")
         }
-        if (input.wallType != WallType.ORDINARY && input.endZoneLength <= 0.0) {
-            unassessed.add("End-zone length: auto length c/2 depends on the unassessed flexural neutral axis")
+        if (input.wallType != WallType.ORDINARY) {
+            unassessed.add("Minimum flexural strength (6-8-3-4 c) not implemented")
+            unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 is not applied (6-8-3-3-3 d)")
         }
         if (input.wallType == WallType.ORDINARY) {
             // ECP 203-2025 6-5-1-1 / 6-5-3 (printed pp.6-58, 6-63): wall thickness >= 120 mm.
@@ -228,7 +225,8 @@ class ECPShearWall : ShearWallDesign {
         // NaN when no ratio was assessed: never a fake zero.
         val assessedRatios = listOfNotNull(
             if (slendernessRatio > 0.0) slendernessRatio / 10.0 else null,
-            beRebar?.let { if (it.providedArea > 0) it.requiredArea / it.providedArea else 2.0 })
+            beRebar?.let { if (it.providedArea > 0) it.requiredArea / it.providedArea else 2.0 },
+            if (flex != null) flexUtilRatio else null)
         val maxUtil = assessedRatios.maxOrNull() ?: Double.NaN
 
         return ShearWallResult(
@@ -238,6 +236,7 @@ class ECPShearWall : ShearWallDesign {
             momentCapacity = Mn,
             axialCapacity = Pn,
             compressionDepth = a,
+            neutralAxisDepth = c,
             verticalReinforcement = vertRebar,
             boundaryElementType = beType,
             boundaryElementReinforcement = beRebar,
@@ -274,90 +273,80 @@ class ECPShearWall : ShearWallDesign {
      * Iterative solution for neutral axis depth under combined loading.
      */
     override fun calculateFlexuralStrength(input: ShearWallInput): Pair<Double, Double> {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
         InputGuard.positive("wallLength", input.wallLength)
         InputGuard.positive("wallThickness", input.wallThickness)
+        val flex = flexureFor(input).first ?: return Pair(0.0, 0.0)
+        return Pair(flex.mn, flex.pMax)
+    }
 
+    /** Neutral axis c (mm), Mn at the applied Pu (kN.m), pMax = axial force at a = Lw (kN). */
+    internal data class FlexureResult(val c: Double, val mn: Double, val pMax: Double)
+
+    /** Section of the laid-out wall: distributed bars (two curtains) plus end-zone bars of ductile walls,
+     *  which ECP 6-8-3-4 (b), printed p.6-92, takes together. */
+    private fun flexureFor(input: ShearWallInput): Pair<FlexureResult?, String?> {
+        if (input.flangeThickness > 0.0) return Pair(null, "L/T flanged wall section is not modelled")
         val Lw = input.wallLength
-        val bw = input.wallThickness
-        val fcu = input.fcu
-        val fy = input.fy
-        val cover = input.clearCover
-        val Mu = input.bendingMoment       // kN.m
-        val Pu = input.axialLoad           // kN
-        val d = 0.8 * Lw                   // effective depth (mm)
-        val MuNmm = Mu * 1e6               // N.mm
-        val PuN = Pu * 1000.0              // N
-
-        val fcDesign = 0.67 * fcu / GAMMA_C   // ECP concrete design stress
-        val fsDesign = fy / GAMMA_S           // ECP steel design stress
-        val Ag = Lw * bw
-
-        // ── Iterative neutral axis solution ────────────────────────
-        var a = 50.0  // initial guess for stress block depth
-        for (iteration in 1..60) {
-            val leverArm = d - a / 2.0
-            if (leverArm <= 0) break
-
-            // As from moment equilibrium:
-            // Mu = As × fs × (d - a/2) + Pu × (d - Lw/2)
-            val AsTension = max(0.0, (MuNmm - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
-
-            // Update a from equilibrium: C = T + Pu
-            // fc × bw × a = As × fs + Pu
-            a = if (bw > 0 && fcDesign > 0) {
-                (AsTension * fsDesign + PuN) / (fcDesign * bw)
-            } else a
-
-            // Limit to tension-controlled section (c/d ≤ 0.3 for ECP special walls)
-            val beta1 = calculateBeta1(fcu)
-            a = (a / beta1).coerceAtMost(0.3 * d) * beta1
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
+        val perCurtain = vert.bars / 2
+        val area = 2.0 * PI * vert.diameter * vert.diameter / 4.0
+        val span = Lw - 2 * input.clearCover
+        val layers = mutableListOf<Pair<Double, Double>>()
+        for (i in 0 until perCurtain) {
+            val x = if (perCurtain > 1) input.clearCover + i * span / (perCurtain - 1) else Lw / 2.0
+            layers.add(Pair(x, area))
         }
+        designBoundaryElements(input).second?.let { be ->
+            val x = input.clearCover + be.diameter / 2.0
+            layers.add(Pair(x, be.providedArea))
+            layers.add(Pair(Lw - x, be.providedArea))
+        }
+        val r = solveFlexure(Lw, input.wallThickness, input.fcu, input.fy, layers, input.axialLoad * 1000.0)
+            ?: return Pair(null, "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not implemented)")
+        return Pair(r, null)
+    }
 
-        // ── Final As calculation ───────────────────────────────────
-        val leverArm = d - a / 2.0
-        val AsRequired = if (leverArm > 0) {
-            max(0.0, (MuNmm - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
-        } else 0.0
-
-        // ── Distributed vertical reinforcement (minimum) ───────────
-        val distAsPerMeter = RHO_V_MIN * bw * 1000.0  // mm²/m
-
-        // ── Concentrated end reinforcement ─────────────────────────
-        // Select bars for tension side
-        var tenDia = 16.0
-        var tenCount = 4
-        var tenSpacing = 200.0
-        for (dia in BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val count = ceil(AsRequired / barArea).toInt().coerceAtLeast(4)
-            val spacing = if (count > 1) (Lw - 2 * cover) / (count - 1) else Lw
-            // Max spacing: min(L/3, 3t, 450mm) per ECP
-            val maxSp = minOf(Lw / 3.0, 3 * bw, 450.0)
-            if (spacing >= 100.0 && spacing <= maxSp) {
-                tenDia = dia; tenCount = count; tenSpacing = spacing; break
+    /**
+     * Strain-compatibility capacity of a rectangular wall, ECP 203-2025 4-2-1-1 (printed pp.4-2, 4-3, 4-4).
+     * layers = (distance from the compression face in mm, steel area in mm2). PuN in N, compression positive.
+     * Returns null when PuN exceeds the force at a = Lw (c = Lw/0.8).
+     */
+    internal fun solveFlexure(
+        Lw: Double, bw: Double, fcu: Double, fy: Double,
+        layers: List<Pair<Double, Double>>, PuN: Double
+    ): FlexureResult? {
+        val fc = 0.67 * fcu / GAMMA_C
+        val fyd = fy / GAMMA_S
+        fun forces(c: Double): Pair<Double, Double> {
+            val a = min(0.8 * c, Lw)
+            var p = fc * bw * a
+            var m = p * (Lw / 2.0 - a / 2.0)
+            for ((x, as_) in layers) {
+                val eps = EPSILON_CU * (c - x) / c
+                var fs = (ES * eps).coerceIn(-fyd, fyd)
+                if (x <= a) fs -= fc  // concrete displaced by the bar
+                val f = fs * as_
+                p += f
+                m += f * (Lw / 2.0 - x)
+            }
+            return Pair(p, m)
+        }
+        val cTop = Lw / 0.8
+        val pMax = forces(cTop).first
+        if (PuN > pMax) return null
+        var lo = 1e-3
+        var hi = cTop
+        if (forces(lo).first >= PuN) hi = lo else {
+            repeat(80) {
+                val mid = 0.5 * (lo + hi)
+                if (forces(mid).first < PuN) lo = mid else hi = mid
             }
         }
-        val AsProvided = tenCount * PI * tenDia * tenDia / 4
-
-        // ── Compression side reinforcement ─────────────────────────
-        var compDia = tenDia
-        var compCount = max(2, tenCount / 3)
-        val AsCompProvided = compCount * PI * compDia * compDia / 4
-
-        // ── Moment capacity Mn ─────────────────────────────────────
-        val Mn = (AsProvided * fsDesign * leverArm + PuN * (d - Lw / 2.0)) / 1e6  // kN.m
-
-        // ── Axial capacity Pn ──────────────────────────────────────
-        // ECP 203: Pn = α × [0.67×fcu/γc × (Ag - Ast_total) + fy/γs × Ast_total]
-        val totalAs = AsProvided + AsCompProvided + distAsPerMeter * Lw / 1000.0
-        val AstCapped = totalAs.coerceAtMost(Ag * 0.08)
-        val Pn = 0.85 * (fcDesign * (Ag - AstCapped) + fsDesign * AstCapped) / 1000.0  // kN
-
-        return Pair(Mn, Pn)
+        val c = hi
+        return FlexureResult(c, forces(c).second / 1e6, pMax / 1000.0)
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -456,14 +445,7 @@ class ECPShearWall : ShearWallDesign {
 
         val Lw = input.wallLength
         val bw = input.wallThickness
-        val c = calculateNeutralAxisDepth(
-            Mu = input.bendingMoment, Pu = input.axialLoad,
-            Lw = Lw, bw = bw, fcu = input.fcu, fy = input.fy
-        )
-
-        // End-zone length: Fig 6-42 (printed p.6-91) marks the end zone as c/2. User value wins.
-        val beLength = (if (input.endZoneLength > 0) input.endZoneLength else c / 2.0)
-            .coerceIn(bw, Lw / 3.0)
+        // End-zone length c/2 (Fig 6-42, p.6-91) is reported from the flexural neutral axis (result.neutralAxisDepth).
 
         // ECP 203-2025 6-8-3-3-3 (c), printed p.6-91: concentrated vertical steel at each wall end
         // >= 0.2 % of the gross wall concrete area inside the critical zone (>= 0.1 % outside it).
@@ -484,8 +466,9 @@ class ECPShearWall : ShearWallDesign {
         // Ties: 6-8-3-3-3 (d), printed p.6-92, refers to the column-tie rule of 6-8-2-2-3 (printed p.6-89, item ي):
         // s0 = min(8 x smallest bar dia, 24 x tie dia, half the smaller section dimension, 150 mm).
         // Tie diameter rule below is the app's (no printed value read): UNVERIFIED, listed in the patch notes.
-        val tieDia = max(8.0, beBarDia / 4.0).coerceAtLeast(10.0)
-        val tieSpacing = minOf(8.0 * beBarDia, 24.0 * tieDia, min(beLength, bw) / 2.0, 150.0)
+        // The 24 x tie-diameter term is not applied (tie diameter undefined): the value is an upper bound on s0.
+        val smallerDim = if (input.endZoneLength > 0) min(input.endZoneLength, bw) else bw
+        val tieSpacing = minOf(8.0 * beBarDia, smallerDim / 2.0, 150.0)
 
         val rebarResult = RebarResult(
             bars = beBarCount,
@@ -630,116 +613,6 @@ class ECPShearWall : ShearWallDesign {
     /** 6-8-3 covers ductile walls only (6-8-3-1, p.6-90). Flanged/barbell walls: Fig 6-42-b not modelled, so skipped. */
     private fun thicknessRuleApplies(input: ShearWallInput): Boolean =
         input.wallType != WallType.ORDINARY && input.flangeThickness <= 0.0
-
-    // ══════════════════════════════════════════════════════════════════
-    // 7. NEUTRAL AXIS DEPTH CALCULATION
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Calculate neutral axis depth (c) from extreme compression fiber.
-     * Uses iterative strain compatibility / K-method with improved convergence:
-     * - Better initial guess based on input geometry
-     * - Damping factor (α=0.5) to prevent oscillation
-     * - Oscillation detection via history tracking
-     * - Robust fallback for non-convergence
-     *
-     * ECP 203 §4-2: K-method for wall sections under combined M + P
-     */
-    private fun calculateNeutralAxisDepth(
-        Mu: Double, Pu: Double, Lw: Double, bw: Double,
-        fcu: Double, fy: Double
-    ): Double {
-        val d = 0.8 * Lw
-        val MuNmm = Mu * 1e6
-        val PuN = Pu * 1000.0
-        val fcDesign = 0.67 * fcu / GAMMA_C
-        val fsDesign = fy / GAMMA_S
-        val beta1 = calculateBeta1(fcu)
-
-        // ── تحسين: تقدير أولي أفضل بدلاً من c=50 الثابت ──
-        // إذا كان Mu صغيراً نسبياً: c صغير (حوالي 0.1-0.2d)
-        // إذا كان Pu كبيراً: c أكبر
-        val muRatio = if (PuN * d > 0) MuNmm / (PuN * d) else 0.5
-        val initialGuess = (0.1 + 0.3 * muRatio.coerceIn(0.0, 1.0)) * d
-        var c = initialGuess.coerceIn(10.0, 0.5 * d)
-
-        val maxIterations = 80
-        val dampingFactor = 0.5  // α = 0.5: مزيج متساوٍ من القديم والجديد لمنع التذبذب
-        val tolerance = 0.5  // mm — تoleran_ce للتقارب
-
-        var prevC = c
-        var oscillationCount = 0
-        var converged = false
-
-        for (i in 1..maxIterations) {
-            val cOld = c
-            val a = beta1 * c
-            val leverArm = d - a / 2.0
-
-            // ── حماية: ذراع العزم يجب أن يكون موجباً ──
-            if (leverArm <= 0) {
-                c = cOld * 0.5  // تراجع — منطقة الضغط أكبر من العمق
-                continue
-            }
-
-            // تقدير مساحة التسليح من التوازن
-            val AsEst = max(0.0, (MuNmm - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
-
-            // C = T + Pu: fc × bw × a = As × fs + Pu
-            val newA = if (bw > 0 && fcDesign > 0) {
-                (AsEst * fsDesign + PuN) / (fcDesign * bw)
-            } else a
-
-            val cNew = (newA / beta1).coerceIn(1.0, 0.9 * d)
-
-            // ── تحسين: damping لمنع التذبذب ──
-            // c_next = (1-α)×cOld + α×cNew
-            c = (1.0 - dampingFactor) * cOld + dampingFactor * cNew
-
-            // ── فحص التقارب ──
-            if (abs(c - cOld) < tolerance) {
-                converged = true
-                break
-            }
-
-            // ── كشف التذبذب: إذا تغيرت الإشارة بين (c-cOld) و (cOld-prevC) ──
-            val deltaCurrent = c - cOld
-            val deltaPrevious = cOld - prevC
-            if (i > 2 && deltaCurrent * deltaPrevious < 0) {
-                oscillationCount++
-                if (oscillationCount > 5) {
-                    // تذبذب مستمر — خفض damping أكثر
-                    c = (cOld + c) / 2.0  // المتوسط البسيط
-                }
-            }
-            prevC = cOld
-        }
-
-        // ── إذا لم يتقارب: استخدم قيمة تحفظية ──
-        if (!converged) {
-            // تقدير تحفظي: c ≈ Pu / (fc × bw) / β1
-            val fallbackC = if (bw > 0 && fcDesign > 0) {
-                (PuN / (fcDesign * bw)) / beta1
-            } else 0.2 * d
-            c = fallbackC.coerceIn(10.0, 0.5 * d)
-        }
-
-        return c.coerceIn(0.0, 0.5 * d)  // limit c/d ≤ 0.5 for ductility per ECP §4-2-1-3
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 8. β1 FACTOR
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Calculate β1 (Whitney stress block factor).
-     * β1 = 0.85 for fcu ≤ 28 MPa, reduce by 0.05 per 7 MPa above.
-     * Minimum β1 = 0.65.
-     */
-    private fun calculateBeta1(fcu: Double): Double {
-        return if (fcu <= 28.0) BETA_1_BASE
-        else (BETA_1_BASE - 0.05 * ((fcu - 28.0) / 7.0)).coerceAtLeast(0.65)
-    }
 
     // ══════════════════════════════════════════════════════════════════
     // 9. VERTICAL REINFORCEMENT DESIGN

@@ -72,7 +72,8 @@ data class ShearWallResult(
     val flexuralOk: Boolean,
     val momentCapacity: Double,            // kN.m
     val axialCapacity: Double,             // kN
-    val compressionDepth: Double,          // mm
+    val compressionDepth: Double,          // mm (a = 0.8c, NaN if flexure not assessed)
+    val neutralAxisDepth: Double = Double.NaN, // mm (c, NaN if flexure not assessed)
     val verticalReinforcement: RebarResult,
     val boundaryElementType: BoundaryElementType,
     val boundaryElementReinforcement: RebarResult?,

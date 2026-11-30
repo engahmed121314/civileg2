@@ -50,10 +50,10 @@ class ShearWallVerdictTest {
     }
 
     @Test
-    fun flexureAndShearAreNeverPassOrFailRows() {
+    fun shearIsNeverPassOrFailRow() {
         val r = engine.designWall(special.copy(clearHeight = 3000.0))
-        assertTrue(r.safetyChecks.none { it.name.startsWith("Flexure") || it.name.startsWith("Axial") || it.name.startsWith("Shear") })
-        assertTrue(r.unassessed.any { it.startsWith("Flexure") })
+        assertTrue(r.safetyChecks.none { it.name.startsWith("Axial") || it.name.startsWith("Shear") })
         assertTrue(r.unassessed.any { it.startsWith("Wall shear") })
+        assertNotEquals(ShearWallVerdict.PASS, r.verdict)
     }
 }
