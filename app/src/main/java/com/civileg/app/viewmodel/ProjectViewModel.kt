@@ -95,6 +95,7 @@ class ProjectViewModel @Inject constructor(
                 totalCost = totalCost,
                 designCount = designs.size,
                 pricedDesignCount = designs.count { it.totalCost > 0.0 },
+                provisionalDesignCount = designs.count { it.quantitiesProvisional() },
                 costEfficiencyIndex = 1.0,
                 costBreakdown = breakdown
             )
@@ -125,6 +126,7 @@ class ProjectViewModel @Inject constructor(
                     totalCost = totalCost,
                     designCount = designsList.size,
                     pricedDesignCount = designsList.count { it.totalCost > 0.0 },
+                    provisionalDesignCount = provisionalCount,
                     costEfficiencyIndex = 1.0,
                     costBreakdown = breakdown
                 )
