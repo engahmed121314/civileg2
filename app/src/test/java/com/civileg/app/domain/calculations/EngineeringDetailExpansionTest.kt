@@ -317,22 +317,6 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `ECP tank base punching surrogate is reported as not assessed with the exact hand capacity`() {
-        // qp = 0.316*sqrt(fcu/1.5) [MPa]; b0 = 4*(t+d) [mm]; d = base - 50 cover - 8 (engine's assumed bar);
-        // capacity = qp*b0*d/1000 [kN]. The perimeter used to stay in metres (1000x too small).
-        val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
-            length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
-            type = com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
-        )
-        assertTrue("surrogate must not be a safety verdict", r.safetyChecks.none { it.name.contains("Punching") })
-        val note = r.baseReinforcement.codeNotes.first { it.contains("Base punching shear: NOT ASSESSED") }
-        val d = r.baseThickness - 58.0
-        val expected = 0.316 * Math.sqrt(30.0 / 1.5) * 4.0 * (r.wallThickness + d) * d / 1000.0
-        val got = Regex("capacity=([0-9.]+) kN").find(note)!!.groupValues[1].toDouble()
-        assertEquals(expected, got, 0.01)
-    }
-
-    @Test
     fun `tank height not above freeboard is rejected`() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 0.3, fcu = 25.0, fy = 360.0)

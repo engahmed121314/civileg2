@@ -1569,6 +1569,8 @@
     <string name="tank_start_design">تصميم الخزان الآن</string>
     <string name="tank_analysis_results">نتائج التحليل</string>
     <string name="tank_design_unsafe">تصميم غير آمن</string>
+    <string name="tank_not_assessed">غير مُقيَّم: خارج النطاق المرجعي</string>
+    <string name="tank_check_not_assessed">غير مُقيَّم</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
     <string name="tank_base_thickness">سمك القاعدة (مم)</string>

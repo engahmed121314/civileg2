@@ -409,13 +409,19 @@ class CalculatorEngine @Inject constructor(
         val suggestions: List<String> = emptyList(),
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Cover used by the tank engines (mm); 0 = not recorded. */
-        val coverMm: Double = 0.0
+        val coverMm: Double = 0.0,
+        /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
+        val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
+        val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
+        /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
+        val codeAcceptanceComplete: Boolean = true
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
-        val safetyCheck: String get() = if(isSafe) "SAFE" else "UNSAFE"
+        /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
+        val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
         }
 
     @Parcelize
@@ -2725,6 +2731,13 @@ class CalculatorEngine @Inject constructor(
             weightKg = res.steelWeight * 0.5
         )
 
+        val isCircularWall = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
+            type == TankType.CIRCULAR_UNDERGROUND
+        // ReinforcementResult.tiesDiameter/tiesSpacing carry the other wall direction (rectangular: horizontal; circular: vertical)
+        val tiesBar = ReinforcementBar(
+            diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
+            spacing = res.wallReinforcement.tiesSpacing.takeIf { it > 0 } ?: 200.0
+        )
         val baseBar = ReinforcementBar(
             numBars = res.baseReinforcement.numberOfBars,
             diameter = res.baseReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
@@ -2733,7 +2746,7 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe)
+            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
         }
 
         val ref = codeNoteRef(code)
@@ -2778,10 +2791,10 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
-                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed",
-                result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
-                codeReference = ref, isPass = res.isSafe,
-                status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
+                result = if (!res.isSafe || res.hasFailedCheck) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
+                codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
+                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
             )
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
@@ -2790,8 +2803,9 @@ class CalculatorEngine @Inject constructor(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
-            isSafe = res.isSafe, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
+            isSafe = res.isSafe && !res.hasFailedCheck, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
+            codeAcceptanceComplete = res.assessmentComplete,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             calculationSteps = steps,
             // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
@@ -2800,7 +2814,9 @@ class CalculatorEngine @Inject constructor(
                 res.baseReinforcement.astRequired / res.baseReinforcement.astProvided.coerceAtLeast(1e-9),
                 res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }?.let { it.value / it.limit.coerceAtLeast(1e-9) }
             ).maxOrNull() ?: 0.0,
-            coverMm = 50.0  // MIN_COVER in ECPTank, ACITank (and SBCTank)
+            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
+            wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
+            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar
         )
     }
 

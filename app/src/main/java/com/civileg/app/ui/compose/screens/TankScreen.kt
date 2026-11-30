@@ -295,6 +295,7 @@ fun TankScreen(
                 item {
                     val ecoColor = when {
                         !res.isSafe || res.utilizationRatio > 1.0 -> Color.Red
+                        !res.codeAcceptanceComplete -> Color(0xFF757575)   // NOT ASSESSED: neutral, a real failure above outranks it
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
@@ -313,14 +314,16 @@ fun TankScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (res.isSafe && res.utilizationRatio <= 1.0) Icons.Default.Verified
-                                            else Icons.Default.Dangerous,
+                                            if (!res.isSafe || res.utilizationRatio > 1.0) Icons.Default.Dangerous
+                                            else if (!res.codeAcceptanceComplete) Icons.Default.Info
+                                            else Icons.Default.Verified,
                                             contentDescription = null,
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (!res.isSafe || res.utilizationRatio > 1.0) stringResource(R.string.tank_design_unsafe)
+                                            else if (!res.codeAcceptanceComplete) stringResource(R.string.tank_not_assessed)
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
                                             else stringResource(R.string.tank_section_large),
@@ -368,6 +371,7 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
+                            ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
                             ResultRow("Cost", "Unavailable (no price basis)")
@@ -422,18 +426,19 @@ fun TankScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
+                                            color = if (check.notAssessed) Color(0xFF757575) else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
                                         AppText(
-                                            "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
+                                            if (check.notAssessed) stringResource(R.string.tank_check_not_assessed)
+                                            else "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = if (check.notAssessed) Color(0xFF757575) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
@@ -509,10 +514,10 @@ fun TankScreen(
                                 wallThickness = res.wallThickness,
                                 baseThickness = res.baseThickness,
                                 waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
-                                verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
-                                verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
-                                horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
-                                horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
+                                verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
+                                verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
+                                horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
+                                horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                                 foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                                 viewMode = selectedViewMode,
                                 resultSummary = tankDrawingSummary(res),
@@ -542,10 +547,10 @@ fun TankScreen(
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
                         waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
-                        verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
-                        verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
-                        horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
-                        horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
+                        verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
+                        verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
+                        horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
+                        horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                         foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                         viewMode = 0,
                         resultSummary = tankDrawingSummary(res),

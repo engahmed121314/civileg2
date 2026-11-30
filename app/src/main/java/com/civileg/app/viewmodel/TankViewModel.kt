@@ -165,10 +165,10 @@ class TankViewModel @Inject constructor(
                         height = res.height,
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
-                        verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
-                        verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
-                        horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
-                        horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
+                        verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
+                        verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
+                        horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
+                        horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                         waterLevel = res.height * 0.85,
                         foundationDepth = if (res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0
                     )
@@ -199,7 +199,9 @@ class TankViewModel @Inject constructor(
                     "Soil Pressure" to "${String.format("%.1f", res.soilPressure)} kPa",
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
                     "Wall Reinforcement" to res.wallReinforcement.barString,
+                    "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
+                    "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
@@ -207,7 +209,7 @@ class TankViewModel @Inject constructor(
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
-                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe
+                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed
                     )
                 }
 
@@ -221,6 +223,8 @@ class TankViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
+                    assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
                     // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.

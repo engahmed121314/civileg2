@@ -1567,6 +1567,8 @@
     <string name="tank_start_design">Design Tank Now</string>
     <string name="tank_analysis_results">Analysis Results</string>
     <string name="tank_design_unsafe">Unsafe Design</string>
+    <string name="tank_not_assessed">Not assessed: outside the sourced scope</string>
+    <string name="tank_check_not_assessed">not assessed</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
     <string name="tank_base_thickness">Base Thickness (mm)</string>
