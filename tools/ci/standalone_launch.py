@@ -625,6 +625,8 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 if tap_text([label], prefix + "-find"): ok = True; break
                 scroll_top(3); scroll_up(n)
             if not ok and prefix == "ex-ss":
+                # reachable only from the Home tab module list: switch to Home and search there
+                tap_text(["الرئيسية"], prefix + "-hometab", exact=True); time.sleep(1)
                 # the card sits far down the lazy list: full top-to-bottom search on the label and on 'التربة'
                 ok = find_tap([label], prefix + "-find2", passes=2, steps=30)
             log.append((prefix + "_open", ok)); time.sleep(2)
