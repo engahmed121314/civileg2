@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import io.mockk.mockk
 import org.junit.Test
 
 /**
@@ -14,6 +15,8 @@ import org.junit.Test
  * Mu,neg = 940.3 kN.m (ECPCombinedFootingHandCheckTest), As,top = 8240 mm2 = 82.40 cm2.
  */
 class ECPCombinedTopMatMappingTest {
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+
     @Test fun facadeCarriesTheTopMatSteel() {
         val r = ECPFooting().designCombinedFooting(
             25.0, 360.0, 1000.0, 1200.0, 4000.0, 200.0, 500.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
@@ -25,7 +28,7 @@ class ECPCombinedTopMatMappingTest {
     }
 
     @Test fun screenModelGetsTheTopMatFromTheEngineResult() {
-        val screen = CalculatorEngine.calculateFooting(
+        val screen = engine.calculateFooting(
             CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
             p2 = 1800.0, distance = 4000.0
         )
@@ -39,7 +42,7 @@ class ECPCombinedTopMatMappingTest {
 
     // The bottom counts on the screen are the engine's own selection (ECP: whole-width longBottomBars and transBottomBars), not a spacing derivation.
     @Test fun screenBottomCountsAreTheEnginesBars() {
-        val screen = CalculatorEngine.calculateFooting(
+        val screen = engine.calculateFooting(
             CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
             p2 = 1800.0, distance = 4000.0
         )
