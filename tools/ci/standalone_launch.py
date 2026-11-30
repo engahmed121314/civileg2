@@ -423,10 +423,7 @@ def footing_block():
         scroll_top(1); shot(f"footing-back-{k}"); dump(f"footing-back-{k}")
     for k in range(10):
         scroll_up(1); shot(f"footing-bot-{k}"); dump(f"footing-bot-{k}")
-    pdf_ok = False
-    for _ in range(14):
-        if tap_text(["تقرير PDF"], "ft-pdf-find"): pdf_ok = True; break
-        scroll_top(1)
+    pdf_ok = find_tap(["تقرير PDF"], "ft-pdf-find", passes=2, steps=24)
     log.append(("footing_pdf_tap", pdf_ok)); time.sleep(6)
     if not tap_text(["Got it", "حسنًا", "حسناً"], "ft-pdf-gotit"):
         wm = adb("shell", "wm", "size").stdout.decode(errors="ignore")
@@ -541,6 +538,14 @@ if os.path.exists("tools/ci/STEEL_ONLY"):
         log.append(("steel_exception", repr(e)))
     pull_exported_pdfs()
     open(f"{out}/steps.txt", "w").write("\n".join(f"{a}: {b}" for a, b in log)); sys.exit(0)
+def find_tap(words, name, passes=2, steps=24, exact=False):
+    """Robust search: from the top, small scroll steps, tap the first node matching `words`; second pass restarts from the top."""
+    for ps in range(passes):
+        scroll_top(8)
+        for _ in range(steps):
+            if tap_text(words, name, exact=exact): return True
+            scroll_up(1)
+    return False
 def fill_hordi_cover():
     scroll_top(8)
     for _ in range(12):
@@ -556,17 +561,18 @@ def fill_hordi_cover():
     return False
 
 def fill_by_label(label, value, name):
-    """Scroll from the top until a node text contains `label`, tap it, type `value` (for blank optional fields)."""
-    scroll_top(8)
-    for _ in range(14):
-        for t, b in nodes(dump(name)):
-            if label in t and b[2] > b[0] and b[3] > b[1] and b[1] > 250 and b[3] < 1900:
-                adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1)
-                adb("shell", "input", "text", value); time.sleep(1)
-                if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
-                    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
-                return True
-        scroll_up(1)
+    """Scroll from the top until a node text contains `label`, tap it, type `value` (for blank optional fields); two passes, verified."""
+    for ps in range(2):
+        scroll_top(8)
+        for _ in range(18):
+            for t, b in nodes(dump(name)):
+                if label in t and b[2] > b[0] and b[3] > b[1] and b[1] > 250 and b[3] < 1900:
+                    adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1)
+                    adb("shell", "input", "text", value); time.sleep(1)
+                    if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
+                        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
+                    return True
+            scroll_up(1)
     return False
 
 def sweep(prefix, n=5):
@@ -605,27 +611,17 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 if tap_text([label], prefix + "-find"): ok = True; break
                 scroll_top(3); scroll_up(n)
             log.append((prefix + "_open", ok)); time.sleep(2)
-            got = False
-            for _ in range(5):
-                if tap_text(calc, prefix + "-calc"): got = True; break
-                scroll_up(2)
+            got = tap_text(calc, prefix + "-calc") or find_tap(calc, prefix + "-calc")
             log.append((prefix + "_calc", got)); time.sleep(3)
             if prefix == "ex-hordi":
                 # first calculate shows the cover error; type the cover, calculate again
                 log.append((prefix + "_cover", fill_hordi_cover()))
-                for _ in range(10):
-                    if tap_text(calc, prefix + "-calc2"): log.append((prefix + "_calc2", True)); break
-                    scroll_up(2)
-                else: log.append((prefix + "_calc2", False))
+                log.append((prefix + "_calc2", find_tap(calc, prefix + "-calc2")))
                 time.sleep(3)
             for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
                 if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
                     continue  # these three pages have no DXF button
-                hit = False
-                if kind == "pdf" or prefix == "ex-beam": scroll_top(6)
-                for _ in range(22):
-                    if tap_text(words, prefix + "-" + kind + "-find"): hit = True; break
-                    scroll_up(2)
+                hit = find_tap(words, prefix + "-" + kind + "-find", passes=2, steps=26)
                 log.append((prefix + "_" + kind + "_tap", hit)); time.sleep(6 if kind == "pdf" else 3)
                 shot(prefix + "-" + kind + "-after"); dump(prefix + "-" + kind + "-after")
                 if kind == "pdf":
