@@ -436,7 +436,9 @@ fun FootingScreen(
                 
                 item {
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.
-                    val ecoColor = if (res.isSafe) Color(0xFFF57C00) else Color(0xFFC62828)
+                    // same rule as the drawing status box: a failing listed check outranks the engine's overall flag
+                    val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
+                    val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                         shape = RoundedCornerShape(16.dp)
@@ -453,7 +455,7 @@ fun FootingScreen(
                                             contentDescription = null, tint = ecoColor)
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (res.isSafe) stringResource(R.string.footing_safe_review)
+                                            if (!footingFailed) stringResource(R.string.footing_safe_review)
                                             else stringResource(R.string.footing_unsafe_review),
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor

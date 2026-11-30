@@ -523,8 +523,10 @@ class ECPFooting : FootingDesign {
             requiredWidth = r.footingWidth * 1000,
             requiredLength = r.footingLength * 1000,
             requiredThickness = r.footingThickness,
-            soilPressure = r.qMax,
-            maxSoilPressure = r.qMax,
+            // r.qMax is the ULTIMATE pressure (factored loads). Bearing is compared with the allowable (service) SBC, as the
+            // SBC and ACI combined engines do, so the service pressure is reported: qMax / the load factor that made p1, p2.
+            soilPressure = r.qMax / factor,
+            maxSoilPressure = r.qMax / factor,
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
             isSafe = r.isSafe,

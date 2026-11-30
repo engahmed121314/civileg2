@@ -51,9 +51,13 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0
     )
 
+/** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. */
+fun footingListedChecksFailed(result: CalculatorEngine.FootingResult): Boolean =
+    !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
+
 fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        isSafe = result.isSafe && !footingListedChecksFailed(result),
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
@@ -62,7 +66,7 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         // The listed footing checks do not make a full assessment (service-load basis, punching demand model, minimum spacing and the
         // BBS/BOQ scope are unverified), so a passing result reads UNVERIFIED on the drawing, as in the PDF. A failed check is carried separately and reads UNSAFE.
         codeAcceptanceComplete = false,
-        listedChecksFailed = !result.isSafe
+        listedChecksFailed = footingListedChecksFailed(result)
     )
 
 fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummary =

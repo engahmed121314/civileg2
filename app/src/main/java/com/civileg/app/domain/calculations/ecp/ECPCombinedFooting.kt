@@ -378,8 +378,13 @@ class ECPCombinedFooting {
 
         // ==================== 14. Final Safety Assessment ====================
         if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
+        // Bearing at service level: the ultimate qMax divided by the same factor that made the ultimate loads, against the net
+        // allowable SBC (allowable minus footing weight) that sized the plan area. Ultimate pressure is never compared with the allowable.
+        val qMaxService = qMax / avgFactor
+        val bearingSafe = qMaxService <= netSBC + 1e-9
+        if (!bearingSafe) warnings.add("Service soil pressure ${String.format("%.1f", qMaxService)} kN/m^2 exceeds the net allowable ${String.format("%.1f", netSBC)} kN/m^2 - enlarge the footing")
         val isSafe = oneWayShearSafe && punchingCol1Safe && punchingCol2Safe
-                && qMin >= 0 && longBottomAsMm2 > 0 && !overReinforced
+                && qMin >= 0 && longBottomAsMm2 > 0 && !overReinforced && bearingSafe
 
         return CombinedFootingResult(
             footingLength = length,
