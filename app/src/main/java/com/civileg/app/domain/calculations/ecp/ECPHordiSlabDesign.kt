@@ -133,7 +133,10 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             fy <= 350.0 -> 0.45
             fy <= 400.0 -> 0.42
             fy <= 420.0 -> 0.41
-            else -> 0.39
+            fy <= 500.0 -> 0.39 // fy between listed grades takes the next-higher grade value (conservative)
+            fy <= 600.0 -> 0.36 // ECP 203-2025 Table 4-1, printed p. 4-6
+            fy <= 700.0 -> 0.33
+            else -> 0.33
         }
         if (asRequired.isFinite()) {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
