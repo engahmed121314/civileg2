@@ -1793,6 +1793,10 @@ class CalculatorEngine @Inject constructor(
                     designMoment = muRib, designShear = vuRib, loadCombination = LoadCombination.DEAD_LIVE
                 )
                 
+                // Structured, topping-independent ECP geometry failures (clear width, rib width): real, not assumed.
+                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > 50.0 &&
+                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                        .take(2).any { !it.passed }
                 val concreteVol = lx * ly * ts / 1000.0
                 val steelW = res.providedReinforcement * lx * ly * 7850.0 / 1e6
                 val costVal = concreteVol * 120.0 + steelW * 1.5
@@ -1820,7 +1824,7 @@ class CalculatorEngine @Inject constructor(
                     barBondClass = res.barBondClass,
                     // Topping is assumed, so no qualification can be complete on this path.
                     serviceabilityAssessed = false,
-                    assessedFailure = res.assessedFailure
+                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
                 )
             }
 

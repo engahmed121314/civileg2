@@ -390,7 +390,9 @@ class DesignRepository @Inject constructor(
         )
     }
 
-    suspend fun saveHordiSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.entities.SlabDesignResult) {
+    suspend fun saveHordiSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.entities.SlabDesignResult,
+        caseReview: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? = null
+    ) {
         val inputData = JSONObject().apply {
             put("requiredReinforcement", result.requiredReinforcement)
             put("providedReinforcement", result.providedReinforcement)
@@ -399,7 +401,7 @@ class DesignRepository @Inject constructor(
             put("isSafe", result.isSafe)
             put("utilizationRatio", result.utilizationRatio)
             put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,
-                com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classify(result).kind))
+                com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classify(result, com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(caseReview)).kind))
         }.toString()
         saveGeneralDesign(
             projectId = projectId,

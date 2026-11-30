@@ -40,6 +40,16 @@ object HordiVerdict {
         return Verdict(kind, fails, needed)
     }
 
+    /**
+     * The single source of the ECP case-review failures (rib section, concrete-only shear threshold).
+     * Used by the screen verdict AND by the persisted assessment so they cannot drift.
+     */
+    fun reviewFailures(review: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result?): List<String> =
+        buildList {
+            review?.section?.let { if (!it.sectionPasses) add("Section check failed (ECP rib section)") }
+            review?.shearDemandWithinConcreteThreshold?.let { if (!it) add("Shear demand exceeds the concrete-only threshold") }
+        }
+
     /** Persisted key/value contract: Design.inputData.assessment = COMPLETE | INCOMPLETE | FAIL. */
     const val KEY = "assessment"
 

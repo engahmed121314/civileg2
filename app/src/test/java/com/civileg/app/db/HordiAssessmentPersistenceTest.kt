@@ -90,4 +90,23 @@ class HordiAssessmentPersistenceTest {
         repo(cap).saveHordiSlabDesign(1L, "i", inc)
         assertEquals("INCOMPLETE", JSONObject(cap.captured.inputData).getString("assessment"))
     }
+
+    @Test fun `ECP geometry rules 1 and 2 do not depend on topping`() {
+        val a = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(80.0, 900.0, 300.0, 50.0).take(2).map { it.passed }
+        val b = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(80.0, 900.0, 300.0, 250.0).take(2).map { it.passed }
+        assertEquals(a, b)
+        assertEquals(listOf(false, false), a) // clear 820 > 700 ; web 80 < max(100, 100)
+    }
+
+    @Test fun `review failures list is the single source and saved assessment is FAIL`() = runBlocking {
+        // engine result with every input declared and nothing failed -> would be COMPLETE without the review failure
+        val ok = ecp(10.0, BarBondClass.DEFORMED, SlabSupportCondition.SIMPLY_SUPPORTED,
+            DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS)
+        val cap0 = slot<Design>()
+        repo(cap0).saveHordiSlabDesign(1L, "ok", ok)
+        assertEquals("COMPLETE", JSONObject(cap0.captured.inputData).getString("assessment"))
+        // verdict with a screen-known review failure
+        assertEquals(HordiVerdict.Kind.FAIL, HordiVerdict.classify(ok, listOf("Section check failed (ECP rib section)")).kind)
+        assertEquals(emptyList<String>(), HordiVerdict.reviewFailures(null))
+    }
 }

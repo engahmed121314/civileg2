@@ -215,10 +215,7 @@ class HordiSlabViewModel @Inject constructor(
     fun verdictFailReasons(): List<String> {
         val res = calculatedCase.snapshot?.result ?: return emptyList()
         val review = codeSpecificReview()
-        val extra = buildList {
-            review?.section?.let { if (!it.sectionPasses) add("Section check failed (ECP rib section)") }
-            review?.shearDemandWithinConcreteThreshold?.let { if (!it) add("Shear demand exceeds the concrete-only threshold") }
-        }
+        val extra = com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(review)
         return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res, extra).failReasons
     }
 
