@@ -340,6 +340,8 @@ def pile_block():
         time.sleep(4)
         for k in range(5):
             shot(f"pile-res-{k}"); dump(f"pile-res-{k}"); scroll_up(2)
+        for k in range(12):
+            scroll_up(1); shot(f"pile-sweep-{k}"); dump(f"pile-sweep-{k}")
         pdf_ok = False
         for _ in range(10):
             if tap_text(["PDF"], "pile-pdf-find"): pdf_ok = True; break
@@ -419,6 +421,8 @@ def footing_block():
         scroll_up(1); shot(f"footing-st-{k}"); dump(f"footing-st-{k}")
     for k in range(5):
         scroll_top(1); shot(f"footing-back-{k}"); dump(f"footing-back-{k}")
+    for k in range(10):
+        scroll_up(1); shot(f"footing-bot-{k}"); dump(f"footing-bot-{k}")
     pdf_ok = False
     for _ in range(14):
         if tap_text(["تقرير PDF"], "ft-pdf-find"): pdf_ok = True; break
