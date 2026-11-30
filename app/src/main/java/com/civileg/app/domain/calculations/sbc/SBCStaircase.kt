@@ -223,14 +223,15 @@ class SBCStaircase : StaircaseDesign {
 
         var astRequired = rho * b * d
 
-        // Table 7.6.1.1 value 0.0020 (fy < 420), applied to b*d
-        val minSteelRatio = SBC_MIN_STEEL_RATIO
-        val minSteelArea = minSteelRatio * b * d
+        // SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min on the gross area Ag = b x h.
+        // fy < 420: 0.0020 Ag; fy >= 420: greater of 0.0018 x 420 / fy and 0.0014, times Ag.
+        val minSteelRatio = if (input.fy < 420.0) SBC_MIN_STEEL_RATIO else max(0.0018 * 420.0 / input.fy, 0.0014)
+        val minSteelArea = minSteelRatio * b * waistThickness
 
         if (astRequired < minSteelArea) {
             astRequired = minSteelArea
-            codeNotes.add("SBC minimum steel applied: ${String.format("%.0f", minSteelArea)} mm²/m (0.002 × b × d)")
-            codeNotes.add("Minimum steel ratio 0.0020 is the SBC 304-CR-2018 Table 7.6.1.1 value for deformed bars with fy < 420 MPa (one-way slab analogy); the engine applies it to b*d, not gross area, and does not use the fy >= 420 expression")
+            codeNotes.add("SBC minimum steel applied: ${String.format("%.0f", minSteelArea)} mm²/m (${String.format("%.4f", minSteelRatio)} × b × h)")
+            codeNotes.add("Minimum steel per SBC 304-CR-2018 Table 7.6.1.1 (one-way slab analogy): ratio ${String.format("%.4f", minSteelRatio)} on the gross area b x h")
         }
 
         safetyChecks.add(StairSafetyCheck(
@@ -245,15 +246,16 @@ class SBCStaircase : StaircaseDesign {
         val mainRebar = selectBars(astRequired)
         val mainRebarArea = parseBarArea(mainRebar)
         val rhoProvided = mainRebarArea / (b * d)
-        // حديد التوزيع = 20% من الرئيسي
-        val distAreaRequired = 0.2 * mainRebarArea
-        val distAreaMin = 0.002 * b * waistThickness
-        val distAreaFinal = max(distAreaRequired, distAreaMin)
-        val distributionRebar = selectDistBars(distAreaFinal, input.stairWidth)
-        val distributionRebarArea = parseDistBarArea(distributionRebar, input.stairWidth)
+        // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
+        // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
+        // ECP 203 rule (6-2-1-3-2 item 7); no SBC clause supplies it, so it is not used.
+        // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
+        val distAreaFinal = minSteelRatio * b * waistThickness
+        val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
+        val distributionRebarArea = parseBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²)")
+        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
         codeNotes.add("Deflection check is not computed; this result is not a full verification")
 
         // ========== 6. تصميم القص ==========
@@ -427,18 +429,19 @@ class SBCStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    private fun selectDistBars(requiredAreaTotal: Double, stairWidthM: Double): String {
-        val availableBars = listOf(10.0, 12.0, 16.0)
-        val barDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            val numBars = ceil(requiredAreaTotal / area).toInt()
-            numBars in 3..20
-        } ?: 10.0
-
-        val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredAreaTotal / barArea).toInt().coerceAtLeast(4)
-        val spacing = (stairWidthM * 1000.0 / numBars)
-        return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
+    /**
+     * Distribution (shrinkage and temperature) bars, mm2 per metre of flight length, spacing along the flight.
+     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3 (printed 194).
+     * This differs from the ACI 318-14 translation (5h, 450), so the two engines carry their own limits.
+     */
+    internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {
+        val maxSpacing = min(4.0 * hMm, 300.0)
+        for (d in listOf(10.0, 12.0, 16.0)) {
+            val area = PI * d * d / 4
+            val spacing = min(floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0, floor(maxSpacing / 10.0) * 10.0)
+            if (spacing >= 100.0) return "Ø${d.toInt()} @ ${spacing.toInt()} mm c/c"
+        }
+        return "Ø16 @ 100 mm c/c"
     }
 
     private fun parseBarArea(barString: String): Double {
@@ -450,21 +453,6 @@ class SBCStaircase : StaircaseDesign {
                 val spacing = parts[2].trim().split(" ")[0].toDouble()
                 val barArea = PI * dia * dia / 4.0
                 return barArea * 1000.0 / spacing
-            }
-        } catch (e: Exception) { /* fall through */ }
-        return 0.0
-    }
-
-    private fun parseDistBarArea(barString: String, stairWidthM: Double): Double {
-        if (barString.contains("None")) return 0.0
-        try {
-            val parts = barString.split("Ø", " @ ")
-            if (parts.size >= 3) {
-                val dia = parts[1].trim().split(" ")[0].toDouble()
-                val spacing = parts[2].trim().split(" ")[0].toDouble()
-                val barArea = PI * dia * dia / 4.0
-                val numBars = (stairWidthM * 1000.0 / spacing).toInt().coerceAtLeast(1)
-                return numBars * barArea
             }
         } catch (e: Exception) { /* fall through */ }
         return 0.0

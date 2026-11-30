@@ -252,4 +252,38 @@ class SBCStaircaseTest {
             assertTrue("fy=$fy", result.safetyChecks.none { it.name.startsWith("Minimum main steel") || it.name.contains("NOT ASSESSED") })
         }
     }
+
+    // SBC 304-CR-18 Table 7.6.1.1 (printed 48) and 24.4.3.2/24.4.3.3 (printed 197/194): per metre of flight
+
+    private fun distSpacing(s: String) = s.substringAfter(" @ ").substringBefore(" mm").trim().toInt()
+
+    @Test
+    fun `min steel ratio follows fy and applies to gross area`() {
+        val r360 = engine.designStaircase(typicalInput())
+        assertEquals(0.0020, r360.minSteelRatio, 1e-12)
+        val r420 = engine.designStaircase(typicalInput().copy(fy = 420.0))
+        assertEquals(0.0018, r420.minSteelRatio, 1e-12)
+        val r500 = engine.designStaircase(typicalInput().copy(fy = 500.0))
+        assertEquals(0.0018 * 420.0 / 500.0, r500.minSteelRatio, 1e-12)
+    }
+
+    @Test
+    fun `distribution steel is the Table 24_4_3_2 ratio on b x h and ignores stair width`() {
+        val narrow = engine.designStaircase(typicalInput().copy(stairWidth = 1.0))
+        val wide = engine.designStaircase(typicalInput().copy(stairWidth = 2.4))
+        assertEquals(narrow.distributionRebar, wide.distributionRebar)
+        // h = 200, fy = 360: 0.0020 x 1000 x 200 = 400 mm2/m
+        assertTrue(narrow.distributionRebarArea >= 400.0 - 1e-6)
+        val dia = narrow.distributionRebar.substringAfter("Ø").substringBefore(" ").toDouble()
+        val sp = distSpacing(narrow.distributionRebar).toDouble()
+        assertEquals(Math.PI * dia * dia / 4.0 * 1000.0 / sp, narrow.distributionRebarArea, 1e-6)
+    }
+
+    @Test
+    fun `distribution spacing cap is lesser of 4h and 300`() {
+        assertEquals(300, distSpacing(engine.selectDistBars(50.0, 150.0)))
+        assertEquals(240, distSpacing(engine.selectDistBars(50.0, 60.0)))
+        // requirement governs: 400 mm2/m with dia 10 -> 196 -> 190
+        assertEquals(190, distSpacing(engine.selectDistBars(400.0, 200.0)))
+    }
 }
