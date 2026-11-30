@@ -1260,7 +1260,7 @@ private fun StairStepsArabic(res: CalculatorEngine.StairResult) {
         stringResource(R.string.sta_s5_title) to stringResource(R.string.sta_s5_body, res.flightTopRebar.ifBlank { "-" }),
         stringResource(R.string.sta_s6_title) to stringResource(R.string.sta_s6_body, res.distributionReinforcement.barString),
         stringResource(R.string.sta_s7_title) to stringResource(R.string.sta_s7_body, res.landingRebar.ifBlank { "-" }),
-        stringResource(R.string.sta_s8_title) to stringResource(R.string.sta_s8_body, passed, failed, notAssessed)
+        stringResource(R.string.sta_s8_title) to String.format(java.util.Locale.ENGLISH, stringResource(R.string.sta_s8_body), passed, failed, notAssessed)  // ASCII digits like the rest of the page
     )
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
         Card(modifier = Modifier.fillMaxWidth()) {

@@ -686,8 +686,9 @@ object BbsGenerator {
         InputGuard.positive("footing1Length", result.footing1.length)
 
         val entries = mutableListOf<BbsEntry>()
-        entries.addAll(generateFootingBbs("$mark-F1", result.footing1))
-        entries.addAll(generateFootingBbs("$mark-F2", result.footing2))
+        // Bar marks must be unique across the whole schedule: pad 1 = 11, 12; pad 2 = 21, 22; strap = 01, 02.
+        entries.addAll(generateFootingBbs("$mark-F1", result.footing1).mapIndexed { i, e -> e.copy(barMark = "1${i + 1}") })
+        entries.addAll(generateFootingBbs("$mark-F2", result.footing2).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })
 
         val strapLength = distanceMm +
             2 * 40 * result.strapBottomReinforcement.diameter

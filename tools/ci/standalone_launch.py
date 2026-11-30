@@ -645,6 +645,10 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 hit = find_tap(words, prefix + "-" + kind + "-find", passes=2, steps=26)
                 log.append((prefix + "_" + kind + "_tap", hit)); time.sleep(6 if kind == "pdf" else 3)
                 shot(prefix + "-" + kind + "-after"); dump(prefix + "-" + kind + "-after")
+                if kind == "dxf":
+                    # the 'No apps can perform this action' sheet dims the drawing: dismiss it and keep clean frames
+                    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1.5)
+                    shot(prefix + "-dxf-clean"); dump(prefix + "-dxf-clean")
                 if kind == "pdf":
                     tap_text(["Got it", "حسنًا", "حسناً"], prefix + "-gotit")
                     adb("shell", "input", "swipe", "540", "700", "540", "1150", "400"); time.sleep(1)

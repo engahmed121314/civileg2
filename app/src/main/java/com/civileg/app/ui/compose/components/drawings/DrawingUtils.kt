@@ -1481,7 +1481,7 @@ fun DrawScope.drawResultSummaryStrip(
     val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
         else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT COMPUTED"
-        else "CHECKS: $passed/$total PASS"
+        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     drawTextAnnotated(checks, x + pad, y + rowHeight + small * 1.05f, color, small)
     drawTextAnnotated(
         "CONC: %.2f m3".format(summary.concreteVolume),
@@ -1558,7 +1558,7 @@ private fun DrawScope.drawStackedResultSummaryStrip(
     val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
         else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} N/A"
-        else "CHECKS: $passed/$total PASS"
+        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     // One short line per row: the old two-row layout put STATUS, UTIL and CODE side by side and they overprinted each other.
     val lines = listOf(
         "STATUS: $status",
@@ -1611,7 +1611,7 @@ fun DrawScope.drawMeasuredSheetBlock(
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"
             else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT COMPUTED"
-            else "CHECKS: $passed/$total PASS") to false
+            else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
         lines += String.format(us, "STEEL: %.1f kg", summary.steelWeight) to false

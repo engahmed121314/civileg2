@@ -823,8 +823,8 @@ object ElementDxfDrawings {
             }
         }
         // Bar count and spacing per mark beside the plan, taken from the same values that cut the bars.
-        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "MARK 1: $nW Ø${fmt(barDiaMm)} @ ${fmt(sp)}", r * 0.7, "TEXT")
-        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "MARK 2: $nL Ø${fmt(barDiaMm)} @ ${fmt(sp)}", r * 0.7, "TEXT")
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5, "1: $nW Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
+        ex.addText(widthMm + 550.0, planY + lengthMm * 0.5 - r * 1.2, "2: $nL Ø${fmt(barDiaMm)}@${fmt(sp)}", r * 0.7, "TEXT")
         callout(ex, "1", -r * 2.6, yb + r * 0.5, coverMm, yb, r)
         callout(ex, "2", widthMm + r * 2.6, yb2 + r * 0.5, widthMm - coverMm - sp, yb2, r)
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
