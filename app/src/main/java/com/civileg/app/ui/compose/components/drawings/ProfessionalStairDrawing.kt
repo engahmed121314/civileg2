@@ -280,7 +280,7 @@ fun ProfessionalStairDrawing(
             line(dwgNetTitle)
             line(dwgMainFmt.format(quantityReview.main.count, lri + quantityReview.main.diameterMm + pdi, quantityReview.main.netFlightLengthMm.toInt()))
             line(dwgDistFmt.format(quantityReview.distribution.count, lri + quantityReview.distribution.diameterMm + pdi, quantityReview.distribution.netFlightLengthMm.toInt()))
-            line(dwgNotBars)
+            line(dwgNotBars.format(quantityReview.main.diameterMm * 10, quantityReview.distribution.diameterMm * 10))
             line(dwgFinal)
         } else drawReinforcementScheduleTable(
             cw = cw, ch = ch, tableTop = tableTop,
