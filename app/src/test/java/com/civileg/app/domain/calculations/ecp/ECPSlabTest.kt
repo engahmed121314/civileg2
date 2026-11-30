@@ -187,12 +187,11 @@ class ECPSlabTest {
         assertTrue("Provided thickness > 0", result.providedThickness > 0)
     }
 
-    @Test
-    fun `checkSlabThickness_cantileverRequiresThickerSlab`() {
-        val ssResult = slab.checkSlabThickness(4000.0, SupportCondition.SIMPLY_SUPPORTED, 360.0, false)
-        val cantResult = slab.checkSlabThickness(4000.0, SupportCondition.CANTILEVER, 360.0, false)
-        assertTrue("Cantilever should require thinner slab (shorter effective span ratio)",
-            cantResult.requiredThickness > 0)
+    // ECP 203-2025 6-2-1-2-1 (printed p.6-4) gives t,min only for simply supported (L/30), continuous one end (L/35) and both ends (L/40);
+    // it has no cantilever row. The old L/10 was unsourced and now throws (patch 1) instead of returning an invented thickness.
+    @Test(expected = IllegalArgumentException::class)
+    fun `checkSlabThickness_cantileverHasNoSourcedRule_throws`() {
+        slab.checkSlabThickness(4000.0, SupportCondition.CANTILEVER, 360.0, false)
     }
 
     @Test
