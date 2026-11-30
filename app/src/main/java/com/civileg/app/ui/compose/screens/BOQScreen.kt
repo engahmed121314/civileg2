@@ -35,6 +35,7 @@ import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.ecp.TrialRunManager
 import com.civileg.app.db.DesignType
+import com.civileg.app.db.quantitiesProvisional
 import com.civileg.app.domain.entities.BoqCategory
 import com.civileg.app.utils.EstimationEngine
 import com.civileg.app.shared.reporting.PdfGenerator
@@ -404,7 +405,8 @@ private fun exportProjectBOQPdf(context: Context, name: String, designs: List<co
     try {
         // Steel warehouse designs are excluded from the totals and the per-design cost list: their cost is NOT ISSUED and their steel weight is PARTIAL.
         val priced = designs.filter { it.type != DesignType.STEEL_WAREHOUSE }
-        val file = PdfGenerator.generateBOQReport(context, name, priced.sumOf { it.totalCost }, priced.sumOf { it.concreteVolume }, priced.sumOf { it.steelWeight }, priced.map { it.name to it.totalCost })
+        // Designs with provisional quantities are also left out of the steel total.
+        val file = PdfGenerator.generateBOQReport(context, name, priced.sumOf { it.totalCost }, priced.sumOf { it.concreteVolume }, priced.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }, priced.map { it.name to it.totalCost })
         sharePdf(context, file)
     } catch (e: Exception) { Toast.makeText(context, context.getString(R.string.boq_export_failed_title), Toast.LENGTH_SHORT).show() }
 }

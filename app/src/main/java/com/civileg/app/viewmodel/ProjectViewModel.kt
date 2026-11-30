@@ -83,7 +83,8 @@ class ProjectViewModel @Inject constructor(
     fun getProjectSummary(projectId: Long): Flow<ProjectSummary> {
         return designDao.getDesignsForProjectFlow(projectId).map { designs ->
             val totalConcrete = designs.sumOf { it.concreteVolume }
-            val totalSteel = designs.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.sumOf { it.steelWeight } // warehouse weight is PARTIAL: excluded
+            // Warehouse weight is PARTIAL: excluded. Steel of designs whose quantities are provisional is left out too (never counted as verified).
+            val totalSteel = designs.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
             val totalCost = designs.sumOf { it.totalCost }
             val breakdown = designs.groupBy { it.type.name }
                 .mapValues { entry -> entry.value.sumOf { it.totalCost } }
@@ -110,7 +111,10 @@ class ProjectViewModel @Inject constructor(
                 val noVerdictTypes = setOf("CONCRETE_MIX", "SOIL_BEARING", "WIND_LOAD")
                 val verdictDesigns = designsList.filter { it.type.name !in noVerdictTypes }
                 val totalConcrete = designsList.sumOf { it.concreteVolume }
-                val totalSteel = designsList.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.sumOf { it.steelWeight } // warehouse weight is PARTIAL: excluded
+                val totalSteel = designsList.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight } // warehouse weight PARTIAL and provisional quantities excluded
+                val provisionalCount = designsList.count { it.quantitiesProvisional() }
+                val failedCount = verdictDesigns.count { !it.isSafe && it.assessment() != com.civileg.app.db.DesignAssessment.INCOMPLETE }
+                val incompleteCount = verdictDesigns.count { it.assessment() == com.civileg.app.db.DesignAssessment.INCOMPLETE }
                 val totalCost = designsList.sumOf { it.totalCost }
                 val breakdown = designsList.groupBy { it.type.name }
                     .mapValues { entry -> entry.value.sumOf { d -> d.totalCost } }
@@ -133,11 +137,13 @@ class ProjectViewModel @Inject constructor(
                 }.toMap()
                 val resultsMap = mapOf(
                     "Total Concrete" to String.format("%.2f", totalConcrete) + " m³",
-                    "Total Steel" to String.format("%.1f", totalSteel) + " kg",
+                    "Total Steel" to String.format("%.1f", totalSteel) + " kg" + (if (provisionalCount > 0) " (excludes $provisionalCount design(s) with provisional quantities)" else ""),
                     "Total Cost (priced designs only)" to String.format("%.2f", totalCost),
                     "Designs With Cost Estimate" to "${summary.pricedDesignCount} of ${designsList.size}",
                     "Design Count" to "${designsList.size}",
                     "Safe Designs" to "${verdictDesigns.count { it.isSafe }} of ${verdictDesigns.size} with a pass/fail verdict",
+                    "Failed Designs" to "$failedCount",
+                    "Incomplete Designs (not failed, not confirmed)" to "$incompleteCount",
                     "Calculators Without Verdict (not counted)" to "${designsList.size - verdictDesigns.size}"
                 )
                 val safetyChecks = emptyList<GenericSafetyCheck>()
@@ -150,6 +156,8 @@ class ProjectViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = verdictDesigns.isNotEmpty() && verdictDesigns.all { it.isSafe },
+                    // A failed design stays a failure; pending only when nothing failed.
+                    assessmentPending = failedCount == 0 && incompleteCount > 0,
                     drawingBitmap = null,
                     outputPath = file.absolutePath
                 ).pdfFile

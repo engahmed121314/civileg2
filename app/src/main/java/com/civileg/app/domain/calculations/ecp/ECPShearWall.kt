@@ -221,9 +221,11 @@ class ECPShearWall : ShearWallDesign {
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
         val overallSafe = unassessed.isEmpty() && slenderOk && beOk
         // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
-        val maxUtil = maxOf(
-            if (slendernessRatio > 0.0) slendernessRatio / 10.0 else 0.0,
-            beRebar?.let { if (it.providedArea > 0) it.requiredArea / it.providedArea else 2.0 } ?: 0.0)
+        // NaN when no ratio was assessed: never a fake zero.
+        val assessedRatios = listOfNotNull(
+            if (slendernessRatio > 0.0) slendernessRatio / 10.0 else null,
+            beRebar?.let { if (it.providedArea > 0) it.requiredArea / it.providedArea else 2.0 })
+        val maxUtil = assessedRatios.maxOrNull() ?: Double.NaN
 
         return ShearWallResult(
             isSafe = overallSafe,

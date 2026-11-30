@@ -333,8 +333,10 @@ class DesignRepository @Inject constructor(
 
     suspend fun saveShearWallDesign(projectId: Long, name: String, result: com.civileg.app.domain.ShearWallResult) {
         val inputData = JSONObject().apply {
-            put("momentCapacity", result.momentCapacity)
-            put("axialCapacity", result.axialCapacity)
+            // Capacity numbers are not stored: flexure/shear are unassessed (see result.unassessed).
+            put("verdict", result.verdict.name)
+            put("unassessed", org.json.JSONArray(result.unassessed))
+            put("quantitiesProvisional", result.unassessed.isNotEmpty() || !result.sourceVerified)
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
