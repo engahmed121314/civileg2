@@ -50,7 +50,7 @@ object BoqEstimator {
         val formwork = 2 * (result.width + result.length) * result.thickness / 1_000_000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (TOP STEEL NOT INCLUDED: top bar length not assessed, so this weight is understated)", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
         if (blindingThicknessM > 0.0) {
@@ -135,7 +135,7 @@ object BoqEstimator {
         val formwork = 2 * (lengthM + widthM) * result.footingThickness / 1000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (TOP STEEL NOT INCLUDED: top bar length not assessed, so this weight is understated)", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
         if (blindingThicknessM > 0.0) {

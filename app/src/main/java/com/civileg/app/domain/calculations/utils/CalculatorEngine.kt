@@ -2156,6 +2156,9 @@ class CalculatorEngine @Inject constructor(
                 column2Size = Pair(colB, colT),
                 isCombined = true,
                 distanceBetweenColumns = distance,
+                // Top mat between the columns (hogging strip moment) from the engine: ECPCombinedFooting.longTopAs / SBC / ACI topReinf. Null = no hogging, no top mat.
+                reinforcementTopX = combinedRes.topReinforcement?.numberOfBars ?: 0,
+                topBarDiameter = combinedRes.topReinforcement?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
                 coverMm = footingEngine.getMinCover(),
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )

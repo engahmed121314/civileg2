@@ -304,10 +304,11 @@ fun ProfessionalCombinedFootingDrawing(
 
             // Top reinforcement (if any)
             if (longTopCount > 0) {
-                val topBarCount = longTopCount.coerceIn(3, 14)
-                val topStep = (secSpanPx - 16f) / (topBarCount - 1)
+                // The engine's own bar count, no clamp (a clamp drew bars the design does not have).
+                val topBarCount = longTopCount
+                val topStep = if (topBarCount > 1) (secSpanPx - 16f) / (topBarCount - 1) else 0f
                 for (i in 0 until topBarCount) {
-                    val bx = sLeft + 8f + i * topStep
+                    val bx = if (topBarCount > 1) sLeft + 8f + i * topStep else sLeft + secSpanPx / 2f
                     drawRebarCircle(bx, sTop + 5f, longTopDia.toFloat(), secScale / 2f, barTopColor)
                 }
                 drawTextAnnotated("\u2462", sLeft + secSpanPx / 2f, sTop - 8f, barTopColor, cfg.dimTextSize, center = true, bold = true)
@@ -394,7 +395,7 @@ fun ProfessionalCombinedFootingDrawing(
                 add(listOf("\u2460", "Long. bottom", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), lenMm.toInt().toString()))
                 add(listOf("\u2461", "Trans. bottom", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), widMm.toInt().toString()))
                 if (longTopCount > 0) {
-                    add(listOf("\u2462", "Long. top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), lenMm.toInt().toString()))
+                    add(listOf("\u2462", "Long. top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), "NOT ASSESSED"))  // the engine has no cut-off or development length for the top bars
                 }
             }
 
