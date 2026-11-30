@@ -919,6 +919,10 @@ object ProfessionalEnglishPdfReporter {
             if (config.incompleteReview) {
                 document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
+                // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
+                if (safetyChecks.any { !it.passed && !it.notAssessed }) {
+                    addSafetyChecks(document, safetyChecks, false, false)
+                }
             } else {
                 addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
             }
