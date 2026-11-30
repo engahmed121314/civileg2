@@ -78,7 +78,8 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version,
         // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
-        codeAcceptanceComplete = result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
+        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
         listedChecksFailed = !result.isSafe
     )
 
