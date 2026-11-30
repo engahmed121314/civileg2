@@ -59,7 +59,9 @@ class PileQualificationTest {
         val f = java.io.File("src/main/java/com/civileg/app/ui/compose/screens/PileFoundationScreen.kt")
         if (!f.exists()) return
         val t = f.readText()
-        assertTrue(t.contains("CHECK FAILED (approximate estimate)"))
+        val res = java.io.File("src/main/res/values/strings.xml")
+        if (res.exists()) assertTrue(res.readText().contains("CHECK FAILED (approximate estimate)"))
+        assertTrue(t.contains("R.string.pile_status_failed"))
         assertFalse(t.contains("PileStatus.CHECKS_FAILED -> stringResource(R.string.pile_unsafe)"))
     }
 }
