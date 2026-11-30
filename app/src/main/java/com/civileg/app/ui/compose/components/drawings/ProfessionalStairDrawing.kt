@@ -380,6 +380,13 @@ private fun DrawScope.drawStairFlightSection(
         val off = (cover + mainRebarDia / 2.0).toFloat() * scale.coerceAtLeast(0.01f)
         val offPx = max(off, 4f)
         drawLine(RebarBlue, along(offPx, 0f), along(offPx, 1f), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
+        // End hooks: main bar bent up into both supports (El-Leithy Stairs p.15, p.17), 90 deg, extension 10 phi
+        // (ECP 203-2025 Fig 4-24, printed 4-54). Drawn along the slab normal toward the top face, at least 6 px.
+        val hookPx = max(10f * mainRebarDia.toFloat() * scale, 6f)
+        for (f in floatArrayOf(0f, 1f)) {
+            val h0 = along(offPx, f)
+            drawLine(RebarBlue, h0, Offset(h0.x - nx * hookPx, h0.y - ny * hookPx), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
+        }
         val m = along(offPx, 0.35f)
         val tx = m.x + 36f; val ty = m.y + 70f
         drawLine(RebarBlue, m, Offset(tx - 4f, ty - 12f), strokeWidth = 1.4f)
@@ -400,10 +407,11 @@ private fun DrawScope.drawStairFlightSection(
         drawTextWithBackground("Ø${distributionDia.toInt()} @ ${distributionSpacing.toInt()} c/c  Dist. bars", tx, ty, DistributionPurple, Color(0xCC1A1A2E), 15f)
     }
     if (topRebarDia > 0 && topRebarSpacing > 0) {
-        // Extra (top) bars at the upper support; schematic stub, length not dimensioned (not from the calc).
+        // Extra (top) bars at the upper support: no extension length is drawn. The engine does not compute it
+        // (ECP 203-2025 4-2-5-3-2, printed 4-56), so the former 22 percent stub was invented. Leader to the support only.
         val offPx = max(t - (cover + topRebarDia / 2.0).toFloat() * scale, 4f)
-        val p0 = along(offPx, 0.78f); val p1 = along(offPx, 1.0f)
-        drawLine(TopRebarBlue, p0, p1, strokeWidth = max(topRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
+        val p1 = along(offPx, 1.0f)
+        drawLine(TopRebarBlue, p1, Offset(ex - 4f, ey - 12f), strokeWidth = 1.4f)
         drawTextWithBackground("Ø${topRebarDia.toInt()} @ ${topRebarSpacing.toInt()} c/c  Extra bars", ex - 150f, ey - 22f, TopRebarBlue, Color(0xCC1A1A2E), 15f)
     }
     drawTextAnnotated("Cover = ${cover.toInt()} mm", ox + 6f, zoneTop + 18f, DimensionWhite, 15f)
