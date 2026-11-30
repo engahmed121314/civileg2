@@ -442,8 +442,8 @@ fun ProfessionalCombinedFootingDrawing(
         } // end reinforcement table
 
         drawNorthArrow(
-            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
-            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            x = w - cfg.margin * 2.5f,  // above the sheet block, right of the table (it used to sit on the last table cell)
+            y = blockTopLeft.y - cfg.annotationTextSmall * 2.4f,
             size = cfg.annotationTextSmall * 1.4f
         )
     }
