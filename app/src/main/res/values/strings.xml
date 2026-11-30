@@ -783,7 +783,14 @@
     <string name="wo_opening_width">Opening Width (mm)</string>
     <string name="wo_opening_height">Opening Height (mm)</string>
     <string name="wo_opening_from_base">Opening Offset from Base (mm)</string>
-    <string name="wo_load_above">Load Above Opening (kN/m)</string>
+    <string name="wo_load_above">Factored Load Above Opening incl. Self-weight (kN/m)</string>
+    <string name="wo_opening_offset_left">Opening Offset from Left End (mm, blank = centered)</string>
+    <string name="wo_cover">Clear Cover (mm)</string>
+    <string name="wo_span_depth">Lintel Span / Depth</string>
+    <string name="wo_shear_stress">Shear Stress / Limit</string>
+    <string name="wo_stirrups">Lintel Stirrups</string>
+    <string name="wo_wall_v_mesh">Wall Vertical Bars (each face)</string>
+    <string name="wo_wall_h_mesh">Wall Horizontal Bars (each face)</string>
     <string name="wo_calculate">Calculate</string>
     <string name="wo_section_drawing">Wall Opening Drawing</string>
     <string name="wo_section_results">Results</string>
@@ -792,12 +799,15 @@
     <string name="wo_header_rebar">Lintel (Header) Reinforcement (mm²)</string>
     <string name="wo_sill_rebar">Sill Reinforcement (mm²)</string>
     <string name="wo_vertical_rebar">Vertical Bars Each Side (mm²)</string>
-    <string name="wo_export_pdf">Export PDF Report (3 Sections)</string>
+    <string name="wo_export_pdf">Export PDF Report</string>
     <string name="wo_error_number">Enter a valid number</string>
     <string name="wo_error_positive">Must be greater than zero</string>
     <string name="wo_error_opening_width">Opening width exceeds wall length</string>
     <string name="wo_error_opening_height">Opening does not fit inside the wall height</string>
     <string name="wo_error_fix_inputs">Fix the highlighted inputs before calculating</string>
+    <string name="wo_load_basis_confirm">I confirm the load above is the factored (ultimate) linear load including self-weight</string>
+    <string name="wo_status_not_assessed">NOT ASSESSED — this case cannot be verified here; see the warnings below</string>
+    <string name="wo_status_fail">UNSAFE (FAIL) — a design check failed; see the warnings below</string>
     <string name="input_invalid_numbers">Enter a valid number in every field; dimensions must be greater than zero</string>
 
     <!-- Shear Wall -->
