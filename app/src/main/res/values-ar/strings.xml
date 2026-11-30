@@ -780,14 +780,7 @@
     <string name="wo_opening_width">عرض الفتحة (مم)</string>
     <string name="wo_opening_height">ارتفاع الفتحة (مم)</string>
     <string name="wo_opening_from_base">ارتفاع الفتحة من القاعدة (مم)</string>
-    <string name="wo_load_above">الحمل النهائي فوق الفتحة شاملاً الوزن الذاتي (kN/م)</string>
-    <string name="wo_opening_offset_left">بعد الفتحة عن الطرف الأيسر للحائط (مم، فارغ = في المنتصف)</string>
-    <string name="wo_cover">الغطاء الخرساني الصافي (مم)</string>
-    <string name="wo_span_depth">نسبة البحر إلى ارتفاع العتب</string>
-    <string name="wo_shear_stress">إجهاد القص / الحد الأقصى</string>
-    <string name="wo_stirrups">كانات العتب</string>
-    <string name="wo_wall_v_mesh">حديد الحائط الرأسي (كل وجه)</string>
-    <string name="wo_wall_h_mesh">حديد الحائط الأفقي (كل وجه)</string>
+    <string name="wo_load_above">الحمل فوق الفتحة (kN/م)</string>
     <string name="wo_calculate">حساب</string>
     <string name="wo_section_drawing">الرسم الهندسي لفتحة الحائط</string>
     <string name="wo_section_results">النتيجة</string>
@@ -796,15 +789,12 @@
     <string name="wo_header_rebar">تسليح الكمر العلوي (مم²)</string>
     <string name="wo_sill_rebar">تسليح العتبة (مم²)</string>
     <string name="wo_vertical_rebar">التسليح الرأسي لكل جانب (مم²)</string>
-    <string name="wo_export_pdf">تصدير تقرير PDF</string>
+    <string name="wo_export_pdf">تصدير تقرير PDF (3 قطاعات)</string>
     <string name="wo_error_number">أدخل رقمًا صحيحًا</string>
     <string name="wo_error_positive">يجب أن تكون القيمة أكبر من صفر</string>
     <string name="wo_error_opening_width">عرض الفتحة أكبر من طول الحائط</string>
     <string name="wo_error_opening_height">الفتحة لا تتسع داخل ارتفاع الحائط</string>
     <string name="wo_error_fix_inputs">صحّح الحقول المظللة قبل الحساب</string>
-    <string name="wo_load_basis_confirm">أؤكد أن الحمل المدخل هو الحمل الخطي النهائي (المُعامَل) شاملاً الوزن الذاتي</string>
-    <string name="wo_status_not_assessed">غير مُقيّم — لا يمكن التحقق من هذه الحالة هنا؛ راجع التحذيرات أدناه</string>
-    <string name="wo_status_fail">غير آمن (فشل) — فشل أحد فحوص التصميم؛ راجع التحذيرات أدناه</string>
     <string name="input_invalid_numbers">أدخل رقمًا صحيحًا في كل حقل، ويجب أن تكون الأبعاد أكبر من صفر</string>
 
     <!-- Shear Wall -->

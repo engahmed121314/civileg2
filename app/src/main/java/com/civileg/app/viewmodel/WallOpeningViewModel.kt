@@ -41,10 +41,7 @@ class WallOpeningViewModel @Inject constructor(
         fcu: Double,
         fy: Double,
         loadAboveOpeningKNm: Double,
-        code: DesignCode,
-        openingOffsetFromLeftMm: Double? = null,
-        coverMm: Double = 25.0,
-        loadBasisConfirmed: Boolean = false
+        code: DesignCode
     ) {
         lastCode = code
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -60,10 +57,7 @@ class WallOpeningViewModel @Inject constructor(
                     wallLengthMm = wallLengthMm,
                     fcu = fcu,
                     fy = fy,
-                    loadAboveOpeningKNm = loadAboveOpeningKNm,
-                    openingOffsetFromLeftMm = openingOffsetFromLeftMm,
-                    coverMm = coverMm,
-                    loadBasisConfirmed = loadBasisConfirmed
+                    loadAboveOpeningKNm = loadAboveOpeningKNm
                 )
                 val res = design.design(inputs)
                 _result.postValue(res)
@@ -96,8 +90,6 @@ class WallOpeningViewModel @Inject constructor(
         fy: Double,
         loadAboveOpeningKNm: Double,
         code: DesignCode,
-        openingOffsetFromLeftMm: Double? = null,
-        coverMm: Double = 25.0,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
@@ -112,26 +104,7 @@ class WallOpeningViewModel @Inject constructor(
                     wallLength = wallLengthMm,
                     fcu = fcu,
                     fy = fy,
-                    isSafe = res.isSafe,
-                    verdict = when (res.status) {
-                        WallOpeningDesign.Status.PASS -> "Result: PASS"
-                        WallOpeningDesign.Status.FAIL -> "Result: FAIL (see warnings in the app)"
-                        WallOpeningDesign.Status.NOT_ASSESSED -> "Result: NOT ASSESSED (see warnings in the app)"
-                    },
-                    openingOffsetLeft = res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm,
-                    cover = coverMm,
-                    lintelDepth = res.lintel?.depthMm ?: 0.0,
-                    lintelBarDia = res.headerBeamReinforcement.barDiameterMm,
-                    lintelBarCount = res.headerBeamReinforcement.numberOfBars,
-                    stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
-                    stirrupLegs = res.lintel?.stirrupLegs ?: 0,
-                    stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
-                    vMeshDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
-                    vMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
-                    hMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
-                    hMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
-                    spanToDepth = res.lintel?.spanToDepth ?: 0.0,
-                    codeLabel = code.version
+                    isSafe = res.isSafe
                 )
 
                 val inputsMap = mapOf(
@@ -141,31 +114,19 @@ class WallOpeningViewModel @Inject constructor(
                     "Opening Width" to "$openingWidthMm mm",
                     "Opening Height" to "$openingHeightMm mm",
                     "Opening From Base" to "$openingFromBaseMm mm",
-                    "Load Above Opening (factored)" to "$loadAboveOpeningKNm kN/m",
-                    "Opening Offset From Left" to "${(res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm)?.let { "%.0f".format(it) } ?: "centered"} mm",
-                    "Clear Cover" to "$coverMm mm",
+                    "Load Above Opening" to "$loadAboveOpeningKNm kN/m",
                     "fcu" to "$fcu MPa",
                     "fy" to "$fy MPa",
                     "Design Code" to code.displayName
                 )
 
-                val l = res.lintel
-                val resultsMap = linkedMapOf<String, String>()
-                if (res.headerBeamReinforcement.numberOfBars > 0) {
-                    resultsMap["Lintel Bottom Bars"] = "${res.headerBeamReinforcement.numberOfBars}T${res.headerBeamReinforcement.barDiameterMm.toInt()}"
-                }
-                if (l != null && l.stirrupSpacingMm > 0.0) {
-                    resultsMap["Lintel Stirrups"] = "T${l.stirrupDiaMm.toInt()} x ${l.stirrupLegs} legs @ ${l.stirrupSpacingMm.toInt()} mm"
-                }
-                if (l != null) {
-                    resultsMap["Wall Vertical Mesh (each face)"] = "T${l.verticalMeshDiaMm.toInt()} @ ${l.verticalMeshSpacingMm.toInt()} mm"
-                    resultsMap["Wall Horizontal Mesh (each face)"] = "T${l.horizontalMeshDiaMm.toInt()} @ ${l.horizontalMeshSpacingMm.toInt()} mm"
-                }
-                resultsMap["Safety Status"] = when (res.status) {
-                    WallOpeningDesign.Status.PASS -> "SAFE (PASS)"
-                    WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
-                    WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
-                }
+                val resultsMap = mapOf(
+                    "Lintel Rebar" to "${res.headerBeamReinforcement.numberOfBars}T${res.headerBeamReinforcement.barDiameterMm.toInt()}",
+                    "Sill Rebar" to "${res.sillReinforcement.numberOfBars}T${res.sillReinforcement.barDiameterMm.toInt()}",
+                    "Side Vertical Rebar" to "${res.verticalReinforcementEachSide.numberOfBars}T${res.verticalReinforcementEachSide.barDiameterMm.toInt()}",
+                    "Max Concrete Stress" to "${"%.2f".format(res.maxStressMpa)} MPa",
+                    "Safety Status" to if (res.isSafe) "SAFE (PASS)" else "UNSAFE (FAIL)"
+                )
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 directory.mkdirs()
