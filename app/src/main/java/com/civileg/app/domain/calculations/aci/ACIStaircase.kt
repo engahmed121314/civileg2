@@ -265,11 +265,12 @@ class ACIStaircase : StaircaseDesign {
         // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
         val distAreaMin = minSteelRatio * b * waistThickness
         val distAreaFinal = max(distAreaRequired, distAreaMin)
-        val distributionRebar = selectDistBars(distAreaFinal, input.stairWidth)
-        val distributionRebarArea = parseDistBarArea(distributionRebar, input.stairWidth)
+        // distAreaFinal is mm2 per metre of flight length; the bars run across the width and are spaced along the flight.
+        val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
+        val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²)")
+        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
         codeNotes.add("Deflection check is not computed; this result is not a full verification")
 
         // ========== 6. تصميم القص ==========
@@ -450,18 +451,21 @@ class ACIStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    private fun selectDistBars(requiredAreaTotal: Double, stairWidthM: Double): String {
-        val availableBars = listOf(10.0, 12.0, 16.0)
-        val barDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            val numBars = ceil(requiredAreaTotal / area).toInt()
-            numBars in 3..20
-        } ?: 10.0
-
-        val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredAreaTotal / barArea).toInt().coerceAtLeast(4)
-        val spacing = (stairWidthM * 1000.0 / numBars)
-        return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
+    /**
+     * Distribution (shrinkage and temperature) bars. [requiredAreaPerM] is mm2 per metre of flight length;
+     * the bars run across the stair width and the stated spacing is along the flight (same convention as
+     * ECP and as the quantity review). Spacing may not exceed the lesser of 5h and 450 mm,
+     * ACI 318-14 24.4.3.3 (printed 636 of the supplied translation). The earlier "at least 4 bars" floor was
+     * an ECP rule (6-2-1-3-2 item 7), not ACI, and the earlier spacing of width/count was across the width.
+     */
+    internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {
+        val maxSpacing = min(5.0 * hMm, 450.0)
+        for (d in listOf(10.0, 12.0, 16.0)) {
+            val area = PI * d * d / 4
+            val spacing = min(floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0, floor(maxSpacing / 10.0) * 10.0)
+            if (spacing >= 100.0) return "Ø${d.toInt()} @ ${spacing.toInt()} mm c/c"
+        }
+        return "Ø16 @ 100 mm c/c"
     }
 
     private fun parseBarArea(barString: String): Double {
@@ -478,18 +482,6 @@ class ACIStaircase : StaircaseDesign {
         return 0.0
     }
 
-    private fun parseDistBarArea(barString: String, stairWidthM: Double): Double {
-        if (barString.contains("None")) return 0.0
-        try {
-            val parts = barString.split("Ø", " @ ")
-            if (parts.size >= 3) {
-                val dia = parts[1].trim().split(" ")[0].toDouble()
-                val spacing = parts[2].trim().split(" ")[0].toDouble()
-                val barArea = PI * dia * dia / 4.0
-                val numBars = (stairWidthM * 1000.0 / spacing).toInt().coerceAtLeast(1)
-                return numBars * barArea
-            }
-        } catch (e: Exception) { /* fall through */ }
-        return 0.0
-    }
+    /** mm2 per metre of flight length from "Ø10 @ 150 mm c/c". */
+    private fun parseDistBarArea(barString: String): Double = parseBarArea(barString)
 }

@@ -361,4 +361,55 @@ class ACIStaircaseTest {
         assertTrue("Steeper stair should have larger slope angle",
             resultSteep.slopeAngle > resultGentle.slopeAngle)
     }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Distribution steel: ACI 318-14 Table 24.4.3.2 ratio and 24.4.3.3 spacing
+    // (printed 636 of the supplied bilingual translation, unofficial). Per metre of flight length.
+    // ══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun distributionSteel_fy400_usesRatio0020_notFlat0018() {
+        // h = 200: 0.0020 x 1000 x 200 = 400 mm2/m (old flat 0.0018 gave 360).
+        val r = stair.designStaircase(typicalInput(waistThickness = 200.0, fy = 400.0))
+        assertTrue(r.distributionRebarArea >= 0.0020 * 1000.0 * 200.0 - 1e-6)
+    }
+
+    @Test
+    fun distributionSteel_fy420_usesRatio0018() {
+        // fy = 420: greater of 0.0018 x 420/420 and 0.0014 -> 360 mm2/m
+        val r = stair.designStaircase(typicalInput(waistThickness = 200.0, fy = 420.0))
+        assertTrue(r.distributionRebarArea >= 0.0018 * 1000.0 * 200.0 - 1e-6)
+    }
+
+    @Test
+    fun distributionSteel_areaAgreesWithSpacingAlongFlight() {
+        // The stated area must equal bar area x 1000 / spacing, and not depend on stair width.
+        val narrow = stair.designStaircase(typicalInput(stairWidth = 1.0))
+        val wide = stair.designStaircase(typicalInput(stairWidth = 2.4))
+        assertEquals(narrow.distributionRebar, wide.distributionRebar)
+        assertEquals(narrow.distributionRebarArea, wide.distributionRebarArea, 1e-9)
+        val dia = narrow.distributionRebar.substringAfter("Ø").substringBefore(" ").toDouble()
+        val sp = narrow.distributionRebar.substringAfter(" @ ").substringBefore(" mm").toDouble()
+        assertEquals(Math.PI * dia * dia / 4.0 * 1000.0 / sp, narrow.distributionRebarArea, 1e-6)
+    }
+
+    private fun distSpacing(s: String) = s.substringAfter(" @ ").substringBefore(" mm").trim().toInt()
+
+    @Test
+    fun distributionSpacing_h150_cap450() {
+        // tiny requirement: spacing limited by the cap min(5 x 150, 450) = 450
+        assertEquals(450, distSpacing(stair.selectDistBars(50.0, 150.0)))
+    }
+
+    @Test
+    fun distributionSpacing_thinSlab_capIs5h() {
+        // h = 80: cap = 400
+        assertEquals(400, distSpacing(stair.selectDistBars(50.0, 80.0)))
+    }
+
+    @Test
+    fun distributionSpacing_requirementGoverns_belowCap() {
+        // Ø10 = 78.54 mm2: 400 mm2/m -> 196 mm2 -> floor to 190 mm, under cap 450
+        assertEquals(190, distSpacing(stair.selectDistBars(400.0, 200.0)))
+    }
 }
