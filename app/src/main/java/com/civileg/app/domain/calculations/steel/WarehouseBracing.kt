@@ -21,7 +21,7 @@ object WarehouseBracing {
         bayM: Double,
         eaveM: Double,
         numBays: Int,
-        section: SteelSectionType,
+        section: SteelSectionType?,
         bracedBaysInput: List<Int>?,
         lateralLoadPerPanelKn: Double?,
         code: DesignCode = DesignCode.ECP,
@@ -29,6 +29,7 @@ object WarehouseBracing {
         fuMpa: Double? = null,
         netAreaMm2: Double? = null
     ): BracingPreliminary {
+        if (section == null) return BracingPreliminary(issued = false, reason = "NOT ISSUED: no brace section entered (no source sizes the brace, so none is assumed)", numBays = numBays)
         val usedDefault = bracedBaysInput == null
         val braced = (bracedBaysInput ?: if (numBays <= 1) listOf(1) else listOf(1, numBays)).distinct().sorted()
         if (braced.isEmpty() || braced.any { it < 1 || it > numBays }) {

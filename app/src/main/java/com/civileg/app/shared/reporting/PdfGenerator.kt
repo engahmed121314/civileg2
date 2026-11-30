@@ -378,7 +378,7 @@ object PdfGenerator {
         // Add Main Columns
         scheduleTable.addCell(Cell().add(Paragraph("C1").setFontSize(9f)))
         scheduleTable.addCell(Cell().add(createStyledParagraph("Main Columns", arabicFont, 9f)))
-        scheduleTable.addCell(Cell().add(createStyledParagraph(result.mainFrame.columnSection.displayName, arabicFont, 9f, true)))
+        scheduleTable.addCell(Cell().add(createStyledParagraph(result.mainFrame.columnSection?.displayName ?: "not designed", arabicFont, 9f, true)))
         scheduleTable.addCell(Cell().add(Paragraph("ASTM A572 Gr 50").setFontSize(8f)))
 
         // Add Rafters
@@ -390,13 +390,13 @@ object PdfGenerator {
         // Add Purlins
         scheduleTable.addCell(Cell().add(Paragraph("P1").setFontSize(9f)))
         scheduleTable.addCell(Cell().add(createStyledParagraph("Roof Purlins", arabicFont, 9f)))
-        scheduleTable.addCell(Cell().add(createStyledParagraph(result.secondaryMembers.purlinSection.displayName, arabicFont, 9f, true)))
+        scheduleTable.addCell(Cell().add(createStyledParagraph(result.secondaryMembers.purlinSection?.displayName ?: "not designed", arabicFont, 9f, true)))
         scheduleTable.addCell(Cell().add(Paragraph("ASTM A653 Gr 50").setFontSize(8f)))
 
         // Add Bracing
         scheduleTable.addCell(Cell().add(Paragraph("B1").setFontSize(9f)))
         scheduleTable.addCell(Cell().add(createStyledParagraph("Bracing System", arabicFont, 9f)))
-        scheduleTable.addCell(Cell().add(createStyledParagraph(result.secondaryMembers.bracingSection.displayName, arabicFont, 9f, true)))
+        scheduleTable.addCell(Cell().add(createStyledParagraph(result.secondaryMembers.bracingSection?.displayName ?: "not issued", arabicFont, 9f, true)))
         scheduleTable.addCell(Cell().add(Paragraph("ASTM A36").setFontSize(8f)))
 
         document.add(scheduleTable)

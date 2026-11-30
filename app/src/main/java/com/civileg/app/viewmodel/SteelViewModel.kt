@@ -193,8 +193,8 @@ class SteelViewModel @Inject constructor(
                             summaryLines = listOf(
                                 "Span = ${inputs.span} m  Length = ${inputs.length} m",
                                 "Eave height = ${inputs.eaveHeight} m  Bay spacing = ${inputs.baySpacing} m",
-                                "Column: ${res.mainFrame.columnSection}",
-                                "Rafter: ${res.mainFrame.rafterSection}  Purlin: ${res.secondaryMembers.purlinSection}",
+                                "Column: ${res.mainFrame.columnSection ?: "not designed (no section entered)"}",
+                                "Rafter: ${res.mainFrame.rafterSection}  Purlin: ${res.secondaryMembers.purlinSection ?: "not designed"}",
                                 "Steel weight = ${"%.1f".format(res.totalWeight)} t  (${"%.1f".format(res.weightPerM2)} kg/m2)"
                             )
                         )

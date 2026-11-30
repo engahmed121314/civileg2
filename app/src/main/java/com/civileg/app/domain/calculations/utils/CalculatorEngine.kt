@@ -881,7 +881,8 @@ class CalculatorEngine @Inject constructor(
         val bay = inputs.baySpacing
         val length = inputs.length
 
-        val colSection = inputs.overrideColumnSection ?: SteelSectionType.ISection(h = 300.0, bf = 300.0, tf = 14.0, tw = 8.5, grade = SteelGrade.ST37, customName = "HEA 300")
+        // No default column: none entered means the column is not designed (the former HEA 300 was an unchecked assumption).
+        val colSection: SteelSectionType? = inputs.overrideColumnSection
         // Default rafter: the lightest IPE that passes deflection (L/250, service live load) and the flexure and
         // shear checks of the same member model used below, so the default case is not a built-in FAIL. When none of
         // the listed IPE passes, the largest is used and the result fails honestly. A user override is never replaced.
@@ -900,7 +901,8 @@ class CalculatorEngine @Inject constructor(
                 defl <= allowSel && flex <= 1.0 && shear <= 1.0
             } ?: all.last()
         }
-        val purlinSection = inputs.overridePurlinSection ?: SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160")
+        // No default purlin: none entered means purlins are not designed.
+        val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
         val wu = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
@@ -916,11 +918,11 @@ class CalculatorEngine @Inject constructor(
         val purlinsPerRafter = ceil(rafterLen / purlinSpacing).toInt() * 2
         val totalPurlinLen = purlinsPerRafter * length
 
-        val frameWeightTons = (2 * eave * colSection.area * 7850.0 + 2 * rafterLen * rafSection.area * 7850.0) / 1e9 * numFrames
+        val frameWeightTons = ((colSection?.let { 2 * eave * it.area * 7850.0 } ?: 0.0) + 2 * rafterLen * rafSection.area * 7850.0) / 1e9 * numFrames
         // Real per-member weights from section area (mm2) x length (mm) x 7850 kg/m3 -> tons
-        val columnWeightTons = 2 * eave * colSection.area * 7850.0 / 1e9 * numFrames
+        val columnWeightTons = (colSection?.let { 2 * eave * it.area * 7850.0 } ?: 0.0) / 1e9 * numFrames
         val rafterWeightTons = 2 * rafterLen * rafSection.area * 7850.0 / 1e9 * numFrames
-        val purlinWeightTons = totalPurlinLen * (purlinSection.area * 7850.0 / 1e6) / 1000.0
+        val purlinWeightTons = if (purlinSection == null || !inputs.usePurlins) 0.0 else totalPurlinLen * (purlinSection.area * 7850.0 / 1e6) / 1000.0
         val totalWeightTons = frameWeightTons + purlinWeightTons
 
         val claddingArea = 2.0 * span * eave + 2.0 * length * eave + 2.0 * rafterLen * length
@@ -928,7 +930,8 @@ class CalculatorEngine @Inject constructor(
         val cost = totalWeightTons * 1000.0 * 2.5
 
         // Code-specific, real-grade member checks (previously hardcoded fy=240 for every code/section).
-        val (colAxialUtil, _, colShearUtil) = steelMemberUtilizations(
+        // Column: axial and shear only, and only for an ENTERED section. Frame moments are not analysed.
+        val (colAxialUtil, _, colShearUtil) = if (colSection == null) Triple(0.0, 0.0, 0.0) else steelMemberUtilizations(
             colSection, colSection.grade, maxAxial, 0.0, maxShear, eave * 1000.0, eave * 1000.0, inputs.code
         )
         val (_, rafFlexUtil, rafShearUtil) = steelMemberUtilizations(
@@ -951,8 +954,8 @@ class CalculatorEngine @Inject constructor(
         )
 
         val secondary = SecondaryMembersResult(
-            purlinSection = purlinSection, girtSection = purlinSection, bracingSection = purlinSection,
-            purlinCount = purlinsPerRafter * numBays, isSafe = true
+            purlinSection = purlinSection, bracingSection = inputs.overrideBraceSection,
+            purlinCount = purlinsPerRafter * numBays
         )
 
         val weldedConn = ConnectionType.Welded(weldType = WeldType.FILLET, weldSize = 8.0, weldLength = 200.0, electrodeType = ElectrodeType.E70XX)
@@ -974,10 +977,22 @@ class CalculatorEngine @Inject constructor(
             FootingPlanPreliminary(true, null, pService, soilQ, area, ceil(sqrt(area) * 1000.0 / 50.0) * 50.0)
         }
 
+        val notDesigned = buildList {
+            add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
+            if (inputs.snowLoad > 0.0) add("Snow input ignored: snow loads are not applicable to KSA (SBC 301-CR-2018 Ch.7)")
+            if (colSection == null) add("Column: NOT DESIGNED (no section entered)")
+            else add("Column: entered section, axial and shear checks only; bending and frame action are not analysed")
+            if (purlinSection == null && inputs.usePurlins) add("Purlins: NOT DESIGNED (no section entered); purlin weight excluded")
+            else if (purlinSection != null && inputs.usePurlins) add("Purlins: entered section, no purlin check is run")
+            if (inputs.useBracing && inputs.overrideBraceSection == null) add("Bracing: NOT ISSUED (no brace section entered)")
+            add("Connections, base plates and anchor bolts: NOT DESIGNED")
+            if (colSection == null || (purlinSection == null && inputs.usePurlins)) add("Steel weight and the footing self-weight share exclude the undesigned members")
+        }
+
         return SteelWarehouseAnalysisResult(
             footingPreliminary = footing,
             bracing = com.civileg.app.domain.calculations.steel.WarehouseBracing.compute(
-                bay, eave, numBays, secondary.bracingSection, inputs.bracedBays, inputs.bracingLateralLoadKn,
+                bay, eave, numBays, inputs.overrideBraceSection, inputs.bracedBays, inputs.bracingLateralLoadKn,
                 inputs.code, inputs.braceFyMpa, inputs.braceFuMpa, inputs.braceNetAreaMm2),
             mainFrame = mainFrame, secondaryMembers = secondary, connections = connections,
             totalWeight = totalWeightTons, totalCladdingArea = claddingArea, weightPerM2 = weightPerM2,
@@ -989,7 +1004,12 @@ class CalculatorEngine @Inject constructor(
                 if (colAxialUtil > 1.0) add("Column axial utilisation ${"%.2f".format(colAxialUtil)} exceeds 1.0: increase the column section")
                 if (colShearUtil > 1.0) add("Column shear utilisation ${"%.2f".format(colShearUtil)} exceeds 1.0: increase the column section")
             },
-            materialTakeoff = mapOf("Columns (${colSection.sectionName})" to columnWeightTons, "Rafters (${rafSection.sectionName})" to rafterWeightTons, "Purlins (${purlinSection.sectionName})" to purlinWeightTons),
+            materialTakeoff = buildMap {
+                if (colSection != null) put("Columns (${colSection.sectionName})", columnWeightTons)
+                put("Rafters (${rafSection.sectionName})", rafterWeightTons)
+                if (purlinSection != null && inputs.usePurlins) put("Purlins (${purlinSection.sectionName})", purlinWeightTons)
+            },
+            notDesigned = notDesigned,
             estimatedTotalCost = cost, costPerM2 = cost / (span * length)
         )
     }

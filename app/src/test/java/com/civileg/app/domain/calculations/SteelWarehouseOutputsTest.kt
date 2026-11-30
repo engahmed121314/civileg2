@@ -64,7 +64,8 @@ class SteelWarehouseFootingTest {
 class SteelWarehouseBracingTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
     private fun inp(h: Double?, bays: List<Int>? = null) = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0,
-        ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5, bracedBays = bays, bracingLateralLoadKn = h)
+        ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5, bracedBays = bays, bracingLateralLoadKn = h,
+        overrideBraceSection = SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160"))
 
     @Test fun geometryWeightAndForceFollowHandValues() {
         val b = engine.designSteelWarehouse(inp(30.0)).bracing!!
@@ -125,5 +126,33 @@ class SteelWarehouseBracingTest {
         // Table 2.3 (p.2-8): tension members 300; L/r = 8485.28 / 13.96 = 607.9 -> FAIL
         assertEquals("FAIL", b.slendernessCheck)
         assertNull(engine.designSteelWarehouse(aci(30.0, 250.0, 400.0, 1500.0)).bracing!!.slendernessCheck)   // American selection: no slenderness limit compared
+    }
+}
+
+class SteelWarehouseHonestStateTest {
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private fun base() = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5)
+
+    @Test fun noDefaultColumnPurlinOrBraceSection() {
+        val r = engine.designSteelWarehouse(base())
+        assertNull(r.mainFrame.columnSection)
+        assertNull(r.secondaryMembers.purlinSection)
+        assertNull(r.secondaryMembers.bracingSection)
+        assertFalse(r.bracing!!.issued)
+        assertTrue(r.materialTakeoff.keys.none { it.startsWith("Columns") || it.startsWith("Purlins") })
+    }
+
+    @Test fun windIsAlwaysListedAsNotDesignedAndSpeedIsNotUsed() {
+        val a = engine.designSteelWarehouse(base())
+        val b = engine.designSteelWarehouse(base().copy(windSpeedKmh = 200.0))
+        assertTrue(a.notDesigned.any { it.startsWith("Wind: NOT DESIGNED") })
+        assertEquals(a.mainFrame.maxMoment, b.mainFrame.maxMoment, 0.0)
+        assertEquals(a.totalWeight, b.totalWeight, 0.0)
+    }
+
+    @Test fun failingCheckGivesFailVerdictEvenWithNotDesignedItems() {
+        val r = engine.designSteelWarehouse(base().copy(span = 40.0, liveLoad = 20.0))
+        assertFalse(r.safetyStatus)
+        assertTrue(r.notDesigned.isNotEmpty())
     }
 }

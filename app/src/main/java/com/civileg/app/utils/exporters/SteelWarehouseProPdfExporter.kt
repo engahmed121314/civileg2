@@ -137,9 +137,10 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         // A failing check outranks any "preliminary" wording: one verdict only.
         val statusColor = if (result.safetyStatus) DeviceRgb(239, 108, 0) else ERROR
         document.add(Paragraph("\n"))
-        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - main frame checks pass (deflection, rafter flexure and shear, column axial and shear); connections, footing, wind and snow are not designed here" else "STATUS: REVIEW REQUIRED")
+        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - the checks that were run pass; the structural design is NOT complete (see the list of items not designed)" else "STATUS: REVIEW REQUIRED")
             .setFont(helvetica(true)).setFontSize(12f).setFontColor(statusColor).setTextAlignment(TextAlignment.CENTER)
             .setPadding(10f).setBorder(SolidBorder(statusColor, 1f)))
+        result.notDesigned.forEach { document.add(Paragraph("- $it").setFontSize(8f).setFontColor(MUTED)) }
     }
 
     private fun addProjectSummary(document: Document, inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult) {
@@ -240,7 +241,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         table.addHeaderCell(headerCell("MARK")).addHeaderCell(headerCell("MEMBER")).addHeaderCell(headerCell("SECTION")).addHeaderCell(headerCell("QTY / COUNT")).addHeaderCell(headerCell("WEIGHT (kg)"))
 
         val numBays = Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) // same rule as the engine
-        val members = mutableListOf(Triple("C1", "Main Columns", result.mainFrame.columnSection), Triple("R1", "Main Rafters", result.mainFrame.rafterSection))
+        val members = mutableListOf<Triple<String, String, com.civileg.app.domain.entities.SteelSectionType?>>(Triple("C1", "Main Columns", result.mainFrame.columnSection), Triple("R1", "Main Rafters", result.mainFrame.rafterSection))
         result.mainFrame.floorBeamSection?.let { members.add(Triple("FB1", "Floor Beams", it)) }
         members.add(Triple("P1", "Roof Purlins", result.secondaryMembers.purlinSection))
         members.add(Triple("B1", "X-Bracing System", result.secondaryMembers.bracingSection))
@@ -249,13 +250,13 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
             val bg = if (i % 2 != 0) ROW_ALT else null
             table.addCell(dataCell(m.first, true, bg))
             table.addCell(dataCell(m.second, false, bg))
-            table.addCell(dataCell(m.third.sectionName, true, bg))
+            table.addCell(dataCell(m.third?.sectionName ?: "not designed", true, bg))
             
             val qtyText = when(m.first) {
-                "C1" -> "${(numBays + 1) * 2} Units"
+                "C1" -> if (m.third == null) "not designed" else "${(numBays + 1) * 2} Units"
                 "R1" -> "${(numBays + 1) * 2} Units"
                 "FB1" -> "${numBays + 1} Units"
-                "P1" -> "${result.secondaryMembers.purlinCount} Lines"
+                "P1" -> if (m.third == null) "not designed" else "${result.secondaryMembers.purlinCount} Lines"
                 "G1" -> "${(inputs.length / inputs.baySpacing).toInt() * 4} Units"
                 else -> result.bracing?.takeIf { it.issued }?.let { "${it.braceCount} diagonals" } ?: "not issued"
             }

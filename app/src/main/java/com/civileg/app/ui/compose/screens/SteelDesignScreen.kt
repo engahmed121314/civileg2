@@ -330,7 +330,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             code = selectedCode,
                             deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
                             liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windLoad = windSpeed.toDoubleOrNull() ?: return@AppButton,
+                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
                             numberOfStories = numberOfStories,
                             allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
                             bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
@@ -456,7 +456,7 @@ private fun lastWarehouseInputs(
         code = code,
         deadLoad = dl.toDoubleOrNull() ?: 0.25,
         liveLoad = ll.toDoubleOrNull() ?: 0.60,
-        windLoad = ws.toDoubleOrNull() ?: 150.0,
+        windSpeedKmh = ws.toDoubleOrNull(),
         numberOfStories = stories
     )
 }
@@ -496,7 +496,12 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                 ResultRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
                 ResultRow(stringResource(R.string.steel_floor_beam_moment), "${String.format("%.1f", res.mainFrame.floorBeamMaxMoment)} kN.m")
             }
-            ResultRow(stringResource(R.string.steel_status), if (res.safetyStatus) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe))
+            // One verdict. A failing check outranks everything; a pass is only PRELIMINARY while anything is not designed.
+            ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else "PRELIMINARY: checks run pass; structural design NOT complete")
+            if (res.notDesigned.isNotEmpty()) {
+                AppText("Not designed or not checked:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                res.notDesigned.forEach { AppText("- $it", fontSize = 11.sp) }
+            }
             ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.mainFrame.maxMoment)} kN.m")
             ResultRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.mainFrame.maxShear)} kN")
             ResultRow(stringResource(R.string.steel_max_axial), "${String.format("%.1f", res.mainFrame.maxAxial)} kN")
@@ -508,7 +513,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                 Spacer(Modifier.height(4.dp))
                 UtilizationBar(stringResource(R.string.steel_max_moment), res.mainFrame.utilizationMoment)
                 UtilizationBar(stringResource(R.string.steel_max_shear), res.mainFrame.utilizationShear)
-                UtilizationBar(stringResource(R.string.steel_max_axial), res.mainFrame.utilizationAxial)
+                if (res.mainFrame.columnSection != null) UtilizationBar(stringResource(R.string.steel_max_axial), res.mainFrame.utilizationAxial)
             }
         }
     }
@@ -717,7 +722,7 @@ fun SecondaryMembersCard(res: SecondaryMembersResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.steel_purlins_format, res.purlinSection.sectionName), fontSize = 13.sp)
+            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = 13.sp)
         }
     }
 }
@@ -2489,7 +2494,7 @@ fun SteelStructureAndBOMTab(
                 else -> {
                     // Shop Drawing
                     val lastInputs = viewModel.getLastWarehouseInputs
-                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "HEB 300"
+                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "no section entered"
                     SteelShopDrawingPreview(
                         sectionName = sectionName,
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
@@ -2694,7 +2699,7 @@ fun SteelFrameVisualizer(
 
                 val inputs = inputs ?: SteelWarehouseInputs(
                     span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 9.0,
-                    baySpacing = 6.0, slope = 0.17, deadLoad = 0.25, liveLoad = 0.60, windLoad = 150.0
+                    baySpacing = 6.0, slope = 0.17, deadLoad = 0.25, liveLoad = 0.60
                 )
                 val spanPx = ((inputs.span * 8.0).toFloat()).coerceIn(100f, w - 100f)
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)
@@ -3017,7 +3022,7 @@ fun SteelBOMTable(
                 item = stringResource(R.string.steel_bom_columns),
                 quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
                 weight = "not itemised",
-                section = result.mainFrame.columnSection.sectionName
+                section = result.mainFrame.columnSection?.sectionName ?: "not designed"
             )
 
             BOMRow(
@@ -3031,7 +3036,7 @@ fun SteelBOMTable(
                 item = stringResource(R.string.steel_bom_purlins),
                 quantity = "${result.secondaryMembers.purlinCount}",
                 weight = "not itemised",
-                section = result.secondaryMembers.purlinSection.sectionName
+                section = result.secondaryMembers.purlinSection?.sectionName ?: "not designed"
             )
 
             Divider()

@@ -149,10 +149,10 @@ private fun DrawScope.drawWarehouseFront(inputs: SteelWarehouseInputs, result: S
     drawWarehouseText("${fmtM(ridgeH)} m", x2 + 20f, yRidge + drawRidge / 2, Color.Cyan, ts * 1.1f, center = true, rotation = -90f)
 
     val rows = mutableListOf(
-        "Column: ${result.mainFrame.columnSection.sectionName}",
+        "Column: ${result.mainFrame.columnSection?.sectionName ?: "not designed"}",
         "Rafter: ${result.mainFrame.rafterSection.sectionName}"
     )
-    if (inputs.usePurlins) rows += "Purlin: ${result.secondaryMembers.purlinSection.sectionName} @ ${fmtM(sp)} m along slope"
+    if (inputs.usePurlins) rows += "Purlin: ${result.secondaryMembers.purlinSection?.sectionName ?: "not designed"} @ ${fmtM(sp)} m along slope"
     drawLegend(rows, cfg)
 }
 
@@ -246,7 +246,7 @@ private fun DrawScope.drawWarehouseSide(inputs: SteelWarehouseInputs, result: St
     drawWarehouseText("${fmtM(length)} m (${numBays} bays x ${fmtM(length / numBays)} m)", xStart + drawL / 2, yBase + ts * 2.2f, Color.Cyan, ts * 1.1f, center = true)
     drawWarehouseText("${fmtM(eaveH)} m", xStart - 14f, yEave + drawE / 2, Color.Cyan, ts * 1.1f, center = true, rotation = -90f)
 
-    val rows = mutableListOf("Column: ${result.mainFrame.columnSection.sectionName}")
+    val rows = mutableListOf("Column: ${result.mainFrame.columnSection?.sectionName ?: "not designed"}")
     if (inputs.useBracing && br != null && br.issued) rows += "X-bracing: ${br.sectionName}, bays ${br.bracedBays.joinToString(",")}"
     drawLegend(rows, cfg)
 }
@@ -335,7 +335,7 @@ private fun DrawScope.drawWarehouse3D(inputs: SteelWarehouseInputs, result: Stee
     drawSolidFrame(p1, p2, p3, p4, p5)
 
     // The 3D view is schematic (length is foreshortened); it shows no bracing or base plate detail because those are not drawn from the calc here.
-    drawWarehouseText("Steel: ${String.format(Locale.US, "%.1f", result.totalWeight)} t (calc)", 20f, h - 30f, Color.Cyan, cfg.annotationTextSmall * 1.2f)
+    drawWarehouseText("Steel: ${String.format(Locale.US, "%.1f", result.totalWeight)} t (designed members only)", 20f, h - 30f, Color.Cyan, cfg.annotationTextSmall * 1.2f)
 }
 
 private fun DrawScope.drawWarehouseText(
