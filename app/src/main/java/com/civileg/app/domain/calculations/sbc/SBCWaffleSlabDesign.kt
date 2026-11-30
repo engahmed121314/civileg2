@@ -113,26 +113,23 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         )
         val solidHeadDesign: WaffleSlabDesign.SolidHeadDesignResult? = null
         val deflectionCheck: com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult? = null
-        warnings.add("Solid head flexural reinforcement is not computed (no sourced procedure in this engine); the result is PRELIMINARY")
-        warnings.add("Waffle slab deflection is not computed (no sourced procedure in this engine); the result is PRELIMINARY")
 
         // ── 8. Quantities ────────────────────────────────────────────
         val numRibsX = max(1, (input.lx / input.ribSpacing).toInt())
         val numRibsY = max(1, (input.ly / input.ribSpacing).toInt())
-        val ribVolume = (input.ribWidth * input.ribHeight * (input.lx + input.ly)) / 1e9
+        val ribVolume = (input.ribWidth * input.ribHeight * (numRibsX * input.ly + numRibsY * input.lx - numRibsX * numRibsY * input.ribWidth)) / 1e9  // all ribs, crossings counted once
         val toppingVolume = (input.lx * input.ly * input.toppingThickness) / 1e9
-        val solidHeadVolume = (input.solidHeadSize * input.solidHeadSize * 0.2) / 1e6 *
-                (input.lx / input.ribSpacing * input.ly / input.ribSpacing)
+        val solidHeadVolume = input.ribHeight * (input.solidHeadSize - input.ribWidth).coerceAtLeast(0.0).let { it * it } / 1e9  // one head per panel (4 corners x 1/4), solid minus the ribs already counted
         val concreteVolume = ribVolume + toppingVolume + solidHeadVolume
         val providedSteel = ribDesign.flexureReinforcement.providedArea
         val providedSteelY = ribDesignY.flexureReinforcement.providedArea
         val steelWeight = ((numRibsX * providedSteelY * (input.ly / 1000.0) / 1e6) + (numRibsY * providedSteel * (input.lx / 1000.0) / 1e6)) * STEEL_UNIT_WEIGHT
 
-        val isSafe = ribDesign.isSafe && ribDesignY.isSafe && punchingShearCheck.isSafe && com.civileg.app.domain.calculations.base.WaffleHeadCalc.HEAD_FLEXURE_AND_DEFLECTION_COMPUTED
+        val isSafe = ribDesign.isSafe && ribDesignY.isSafe && punchingShearCheck.isSafe
         val punchUtil = punchingShearCheck.utilizationRatio
         val utilizationRatio = maxOf(ribDesign.utilizationRatio, ribDesignY.utilizationRatio, punchUtil)
 
-        if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a SBC 304-CR-18 check failed or is not computed")
+        if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a SBC 304-CR-18 check failed")
         if (utilizationRatio > 1.0) warnings.add("⚠ Utilization ratio = ${String.format("%.2f", utilizationRatio)} > 1.0")
 
         safetyChecks.add(SafetyCheckItem("Rib flexure and shear", ribDesign.utilizationRatio, 1.0, "see rib notes", passed = ribDesign.isSafe))

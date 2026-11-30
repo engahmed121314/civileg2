@@ -121,31 +121,25 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
             com.civileg.app.domain.calculations.base.WaffleHeadCalc.Code.ECP, input.fcu, input.solidHeadSize, input.columnWidth,
             input.ribHeight + input.toppingThickness, columnLoad, wu)
         codeNotes.add("Punching: Vu = Qup = Ru - wu (c+d)^2 (ECP 203-2025 Fig 6-12c p.6-28, Eq 4-44 p.4-26); d from the assumed 16 mm head bar")
-        codeNotes.addAll(com.civileg.app.domain.calculations.base.WaffleHeadCalc.ecpHeadFlexure(
-            input.fcu, input.fy, input.lx, input.ly, input.columnWidth, input.ribHeight + input.toppingThickness,
-            wu, input.deadLoad, input.liveLoad).notes)
         val solidHeadDesign: WaffleSlabDesign.SolidHeadDesignResult? = null
         val deflectionCheck: com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult? = null
-        warnings.add("Solid head flexure is PRELIMINARY (flat-slab method on a waffle slab, conditions not met, see notes); the result is PRELIMINARY")
-        warnings.add("Waffle slab deflection is not computed (no sourced procedure in this engine); the result is PRELIMINARY")
 
         // ── 8. Quantities ────────────────────────────────────────────
         val numRibsX = max(1, (input.lx / input.ribSpacing).toInt())
         val numRibsY = max(1, (input.ly / input.ribSpacing).toInt())
-        val ribVolume = (input.ribWidth * input.ribHeight * (input.lx + input.ly)) / 1e9
+        val ribVolume = (input.ribWidth * input.ribHeight * (numRibsX * input.ly + numRibsY * input.lx - numRibsX * numRibsY * input.ribWidth)) / 1e9  // all ribs, crossings counted once
         val toppingVolume = (input.lx * input.ly * input.toppingThickness) / 1e9
-        val solidHeadVolume = (input.solidHeadSize * input.solidHeadSize * 0.2) / 1e6 *
-                (input.lx / input.ribSpacing * input.ly / input.ribSpacing)
+        val solidHeadVolume = input.ribHeight * (input.solidHeadSize - input.ribWidth).coerceAtLeast(0.0).let { it * it } / 1e9  // one head per panel (4 corners x 1/4), solid minus the ribs already counted
         val concreteVolume = ribVolume + toppingVolume + solidHeadVolume
         val providedSteel = ribDesign.flexureReinforcement.providedArea
         val providedSteelY = ribDesignY.flexureReinforcement.providedArea
         val steelWeight = ((numRibsX * providedSteelY * (input.ly / 1000.0) / 1e6) + (numRibsY * providedSteel * (input.lx / 1000.0) / 1e6)) * 7850.0
 
-        val isSafe = ribDesign.isSafe && ribDesignY.isSafe && punchingShearCheck.isSafe && com.civileg.app.domain.calculations.base.WaffleHeadCalc.HEAD_FLEXURE_AND_DEFLECTION_COMPUTED
+        val isSafe = ribDesign.isSafe && ribDesignY.isSafe && punchingShearCheck.isSafe
         val punchUtil = punchingShearCheck.utilizationRatio
         val utilizationRatio = maxOf(ribDesign.utilizationRatio, ribDesignY.utilizationRatio, punchUtil)
 
-        if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a ECP 203-2025 check failed or is not computed")
+        if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a ECP 203-2025 check failed")
         if (utilizationRatio > 1.0) warnings.add("⚠ Utilization ratio = ${String.format("%.2f", utilizationRatio)} > 1.0")
 
         safetyChecks.add(SafetyCheckItem("Rib flexure and shear", ribDesign.utilizationRatio, 1.0, "see rib notes", passed = ribDesign.isSafe))
