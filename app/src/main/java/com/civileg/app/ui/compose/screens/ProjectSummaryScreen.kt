@@ -107,7 +107,6 @@ fun ProjectSummaryScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     AppText("Efficiency Insights", fontWeight = FontWeight.Bold)
                     AppText("Construction IQ Index: ${String.format(Locale.US, "%.2f", summary.costEfficiencyIndex)}", style = MaterialTheme.typography.bodyMedium)
-                    AppText("Potential waste savings identified: 5-8% via optimized BBS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
         }
