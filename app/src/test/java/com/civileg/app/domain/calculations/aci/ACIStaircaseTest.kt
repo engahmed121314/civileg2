@@ -412,4 +412,14 @@ class ACIStaircaseTest {
         // Ø10 = 78.54 mm2: 400 mm2/m -> 196 mm2 -> floor to 190 mm, under cap 450
         assertEquals(190, distSpacing(stair.selectDistBars(400.0, 200.0)))
     }
+
+    @Test
+    fun distributionSteel_isTable24432Minimum_notTwentyPercentOfMain() {
+        // Heavy load: if main steel is above 2000 mm2/m, 20% of main would exceed 400 mm2/m (assumption below).
+        val r = stair.designStaircase(typicalInput(span = 4.5, totalRise = 2.4, waistThickness = 200.0, liveLoad = 5.0, fy = 400.0))
+        val mainPerM = r.mainRebarArea
+        org.junit.Assume.assumeTrue("20% of main must exceed the 400 mm2/m minimum for this test to discriminate", 0.2 * mainPerM > 400.0)
+        // h = 200, fy = 400: 0.0020 x 1000 x 200 = 400 mm2/m -> Ø10 @ 190 (413 mm2/m), not 20% of main (> 400)
+        assertEquals("Ø10 @ 190 mm c/c", r.distributionRebar)
+    }
 }

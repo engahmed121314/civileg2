@@ -259,12 +259,13 @@ class ACIStaircase : StaircaseDesign {
         val mainRebar = selectBars(astRequired)
         val mainRebarArea = parseBarArea(mainRebar)
         val rhoProvided = mainRebarArea / (b * d)
-        // حديد التوزيع = 20% من الرئيسي (ACI)
-        val distAreaRequired = 0.2 * mainRebarArea
+        // Distribution bars are shrinkage and temperature steel only: ACI 318-14 7.6.4.1 (one-way slabs) sends to
+        // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-3-2 item 7); no ACI
+        // clause supplies it, so it is not used.
         // ACI 318-14 Table 24.4.3.2 (printed page 636 of the supplied translation): same ratios as Table 7.6.1.1,
         // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
         val distAreaMin = minSteelRatio * b * waistThickness
-        val distAreaFinal = max(distAreaRequired, distAreaMin)
+        val distAreaFinal = distAreaMin
         // distAreaFinal is mm2 per metre of flight length; the bars run across the width and are spaced along the flight.
         val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
         val distributionRebarArea = parseDistBarArea(distributionRebar)
