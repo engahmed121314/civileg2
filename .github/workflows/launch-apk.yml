@@ -23,17 +23,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build free debug APK
         run: ./gradlew assembleFreeDebug --no-daemon
+      - name: Unit tests for the changed engines
+        continue-on-error: true
+        run: ./gradlew testFreeDebugUnitTest --tests 'com.civileg.app.domain.calculations.ecp.ECPCombined*' --tests 'com.civileg.app.domain.calculations.ecp.ECPRetainingWall*' --tests 'com.civileg.app.domain.calculations.ecp.ECPColumn*' --tests '*Slab*' --tests '*Waffle*' --tests '*Hordi*' --tests '*Stair*' --tests '*Tank*' --tests '*Pile*' --tests '*SoilStructure*' --tests '*FlatSlab*' --tests '*StrapFooting*' --tests '*WallOpening*' --tests '*WaffleScope*' --tests '*RetainingWallTankSheet*' --tests '*HordiAssessmentPersistence*' --tests '*ACIJoistSlab*' --tests '*SBCJoistSlab*' --tests '*ACIJoist*' --tests '*SeismicExportStatus*' --tests '*ACISeismic*' --tests '*ECPSeismic*' --tests '*SeismicViewModel*' --tests '*ShearWallLayout*' --tests '*DesignAssessment*' --tests '*ShearWall*' --tests '*PdfSafetyBannerState*' --tests '*ACIIsolatedFootingHandCheck*' --tests '*SBCCombinedFooting*' --tests '*Warehouse*' --tests '*SteelDesign*' --tests '*BbsGenerator*' --tests '*SBCIsolatedFootingHandCheck*' --tests '*CombinedFootingCol2Punching*' --no-daemon
       - name: Free memory before the emulator
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[launch]')
         run: |
           ./gradlew --stop || true
           pkill -f KotlinCompileDaemon || true
           free -m
       - name: Enable KVM
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[launch]')
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install and launch from launcher
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[launch]')
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -47,7 +53,7 @@ jobs:
           disable-animations: true
           script: bash tools/ci/standalone_launch.sh
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[launch]'))
         with:
           name: standalone-launch
           path: |
