@@ -68,11 +68,13 @@ class StairCheckSemanticsTest {
     }
 
     @Test
-    fun `result is never all clear while deflection applicability is unverified`() {
+    fun `result carries the not-computed note and has no deflection row`() {
+        // The NOT ASSESSED rows were deleted (commit 226d9194); the engine result can be all-safe, so the
+        // incomplete state is carried by this note and by the screen/PDF/save incomplete flags.
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED))
-            assertFalse(name, r.safetyChecks.all { it.isSafe })
-            assertTrue(name, r.safetyChecks.any { it.notAssessed })
+            assertTrue(name, r.safetyChecks.none { it.name.startsWith("Deflection") })
+            assertTrue(name, r.codeNotes.contains("Deflection check is not computed; this result is not a full verification"))
         }
     }
 

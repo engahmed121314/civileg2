@@ -149,14 +149,15 @@ class SBCStaircaseTest {
     }
 
     @Test
-    fun `narrow stair triggers seismic note`() {
+    fun `narrow stair carries no seismic note because no SBC page supports one`() {
+        // The old "Seismic detailing for narrow stairs is not assessed" note (width < 1000 mm) had no source
+        // and only said "not assessed"; it was deleted with the other bare not-assessed notes.
         val input = StaircaseInput(
             span = 3.0, totalRise = 2.1, stairWidth = 0.9,
             waistThickness = 200.0, fcu = 25.0, fy = 360.0
         )
         val result = engine.designStaircase(input)
-        val hasSeismicNote = result.codeNotes.any { it.contains("Seismic") || it.contains("زلزال") }
-        assertTrue("Narrow stair should trigger seismic note", hasSeismicNote)
+        assertTrue(result.codeNotes.none { it.contains("Seismic") || it.contains("زلزال") })
     }
 
     // ══════════════════════════════════════════════════════════════════════
