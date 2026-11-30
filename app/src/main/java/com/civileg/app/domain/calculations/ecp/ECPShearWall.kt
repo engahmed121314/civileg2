@@ -147,15 +147,7 @@ class ECPShearWall : ShearWallDesign {
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
 
-        // Check reinforcement ratios
-        val rhoV = vertRebar.providedArea / (bw * 1000.0)  // per meter
-        val rhoH = horzRebar.providedArea / (bw * horzRebar.spacing) * horzRebar.spacing / 1000.0
-        if (rhoV < RHO_V_MIN) {
-            warnings.add("Vertical ρ = ${"%.4f".format(rhoV)} < min ${RHO_V_MIN}")
-        }
-        if (rhoH < RHO_H_MIN) {
-            warnings.add("Horizontal ρ = ${"%.4f".format(rhoH)} < min ${RHO_H_MIN}")
-        }
+        // Minimum-steel ratios are met by construction (see minVerticalRatio / minHorizontalRatio).
 
         // ── 5. Boundary element design ────────────────────────────
         val (beType, beRebar) = designBoundaryElements(input)
@@ -187,6 +179,12 @@ class ECPShearWall : ShearWallDesign {
         if (input.wallType != WallType.ORDINARY && input.endZoneLength <= 0.0) {
             unassessed.add("End-zone length: auto length c/2 depends on the unassessed flexural neutral axis")
         }
+        if (input.wallType == WallType.ORDINARY) {
+            // ECP 203-2025 6-5-1-1 / 6-5-3 (printed pp.6-58, 6-63): wall thickness >= 120 mm.
+            safetyChecks.add(ShearWallSafetyCheck("Thickness bw >= 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
+            unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length not implemented")
+            unassessed.add("Vertical steel: Table 6-14 stress-state row not assessed, the largest row (envelope) is drawn")
+        }
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
@@ -203,10 +201,10 @@ class ECPShearWall : ShearWallDesign {
 
         // ── 8. Quantities per story ────────────────────────────────
         val concreteVolPerStory = Lw * bw * input.wallHeight / 1e9  // m³
-        val vertBarsCount = (Lw / vertRebar.spacing) + 1
+        val vertBarsCount = vertRebar.bars.toDouble()
         val vertLength = vertBarsCount * input.wallHeight / 1000.0  // m
         val vertWeight = vertLength * PI * (vertRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0  // kg
-        val horzBarsCount = (input.wallHeight / horzRebar.spacing) + 1
+        val horzBarsCount = 2.0 * ((input.wallHeight / horzRebar.spacing) + 1)
         val horzLength = horzBarsCount * Lw / 1000.0
         val horzWeight = horzLength * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
         val totalWeight = vertWeight + horzWeight
@@ -746,62 +744,54 @@ class ECPShearWall : ShearWallDesign {
      * Minimum ρv = 0.0025.
      * Maximum spacing: min(L/3, 3t, 450mm).
      */
+    /** Minimum vertical steel ratio (total of both faces), ECP 203-2025.
+     *  Ductile walls: 6-8-3-3-1 (printed p.6-91) 0.25 %.
+     *  Ordinary walls: Table 6-14 (printed p.6-62). The stress state (all tension / all compression / bending)
+     *  needs the flexural check, so the largest of the three rows is used (envelope):
+     *  fy = 240: 0.80 %; fy >= 350: 0.45 %. 240 < fy < 350 is not in the table; the 240 row is used. */
+    internal fun minVerticalRatio(input: ShearWallInput): Double =
+        if (input.wallType != WallType.ORDINARY) 0.0025
+        else if (input.fy >= 350.0) 0.0045 else 0.0080
+
+    /** Minimum horizontal steel ratio. Ductile: 6-8-3-3-1/2 (p.6-91) 0.25 %. Ordinary: 6-5-2-2-2 (p.6-62):
+     *  0.30 % for fy = 240, 0.25 % for fy >= 350 (240 < fy < 350 not in the clause: 0.30 % used). */
+    internal fun minHorizontalRatio(input: ShearWallInput): Double =
+        if (input.wallType != WallType.ORDINARY) 0.0025
+        else if (input.fyv >= 350.0) 0.0025 else 0.0030
+
+    /** Picks the smallest bar (from [dias], >= minDia) whose area at the maximum permitted spacing gives the
+     *  required area per curtain; if none does, the largest bar at a reduced spacing. No spacing is invented. */
+    private fun pickCurtain(areaPerMeterPerCurtain: Double, sMax: Double, minDia: Double, dias: List<Double>): Pair<Double, Double> {
+        val ok = dias.filter { it >= minDia }
+        for (dia in ok) {
+            if (PI * dia * dia / 4.0 * 1000.0 / sMax >= areaPerMeterPerCurtain) return Pair(dia, sMax)
+        }
+        val dia = ok.last()
+        val s = Math.floor(PI * dia * dia / 4.0 * 1000.0 / areaPerMeterPerCurtain / 5.0) * 5.0
+        return Pair(dia, s.coerceAtLeast(50.0))
+    }
+
+    /**
+     * Minimum-steel LAYOUT of the distributed vertical bars (two curtains, one per face).
+     * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 envelope, bars >= 10 mm,
+     * spacing <= 250 mm (6-5-2-2-1, p.6-62). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2, p.6-91).
+     */
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
     ): RebarResult {
         val Lw = input.wallLength
         val bw = input.wallThickness
-        val cover = input.clearCover
-        val fsDesign = input.fy / GAMMA_S
-        val MuNmm = input.bendingMoment * 1e6
-        val PuN = input.axialLoad * 1000.0
-
-        // Required As from flexure
-        val leverArm = d - a / 2.0
-        val AsRequired = if (leverArm > 0) {
-            max(0.0, (MuNmm - PuN * (d - Lw / 2.0)) / (fsDesign * leverArm))
-        } else 0.0
-
-        // Minimum distributed As per meter
-        val minDistributedAs = RHO_V_MIN * bw * 1000.0  // mm²/m
-        // Distributed portion
-        val distPortion = minDistributedAs * Lw / 1000.0
-        // Concentrated end bars: As_conc = As_total - As_dist
-        val concRequired = max(0.0, AsRequired - distPortion)
-
-        // Select bars for concentrated end reinforcement
-        // Two layers at each end: tension side + compression side
-        val maxSpacing = minOf(Lw / 3.0, 3 * bw, 450.0)
-        val netLength = Lw - 2 * cover
-
-        // Number of bars: distribute AsRequired across the wall length
-        // But concentrate more at the ends
-        var selDia = 16.0
-        var selCount = 4
-        var selSpacing = 200.0
-
-        // Total vertical bars needed
-        val totalAsNeeded = max(AsRequired, minDistributedAs * Lw / 1000.0)
-
-        for (dia in BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            // Count based on required area
-            val count = ceil(totalAsNeeded / barArea).toInt().coerceAtLeast(4)
-            val spacing = if (count > 1) netLength / (count - 1) else Lw
-            if (spacing >= 100.0 && spacing <= maxSpacing) {
-                selDia = dia; selCount = count; selSpacing = spacing; break
-            }
-        }
-
-        val provArea = selCount * PI * selDia * selDia / 4
-
+        val reqTotal = minVerticalRatio(input) * bw * Lw                       // mm2
+        val perCurtainPerM = minVerticalRatio(input) * bw * 1000.0 / 2.0         // mm2/m
+        val sMax = if (input.wallType == WallType.ORDINARY) 250.0 else 200.0
+        val (dia, s) = pickCurtain(perCurtainPerM, sMax, 10.0, SMALL_BAR_DIAMETERS)
+        val perCurtain = Math.floor((Lw - 2 * input.clearCover) / s).toInt() + 1
+        val bars = 2 * perCurtain
+        val prov = bars * PI * dia * dia / 4.0
         return RebarResult(
-            bars = selCount,
-            diameter = selDia.toInt(),
-            spacing = selSpacing.toInt(),
-            providedArea = provArea,
-            requiredArea = AsRequired,
-            ratio = if (AsRequired > 0) provArea / AsRequired else 1.0
+            bars = bars, diameter = dia.toInt(), spacing = s.toInt(),
+            providedArea = prov, requiredArea = reqTotal,
+            ratio = if (reqTotal > 0) prov / reqTotal else 1.0
         )
     }
 
@@ -810,61 +800,27 @@ class ECPShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Design horizontal reinforcement (shear reinforcement).
-     * Minimum ρh = 0.0025.
-     * Maximum spacing: min(L/5, 3t, 450mm).
+     * Minimum-steel LAYOUT of the horizontal bars (two curtains). Shear capacity is not assessed.
+     * Ordinary: 6-5-2-2-2 (p.6-62): bar >= max(8 mm, 0.25 x vertical bar), spacing <= min(15 x vertical bar, 200 mm).
+     * Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2, p.6-91).
+     * Result: bars = bars per metre of wall height (both faces), area per metre of height.
      */
     private fun designHorizontalReinforcement(
         input: ShearWallInput, Vc: Double, d: Double
     ): RebarResult {
-        val Lw = input.wallLength
         val bw = input.wallThickness
-        val fyv = input.fyv
-        val fyvDesign = fyv / GAMMA_S
-        val Vu = input.shearForce
-
-        // Required Vs
-        val VsRequired = max(0.0, Vu - Vc)
-
-        // Asv/s required for shear
-        val reqAsvPerS = if (VsRequired > 0 && d > 0) {
-            VsRequired * 1000.0 / (fyvDesign * d)
-        } else 0.0
-
-        // Minimum Asv/s = 0.0025 × bw
-        val minAsvPerS = RHO_H_MIN * bw
-        val designAsvPerS = max(reqAsvPerS, minAsvPerS)
-
-        // Required area for 1m width
-        val reqAreaPerMeter = designAsvPerS * 1000.0  // mm²/m
-
-        // Select bar diameter and spacing
-        // Max spacing: min(L/5, 3t, 450mm); 200 mm for ductile shear walls (ECP 203-2025 6-8-3-3-2, PDF p.284)
-        val maxSpacing = if (input.wallType == WallType.ORDINARY) minOf(Lw / 5.0, 3 * bw, 450.0)
-                         else minOf(Lw / 5.0, 3 * bw, 200.0)
-
-        var selDia = 10.0
-        var selSpacing = 200.0
-        var selCount = 5  // bars per meter
-
-        for (dia in SMALL_BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val spacing = (barArea / designAsvPerS).coerceIn(75.0, maxSpacing)
-            val barsPerMeter = (1000.0 / spacing).toInt().coerceAtLeast(2)
-            if (spacing >= 75.0 && spacing <= maxSpacing) {
-                selDia = dia; selSpacing = spacing; selCount = barsPerMeter; break
-            }
-        }
-
-        val provAreaPerMeter = PI * selDia * selDia / 4 * 1000.0 / selSpacing
-
+        val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
+        val ordinary = input.wallType == WallType.ORDINARY
+        val minDia = if (ordinary) max(8.0, 0.25 * vert.diameter) else 10.0
+        val sMax = if (ordinary) min(15.0 * vert.diameter, 200.0) else 200.0
+        val reqPerM = minHorizontalRatio(input) * bw * 1000.0                    // mm2/m, both faces
+        val (dia, s) = pickCurtain(reqPerM / 2.0, sMax, minDia, listOf(8.0) + SMALL_BAR_DIAMETERS)
+        val perM = 2 * Math.ceil(1000.0 / s).toInt()
+        val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
         return RebarResult(
-            bars = selCount,
-            diameter = selDia.toInt(),
-            spacing = selSpacing.toInt(),
-            providedArea = provAreaPerMeter,
-            requiredArea = reqAreaPerMeter,
-            ratio = if (reqAreaPerMeter > 0) provAreaPerMeter / reqAreaPerMeter else 1.0
+            bars = perM, diameter = dia.toInt(), spacing = s.toInt(),
+            providedArea = prov, requiredArea = reqPerM,
+            ratio = if (reqPerM > 0) prov / reqPerM else 1.0
         )
     }
 
