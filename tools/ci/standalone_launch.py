@@ -417,6 +417,8 @@ def footing_block():
     time.sleep(4)
     for k in range(14):
         scroll_up(1); shot(f"footing-st-{k}"); dump(f"footing-st-{k}")
+    for k in range(5):
+        scroll_top(1); shot(f"footing-back-{k}"); dump(f"footing-back-{k}")
     pdf_ok = False
     for _ in range(14):
         if tap_text(["تقرير PDF"], "ft-pdf-find"): pdf_ok = True; break
