@@ -183,6 +183,12 @@ class ECPShearWall : ShearWallDesign {
             // ECP 203-2025 6-5-1-1 / 6-5-3 (printed pp.6-58, 6-63): wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Thickness bw >= 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
             unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length not implemented")
+            if (input.fy != 240.0 && input.fy < 350.0) {
+                unassessed.add("Vertical steel minimum: fy = %.0f MPa is not a grade in Table 6-14 (240 or >= 350); layout ratio is not code-verified".format(input.fy))
+            }
+            if (input.fyv != 240.0 && input.fyv < 350.0) {
+                unassessed.add("Horizontal steel minimum: fyv = %.0f MPa is not a grade in 6-5-2-2-2 (240 or >= 350); layout ratio is not code-verified".format(input.fyv))
+            }
             unassessed.add("Vertical steel: Table 6-14 stress-state row not assessed, the largest row (envelope) is drawn")
         }
         if (thicknessRuleApplies(input)) {

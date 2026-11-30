@@ -96,4 +96,13 @@ class ShearWallLayoutTest {
         val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, wallThickness = 100.0))
         assertEquals(ShearWallVerdict.FAIL, r.verdict)
     }
+
+    @Test
+    fun unlistedGradeIsUnassessed() {
+        val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, fy = 300.0, fyv = 300.0))
+        assertTrue(r.unassessed.any { it.startsWith("Vertical steel minimum") })
+        assertTrue(r.unassessed.any { it.startsWith("Horizontal steel minimum") })
+        val ok = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, fy = 400.0, fyv = 240.0))
+        assertTrue(ok.unassessed.none { it.startsWith("Vertical steel minimum") || it.startsWith("Horizontal steel minimum") })
+    }
 }
