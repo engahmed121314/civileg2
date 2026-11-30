@@ -957,7 +957,7 @@ object ElementDxfDrawings {
      * Combined footing: longitudinal elevation with two column stubs, and the cross-section to its right.
      * Every bar is the calc's own selection: [longBottomCount] x [barDiaMm] across the width (bottom mat, mark 1), [transCount] x [transDiaMm] along the length
      * (mark 2) and, when the calc found hogging between the columns, [topCount] x [topDiaMm] across the width (top mat, mark 3). The calc gives no cut-off or
-     * development length for the top bars, so they are drawn in the cross-section only and the sheet says their length is NOT ASSESSED.
+     * development length for the top bars, so they are cover to cover with one hook, as CombinedTopBar states, and the sheet gives that length and its source.
      * The old version drew bottom, top and mid mats of one invented diameter and spacing.
      */
     fun combinedFootingSection(
@@ -977,6 +977,10 @@ object ElementDxfDrawings {
         topCount: Int = 0,
         topDiaMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
+        // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52).
+        val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
+        val topHook = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, thicknessMm, coverMm)
+        val topLenText = fmt(topStraight) + (if (topHook > 0.0) " + " + fmt(topHook) + " HOOK" else ", HOOK NOT INCLUDED")
         ex.sheetFrame(lengthMm, thicknessMm + columnStubHeightMm)
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
         columnPositionsMm.forEach { c ->
@@ -1013,14 +1017,15 @@ object ElementDxfDrawings {
             ex.addText(sectionX, thicknessMm + th * 1.5, "SECTION A-A", th * 1.1, "TEXT")
             ex.addText(sectionX, -th * 3.0, "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}", th, "TEXT")
             if (transCount > 0) ex.addText(sectionX, -th * 4.6, "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, LENGTH NOT ASSESSED", th, "TEXT")
+            if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM", th, "TEXT")
+            if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: EL-LEITHY P.138/139/163, ECP 203-2025 T4-7 P.4-52)", th * 0.8, "TEXT")
         }
         dimensionOutline(ex, lengthMm, thicknessMm + columnStubHeightMm)
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
             thicknessMm + columnStubHeightMm,
-            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} (LENGTH NOT ASSESSED)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
+            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} L=$topLenText MM)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
             "L=${fmt(lengthMm)} mm"
         )
     }

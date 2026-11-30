@@ -1795,9 +1795,10 @@ object PdfDrawingGenerator {
                 listOf("L1", "${longBarDia.toInt()}mm", "$longBarCount", "${longBarSpacing.toInt()}mm", "Long"),
                 listOf("T1", "${transBarDia.toInt()}mm", "$transBarCount", "${transBarSpacing.toInt()}mm", "Trans")
             ) + (if (topBarCount > 0) listOf(listOf("L3", "${topBarDia.toInt()}mm", "$topBarCount",
-                "${if (topBarCount > 1) ((footingWidth - 2 * cover) / (topBarCount - 1)).toInt() else footingWidth.toInt()}mm", "Top*")) else emptyList())
+                "${if (topBarCount > 1) ((footingWidth - 2 * cover) / (topBarCount - 1)).toInt() else footingWidth.toInt()}mm", "Top, ${com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(footingLength, cover).toInt()}" +
+                    com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topBarDia, footingThickness, cover).let { if (it > 0.0) "+${it.toInt()} hk" else "" })) else emptyList())
         )
-        if (topBarCount > 0) canvas.drawText("* Top bar length NOT ASSESSED (no cut-off or development length in the calculation)", 80f, H * 0.58f + 32f + 3 * 28f + 24f, textPaint(DIM_TEXT, 13f, false))
+        if (topBarCount > 0) canvas.drawText("Top bars L3: length in mm, cover to cover + one 90 deg hook (12 phi), no cut-off. " + com.civileg.app.domain.calculations.utils.CombinedTopBar.SHORT, 80f, H * 0.58f + 32f + 3 * 28f + 24f, textPaint(DIM_TEXT, 13f, false))
 
         // Soil pressure info
         if (soilPressureMax > 0) {

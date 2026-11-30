@@ -839,7 +839,8 @@ object BbsGenerator {
      * designation strings (for example `8O16`).
      *
      * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bars carry 9d end hooks.
-     * The top mat is left out (its length is not assessed by the engine).
+     * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (El-Leithy
+     * Shallow Foundations p.138/139/163, ECP 203-2025 Table 4-7 p.4-52). lengthA = straight length, lengthB = hook tail.
      */
     fun generateCombinedFootingBbs(
         mark: String,
@@ -875,7 +876,26 @@ object BbsGenerator {
         }
 
         addRow(result.longBottomBars, lengthMm - 2 * coverMm)
-        // Top (hogging) bars: no row. The engine gives their area and count but no cut-off or development length, so a cutting length would be invented.
+        run {
+            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(result.longTopBars) ?: return@run
+            val count = match.groupValues[1].toIntOrNull() ?: return@run
+            val dia = match.groupValues[2].toIntOrNull() ?: return@run
+            if (count <= 0 || dia <= 0) return@run
+            val straight = CombinedTopBar.straightMm(lengthMm, coverMm)
+            val hook = CombinedTopBar.hookMm(dia.toDouble(), result.footingThickness, coverMm)
+            if (straight <= 0.0) return@run
+            val total = straight + hook
+            entries.add(
+                BbsEntry(
+                    memberMark = mark,
+                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
+                    diameter = dia, shapeCode = 0, count = count,
+                    lengthA = straight, lengthB = hook,
+                    totalLengthPerBar = total,
+                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                )
+            )
+        }
         addRow(result.transBottomBars, widthMm - 2 * coverMm)
         return entries
     }

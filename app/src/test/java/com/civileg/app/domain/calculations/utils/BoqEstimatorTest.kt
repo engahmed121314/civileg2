@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -192,14 +193,12 @@ class BoqEstimatorTest {
 
         val rows = BoqEstimator.combinedFootingRows(result, "CF1")
 
-        // 3 quantity rows + a note row for the top mat (6x16, 12 cm2), whose bar length is not assessed: quantity 0, not in the steel row.
-        assertEquals(4, rows.size)
+        // 3 rows; the steel quantity (engine steelWeight) includes the top mat at cover to cover + one hook.
+        assertEquals(3, rows.size)
         assertEquals(7.5, rows[0].quantity, 1e-9)
         assertEquals(380.0, rows[1].quantity, 1e-9)
-        assertTrue(rows[1].description.contains("top steel NOT included"))
+        assertFalse(rows[1].description.contains("NOT"))
         assertEquals(2 * (5.2 + 2.4) * 0.6, rows[2].quantity, 1e-9)
-        assertTrue(rows[3].description.contains("NOT ASSESSED"))
-        assertEquals(0.0, rows[3].quantity, 0.0)
     }
 
     @Test

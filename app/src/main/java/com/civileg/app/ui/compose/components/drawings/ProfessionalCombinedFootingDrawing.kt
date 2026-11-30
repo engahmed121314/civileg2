@@ -403,11 +403,14 @@ fun ProfessionalCombinedFootingDrawing(
                 tblWidth * 0.08f, tblWidth * cfg.tableHeightFraction, tblWidth * 0.14f,
                 tblWidth * 0.14f, tblWidth * 0.20f, tblWidth * cfg.tableHeightFraction
             )
+            val topLenMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover)
+            val topHookMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(longTopDia, footingThickness, cover)
+            val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() + " hook" else ""
             val rows = buildList {
                 add(listOf("\u2460", "Long. bottom", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), lenMm.toInt().toString()))
                 add(listOf("\u2461", "Trans. bottom", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), widMm.toInt().toString()))
                 if (longTopCount > 0) {
-                    add(listOf("\u2462", "Long. top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), "NOT ASSESSED"))  // the engine has no cut-off or development length for the top bars
+                    add(listOf("\u2462", "Long. top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
                 }
             }
 

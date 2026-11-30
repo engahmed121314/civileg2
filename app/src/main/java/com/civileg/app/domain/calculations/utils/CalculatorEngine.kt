@@ -250,6 +250,10 @@ class CalculatorEngine @Inject constructor(
         val isCombined: Boolean = false,
         val distanceBetweenColumns: Double = 0.0,
         val reinforcementTopX: Int = 0,
+        /** Top bar straight length (mm, cover to cover) and hook tail (mm, 0 = none); source text in [topLengthSource]. */
+        val topBarLength: Double = 0.0,
+        val topBarHookLength: Double = 0.0,
+        val topLengthSource: String = "",
         val topBarDiameter: Int = 16,
         val reinforcementTopY: Int = 0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
@@ -2138,8 +2142,14 @@ class CalculatorEngine @Inject constructor(
             val barAreaSingle = PI / 4.0 * barDia * barDia
             val totalLengthX = numBarsX * lengthM
             val totalLengthY = numBarsY * widthM
-            // Bottom longitudinal + transverse only: the top mat has no assessed length (see reinforcementTopX), so it is not in this weight.
-            val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
+            // Top mat: cover to cover + one hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52).
+            val topDiaMm = topMat?.barDiameter ?: 0.0
+            val coverTopMm = footingEngine.getMinCover()
+            val topStraightMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverTopMm) else 0.0
+            val topHookMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, combinedRes.requiredThickness, coverTopMm) else 0.0
+            val totalLengthTop = topCount * (topStraightMm + topHookMm) / 1000.0
+            val topAreaSingle = PI / 4.0 * topDiaMm * topDiaMm
+            val steelWeight = ((totalLengthX + totalLengthY) * barAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
             val cost = concreteVolume * 120.0 + steelWeight * 1.5
             val safetyChecks = listOf(
                 DesignSafetyCheck("Soil Bearing", combinedRes.soilPressure, soil, "kPa", combinedRes.soilPressure <= soil),
@@ -2167,6 +2177,9 @@ class CalculatorEngine @Inject constructor(
                 distanceBetweenColumns = distance,
                 // Top mat between the columns (hogging strip moment) from the engine: ECPCombinedFooting.longTopAs / SBC / ACI topReinf. Null = no hogging, no top mat.
                 reinforcementTopX = topCount,
+                topBarLength = topStraightMm,
+                topBarHookLength = topHookMm,
+                topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
                 coverMm = footingEngine.getMinCover(),
                 assessmentIncomplete = combinedRes.assessmentIncomplete

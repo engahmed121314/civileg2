@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import kotlin.math.*
 
 /**
@@ -57,7 +58,12 @@ data class CombinedFootingResult(
     val isSafe: Boolean,
     val warnings: List<String>,
     /** Checks this model cannot make. Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
-    val assessmentIncomplete: List<String> = emptyList()
+    val assessmentIncomplete: List<String> = emptyList(),
+    /** Top (hogging) bar straight length, mm, cover to cover (L - 2 cover). 0 = no top mat. Source in [topLengthSource]. */
+    val topBarLength: Double = 0.0,
+    /** Tail of the single 90 deg hook per top bar, mm (12 phi). 0 = no hook included. */
+    val topBarHookLength: Double = 0.0,
+    val topLengthSource: String = ""
 )
 
 class ECPCombinedFooting {
@@ -385,9 +391,14 @@ class ECPCombinedFooting {
         val transWeight = if (transBottomBarResult.first > 0) {
             transBottomBarResult.first * PI * (transBottomBarResult.third / 2.0).pow(2) / 1e6 * width * STEEL_DENSITY  // transverse bars run across the width
         } else 0.0
-        // The top (hogging) bars are NOT in the weight: the engine computes their area and count but no cut-off or development length, so a weight
-        // would need an invented length (it used the full footing length). BOQ and BBS carry a "top steel not included" note instead.
-        val steelWeight = longBottomWeight + transWeight
+        // Top (hogging) bars: cover to cover plus one hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52). No cut-off is computed.
+        val topDia = longTopBarResult.third.toDouble()
+        val topStraightMm = if (longTopBarResult.first > 0) CombinedTopBar.straightMm(length * 1000.0, MIN_COVER) else 0.0
+        val topHookMm = if (longTopBarResult.first > 0) CombinedTopBar.hookMm(topDia, footingThickness, MIN_COVER) else 0.0
+        val longTopWeight = if (longTopBarResult.first > 0) {
+            longTopBarResult.first * PI * (topDia / 2.0).pow(2) / 1e6 * (topStraightMm + topHookMm) / 1000.0 * STEEL_DENSITY
+        } else 0.0
+        val steelWeight = longBottomWeight + longTopWeight + transWeight
 
         // ==================== 14. Final Safety Assessment ====================
         if (overReinforced) warnings.add("Flexure: K exceeds Rmax/gamma_c (ECP 203-2025 Eq 4-4, Table 4-1) in at least one section; increase the thickness")
@@ -428,7 +439,10 @@ class ECPCombinedFooting {
             steelWeight = steelWeight,
             isSafe = isSafe,
             warnings = warnings,
-            assessmentIncomplete = listOf(RIGIDITY_NOT_ASSESSED)
+            assessmentIncomplete = listOf(RIGIDITY_NOT_ASSESSED),
+            topBarLength = topStraightMm,
+            topBarHookLength = topHookMm,
+            topLengthSource = if (longTopBarResult.first > 0) CombinedTopBar.source(topDia, footingThickness, MIN_COVER) else ""
         )
     }
 

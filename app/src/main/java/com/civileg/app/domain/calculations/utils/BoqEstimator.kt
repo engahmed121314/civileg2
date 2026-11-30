@@ -133,14 +133,11 @@ object BoqEstimator {
         val lengthM = result.footingLength
         val widthM = result.footingWidth
         val formwork = 2 * (lengthM + widthM) * result.footingThickness / 1000.0
-        val hasTop = result.longTopAs > 0.0 && result.longTopBars.any { it.isDigit() }
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, if (hasTop) "Reinforcement steel - $mark (bottom longitudinal + transverse; top steel NOT included)" else "Reinforcement steel - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
-        // The engine sizes the top (hogging) mat but has no cut-off or development length for it, so no quantity is given and none is invented.
-        if (hasTop) rows.add(BoqRow((rows.size + 1).toString(), "Top steel - $mark: ${result.longTopBars} (${"%.1f".format(result.longTopAs)} cm2), bar length NOT ASSESSED, not in the steel quantity", "-", 0.0))
         if (blindingThicknessM > 0.0) {
             val blL = lengthM + 2 * workingSpaceM
             val blW = widthM + 2 * workingSpaceM
