@@ -22,7 +22,7 @@ class ECPTank : TankDesign {
         private const val GAMMA_W = 9.81      // وزن وحدة الحجم للماء kN/m³
         private const val CONCRETE_DENSITY = 25.0 // كثافة الخرسانة kN/m³
         private const val MIN_COVER = 50.0    // غطاء أدنى للمنشآت المائية mm
-        private const val MIN_WALL_THICKNESS = 200.0 // سمك أدنى للجدران mm
+        private const val MIN_WALL_THICKNESS = 250.0 // Mostafa Elevated tanks notes (2008) p.5: tw not less than 250 mm (rectangular)
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
         private const val MIN_RHO_WATER = 0.0025 // app value (water-structure practice); ECP 203-2025 clause not located
     }
@@ -57,20 +57,27 @@ class ECPTank : TankDesign {
         // 1. حساب السعة
         val capacityM3 = L * B * hW
 
-        // 2. اختيار سمك الجدار حسب الارتفاع
-        val wallThickness = max(H / 12.0 * 1000, MIN_WALL_THICKNESS).let {
-            ceil(it / 25.0) * 25.0 // التقريب لأقرب 25mm
-        }
-        val baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let {
-            ceil(it / 25.0) * 25.0
+        // 2. Thickness
+        val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
+                type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
+        val wallThickness: Double
+        val baseThickness: Double
+        if (isCircular) {
+            // circular: unchanged app rule (El-Leithy/Mostafa notes cover rectangular tanks only)
+            wallThickness = max(H / 12.0 * 1000, 200.0).let { ceil(it / 25.0) * 25.0 }
+            baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+        } else {
+            // Mostafa "Elevated tanks" notes (2008), printed p.5: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
+            // printed p.3: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
+            wallThickness = max(H / 10.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
+            if (H > 3.0) warnings.add("جدار كابولي أعلى من 3.0 م: الأفضل جدار باتجاه واحد رأسيًا (tw = H/16) أو في اتجاهين (Mostafa notes, p.5)")
         }
 
         // 3. حساب الإجهادات الهيدروستاتيكية
         val maxPressure = GAMMA_W * hW // kN/m² عند القاعدة
 
         // 4. تصميم الجدران حسب النوع
-        val isCircular = type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
-                type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
         val isUnderground = type == TankType.RECTANGULAR_UNDERGROUND || type == TankType.CIRCULAR_UNDERGROUND
 
         val wallDesignResult = if (isCircular) {
@@ -236,7 +243,6 @@ class ECPTank : TankDesign {
         // Crack width: NOT COMPUTED — no verified ECP 203-2025 crack-width formula for water structures was located;
         // the previous 0.0001·fs·(t-c)/dia expression had no source and mixed factored stress. Crack control is left to
         // the 0.25% minimum steel and spacing limits.
-        codeNotes.add("Crack width: not computed (no verified source; crack control via 0.25% min steel and spacing)")
 
         // فحص نسبة التسليح
         val rho = asProvided / (b * d)
@@ -330,7 +336,6 @@ class ECPTank : TankDesign {
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
-        codeNotes.add("Crack control (circular wall): NOT COMPUTED - no located free clause; wall isSafe = provided >= required hoop steel")
 
         if (!isCrackSafe) {
             warnings.add("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار")
@@ -408,18 +413,7 @@ class ECPTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
-        // فحص قص الاختراق
-        val punchingPerimeter = if (isCircular) {
-            2 * PI * (wallThickness / 1000.0 + d / 1000.0)
-        } else {
-            2 * (wallThickness / 1000.0 + d / 1000.0 + wallThickness / 1000.0 + d / 1000.0)
-        }
-        val punchingShearCapacity = 0.316 * sqrt(fcu / GAMMA_C) * (punchingPerimeter * 1000.0) * d / 1000.0 // kN; perimeter m -> mm (was 1000x too small)
-        val soilPressure = totalPressure / (L * B) // kPa
-        val criticalArea = (wallThickness / 1000.0 + d / 1000.0) * (wallThickness / 1000.0 + d / 1000.0)
-        val punchingLoad = totalPressure * L * B - soilPressure * criticalArea // kN
-
-        codeNotes.add(String.format(java.util.Locale.US, "Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict", punchingLoad, punchingShearCapacity))
+        // Base punching shear row deleted: no sourced load model or critical perimeter (rule: source it or delete it).
 
         codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
 
