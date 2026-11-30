@@ -223,6 +223,9 @@ class CombinedFootingViewModel @Inject constructor(
                         "q Min" to "${"%.1f".format(ecpRes.qMin)} kN/m²",
                         "Long Bottom Rebar" to ecpRes.longBottomBars,
                         "Long Top Rebar" to ecpRes.longTopBars,
+                        "Long Top Cut Length (BBS mark 02)" to (if (ecpRes.topBarLength > 0.0)
+                            "${"%.0f".format(ecpRes.topBarLength)} mm" + (if (ecpRes.topBarHookLength > 0.0) " + ${"%.0f".format(ecpRes.topBarHookLength)} mm hook" else ", hook not included") +
+                            ". ${com.civileg.app.domain.calculations.utils.CombinedTopBar.BEND_NOTE}. ${ecpRes.topLengthSource}" else "-"),
                         "Trans Bottom Rebar" to ecpRes.transBottomBars,
                         "One-Way Shear" to if (ecpRes.oneWayShearSafe) "PASS" else "FAIL",
                         "Punching Col 1" to if (ecpRes.punchingCol1Safe) "PASS" else "FAIL",

@@ -145,7 +145,10 @@ class ECPShearWall : ShearWallDesign {
         val horzRebar = designHorizontalReinforcement(input, Vc, d, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
         ws?.let {
             it.muProv = horzRebar.providedArea / (bw * 1000.0)   // mu_st = Ast/(b s), Eq 4-34
-            it.qumax = ECP2025WallShear.wallQumax(it.qc, it.muProv, input.fyv, GAMMA_S, input.fcu, GAMMA_C)
+            // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
+            // (steel is not enlarged in that case, a minimum-steel qumax would wrongly suggest more steel helps).
+            it.qumax = if (it.qu > it.cap) it.cap
+                else ECP2025WallShear.wallQumax(it.qc, it.muProv, input.fyv, GAMMA_S, input.fcu, GAMMA_C)
         }
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,

@@ -1798,7 +1798,7 @@ object PdfDrawingGenerator {
                 "${if (topBarCount > 1) ((footingWidth - 2 * cover) / (topBarCount - 1)).toInt() else footingWidth.toInt()}mm", "Top, ${com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(footingLength, cover).toInt()}" +
                     com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topBarDia, footingThickness, cover).let { if (it > 0.0) "+${it.toInt()} hk" else "" })) else emptyList())
         )
-        if (topBarCount > 0) canvas.drawText("Top bars L3: length in mm, cover to cover + one 90 deg hook (12 phi), no cut-off. " + com.civileg.app.domain.calculations.utils.CombinedTopBar.SHORT, 80f, H * 0.58f + 32f + 3 * 28f + 24f, textPaint(DIM_TEXT, 13f, false))
+        if (topBarCount > 0) canvas.drawText("Top bars L3: length in mm, cover to cover + one 90 deg hook (12 phi), no cut-off. " + com.civileg.app.domain.calculations.utils.CombinedTopBar.SHORT + ". " + com.civileg.app.domain.calculations.utils.CombinedTopBar.BEND_NOTE, 80f, H * 0.58f + 32f + 3 * 28f + 24f, textPaint(DIM_TEXT, 13f, false))
 
         // Soil pressure info
         if (soilPressureMax > 0) {
@@ -3580,7 +3580,9 @@ object PdfDrawingGenerator {
         hMeshDia: Double = 0.0,
         hMeshSpacing: Double = 0.0,
         spanToDepth: Double = 0.0,
-        codeLabel: String = "ECP 203-2025"
+        codeLabel: String = "ECP 203-2025",
+        /** Strength label for the schedule: "f'cu" on ECP, "f'c" on ACI/SBC. */
+        fcLabel: String = "f'cu"
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3673,7 +3675,7 @@ object PdfDrawingGenerator {
         val tx = 430f; var ty = secT + 6f
         canvas.drawText("View 3: Schedule", tx, secT - 14f, titleP)
         fun row(text: String) { canvas.drawText(text, tx, ty, textP); ty += 22f }
-        row("fcu = ${"%.0f".format(fcu)} MPa,  fy = ${"%.0f".format(fy)} MPa")
+        row("$fcLabel = ${"%.0f".format(fcu)} MPa,  fy = ${"%.0f".format(fy)} MPa")
         if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")

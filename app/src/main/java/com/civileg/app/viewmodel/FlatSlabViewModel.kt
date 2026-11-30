@@ -177,12 +177,12 @@ class FlatSlabViewModel @Inject constructor(
                     "Ly" to "${input.ly / 1000.0} m",
                     "Thickness" to "${input.slabThickness} mm",
                     "Column" to "${input.columnWidth}×${input.columnDepth} mm",
-                    "f'cu / f'c" to "${input.fcu} MPa",
+                    (if (lastCode == DesignCode.ECP) "fcu (cube)" else "f'c (cylinder)") to "${input.fcu} MPa",
                     "fy" to "${input.fy} MPa",
                     "DL (finish)" to "${input.floorFinish} kN/m²",
                     "LL" to "${input.liveLoad} kN/m²",
                     "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
-                    "Design Code" to lastCode.version   // the app names the code family; no edition is claimed beyond what each cited check states
+                    "Design Code" to (if (lastCode == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-18 text" else lastCode.version)   // the app names the code family; no edition is claimed beyond what each cited check states
                 )
 
                 val resultsMap = mapOf(
@@ -235,7 +235,7 @@ class FlatSlabViewModel @Inject constructor(
                         res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, sourceSupported = lastCode == DesignCode.ECP)
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.flatSlabRows(
                         res, input.lx / 1000.0, input.ly / 1000.0, "FS1"
@@ -278,7 +278,7 @@ class FlatSlabViewModel @Inject constructor(
         val res = _result.value ?: return
         viewModelScope.launch {
             try {
-                repository.saveFlatSlabDesign(projectId, name, res)
+                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }

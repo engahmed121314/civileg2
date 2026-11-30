@@ -380,10 +380,13 @@ class ECPFlatSlab : FlatSlabDesign {
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
         // Strip moments, flexure and deflection are only meaningful when the empirical method applies.
         val knownFail = !punchingResult.isSafe || !outerOk || !minThkOk || (applicable && (!flexureOk || !deflOk))
-        val overallSafe = !knownFail && applicable
-        val notAssessedReason = if (!applicable && !knownFail)
-            "Not assessed: the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasons.joinToString(", ") + "); strip moments, flexure and deflection are not computed"
-        else null
+        // Item 3-b (section d/2 beyond the reinforced zone, Fig 4-14) is not implemented: with studs the verdict stays INCOMPLETE, never SAFE.
+        val item3bOpen = studsDesigned
+        val overallSafe = !knownFail && applicable && !item3bOpen
+        val naParts = mutableListOf<String>()
+        if (!applicable) naParts.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasons.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
+        if (item3bOpen) naParts.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
+        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) "Not assessed: " + naParts.joinToString("; ") else null
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4

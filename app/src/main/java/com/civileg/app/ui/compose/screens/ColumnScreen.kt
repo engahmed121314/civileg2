@@ -477,22 +477,38 @@ fun ColumnScreen(
                         3 -> (400 * wRatio).toInt().coerceIn(250, 550)
                         else -> (700 * wRatio).toInt().coerceIn(450, 1000)
                     }
-                    // The sheet is the same in every view mode; size the card to the fitted sheet so no empty dark area is left below it.
-                    val fittedHeight = remember(uiState.result, screenW) {
-                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    // View chips on a DXF sheet: الكل = the full sheet, منظور = the elevation with starter hook and lap, قطاع = the cross-section with its mark legend,
+                    // حديد = bar shapes and schedule. Each part is the same drawing code as the full sheet, so every chip equals the calculation.
+                    val views = remember(uiState.result, uiState.resultIsStale) { viewModel.drawingViews() }
+                    // What a chip cannot draw from the data is said in words, not guessed.
+                    val notDrawn: String? = when {
+                        views == null -> null
+                        views.isCircular && (selectedViewMode == 1 || selectedViewMode == 3) -> stringResource(R.string.column_view_circular_not_drawn)
+                        !views.fullSheet && selectedViewMode == 1 -> stringResource(R.string.column_view_side_not_drawn)
+                        !views.fullSheet && selectedViewMode == 3 -> stringResource(R.string.column_view_rebar_not_drawn)
+                        else -> null
                     }
+                    // Size the card to the fitted part (or the fitted sheet) so no empty dark area is left below it.
+                    val fittedHeight = remember(uiState.result, screenW, selectedViewMode, notDrawn) {
+                        if (notDrawn != null) 260
+                        else viewModel.buildDxfDrawing(selectedViewMode)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
+                    Column {
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.column_drawing_title),
                         subtitle = stringResource(R.string.column_drawing_subtitle),
                         drawingHeightDp = fittedHeight ?: drawingHeight,
-                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_perspective), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
+                        viewModes = listOf(stringResource(R.string.column_view_all), stringResource(R.string.column_view_side), stringResource(R.string.column_view_section), stringResource(R.string.column_view_rebar)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
                             run {
-                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing() }
-                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(selectedViewMode) }
+                if (notDrawn != null) Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                    AppText(notDrawn, color = Color(0xCCFFFFFF), style = MaterialTheme.typography.bodyMedium)
+                }
+                else if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalColumnDrawing(
                                 columnWidth = result.width.toDouble(),
                                 columnDepth = result.depth.toDouble(),
@@ -517,6 +533,11 @@ fun ColumnScreen(
             }
                         }
                     )
+                    // A part view hides the review notes of the sheet, so say where they are.
+                    if (views != null && selectedViewMode != 0 && notDrawn == null) {
+                        AppText(stringResource(R.string.column_view_part_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    }
                 }
             }
         }

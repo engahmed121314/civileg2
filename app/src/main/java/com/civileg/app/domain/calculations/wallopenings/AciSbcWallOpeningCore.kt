@@ -1,0 +1,429 @@
+package com.civileg.app.domain.calculations.wallopenings
+
+import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Shared ACI 318M-14 / SBC 304-CR-2018 engine for a wall opening lintel.
+ *
+ * The two codes print the same clause numbering (SBC 304-CR is adopted from
+ * ACI 318-14 with amendments); the one amendment that changes a number used
+ * here is the lintel shear equation, selected per lane by [Lane.sbcShear].
+ *
+ * Every equation cites its printed page. ACI pages refer to ACI 318M-14
+ * (metric), SBC pages to SBC 304-CR-18:
+ *  - phi = 0.90 flexure (tension-controlled), 0.75 shear: Table 21.2.1 ..... ACI p. 341 / SBC p. 169
+ *  - Tension-controlled boundary et >= ety + 0.003: Table 21.2.2;
+ *    ety = fy/Es (21.2.2.1); Es = 200,000 MPa (20.2.2.2) ................. ACI p. 341, 327 / SBC p. 168-169, 158
+ *  - Stress block 0.85fc': 22.2.2.4.1; beta1: Table 22.2.2.4.3 ........... ACI p. 348-349 / SBC p. 172
+ *  - As,min beam: 9.6.1.2 ............................................... ACI p. 137 / SBC p. 68
+ *  - Shear critical section at d from support face: 9.4.3.2 ............. ACI p. 132 / SBC p. 67
+ *  - Vc (ACI): 0.17*lambda*sqrt(fc')*bw*d, 22.5.5.1 .................... ACI p. 354
+ *  - Vc (SBC): detailed Table 22.5.5.1, least of rows (a)-(c) ........... SBC p. 182
+ *    (SBC 22.5.5.1, p. 174, prints the check form "Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)"
+ *     and does NOT print the 0.17 equation; the 0.17 form is never used on the SBC lane.)
+ *  - Vs = Av*fyt*d/s: 22.5.10.5.3 ...................................... ACI p. 359 / SBC p. 176
+ *  - Av,min/s: Table 9.6.3.3 ........................................... ACI p. 139 / SBC p. 69
+ *  - Stirrup max spacing: Table 9.7.6.2.2 .............................. ACI p. 146 / SBC p. 71
+ *  - Deep-beam screen (clear span <= 4h): 9.9.1.1 ...................... ACI p. 151 / SBC p. 72
+ *  - Deep beams by strut-and-tie (Chapter 23): 9.9.1.3 ................. ACI p. 151 / SBC p. 72
+ *  - Deep-beam dimensional limit Vu <= phi*0.83*sqrt(fc')*bw*d: 9.9.2.1  ACI p. 151 / SBC p. 72
+ *  - Deep-beam distributed reinforcement 0.0025 each way: 9.9.3.1 ...... ACI p. 151-152 / SBC p. 72
+ *  - Deep-beam spacing <= min(d/5, 300): 9.9.4.3 ....................... ACI p. 152 / SBC p. 73
+ *  - Opening trim bars (2 Dia16 two-layer, 1 Dia16 single-layer): 11.7.5.1 ACI p. 170-171 / SBC p. 85
+ *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI p. 169 / SBC p. 85
+ *  - Wall minimum ratios: Table 11.6.1 (condition: 11.6.1) ............. ACI p. 168-169 / SBC p. 88
+ *  - Wall bar spacing <= min(3h, 450): 11.7.2.1 / 11.7.3.1 ............. ACI p. 169 / SBC p. 85
+ *  - lambda = 1.0 normalweight: Table 19.2.4.2 ......................... ACI p. 316 / SBC p. 152
+ *
+ * Analysis model (NOT a code provision, stated to the user in codeNotes):
+ * the lintel is the wall strip above the opening, simply supported on the
+ * wall piers, span L = min(pier center-to-center, clear span + d), uniform
+ * factored load w (kN/m) whose factored basis the user confirms on screen.
+ *
+ * fc' note: the strength input is treated as the cylinder strength fc'
+ * directly. No cube-to-cylinder conversion is applied on these lanes.
+ *
+ * Deleted unsourced legacy rules (no code basis, removed not repaired):
+ * allowable-stress factors 0.40/0.42 of fcu, sill steel = 0.6 x header steel,
+ * the 1.6 stress-concentration factor, "0.25% of lost concrete area" rules,
+ * and the fixed t-60/t-50 effective depths.
+ *
+ * Verdict is tri-state (WallOpeningDesign.Status): PASS only when every
+ * flexure/shear check passes and the user confirmed the factored load basis;
+ * FAIL for a real failed check (it outranks any NOT ASSESSED wording);
+ * NOT_ASSESSED for the deep-beam strut-and-tie case or an unconfirmed load.
+ */
+internal class AciSbcWallOpeningCore(private val lane: Lane) {
+
+    internal data class Lane(
+        val codeName: String,
+        /** true = SBC lane: Vc from Table 22.5.5.1 (p. 182); false = ACI lane: 0.17 equation (p. 354). */
+        val sbcShear: Boolean,
+        val pPhi: String,               // Table 21.2.1 page
+        val pTensionControlled: String, // Table 21.2.2 page
+        val pEs: String,                // 20.2.2.2 page
+        val pStressBlock: String,       // 22.2.2.4.1 page
+        val pBeta1: String,             // Table 22.2.2.4.3 page
+        val pAsMin: String,             // 9.6.1.2 page
+        val pShearSection: String,      // 9.4.3.2 page
+        val pVc: String,                // 22.5.5.1 / Table 22.5.5.1 page
+        val pVs: String,                // 22.5.10.5.3 page
+        val pAvMin: String,             // Table 9.6.3.3 page
+        val pSmax: String,              // Table 9.7.6.2.2 page
+        val pDeepScreen: String,        // 9.9.1.1 page
+        val pDeepLimit: String,         // 9.9.2.1 page
+        val pDeepReinf: String,         // 9.9.3.1 page
+        val pDeepSpacing: String,       // 9.9.4.3 page
+        val pTrim: String,              // 11.7.5.1 page
+        val pTwoLayers: String,         // 11.7.2.3 page
+        val pWallMin: String,           // Table 11.6.1 page
+        val pWallSpacing: String,       // 11.7.2.1 / 11.7.3.1 page
+        val pLambda: String             // Table 19.2.4.2 page
+    )
+
+    companion object {
+        private const val PHI_FLEX = 0.90    // Table 21.2.1, tension-controlled
+        private const val PHI_SHEAR = 0.75   // Table 21.2.1
+        private const val ES_MPA = 200_000.0 // 20.2.2.2
+        private const val LAMBDA = 1.0       // Table 19.2.4.2, normalweight
+        private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        private val STIRRUP_DIAS = doubleArrayOf(8.0, 10.0, 12.0)
+        private const val MAX_BARS_ONE_LAYER = 4           // detailing choice, not a code rule
+        private const val MIN_PRACTICAL_STIRRUP_S = 100.0  // detailing choice, not a code rule
+
+        private fun area(dia: Double) = PI * dia * dia / 4.0
+
+        /** beta1 per Table 22.2.2.4.3 (ACI p. 349 / SBC p. 172). */
+        internal fun beta1(fc: Double): Double = when {
+            fc <= 28.0 -> 0.85
+            fc >= 55.0 -> 0.65
+            else -> 0.85 - 0.05 * (fc - 28.0) / 7.0
+        }
+
+        private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
+    }
+
+    private data class Trial(
+        val stirrupDia: Double,
+        val barDia: Double,
+        val d: Double,
+        val spanMm: Double,             // analysis-model span L
+        val mu: Double,                 // kN.m
+        val asReq: Double,
+        val asDesign: Double,
+        val bars: WallOpeningDesign.ReinforcementResult,
+        val vuKn: Double,
+        val vcN: Double,
+        val stirrupLegs: Int,
+        val stirrupS: Double,
+        val vsProvN: Double,
+        val phiVnN: Double,
+        val phiMnKNm: Double,
+        val ok: Boolean,
+        val notes: List<String>
+    )
+
+    fun design(inputs: WallOpeningDesign.Inputs): WallOpeningDesign.Result {
+        InputGuard.notNull("inputs", inputs)
+        InputGuard.positive("wallHeightMm", inputs.wallHeightMm)
+        InputGuard.positive("wallThicknessMm", inputs.wallThicknessMm)
+        InputGuard.positive("openingWidthMm", inputs.openingWidthMm)
+        InputGuard.positive("openingHeightMm", inputs.openingHeightMm)
+        InputGuard.nonNegative("openingFromBaseMm", inputs.openingFromBaseMm)
+        InputGuard.positive("wallLengthMm", inputs.wallLengthMm)
+        InputGuard.positive("fcu", inputs.fcu)   // treated as fc' (cylinder) on this lane; see codeNotes
+        InputGuard.positive("fy", inputs.fy)
+        InputGuard.nonNegative("loadAboveOpeningKNm", inputs.loadAboveOpeningKNm)
+        InputGuard.nonNegative("coverMm", inputs.coverMm)
+        InputGuard.require(
+            inputs.openingWidthMm < inputs.wallLengthMm,
+            "Opening width must be less than wall length / يجب أن يكون عرض الفتحة أقل من طول الحائط"
+        )
+        InputGuard.require(
+            inputs.openingFromBaseMm + inputs.openingHeightMm < inputs.wallHeightMm,
+            "Opening must fit within wall height / يجب أن تقع الفتحة بالكامل داخل ارتفاع الحائط"
+        )
+        val offset = inputs.openingOffsetFromLeftMm
+            ?: ((inputs.wallLengthMm - inputs.openingWidthMm) / 2.0)
+        InputGuard.require(
+            offset >= 0.0 && offset + inputs.openingWidthMm <= inputs.wallLengthMm,
+            "Opening must fit within wall length / يجب أن تقع الفتحة داخل طول الحائط"
+        )
+
+        val warnings = mutableListOf<String>()
+        val steps = mutableListOf<String>()
+        val codeNotes = mutableListOf<String>()
+
+        val b = inputs.wallThicknessMm
+        val fc = inputs.fcu   // cylinder strength fc' for this lane
+        val fy = inputs.fy
+        val cover = inputs.coverMm
+        val clear = inputs.openingWidthMm
+        val w = inputs.loadAboveOpeningKNm
+        val h = inputs.wallHeightMm - inputs.openingFromBaseMm - inputs.openingHeightMm
+        val pierLeft = offset
+        val pierRight = inputs.wallLengthMm - offset - clear
+        val cToC = clear + pierLeft / 2.0 + pierRight / 2.0
+        steps.add("Lintel: strip of wall above the opening, h = ${fmt(inputs.wallHeightMm)} - ${fmt(inputs.openingFromBaseMm)} - ${fmt(inputs.openingHeightMm)} = ${fmt(h)} mm, bw = wall thickness = ${fmt(b)} mm")
+        steps.add("Clear span Ln = opening width = ${fmt(clear)} mm; piers ${fmt(pierLeft)} / ${fmt(pierRight)} mm; factored load w = ${fmt1(w)} kN/m")
+
+        // Deep-beam screen: 9.9.1.1(a), clear span <= 4h.
+        val deep = clear <= 4.0 * h
+
+        // ── trial loop (BEAM mode only): pick stirrup + bottom bar diameter ──
+        var chosen: Trial? = null
+        var firstOk: Trial? = null
+        var firstFailing: Trial? = null
+        var last: Trial? = null
+        if (!deep) {
+            loop@ for (sd in STIRRUP_DIAS) {
+                for (bd in BAR_DIAS) {
+                    val tr = evaluate(sd, bd, h, b, fc, fy, cover, w, clear, cToC)
+                    last = tr
+                    if (tr.d <= 0.0) continue
+                    if (tr.ok) {
+                        if (firstOk == null) firstOk = tr
+                        if (tr.bars.numberOfBars <= MAX_BARS_ONE_LAYER && tr.stirrupS >= MIN_PRACTICAL_STIRRUP_S) {
+                            chosen = tr
+                            break@loop
+                        }
+                    } else if (firstFailing == null) firstFailing = tr
+                }
+            }
+        }
+        val tr = chosen ?: firstOk ?: firstFailing ?: last
+        // Effective depth for the deep-beam checks uses the smallest stirrup/bar trial.
+        val d = tr?.d ?: (h - cover - STIRRUP_DIAS[0] - BAR_DIAS[0] / 2.0)
+        val noSection = h - cover - STIRRUP_DIAS[0] - BAR_DIAS[0] / 2.0 <= 0.0
+
+        val status: WallOpeningDesign.Status
+        var util = 0.0
+        if (noSection) {
+            warnings.add("Lintel depth above the opening is too small (h = ${fmt(h)} mm) for cover, stirrup and bar. Increase the distance between the opening and the top of the wall.")
+            status = WallOpeningDesign.Status.FAIL
+        } else if (deep) {
+            // STRUT_AND_TIE mode: 9.9.1.3 sends deep beams to Chapter 23, not implemented here.
+            val vuKn = w * clear / 2000.0   // reaction at the pier face, analysis model
+            val limitN = PHI_SHEAR * 0.83 * sqrt(fc) * b * d
+            steps.add("Deep-beam screen (9.9.1.1, ${lane.pDeepScreen}): Ln = ${fmt(clear)} mm <= 4h = ${fmt(4.0 * h)} mm -> deep beam")
+            steps.add("Dimensional limit (9.9.2.1, ${lane.pDeepLimit}): Vu = ${fmt1(vuKn)} kN <= phi*0.83*sqrt(fc')*bw*d = ${fmt1(limitN / 1000.0)} kN (phi = 0.75, ${lane.pPhi})")
+            status = if (vuKn * 1000.0 > limitN) {
+                warnings.add(0, "Vu = ${fmt1(vuKn)} kN exceeds phi*0.83*sqrt(fc')*bw*d = ${fmt1(limitN / 1000.0)} kN (9.9.2.1, ${lane.pDeepLimit}): increase wall thickness, lintel depth or fc'.")
+                WallOpeningDesign.Status.FAIL
+            } else {
+                WallOpeningDesign.Status.NOT_ASSESSED
+            }
+            warnings.add(if (status == WallOpeningDesign.Status.FAIL) 1 else 0,
+                "Lintel is a deep beam (9.9.1.1, ${lane.pDeepScreen}): design by strut-and-tie per 9.9.1.3 / Chapter 23 is required and is not implemented here. Verdict: NOT ASSESSED; the 9.9.2.1 dimensional check still applies and can FAIL.")
+            util = if (limitN > 0.0) vuKn * 1000.0 / limitN else Double.POSITIVE_INFINITY
+        } else {
+            tr!!
+            steps.add("Analysis model (not a code provision): simply supported span L = min(c/c piers = ${fmt1(cToC)}, Ln + d = ${fmt1(clear + d)}) = ${fmt1(tr.spanMm)} mm; Mu = w*L^2/8 = ${fmt1(w)} x ${"%.2f".format(tr.spanMm / 1000.0)}^2/8 = ${"%.2f".format(tr.mu)} kN.m")
+            steps.add("d = ${fmt(h)} - ${fmt(cover)} - ${fmt(tr.stirrupDia)} - ${fmt(tr.barDia)}/2 = ${fmt1(tr.d)} mm")
+            steps.add("Bottom bars: ${tr.bars.numberOfBars}T${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (required ${fmt1(tr.asDesign)} mm2 incl. As,min 9.6.1.2, ${lane.pAsMin})")
+            steps.add("Shear at d from face (9.4.3.2, ${lane.pShearSection}): Vu = ${fmt1(tr.vuKn)} kN; Vc = ${fmt1(tr.vcN / 1000.0)} kN (${if (lane.sbcShear) "Table 22.5.5.1, ${lane.pVc}" else "22.5.5.1, ${lane.pVc}"}); stirrups T${tr.stirrupDia.toInt()} x ${tr.stirrupLegs} legs @ ${fmt(tr.stirrupS)} mm (Vs = ${fmt1(tr.vsProvN / 1000.0)} kN, 22.5.10.5.3, ${lane.pVs}; Av,min Table 9.6.3.3, ${lane.pAvMin}; s,max Table 9.7.6.2.2, ${lane.pSmax}) -> phi*Vn = ${fmt1(tr.phiVnN / 1000.0)} kN")
+            tr.notes.forEach { warnings.add(it) }
+            var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
+            if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
+                st = WallOpeningDesign.Status.NOT_ASSESSED
+                warnings.add("Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
+            }
+            status = st
+            util = max(tr.mu / max(tr.phiMnKNm, 1e-9), max(tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9), tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)))
+        }
+
+        // ── wall mesh rows ────────────────────────────────────────────────
+        val twoLayers = b > 250.0                       // 11.7.2.3
+        val layers = if (twoLayers) 2 else 1
+        val rhoV: Double
+        val rhoH: Double
+        val meshCap: Double
+        val meshRef: String
+        if (deep) {
+            rhoV = 0.0025; rhoH = 0.0025                // 9.9.3.1
+            meshCap = min(d / 5.0, 300.0)               // 9.9.4.3
+            meshRef = "9.9.3.1 / 9.9.4.3, ${lane.pDeepReinf}"
+        } else {
+            if (fy >= 420.0) { rhoV = 0.0012; rhoH = 0.0020 } else { rhoV = 0.0015; rhoH = 0.0025 } // Table 11.6.1
+            meshCap = min(3.0 * b, 450.0)               // 11.7.2.1 / 11.7.3.1
+            meshRef = "Table 11.6.1, ${lane.pWallMin}"
+        }
+        val vDia = 10.0                                  // detailing choice
+        val hDia = 8.0                                   // detailing choice
+        val asVFace = rhoV * b * 1000.0 / layers
+        val asHFace = rhoH * b * 1000.0 / layers
+        val vSpacing = min(meshCap, floorTo5(area(vDia) * 1000.0 / asVFace))
+        val hSpacing = min(meshCap, floorTo5(area(hDia) * 1000.0 / asHFace))
+        steps.add("Wall mesh ($meshRef): vertical ${fmt1(rhoV * 100)}% = ${fmt(asVFace)} mm2/m per face -> T${vDia.toInt()}@${fmt(vSpacing)}; horizontal ${fmt1(rhoH * 100)}% = ${fmt(asHFace)} mm2/m per face -> T${hDia.toInt()}@${fmt(hSpacing)}")
+
+        // ── opening trim bars: 11.7.5.1 ───────────────────────────────────
+        val trimBars = if (twoLayers) 2 else 1
+        val trim = WallOpeningDesign.ReinforcementResult(
+            barDiameterMm = 16.0,
+            numberOfBars = trimBars,
+            spacingMm = 0.0,
+            areaProvidedMm2 = trimBars * area(16.0),
+            areaRequiredMm2 = trimBars * area(16.0),
+            isSafe = true
+        )
+        steps.add("Opening trim (11.7.5.1, ${lane.pTrim}): ${trimBars}T16 around the opening on each side, anchored to develop fy at the corners")
+
+        codeNotes.add("${lane.codeName}: the strength input on this page is the cylinder strength fc' (MPa); no cube-to-cylinder conversion is applied on this lane.")
+        codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
+        codeNotes.add("lambda = 1.0 (normalweight concrete), Table 19.2.4.2, ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, Table 21.2.1, ${lane.pPhi}.")
+        if (lane.sbcShear) {
+            codeNotes.add("SBC 22.5.5.1 (p. 174) as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304-CR-18 and is not used. Vc here is computed by the detailed Table 22.5.5.1 (p. 182), least of rows (a)-(c).")
+        }
+        if (!deep) {
+            codeNotes.add("Wall mesh minima from Table 11.6.1 (${lane.pWallMin}) whose condition (in-plane Vu <= 0.5*phi*Vc, 11.6.1) is not computed on this page; the ratios shown are the table minimums.")
+        }
+        codeNotes.add("Detailing choices, not code requirements: stirrup legs = 2, bar/mesh diameters (T8-T25, mesh T10/T8), up to $MAX_BARS_ONE_LAYER bottom bars in one layer, stirrup spacing not under ${fmt(MIN_PRACTICAL_STIRRUP_S)} mm.")
+        codeNotes.add("No sill formula exists in ${lane.codeName} for this configuration; the sill row is omitted rather than invented.")
+
+        val designed = !deep && !noSection && tr != null
+        val detail = WallOpeningDesign.LintelDetail(
+            depthMm = h,
+            effectiveDepthMm = max(d, 0.0),
+            spanMm = tr?.spanMm ?: 0.0,
+            clearSpanMm = clear,
+            spanToDepth = if (d > 0.0 && tr != null) tr.spanMm / d else 0.0,
+            mode = if (noSection) "NO_SECTION" else if (deep) "STRUT_AND_TIE" else "BEAM",
+            designMomentKNm = tr?.mu ?: 0.0,
+            designShearKN = tr?.vuKn ?: (w * clear / 2000.0),
+            shearStressMpa = if (d > 0.0) (tr?.vuKn ?: (w * clear / 2000.0)) * 1000.0 / (b * d) else 0.0,
+            shearStressLimitMpa = if (d > 0.0) {
+                if (deep) PHI_SHEAR * 0.83 * sqrt(fc) else (tr?.phiVnN ?: 0.0) / (b * d)
+            } else 0.0,
+            stirrupDiaMm = if (designed) tr!!.stirrupDia else 0.0,
+            stirrupLegs = if (designed) tr!!.stirrupLegs else 0,
+            stirrupSpacingMm = if (designed) tr!!.stirrupS else 0.0,
+            verticalMeshDiaMm = vDia,
+            verticalMeshSpacingMm = vSpacing,
+            horizontalMeshDiaMm = hDia,
+            horizontalMeshSpacingMm = hSpacing,
+            openingOffsetLeftMm = offset,
+            coverMm = cover,
+            utilization = util
+        )
+
+        val vRes = WallOpeningDesign.ReinforcementResult(
+            barDiameterMm = vDia,
+            numberOfBars = ceil(1000.0 / vSpacing).toInt(),
+            spacingMm = vSpacing,
+            areaProvidedMm2 = area(vDia) * 1000.0 / vSpacing,
+            areaRequiredMm2 = asVFace,
+            isSafe = area(vDia) * 1000.0 / vSpacing >= asVFace
+        )
+
+        return WallOpeningDesign.Result(
+            openingReinforcement = trim,
+            headerBeamReinforcement = if (designed) tr!!.bars else EMPTY,
+            sillReinforcement = EMPTY,
+            verticalReinforcementEachSide = vRes,
+            maxStressMpa = 0.0,
+            status = status,
+            warnings = warnings,
+            codeNotes = codeNotes,
+            calculationSteps = steps,
+            lintel = detail
+        )
+    }
+
+    private fun evaluate(
+        sd: Double, bd: Double, h: Double, b: Double, fc: Double, fy: Double, cover: Double,
+        w: Double, clear: Double, cToC: Double
+    ): Trial {
+        val d = h - cover - sd - bd / 2.0
+        val notes = mutableListOf<String>()
+        if (d <= 0.0) {
+            return Trial(sd, bd, d, 0.0, 0.0, 0.0, 0.0, EMPTY, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, false, notes)
+        }
+        val l = min(cToC, clear + d)                    // analysis-model span
+        val lM = l / 1000.0
+        val lnM = clear / 1000.0
+        val mu = w * lM * lM / 8.0                      // kN.m
+        val muN = mu * 1e6
+
+        // ── flexure: rectangular stress block (22.2.2.4.1), phi = 0.90 (Table 21.2.1) ──
+        var ok = true
+        val disc = d * d - 2.0 * (muN / PHI_FLEX) / (0.85 * fc * b)
+        val asReq: Double
+        if (disc <= 0.0) {
+            asReq = Double.POSITIVE_INFINITY
+            ok = false
+            notes.add("Mu/phi exceeds the compression-block capacity of the section (22.2.2.4.1, ${lane.pStressBlock}): increase lintel depth, wall thickness or fc'.")
+        } else {
+            val a = d - sqrt(disc)
+            asReq = 0.85 * fc * b * a / fy
+            // tension-controlled boundary: et >= ety + 0.003 (Table 21.2.2; ety = fy/Es, 21.2.2.1)
+            val c = a / beta1(fc)
+            val et = 0.003 * (d - c) / c
+            val boundary = fy / ES_MPA + 0.003
+            if (et < boundary) {
+                ok = false
+                notes.add("Section is not tension-controlled (et = ${"%.4f".format(et)} < ${"%.4f".format(boundary)}, Table 21.2.2, ${lane.pTensionControlled}): phi = 0.90 is not valid; increase lintel depth.")
+            }
+        }
+        val asMin = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * b * d     // 9.6.1.2
+        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, asMin)
+        val barArea = area(bd)
+        val n = max(2, ceil(asDesign / barArea).toInt())
+        val provided = n * barArea
+        val bars = WallOpeningDesign.ReinforcementResult(
+            barDiameterMm = bd,
+            numberOfBars = n,
+            spacingMm = b / n,
+            areaProvidedMm2 = provided,
+            areaRequiredMm2 = asDesign,
+            isSafe = provided >= asDesign && !asReq.isInfinite()
+        )
+
+        // ── shear at d from the support face (9.4.3.2) ─────────────────────
+        val vuKn = w * max(lnM / 2.0 - d / 1000.0, 0.0)
+        val vcN: Double
+        if (lane.sbcShear) {
+            // Vc: detailed Table 22.5.5.1 (SBC p. 182), least of rows (a), (b), (c).
+            val rhoW = provided / (b * d)
+            val z = (lM - lnM) / 2.0 + d / 1000.0
+            val mSec = w * z * (lM - z) / 2.0
+            val vdOverM = if (mSec > 0.0) vuKn * (d / 1000.0) / mSec else 0.0
+            val termA = (0.16 * LAMBDA * sqrt(fc) + 17.0 * rhoW * vdOverM) * b * d
+            val termB = (0.16 * LAMBDA * sqrt(fc) + 17.0 * rhoW) * b * d
+            val termC = 0.29 * LAMBDA * sqrt(fc) * b * d
+            vcN = min(termA, min(termB, termC))
+        } else {
+            vcN = 0.17 * LAMBDA * sqrt(fc) * b * d      // 22.5.5.1 (ACI p. 354)
+        }
+        val vsReqN = vuKn * 1000.0 / PHI_SHEAR - vcN
+        val avPerSReq = if (vsReqN > 0.0) vsReqN / (fy * d) else 0.0
+        val avPerSMin = max(0.062 * sqrt(fc) * b / fy, 0.35 * b / fy)   // Table 9.6.3.3
+        val avPerS = max(avPerSReq, avPerSMin)
+        val legs = 2                                                     // detailing choice
+        val sCalc = legs * area(sd) / avPerS
+        val sMax = if (vsReqN <= 0.33 * sqrt(fc) * b * d) min(d / 2.0, 600.0) else min(d / 4.0, 300.0) // Table 9.7.6.2.2
+        val s = max(floorTo5(min(sCalc, sMax)), 25.0)
+        val vsProvN = legs * area(sd) * fy * d / s                       // 22.5.10.5.3
+        val phiVnN = PHI_SHEAR * (vcN + vsProvN)
+        if (vuKn * 1000.0 > phiVnN) {
+            ok = false
+            notes.add("Shear Vu = ${fmt1(vuKn)} kN exceeds phi*Vn = ${fmt1(phiVnN / 1000.0)} kN (22.5.5.1 / 22.5.10.5.3, ${lane.pVc} / ${lane.pVs}): increase wall thickness, lintel depth or fc'.")
+        }
+
+        val aProv = provided * fy / (0.85 * fc * b)
+        val phiMnKNm = PHI_FLEX * provided * fy * (d - aProv / 2.0) / 1e6
+
+        return Trial(sd, bd, d, l, mu, if (asReq.isInfinite()) asMin else asReq, asDesign, bars,
+            vuKn, vcN, legs, s, vsProvN, phiVnN, phiMnKNm, ok && bars.isSafe, notes)
+    }
+
+    private fun floorTo5(x: Double) = floor(x / 5.0) * 5.0
+    private fun fmt(x: Double) = "%.0f".format(x)
+    private fun fmt1(x: Double) = "%.1f".format(x)
+}

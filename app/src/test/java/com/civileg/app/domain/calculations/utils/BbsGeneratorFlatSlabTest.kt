@@ -44,6 +44,14 @@ class BbsGeneratorFlatSlabTest {
     }
 
     @Test
+    fun sbcAci_noScheduleIssued_becauseLengthsAreEcpDetailing() {
+        assertTrue(BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false, sourceSupported = false).isEmpty())
+        assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true, false).single().contains("not implemented"))
+        // steel stays unissued in the BOQ for every code
+        assertTrue(BoqEstimator.flatSlabRows(res, 6.0, 7.5, "FS1").any { it.description.contains("NOT AVAILABLE") })
+    }
+
+    @Test
     fun unknownColumn_withholdsAllTopRows() {
         val e = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0)
         val noDrop = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false)

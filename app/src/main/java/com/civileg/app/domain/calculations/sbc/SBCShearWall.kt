@@ -108,40 +108,24 @@ class SBCShearWall : ShearWallDesign {
         if (Lw < 5 * bw) warnings.add("SBC: Wall length < 5× thickness — may behave as a column")
         if (bw < 150.0) warnings.add("SBC: Wall thickness < 150mm — minimum recommended")
 
-        // ── 1. Compression zone depth (a) ──────────────────────────
-        val c = calculateNeutralAxisDepth(
-            Mu = input.bendingMoment, Pu = input.axialLoad,
-            Lw = Lw, bw = bw, fcu = input.fcu, fy = input.fy
-        )
-        val beta1 = calculateBeta1(input.fcu)
-        val a = beta1 * c
-        codeNotes.add(String.format("Neutral axis c = %.1f mm, block depth a = β1×c = %.1f mm", c, a))
-
-        // ── 2. Flexural design (SBC with φ = 0.9) ──────────────────
-        val (Mn, Pn) = calculateFlexuralStrength(input)
-        // Apply φ factors for SBC
-        val phiMn = PHI_FLEXURE * Mn
-        val phiPn = PHI_AXIAL * Pn
-        val flexOk = input.bendingMoment <= phiMn && input.axialLoad <= phiPn
-        val flexUtilRatio = max(
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            if (phiPn > 0) input.axialLoad / phiPn else 0.0
-        )
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Flexure (Mu/φMn)",
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            1.0, "ratio", flexOk
-        ))
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Axial (Pu/φPn)",
-            if (phiPn > 0) input.axialLoad / phiPn else 2.0,
-            1.0, "ratio", input.axialLoad <= phiPn
-        ))
-        codeNotes.add(String.format("φMn = %.1f kN.m (Mu = %.1f kN.m)", phiMn, input.bendingMoment))
-        codeNotes.add(String.format("φPn = %.1f kN (Pu = %.1f kN)", phiPn, input.axialLoad))
+        // ── 1-2. Flexure and axial: SBC 304-CR-18 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
+        val sbcFlex = sbcFlexure(input)
+        val flexRes = sbcFlex.result
+        val c = flexRes?.c ?: Double.NaN
+        val a = flexRes?.a ?: Double.NaN
+        val phiMn = flexRes?.phiMn ?: 0.0
+        val phiPn = flexRes?.phiPnMax ?: 0.0
+        val flexOk = flexRes != null && flexRes.mnOk
+        flexRes?.let {
+            safetyChecks.add(ShearWallSafetyCheck("Flexure Mu <= phi Mn (SBC 22.4)", input.bendingMoment, it.phiMn, "kN.m", it.mnOk))
+            safetyChecks.add(ShearWallSafetyCheck("Axial Pu <= phi Pn,max (SBC 22.4.2.1)", input.axialLoad, it.phiPnMax, "kN", it.axialOk))
+            codeNotes.add(String.format(
+                "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
+                it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
+        }
 
         // ── 3. Vertical reinforcement selection ────────────────────
-        val vertRebar = designVerticalReinforcement(input, a, d, c)
+        val vertRebar = flexRes?.rebar ?: designVerticalReinforcement(input, 0.0, d, 0.0)
         codeNotes.add(String.format(
             "Vertical: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             vertRebar.bars, vertRebar.diameter, vertRebar.spacing,
@@ -153,16 +137,36 @@ class SBCShearWall : ShearWallDesign {
         val phiVn = PHI_SHEAR * (VcNominal + Vs)
         val shearOk = input.shearForce <= phiVn
         val shearUtilRatio = if (phiVn > 0) input.shearForce / phiVn else 2.0
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Shear (Vu/φVn)", input.shearForce, phiVn, "kN", shearOk
-        ))
         codeNotes.add(String.format(
             "Vc = %.1f kN, Vs = %.1f kN, φVn = %.1f kN (Vu = %.1f kN)",
             VcNominal, Vs, phiVn, input.shearForce
         ))
 
         // Horizontal reinforcement
-        val horzRebar = designHorizontalReinforcement(input, VcNominal, d)
+        // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
+        val sbcShear = sbcWallShear(input)
+        val horzRebar = sbcShear?.rebar ?: designHorizontalReinforcement(input, VcNominal, d)
+        val unassessed = mutableListOf<String>()
+        sbcFlex.reason?.let { unassessed.add("Flexure and axial: $it") }
+        unassessed.add("Slenderness: no SBC 304 slenderness limit implemented; not assessed")
+        if (input.wallType == WallType.COUPLED) unassessed.add("Coupling beam (SBC 304 18.10.7): not assessed")
+        if (input.wallType != WallType.ORDINARY) {
+            val sigma = if (input.flangeThickness > 0.0) Double.NaN
+                else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
+            unassessed.add(
+                if (sigma.isNaN()) "Boundary elements (SBC 304 18.10.6.3): flanged wall, effective flange stress not modelled; not assessed"
+                else if (sigma > 0.2 * input.fcu) String.format(
+                    "Special boundary element required by 18.10.6.3 (extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa, gross section); detailing 18.10.6.4 not implemented", sigma, 0.2 * input.fcu)
+                else String.format(
+                    "Special boundary element not required by 18.10.6.3 (%.1f MPa <= 0.2 f'c = %.1f MPa); end detailing 18.10.6.5 not assessed", sigma, 0.2 * input.fcu))
+        }
+        if (sbcShear == null) {
+            unassessed.add("Wall shear (SBC 304 11.5.4): Vu exceeds the 0.83 sqrt(f'c) h d limit or inputs invalid; see check row")
+        } else if (sbcShear.check != null) {
+            safetyChecks.add(sbcShear.check)
+        }
+        sbcShear?.unassessedNote?.let { unassessed.add(it) }
+        sbcShear?.note?.let { codeNotes.add(it) }
         codeNotes.add(String.format(
             "Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
@@ -179,34 +183,12 @@ class SBCShearWall : ShearWallDesign {
             warnings.add("Horizontal ρ = ${"%.4f".format(rhoH)} < min ${RHO_H_MIN}")
         }
 
-        // ── 5. Boundary element design ────────────────────────────
-        val (beType, beRebar) = designBoundaryElements(input)
-        if (beType != BoundaryElementType.NONE) {
-            codeNotes.add(String.format("Boundary element: %s", beType.displayName))
-            beRebar?.let {
-                codeNotes.add(String.format("  BE rebar: %dΦ%d @ %d mm", it.bars, it.diameter, it.spacing))
-            }
-        }
+        // Boundary elements: the former 1 % / c-over-d rules have no SBC 304 source; see the 18.10.6.3 line in unassessed.
 
-        // ── 6. Coupling beam design ────────────────────────────────
-        val couplingResult = designCouplingBeam(input)
-        if (couplingResult != null) {
-            codeNotes.add(String.format(
-                "Coupling beam: %dΦ%d diagonal, transverse Φ%d @ %d mm",
-                couplingResult.diagonalBars, couplingResult.diagonalBarDiameter,
-                couplingResult.transverseBarsDiameter, couplingResult.transverseBarsSpacing
-            ))
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Coupling Beam", couplingResult.utilizationRatio, 1.0, "ratio", couplingResult.isSafe
-            ))
-        }
-
-        // ── 7. Slenderness check ───────────────────────────────────
-        val (slenderOk, slendernessRatio) = checkSlenderness(input)
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Slenderness (H/t)", slendernessRatio, 25.0, "ratio", slenderOk
-        ))
-        codeNotes.add(String.format("Slenderness H/t = %.1f (limit 25)", slendernessRatio))
+        // Coupling beam and slenderness H/t: no SBC 304 source implemented, rows removed (see unassessed).
+        val couplingResult: CouplingBeamResult? = null
+        val slenderOk = true
+        val slendernessRatio = 0.0
 
         // ── 8. Quantities per story ────────────────────────────────
         val concreteVolPerStory = Lw * bw * input.wallHeight / 1e9
@@ -219,22 +201,218 @@ class SBCShearWall : ShearWallDesign {
         val totalWeight = vertWeight + horzWeight
 
         // ── 9. Overall safety ──────────────────────────────────────
-        val overallSafe = flexOk && shearOk && slenderOk && (couplingResult?.isSafe ?: true)
-        val maxUtil = maxOf(flexUtilRatio, shearUtilRatio, couplingResult?.utilizationRatio ?: 0.0)
+        val overallSafe = false  // flexure, axial, slenderness, boundary elements are not assessed (see unassessed)
+        val maxUtil = Double.NaN
 
         return ShearWallResult(
             isSafe = overallSafe, utilizationRatio = maxUtil,
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
-            compressionDepth = a, verticalReinforcement = vertRebar,
-            boundaryElementType = beType, boundaryElementReinforcement = beRebar,
+            compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
+            boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
             shearOk = shearOk, shearCapacity = phiVn,
             concreteShearCapacity = PHI_SHEAR * VcNominal, steelShearCapacity = PHI_SHEAR * Vs,
             horizontalReinforcement = horzRebar,
             slendernessOk = slenderOk, slendernessRatio = slendernessRatio,
             couplingBeamResult = couplingResult,
             concreteVolumePerStory = concreteVolPerStory, steelWeightPerStory = totalWeight,
-            warnings = warnings, codeNotes = codeNotes, safetyChecks = safetyChecks
+            warnings = warnings, codeNotes = codeNotes, safetyChecks = safetyChecks,
+            unassessed = unassessed
         )
+    }
+
+    internal class SbcFlexResult(
+        val c: Double, val a: Double, val phi: Double, val phiMn: Double, val phiPnMax: Double,
+        val mnOk: Boolean, val axialOk: Boolean, val rebar: RebarResult)
+    internal class SbcFlex(val result: SbcFlexResult?, val reason: String?)
+
+    /** beta1, SBC 304-CR-18 Table 22.2.2.4.3 (p.181): 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
+    internal fun sbcBeta1(fc: Double): Double = when {
+        fc <= 28.0 -> 0.85
+        fc < 55.0 -> 0.85 - 0.05 * (fc - 28.0) / 7.0
+        else -> 0.65
+    }
+
+    /** Strength reduction factor, Table 21.2.2 columns "Other" (b), (d), (f), p.180. */
+    internal fun sbcPhi(epsT: Double, fy: Double): Double {
+        val ety = fy / ES
+        return when {
+            epsT <= ety -> 0.65
+            epsT >= 0.005 -> 0.90
+            else -> 0.65 + 0.25 * (epsT - ety) / (0.005 - ety)
+        }
+    }
+
+    /** Axial force (N, compression +) and moment about Lw/2 (N.mm) at neutral axis depth c. Bars inside the stress block
+     *  displace concrete (0.85 f'c deducted), equilibrium 22.2.1.1. layers = (distance from compression face, area). */
+    internal fun sbcSectionForces(
+        Lw: Double, bw: Double, fc: Double, fy: Double, layers: List<Pair<Double, Double>>, c: Double
+    ): Pair<Double, Double> {
+        val a = min(sbcBeta1(fc) * c, Lw)
+        val f85 = 0.85 * fc
+        var p = f85 * bw * a
+        var m = p * (Lw / 2.0 - a / 2.0)
+        for ((x, area) in layers) {
+            var fs = (ES * 0.003 * (c - x) / c).coerceIn(-fy, fy)
+            if (x <= a) fs -= f85
+            p += fs * area
+            m += fs * area * (Lw / 2.0 - x)
+        }
+        return Pair(p, m)
+    }
+
+    /** phi*Pn (kN), phi*Mn (kN.m), phi at depth c. */
+    internal fun sbcDesignPoint(
+        Lw: Double, bw: Double, fc: Double, fy: Double, layers: List<Pair<Double, Double>>, c: Double
+    ): Triple<Double, Double, Double> {
+        val (p, m) = sbcSectionForces(Lw, bw, fc, fy, layers, c)
+        val xFar = layers.maxOf { it.first }
+        val epsT = 0.003 * (xFar - c) / c
+        val phi = sbcPhi(epsT, fy)
+        return Triple(phi * p / 1000.0, phi * m / 1e6, phi)
+    }
+
+    /**
+     * Wall flexure and axial, SBC 304-CR-18 (entered strength used as f'c): 22.2.2.1 (eps_cu 0.003), 22.2.2.4 (0.85 f'c over
+     * a = beta1 c), 20.2.2.2 (Es 200000 MPa), 22.4.2 (Pn,max = 0.80 Po, Po = 0.85 f'c (Ag - Ast) + fy Ast, ties), 21.2.2 (phi).
+     * Rectangular ORDINARY walls only: for special walls the end-steel placement is not specified, flanged walls are not modelled.
+     * Vertical steel is chosen here: rho_l >= 0.0025 (11.6.2 a), spacing <= min(3h, 450, lw/3) (11.7.2.1), two curtains,
+     * smallest layout (bars 10 to 32 mm, spacing >= 100 mm, the app's layout range) that satisfies Mu <= phi Mn.
+     */
+    internal fun sbcFlexure(input: ShearWallInput): SbcFlex {
+        if (input.flangeThickness > 0.0) return SbcFlex(null, "L/T flanged wall section is not modelled")
+        if (input.wallType != WallType.ORDINARY) {
+            return SbcFlex(null, "special wall: placement of the concentrated end steel is not specified; not assessed")
+        }
+        val lw = input.wallLength; val h = input.wallThickness; val fc = input.fcu; val fy = input.fy
+        val pu = input.axialLoad; val mu = input.bendingMoment; val cover = input.clearCover
+        val sMax = Math.floor(minOf(3 * h, 450.0, lw / 3.0) / 5.0) * 5.0
+        val span = lw - 2 * cover
+        class Cand(val dia: Double, val s: Double, val layers: List<Pair<Double, Double>>, val ast: Double)
+        val cands = mutableListOf<Cand>()
+        for (dia in BAR_DIAMETERS) {
+            val ab = PI * dia * dia / 4.0
+            var s = sMax
+            while (s >= 100.0) {
+                if (2.0 * ab * 1000.0 / s >= 0.0025 * h * 1000.0) {
+                    val n = ceil(span / s).toInt() + 1
+                    val layers = (0 until n).map { i -> Pair(cover + i * span / (n - 1), 2.0 * ab) }
+                    cands.add(Cand(dia, s, layers, 2.0 * ab * n))
+                }
+                s -= 5.0
+            }
+        }
+        if (cands.isEmpty()) return SbcFlex(null, "no vertical layout satisfies rho_l >= 0.0025 with spacing >= 100 mm")
+        cands.sortBy { it.ast }
+        var lastReason = ""
+        for (cd in cands) {
+            val ag = lw * h
+            val po = (0.85 * fc * (ag - cd.ast) + fy * cd.ast) / 1000.0
+            val phiPnMax = 0.65 * 0.80 * po
+            val cTop = lw / sbcBeta1(fc)
+            val grid = (0..400).map { i -> 0.5 + (cTop * 3.0 - 0.5) * (i / 400.0) * (i / 400.0) }
+            val pts = grid.map { c -> Pair(c, sbcDesignPoint(lw, h, fc, fy, cd.layers, c)) }
+            if (pts.zipWithNext().any { (p, q) -> q.second.first < p.second.first - 1e-9 }) {
+                return SbcFlex(null, "phi Pn is not monotonic in c for this section; not assessed")
+            }
+            if (pu > phiPnMax) { lastReason = "axial"; continue }
+            if (pu > pts.last().second.first) { lastReason = "axial"; continue }
+            var k = pts.indexOfFirst { it.second.first >= pu }
+            if (k <= 0) k = 1
+            val p0 = pts[k - 1]; val p1 = pts[k]
+            val t = if (p1.second.first > p0.second.first) (pu - p0.second.first) / (p1.second.first - p0.second.first) else 0.0
+            val c = p0.first + t * (p1.first - p0.first)
+            val (_, phiMn, phi) = sbcDesignPoint(lw, h, fc, fy, cd.layers, c)
+            if (phiMn + 1e-9 < mu) { lastReason = "moment"; continue }
+            val rebar = RebarResult(
+                bars = 2 * cd.layers.size, diameter = cd.dia.toInt(), spacing = cd.s.toInt(),
+                providedArea = cd.ast, requiredArea = 0.0025 * h * lw, ratio = 1.0)
+            return SbcFlex(SbcFlexResult(c, min(sbcBeta1(fc) * c, lw), phi, phiMn, phiPnMax, true, true, rebar), null)
+        }
+        // No layout in the range works: report the largest layout so the failure is visible and not a pass.
+        val cd = cands.last()
+        val ag = lw * h
+        val po = (0.85 * fc * (ag - cd.ast) + fy * cd.ast) / 1000.0
+        val phiPnMax = 0.65 * 0.80 * po
+        val cTop = lw / sbcBeta1(fc)
+        val axialOver = pu > phiPnMax || pu > sbcDesignPoint(lw, h, fc, fy, cd.layers, cTop * 3.0).first
+        val c = if (axialOver) Double.NaN else {
+            var lo = 0.5; var hi = cTop * 3.0
+            repeat(80) { val mid = 0.5 * (lo + hi); if (sbcDesignPoint(lw, h, fc, fy, cd.layers, mid).first < pu) lo = mid else hi = mid }
+            hi
+        }
+        val phiMn = if (c.isNaN()) 0.0 else sbcDesignPoint(lw, h, fc, fy, cd.layers, c).second
+        val rebar = RebarResult(bars = 2 * cd.layers.size, diameter = cd.dia.toInt(), spacing = cd.s.toInt(),
+            providedArea = cd.ast, requiredArea = 0.0025 * h * lw, ratio = 1.0)
+        return SbcFlex(SbcFlexResult(if (c.isNaN()) lw / 2 else c, if (c.isNaN()) lw / 2 else min(sbcBeta1(fc) * c, lw),
+            0.65, phiMn, phiPnMax, !axialOver && phiMn >= mu, !axialOver, rebar), null)
+    }
+
+    internal class SbcShear(
+        val rebar: RebarResult, val check: ShearWallSafetyCheck?, val note: String?, val unassessedNote: String?
+    )
+
+    /**
+     * In-plane wall shear, SBC 304-CR-18. The entered strength is used as f'c (SBC 304 is cylinder based and gives
+     * no cube conversion); normal weight concrete, lambda = 1; fyt = fyv (no gamma_s in SBC 304); d = 0.8 lw (11.5.4.2);
+     * phi = 0.75 (Table 21.2.1 b); h = wall thickness; Av = both curtains per spacing.
+     *  ORDINARY: 11.5.4: Vn = Vc + Vs (11.5.4.4), Vc = 0.17 lambda sqrt(f'c) h d, compression (11.5.4.5, Table 11.5.4.6 a),
+     *   Vs = Av fyt d / s (11.5.4.8), Vn <= 0.83 sqrt(f'c) h d (11.5.4.3), rho_t >= 0.0025 (11.6.2 b), s <= min(lw/5, 3h, 450) (11.7.3.1).
+     *  SPECIAL/COUPLED: 18.10.4.1: Vn = Acv (alpha_c lambda sqrt(f'c) + rho_t fyt) <= 0.66 Acv sqrt(f'c) (18.10.4.4),
+     *   alpha_c = 0.25 (hw/lw <= 1.5), 0.17 (>= 2), linear between. phi is 0.75 or 0.60 (21.2.4.1, needs the shear at Mn,
+     *   which flexure not assessed): FAIL only if it fails with 0.75, otherwise the row is not assessed.
+     */
+    internal fun sbcWallShear(input: ShearWallInput, label: String = "SBC"): SbcShear? {
+        val lw = input.wallLength; val h = input.wallThickness
+        val fc = input.fcu; val rootFc = sqrt(fc)
+        val d = 0.8 * lw
+        val vu = input.shearForce
+        val ordinary = input.wallType == WallType.ORDINARY
+        val acv = lw * h
+        val hw = input.wallHeight * input.numberOfStories
+        val r = hw / lw
+        val alphaC = when { r <= 1.5 -> 0.25; r >= 2.0 -> 0.17; else -> 0.25 + (0.17 - 0.25) * (r - 1.5) / 0.5 }
+        val vc = 0.17 * rootFc * h * d / 1000.0
+        val capVn = if (ordinary) 0.83 * rootFc * h * d / 1000.0 else 0.66 * rootFc * acv / 1000.0
+        val fyt = input.fyv
+        val minRatio = 0.0025
+        // Required total horizontal steel ratio (Av/(h s)) so that phi Vn >= Vu with phi = 0.75
+        val needVn = vu / PHI_SHEAR
+        val ratioReq = if (needVn > capVn) minRatio else if (ordinary) {
+            max(minRatio, max(0.0, needVn - vc) * 1000.0 / (fyt * d) / h)
+        } else {
+            max(minRatio, (needVn * 1000.0 / acv - alphaC * rootFc) / fyt)
+        }
+        val sMax = Math.floor(minOf(lw / 5.0, 3 * h, 450.0) / 5.0) * 5.0
+        val reqPerM = ratioReq * h * 1000.0      // mm2/m, both curtains
+        var dia = 16.0; var s = 50.0
+        var found = false
+        for (cand in listOf(10.0, 12.0, 14.0, 16.0)) {
+            val sc = minOf(sMax, Math.floor(2.0 * PI * cand * cand / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0)
+            if (sc >= 150.0) { dia = cand; s = sc; found = true; break }
+        }
+        if (!found) { s = minOf(sMax, Math.floor(2.0 * PI * 16.0 * 16.0 / 4.0 * 1000.0 / reqPerM / 5.0) * 5.0).coerceAtLeast(50.0) }
+        val prov = 2.0 * PI * dia * dia / 4.0 * 1000.0 / s
+        val rebar = RebarResult(
+            bars = 2 * Math.ceil(1000.0 / s).toInt(), diameter = dia.toInt(), spacing = s.toInt(),
+            providedArea = prov, requiredArea = reqPerM, ratio = if (reqPerM > 0) prov / reqPerM else 1.0)
+        val rhoT = prov / (h * 1000.0)
+        val vs = prov / 1000.0 * fyt * d / 1000.0     // Av/s (mm2/mm) x fyt x d, kN
+        val vn = if (ordinary) min(vc + vs, capVn)
+                 else min(acv * (alphaC * rootFc + rhoT * fyt) / 1000.0, capVn)
+        val phiVn = PHI_SHEAR * vn
+        val ref = if (ordinary) "SBC 304-CR-18 11.5.4 (p.84)" else "SBC 304-CR-18 18.10.4 (p.141)"
+        val note = String.format(
+            "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
+            ref, d, vn, capVn, phiVn, vu)
+        val fails = vu > phiVn + 1e-9
+        return if (ordinary) {
+            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 11.5.4)", vu, phiVn, "kN", !fails), note, null)
+        } else if (fails) {
+            SbcShear(rebar, ShearWallSafetyCheck("Wall shear Vu <= phi Vn ($label 18.10.4)", vu, phiVn, "kN", false), note, null)
+        } else {
+            SbcShear(rebar, null, note,
+                "Wall shear (SBC 304 18.10.4 / 21.2.4.1): passes with phi = 0.75 but phi = 0.60 applies if Vn is below the shear at Mn; flexure not assessed, so not assessed")
+        }
     }
 
     // ══════════════════════════════════════════════════════════════════

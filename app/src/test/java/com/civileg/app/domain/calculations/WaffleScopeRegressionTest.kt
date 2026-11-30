@@ -40,7 +40,7 @@ class WaffleScopeRegressionTest {
             val r = it.design(beam)
             assertFalse(r.assessed)
             assertNull(r.ribDesign)
-            assertTrue(r.safetyChecks.isEmpty())
+            assertEquals(4, r.safetyChecks.size)
         }
     }
 

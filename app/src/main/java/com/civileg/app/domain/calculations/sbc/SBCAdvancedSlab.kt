@@ -109,6 +109,8 @@ class SBCAdvancedSlab {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("slabType", slabType)
 
+        if (slabType is SlabType.Waffle) return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, false)
+
         val totalLoad = (deadLoad + liveLoad) * loadCombination.getFactorForCode(DesignCode.SBC)
         val exposure = if (isCorrosiveEnvironment) ExposureClass.COASTAL else ExposureClass.NORMAL
 
@@ -749,168 +751,10 @@ class SBCAdvancedSlab {
         exposure: ExposureClass = ExposureClass.NORMAL,
         isSeismic: Boolean = false
     ): AdvancedSlabResult {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("totalThickness", totalThickness)
-        InputGuard.positive("ribWidth", ribWidth)
-        InputGuard.positive("ribDepth", ribDepth)
-        InputGuard.positive("ribSpacing", ribSpacing)
-        InputGuard.positive("shortSpan", shortSpan)
-        InputGuard.positive("longSpan", longSpan)
         InputGuard.nonNegative("totalLoad", totalLoad)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-        codeNotes.add("SBC 304: Two-Way Waffle Slab")
-        codeNotes.add("Reference: SBC 304 §8.12 (two-way extension)")
-
-        val fcPrime = FCU_TO_FC_PRIME_FACTOR * fcu
-        codeNotes.add(String.format("fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)", fcu, fcPrime))
-
-        val lx = shortSpan / 1000.0
-        val ly = longSpan / 1000.0
-        val toppingThickness = totalThickness - ribDepth
-        val ratio = ly / lx
-
-        // Validate SBC requirements
-        if (ribWidth < RIB_MIN_WIDTH) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib width < %.0f mm minimum", RIB_MIN_WIDTH))
-        }
-        if (ribSpacing > RIB_MAX_SPACING) {
-            warnings.add(String.format("SBC 304 §8.12.1: Rib spacing > %.0f mm maximum", RIB_MAX_SPACING))
-        }
-        if (toppingThickness < TOPPING_MIN_THICKNESS) {
-            warnings.add(String.format("SBC 304 §8.12.1: Topping < %.0f mm minimum", TOPPING_MIN_THICKNESS))
-        }
-
-        // Solid head must extend at least 1/6 span from column face
-        val minHeadSize = max(lx, ly) / 6.0 * 1000.0
-        if (solidHeadSize < minHeadSize) {
-            warnings.add(String.format("SBC 304 §8.12: Solid head ≥ L/6 = %.0f mm recommended", minHeadSize))
-        }
-
-        codeNotes.add(String.format("Ribs: %.0f×%.0f mm @ %.0f mm c/c (both ways)", ribWidth, ribDepth, ribSpacing))
-        codeNotes.add(String.format("Topping: %.0f mm, Solid head: %.0f×%.0f mm", toppingThickness, solidHeadSize, solidHeadSize))
-
-        // Effective depth
-        val cover = exposure.cover
-        val effectiveDepth = ribDepth - cover - 10.0
-
-        // Moment distribution (similar to flat slab but with rib stiffness)
-        // Total static moment per SBC 304 Table 8.10.2.2
-        val totalStaticMoment = totalLoad * lx * lx * ly / 8.0
-
-        // Short direction carries more load (stiffer)
-        val shortMomentFactor = when {
-            ratio <= 1.0 -> 0.50
-            ratio <= 1.5 -> 0.55
-            ratio <= 2.0 -> 0.65
-            else -> 0.70
-        }
-        val longMomentFactor = 1.0 - shortMomentFactor
-
-        val shortMoment = totalStaticMoment * shortMomentFactor * 0.65  // Column strip neg
-        val longMoment = totalStaticMoment * longMomentFactor * 0.45
-
-        // Design short direction ribs
-        val loadPerRibShort = totalLoad * ribSpacing / 1000.0  // kN/m per rib
-        val MuShort = shortMoment / (lx * 1000.0 / ribSpacing)  // kN.m per rib
-        val asShort = calculateRequiredAs(fcPrime, fy, MuShort * 1e6, ribWidth, effectiveDepth)
-
-        // Design long direction ribs
-        val loadPerRibLong = totalLoad * ribSpacing / 1000.0
-        val MuLong = longMoment / (ly * 1000.0 / ribSpacing)
-        val asLong = calculateRequiredAs(fcPrime, fy, MuLong * 1e6, ribWidth, effectiveDepth)
-
-        // Select bars — Saudi diameters
-        val shortBar = selectSaudiBar(asShort, 200.0, 75.0)
-        val longBar = selectSaudiBar(asLong, 200.0, 75.0)
-
-        codeNotes.add(String.format("Short dir ribs: %d×Φ%.0f mm (As=%.0f mm²)", 
-            shortBar.first, shortBar.second, shortBar.first * PI * shortBar.second * shortBar.second / 4.0))
-        codeNotes.add(String.format("Long dir ribs: %d×Φ%.0f mm (As=%.0f mm²)", 
-            longBar.first, longBar.second, longBar.first * PI * longBar.second * longBar.second / 4.0))
-
-        // Minimum reinforcement per rib
-        val ribArea = ribWidth * ribDepth
-        val asMinRib = max(MIN_REIN_RATIO * ribArea, 2.0 * PI * 100.0 / 4.0)
-
-        // Shear per rib (short direction controls)
-        val VuRib = 0.5 * loadPerRibShort * lx  // kN
-        val VcRib = PHI_SHEAR * 0.17 * sqrt(fcPrime) * ribWidth * effectiveDepth / 1000.0
-        val isShearSafe = VuRib <= VcRib
-        if (!isShearSafe) {
-            warnings.add("SBC 304: Rib shear exceeded — increase rib width or depth")
-        }
-
-        // Punching shear at solid head — SBC 304 §8.6
-        val punchingCheck = checkPunchingShear(
-            fcPrime = fcPrime,
-            columnSize = solidHeadSize,
-            effectiveDepth = totalThickness - cover - 8.0,
-            totalLoad = totalLoad,
-            panelLength = shortSpan,
-            panelWidth = longSpan,
-            dropPanelWidth = solidHeadSize,
-            codeRef = "SBC 304 §8.6 (waffle solid head)"
-        )
-
-        if (!punchingCheck.isSafe) {
-            warnings.add("SBC §8.6: Punching shear at solid head — enlarge head or add shear studs")
-        }
-
-        // Deflection (hot climate factor for Saudi)
-        val minThicknessSBC = max(FLAT_PLATE_MIN_THICKNESS, lx * 1000.0 / 30.0) * HOT_CLIMATE_DEFLECTION_FACTOR
-        val deflectionCheck = DeflectionCheckResult(
-            calculatedDeflection = 0.0,
-            allowableDeflection = lx * 1000.0 / 250.0,
-            isSafe = totalThickness >= minThicknessSBC,
-            message = String.format("SBC min (with hot climate ×%.2f): %.0f mm", 
-                HOT_CLIMATE_DEFLECTION_FACTOR, minThicknessSBC)
-        )
-
-        val maxAs = max(asShort, asLong)
-        val flexureResult = SlabDesignResult(
-            requiredReinforcement = maxAs,
-            providedReinforcement = shortBar.first * PI * shortBar.second * shortBar.second / 4.0,
-            barDiameter = shortBar.second,
-            barSpacing = ribSpacing,
-            minThickness = minThicknessSBC,
-            shearCapacity = VcRib,
-            isSafe = isShearSafe && punchingCheck.isSafe,
-            utilizationRatio = maxAs / asMinRib.coerceAtLeast(1.0),
-            warnings = warnings, codeNotes = codeNotes
-        )
-
-        return AdvancedSlabResult(
-            slabType = SlabType.Waffle(totalThickness, ribWidth, ribDepth, ribSpacing,
-                shortSpan, longSpan, supportConditions),
-            flexureResult = flexureResult,
-            shearCheck = ShearCheckResult(
-                appliedShear = VuRib, shearCapacity = VcRib,
-                isSafe = isShearSafe, utilizationRatio = VuRib / VcRib.coerceAtLeast(0.01),
-                criticalSection = effectiveDepth / 2.0,
-                criticalPerimeter = 2.0 * (solidHeadSize + totalThickness)
-            ),
-            deflectionCheck = deflectionCheck,
-            punchingShearCheck = punchingCheck,
-            reinforcementLayout = ReinforcementLayout(
-                topBars = BarLayout(shortBar.second, ribSpacing, BarDirection.SHORT,
-                    shortSpan * 1.1, ceil(shortSpan / ribSpacing).toInt()),
-                bottomBars = BarLayout(longBar.second, ribSpacing, BarDirection.LONG,
-                    longSpan * 1.1, ceil(longSpan / ribSpacing).toInt()),
-                distributionBars = BarLayout(10.0, 300.0, BarDirection.BOTH,
-                    min(shortSpan, longSpan), 4),
-                additionalBars = emptyList()
-            ),
-            concreteVolume = shortSpan * longSpan * totalThickness / 1e9 * 0.5,  // ~50% solid
-            formworkArea = shortSpan * longSpan / 1e6,
-            inventoryAnalysis = null,
-            postTensionCalculations = null,
-            warnings = warnings,
-            codeNotes = codeNotes
-        )
+        // Direct legacy API keeps mm spans; solidHeadSize is not an analysis input.
+        return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(
+            SlabType.Waffle(totalThickness, ribWidth, ribDepth, ribSpacing, shortSpan / 1000.0, longSpan / 1000.0, supportConditions), fcu, fy)
     }
 
     // ─────────────────────────────────────────────────────────────────────────

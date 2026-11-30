@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
@@ -236,7 +237,9 @@ fun WallOpeningScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignInputField(
                         value = fcu,
-                        label = stringResource(R.string.sw_fcu),
+                        // The strength field is labeled per code family: ECP designs on f'cu (cube),
+                        // ACI/SBC design on f'c (cylinder). Same variable, honest label - no invented conversion.
+                        label = stringResource(if (selectedCode == DesignCode.ECP) R.string.sw_fcu else R.string.wo_fc_cylinder),
                         onValueChange = { fcu = it },
                         modifier = Modifier.weight(1f),
                         isError = validation.errors.containsKey(Field.FCU),

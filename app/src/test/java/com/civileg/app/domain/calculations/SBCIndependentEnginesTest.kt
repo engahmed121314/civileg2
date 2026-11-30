@@ -160,61 +160,10 @@ class SBCIndependentEnginesTest {
     // 3. SBCSeismic — اختبارات مستقلة عن ACI
     // ══════════════════════════════════════════════════════════════════════
 
-    @Test
-    fun `SBCSeismic - base shear calculation produces valid result`() {
-        val seismic = SBCSeismic()
-        val result = seismic.calculateBaseShear(
-            totalWeight = 5000.0, seismicZone = SeismicZone.ZONE_3,
-            soilType = SoilType.C, importanceFactor = 1.0,
-            responseModificationFactor = 5.0, buildingHeight = 20.0
-        )
-        assertTrue("Base shear should be positive", result.baseShear > 0)
-        assertEquals("Code should be SBC", DesignCode.SBC, seismic.getCodeName())
-        assertTrue("Should have SBC reference", result.codeReference.contains("SBC"))
-    }
 
-    @Test
-    fun `SBCSeismic - Saudi zone factors are different from ACI`() {
-        val seismic = SBCSeismic()
-        val factors = seismic.getZoneFactors()
-        // Saudi Zone 1 (Tabuk/Jizan) = 0.05 — much lower than ACI Zone 1 = 0.10
-        assertEquals("Saudi Zone 1 should be 0.05", 0.05, factors[SeismicZone.ZONE_1]!!, 0.001)
-        // Saudi Zone 5 (active seismic) = 0.35
-        assertEquals("Saudi Zone 5 should be 0.35", 0.35, factors[SeismicZone.ZONE_5]!!, 0.001)
-    }
 
-    @Test
-    fun `SBCSeismic - response spectrum produces valid values`() {
-        val seismic = SBCSeismic()
-        val spectrum = seismic.getResponseSpectrum(
-            period = 0.5, dampingRatio = 0.05,
-            soilType = SoilType.C, peakGroundAcceleration = 0.15
-        )
-        assertTrue("Sa should be positive", spectrum.spectralAcceleration > 0)
-        assertTrue("Should describe SBC 301", spectrum.description.contains("SBC 301"))
-    }
 
-    @Test
-    fun `SBCSeismic - force distribution produces correct number of floors`() {
-        val seismic = SBCSeismic()
-        val distribution = seismic.distributeSeismicForces(
-            baseShear = 500.0,
-            floorWeights = listOf(1000.0, 1000.0, 1000.0, 800.0),
-            floorHeights = listOf(3.5, 7.0, 10.5, 14.0)
-        )
-        assertEquals("Should have 4 floor results", 4, distribution.size)
-        // Sum of lateral forces should equal base shear
-        val totalForce = distribution.sumOf { it.lateralForce }
-        assertEquals("Sum of forces should equal base shear", 500.0, totalForce, 1.0)
-    }
 
-    @Test
-    fun `SBCSeismic - SBC soil factors differ from ASCE 7`() {
-        val seismic = SBCSeismic()
-        val factors = seismic.getSoilFactors()
-        // SBC 301 Fa for Soil D = 1.6 (same as ASCE 7 for this case)
-        assertNotNull("Should have soil factor for D", factors[SoilType.D])
-    }
 
     // ══════════════════════════════════════════════════════════════════════
     // 4. CalculationFactory — اختبارات المحركات المتخصصة الجديدة
@@ -228,7 +177,6 @@ class SBCIndependentEnginesTest {
         assertNotNull(CalculationFactory.getStrapFootingDesign(DesignCode.SBC))
         assertNotNull(CalculationFactory.getShearWallDesign(DesignCode.SBC))
         assertNotNull(CalculationFactory.getPileFoundationDesign(DesignCode.SBC))
-        assertNotNull(CalculationFactory.getSeismicDesign(DesignCode.SBC))
         assertNotNull(CalculationFactory.getRetainingWallDesign(DesignCode.SBC))
     }
 

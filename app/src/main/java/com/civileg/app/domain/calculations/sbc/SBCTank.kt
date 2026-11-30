@@ -8,8 +8,9 @@ import kotlin.math.*
 
 /**
  * تصميم خزانات المياه حسب SBC 304
- * SBC 304 يتبع منهجية ACI 318/350 للمنشآت المائية مع اختلاف في:
- * - f'c = 0.67 × fcu / γc (مكافئ)
+ * SBC 304-CR-18 §1.4.8 (printed p.1) يستبعد الخزانات والمستودعات المائية من نطاق الكود،
+ * لذلك نتائج هذه الصفحة فحوص عناصر عامة وليست تصميم خزان، وكل بند خاص بالخزانات NOT ASSESSED.
+ * - f'c = 0.8 × fcu (مكعب → أسطوانة)
  * - نفس معاملات φ: 0.90 للانحناء، 0.75 للقص
  * - معامل تحميل السائل: 1.4F
  * - أقطار حديد مختلفة (14, 16, 20, 25, 32mm شائعة في السوق السعودي)
@@ -49,6 +50,16 @@ class SBCTank : TankDesign {
         val warnings = mutableListOf<String>()
         val safetyChecks = mutableListOf<TankSafetyCheck>()
         val codeNotes = mutableListOf<String>()
+
+        // Page scope: SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks and reservoirs from the code,
+        // so no result on this page is a code tank design. The generic member checks below still run;
+        // every tank-specific rule is NOT ASSESSED. This row keeps the page verdict off SAFE.
+        safetyChecks.add(TankSafetyCheck(
+            "Code Scope", 0.0, 0.0, "-",
+            false,
+            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            notAssessed = true
+        ))
 
         val L = length / 1000.0
         val B = width / 1000.0
@@ -109,11 +120,13 @@ class SBCTank : TankDesign {
             upliftFS = tankWeight / upliftForce
             safetyChecks.add(TankSafetyCheck(
                 "Uplift Safety Factor", upliftFS, 1.25, "-",
-                upliftFS >= 1.25, "SBC 304: Stability against buoyancy"
+                upliftFS >= 1.25, "NOT ASSESSED: weight/buoyancy ratio computed (groundwater at the surface assumed); the 1.25 acceptance limit is an app value, not a located SBC 304 clause",
+                notAssessed = true
             ))
         }
 
-        val isSafe = safetyChecks.all { it.isSafe }
+        // isSafe = no SUPPORTED check failed; rows outside the sourced scope carry notAssessed and are not failures
+        val isSafe = safetyChecks.none { !it.isSafe && !it.notAssessed }
 
         return TankResult(
             wallThickness = wallThickness,
@@ -131,14 +144,14 @@ class SBCTank : TankDesign {
             maxShearWall = GAMMA_W * hW * hW / 2.0,
             factorOfSafetyUplift = upliftFS,
             structuralSystem = when (type) {
-                TankType.RECTANGULAR_GROUND -> "SBC 304: Ground Rectangular - Cantilever Wall"
-                TankType.CIRCULAR_GROUND -> "SBC 304: Ground Circular - Hoop Tension"
-                TankType.RECTANGULAR_ELEVATED -> "SBC 304: Elevated Rectangular"
-                TankType.CIRCULAR_ELEVATED -> "SBC 304: Elevated Circular"
-                TankType.RECTANGULAR_UNDERGROUND -> "SBC 304: Underground Rectangular"
-                TankType.CIRCULAR_UNDERGROUND -> "SBC 304: Underground Circular"
-                TankType.RECTANGULAR -> "SBC 304: Rectangular Tank"
-                TankType.CIRCULAR -> "SBC 304: Circular Tank"
+                TankType.RECTANGULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Rectangular - Cantilever Wall"
+                TankType.CIRCULAR_GROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Ground Circular - Hoop Tension"
+                TankType.RECTANGULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Rectangular"
+                TankType.CIRCULAR_ELEVATED -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Elevated Circular"
+                TankType.RECTANGULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Rectangular"
+                TankType.CIRCULAR_UNDERGROUND -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Underground Circular"
+                TankType.RECTANGULAR -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Rectangular Tank"
+                TankType.CIRCULAR -> "SBC 304-CR-18 (generic member checks; tanks excluded by 1.4.8, NOT ASSESSED): Circular Tank"
             },
             recommendations = listOf(
                 "Use water-stop at all construction joints",
@@ -190,12 +203,20 @@ class SBCTank : TankDesign {
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
-        // فحص القص
-        val Vc = PHI_SHEAR * 0.17 * sqrt(fcPrime) * b * d / 1000.0
+        // فحص القص — SBC 304-CR-18 Table 22.5.5.1 (printed p.182), nonprestressed, no axial load:
+        // Vc = least of (a) (0.16λ√f'c + 17ρw·Vu·d/Mu)·bw·d, (b) (0.16λ√f'c + 17ρw)·bw·d, (c) 0.29λ√f'c·bw·d; λ = 1.0 normalweight.
+        // The 0.17√f'c form this replaces is printed in this edition only for members WITH axial load (Table 22.5.6.1).
+        val lambda = 1.0  // normalweight concrete
+        val rhoW = asProvided / (b * d)
+        val vuDOverMu = maxShear * (d / 1000.0) / maxMoment  // Mu simultaneous with Vu at the section (table footnote [1])
+        val vcA = (0.16 * lambda * sqrt(fcPrime) + 17.0 * rhoW * vuDOverMu) * b * d / 1000.0
+        val vcB = (0.16 * lambda * sqrt(fcPrime) + 17.0 * rhoW) * b * d / 1000.0
+        val vcC = 0.29 * lambda * sqrt(fcPrime) * b * d / 1000.0
+        val Vc = PHI_SHEAR * minOf(vcA, vcB, vcC)
         val shearSafe = maxShear <= Vc
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear", maxShear, Vc, "kN/m",
-            shearSafe, "SBC 304/ACI 318: Vc = 0.17√f'c × b × d"
+            shearSafe, "SBC 304-CR-18 Table 22.5.5.1 (printed p.182): Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b), printed p.169)"
         ))
 
         // فحص إجهاد الحديد (ضبط الشقوق)
@@ -206,17 +227,19 @@ class SBCTank : TankDesign {
         val crackSafe = fs <= fsAllowable
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (fs)", fs, fsAllowable, "MPa",
-            crackSafe, "fs <= min(0.6fy, 240 MPa) at service: practice value (ACI 350-era/BS 8007), not a located SBC 304 clause"
+            crackSafe, "NOT ASSESSED: fs = M_service/(As·jd) computed; the limit min(0.6fy, 240 MPa) is a practice value (ACI 350-era/BS 8007), not a located SBC 304 clause, and SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks",
+            notAssessed = true
         ))
 
         val rhoActual = asProvided / (b * d)
+        val rhoMinSourced = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304-CR-18 9.6.1.2 (printed p.68)
         safetyChecks.add(TankSafetyCheck(
-            "Wall Reinforcement Ratio", rhoActual * 100.0, MIN_RHO_ENV * 100.0, "%",
-            rhoActual >= MIN_RHO_ENV, "SBC 304: Min ρ = 0.20% for environmental"
+            "Wall Reinforcement Ratio", rhoActual * 100.0, rhoMinSourced * 100.0, "%",
+            rhoActual >= rhoMinSourced, "SBC 304-CR-18 9.6.1.2 (printed p.68): ρ >= max(0.25√f'c/fy, 1.4/fy). The 0.20% environmental floor is ACI 350-era with no located SBC clause: NOT ASSESSED (see Code Scope row)"
         ))
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)
-        codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.67×fcu/γc)", fcPrime))
+        codeNotes.add(String.format("SBC 304: f'c=%.1f MPa (0.8×fcu)", fcPrime))
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", barsPerMeter, barDiameter.toInt(), spacing.toInt()))
         codeNotes.add(String.format("Horizontal: %dØ%d @ %dmm", hBarsPerMeter, hBarDia.toInt(), hSpacing.toInt()))
 
@@ -227,7 +250,7 @@ class SBCTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = hBarDia,
             tiesSpacing = hSpacing,
-            isSafe = shearSafe && crackSafe && rhoActual >= MIN_RHO_ENV,
+            isSafe = shearSafe && rhoActual >= rhoMinSourced,  // sourced checks only; crack/fs row is NOT ASSESSED
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
@@ -280,7 +303,8 @@ class SBCTank : TankDesign {
 
         safetyChecks.add(TankSafetyCheck(
             "Hoop Tension Stress", hoopStress, fct, "kN/m²",
-            isCrackSafe, "Hoop tension on gross wall (factored T) vs fct=0.62*sqrt(f'c): cracking-onset indicator, not a located SBC 304 clause"
+            isCrackSafe, "NOT ASSESSED: hoop tension on gross wall (factored T) vs fct=0.62√f'c is a cracking-onset indicator, not a located SBC 304 clause",
+            notAssessed = true
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
@@ -288,7 +312,7 @@ class SBCTank : TankDesign {
         codeNotes.add(String.format("Vertical: %dØ%d @ %dmm", vertBarsPerMeter, vertBarDia.toInt(), vertSpacing.toInt()))
 
         if (!isCrackSafe) {
-            warnings.add("SBC 304: Increase wall thickness for crack control")
+            warnings.add("SBC 304: circular hoop cracking-onset indicator exceeded (indicator only, NOT ASSESSED); consider increasing wall thickness")
         }
 
         return ReinforcementResult(

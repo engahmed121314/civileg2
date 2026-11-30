@@ -744,6 +744,7 @@
     <string name="fs_drop_size_y">Drop Length Y (mm)</string>
     <string name="fs_materials_section">Materials</string>
     <string name="fs_fcu">f\'cu (MPa)</string>
+    <string name="fs_fc">f\'c (MPa)</string>
     <string name="fs_fy">fy (MPa)</string>
     <string name="fs_loading_section">Loading</string>
     <string name="fs_live_load">Live Load (kN/m²)</string>
@@ -830,6 +831,8 @@
     <string name="sw_bending_moment">Moment Mu (kN.m)</string>
     <string name="sw_materials_section">Materials</string>
     <string name="sw_fcu">f\'cu (MPa)</string>
+    <string name="sw_fc_cyl">f\'c cylinder (MPa)</string>
+    <string name="wo_fc_cylinder">f\'c (cylinder) (MPa)</string>
     <string name="sw_fy">fy (MPa)</string>
     <string name="sw_fyv">fyv (MPa)</string>
     <string name="sw_cover">Cover (mm)</string>
@@ -1570,6 +1573,8 @@
     <string name="tank_design_unsafe">Unsafe Design</string>
     <string name="tank_not_assessed">Not assessed: outside the sourced scope</string>
     <string name="tank_check_not_assessed">not assessed</string>
+    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to tanks and reservoirs (clause 1.4.8, printed p.1). The checks below are generic member checks, not a tank design; tank-specific requirements are not assessed.</string>
+    <string name="tank_scope_banner_aci">Scope: no ACI tank reference is verified. ACI clauses are checked only as printed in SBC 304-CR-18, which excludes tanks and reservoirs (clause 1.4.8). Generic member checks only; ACI 350 environmental provisions are not assessed.</string>
     <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
@@ -2532,6 +2537,7 @@
     <string name="check_uplift">Uplift Safety Factor</string>
     <string name="check_wall_reinf_ratio">Wall Reinforcement Ratio</string>
     <string name="check_wall_shear">Wall Shear</string>
+    <string name="check_code_scope">Code scope</string>
     <string name="check_crack_width">Crack Width</string>
     <string name="check_crack_control">Crack Control (fs)</string>
     <string name="design_code_ecp">Egyptian Code</string>
@@ -3119,4 +3125,18 @@
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>
+    <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
+    <string name="slab_asmin_governs">As,min governs</string>
+    <string name="beam_cut_single">Section A-A (designed section)</string>
+    <string name="beam_cut_support">Section 1-1 (support zone)</string>
+    <string name="beam_cut_mid">Section 2-2 (mid-span)</string>
+    <string name="beam_cut_same_bars">The bars are the same at both sections (one bar set); only the stirrup spacing differs.</string>
+    <string name="column_view_all">All</string>
+    <string name="column_view_side">Side view</string>
+    <string name="column_view_section">Section</string>
+    <string name="column_view_rebar">Rebar</string>
+    <string name="column_view_side_not_drawn">The side view is not drawn for this design. It needs a rectangular column without a capital and with 4 or more bars. The section chip shows the section only.</string>
+    <string name="column_view_rebar_not_drawn">The bar shapes and schedule are not drawn for this design. They need a rectangular column without a capital and with 4 or more bars.</string>
+    <string name="column_view_circular_not_drawn">The elevation and the bar schedule are not drawn for a circular column. Only the circular section (قطاع and الكل) is drawn: bar count, diameters and ties come from the design.</string>
+    <string name="column_view_part_note">This shows one part of the sheet. The review notes and checks are on the All view and in the DXF and PDF.</string>
 </resources>

@@ -306,6 +306,27 @@ fun TankScreen(
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
 
+                // Scope banner: SBC 304-CR-18 1.4.8 excludes tanks/reservoirs, and no ACI 350 reference is verified,
+                // so the SBC and ACI pages are generic member checks, never a tank design (never SAFE).
+                if (res.code == DesignCode.SBC || res.code == DesignCode.ACI) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF757575).copy(alpha = 0.15f)),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+                                Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF757575))
+                                Spacer(Modifier.width(8.dp))
+                                AppText(
+                                    stringResource(if (res.code == DesignCode.SBC) R.string.tank_scope_banner_sbc else R.string.tank_scope_banner_aci),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item {
                     // Utilization above 1 is a failure only when the assessment is complete (it is not a verdict on an unsupported branch)
                     val tankFailed = !res.isSafe || (res.codeAcceptanceComplete && res.utilizationRatio > 1.0)

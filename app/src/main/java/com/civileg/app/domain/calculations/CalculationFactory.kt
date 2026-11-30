@@ -228,7 +228,7 @@ object CalculationFactory {
         return when (code) {
             DesignCode.ECP -> ECPSeismic()
             DesignCode.ACI -> ACISeismic()
-            DesignCode.SBC -> SBCSeismic() // legacy, unverified factors: see SBCSeismic KDoc; use SBC301SeismicElf
+            DesignCode.SBC -> throw UnsupportedOperationException("SBC 301-CR-2018 defines no seismic zones: use SbcSeismic301 (Ss, S1, TL) instead of a zone engine")
         }
     }
 

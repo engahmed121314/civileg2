@@ -51,21 +51,37 @@ class ECPFootingFoundationFixesTest {
     }
 
     // One-way shear at d/2 from the column face (ECP 203-2025 6-7-2-3-2 printed p.6-71, Fig 6-33a printed p.6-72). Hand case:
-    // column 400x400, t = 375, service 1000 kN (given), factored 1500 kN, SBC 209.375 -> net 209.375 - 25*0.375 = 200 -> A_req = 5 m2,
+    // column 300x300 (the thickness rule 6-7-1 item 5, printed p.6-69, needs t >= max(300, smaller column side): with 400 columns t = 375 would be raised
+    // to 400 and the shear would pass, so 300 columns keep t = 375), service 1000 kN (given), factored 1500 kN, SBC 209.375 -> net 209.375 - 25*0.375 = 200 -> A_req = 5 m2,
     // ratio sqrt(1.2) = 1.0954, B = ceil(2136.5/50)*50 = 2150, L = ceil(2340.5/50)*50 = 2350, A = 5.0525, q = 1500/5.0525 = 296.9 kPa.
-    // d = 375 - 50 - 0.75*12 = 316 (a larger bar changes d by < 3 mm). cantX = 0.875, cantY = 0.975, qcu = 0.16*sqrt(25/1.5) = 0.6532 MPa.
-    // X: Vc = 0.6532*2.35*0.316*1000 = 485 kN. Vu at d/2 = 296.9*2.35*(0.875-0.158) = 500 kN > Vc (at d it was 390 kN, passing).
-    // Y: Vc = 0.6532*2.15*0.316*1000 = 444 kN. Vu at d/2 = 296.9*2.15*(0.975-0.158) = 521 kN > Vc (at d: 421 kN, passing).
+    // d = 375 - 50 - 0.75*12 = 316 (a larger bar changes d by < 3 mm). cantX = 0.925, cantY = 1.025, qcu = 0.16*sqrt(25/1.5) = 0.6532 MPa.
+    // X: Vc = 0.6532*2.35*0.316*1000 = 485 kN. Vu at d/2 = 296.9*2.35*(0.925-0.158) = 535 kN > Vc (at d: 296.9*2.35*(0.925-0.316) = 425 kN, passing).
+    // Y: Vc = 0.6532*2.15*0.316*1000 = 444 kN. Vu at d/2 = 296.9*2.15*(1.025-0.158) = 553 kN > Vc (at d: 296.9*2.15*(1.025-0.316) = 453 kN, also over).
+    // X fails only because the section is at d/2: it passes at d. It would pass at d/2 only for d >= 343 mm, far above the 313-316 mm range of the bar choices.
     @Test
     fun oneWayShearIsTakenAtHalfDepthFromColumnFace() {
         val r = footing.designIsolatedFooting(
-            25.0, 360.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 209.375, 375.0,
+            25.0, 360.0, 300.0, 300.0, 1500.0, 0.0, 0.0, 209.375, 375.0,
             LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0
         )
+        assertEquals(375.0, r.requiredThickness, 1e-9)
         assertEquals(2150.0, r.requiredWidth, 1e-9)
         assertEquals(2350.0, r.requiredLength, 1e-9)
         assertTrue(r.warnings.any { it.contains("قص أحادي X") })
         assertTrue(r.warnings.any { it.contains("قص أحادي Y") })
         assertEquals(false, r.isSafe)
+    }
+
+    // 400 mm column with t = 375: the thickness is raised to 400 (6-7-1 item 5, printed p.6-69), d = 341 and the X shear then passes:
+    // Vc = 0.6532*2.35*0.341*1000 = 523 kN, Vu at d/2 = 296.9*2.35*(0.875-0.1705) = 492 kN.
+    @Test
+    fun thicknessIsRaisedToTheSmallerColumnSide() {
+        val r = footing.designIsolatedFooting(
+            25.0, 360.0, 400.0, 400.0, 1500.0, 0.0, 0.0, 209.375, 375.0,
+            LoadCombination.DEAD_LIVE, BoundaryConstraints(), 1000.0
+        )
+        assertEquals(400.0, r.requiredThickness, 1e-9)
+        assertTrue(r.warnings.any { it.contains("Thickness raised from 375 to 400") })
+        assertTrue(r.warnings.none { it.contains("قص أحادي X") })
     }
 }

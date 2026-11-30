@@ -127,16 +127,18 @@ class WallOpeningTest {
         assertFalse(res.isSafe)
     }
 
-    // Untouched ACI/SBC lanes: their stress check and sill/opening rules have no verified code
-    // source in this build, so they must be gated to NOT_ASSESSED and never report PASS.
+    // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
+    // every row cited to a printed page). The default test geometry is a deep beam for
+    // them (clear span 1000 mm <= 4h), so the verdict is NOT_ASSESSED via the
+    // strut-and-tie mode - and the gating placeholder warning is gone.
     @Test
-    fun aciAndSbcAreGatedToNotAssessed() {
+    fun aciAndSbcAreSourcedNotGated() {
         listOf(ACIWallOpening(), SBCWallOpening()).forEach { engine ->
             val res = engine.design(baseInputs)
             assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
-            assertFalse("gated lane must never report safe", res.isSafe)
-            assertTrue("gating warning must be shown", res.warnings.any { it.contains("غير مُقيّم") })
-            assertTrue("rows stay informational", res.headerBeamReinforcement.areaProvidedMm2 > 0.0)
+            assertFalse("deep-beam STM mode must never report safe", res.isSafe)
+            assertTrue("no legacy gating warning", res.warnings.none { it.contains("غير مُتحقق منه في هذه النسخة") })
+            assertTrue("strut-and-tie note cites 9.9.1", res.warnings.any { it.contains("9.9.1.1") })
             assertTrue("calculation steps not empty", res.calculationSteps.isNotEmpty())
         }
     }

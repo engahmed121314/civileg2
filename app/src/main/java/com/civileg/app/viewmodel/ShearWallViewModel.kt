@@ -310,7 +310,7 @@ class ShearWallViewModel @Inject constructor(
                     "Wall Thickness" to "${state.wallThickness} mm",
                     "Story Height" to "${state.storyHeight} m",
                     "Number of Stories" to state.numberOfStories,
-                    "f'cu" to "${state.fcu} MPa",
+                    (if (state.designCode != "ECP") "f'c (cylinder)" else "f'cu") to "${state.fcu} MPa",
                     "fy" to "${state.fy} MPa",
                     "fyv" to "${state.fyv} MPa",
                     "Pu" to "${state.axialLoad} kN",
@@ -322,6 +322,7 @@ class ShearWallViewModel @Inject constructor(
                     "Flexure capacity Mn (strain compatibility)" to (if (res.neutralAxisDepth.isNaN()) "NOT ASSESSED" else "${"%.1f".format(res.momentCapacity)} kN.m, c = ${"%.1f".format(res.neutralAxisDepth)} mm"),
                     "Wall shear qu / qumax (Eq 6-65)" to (res.safetyChecks.firstOrNull { it.name.startsWith("Wall shear") }
                         ?.let { "%.3f / %.3f N/mm2: %s".format(it.value, it.limit, if (it.isSafe) "PASS" else "FAIL") } ?: "NOT ASSESSED"),
+                    "Code basis" to (if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode),
                     "Overall verdict" to res.verdict.name,
                     "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
                     "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL",

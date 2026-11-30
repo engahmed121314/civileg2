@@ -117,6 +117,11 @@ fun ShearWallScreen(
                     }
                         }
 
+                        if (uiState.designCode == "ACI") {
+                            Spacer(Modifier.height(6.dp))
+                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
                         Spacer(Modifier.height(12.dp))
                         AppText(stringResource(R.string.sw_wall_type), style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -243,7 +248,7 @@ fun ShearWallScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DesignInputField(uiState.fcu, stringResource(R.string.sw_fcu),
+                    DesignInputField(uiState.fcu, stringResource(if (uiState.designCode != "ECP") R.string.sw_fc_cyl else R.string.sw_fcu),
                         { viewModel.updateMaterials(fcu = it) }, Modifier.weight(1f))
                     DesignInputField(uiState.fy, stringResource(R.string.sw_fy),
                         { viewModel.updateMaterials(fy = it) }, Modifier.weight(1f))
@@ -350,13 +355,13 @@ fun ShearWallScreen(
                 item {
                     if (!result.neutralAxisDepth.isNaN()) {
                         ResultCard(isSafe = result.flexuralOk) {
-                            DesignResultRow("Mn (at Pu)", "${"%.1f".format(result.momentCapacity)} kN.m")
+                            DesignResultRow(if (uiState.designCode == "ECP") "Mn (at Pu)" else "φMn (at Pu)", "${"%.1f".format(result.momentCapacity)} kN.m")
                             DesignResultRow("Mu / Mn", "${"%.2f".format(result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }?.let { if (it.limit > 0) it.value / it.limit else 0.0 } ?: 0.0)}")
                             DesignResultRow("Neutral axis c", "${"%.1f".format(result.neutralAxisDepth)} mm")
                             DesignResultRow("Block depth a = 0.8c", "${"%.1f".format(result.compressionDepth)} mm")
                             DesignResultRow("Layout", "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
                         }
-                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Flexure") },
+                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Flexure") }.ifEmpty { result.unassessed },
                         "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 
@@ -371,7 +376,7 @@ fun ShearWallScreen(
                             DesignResultRow("qumax (Eq 6-65)", "${"%.3f".format(shearRow.limit)} N/mm²")
                             DesignResultRow("Horizontal", "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm")
                         }
-                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Wall shear") },
+                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Wall shear") }.ifEmpty { result.unassessed },
                         "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 

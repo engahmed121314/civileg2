@@ -65,7 +65,7 @@ class CalculationFactoryTest {
             assertNotNull("StrapFooting null for $code", CalculationFactory.getStrapFootingDesign(code))
             assertNotNull("ShearWall null for $code", CalculationFactory.getShearWallDesign(code))
             assertNotNull("PileFoundation null for $code", CalculationFactory.getPileFoundationDesign(code))
-            assertNotNull("SeismicDesign null for $code", CalculationFactory.getSeismicDesign(code))
+            if (code != DesignCode.SBC) assertNotNull("SeismicDesign null for $code", CalculationFactory.getSeismicDesign(code))
             assertNotNull("DoublyReinforcedBeam null for $code", CalculationFactory.getDoublyReinforcedBeamDesign(code))
         }
     }

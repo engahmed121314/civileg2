@@ -370,7 +370,24 @@ class ColumnViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current column design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    /**
+     * What the view chips can show for the design on screen (drawing and view state only, no calculation).
+     * [fullSheet] is true when the full column sheet (elevation, section, bar shapes and schedule) is drawn: a rectangular column without a capital
+     * and with 4 or more bars. Otherwise only the plain section is drawn. The calc result has one set of bars and one tie spacing over the whole
+     * height, so there is exactly one cross-section; tie zones are not in the result and are not drawn.
+     */
+    class DrawingViews(val fullSheet: Boolean, val isCircular: Boolean)
+
+    fun drawingViews(): DrawingViews? {
+        if (_uiState.value.resultIsStale) return null
+        val res = _uiState.value.result ?: return null
+        val snap = _uiState.value.snapshot ?: return null
+        val full = res.columnType == "RECTANGULAR" && res.reinforcement.numBars >= 4 && snap.heightM > 0.0
+        return DrawingViews(full, res.columnType.contains("CIRCULAR", ignoreCase = true))
+    }
+
+    /** [part]: 0 = the full sheet (also used by export), 1 = elevation, 2 = section, 3 = bar shapes and schedule. Parts 1 and 3 exist only for the full sheet. */
+    fun buildDxfDrawing(part: Int = 0): com.civileg.app.utils.DxfDrawable? {
         if (_uiState.value.resultIsStale) return null
         val res = _uiState.value.result ?: return null
         val cover = com.civileg.app.domain.calculations.column.ColumnCover.mm(res.code)
@@ -391,7 +408,21 @@ class ColumnViewModel @Inject constructor(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 p.211 (foot hook 12 db), Table 25.3.2 p.212 (tie 135 deg hook), 25.5.5.1(a) p.205 (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed p.6-55 (6-4-7)",
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
-                )
+                ),
+                part = part
+            )
+        }
+        if (part == 1 || part == 3) return null  // no elevation or schedule without the full sheet
+        if (res.columnType.contains("CIRCULAR", ignoreCase = true) && res.reinforcement.numBars >= 1) {
+            // Circular column: engine gives the diameter (as width), bar count, bar and tie diameters. Real circular geometry, not a rectangle.
+            return com.civileg.app.utils.ElementDxfDrawings.columnSectionCircular(
+                title = "COLUMN ${res.columnType}",
+                diameterMm = res.width.toDouble(),
+                coverMm = cover,
+                mainBarDiaMm = res.reinforcement.diameter.toDouble(),
+                mainBarCount = res.reinforcement.numBars,
+                tieDiaMm = res.stirrups.diameter.toDouble(),
+                tieSpacingMm = res.stirrups.spacing.toDouble()
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.columnSection(

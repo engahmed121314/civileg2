@@ -53,7 +53,11 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val ribSpacing: Double,
         val shortSpan: Double,
         val longSpan: Double,
-        val supportConditions: @RawValue SlabSupportConditions
+        val supportConditions: @RawValue SlabSupportConditions,
+        /** Optional positive strip moment kNm/m and adopted web section data. All three or none. */
+        val analysisMomentKnMPerM: Double? = null,
+        val adoptedEffectiveDepthMm: Double? = null,
+        val adoptedSteelAreaMm2PerRib: Double? = null
     ) : SlabType("Waffle Slab", "ACI 318-8.4 / ECP 203-6.4")
     
     @Parcelize
@@ -167,7 +171,8 @@ data class AdvancedSlabResult(
     val inventoryAnalysis: InventoryAnalysisResult?,
     val postTensionCalculations: PostTensionCalculations?,
     val warnings: List<String>,
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    val waffleReview: WaffleCodeReview? = null
 ) : Parcelable
 
 @Parcelize
@@ -189,3 +194,34 @@ data class BarLayout(
 
 @Parcelize
 enum class BarDirection : Parcelable { SHORT, LONG, BOTH, DIAGONAL }
+
+/** Sourced partial two-way-joist review, never a complete panel design or fabrication schedule. */
+@Parcelize
+data class WaffleReviewCheck(val name: String, val actual: Double, val limit: Double, val unit: String, val passed: Boolean, val source: String) : Parcelable
+
+@Parcelize
+data class WaffleSectionReview(
+    val momentPerRibKnM: Double,
+    val effectiveDepthMm: Double,
+    val steelAreaMm2: Double,
+    val beta1: Double,
+    val compressionBlockMm: Double,
+    val neutralAxisMm: Double,
+    val tensileStrain: Double,
+    val phi: Double,
+    val phiMnKnM: Double,
+    val passed: Boolean
+) : Parcelable
+
+@Parcelize
+data class WaffleCodeReview(
+    val referenceLabel: String,
+    val geometryChecks: List<WaffleReviewCheck>,
+    val toppingTemperatureMinimumMm2PerM: Double,
+    val toppingTemperatureMaxSpacingMm: Double,
+    val section: WaffleSectionReview? = null,
+    val notes: List<String> = emptyList()
+) : Parcelable {
+    val hasFailure: Boolean get() = geometryChecks.any { !it.passed } || section?.passed == false
+    val assessment: String get() = if (hasFailure) "FAIL" else "INCOMPLETE"
+}

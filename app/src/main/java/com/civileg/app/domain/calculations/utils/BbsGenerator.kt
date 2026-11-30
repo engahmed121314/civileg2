@@ -501,8 +501,11 @@ object BbsGenerator {
         coverMm: Double = 25.0,
         columnWidthMm: Double = 0.0,
         columnDepthMm: Double = 0.0,
-        hasDrop: Boolean = false
+        hasDrop: Boolean = false,
+        /** false for SBC / ACI: the lengths below are El-Leithy (ECP) detailing; no SBC 304 bar-cutoff rule (8.7.4.1.3) is implemented, so no schedule is issued. */
+        sourceSupported: Boolean = true
     ): List<BbsEntry> {
+        if (!sourceSupported) return emptyList()
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("panelLength", lxMm)
         InputGuard.positive("panelWidth", lyMm)
@@ -567,7 +570,8 @@ object BbsGenerator {
     }
 
     /** What [generateFlatSlabBbs] leaves out because no source gives the length. Non-empty = the schedule is INCOMPLETE. */
-    fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean): List<String> {
+    fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean, sourceSupported: Boolean = true): List<String> {
+        if (!sourceSupported) return listOf("All bars: the straight lengths are El-Leithy (ECP) detailing; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented")
         val out = mutableListOf("End hooks of all bars: hook length not established (straight lengths only)", "Bent-up half (0.5 As at 0.125 L) of the bottom bars: bent length not established")
         if (!columnKnown) out.add("Top bars over the column: column size unknown")
         if (hasDrop) {

@@ -72,6 +72,8 @@ class ACIAdvancedSlab {
         InputGuard.nonNegative("liveLoad", liveLoad)
         InputGuard.notNull("loadCombination", loadCombination)
 
+        if (slabType is SlabType.Waffle) return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slabType, fcu, fy, true)
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
@@ -114,7 +116,7 @@ class ACIAdvancedSlab {
                 slabType.panelLength, slabType.panelWidth, fcPrime, totalLoad
             )
             is SlabType.FlatSlab -> checkPunchingShearWithDrop(slabType, fcPrime, totalLoad)
-            is SlabType.Waffle -> checkPunchingShearWaffle(slabType, fcPrime, totalLoad)
+            is SlabType.Waffle -> null // early-returned sourced review has no punching assessment
             else -> null
         }
 
@@ -547,103 +549,8 @@ class ACIAdvancedSlab {
         fy: Double,
         wu: Double
     ): SlabDesignResult {
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        val lx = slab.shortSpan / 1000.0   // م - البحر القصير
-        val ly = slab.longSpan / 1000.0     // م - البحر الطويل
-        val totalH = slab.totalThickness     // مم - السمك الكلي
-        val ribW = slab.ribWidth             // مم - عرض الكمريتة
-        val ribD = slab.ribDepth             // مم - عمق الكمريتة
-        val ribSpacing = slab.ribSpacing / 1000.0  // م
-
-        codeNotes.add("=== ACI 8.10: Two-Way Waffle Slab ===")
-        codeNotes.add(String.format("lx=%.2f m, ly=%.2f m, ratio=%.2f", lx, ly, ly / lx))
-        codeNotes.add(String.format("Total h=%.0f mm, Rib: %.0f×%.0f mm @ %.0f mm c/c", 
-            totalH, ribW, ribD, slab.ribSpacing))
-
-        // رأس صلب عند الأعمدة (Solid Head) - ACI 8.10.3
-        val solidHeadSize = lx / 3.0  // تقريبي: امتداد رأس العمود
-        codeNotes.add(String.format("ACI 8.10.3: Solid head extends ≈ L/3=%.2f m each side", solidHeadSize))
-
-        // === الاتجاه القصير (الأساسي) ===
-        val loadPerRibShort = wu * ribSpacing  // kN/m لكل كمريتة
-        // عزم الاتجاه القصير: Mo_short = wu × l2 × ln² / 8
-        val MoShort = wu * ly * lx * lx / 8.0
-        val MnegShort = 0.65 * MoShort
-        val MposShort = 0.35 * MoShort
-
-        val dShort = totalH - 30.0  // عمق فعال
-        val RnShort_neg = (MnegShort * 1e6) / (PHI_FLEXURE * ribW * dShort * dShort)
-        val RnShort_pos = (MposShort * 1e6) / (PHI_FLEXURE * ribW * dShort * dShort)
-
-        // β₁ حسب ACI 22.2.2.4.1 (للتحقق من الإجهاد عند التشقق)
-        val beta1 = computeBeta1(fcPrime)
-        codeNotes.add(String.format("β₁=%.3f (ACI 22.2.2.4.1)", beta1))
-        val discNeg = 1.0 - 2.0 * RnShort_neg / (0.85 * fcPrime)
-        val discPos = 1.0 - 2.0 * RnShort_pos / (0.85 * fcPrime)
-        val rhoShortNeg = if (discNeg > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(discNeg)) else 0.025
-        val rhoShortPos = if (discPos > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(discPos)) else 0.025
-        val rhoMinWaffle = max(MIN_REIN_RATIO, 0.25 * sqrt(fcPrime) / fy)
-        val asShortNeg = max(rhoShortNeg * ribW * dShort, rhoMinWaffle * ribW * dShort)
-        val asShortPos = max(rhoShortPos * ribW * dShort, rhoMinWaffle * ribW * dShort)
-
-        // === الاتجاه الطويل (ثانوي) ===
-        val MoLong = wu * lx * lx * lx / 8.0  // تقريبي
-        val MnegLong = 0.65 * MoLong
-        val MposLong = 0.35 * MoLong
-
-        val RnLong_neg = (MnegLong * 1e6) / (PHI_FLEXURE * ribW * dShort * dShort)
-        val RnLong_pos = (MposLong * 1e6) / (PHI_FLEXURE * ribW * dShort * dShort)
-
-        val discLongNeg = 1.0 - 2.0 * RnLong_neg / (0.85 * fcPrime)
-        val discLongPos = 1.0 - 2.0 * RnLong_pos / (0.85 * fcPrime)
-        val rhoLongNeg = if (discLongNeg > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(discLongNeg)) else 0.025
-        val rhoLongPos = if (discLongPos > 0) (0.85 * fcPrime / fy) * (1.0 - sqrt(discLongPos)) else 0.025
-        val asLongNeg = max(rhoLongNeg * ribW * dShort, rhoMinWaffle * ribW * dShort)
-        val asLongPos = max(rhoLongPos * ribW * dShort, rhoMinWaffle * ribW * dShort)
-
-        codeNotes.add(String.format("Short dir: M-=%.1f, M+=%.1f kN.m → As_neg=%.1f, As_pos=%.1f mm²", 
-            MnegShort, MposShort, asShortNeg, asShortPos))
-        codeNotes.add(String.format("Long dir:  M-=%.1f, M+=%.1f kN.m → As_neg=%.1f, As_pos=%.1f mm²", 
-            MnegLong, MposLong, asLongNeg, asLongPos))
-
-        // أكبر تسليح مطلوب
-        val asRequired = maxOf(asShortNeg, asShortPos, asLongNeg, asLongPos)
-
-        // اختيار القضبان
-        val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0)
-        val barResult = availableBars.map { dia ->
-            val area = PI * dia * dia / 4.0
-            val numBars = max(ceil(asRequired / area).toInt(), 1)
-            Triple(dia, numBars, numBars * area)
-        }.firstOrNull { (_, _, asProv) -> asProv >= asRequired } ?: Triple(16.0, 2, PI * 64.0)
-
-        val barDia = barResult.first
-        val numBars = barResult.second
-        val asProvided = barResult.third
-
-        codeNotes.add(String.format("Rib steel: %dΦ%.0f → As=%.1f mm² (per rib)", numBars, barDia, asProvided))
-
-        // فحص القص في الكمريتات
-        val VuRib = loadPerRibShort * lx / 2.0
-        val VcRib = 0.17 * sqrt(fcPrime) * ribW * dShort / 1000.0
-        if (VuRib > PHI_SHEAR * VcRib) {
-            warnings.add(String.format("ACI 22.5.5.1: Rib shear Vu=%.1f > φVc=%.1f kN", VuRib, PHI_SHEAR * VcRib))
-        }
-
-        return SlabDesignResult(
-            requiredReinforcement = asRequired,
-            providedReinforcement = asProvided,
-            barDiameter = barDia,
-            barSpacing = slab.ribSpacing,
-            minThickness = totalH,
-            shearCapacity = VcRib,
-            isSafe = discNeg > 0 && discPos > 0 && VuRib <= PHI_SHEAR * VcRib,
-            utilizationRatio = max(RnShort_neg, RnShort_pos) / (0.85 * fcPrime * 0.375).coerceAtLeast(0.01),
-            warnings = warnings,
-            codeNotes = codeNotes
-        )
+        // Kept as a fail-closed legacy branch. designSlab routes waffle before cube conversion.
+        return com.civileg.app.domain.calculations.base.SBCWaffleReview.advanced(slab, fcPrime, fy, true).flexureResult
     }
 
     // ============================================================
@@ -903,26 +810,6 @@ class ACIAdvancedSlab {
         return result.copy(
             codeReference = "ACI 318: Section 22.6 (Punching with Drop Panel)",
             warnings = result.warnings + extraNotes
-        )
-    }
-
-    /**
-     * فحص قص الاختراق لبلاطة الوافل (عند رأس العمود الصلب)
-     */
-    private fun checkPunchingShearWaffle(
-        slab: SlabType.Waffle,
-        fcPrime: Double,
-        wu: Double
-    ): PunchingShearCheckResult {
-        // الرأس الصلب عند العمود (Solid Head) - ACI 8.10.3
-        val solidHeadSize = slab.shortSpan / 3.0  // تقريبي
-        val d = slab.totalThickness - 30.0
-
-        return checkPunchingShear(
-            slab.totalThickness,
-            solidHeadSize, solidHeadSize,
-            slab.shortSpan, slab.longSpan,
-            fcPrime, wu
         )
     }
 

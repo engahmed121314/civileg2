@@ -121,7 +121,7 @@ fun WaffleSlabScreen(
                 item {
                     CodeSelectorChips(
                         selectedCode = designCode,
-                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318", "SBC" to "SBC 304"),
+                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318-14 (SBC 304-CR-18 text)", "SBC" to "SBC 304-CR-18"),
                         onCodeSelected = { designCode = it }
                     )
                 }
@@ -202,7 +202,7 @@ fun WaffleSlabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, "fcu (MPa)", { fcu = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, if (designCode == "ECP") "fcu cube (MPa)" else "f'c cylinder (MPa), entered directly", { fcu = it }, modifier = Modifier.weight(1f))
                         PremiumInputField(fy, "fy (MPa)", { fy = it }, modifier = Modifier.weight(1f))
                     }
                 }

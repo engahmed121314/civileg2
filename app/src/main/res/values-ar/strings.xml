@@ -741,6 +741,7 @@
     <string name="fs_drop_size_y">طول السقوط Y (مم)</string>
     <string name="fs_materials_section">خصائص المواد</string>
     <string name="fs_fcu">f\'cu (MPa)</string>
+    <string name="fs_fc">f\'c (MPa)</string>
     <string name="fs_fy">fy (MPa)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>
@@ -827,6 +828,8 @@
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
     <string name="sw_materials_section">خصائص المواد</string>
     <string name="sw_fcu">f\'cu (MPa)</string>
+    <string name="sw_fc_cyl">f\'c أسطوانة (MPa)</string>
+    <string name="wo_fc_cylinder">f\'c (cylinder) (MPa)</string>
     <string name="sw_fy">fy (MPa)</string>
     <string name="sw_fyv">fyv (MPa)</string>
     <string name="sw_cover">الغطاء (مم)</string>
@@ -1572,6 +1575,8 @@
     <string name="tank_design_unsafe">تصميم غير آمن</string>
     <string name="tank_not_assessed">غير مُقيَّم: خارج النطاق المرجعي</string>
     <string name="tank_check_not_assessed">غير مُقيَّم</string>
+    <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على الخزانات والمستودعات المائية (البند 1.4.8، صفحة 1 المطبوعة). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان؛ الاشتراطات الخاصة بالخزانات غير مُقيَّمة.</string>
+    <string name="tank_scope_banner_aci">النطاق: لا يوجد مرجع ACI موثَّق للخزانات. تُفحص بنود ACI فقط كما هي مطبوعة في SBC 304-CR-18 الذي يستبعد الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط؛ اشتراطات ACI 350 البيئية غير مُقيَّمة.</string>
     <string name="tank_floor_support_confirm">أؤكد أن الأرضية بلاطة محمولة على الجدران الأربعة بنفس درجة التقييد في الاتجاهين (خزان مستطيل علوي - ECP)</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
@@ -2535,6 +2540,7 @@
     <string name="check_uplift">عامل أمان الطفو</string>
     <string name="check_wall_reinf_ratio">نسبة تسليح الجدار</string>
     <string name="check_wall_shear">قص الجدار</string>
+    <string name="check_code_scope">نطاق الكود</string>
     <string name="check_crack_width">عرض الشرخ</string>
     <string name="check_crack_control">التحكم في الشروخ (fs)</string>
     <string name="design_code_ecp">الكود المصري</string>
@@ -3122,4 +3128,18 @@
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
+    <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (MPa)</string>
+    <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
+    <string name="beam_cut_single">قطاع A-A (القطاع المصمم)</string>
+    <string name="beam_cut_support">قطاع 1-1 (عند الركيزة)</string>
+    <string name="beam_cut_mid">قطاع 2-2 (منتصف البحر)</string>
+    <string name="beam_cut_same_bars">الحديد الطولي واحد في القطاعين (مجموعة تسليح واحدة)، والاختلاف في مسافة الكانات فقط.</string>
+    <string name="column_view_all">الكل</string>
+    <string name="column_view_side">منظور</string>
+    <string name="column_view_section">قطاع</string>
+    <string name="column_view_rebar">حديد</string>
+    <string name="column_view_side_not_drawn">المنظور غير مرسوم لهذا التصميم. يحتاج عمودًا مستطيلًا بدون تاج وبـ 4 قضبان أو أكثر. زر قطاع يعرض القطاع فقط.</string>
+    <string name="column_view_rebar_not_drawn">جدول الحديد وأشكال القضبان غير مرسومة لهذا التصميم. تحتاج عمودًا مستطيلًا بدون تاج وبـ 4 قضبان أو أكثر.</string>
+    <string name="column_view_circular_not_drawn">المنظور وجدول الحديد غير مرسومين للعمود الدائري. المرسوم فقط القطاع الدائري (في «قطاع» و«الكل») بعدد الأسياخ وأقطارها والكانات من التصميم.</string>
+    <string name="column_view_part_note">هذا جزء من اللوحة. ملاحظات المراجعة والتحققات في عرض «الكل» وفي ملفي DXF وPDF.</string>
 </resources>

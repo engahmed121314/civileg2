@@ -73,7 +73,22 @@ class ACIShearWallTest {
     fun designWall_concreteVolumeAndSafetyChecksExist() {
         val result = wall.designWall(defaultInput())
         assertTrue("Concrete volume > 0", result.concreteVolumePerStory > 0)
-        assertTrue("Safety checks non-empty", result.safetyChecks.isNotEmpty())
+        // Rows asserted (ACI 318-14 evaluated from SBC 304-CR-18 text, default ORDINARY wall):
+        //  - "Wall shear Vu <= phi Vn": SBC 304-CR-18 11.5.4, p.84
+        //  - "Flexure Mu <= phi Mn": 22.2 and 22.4 (p.181), phi from Table 21.2.2 (p.180)
+        //  - "Axial Pu <= phi Pn,max": 22.4.2.1 and 22.4.2.2 (Pn,max = 0.80 Po), p.181
+        val names = result.safetyChecks.map { it.name }
+        assertEquals("Exactly three rows: $names", 3, names.size)
+        assertTrue(names.any { it.startsWith("Wall shear Vu <= phi Vn") && it.contains("11.5.4") })
+        assertTrue(names.any { it.startsWith("Flexure Mu <= phi Mn") && it.contains("22.4") })
+        assertTrue(names.any { it.startsWith("Axial Pu <= phi Pn,max") && it.contains("22.4.2.1") })
+        // Unassessed because SBC 304-CR-18 does not print a usable rule: slenderness and coupling beam.
+        assertTrue(result.unassessed.any { it.startsWith("Slenderness and coupling beam") && it.contains("not assessed") })
+        // Basis label must be visible in the results (SBC strength entered used as f'c).
+        assertTrue(result.unassessed.any { it.contains("ACI 318-14 evaluated from SBC 304-CR-18 text") })
+        assertTrue(result.codeNotes.any { it == "ACI 318-14 evaluated from SBC 304-CR-18 text" })
+        // No old unsourced rows.
+        assertTrue(result.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (Mu/") })
         assertTrue("Code notes non-empty", result.codeNotes.isNotEmpty())
     }
 

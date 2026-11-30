@@ -14,7 +14,7 @@ fun Design.assessment(): DesignAssessment {
     if (type == DesignType.SEISMIC) return seismicAssessment()
     if (type == DesignType.WATER_TANK) return tankAssessment()
     if (type == DesignType.STAIRCASE || type == DesignType.PILE_FOUNDATION) return stairAssessment()   // both save listedChecksFailed + codeAcceptanceComplete
-    if (type == DesignType.FOOTING) return slabAssessment()   // footing saves the same COMPLETE/INCOMPLETE/FAIL key in inputData
+    if (type == DesignType.FOOTING || type == DesignType.FLAT_SLAB) return slabAssessment()   // footing saves the same COMPLETE/INCOMPLETE/FAIL key in inputData
     if (type != DesignType.SHEAR_WALL) return DesignAssessment.NOT_TRACKED
     val obj = try { JsonParser.parseString(results).asJsonObject } catch (e: Exception) { return DesignAssessment.INCOMPLETE }
     return when (obj.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {

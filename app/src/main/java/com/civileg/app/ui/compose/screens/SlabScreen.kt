@@ -283,7 +283,7 @@ fun SlabScreen(
             reg("fcu", "fy")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
@@ -478,6 +478,14 @@ fun SlabScreen(
                 val sol = solved ?: return@let
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
                 
+                if (res.code == DesignCode.ACI) {
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                        }
+                    }
+                }
+
                 item { SlabResultCard(res) }
 
                 if (res.calculationSteps.isNotEmpty()) {
@@ -1051,7 +1059,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem(stringResource(R.string.slab_moment_my), "${"%.1f".format(java.util.Locale.US, res.momentY)} kN.m")
+                ResultItem(stringResource(R.string.slab_moment_my), if (res.momentY <= 0.0) stringResource(R.string.slab_asmin_governs) else "${"%.1f".format(java.util.Locale.US, res.momentY)} kN.m")
                 ResultItem(stringResource(R.string.slab_punching_label), if (res.punchingSafe) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
             }
 
