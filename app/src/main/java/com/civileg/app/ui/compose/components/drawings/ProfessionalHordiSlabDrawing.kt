@@ -314,6 +314,7 @@ private fun DrawScope.drawHordiPlanView(
     // Base slab outline (concrete backing)
     drawRect(color = concreteFill, topLeft = Offset(pX, pY), size = Size(drawSpan, drawWidth))
 
+    val rightSolidX = pX + drawSpan - solidPartPx
     if (solidPartPx > 0f) {
     // ── Solid Parts at Left & Right Supports (no blocks, solid concrete for shear) ──
     drawRect(color = solidPartFill, topLeft = Offset(pX, pY), size = Size(solidPartPx, drawWidth))
@@ -321,7 +322,6 @@ private fun DrawScope.drawHordiPlanView(
     drawTextAnnotated("Solid Part", pX + solidPartPx / 2f, pY + drawWidth / 2f,
         textColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.75f, center = true, rotation = -90f)
 
-    val rightSolidX = pX + drawSpan - solidPartPx
     drawRect(color = solidPartFill, topLeft = Offset(rightSolidX, pY), size = Size(solidPartPx, drawWidth))
     drawHatchPattern(rightSolidX, pY, solidPartPx, drawWidth, cfg.hatchSpacing, 45f, concreteStroke.copy(alpha = 0.4f))
     drawTextAnnotated("Solid Part", rightSolidX + solidPartPx / 2f, pY + drawWidth / 2f,
