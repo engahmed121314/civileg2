@@ -173,6 +173,8 @@ class DesignRepository @Inject constructor(
             put("landingThicknessMm", result.landingThicknessMm ?: JSONObject.NULL)
             put("analysisStatus", result.analysisStatus.name)
             put("codeAcceptanceComplete", result.codeAcceptanceComplete)
+            // Lets a summary tell "a listed check failed" from "all listed checks pass but acceptance is incomplete".
+            put("listedChecksFailed", result.safetyChecks.any { !it.isSafe && !it.notAssessed })
             put("qualificationNotes", org.json.JSONArray(result.qualificationNotes))
             put("quantityScope", "NET_FLIGHT_ONLY_NOT_FINAL")
             put("finalSteelKg", JSONObject.NULL)

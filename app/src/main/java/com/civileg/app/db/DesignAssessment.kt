@@ -13,6 +13,7 @@ fun Design.assessment(): DesignAssessment {
     if (type == DesignType.SLAB || type == DesignType.HORDI_SLAB || type == DesignType.WAFFLE_SLAB) return slabAssessment()
     if (type == DesignType.SEISMIC) return seismicAssessment()
     if (type == DesignType.WATER_TANK) return tankAssessment()
+    if (type == DesignType.STAIRCASE) return stairAssessment()
     if (type == DesignType.FOOTING) return slabAssessment()   // footing saves the same COMPLETE/INCOMPLETE/FAIL key in inputData
     if (type != DesignType.SHEAR_WALL) return DesignAssessment.NOT_TRACKED
     val obj = try { JsonParser.parseString(results).asJsonObject } catch (e: Exception) { return DesignAssessment.INCOMPLETE }
@@ -54,6 +55,24 @@ private fun Design.tankAssessment(): DesignAssessment = try {
         else -> DesignAssessment.INCOMPLETE
     }
 } catch (e: Exception) { DesignAssessment.INCOMPLETE }
+
+/**
+ * Stair rows save codeAcceptanceComplete and listedChecksFailed in inputData (a saved stair is always isSafe=false).
+ * listedChecksFailed true = FAIL; false with incomplete acceptance = INCOMPLETE (pending, not failed); false and complete = PASS.
+ * Rows saved before listedChecksFailed existed (or bad JSON) stay NOT_TRACKED, i.e. as stored: a failure cannot be ruled out.
+ */
+private fun Design.stairAssessment(): DesignAssessment = try {
+    val o = JsonParser.parseString(inputData).asJsonObject
+    val failed = o.get("listedChecksFailed")?.takeIf { !it.isJsonNull }?.asBoolean
+    val complete = o.get("codeAcceptanceComplete")?.takeIf { !it.isJsonNull }?.asBoolean
+    when {
+        failed == null -> DesignAssessment.NOT_TRACKED
+        failed -> DesignAssessment.FAIL
+        complete == false -> DesignAssessment.INCOMPLETE
+        complete == true -> DesignAssessment.PASS
+        else -> DesignAssessment.NOT_TRACKED
+    }
+} catch (e: Exception) { DesignAssessment.NOT_TRACKED }
 
 /** True when the stored steel/capacity numbers are not a verified design quantity. */
 fun Design.quantitiesProvisional(): Boolean = type == DesignType.SHEAR_WALL && (assessment() == DesignAssessment.INCOMPLETE ||
