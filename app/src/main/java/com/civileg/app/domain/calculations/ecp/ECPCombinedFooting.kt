@@ -49,6 +49,8 @@ data class CombinedFootingResult(
     val punchingCol1Capacity: Double = 0.0,  // MPa - concrete punching capacity at column 1
     val punchingCol2Applied: Double = 0.0,
     val punchingCol2Capacity: Double = 0.0,
+    val punchingCol1Perimeter: Double = 0.0, // mm - critical perimeter bo used at column 1 (truncated at the footing edge)
+    val punchingCol2Perimeter: Double = 0.0,
     // General
     val concreteVolume: Double,      // m^3
     val steelWeight: Double,         // kg
@@ -421,6 +423,8 @@ class ECPCombinedFooting {
             punchingCol1Capacity = punchingCol1.third,
             punchingCol2Applied = punchingCol2.second,
             punchingCol2Capacity = punchingCol2.third,
+            punchingCol1Perimeter = punchingPerimeter(col1Width, col1Depth, d, (col1X - col1Depth / 2000.0) * 1000.0, Double.MAX_VALUE, (widthMm - col1Width) / 2.0),
+            punchingCol2Perimeter = punchingPerimeter(col2Width, col2Depth, d, Double.MAX_VALUE, (length - col2X - col2Depth / 2000.0) * 1000.0, (widthMm - col2Width) / 2.0),
             concreteVolume = concreteVolume,
             steelWeight = steelWeight,
             isSafe = isSafe,
@@ -501,6 +505,24 @@ class ECPCombinedFooting {
      *
      * @return Triple(safe, applied stress MPa, capacity MPa)
      */
+    /** Critical perimeter bo (mm) at d/2 from the column faces, truncated at the footing edge; the same value checkPunchingShear uses. */
+    private fun punchingPerimeter(
+        columnWidth: Double, columnDepth: Double, d: Double,
+        marginLeftMm: Double, marginRightMm: Double, marginSideMm: Double
+    ): Double {
+        val half = d / 2.0
+        val eL = min(marginLeftMm.coerceAtLeast(0.0), half)
+        val eR = min(marginRightMm.coerceAtLeast(0.0), half)
+        val eS = min(marginSideMm.coerceAtLeast(0.0), half)
+        val along = columnDepth + eL + eR
+        val across = columnWidth + 2.0 * eS
+        var bo = 2.0 * (along + across)
+        if (marginLeftMm < half) bo -= across
+        if (marginRightMm < half) bo -= across
+        if (marginSideMm < half) bo -= 2.0 * along
+        return bo
+    }
+
     private fun checkPunchingShear(
         columnWidth: Double,   // mm, across the footing width
         columnDepth: Double,   // mm, along the footing length
@@ -518,11 +540,11 @@ class ECPCombinedFooting {
         val eS = min(marginSideMm.coerceAtLeast(0.0), half)
         val along = columnDepth + eL + eR
         val across = columnWidth + 2.0 * eS
-        var bo = 2.0 * (along + across)
+        val bo = punchingPerimeter(columnWidth, columnDepth, d, marginLeftMm, marginRightMm, marginSideMm)
         var cut = 0
-        if (marginLeftMm < half) { bo -= across; cut++ }
-        if (marginRightMm < half) { bo -= across; cut++ }
-        if (marginSideMm < half) { bo -= 2.0 * along; cut += 2 }
+        if (marginLeftMm < half) cut++
+        if (marginRightMm < half) cut++
+        if (marginSideMm < half) cut += 2
         val position = when {
             cut <= 0 -> ECP2025ConcreteShear.ColumnPosition.INTERIOR
             cut == 1 -> ECP2025ConcreteShear.ColumnPosition.EDGE

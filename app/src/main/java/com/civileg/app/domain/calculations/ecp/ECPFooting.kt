@@ -522,6 +522,7 @@ class ECPFooting : FootingDesign {
             shearCapacity = if (col1Governs) r.punchingCol1Capacity else r.punchingCol2Capacity,
             isSafe = r.punchingCol1Safe && r.punchingCol2Safe,
             utilizationRatio = max(punch1Util, punch2Util),
+            criticalPerimeter = if (col1Governs) r.punchingCol1Perimeter else r.punchingCol2Perimeter,
             warnings = if (r.punchingCol1Safe && r.punchingCol2Safe) emptyList()
                 else listOf("ECP: punching shear fails at ${if (!r.punchingCol1Safe) "column 1" else "column 2"} - increase thickness")
         )

@@ -72,8 +72,8 @@ class StrapFootingParityTest {
         // strap depth are no longer expected to equal the ACI-style engine. Statics and plan sizes still match.
         assertEquals("footing2 width must match across codes", ecp.footing2.width, aci.footing2.width, 0.001)
         assertEquals("footing2 length must match across codes", ecp.footing2.length, aci.footing2.length, 0.001)
-        assertEquals("ACI and SBC share the engine: thickness", aci.footing1.thickness, sbc.footing1.thickness, 0.001)
-        assertEquals("ACI and SBC share the engine: strap bars", aci.strapBeam.topReinforcement.numberOfBars, sbc.strapBeam.topReinforcement.numberOfBars)
+        // ACI and SBC no longer share the punching, flexure and shear hooks: SBC now uses Table 22.6.5.2 with f'c = 0.8 fcu, phi and
+        // alpha_s 40/30, so thickness and bars may differ. Statics (reactions) and plan sizes are the common part and are asserted here.
         assertEquals("reactions must match across codes", ecp.reactions.first, aci.reactions.first, 0.5)
         assertEquals("reactions must match across codes", ecp.reactions.first, sbc.reactions.first, 0.5)
     }

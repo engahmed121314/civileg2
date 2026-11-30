@@ -49,6 +49,19 @@ class ECPCombinedFootingHandCheckTest {
         assertFalse(r.isSafe)
     }
 
+    // Punching perimeter, ECP 203-2025 4-2-2-2 (d/2 from the faces): both columns are interior here (margins 418, 782 and 950 mm exceed d/2 = 207.5),
+    // so bo = 2(c1 + c2) + 4d = 2*(400+500) + 4*415 = 3460 mm, and the result carries it to the screen/PDF/DXF consumers.
+    @Test fun punchingPerimeterIsCarried() {
+        assertEquals(3460.0, r.punchingCol1Perimeter, 1e-6)
+        assertEquals(3460.0, r.punchingCol2Perimeter, 1e-6)
+        val full = com.civileg.app.domain.calculations.ecp.ECPFooting().designCombinedFooting(
+            25.0, 360.0, 1000.0, 1200.0, 4000.0, 200.0, 500.0,
+            com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
+        )
+        // Facade path: DEAD_LIVE (ECP factor 1.5) turns 1000/1200 into the same 1500/1800 kN; d depends only on the thickness, so bo is 3460 mm.
+        assertEquals(3460.0, full.punchingShearCheck.criticalPerimeter, 1e-6)
+    }
+
     @Test fun steelWeightInKg() {
         assertEquals(648.1, r.steelWeight, 1.0)
     }
