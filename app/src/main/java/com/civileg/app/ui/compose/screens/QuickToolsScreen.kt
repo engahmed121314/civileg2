@@ -199,7 +199,7 @@ private fun RebarSubstitutionTab() {
                 QRow(stringResource(R.string.qt_provided_area_mm), "%.1f".format(r.providedAreaMm2))
                 QRow(stringResource(R.string.qt_area_difference_mm), "%.1f".format(r.areaDifferenceMm2))
                 QRow(stringResource(R.string.qt_change), "%.2f".format(r.percentageChange))
-                QRow(stringResource(R.string.qt_area_check), if (r.isSafe) "Passes (preliminary)" else "Fails")
+                QRow(stringResource(R.string.qt_area_check), stringResource(if (r.isSafe) R.string.qt_area_pass else R.string.qt_area_fail))
             }
         }
     }
@@ -298,7 +298,7 @@ private fun PreDimensioningTab() {
         QCard {
             AppText(stringResource(R.string.qt_structural_pre_dimensioning), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = type, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_member_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = qtDisplay(type), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_member_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = types, selected = type, onSelect = { type = it })
             }
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
@@ -311,7 +311,7 @@ private fun PreDimensioningTab() {
         res?.let { r ->
             QCard {
                 AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow(stringResource(R.string.qt_member_type), r.memberType.name)
+                QRow(stringResource(R.string.qt_member_type), qtDisplay(r.memberType.name))
                 QRow(stringResource(R.string.qt_span_m), "%.2f".format(r.spanM))
                 QRow(stringResource(R.string.qt_depth_cm), "%.0f".format(r.recommendedDepthCm), true)
                 QRow(stringResource(R.string.qt_total_thickness_cm), "%.0f".format(r.recommendedTotalThicknessCm))
@@ -351,7 +351,7 @@ private fun SlopeTab() {
                 QRow(stringResource(R.string.qt_slope), "%.2f".format(r.slopePercentage))
                 QRow(stringResource(R.string.qt_slope_ratio_1_x), "%.1f".format(r.slopeRatio1ToX))
                 QRow(stringResource(R.string.qt_angle_deg), "%.2f".format(r.slopeAngleDegrees))
-                QRow(stringResource(R.string.qt_direction), r.direction.name)
+                QRow(stringResource(R.string.qt_direction), qtDisplay(r.direction.name))
             }
         }
     }
@@ -369,11 +369,11 @@ private fun MasonryTab() {
             AppText(stringResource(R.string.qt_brickwork_mortar), fontWeight = FontWeight.Bold)
             QInput(stringResource(R.string.qt_wall_area_m), area, { area = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = brick, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_brick_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = qtDisplay(brick), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_brick_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = thick, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_thickness)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = qtDisplay(thick), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_thickness)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
             }
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
@@ -406,7 +406,7 @@ private fun FormworkTab() {
         QCard {
             AppText(stringResource(R.string.qt_formwork_stripping_time), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = type, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_element_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = qtDisplay(type), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_element_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
             }
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
@@ -419,7 +419,7 @@ private fun FormworkTab() {
         res?.let { r ->
             QCard {
                 AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow(stringResource(R.string.qt_element_type), r.elementType.name)
+                QRow(stringResource(R.string.qt_element_type), qtDisplay(r.elementType.name))
                 QRow(stringResource(R.string.qt_span_m), "%.2f".format(r.spanM))
                 QRow(stringResource(R.string.qt_min_days_ordinary), r.minimumDaysOrdinaryCement.toString(), true)
                 QRow(stringResource(R.string.qt_min_days_rapid), r.minimumDaysRapidCement.toString())
@@ -430,16 +430,53 @@ private fun FormworkTab() {
     }
 }
 
+
+/** Presentation names for engine identifiers; unknown identifiers (e.g. code names) pass through unchanged. */
+@Composable
+private fun qtDisplay(name: String): String = when (name) {
+    "BEAM_SIMPLE" -> stringResource(R.string.qtd_beam_simple)
+    "BEAM_CONTINUOUS_ONE_END" -> stringResource(R.string.qtd_beam_continuous_one_end)
+    "BEAM_CONTINUOUS_BOTH_ENDS" -> stringResource(R.string.qtd_beam_continuous_both_ends)
+    "BEAM_CANTILEVER" -> stringResource(R.string.qtd_beam_cantilever)
+    "SOLID_SLAB_ONE_WAY_SIMPLE" -> stringResource(R.string.qtd_solid_slab_one_way_simple)
+    "SOLID_SLAB_ONE_WAY_CONTINUOUS" -> stringResource(R.string.qtd_solid_slab_one_way_continuous)
+    "SOLID_SLAB_CANTILEVER" -> stringResource(R.string.qtd_solid_slab_cantilever)
+    "FLAT_SLAB_WITHOUT_DROPS" -> stringResource(R.string.qtd_flat_slab_without_drops)
+    "FLAT_SLAB_WITH_DROPS" -> stringResource(R.string.qtd_flat_slab_with_drops)
+    "HORDI_SLAB_ONE_WAY" -> stringResource(R.string.qtd_hordi_slab_one_way)
+    "ASCENDING" -> stringResource(R.string.qtd_ascending)
+    "DESCENDING" -> stringResource(R.string.qtd_descending)
+    "LEVEL" -> stringResource(R.string.qtd_level)
+    "RED_BRICK_25_12_6" -> stringResource(R.string.qtd_red_brick_25_12_6)
+    "CONCRETE_BLOCK_40_20_20" -> stringResource(R.string.qtd_concrete_block_40_20_20)
+    "CONCRETE_BLOCK_40_20_12" -> stringResource(R.string.qtd_concrete_block_40_20_12)
+    "HALF_BRICK_12CM" -> stringResource(R.string.qtd_half_brick_12cm)
+    "FULL_BRICK_25CM" -> stringResource(R.string.qtd_full_brick_25cm)
+    "BLOCK_20CM" -> stringResource(R.string.qtd_block_20cm)
+    "VERTICAL_SIDES" -> stringResource(R.string.qtd_vertical_sides)
+    "SLAB_BEAM_SOFFIT" -> stringResource(R.string.qtd_slab_beam_soffit)
+    "CANTILEVER" -> stringResource(R.string.qtd_cantilever)
+    "Length" -> stringResource(R.string.qtd_length)
+    "Area" -> stringResource(R.string.qtd_area)
+    "Volume" -> stringResource(R.string.qtd_volume)
+    "Mass" -> stringResource(R.string.qtd_mass)
+    "Force" -> stringResource(R.string.qtd_force)
+    "Stress" -> stringResource(R.string.qtd_stress)
+    "Moment" -> stringResource(R.string.qtd_moment)
+    else -> name
+}
+
 @Composable
 private fun DropdownSelector(
     options: List<String>,
     selected: String,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    display: @Composable (String) -> String = { qtDisplay(it) }
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         AppButton(
-            label = selected,
+            label = display(selected),
             onClick = { expanded = true },
             style = AppButtonStyle.Outline,
             fontSize = 13.sp
@@ -447,7 +484,7 @@ private fun DropdownSelector(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { opt ->
                 DropdownMenuItem(
-                    text = { AppText(opt) },
+                    text = { AppText(display(opt)) },
                     onClick = { onSelect(opt); expanded = false }
                 )
             }
@@ -473,7 +510,7 @@ private fun UnitConverterTab() {
         QCard {
             AppText(stringResource(R.string.qt_unit_converter), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtyType, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_quantity)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = qtDisplay(qtyType), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_quantity)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = types, selected = qtyType, onSelect = { qtyType = it; fromUnit = QuickToolsEngine.unitsFor(QuickToolsEngine.QuantityType.values().first { q -> q.label == it }).firstOrNull() ?: fromUnit; toUnit = fromUnit; result = null })
             }
             QInput(stringResource(R.string.qt_value), value, { value = it })
