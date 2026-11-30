@@ -126,10 +126,12 @@ class TankViewModel @Inject constructor(
             heightMm = res.height * 1000.0,
             wallThicknessMm = res.wallThickness,
             coverMm = res.coverMm,
-            barDiaMm = res.wallReinforcement.diameter.toDouble(),
-            barSpacingMm = res.wallReinforcement.spacing,
+            barDiaMm = res.wallVerticalBar.diameter.toDouble(),
+            barSpacingMm = res.wallVerticalBar.spacing,
             baseThicknessMm = res.baseThickness,
-            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null
+            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
+            wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
+            wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 }
         )
     }
 

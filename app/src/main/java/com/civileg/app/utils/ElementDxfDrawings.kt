@@ -1484,7 +1484,10 @@ object ElementDxfDrawings {
         barDiaMm: Double,
         barSpacingMm: Double,
         baseThicknessMm: Double = wallThicknessMm,
-        baseBars: BarsPerM? = null
+        baseBars: BarsPerM? = null,
+        /** Horizontal wall bars, each face (cut across by the section, drawn as dots). Null = not drawn, not listed. */
+        wallHDiaMm: Double? = null,
+        wallHSpacingMm: Double? = null
     ): DxfDrawable = DxfDrawable { ex ->
         val t = wallThicknessMm
         val tb = baseThicknessMm
@@ -1510,6 +1513,21 @@ object ElementDxfDrawings {
         val nWall = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
         shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
         callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
+        // Horizontal wall bars (run along the wall, so the section cuts them): dots on both faces, wall bottom to top between covers.
+        val hDraw = wallHDiaMm != null && wallHSpacingMm != null && wallHDiaMm > 0.0 && wallHSpacingMm > 0.0
+        if (hDraw) {
+            val hd = wallHDiaMm!!
+            val hs = wallHSpacingMm!!
+            val xs = listOf(
+                xl - barDiaMm / 2.0 - hd / 2.0, x0 + c + hd / 2.0,
+                xr + barDiaMm / 2.0 + hd / 2.0, x1 - c - hd / 2.0
+            )
+            var y = tb + c + hd / 2.0
+            while (y <= totalH - c - hd / 2.0 + 1e-6) {
+                for (x in xs) ex.addCircle(x, y, hd / 2.0, "REBAR")
+                y += hs
+            }
+        }
         // 2: base bars along the bottom.
         if (baseBars != null && baseBars.countPerM > 0) {
             val y = c + baseBars.diaMm / 2.0
@@ -1537,6 +1555,7 @@ object ElementDxfDrawings {
             "",
             listOf(
                 "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
+            ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
             ),
             topGap = dim * 5.0
