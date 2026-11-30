@@ -607,9 +607,10 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
             if prefix == "ex-hordi":
                 # first calculate shows the cover error; type the cover, calculate again
                 log.append((prefix + "_cover", fill_hordi_cover()))
-                for _ in range(3):
-                    if tap_text(calc, prefix + "-calc2"): break
+                for _ in range(10):
+                    if tap_text(calc, prefix + "-calc2"): log.append((prefix + "_calc2", True)); break
                     scroll_up(2)
+                else: log.append((prefix + "_calc2", False))
                 time.sleep(3)
             for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
                 if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
