@@ -211,16 +211,6 @@ fun ShearWallScreen(
                         else "Clear storey height. Blank: thickness check not assessed")
             }
 
-            if (uiState.wallType != WallType.ORDINARY) {
-                item {
-                    DesignInputField(uiState.endZoneLength, "End-zone length (mm) - optional",
-                        { viewModel.updateEndZoneLength(it) }, Modifier.fillMaxWidth(),
-                        isError = uiState.endZoneLengthError,
-                        supportingText = if (uiState.endZoneLengthError) "Must be > 0, or leave blank"
-                            else "Length of the concentrated-steel end zone. Blank: flexure not assessed")
-                }
-            }
-
             // ── Loads ───────────────────────────────────────────────
             item { DesignSectionHeader(stringResource(R.string.sw_loads_section), Icons.Default.ArrowDownward) }
 

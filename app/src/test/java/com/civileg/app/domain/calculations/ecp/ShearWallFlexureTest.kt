@@ -82,45 +82,28 @@ class ShearWallFlexureTest {
 
     @Test
     fun engineLayersAreSymmetric() {
-        val input = ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0)
-        val xs = engine.layersFor(input, 500.0).map { it.first }.sorted()
+        val input = ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0)
+        val xs = engine.layersFor(input).map { it.first }.sorted()
         for (i in xs.indices) assertEquals(4000.0 - xs[xs.size - 1 - i], xs[i], 1e-6)
+        // 16 positions per curtain (see ShearWallLayoutTest), two curtains of 16 mm bars
+        assertEquals(16, xs.size)
+        assertEquals(16 * 2 * Math.PI * 256.0 / 4.0, engine.layersFor(input).sumOf { it.second }, 1e-6)
     }
 
     @Test
-    fun endZoneBarsDoNotDoubleCountDistributedBars() {
-        val input = ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0)
-        // 10 mm @ 200 -> 20 positions per curtain at x = 25 + i x 3950/19 (see ShearWallLayoutTest); two curtains = 157.08 mm2
-        val all = engine.layersFor(input, 0.0)
-        assertEquals(20, all.size)
-        val withZones = engine.layersFor(input, 500.0)
-        // positions inside [500, 3500]: i = 3..16 -> 14; plus two end-zone layers
-        assertEquals(16, withZones.size)
-        assertTrue(withZones.filter { it.second < 1000.0 }.all { it.first >= 500.0 && it.first <= 3500.0 })
-        val be = engine.designBoundaryElements(input).second!!.providedArea
-        assertEquals(14 * 2 * Math.PI * 100.0 / 4.0 + 2 * be, withZones.sumOf { it.second }, 1e-6)
-        // concentrated steel acts at the middle of the entered end zone (documented assumption)
-        assertTrue(withZones.any { it.first == 250.0 && it.second == be })
-        assertTrue(withZones.any { it.first == 3750.0 && it.second == be })
+    fun ductileFlexureIsNotAssessed() {
+        for (ez in listOf(0.0, 600.0)) {
+            val r = engine.designWall(ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0, endZoneLength = ez))
+            assertTrue(r.unassessed.any { it.startsWith("Flexure") })
+            assertTrue(r.safetyChecks.none { it.name.startsWith("Flexure") })
+            assertTrue(r.neutralAxisDepth.isNaN())
+        }
     }
 
     @Test
-    fun ductileFlexureNotAssessedWithoutEndZoneLength() {
-        val base = ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0)
-        val none = engine.designWall(base.copy(endZoneLength = 0.0))
-        assertTrue(none.unassessed.any { it.startsWith("Flexure") })
-        assertTrue(none.safetyChecks.none { it.name.startsWith("Flexure") })
-        assertTrue(none.neutralAxisDepth.isNaN())
-        val tooLong = engine.designWall(base.copy(endZoneLength = 2500.0))
-        assertTrue(tooLong.unassessed.any { it.startsWith("Flexure") })
-        val ok = engine.designWall(base.copy(endZoneLength = 600.0))
-        assertTrue(ok.unassessed.none { it.startsWith("Flexure") })
-        assertTrue(ok.safetyChecks.any { it.name.startsWith("Flexure") })
-    }
-
-    @Test
-    fun ordinaryFlexureNeedsNoEndZone() {
+    fun ordinaryFlexureIsAssessed() {
         val r = engine.designWall(ShearWallInput(wallType = WallType.ORDINARY, wallLength = 4000.0, wallThickness = 300.0))
         assertTrue(r.safetyChecks.any { it.name.startsWith("Flexure") })
+        assertTrue(r.unassessed.none { it.startsWith("Flexure") })
     }
 }
