@@ -316,7 +316,8 @@ class CombinedFootingViewModel @Inject constructor(
                         val numBarsLong = kotlin.math.ceil(fR.requiredWidth / barSpacing).toInt().coerceAtLeast(2)
                         val topMat = fR.topReinforcement
                         val topCountF = topMat?.let { m -> if (m.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / m.spacing).toInt() else m.numberOfBars } ?: 0
-                        val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil(fR.requiredLength / barSpacing).toInt())
+                        // Same count as CalculatorEngine's combined branch (screen), so PDF, DXF and screen agree.
+                        val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / barSpacing).toInt())
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
                             footingLength = fR.requiredLength, footingWidth = fR.requiredWidth,
                             footingThickness = fR.requiredThickness,
@@ -368,6 +369,16 @@ class CombinedFootingViewModel @Inject constructor(
                     thicknessMm = fR.requiredThickness
                     barDiaMm = fR.reinforcement.barDiameter
                     barSpacingMm = fR.reinforcement.spacing.takeIf { it > 0 } ?: 150.0
+                    // ACI/SBC: bars per metre at the engine's spacing -> whole-width counts, as in CalculatorEngine (screen) and the PDF fallback.
+                    widthMmDxf = fR.requiredWidth
+                    longBottomCountDxf = kotlin.math.ceil(fR.requiredWidth / barSpacingMm).toInt().coerceAtLeast(2)
+                    transCountDxf = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / barSpacingMm).toInt())
+                    transDiaDxf = barDiaMm
+                    val topM = fR.topReinforcement
+                    if (topM != null && topM.barDiameter > 0.0) {
+                        topCountDxf = if (topM.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / topM.spacing).toInt() else topM.numberOfBars
+                        topDiaDxf = topM.barDiameter
+                    }
                     hasData = true
                 }
                 val dxfDrawing = if (hasData) {
