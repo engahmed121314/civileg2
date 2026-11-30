@@ -353,16 +353,7 @@ item {
                 result?.let { res ->
                     // Utilization Gauge
                     item {
-                        if (res.notAssessedReason != null) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
-                                shape = PremiumDesignSystem.CardShape
-                            ) {
-                                AppText(res.notAssessedReason, fontSize = 13.sp, color = Color(0xFFF57C00),
-                                    modifier = Modifier.padding(14.dp))
-                            }
-                        } else SafetyStatusCard(
+                        SafetyStatusCard(
                             utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
                             title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
                         )
@@ -474,14 +465,16 @@ item {
                     }
 
                     // Deflection
-                    if (res.deflectionAssessed) item {
+                    item {
                         ResultDataCard(
                             stringResource(R.string.fs_deflection),
                             if (res.deflectionAssessed) listOf(
                                 stringResource(R.string.fs_long_term_delta) to String.format("%.2f mm", res.deflection),
                                 stringResource(R.string.pile_allowable_set) to String.format("%.2f mm", res.allowableDeflection),
                                 stringResource(R.string.status) to if (res.deflectionOk) "PASS ✓" else "FAIL ✗"
-                            ) else emptyList(),
+                            ) else listOf(
+                                stringResource(R.string.status) to "Deflection not computed"
+                            ),
                             icon = Icons.Default.Straighten,
                             accentColor = if (!res.deflectionAssessed) Color(0xFFF57C00) else if (res.deflectionOk) Color(0xFF2E7D32) else Color(0xFFE53935)
                         )

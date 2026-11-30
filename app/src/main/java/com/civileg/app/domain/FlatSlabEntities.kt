@@ -82,9 +82,7 @@ data class FlatSlabResult(
     val middleStripTopRebarY: RebarResult? = null,
     val middleStripBotRebarY: RebarResult? = null,
     /** false = deflection was NOT ASSESSED; deflectionOk/deflection/allowableDeflection are then meaningless. */
-    val deflectionAssessed: Boolean = true,
-    /** Non-null = verdict is NOT ASSESSED (method not applicable and no known failure). isSafe is false then; show this text instead of PASS/FAIL. */
-    val notAssessedReason: String? = null
+    val deflectionAssessed: Boolean = true
 )
 
 data class SafetyCheckItem(
