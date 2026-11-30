@@ -323,7 +323,7 @@ class DesignRepository @Inject constructor(
             isSafe = result.isSafe,
             utilizationRatio = result.utilizationRatio,
             concreteVolume = result.concreteVolumePerPanel,
-            steelWeight = result.steelWeightPerPanel,
+            steelWeight = 0.0, // NOT ISSUED: flat-slab bar schedule incomplete; the engine upper bound is not stored as a quantity
             totalCost = 0.0,
             result = result,
             codeUsed = "ECP/ACI",

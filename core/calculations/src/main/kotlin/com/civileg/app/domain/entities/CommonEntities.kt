@@ -171,5 +171,7 @@ data class ProjectSummary(
     /** Designs whose quantities are provisional; their steel is left out of totalSteel. */
     val provisionalDesignCount: Int = 0,
     val costEfficiencyIndex: Double = 1.0,
-    val costBreakdown: Map<String, Double> = emptyMap()
+    val costBreakdown: Map<String, Double> = emptyMap(),
+    /** Non-null = totals exclude withheld quantities/costs (e.g. flat-slab steel); show as a partial known subtotal, not a project total. */
+    val partialCostNote: String? = null
 ) : Parcelable

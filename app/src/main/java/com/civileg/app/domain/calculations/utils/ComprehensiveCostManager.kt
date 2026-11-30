@@ -706,6 +706,8 @@ object ComprehensiveCostManager {
         concretePriceChangePercent: Double = 0.0,
         laborPriceChangePercent: Double = 0.0
     ): List<PriceSensitivityItem> {
+        // Sensitivity of a partial subtotal would present percentages of an incomplete total as if they were project-level.
+        if (!report.isCostComplete) return emptyList()
         val results = mutableListOf<PriceSensitivityItem>()
 
         // حساب التكلفة الأساسية للمواد الرئيسية من التقرير

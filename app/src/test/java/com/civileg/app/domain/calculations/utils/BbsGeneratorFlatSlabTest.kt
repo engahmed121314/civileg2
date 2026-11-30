@@ -99,4 +99,13 @@ class FlatSlabBoqGateTest {
         val converted = ComprehensiveCostManager.convertReport(withFs, com.civileg.app.pricing.Currency.USD, 0.02)
         assertFalse(converted.isCostComplete)
     }
+
+    @Test
+    fun priceSensitivity_isGatedWhenCostIncomplete() {
+        val prices = ComprehensiveCostManager.MaterialPrices()
+        val partial = ComprehensiveCostManager.calculateFlatSlabBOQ(10.0, 900.0, prices, "FS1")
+        assertTrue(ComprehensiveCostManager.analyzePriceSensitivity(partial, steelPriceChangePercent = 10.0, concretePriceChangePercent = 10.0).isEmpty())
+        val complete = ComprehensiveCostManager.calculateBeamBOQ(2.0, 200.0, prices, "B1")
+        assertTrue(ComprehensiveCostManager.analyzePriceSensitivity(complete, concretePriceChangePercent = 10.0).isNotEmpty())
+    }
 }

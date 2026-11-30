@@ -110,9 +110,9 @@ fun ProjectSummaryScreen(
 fun SummaryKPIRow(summary: ProjectSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KPICard(stringResource(R.string.psum_total_cost), "${String.format(Locale.US, "%,.0f", summary.totalCost)}", "EGP", Modifier.weight(1f))
+            KPICard(if (summary.partialCostNote != null) "Partial Cost (known)" else stringResource(R.string.psum_total_cost), "${String.format(Locale.US, "%,.0f", summary.totalCost)}", if (summary.partialCostNote != null) "EGP, excludes flat-slab steel (NOT ISSUED)" else "EGP", Modifier.weight(1f))
             KPICard(stringResource(R.string.psum_concrete), "${String.format(Locale.US, "%.1f", summary.totalConcrete)}", "m³", Modifier.weight(1f))
-            KPICard(stringResource(R.string.psum_steel), "${String.format(Locale.US, "%,.0f", summary.totalSteel)}", "kg", Modifier.weight(1f))
+            KPICard(if (summary.partialCostNote != null || summary.provisionalDesignCount > 0) "Steel (partial)" else stringResource(R.string.psum_steel), "${String.format(Locale.US, "%,.0f", summary.totalSteel)}", if (summary.provisionalDesignCount > 0) "kg, excl. ${summary.provisionalDesignCount} provisional design(s)" else if (summary.partialCostNote != null) "kg, excl. flat slab" else "kg", Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val steelDensity = if (summary.totalConcrete > 0) summary.totalSteel / summary.totalConcrete else 0.0

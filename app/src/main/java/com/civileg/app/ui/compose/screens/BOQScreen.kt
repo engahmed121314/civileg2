@@ -293,7 +293,7 @@ fun DesignsBOQContent(
                     projects.forEach { project -> Tab(selected = project.id == selectedProjectId, onClick = { selectedProjectId = project.id; selectedDesignId = -1L; boqViewModel.clearResult() }, text = { AppText(project.name) }) }
                 }
             }
-            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }) }
+            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }, projectDesigns.any { it.type == DesignType.FLAT_SLAB }) }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(
@@ -405,8 +405,10 @@ private fun exportProjectBOQPdf(context: Context, name: String, designs: List<co
     try {
         // Steel warehouse designs are excluded from the totals and the per-design cost list: their cost is NOT ISSUED and their steel weight is PARTIAL.
         val priced = designs.filter { it.type != DesignType.STEEL_WAREHOUSE }
-        // Designs with provisional quantities are also left out of the steel total.
-        val file = PdfGenerator.generateBOQReport(context, name, priced.sumOf { it.totalCost }, priced.sumOf { it.concreteVolume }, priced.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }, priced.map { it.name to it.totalCost })
+        val flatSlabIn = priced.any { it.type == DesignType.FLAT_SLAB }
+        // Steel total leaves out flat-slab steel (withheld) and designs with provisional quantities.
+        val steelKnown = priced.filter { it.type != DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
+        val file = PdfGenerator.generateBOQReport(context, if (flatSlabIn) name + " (PARTIAL: excludes flat-slab steel and cost, NOT ISSUED)" else name, priced.sumOf { it.totalCost }, priced.sumOf { it.concreteVolume }, steelKnown, priced.map { (if (it.type == DesignType.FLAT_SLAB) it.name + " (steel/cost NOT ISSUED)" else it.name) to it.totalCost })
         sharePdf(context, file)
     } catch (e: Exception) { Toast.makeText(context, context.getString(R.string.boq_export_failed_title), Toast.LENGTH_SHORT).show() }
 }
@@ -526,18 +528,19 @@ fun DesignBOQCard(design: com.civileg.app.db.Design, isSelected: Boolean = false
                 AppText(design.name, fontWeight = FontWeight.Bold)
                 AppText(design.type.name, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
-            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else String.format(Locale.US, "%,.0f EGP", design.totalCost), fontWeight = FontWeight.Black)
+            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else if (design.type == DesignType.FLAT_SLAB) "Steel/cost NOT ISSUED" else String.format(Locale.US, "%,.0f EGP", design.totalCost), fontWeight = FontWeight.Black)
         }
     }
 }
 
 @Composable
-fun TotalCostCard(cost: Double, excludesSteelWarehouse: Boolean = false) {
+fun TotalCostCard(cost: Double, excludesSteelWarehouse: Boolean = false, excludesFlatSlab: Boolean = false) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(24.dp)) {
             AppText(stringResource(R.string.boq_total_saved_cost), color = Color.White.copy(alpha = 0.8f))
             AppText(String.format(Locale.US, "%,.0f EGP", cost), color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
             if (excludesSteelWarehouse) AppText("Excludes the steel warehouse: cost NOT ISSUED, steel weight PARTIAL (not a project total)", color = Color.White.copy(alpha = 0.8f))
+            if (excludesFlatSlab) AppText("PARTIAL known subtotal: excludes flat-slab steel and cost (NOT ISSUED, bar schedule incomplete)", color = Color.White.copy(alpha = 0.8f))
         }
     }
 }
