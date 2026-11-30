@@ -289,8 +289,8 @@ class ECPCombinedFooting {
         )
 
         // ==================== 10. One-Way Shear Check ====================
-        // Beam-type shear at d from each column face (the previous d/2 is the punching distance and under-estimated
-        // shear). ECP 203-2025 page for the footing section location NOT located in the scan: NOT ASSESSED vs 2025 text.
+        // One-way shear at d/2 from each column face: ECP 203-2025 6-7-2-3-2 (printed p.6-71) with Fig 6-33(a) (printed p.6-72) and 4-2-2-1-1 (a) (printed p.4-17).
+        // The shear is the soil reaction outside the section, so d/2 carries more than d (an earlier edit moved it out to d and under-estimated it).
         // V(x) = w*x - P1*[x > col1X] - P2*[x > col2X], strip analysis with the same line load as above.
         val dM = d / 1000.0
         fun shearAt(x: Double): Double {
@@ -303,10 +303,11 @@ class ECPCombinedFooting {
         val xFace1R = col1X + col1Depth / 2000.0
         val xFace2L = col2X - col2Depth / 2000.0
         val xFace2R = col2X + col2Depth / 2000.0
-        val vuLeft = if (xFace1L - dM > 0) shearAt(xFace1L - dM) else 0.0
-        val vuInnerL = shearAt(min(xFace1R + dM, (col1X + col2X) / 2.0))
-        val vuInnerR = shearAt(max(xFace2L - dM, (col1X + col2X) / 2.0))
-        val vuRight = if (xFace2R + dM < length) shearAt(xFace2R + dM) else 0.0
+        val dHalf = dM / 2.0
+        val vuLeft = if (xFace1L - dHalf > 0) shearAt(xFace1L - dHalf) else 0.0
+        val vuInnerL = shearAt(min(xFace1R + dHalf, (col1X + col2X) / 2.0))
+        val vuInnerR = shearAt(max(xFace2L - dHalf, (col1X + col2X) / 2.0))
+        val vuRight = if (xFace2R + dHalf < length) shearAt(xFace2R + dHalf) else 0.0
         val vuMax = max(max(vuLeft, vuRight), max(vuInnerL, vuInnerR))
 
         // One-way shear capacity: Vc = qcu * B * d
