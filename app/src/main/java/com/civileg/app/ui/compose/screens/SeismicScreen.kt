@@ -58,6 +58,7 @@ import com.civileg.app.ui.compose.components.charts.SeismicResponseChart
 import com.civileg.app.utils.PdfExportHelper
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.domain.calculations.CalculationFactory
+import com.civileg.app.domain.calculations.ecp.ECPSeismic
 import com.civileg.app.viewmodel.SeismicViewModel
 import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
@@ -78,7 +79,45 @@ private enum class SeismicCodeOption(val displayName: String, val designCode: De
     SBC_301("SBC 301 - Saudi Code", DesignCode.SBC)
 }
 
-private fun getSoilTypesForCode(code: SeismicCodeOption): List<SoilType> = SoilType.entries
+private fun getSoilTypesForCode(code: SeismicCodeOption): List<SoilType> = when (code) {
+    // ECP 201 defines subsoil classes A to D only (Type 1 spectrum; Farghal notes p.16)
+    SeismicCodeOption.ECP_201 -> listOf(SoilType.A, SoilType.B, SoilType.C, SoilType.D)
+    else -> SoilType.entries
+}
+
+/** ECP 201 subsoil descriptions (Table 8-3; Farghal notes p.16): A Rock, B Dense, C Medium, D Loose. */
+private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
+    if (code == SeismicCodeOption.ECP_201) {
+        val desc = when (soil) {
+            SoilType.A -> "Rock"
+            SoilType.B -> "Dense Soil"
+            SoilType.C -> "Medium Soil"
+            SoilType.D -> "Loose Soil"
+            SoilType.E -> "Soft Soil (not in ECP 201)"
+        }
+        "Class ${soil.name} - $desc"
+    } else "${soil.displayName} - ${soil.description}"
+
+/** ECP 201 zone label with design ground acceleration ag (Table 8-1; Farghal notes p.14). */
+private fun ecpZoneAg(zone: SeismicZone): Double = when (zone) {
+    SeismicZone.ZONE_1 -> 0.10
+    SeismicZone.ZONE_2 -> 0.125
+    SeismicZone.ZONE_3 -> 0.15
+    SeismicZone.ZONE_4 -> 0.20
+    SeismicZone.ZONE_5 -> 0.25
+    SeismicZone.ZONE_5B -> 0.30
+}
+
+private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String =
+    if (code == SeismicCodeOption.ECP_201) "${zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
+    else zone.displayName
+
+/** Ct of T1 = Ct x H^0.75 by structural system (ECP 201; Farghal notes p.21). */
+private val ECP_CT_OPTIONS = listOf(
+    0.075 to "0.075 - RC moment frames",
+    0.050 to "0.050 - Shear walls / other systems",
+    0.085 to "0.085 - Steel moment frames"
+)
 
 // ─── Local result holder (bridges domain → UI) ─────────────────────────────
 private data class SeismicUiResult(
@@ -118,6 +157,8 @@ fun SeismicScreen(
     var totalWeight by remember { mutableStateOf("5000") }
     var importanceFactor by remember { mutableStateOf("1.0") }
     var reductionFactor by remember { mutableStateOf("5.0") }
+    // Ct of T1 = Ct x H^0.75 (ECP 201; Farghal notes p.21) - ECP only
+    var selectedCt by remember { mutableDoubleStateOf(0.075) }
 
     // ── SBC 301-CR-2018 inputs (Ss, S1, TL come from the code maps and stay blank until entered) ──
     var ssText by remember { mutableStateOf("") }
@@ -201,7 +242,13 @@ fun SeismicScreen(
             val floorWeights = List(nFloors) { w / nFloors }
             val floorHeights = List(nFloors) { (it + 1) * floorH }
 
-            val baseShearResult = designer.calculateBaseShear(
+            // ECP: engine carries the selected Ct; the plotted curve is the SAME design
+            // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
+            // the result table and the drawing can never disagree.
+            val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201) ECPSeismic(ct = selectedCt, storeys = nFloors) else null
+            val activeDesigner: SeismicDesign = ecpEngine ?: designer
+
+            val baseShearResult = activeDesigner.calculateBaseShear(
                 totalWeight = w,
                 seismicZone = selectedZone,
                 soilType = selectedSoil,
@@ -210,39 +257,53 @@ fun SeismicScreen(
                 buildingHeight = totalHeight
             )
 
-            // Fundamental period (approximate) — guard against NaN/Infinity
-            val safeHeight = if (totalHeight > 0) totalHeight else 15.0
-            val T = (0.075 * safeHeight.pow(0.75)).coerceAtLeast(0.01)
+            // Fundamental period from the engine (T1 = Ct x H^0.75 for ECP)
+            val T = baseShearResult.fundamentalPeriod.takeIf { it > 0.0 && it.isFinite() } ?: 0.01
 
             // Spectrum values (generate curve)
             val spectrumValues = (1..50).map { i ->
                 val period = i * 0.06          // 0.06s → 3.0s
-                designer.getResponseSpectrum(
-                    period = period,
-                    dampingRatio = 0.05,
-                    soilType = selectedSoil,
-                    importanceFactor = I
-                )
+                if (ecpEngine != null) {
+                    SpectrumValue(
+                        spectralAcceleration = ecpEngine.designSpectrumSd(
+                            period, selectedZone, selectedSoil, I, R
+                        ),
+                        period = period,
+                        dampingRatio = 0.05,
+                        description = "ECP 201-2012 design spectrum Sd(T)"
+                    )
+                } else {
+                    designer.getResponseSpectrum(
+                        period = period,
+                        dampingRatio = 0.05,
+                        soilType = selectedSoil,
+                        importanceFactor = I
+                    )
+                }
             }
 
-            val floorForces = designer.distributeSeismicForces(
+            val floorForces = activeDesigner.distributeSeismicForces(
                 baseShear = baseShearResult.baseShear,
                 floorWeights = floorWeights,
                 floorHeights = floorHeights
             )
 
-            // Sa at T
-            val saAtT = designer.getResponseSpectrum(
-                period = T, dampingRatio = 0.05,
-                soilType = selectedSoil, importanceFactor = I
-            )
+            // Sa at T1 (same spectrum the base shear used)
+            val saAtT = if (ecpEngine != null) {
+                ecpEngine.designSpectrumSd(T, selectedZone, selectedSoil, I, R)
+            } else {
+                designer.getResponseSpectrum(
+                    period = T, dampingRatio = 0.05,
+                    soilType = selectedSoil, importanceFactor = I
+                ).spectralAcceleration
+            }
 
             result = SeismicUiResult(
                 baseShearResult = baseShearResult,
                 spectrumValues = spectrumValues,
                 floorForces = floorForces,
                 fundamentalPeriod = T,
-                spectralAccel = saAtT.spectralAcceleration,
+                spectralAccel = saAtT,
                 code = selectedCode.designCode
             )
         } catch (e: Exception) {
@@ -312,6 +373,12 @@ fun SeismicScreen(
                             selected = code == selectedCode,
                             onClick = {
                                 selectedCode = code
+                                if (code == SeismicCodeOption.ECP_201 && selectedSoil == SoilType.E) {
+                                    selectedSoil = SoilType.D
+                                }
+                                if (code != SeismicCodeOption.ECP_201 && selectedZone == SeismicZone.ZONE_5B) {
+                                    selectedZone = SeismicZone.ZONE_5
+                                }
                                 viewModel.updateDesignCode(code.designCode.name)
                             },
                             label = { AppText(code.displayName, style = MaterialTheme.typography.labelSmall) },
@@ -361,7 +428,7 @@ fun SeismicScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = selectedZone.displayName,
+                        value = zoneLabelForCode(selectedCode, selectedZone),
                         onValueChange = {},
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_zone)) },
@@ -370,9 +437,9 @@ fun SeismicScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
                     ExposedDropdownMenu(expanded = expandedZone, onDismissRequest = { expandedZone = false }) {
-                        SeismicZone.entries.forEach { zone ->
+                        SeismicZone.entries.filter { selectedCode == SeismicCodeOption.ECP_201 || it != SeismicZone.ZONE_5B }.forEach { zone ->
                             DropdownMenuItem(
-                                text = { AppText(zone.displayName) },
+                                text = { AppText(zoneLabelForCode(selectedCode, zone)) },
                                 onClick = { selectedZone = zone; expandedZone = false }
                             )
                         }
@@ -387,7 +454,7 @@ fun SeismicScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = "${selectedSoil.displayName} - ${selectedSoil.description}",
+                        value = soilLabelForCode(selectedCode, selectedSoil),
                         onValueChange = {},
                         readOnly = true,
                         label = { AppText(stringResource(R.string.seismic_soil_type)) },
@@ -398,12 +465,20 @@ fun SeismicScreen(
                     ExposedDropdownMenu(expanded = expandedSoil, onDismissRequest = { expandedSoil = false }) {
                         getSoilTypesForCode(selectedCode).forEach { soil ->
                             DropdownMenuItem(
-                                text = { AppText("${soil.displayName} - ${soil.description}") },
+                                text = { AppText(soilLabelForCode(selectedCode, soil)) },
                                 onClick = { selectedSoil = soil; expandedSoil = false }
                             )
                         }
                     }
                 }
+            }
+
+            if (selectedCode == SeismicCodeOption.ECP_201) item {
+                SbcSeismicDropdown(
+                    stringResource(R.string.seismic_ecp_ct),
+                    ECP_CT_OPTIONS.first { it.first == selectedCt }.second,
+                    ECP_CT_OPTIONS.map { it.second }
+                ) { selectedCt = ECP_CT_OPTIONS[it].first; result = null }
             }
 
             if (selectedCode == SeismicCodeOption.SBC_301) {
@@ -765,6 +840,8 @@ fun SeismicScreen(
                                 },
                                 viewMode = selectedViewMode,
                                 designCode = selectedCode.designCode,
+                                spectrumValues = res.spectrumValues,
+                                designPeriod = res.fundamentalPeriod,
                                 modifier = Modifier.fillMaxWidth().height(400.dp)
                             )
                         }
@@ -797,8 +874,8 @@ fun SeismicScreen(
                                 isExporting = true
                                 val details = mapOf(
                                     labelPdfCode to selectedCode.displayName,
-                                    labelZone to (res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" } ?: selectedZone.displayName),
-                                    labelSoilType to (res.sbcElf?.let { "${sbcSite.label} / SDC ${it.sdc}" } ?: "${selectedSoil.displayName} - ${selectedSoil.description}"),
+                                    labelZone to (res.sbcElf?.let { "Ss=$ssText g, S1=$s1Text g, TL=$tlText s" } ?: zoneLabelForCode(selectedCode, selectedZone)),
+                                    labelSoilType to (res.sbcElf?.let { "${sbcSite.label} / SDC ${it.sdc}" } ?: soilLabelForCode(selectedCode, selectedSoil)),
                                     labelNumFloors to (numFloors.toIntOrNull() ?: 5).toString(),
                                     labelHeight to "${"%.1f".format(totalHeight)} m",
                                     labelWeight to "${totalWeight} kN",
@@ -845,7 +922,7 @@ fun SeismicScreen(
                                         val filePath = PdfExportHelper.exportDesignReportAsync(
                                             context = context,
                                             title = labelTitle,
-                                            subtitle = "${labelPdfCode}: ${selectedCode.displayName}  •  ${labelZone}: ${res.sbcElf?.let { "Ss=$ssText g" } ?: selectedZone.displayName}",
+                                            subtitle = "${labelPdfCode}: ${selectedCode.displayName}  •  ${labelZone}: ${res.sbcElf?.let { "Ss=$ssText g" } ?: zoneLabelForCode(selectedCode, selectedZone)}",
                                             designType = "Seismic Analysis — ${selectedCode.displayName}",
                                             inputs = details,
                                             results = emptyMap(),
@@ -938,6 +1015,8 @@ fun SeismicScreen(
                     },
                     viewMode = selectedViewMode,
                     designCode = selectedCode.designCode,
+                    spectrumValues = res.spectrumValues,
+                    designPeriod = res.fundamentalPeriod,
                     modifier = Modifier.fillMaxWidth().height(400.dp)
                 )
             }
@@ -1017,7 +1096,7 @@ fun SeismicScreen(
                                 storyDrift = res.baseShearResult.maxStoryDrift,
                                 timePeriod = res.fundamentalPeriod,
                                 spectralAcceleration = res.spectralAccel,
-                                isSafe = res.sbcElf?.let { it.heightLimitOk != false } ?: res.baseShearResult.driftIsSafe,
+                                isSafe = com.civileg.app.viewmodel.SeismicExportStatus.archivedIsSafe(res.baseShearResult),
                                 code = when (res.code) {
                                     DesignCode.ECP -> DesignCode.ECP
                                     DesignCode.ACI -> DesignCode.ACI

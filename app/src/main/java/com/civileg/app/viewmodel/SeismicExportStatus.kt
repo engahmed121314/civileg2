@@ -4,27 +4,28 @@ import com.civileg.app.domain.calculations.base.SeismicBaseShearResult
 import com.civileg.app.domain.entities.GenericSafetyCheck
 
 /**
- * What a seismic export may say. The engines compute base shear and an equivalent-SDOF drift ESTIMATE
- * (ECPSeismic, SBCSeismic, ACISeismic). That estimate and its 0.005h reference are not a verified code
- * drift model, so the export never claims a drift pass or a drift failure. The report is always
- * PRELIMINARY, and the archived flag is never a pass.
+ * One verdict contract for seismic output. Source-supported checks: ECP 201 base shear (Farghal notes)
+ * and SBC 301 height limit. Equivalent-SDOF roof displacement is an indicative estimate, not a
+ * multi-storey interstorey drift check, and stability/P-delta/structural checks are not assessed.
+ * Therefore: never PASS; INCOMPLETE (assessmentPending) unless a known failure exists (FAIL).
  */
 internal object SeismicExportStatus {
-    /** Never a verified failure: the drift limit is not a verified code check. */
+    /** Known failure only: a source-supported check failed. SDOF estimate alone is not one. */
     @Suppress("UNUSED_PARAMETER")
     fun driftFailed(r: SeismicBaseShearResult): Boolean = false
 
+    /** false = known failure (caller passes SBC height-limit failure); otherwise not a verified pass. */
     @Suppress("UNUSED_PARAMETER")
     fun isSafe(r: SeismicBaseShearResult): Boolean = true
 
+    /** Required checks (interstorey drift, P-delta, member design) are absent: always INCOMPLETE. */
     @Suppress("UNUSED_PARAMETER")
     fun assessmentPending(r: SeismicBaseShearResult): Boolean = true
 
-    /** An archived design is never stored as a verified pass. */
+    /** Archived designs are never stored as a verified pass. */
     @Suppress("UNUSED_PARAMETER")
     fun archivedIsSafe(r: SeismicBaseShearResult): Boolean = false
 
-    /** No drift pass/fail row. The estimate is shown as an indicative number only, never as a check. */
     @Suppress("UNUSED_PARAMETER")
     fun checks(r: SeismicBaseShearResult): List<GenericSafetyCheck> = emptyList()
 }

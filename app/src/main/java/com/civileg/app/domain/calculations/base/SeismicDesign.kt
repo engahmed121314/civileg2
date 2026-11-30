@@ -10,9 +10,8 @@ interface SeismicDesign {
     
     /**
      * حساب قوة القص الأساسية للمبنى
-     * حسب المعادلة العامة: V = (Z * I * S / R) * W
-     * @param buildingHeight m - ارتفاع المنشأ (يُستخدم لحساب الدور الذاتي T1).
-     *        إذا لم يُحدد يُحسب تقريبياً من أوزان الأدوار.
+     * @param buildingHeight m - ارتفاع المنشأ من منسوب الأساس (يُستخدم لحساب الدور الذاتي T1).
+     *        إلزامي وموجب؛ لا يُقدَّر من الوزن.
      */
     fun calculateBaseShear(
         totalWeight: Double,              // kN - الوزن الكلي للمبنى
@@ -20,7 +19,7 @@ interface SeismicDesign {
         soilType: SoilType,
         importanceFactor: Double,         // I
         responseModificationFactor: Double, // R
-        buildingHeight: Double = 0.0      // m - ارتفاع المنشأ (0 = تقدير تلقائي)
+        buildingHeight: Double            // m - ارتفاع المنشأ (موجب إلزاماً)
     ): SeismicBaseShearResult
 
     /**
@@ -100,7 +99,8 @@ enum class SeismicZone(val displayName: String) {
     ZONE_2("Zone 2 - Moderate"),
     ZONE_3("Zone 3 - High"),
     ZONE_4("Zone 4 - Very High"),
-    ZONE_5("Zone 5 - Extreme")
+    ZONE_5("Zone 5A - Very High"),
+    ZONE_5B("Zone 5B - Extreme")
 }
 
 enum class SoilType(val displayName: String, val description: String) {

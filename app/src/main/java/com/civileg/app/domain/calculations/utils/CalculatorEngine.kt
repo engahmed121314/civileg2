@@ -2941,13 +2941,14 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val seismicEngine = CalculationFactory.getSeismicDesign(domainCode)
 
-        // Map zone factor to SeismicZone enum
+        // Snap the zone factor to the nearest ECP 201 zone (Table 8-1: 0.10/0.125/0.15/0.20/0.25/0.30)
         val seismicZone = when {
-            input.zone <= 0.10 -> SeismicZone.ZONE_1
-            input.zone <= 0.15 -> SeismicZone.ZONE_2
-            input.zone <= 0.20 -> SeismicZone.ZONE_3
-            input.zone <= 0.30 -> SeismicZone.ZONE_4
-            else -> SeismicZone.ZONE_5
+            input.zone <= 0.1125 -> SeismicZone.ZONE_1
+            input.zone <= 0.1375 -> SeismicZone.ZONE_2
+            input.zone <= 0.175 -> SeismicZone.ZONE_3
+            input.zone <= 0.225 -> SeismicZone.ZONE_4
+            input.zone <= 0.275 -> SeismicZone.ZONE_5
+            else -> SeismicZone.ZONE_5B
         }
 
         // Map soil type string to SoilType enum
@@ -2983,7 +2984,7 @@ class CalculatorEngine @Inject constructor(
             storyDrift = drift,
             timePeriod = timePeriod,
             spectralAcceleration = spectrum.spectralAcceleration,
-            isSafe = drift <= 0.02 * input.height,
+            isSafe = false, // drift here is a placeholder (0.01H/R), not a code check: never a PASS
             code = code,
             zone = input.zone,
             importance = input.importance.coerceAtLeast(1.0),

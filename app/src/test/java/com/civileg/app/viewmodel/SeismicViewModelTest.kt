@@ -291,18 +291,18 @@ class SeismicViewModelTest {
     }
 
     @Test
-    fun `soil type E produces larger base shear than soil type A for same inputs`() {
+    fun `soil type D produces larger base shear than soil type A for same inputs`() {
         val resultA = ecpSeismic.calculateBaseShear(
             totalWeight = 50000.0, seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.A, importanceFactor = 1.0,
             responseModificationFactor = 5.0, buildingHeight = 30.0
         )
-        val resultE = ecpSeismic.calculateBaseShear(
+        val resultD = ecpSeismic.calculateBaseShear(
             totalWeight = 50000.0, seismicZone = SeismicZone.ZONE_3,
-            soilType = SoilType.E, importanceFactor = 1.0,
+            soilType = SoilType.D, importanceFactor = 1.0,
             responseModificationFactor = 5.0, buildingHeight = 30.0
         )
-        assertTrue("Soil E should produce larger base shear than Soil A", resultE.baseShear > resultA.baseShear)
+        assertTrue("Soil D should produce larger base shear than Soil A", resultD.baseShear > resultA.baseShear)
     }
 
     @Test
@@ -328,17 +328,19 @@ class SeismicViewModelTest {
     }
 
     @Test
-    fun `ECP provides all 5 seismic zones`() {
+    fun `ECP provides all 6 seismic zones`() {
+        // ECP 201 Table 8-1 (Farghal notes p.14): Zones 1-4, 5A, 5B
         val zones = ecpSeismic.getSeismicZones()
-        assertEquals("ECP should define 5 seismic zones", 5, zones.size)
+        assertEquals("ECP should define 6 seismic zones", 6, zones.size)
         assertTrue("Should contain ZONE_1", zones.contains(SeismicZone.ZONE_1))
-        assertTrue("Should contain ZONE_5", zones.contains(SeismicZone.ZONE_5))
+        assertTrue("Should contain ZONE_5B", zones.contains(SeismicZone.ZONE_5B))
     }
 
     @Test
-    fun `ECP provides soil factors for all 5 soil types`() {
+    fun `ECP provides soil factors for classes A to D only`() {
+        // ECP 201 Type (1) spectrum (Farghal notes p.16): classes A-D, no E
         val soilFactors = ecpSeismic.getSoilFactors()
-        assertEquals("Should have 5 soil types", 5, soilFactors.size)
+        assertEquals("Should have 4 soil classes", 4, soilFactors.size)
         assertTrue("Soil A factor should be >= 1.0", soilFactors[SoilType.A]!! >= 1.0)
     }
 }
