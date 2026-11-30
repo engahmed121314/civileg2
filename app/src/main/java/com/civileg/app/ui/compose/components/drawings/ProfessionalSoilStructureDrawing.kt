@@ -59,6 +59,8 @@ fun ProfessionalSoilStructureDrawing(
     slidingFS: Double,
     bearingFS: Double,
     cover: Double,
+    overturningMinFS: Double = 1.5,
+    slidingMinFS: Double = 1.5,
     columnWidthMm: Double = 500.0,
     columnDepthMm: Double = 500.0,
     waterTableDepthM: Double = 2.5,
@@ -151,11 +153,12 @@ fun ProfessionalSoilStructureDrawing(
             }
             3 -> {
                 // Stress Bulb & Settlement View
-                drawZoneLabel(margin, headerH + 6f, "BOUSSINESQ STRESS BULB & SETTLEMENT", cfg)
-                drawBoussinesqStressBulb(
+                drawZoneLabel(margin, headerH + 6f, "CONTACT PRESSURES", cfg)
+                drawContactPressureSummary(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
-                    safeL, safeT, maxPressureKpa, settlementMm,
-                    soilBrown, waterBlue, pressureColor, dimColor, textColor, cfg
+                    maxPressureKpa, minPressureKpa, averagePressureKpa,
+                    soilBearingCapacityKpa, eccentricityMm, kernLimitMm,
+                    textColor, cfg
                 )
             }
             4 -> {
@@ -164,7 +167,8 @@ fun ProfessionalSoilStructureDrawing(
                 drawSoilStructureTable(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
                     maxPressureKpa, minPressureKpa, averagePressureKpa, soilBearingCapacityKpa,
-                    settlementMm, overturningFS, slidingFS, bearingFS,
+                    columnLoadKN, momentKNm, safeL,
+                    overturningFS, slidingFS, bearingFS, overturningMinFS, slidingMinFS,
                     eccentricityMm, kernLimitMm, isFullCompression,
                     textColor, cfg
                 )
@@ -178,7 +182,7 @@ fun ProfessionalSoilStructureDrawing(
                 val halfW = (W - 3 * margin) / 2f
 
                 drawSectionSeparator(botY - 7f, W, "SOIL MECHANICS & STABILITY ANALYSIS", cfg)
-                drawCombinedSectionLabel(H * 0.015f, W, listOf("Elevation", "Kern Plan", "Stress Bulb", "Stability"), cfg)
+                drawCombinedSectionLabel(H * 0.015f, W, listOf("Elevation", "Kern Plan", "Pressures", "Stability"), cfg)
 
                 // Top-Left: Elevation
                 drawZoneLabel(margin, topY + 2f, "ELEVATION", cfg)
@@ -206,11 +210,12 @@ fun ProfessionalSoilStructureDrawing(
                 )
 
                 // Bottom-Left: Stress Bulb
-                drawZoneLabel(margin, botY + 2f, "STRESS BULB", cfg)
-                drawBoussinesqStressBulb(
+                drawZoneLabel(margin, botY + 2f, "PRESSURES", cfg)
+                drawContactPressureSummary(
                     margin, botY + 12f, halfW, botH - 16f,
-                    safeL, safeT, maxPressureKpa, settlementMm,
-                    soilBrown, waterBlue, pressureColor, dimColor, textColor, cfg
+                    maxPressureKpa, minPressureKpa, averagePressureKpa,
+                    soilBearingCapacityKpa, eccentricityMm, kernLimitMm,
+                    textColor, cfg
                 )
 
                 // Bottom-Right: Stability Table
@@ -219,7 +224,8 @@ fun ProfessionalSoilStructureDrawing(
                 drawSoilStructureTable(
                     tblLeft, botY + 12f, halfW, botH - 16f,
                     maxPressureKpa, minPressureKpa, averagePressureKpa, soilBearingCapacityKpa,
-                    settlementMm, overturningFS, slidingFS, bearingFS,
+                    columnLoadKN, momentKNm, safeL,
+                    overturningFS, slidingFS, bearingFS, overturningMinFS, slidingMinFS,
                     eccentricityMm, kernLimitMm, isFullCompression,
                     textColor, cfg
                 )
@@ -262,11 +268,6 @@ private fun DrawScope.drawSoilStructureHeader(
         "SOIL-STRUCTURE INTERACTION & BEARING CAPACITY  |  $codeLabel",
         W / 2f, cfg.headerHeight * 0.65f,
         textColor, cfg.headerTextSize, center = true, bold = true
-    )
-    drawTextAnnotated(
-        "ECP 202/203 §10 | ACI 318-19 §13 | ASCE 7-16 §12 | SBC 303/304",
-        W / 2f, cfg.headerHeight * 0.90f,
-        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f, center = true
     )
 }
 
@@ -327,8 +328,6 @@ private fun DrawScope.drawSoilStructureElevation(
     )
     drawHatchPattern(left, footBotY, width, stratum1Bot - footBotY,
         cfg.hatchSpacing * 1.5f, 45f, soilSandColor.copy(alpha = 0.3f))
-    drawTextAnnotated("Layer 1: Medium to Dense Sand (γ=18 kN/m³)", left + 6f, footBotY + 14f,
-        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.75f)
 
     // Stratum 2: Stiff Clay / Bedrock
     drawRect(
@@ -338,16 +337,6 @@ private fun DrawScope.drawSoilStructureElevation(
     )
     drawHatchPattern(left, stratum1Bot, width, stratum2Bot - stratum1Bot,
         cfg.hatchSpacing * 1.2f, -45f, soilClayColor.copy(alpha = 0.35f))
-    drawTextAnnotated("Layer 2: Stiff Silty Clay (cu=60 kPa)", left + 6f, stratum1Bot + 14f,
-        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.75f)
-
-    // Water Table line
-    val wtY = footBotY + (waterTableDepthM.toFloat() * 1000f * scale * 0.15f).coerceInMin(15f, stratum1Bot - footBotY - 5f)
-    val dashWater = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
-    drawLine(waterBlue, Offset(left, wtY), Offset(left + width, wtY), 1.8f, pathEffect = dashWater)
-    // Water symbols
-    drawTextAnnotated("▼ W.T. (-${String.format("%.1f", waterTableDepthM)}m)",
-        left + width - 90f, wtY - 4f, waterBlue, cfg.annotationTextSmall * 0.85f, bold = true)
 
     // ── Foundation Slab ───────────────────────────────────────────────────
     drawRect(color = concreteFill, topLeft = Offset(footX, footY), size = Size(drawL, drawT))
@@ -596,81 +585,28 @@ private fun DrawScope.drawFoundationPlanKern(
 // 4. BOUSSINESQ STRESS BULB & SETTLEMENT PROFILE
 // ============================================================================
 
-private fun DrawScope.drawBoussinesqStressBulb(
+private fun DrawScope.drawContactPressureSummary(
     left: Float, top: Float, width: Float, height: Float,
-    safeL: Double, safeT: Double, maxPressureKpa: Double, settlementMm: Double,
-    soilBrown: Color, waterBlue: Color, pressureColor: Color,
-    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
+    maxPressureKpa: Double, minPressureKpa: Double, averagePressureKpa: Double,
+    soilBearingCapacityKpa: Double, eccentricityMm: Double, kernLimitMm: Double,
+    textColor: Color, cfg: DrawingDimensionsConfig
 ) {
-    // Degenerate zone (tiny/negative canvas while scrolling or off-screen): nothing safe to draw.
     if (width <= 0f || height <= 0f) return
-    val fW = (width * 0.65f).coerceAtLeast(80f)
-    val fH = 14f
-    val fX = left + (width - fW) / 2f
-    val fY = top + 22f
-    val fCenterX = fX + fW / 2f
-
-    // Draw miniature foundation strip
-    drawRect(color = DrawingColorDefaults.ConcreteFill, topLeft = Offset(fX, fY), size = Size(fW, fH))
-    drawRect(color = DrawingColorDefaults.ConcreteTopGray, topLeft = Offset(fX, fY), size = Size(fW, fH),
-        style = Stroke(1.5f))
-    drawTextAnnotated("Foundation q_contact", fCenterX, fY - 5f,
-        textColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
-
-    // Isobar lines (Boussinesq stress bulbs): 0.8q, 0.5q, 0.3q, 0.1q
-    val isobars = listOf(
-        Triple(0.8f, fW * 0.40f, fW * 0.35f), // (ratio, widthRadius, depthRadius)
-        Triple(0.5f, fW * 0.65f, fW * 0.65f),
-        Triple(0.3f, fW * 0.95f, fW * 1.10f),
-        Triple(0.1f, fW * 1.30f, fW * 1.80f)
+    val lines = listOf(
+        "q_avg = P/A = ${String.format("%.1f", averagePressureKpa)} kPa",
+        "q_max = ${String.format("%.1f", maxPressureKpa)} kPa",
+        "q_min = ${String.format("%.1f", minPressureKpa)} kPa",
+        "q_allow = ${String.format("%.1f", soilBearingCapacityKpa)} kPa",
+        "e = M/P = ${String.format("%.0f", eccentricityMm)} mm",
+        "L/6 = ${String.format("%.0f", kernLimitMm)} mm"
     )
-    val bulbColors = listOf(
-        Color(0xFFFF5252), // 0.8q
-        Color(0xFFFFB74D), // 0.5q
-        Color(0xFF64B5F6), // 0.3q
-        Color(0xFF81C784)  // 0.1q (depth of significant stress ~ 2B)
-    )
-
-    isobars.forEachIndexed { i, (ratio, rx, ry) ->
-        val bulbH = (ry * 0.55f).coerceAtMost(height - 60f)
-        val bulbW = rx * 0.85f
-        val color = bulbColors[i]
-
-        val bulbPath = Path().apply {
-            moveTo(fCenterX - bulbW / 2f, fY + fH)
-            cubicTo(
-                fCenterX - bulbW / 2f, fY + fH + bulbH * 0.7f,
-                fCenterX + bulbW / 2f, fY + fH + bulbH * 0.7f,
-                fCenterX + bulbW / 2f, fY + fH
-            )
+    val step = cfg.annotationTextSmall * 1.8f
+    lines.forEachIndexed { i, t ->
+        val y = top + 16f + step * i
+        if (y < top + height) {
+            drawTextAnnotated(t, left + 10f, y, textColor, cfg.annotationTextSmall, bold = i == 1)
         }
-        drawPath(bulbPath, color.copy(alpha = 0.12f))
-        drawPath(bulbPath, color, style = Stroke(1.5f,
-            pathEffect = if (i == 3) PathEffect.dashPathEffect(floatArrayOf(6f, 3f), 0f) else null))
-
-        // Isobar label
-        drawTextAnnotated("σz = ${ratio}q", fCenterX + 2f, fY + fH + bulbH * 0.65f,
-            color, cfg.annotationTextSmall * 0.75f, center = true, bold = true)
     }
-
-    // Significant depth of influence indicator (z = 2B)
-    drawTextAnnotated("Depth of Influence ≈ 2B (0.1q)", fX + fW + 12f, fY + fH + 45f,
-        DrawingColorDefaults.ExtensionGray, cfg.annotationTextSmall * 0.75f)
-
-    // Total settlement annotation badge
-    val sColor = if (settlementMm <= 25.0) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
-    val badgeY = top + height - 26f
-    drawRoundRect(
-        color = sColor.copy(alpha = 0.2f),
-        topLeft = Offset(left + 10f, badgeY),
-        size = Size(width - 20f, 22f),
-        cornerRadius = CornerRadius(4f)
-    )
-    drawTextAnnotated(
-        "Estimated Settlement: ${String.format("%.1f", settlementMm)} mm (Allowable ≤ 25 mm ECP/ACI)",
-        left + width / 2f, badgeY + 14f,
-        sColor, cfg.annotationTextSmall, center = true, bold = true
-    )
 }
 
 // ============================================================================
@@ -680,30 +616,31 @@ private fun DrawScope.drawBoussinesqStressBulb(
 private fun DrawScope.drawSoilStructureTable(
     left: Float, top: Float, width: Float, height: Float,
     maxPressureKpa: Double, minPressureKpa: Double, averagePressureKpa: Double, soilBearingCapacityKpa: Double,
-    settlementMm: Double, overturningFS: Double, slidingFS: Double, bearingFS: Double,
+    columnLoadKN: Double, momentKNm: Double, safeL: Double,
+    overturningFS: Double, slidingFS: Double, bearingFS: Double,
+    overturningMinFS: Double, slidingMinFS: Double,
     eccentricityMm: Double, kernLimitMm: Double, isFullCompression: Boolean,
     textColor: Color, cfg: DrawingDimensionsConfig
 ) {
     // Degenerate zone (tiny/negative canvas while scrolling or off-screen): nothing safe to draw.
     if (width <= 0f || height <= 0f) return
-    val otPass = overturningFS >= 1.5
-    val slPass = slidingFS >= 1.5
-    val brPass = maxPressureKpa <= soilBearingCapacityKpa * 1.05
-    val stPass = settlementMm <= 25.0
+    val otPass = overturningFS >= overturningMinFS
+    val slPass = slidingFS >= slidingMinFS
+    val brPass = maxPressureKpa <= soilBearingCapacityKpa
+    fun fs(v: Double) = if (v.isInfinite()) "—" else "%.2f".format(v)
 
     val headers = listOf("Check", "Demand", "Limit", "F.S.", "Status")
-    val rows = listOf(
-        listOf("Bearing (q_max)", "${maxPressureKpa.toInt()} kPa", "${soilBearingCapacityKpa.toInt()} kPa",
+    val rows = mutableListOf(
+        listOf("Bearing (q_max)", "${String.format("%.1f", maxPressureKpa)} kPa", "${String.format("%.1f", soilBearingCapacityKpa)} kPa",
             "%.2f".format(bearingFS), if (brPass) "SAFE ✓" else "FAIL ✗"),
-        listOf("Overturning", "M_act", "M_res",
-            "%.2f".format(overturningFS), if (otPass) "SAFE ✓" else "FAIL ✗"),
-        listOf("Sliding", "H_act", "R_fric",
-            "%.2f".format(slidingFS), if (slPass) "SAFE ✓" else "FAIL ✗"),
-        listOf("Settlement", "${String.format("%.1f", settlementMm)}mm", "25 mm",
-            "—", if (stPass) "OK ✓" else "HIGH ✗"),
-        listOf("Kern (e ≤ L/6)", "${eccentricityMm.toInt()} mm", "${kernLimitMm.toInt()} mm",
-            "—", if (isFullCompression) "100% Comp" else "Uplift ⚠")
+        listOf("Overturning", "M=${String.format("%.0f", abs(momentKNm))}", "PL/2=${String.format("%.0f", columnLoadKN * safeL / 2000.0)}",
+            fs(overturningFS), if (otPass) "SAFE ✓" else "FAIL ✗")
     )
+    if (!slidingFS.isInfinite()) {
+        rows.add(listOf("Sliding", "H", "P·tanφ", fs(slidingFS), if (slPass) "SAFE ✓" else "FAIL ✗"))
+    }
+    rows.add(listOf("Kern (e ≤ L/6)", "${eccentricityMm.toInt()} mm", "${kernLimitMm.toInt()} mm",
+        "—", if (isFullCompression) "SAFE ✓" else "FAIL ✗"))
 
     val colFracs = listOf(0.32f, 0.20f, 0.20f, 0.14f, 0.14f)
     val colWidths = colFracs.map { it * width }
