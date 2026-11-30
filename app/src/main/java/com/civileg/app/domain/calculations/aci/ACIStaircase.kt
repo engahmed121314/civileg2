@@ -265,8 +265,7 @@ class ACIStaircase : StaircaseDesign {
         // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
         val distAreaMin = minSteelRatio * b * waistThickness
         val distAreaFinal = max(distAreaRequired, distAreaMin)
-        // distAreaFinal is mm2 per metre of width; the bars are chosen for the whole stair width.
-        val distributionRebar = selectDistBars(distAreaFinal * input.stairWidth, input.stairWidth, waistThickness)
+        val distributionRebar = selectDistBars(distAreaFinal, input.stairWidth)
         val distributionRebarArea = parseDistBarArea(distributionRebar, input.stairWidth)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
@@ -451,13 +450,7 @@ class ACIStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    /**
-     * Distribution (shrinkage and temperature) bars across the stair width.
-     * [requiredAreaTotal] is mm2 over the whole width. Spacing may not exceed the lesser of 5h and 450 mm,
-     * ACI 318-14 24.4.3.3 (printed 636 of the supplied translation). The earlier "at least 4 bars" floor
-     * was an ECP per-metre rule (6-2-1-3-2 item 7) and is not an ACI requirement, so it is not used here.
-     */
-    internal fun selectDistBars(requiredAreaTotal: Double, stairWidthM: Double, hMm: Double): String {
+    private fun selectDistBars(requiredAreaTotal: Double, stairWidthM: Double): String {
         val availableBars = listOf(10.0, 12.0, 16.0)
         val barDia = availableBars.firstOrNull {
             val area = PI * it * it / 4
@@ -466,14 +459,8 @@ class ACIStaircase : StaircaseDesign {
         } ?: 10.0
 
         val barArea = PI * barDia * barDia / 4
-        val maxSpacing = min(5.0 * hMm, 450.0)
-        val widthMm = stairWidthM * 1000.0
-        val numBars = maxOf(
-            ceil(requiredAreaTotal / barArea).toInt(),
-            ceil(widthMm / maxSpacing - 1e-9).toInt(),
-            2
-        )
-        val spacing = widthMm / numBars
+        val numBars = ceil(requiredAreaTotal / barArea).toInt().coerceAtLeast(4)
+        val spacing = (stairWidthM * 1000.0 / numBars)
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
