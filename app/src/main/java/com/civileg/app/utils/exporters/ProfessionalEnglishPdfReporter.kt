@@ -649,17 +649,27 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false) {
-        document.add(sectionTitle("4. Safety Verification"))
+    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING }
+
+    /** Priority: a known failed check (passed=false and not notAssessed) is UNSAFE; then pending; then the isSafe flag. */
+    internal fun safetyBannerState(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): SafetyBannerState {
+        val knownFailure = safetyChecks.any { !it.passed && !it.notAssessed }
+        return if (knownFailure) SafetyBannerState.UNSAFE else if (assessmentPending) SafetyBannerState.PENDING else if (isSafe) SafetyBannerState.SAFE else SafetyBannerState.UNSAFE
+    }
+
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+        document.add(sectionTitle(heading))
         document.add(separator())
 
         // Status Banner
         // A known failed check outranks "pending" and "safe": never let a PASS flag or an incomplete label hide it.
-        val hasKnownFailure = safetyChecks.any { !it.passed && !it.notAssessed }
-        val pending = assessmentPending && !hasKnownFailure
-        val safe = isSafe && !hasKnownFailure
-        val statusText = if (pending) "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated." else if (safe) "STATUS: SAFE - Design Complies with Code" else "STATUS: UNSAFE - Design Review Required"
-        val statusColor = if (pending) SECONDARY else if (safe) SUCCESS else ERROR
+        val state = safetyBannerState(safetyChecks, isSafe, assessmentPending)
+        val statusText = when (state) {
+            SafetyBannerState.PENDING -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
+            SafetyBannerState.SAFE -> "STATUS: SAFE - Design Complies with Code"
+            SafetyBannerState.UNSAFE -> "STATUS: UNSAFE - Design Review Required"
+        }
+        val statusColor = when (state) { SafetyBannerState.PENDING -> SECONDARY; SafetyBannerState.SAFE -> SUCCESS; SafetyBannerState.UNSAFE -> ERROR }
         val banner = Paragraph().add(text(statusText, createBoldFont(), 11f, statusColor))
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)
@@ -925,7 +935,7 @@ object ProfessionalEnglishPdfReporter {
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
                 // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
                 if (safetyChecks.any { !it.passed && !it.notAssessed }) {
-                    addSafetyChecks(document, safetyChecks, false, false)
+                    addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
                 }
             } else {
                 addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
