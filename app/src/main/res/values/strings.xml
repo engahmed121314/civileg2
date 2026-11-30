@@ -3015,9 +3015,6 @@
     <string name="qt_area_fail">Fails</string>
     <string name="sc_detailed_results">Detailed Results</string>
     <string name="sc_design_equations">Design Equations</string>
-    <string name="sc_status_high">High Load</string>
-    <string name="sc_status_ideal">Safe - Ideal</string>
-    <string name="sc_status_uneconomical">Uneconomical</string>
     <string name="ed_node_load">Load on node %1$s</string>
     <string name="ed_add">Add</string>
     <string name="ed_member_load">Load on member %1$s</string>

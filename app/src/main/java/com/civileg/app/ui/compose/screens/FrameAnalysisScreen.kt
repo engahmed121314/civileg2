@@ -226,7 +226,7 @@ fun FrameAnalysisScreen(
                                                         putExtra(android.content.Intent.EXTRA_STREAM, uri)
                                                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                     }
-                                                    context.startActivity(Intent.createChooser(intent, "Share Report"))
+                                                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_report)))
                                                 }
                                             } catch (e: Exception) {
                                                 withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }

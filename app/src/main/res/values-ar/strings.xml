@@ -3018,9 +3018,6 @@
     <string name="qt_area_fail">لا يجتاز</string>
     <string name="sc_detailed_results">النتائج التفصيلية</string>
     <string name="sc_design_equations">معادلات التصميم</string>
-    <string name="sc_status_high">تحميل عالي</string>
-    <string name="sc_status_ideal">آمن ومقبول</string>
-    <string name="sc_status_uneconomical">غير اقتصادي</string>
     <string name="ed_node_load">حمولة على العقدة %1$s</string>
     <string name="ed_add">إضافة</string>
     <string name="ed_member_load">حمولة على العضو %1$s</string>
