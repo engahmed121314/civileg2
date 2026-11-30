@@ -187,7 +187,8 @@ fun ProfessionalTankDrawing(
             // Dimension lines
             drawTankDimensions(
                 tankLeft, tankTop, tankRight, tankBottom, baseBottom,
-                drawWT, drawBT, drawL, drawH, isCircular, length, height
+                drawWT, drawBT, drawL, drawH, isCircular, length, height,
+                wallThickM * 1000.0, baseThickM * 1000.0
             )
 
             // Plan view (top-right)
@@ -443,10 +444,13 @@ private fun DrawScope.drawElevationReinforcement(
     vDia: Double, vSpacing: Double, hDia: Double, hSpacing: Double,
     isCircular: Boolean
 ) {
-    val hSpacingPx = hSpacing.toFloat() * scale
-    val effH = if (hSpacingPx > 8f) hSpacingPx else 30f
-    val vSpacingPx = vSpacing.toFloat() * scale
-    val effV = if (vSpacingPx > 8f) vSpacingPx else 25f
+    // scale is px per metre, spacings are mm: convert, and draw each layer at its own calculated spacing.
+    // vSpacing = wall bar spacing (vertical bars, or hoop bars on a circular tank); hSpacing = base bar spacing.
+    val wallSpacingPx = (vSpacing / 1000.0).toFloat() * scale
+    val baseSpacingPx = (hSpacing / 1000.0).toFloat() * scale
+    val effH = max(wallSpacingPx, 6f)   // hoop pitch (circular wall only)
+    val effV = max(wallSpacingPx, 6f)   // vertical wall bar pitch
+    val effB = max(baseSpacingPx, 6f)   // base bar pitch
 
     if (isCircular) {
         // Hoop reinforcement (dots + tension ring arrows)
@@ -458,12 +462,7 @@ private fun DrawScope.drawElevationReinforcement(
             drawArrowHead(tankRight - wt / 2f - 8f, hy, -1f, HoopGreen)
             hy += effH
         }
-        // Vertical bars in walls
-        var vx = tankLeft + cover
-        while (vx < tankLeft + wt - cover) {
-            drawLine(color = RebarBlue, start = Offset(vx, tankTop + cover), end = Offset(vx, baseBottom - cover), strokeWidth = 2f)
-            vx += max(vDia.toFloat() * scale * 1.5f, 8f)
-        }
+        // Circular wall vertical bars are not drawn: the result does not carry their size or spacing.
     } else {
         // Vertical reinforcement on both walls
         var vy = tankTop + cover
@@ -472,18 +471,12 @@ private fun DrawScope.drawElevationReinforcement(
             drawLine(color = RebarBlue, start = Offset(tankRight - cover, vy), end = Offset(tankRight - cover, vy + effV * 0.8f), strokeWidth = 2.5f)
             vy += effV
         }
-        // Horizontal reinforcement
-        var hx = tankTop + cover
-        while (hx < tankBottom) {
-            drawLine(color = RebarLightBlue, start = Offset(tankLeft + 4f, hx), end = Offset(tankLeft + wt - 4f, hx), strokeWidth = 1.5f)
-            drawLine(color = RebarLightBlue, start = Offset(tankRight - wt + 4f, hx), end = Offset(tankRight - 4f, hx), strokeWidth = 1.5f)
-            hx += effH
-        }
+        // Horizontal wall bars are not drawn: the result does not carry them (they were drawn at the BASE spacing).
         // Base bottom rebar
         var bx = tankLeft + cover
         while (bx < tankRight - cover) {
-            drawLine(color = RebarBlue, start = Offset(bx, baseBottom - cover), end = Offset(bx + min(effV * 0.8f, tankRight - cover - bx), baseBottom - cover), strokeWidth = 2.5f)
-            bx += effV
+            drawLine(color = RebarBlue, start = Offset(bx, baseBottom - cover), end = Offset(bx + min(effB * 0.8f, tankRight - cover - bx), baseBottom - cover), strokeWidth = 2.5f)
+            bx += effB
         }
     }
 }
@@ -495,7 +488,8 @@ private fun DrawScope.drawElevationReinforcement(
 private fun DrawScope.drawTankDimensions(
     left: Float, top: Float, right: Float, bottom: Float,
     baseBottom: Float, wt: Float, bt: Float, l: Float, h: Float,
-    isCircular: Boolean, length: Double, heightM: Double
+    isCircular: Boolean, length: Double, heightM: Double,
+    wallThkMm: Double, baseThkMm: Double
 ) {
     val dimOffset = 35f
     // Height dimension (left side)
@@ -504,10 +498,14 @@ private fun DrawScope.drawTankDimensions(
     // Length dimension (top)
     val label = if (isCircular) "Ø${(length * 1000).toInt()}mm" else "L = ${(length * 1000).toInt()}mm"
     drawDimLine(left, top - dimOffset, right, top - dimOffset, label, false)
-    // Wall thickness (left)
-    drawDimLine(left - dimOffset - 30f, top + 10f, left, top + 10f, "t", false)
-    // Base thickness
-    drawDimLine(right + dimOffset, bottom, right + dimOffset, baseBottom, "tb", true)
+    // Wall thickness: leader below the base so it does not cross the height dimension line or its label
+    val tY = baseBottom + 22f
+    drawLine(color = ExtensionGray, start = Offset(left, tY), end = Offset(left + wt, tY), strokeWidth = 1f)
+    drawLine(color = ExtensionGray, start = Offset(left, tY - 6f), end = Offset(left, tY + 6f), strokeWidth = 1f)
+    drawLine(color = ExtensionGray, start = Offset(left + wt, tY - 6f), end = Offset(left + wt, tY + 6f), strokeWidth = 1f)
+    drawTextAnnotated("t = ${wallThkMm.toInt()}", left + wt + 8f, tY + 5f, DimensionWhite, 13f)
+    // Base thickness: value on the dimension (label sits left of the line in drawDimLine)
+    drawDimLine(right + dimOffset + 40f, bottom, right + dimOffset + 40f, baseBottom, "tb = ${baseThkMm.toInt()}", true)
 }
 
 // ============================================================================
@@ -633,7 +631,7 @@ private fun DrawScope.drawWallDetailInset(
     val cDimX = wallLeft - 12f
     drawLine(color = ExtensionGray, start = Offset(cDimX, wallTop),
         end = Offset(cDimX, wallTop + 15f), strokeWidth = 1f)
-    drawTextAnnotated("50", cDimX - 16f, wallTop + 12f, ExtensionGray, 12f)
+    drawTextAnnotated("c=50", cDimX - 30f, wallTop + 12f, ExtensionGray, 12f)
 
     // Water pressure arrows (right side, increasing with depth)
     var py = wallTop + 10f
@@ -665,7 +663,7 @@ private fun DrawScope.drawWaterPressureDiagram(
 ) {
     if (wl <= 0) return
 
-    val diagramX = min(tankLeft + l + 30f, cw - 180f)
+    val diagramX = min(tankLeft + l + 120f, cw - 180f) // clear of the base-thickness dimension
     val diagramW = 60f
     val waterTop = tankTop + h - wl
     val gammaW = 9.81 // kN/m³
@@ -700,11 +698,7 @@ private fun DrawScope.drawWaterPressureDiagram(
     )
     drawTextAnnotated("0", diagramX - 14f, waterTop + 4f, PressurePink.copy(alpha = 0.6f), 12f)
 
-    if (isElevated) {
-        // Add uniform seismic component
-        drawTextAnnotated("(+ seismic)", diagramX - 10f, tankTop + h + 52f,
-            PressurePink.copy(alpha = 0.6f), 11f)
-    }
+    // No seismic component is computed, so none is labelled.
 }
 
 // ============================================================================
@@ -737,7 +731,7 @@ private fun DrawScope.drawReinforcementTable(
 
     // Header
     val headerTop = tableTop + 22f
-    val headers = arrayOf("Direction", "Location", "Dia.", "Spacing", "As")
+    val headers = arrayOf("Direction", "Location", "Dia.", "Spacing", "As mm²/m")
     drawRect(color = TableHeaderBg, topLeft = Offset(tableLeft, headerTop),
         size = Size(tableW, headerH))
     var cx = tableLeft
@@ -753,49 +747,26 @@ private fun DrawScope.drawReinforcementTable(
         end = Offset(tableLeft + tableW, headerTop + headerH), strokeWidth = 0.5f)
 
     val isCircular = tankType.contains("Circular")
+    fun asOf(dia: Double, sp: Double): String =
+        if (dia > 0 && sp > 0) "%.0f".format(Math.PI * dia * dia / 4.0 * 1000.0 / sp) else "-"
 
-    // Row 1: Vertical / Hoop
+    // Row 1: wall steel from the result (vertical on a rectangular tank, hoop on a circular one)
     val r1Y = headerTop + headerH
     drawRect(color = TableRowAlt, topLeft = Offset(tableLeft, r1Y), size = Size(tableW, rowH))
-    val dir1 = if (isCircular) "Hoop" else "Vertical"
-    val loc1 = "Wall"
-    val as1Label = if (isCircular) "Hoop" else "Vert"
-    val row1 = arrayOf(dir1, loc1, "Ø${vDia.toInt()}", "@${vSpacing.toInt()}mm", as1Label)
+    val row1 = arrayOf(if (isCircular) "Hoop" else "Vertical", "Wall", "Ø${vDia.toInt()}", "@${vSpacing.toInt()}mm", asOf(vDia, vSpacing))
     cx = tableLeft
     for (i in row1.indices) {
         drawTextAnnotated(row1[i], cx + 6f, r1Y + rowH / 2f + 5f, RebarBlue, 14f)
         cx += colWidths[i]
     }
-
-    // Separator
     drawLine(color = ExtensionGray.copy(alpha = 0.2f),
         start = Offset(tableLeft, r1Y + rowH),
         end = Offset(tableLeft + tableW, r1Y + rowH), strokeWidth = 0.5f)
 
-    // Row 2: Horizontal / Vertical distribution (if available in result)
-    val r2Y = r1Y + rowH
-    val dir2 = if (isCircular) "Hoop" else "Horizontal"
-    val loc2 = "Wall"
-    // Note: TankResult doesn't expose horizontal wall steel; showing base values as placeholder
-    val row2 = arrayOf(dir2, loc2, "Ø${hDia.toInt()}", "@${hSpacing.toInt()}mm", "Dist (base)")
-    cx = tableLeft
-    for (i in row2.indices) {
-        drawTextAnnotated(row2[i], cx + 6f, r2Y + rowH / 2f + 5f, RebarLightBlue, 14f)
-        cx += colWidths[i]
-    }
-
-    // Separator
-    drawLine(color = ExtensionGray.copy(alpha = 0.2f),
-        start = Offset(tableLeft, r2Y + rowH),
-        end = Offset(tableLeft + tableW, r2Y + rowH), strokeWidth = 0.5f)
-
-    // Row 3: Base reinforcement
-    val r3Y = r2Y + rowH
-    drawRect(color = TableRowAlt, topLeft = Offset(tableLeft, r3Y), size = Size(tableW, rowH))
-    val baseDir = "Both"
-    val baseLoc = "Base"
-    // Base uses base reinforcement diameter and spacing
-    val row3 = arrayOf(baseDir, baseLoc, "Ø${hDia.toInt()}", "@${hSpacing.toInt()}mm", "Base")
+    // Row 2: base steel from the result. (The old horizontal/distribution wall row repeated the base values and is deleted:
+    // the result carries no horizontal wall steel.)
+    val r3Y = r1Y + rowH
+    val row3 = arrayOf("Both ways", "Base", "Ø${hDia.toInt()}", "@${hSpacing.toInt()}mm", asOf(hDia, hSpacing))
     cx = tableLeft
     for (i in row3.indices) {
         drawTextAnnotated(row3[i], cx + 6f, r3Y + rowH / 2f + 5f, RebarBlue.copy(alpha = 0.7f), 14f)
@@ -814,7 +785,7 @@ private fun DrawScope.drawReinforcementTable(
     // Table border
     drawRect(color = ExtensionGray.copy(alpha = 0.4f),
         topLeft = Offset(tableLeft, headerTop),
-        size = Size(tableW, headerH + rowH * 3),
+        size = Size(tableW, headerH + rowH * 2),
         style = Stroke(width = 1f))
 }
 
