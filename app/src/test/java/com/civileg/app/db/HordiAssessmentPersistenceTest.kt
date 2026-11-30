@@ -17,9 +17,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Producer side of Design.inputData.assessment (COMPLETE / INCOMPLETE / FAIL) for hollow-block results. */
 @RunWith(RobolectricTestRunner::class) // org.json is a throwing stub on the plain JVM unit-test classpath
+@Config(sdk = [34]) // Robolectric here supports up to SDK 35; the app targets 36
 class HordiAssessmentPersistenceTest {
     private fun slab(isSafe: Boolean, warnings: List<String>, bond: Boolean = false, serv: Boolean = false, failed: Boolean? = null) =
         CalculatorEngine.SlabResult(
