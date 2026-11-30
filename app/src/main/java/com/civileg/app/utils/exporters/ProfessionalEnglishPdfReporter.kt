@@ -654,8 +654,12 @@ object ProfessionalEnglishPdfReporter {
         document.add(separator())
 
         // Status Banner
-        val statusText = if (assessmentPending) "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated." else if (isSafe) "STATUS: SAFE - Design Complies with Code" else "STATUS: UNSAFE - Design Review Required"
-        val statusColor = if (assessmentPending) SECONDARY else if (isSafe) SUCCESS else ERROR
+        // A known failed check outranks "pending" and "safe": never let a PASS flag or an incomplete label hide it.
+        val hasKnownFailure = safetyChecks.any { !it.passed && !it.notAssessed }
+        val pending = assessmentPending && !hasKnownFailure
+        val safe = isSafe && !hasKnownFailure
+        val statusText = if (pending) "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated." else if (safe) "STATUS: SAFE - Design Complies with Code" else "STATUS: UNSAFE - Design Review Required"
+        val statusColor = if (pending) SECONDARY else if (safe) SUCCESS else ERROR
         val banner = Paragraph().add(text(statusText, createBoldFont(), 11f, statusColor))
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)
