@@ -988,25 +988,25 @@
     <string name="steel_embedment_length">Embedment length</string>
     
     <!-- Base Plate Type -->
-    <string name="steel_baseplate_type_label">نوع القاعدة</string>
-    <string name="steel_baseplate_concentric">مركزية (Concentric)</string>
-    <string name="steel_baseplate_eccentric">غير مركزية (Eccentric)</string>
-    <string name="steel_baseplate_pocket">قاعدة جيب (Pocket)</string>
+    <string name="steel_baseplate_type_label">Baseplate type</string>
+    <string name="steel_baseplate_concentric">Concentric</string>
+    <string name="steel_baseplate_eccentric">Eccentric</string>
+    <string name="steel_baseplate_pocket">Pocket base</string>
     
     <!-- Base Plate Results -->
-    <string name="steel_max_bearing_pressure">أقصى ضغط تحمل</string>
-    <string name="steel_min_bearing_pressure">أدنى ضغط تحمل</string>
-    <string name="steel_effective_bearing_length">الطول الفعال للتحمل</string>
-    <string name="steel_bolt_edge_distance">مسافة الحافة للبرغي</string>
-    <string name="steel_tension_side">جانب الشد</string>
-    <string name="steel_yes">نعم</string>
-    <string name="steel_no">لا</string>
+    <string name="steel_max_bearing_pressure">Maximum bearing pressure</string>
+    <string name="steel_min_bearing_pressure">Minimum bearing pressure</string>
+    <string name="steel_effective_bearing_length">Effective bearing length</string>
+    <string name="steel_bolt_edge_distance">Bolt edge distance</string>
+    <string name="steel_tension_side">Tension side</string>
+    <string name="steel_yes">Yes</string>
+    <string name="steel_no">No</string>
     
     <!-- Pocket Base Plate -->
-    <string name="steel_pocket_depth">عمق الجيب</string>
-    <string name="steel_pocket_width">عرض الجيب</string>
-    <string name="steel_pocket_length">طول الجيب</string>
-    <string name="steel_concrete_cover">غطاء الخرسانة</string>
+    <string name="steel_pocket_depth">Pocket depth</string>
+    <string name="steel_pocket_width">Pocket width</string>
+    <string name="steel_pocket_length">Pocket length</string>
+    <string name="steel_concrete_cover">Concrete cover</string>
     <string name="steel_grout">Grout Layer</string>
     <string name="steel_grout_thickness">Grout thickness</string>
     <string name="steel_grout_strength">Grout strength</string>
@@ -1463,11 +1463,11 @@
     <string name="steel_weld_result_fail">Weld Failed</string>
     
     <!-- Connection Design - Additional Labels -->
-    <string name="steel_conn_slip_critical">الوصلة الانزلاقية (Slip-Critical)</string>
-    <string name="steel_plate_thickness_hint">سماكة اللوحة (مم)</string>
-    <string name="steel_fu_plate_hint">مقاومة الشد للوحة (MPa)</string>
-    <string name="steel_friction_class">فئة الاحتكاك</string>
-    <string name="steel_double_shear">قص مزدوج</string>
+    <string name="steel_conn_slip_critical">Slip-critical connection</string>
+    <string name="steel_plate_thickness_hint">Plate thickness (mm)</string>
+    <string name="steel_fu_plate_hint">Plate tensile strength (MPa)</string>
+    <string name="steel_friction_class">Friction class</string>
+    <string name="steel_double_shear">Double shear</string>
     <string name="steel_detailed_checks">Detailed Checks</string>
     <string name="steel_bearing_capacity">Bearing Capacity</string>
     <string name="steel_tension_capacity">Tension Capacity</string>

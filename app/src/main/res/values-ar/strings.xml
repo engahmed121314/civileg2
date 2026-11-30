@@ -294,13 +294,13 @@
 
     <!-- Home Screen – Quick Tools -->
     <string name="home_calculator">حاسبة علمية</string>
-    <string name="home_calculator_sub">Scientific Calculator</string>
+    <string name="home_calculator_sub">حاسبة علمية للعمليات الهندسية</string>
     <string name="home_unit_converter">محول الوحدات</string>
-    <string name="home_unit_converter_sub">Unit Converter</string>
+    <string name="home_unit_converter_sub">تحويل الوحدات الهندسية</string>
     <string name="home_steel_tables">جداول الحديد</string>
-    <string name="home_steel_tables_sub">Steel Rebar Tables</string>
+    <string name="home_steel_tables_sub">جداول أقطار ومساحات حديد التسليح</string>
     <string name="home_boq">كميات الأعمال</string>
-    <string name="home_boq_sub">Quantity Surveying</string>
+    <string name="home_boq_sub">حصر الكميات والمقايسات</string>
     <string name="home_inventory">مخزن الموقع</string>
     <string name="home_inventory_sub">تقارير PDF وملخصات</string>
     <string name="home_water_level">ميزان القامة</string>
@@ -2771,9 +2771,9 @@
     <string name="st_dwg_final" formatted="false">جدول الحديد النهائي للتنفيذ غير متاح</string>
     <string name="st_dwg_footer" formatted="false">سلم | %1$s | للمراجعة فقط | بدون مقياس</string>
     <string name="st_dwg_checks" formatted="false">الفحوصات المنفّذة: %1$s، والمراجعة مطلوبة</string>
-    <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
+    <string name="col_eq_1" formatted="false">‏1. ⁦Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc ≥ Pu⁩ المطبقة</string>
     <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ⁦(ECP 203-2025, Eq 4-12-a, p.4-11, p.4-12)⁩</string>
-    <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than max(0.05 t, 20 mm)</string>
+    <string name="col_eq_2" formatted="false">‏2. ⁦e min = Mu / Pu⁩، ولا تقل عن ⁦max(0.05 t, 20 mm)⁩</string>
     <string name="col_eq_2n" formatted="false">أقل لامركزية ⁦(ECP 203-2025, Eq 4-11, p.4-11)⁩</string>
     <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ⁦(ECP 203-2025, p.6-55)⁩</string>
     <string name="col_eq_4" formatted="false">4. الكانات: التباعد لا يزيد عن الأصغر من 15 x أصغر قطر سيخ و200 مم، وقطر الكانة لا يقل عن الأكبر من 8 مم و1/4 أكبر قطر سيخ ⁦(ECP 203-2025, p.6-55)⁩</string>
