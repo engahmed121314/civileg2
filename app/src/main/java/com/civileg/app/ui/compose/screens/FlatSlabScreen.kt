@@ -465,14 +465,16 @@ item {
                     }
 
                     // Deflection
-                    if (res.deflectionAssessed) item {
+                    item {
                         ResultDataCard(
                             stringResource(R.string.fs_deflection),
                             if (res.deflectionAssessed) listOf(
                                 stringResource(R.string.fs_long_term_delta) to String.format("%.2f mm", res.deflection),
                                 stringResource(R.string.pile_allowable_set) to String.format("%.2f mm", res.allowableDeflection),
                                 stringResource(R.string.status) to if (res.deflectionOk) "PASS ✓" else "FAIL ✗"
-                            ) else emptyList(),
+                            ) else listOf(
+                                stringResource(R.string.status) to "Deflection not computed"
+                            ),
                             icon = Icons.Default.Straighten,
                             accentColor = if (!res.deflectionAssessed) Color(0xFFF57C00) else if (res.deflectionOk) Color(0xFF2E7D32) else Color(0xFFE53935)
                         )
