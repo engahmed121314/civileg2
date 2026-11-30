@@ -32,4 +32,24 @@ class DesignAssessmentTest {
         assertEquals(DesignAssessment.NOT_TRACKED, d.assessment())
         assertFalse(d.quantitiesProvisional())
     }
+
+    private fun withInput(type: DesignType, input: String) = Design(
+        projectId = 1, type = type, name = "x", inputData = input,
+        results = "{}", isSafe = false, codeUsed = "ECP", steelWeight = 0.0
+    )
+
+    @Test fun slabStatesMapFromInputData() {
+        assertEquals(DesignAssessment.PASS, withInput(DesignType.SLAB, """{"assessment":"COMPLETE"}""").assessment())
+        assertEquals(DesignAssessment.FAIL, withInput(DesignType.SLAB, """{"assessment":"FAIL"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.SLAB, """{"assessment":"INCOMPLETE"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.SLAB, "{}").assessment())
+        assertFalse(withInput(DesignType.SLAB, "{}").quantitiesProvisional())
+    }
+
+    @Test fun seismicIsNeverPassAndOnlyExplicitFailIsFail() {
+        assertEquals(DesignAssessment.FAIL, withInput(DesignType.SEISMIC, """{"status":"FAIL"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.SEISMIC, """{"status":"INCOMPLETE"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.SEISMIC, "{}").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.SEISMIC, "not json").assessment())
+    }
 }

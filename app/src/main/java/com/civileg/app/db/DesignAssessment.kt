@@ -11,6 +11,7 @@ enum class DesignAssessment { NOT_TRACKED, PASS, FAIL, INCOMPLETE }
 
 fun Design.assessment(): DesignAssessment {
     if (type == DesignType.SLAB) return slabAssessment()
+    if (type == DesignType.SEISMIC) return seismicAssessment()
     if (type != DesignType.SHEAR_WALL) return DesignAssessment.NOT_TRACKED
     val obj = try { JsonParser.parseString(results).asJsonObject } catch (e: Exception) { return DesignAssessment.INCOMPLETE }
     return when (obj.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {
@@ -30,6 +31,14 @@ private fun Design.slabAssessment(): DesignAssessment = try {
         "FAIL" -> DesignAssessment.FAIL
         else -> DesignAssessment.INCOMPLETE
     }
+} catch (e: Exception) { DesignAssessment.INCOMPLETE }
+
+/**
+ * Seismic rows save "status" (FAIL / INCOMPLETE) in inputData. A seismic design is never a verified PASS today;
+ * only an explicit FAIL is FAIL, everything else (missing key, legacy rows, bad JSON) is INCOMPLETE.
+ */
+private fun Design.seismicAssessment(): DesignAssessment = try {
+    if (JsonParser.parseString(inputData).asJsonObject.get("status")?.takeIf { !it.isJsonNull }?.asString == "FAIL") DesignAssessment.FAIL else DesignAssessment.INCOMPLETE
 } catch (e: Exception) { DesignAssessment.INCOMPLETE }
 
 /** True when the stored steel/capacity numbers are not a verified design quantity. */
