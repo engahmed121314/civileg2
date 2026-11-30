@@ -461,21 +461,12 @@ fun HordiSlabScreen(
                     val params = viewModel.calculatedInput ?: return@let
                     val bbsEntries = viewModel.reviewBbsEntries()
                     item {
-                        val failReasons = viewModel.verdictFailReasons()
-                        if (failReasons.isNotEmpty()) {
-                            ResultDataCard(
-                                "غير آمن / FAIL",
-                                failReasons.map { "Failed check" to it },
-                                icon = Icons.Default.Error, accentColor = Color(0xFFE53935)
-                            )
-                        } else {
-                            ResultDataCard(
-                                "غير مكتمل للتنفيذ / INCOMPLETE FOR CONSTRUCTION",
-                                listOf("Status" to "${params.referenceBasis.edition}: computed checks pass; adopted detailing not issued",
-                                    "Takeoff basis" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION),
-                                icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)
-                            )
-                        }
+                        ResultDataCard(
+                            "غير مكتمل للتنفيذ / INCOMPLETE FOR CONSTRUCTION",
+                            listOf("Status" to "${params.referenceBasis.edition}: method rebuild and complete adopted detailing pending",
+                                "Takeoff basis" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION),
+                            icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)
+                        )
                     }
                     val codeReview = viewModel.codeSpecificReview()
                     codeReview?.let { review ->
@@ -550,7 +541,13 @@ fun HordiSlabScreen(
                                 "Shear Capacity" to String.format("%.1f kN", res.shearCapacity),
                                 "Min Thickness" to String.format("%.0f mm", res.minThickness),
                                 "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio, 1),
-                                "Serviceability (deflection)" to if (res.serviceabilityAssessed) "assessed" else "not computed (no sourced deflection check)"
+                                "Engine Check (unverified)" to when {
+                                    !res.bondClassAssessed -> "ESTIMATE ONLY - bar surface undeclared, cannot be accepted"
+                                    res.isSafe -> "PASS - method not verified"
+                                    else -> "FAIL"
+                                },
+                                "Serviceability (deflection)" to if (res.serviceabilityAssessed) "assessed" else "not computed (no sourced deflection check)",
+                                "Engineering acceptance" to if (res.engineeringAcceptance) "ACCEPTED" else "NO - qualification incomplete"
                             ),
                             icon = Icons.Default.Shield,
                             accentColor = Color(0xFFE53935)
