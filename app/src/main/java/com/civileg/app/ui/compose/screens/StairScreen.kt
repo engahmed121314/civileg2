@@ -1173,9 +1173,10 @@ private fun StairReinforcementDrawing(res: CalculatorEngine.StairResult, modifie
                 textAlign = android.graphics.Paint.Align.RIGHT
                 isFakeBoldText = true
             }
-            if (!res.codeAcceptanceComplete) {
+            if (res.isSafe && !res.codeAcceptanceComplete) {
+                // One verdict: a failing check (UNSAFE branch below) always outranks the incomplete label.
                 safePaint.color = android.graphics.Color.parseColor("#B26A00")
-                drawContext.canvas.nativeCanvas.drawText("UNVERIFIED", size.width - 10f, size.height - 3f, safePaint)
+                drawContext.canvas.nativeCanvas.drawText("INCOMPLETE", size.width - 10f, size.height - 3f, safePaint)
             } else if (res.isSafe) {
                 safePaint.color = android.graphics.Color.parseColor("#2E7D32")
                 drawContext.canvas.nativeCanvas.drawText(

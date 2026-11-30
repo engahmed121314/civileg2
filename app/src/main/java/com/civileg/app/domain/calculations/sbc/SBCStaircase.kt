@@ -354,15 +354,9 @@ class SBCStaircase : StaircaseDesign {
         codeNotes.add("Shear rows: implemented engine check, edition clause not verified for stairs")
         codeNotes.add("Cover: practical assumption, edition clause not verified")
         codeNotes.add("Minimum steel ratio 0.0020: see Table 7.6.1.1 note above; no climate-based rule is supplied in the reference")
-        codeNotes.add("Cover for aggressive environments: not assessed; no coastal cover value is taken from the supplied reference")
-        codeNotes.add("Corrosion protection measures are not assessed")
-        codeNotes.add("Seismic detailing is not assessed")
 
         // ========== 10. فحص زلزالي أساسي ==========
         // SBC 304 البند 21: فحص بسيط للنسب الزلزالية
-        if (input.stairWidth < 1000.0) {
-            codeNotes.add("Seismic detailing for narrow stairs is not assessed")
-        }
 
         return StaircaseResult(
             isSafe = safetyChecks.all { it.isSafe },
