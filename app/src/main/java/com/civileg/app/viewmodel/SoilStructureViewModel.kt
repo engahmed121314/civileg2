@@ -142,7 +142,9 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     designType = "Soil Structure",
                     inputs = inputsMap,
                     results = resultsMap,
-                    isSafe = res.isSafe,
+                    isSafe = false,
+                    // A failed bearing/no-tension check prints UNSAFE; otherwise the banner says "not confirmed", never SAFE.
+                    assessmentPending = res.bearingChecksPass,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true
