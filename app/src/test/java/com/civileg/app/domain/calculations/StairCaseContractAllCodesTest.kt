@@ -88,7 +88,8 @@ class StairDeflectionTable731Test {
         for (lane in listOf<StaircaseDesign>(ACIStaircase(), SBCStaircase())) {
             val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
             assertTrue(r.safetyChecks.none { it.name.startsWith("Deflection") })
-            assertTrue(r.codeNotes.any { it.contains("Minimum steel and deflection checks are not computed") })
+            assertTrue(r.codeNotes.any { it.contains("Deflection check is not computed") })
+            assertTrue(r.codeNotes.none { it.contains("Minimum steel") && it.contains("not computed") })
         }
     }
 }
