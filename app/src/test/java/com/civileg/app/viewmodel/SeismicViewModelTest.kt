@@ -20,13 +20,11 @@ class SeismicViewModelTest {
     // ── Shared test fixtures ────────────────────────────────────────────────
     private lateinit var ecpSeismic: SeismicDesign
     private lateinit var aciSeismic: SeismicDesign
-    private lateinit var sbcSeismic: SeismicDesign
 
     @Before
     fun setUp() {
         ecpSeismic = CalculationFactory.getSeismicDesign(DesignCode.ECP)
         aciSeismic = CalculationFactory.getSeismicDesign(DesignCode.ACI)
-        sbcSeismic = CalculationFactory.getSeismicDesign(DesignCode.SBC)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -63,18 +61,6 @@ class SeismicViewModelTest {
     // ═══════════════════════════════════════════════════════════════════════
     // 3. calculate() with valid SBC inputs → result has baseShear > 0
     // ═══════════════════════════════════════════════════════════════════════
-    @Test
-    fun `calculate with valid SBC inputs produces positive base shear`() {
-        val result = sbcSeismic.calculateBaseShear(
-            totalWeight = 50000.0,
-            seismicZone = SeismicZone.ZONE_3,
-            soilType = SoilType.C,
-            importanceFactor = 1.0,
-            responseModificationFactor = 5.0,
-            buildingHeight = 30.0
-        )
-        assertTrue("Base shear should be positive for SBC", result.baseShear > 0)
-    }
 
     // ═══════════════════════════════════════════════════════════════════════
     // 4. calculate() with zero weight → error state (InputGuard throws)
@@ -117,17 +103,18 @@ class SeismicViewModelTest {
         assertEquals("Should return ACI code", DesignCode.ACI, designer.getCodeName())
     }
 
+    // SBC 301-CR-2018 has no seismic zones: the factory refuses the legacy zone engine; the screen uses SbcSeismic301 (Ss, S1, TL).
+    @Test(expected = UnsupportedOperationException::class)
+    fun `SBC has no zone based seismic engine`() {
+        CalculationFactory.getSeismicDesign(DesignCode.SBC)
+    }
+
     @Test
     fun `design code ECP routes to ECP seismic engine`() {
         val designer = CalculationFactory.getSeismicDesign(DesignCode.ECP)
         assertEquals("Should return ECP code", DesignCode.ECP, designer.getCodeName())
     }
 
-    @Test
-    fun `design code SBC routes to SBC seismic engine`() {
-        val designer = CalculationFactory.getSeismicDesign(DesignCode.SBC)
-        assertEquals("Should return SBC code", DesignCode.SBC, designer.getCodeName())
-    }
 
     // ═══════════════════════════════════════════════════════════════════════
     // 7. calculate() populates spectrumValues (20 points)
@@ -241,17 +228,6 @@ class SeismicViewModelTest {
     // ═══════════════════════════════════════════════════════════════════════
     // 12. SBC zone factors are different from ECP
     // ═══════════════════════════════════════════════════════════════════════
-    @Test
-    fun `SBC zone factors differ from ECP zone factors`() {
-        val ecpFactors = ecpSeismic.getZoneFactors()
-        val sbcFactors = sbcSeismic.getZoneFactors()
-
-        // At least one zone should have different factors between SBC and ECP
-        val hasDifference = SeismicZone.entries.any { zone ->
-            ecpFactors[zone] != sbcFactors[zone]
-        }
-        assertTrue("SBC and ECP should have different zone factors for at least one zone", hasDifference)
-    }
 
     // ── Additional coverage tests ──────────────────────────────────────────
 

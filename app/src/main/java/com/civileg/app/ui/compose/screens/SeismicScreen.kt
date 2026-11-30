@@ -200,7 +200,7 @@ fun SeismicScreen(
     fun calculate() {
         isCalculating = true
         try {
-            val designer = getDesigner()
+            val designer by lazy { getDesigner() }
             val nFloors = numFloors.toIntOrNull()?.takeIf { it in 1..50 }
                 ?: throw IllegalArgumentException("Number of floors must be a whole number from 1 to 50 / عدد الأدوار عدد صحيح من 1 إلى 50")
             val floorH = avgFloorHeight.toDoubleOrNull()?.takeIf { it in 2.0..6.0 }
