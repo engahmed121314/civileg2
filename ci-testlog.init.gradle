@@ -1,0 +1,10 @@
+// CI only: print the full assertion message (expected/actual) and test output for every failed unit test.
+allprojects {
+    tasks.withType(Test).configureEach {
+        testLogging {
+            exceptionFormat 'full'
+            showStandardStreams true
+            events 'failed'
+        }
+    }
+}
