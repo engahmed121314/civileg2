@@ -65,7 +65,7 @@ object ECP2020JoistRules {
         return if (count == 0) null else CrossRibMinimums(count, mainWebWidthMm, mainTotalDepthMm, mainBottomAreaMm2)
     }
 
-    /** Eq4-9 / doc4-9 (PDF89). Web width for T/L sections.
+    /** Eq4-9, ECP 203-2025 printed p. 4-10 (PDF90; checked: 0.225 sqrt(fcu)/fy >= 1.1/fy, 30% increase of the calculated steel capped at it). Web width for T/L sections.
      * Ac floors use the gross WEB area, not the flange or effective b*d area.
      * The 30% alternative uses calculated demand and is capped at the Eq4-9
      * amount. Independent gross-area floors remain mandatory.
@@ -78,12 +78,17 @@ object ECP2020JoistRules {
         require(effectiveDepth < depth)
         require(calculatedArea.isFinite() && calculatedArea >= 0)
         val equationArea = max(0.225 * sqrt(fcu) / fy, 1.1 / fy) * webWidth * effectiveDepth
-        val floorRatio = if (!deformed) 0.0025 else if (fcu < 30) 0.0015 else 0.0018
+        // ECP 203-2025 p. 4-10 (4-2-1-2-ح-1): plain/mild 0.25%; high-grade 0.15% (fcu <= 30), 0.18% (fcu >= 40), linear between.
+        val floorRatio = if (!deformed) 0.0025 else when {
+            fcu <= 30.0 -> 0.0015
+            fcu >= 40.0 -> 0.0018
+            else -> 0.0015 + 0.0003 * (fcu - 30.0) / 10.0
+        }
         val demandAlternative = if (calculatedArea < equationArea) minOf(1.3 * calculatedArea, equationArea) else equationArea
         return max(demandAlternative, floorRatio * webWidth * depth)
     }
 
-    /** §4-2-2-1-6(d)(2), doc4-22 / PDF102. Geometric eligibility
+    /** §4-2-2-1-6(د)(2), ECP 203-2025 printed p. 4-23 (PDF103; checked: depth <= max(250, 2.5 x flange, b/2), buried beams and hollow-block ribs). Geometric eligibility
      * only for concrete-only design of buried beams and hollow-block ribs.
      * Passing this limit is not the shear demand check or full detailing.
      */
@@ -126,7 +131,7 @@ object ECP2020JoistRules {
         return needed <= webWidthMm - 2 * (coverMm + linkMm)
     }
 
-    /** Eq4-29 / p.4-19 (PDF98). Concrete-only threshold, not total shear
+    /** Eq4-29, ECP 203-2025 printed p. 4-19 (PDF99; checked 0.16 sqrt(fcu/γc)). Concrete-only threshold, not total shear
      * resistance where web reinforcement is required. No ACI phi factor.
      */
     fun concreteOnlyShearKn(fcu: Double, webWidth: Double, effectiveDepth: Double): Double {

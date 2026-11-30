@@ -40,7 +40,7 @@ class ECPHordiRibEstimateTest {
     fun `reference case matches hand-computed Eq 4-1 4-2 4-9 and 4-29 values`() {
         // d = 211, blockK = 2010 N/mm, fyd = 347.826
         // disc = (2010·211)² − 2·2010·1e7 → asCalc = 144.86 mm²
-        // Eq 4-9: μ-eq 97.51 < calc; floor 0.0018·150·250 = 67.5 → AsReq = 144.86
+        // Eq 4-9: μ-eq 97.51 < calc; floor 0.0015·150·250 = 56.25 (fcu 30, ECP 203-2025 p. 4-10) → AsReq = 144.86
         // bars: ceil(144.86/113.097) = 2 → 226.19 mm²
         // Vc = 0.16·√20·150·211/1000 = 22.65 kN (concrete-only, eligible: 250 ≤ 250)
         val r = design(moment = 10.0,
@@ -132,7 +132,7 @@ class ECPHordiRibEstimateTest {
     fun `minimum steel Eq 4-9 governs very small moments with conservative UNKNOWN bond floor`() {
         // M = 1 kN·m: capped asCalc = 14.3 < min; Eq 4-9 min(1.3·14.3, 97.5)=18.6.
         // Default barBondClass = UNKNOWN → conservative plain-bar floor
-        // 0.0025·150·250 = 93.75 (not the deformed 67.5) → AsReq = 93.75, 1 bar.
+        // 0.0025·150·250 = 93.75 (not the deformed 56.25) → AsReq = 93.75, 1 bar.
         // Regression (lead): UNKNOWN is unassessed — isSafe MUST be false and
         // bondClassAssessed false even though every numeric check passed.
         val r = design(moment = 1.0)
@@ -148,7 +148,7 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `declared DEFORMED bond class applies the deformed Eq 4-9 floor explicitly`() {
-        // Same case with an explicit declaration: floor 0.0018·150·250 = 67.5.
+        // Same case with an explicit declaration: floor 0.0015·150·250 = 56.25 (fcu 30 gives 0.15%, ECP 203-2025 p. 4-10).
         val r = ECPHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 400.0, ribWidth = 150.0, ribSpacing = 600.0,
             totalThickness = 250.0, toppingThickness = 50.0, span = 4500.0,
@@ -157,7 +157,7 @@ class ECPHordiRibEstimateTest {
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
             loadingApplicability = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         )
-        assertEquals(67.5, r.requiredReinforcement, 0.5)
+        assertEquals(56.25, r.requiredReinforcement, 0.5)
         assertTrue(r.isSafe)
         assertTrue(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.DEFORMED, r.barBondClass)

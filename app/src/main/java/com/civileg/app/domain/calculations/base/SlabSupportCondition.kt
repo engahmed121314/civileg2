@@ -69,6 +69,11 @@ object HordiDeemedToSatisfy {
             return DeemedToSatisfy(false, true,
                 "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required (§4-4-9); serviceabilityAssessed=false")
         }
+        if (fy > 500.0) {
+            // ECP 203-2025 p. 4-65 note (b): above fy 500 the table does not apply, deflection must be computed.
+            return DeemedToSatisfy(false, true,
+                "fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025 p. 4-65, note ب); detailed deflection calculation required; serviceabilityAssessed=false")
+        }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 20.0
             SlabSupportCondition.ONE_END_CONTINUOUS -> 23.0
@@ -80,7 +85,7 @@ object HordiDeemedToSatisfy {
         val limit = base * factor
         val ratio = spanMm / totalThicknessMm
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2020 Table 4-10 ribbed slabs, ${label(cond)}, Eq. 4-81 factor ${String.format("%.3f", factor)})")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 (p. 4-65) ribbed slabs, ${label(cond)}, Eq. 4-81 factor ${String.format("%.3f", factor)})")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
