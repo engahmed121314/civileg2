@@ -179,7 +179,7 @@ class SteelWarehouseBraceIssueTest {
     @Test fun weightIsLabelledPartialAndCostNotIssued() {
         val r = engine.designSteelWarehouse(inp(DesignCode.ACI, null, null, null, null))
         assertEquals("rafters only", r.weightBasis)
-        assertEquals(0.0, r.estimatedTotalCost, 0.0)
+        assertNull(r.estimatedTotalCost); assertNull(r.costPerM2)
         assertTrue(r.notDesigned.any { it.startsWith("Cost: NOT ISSUED") })
     }
     @Test fun snowNoteIsScopedToCode() {
@@ -187,5 +187,23 @@ class SteelWarehouseBraceIssueTest {
         val ecp = engine.designSteelWarehouse(inp(DesignCode.ECP, null, null, null, null).copy(snowLoad = 1.0)).notDesigned
         assertTrue(sbc.any { it.contains("not applicable to KSA") })
         assertTrue(ecp.none { it.contains("not applicable to KSA") } && ecp.any { it.startsWith("Snow: NOT DESIGNED") })
+    }
+}
+
+class SteelWarehouseAngleBraceTest {
+    @Test fun angleMinPrincipalRMatchesHandAndCatalog() {
+        // hand (two-rectangle model, L100x100x10): A = 1900 mm2, Ix = Iy = 1,800,044 mm4, Ixy = -1,065,789 mm4,
+        // Imin = 1,800,044 - 1,065,789 = 734,254 mm4, r = sqrt(734254 / 1900) = 19.658 mm (catalog 1.95 cm)
+        assertEquals(19.6583, com.civileg.app.domain.calculations.steel.WarehouseBracing.angleMinPrincipalR(100.0, 100.0, 10.0), 1e-3)
+    }
+
+    @Test fun angleBraceSlendernessUsesPrincipalAxis() {
+        val engine = CalculatorEngine(mockk(relaxed = true))
+        val l = SteelSectionType.LSection(legA = 100.0, legB = 100.0, thickness = 10.0, grade = SteelGrade.ST37, customName = "L 100x100x10")
+        val b = engine.designSteelWarehouse(SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 7.0, baySpacing = 6.0,
+            code = DesignCode.ECP, overrideBraceSection = l)).bracing!!
+        // L = 8485.281 mm, r = 19.6583 mm -> 431.65 (the x-axis r of 30.78 mm would wrongly give 275.7 and PASS)
+        assertEquals(8485.281374 / 19.6583, b.slenderness!!, 1e-2)
+        assertEquals("FAIL", b.slendernessCheck)
     }
 }

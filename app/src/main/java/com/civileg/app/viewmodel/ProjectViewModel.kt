@@ -83,7 +83,7 @@ class ProjectViewModel @Inject constructor(
     fun getProjectSummary(projectId: Long): Flow<ProjectSummary> {
         return designDao.getDesignsForProjectFlow(projectId).map { designs ->
             val totalConcrete = designs.sumOf { it.concreteVolume }
-            val totalSteel = designs.sumOf { it.steelWeight }
+            val totalSteel = designs.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.sumOf { it.steelWeight } // warehouse weight is PARTIAL: excluded
             val totalCost = designs.sumOf { it.totalCost }
             val breakdown = designs.groupBy { it.type.name }
                 .mapValues { entry -> entry.value.sumOf { it.totalCost } }
@@ -110,7 +110,7 @@ class ProjectViewModel @Inject constructor(
                 val noVerdictTypes = setOf("CONCRETE_MIX", "SOIL_BEARING", "WIND_LOAD")
                 val verdictDesigns = designsList.filter { it.type.name !in noVerdictTypes }
                 val totalConcrete = designsList.sumOf { it.concreteVolume }
-                val totalSteel = designsList.sumOf { it.steelWeight }
+                val totalSteel = designsList.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.sumOf { it.steelWeight } // warehouse weight is PARTIAL: excluded
                 val totalCost = designsList.sumOf { it.totalCost }
                 val breakdown = designsList.groupBy { it.type.name }
                     .mapValues { entry -> entry.value.sumOf { d -> d.totalCost } }

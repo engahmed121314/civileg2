@@ -533,44 +533,6 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
     }
 }
 
-@Composable
-fun FeasibilityChart(result: SteelWarehouseAnalysisResult) {
-    val costStructureLabel = stringResource(R.string.steel_cost_structure)
-    val steelStructureLabel = stringResource(R.string.steel_steel_structure_label)
-    val claddingRoofLabel = stringResource(R.string.steel_cladding_roof)
-    val foundationLabel = stringResource(R.string.steel_foundation_label)
-    AndroidView(
-        factory = { context ->
-            PieChart(context).apply {
-                description.isEnabled = false
-                isRotationEnabled = true
-                holeRadius = 40f
-                setTransparentCircleAlpha(0)
-                setCenterText(costStructureLabel)
-                setCenterTextSize(10f)
-                setDrawEntryLabels(true)
-                legend.isEnabled = false
-            }
-        },
-        update = { chart ->
-            val entries = listOf(
-                PieEntry(60f, steelStructureLabel),
-                PieEntry(25f, claddingRoofLabel),
-                PieEntry(15f, foundationLabel)
-            )
-            val dataSet = PieDataSet(entries, "")
-            dataSet.colors = ColorTemplate.MATERIAL_COLORS.toList()
-            dataSet.valueTextSize = 12f
-            dataSet.valueTextColor = android.graphics.Color.WHITE
-            
-            chart.data = PieData(dataSet)
-            chart.animateY(800)
-            chart.invalidate()
-        },
-        modifier = Modifier.fillMaxWidth().height(200.dp)
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StructuralAnalysisVisualizer(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult) {

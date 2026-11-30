@@ -292,7 +292,7 @@ fun DesignsBOQContent(
                     projects.forEach { project -> Tab(selected = project.id == selectedProjectId, onClick = { selectedProjectId = project.id; selectedDesignId = -1L; boqViewModel.clearResult() }, text = { AppText(project.name) }) }
                 }
             }
-            item { TotalCostCard(projectDesigns.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }) }
+            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }) }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(
@@ -402,7 +402,9 @@ private fun exportEstimationPdf(context: Context, result: EstimationEngine.Estim
 
 private fun exportProjectBOQPdf(context: Context, name: String, designs: List<com.civileg.app.db.Design>) {
     try {
-        val file = PdfGenerator.generateBOQReport(context, name, designs.sumOf { it.totalCost }, designs.sumOf { it.concreteVolume }, designs.sumOf { it.steelWeight }, designs.map { it.name to it.totalCost })
+        // Steel warehouse designs are excluded from the totals and the per-design cost list: their cost is NOT ISSUED and their steel weight is PARTIAL.
+        val priced = designs.filter { it.type != DesignType.STEEL_WAREHOUSE }
+        val file = PdfGenerator.generateBOQReport(context, name, priced.sumOf { it.totalCost }, priced.sumOf { it.concreteVolume }, priced.sumOf { it.steelWeight }, priced.map { it.name to it.totalCost })
         sharePdf(context, file)
     } catch (e: Exception) { Toast.makeText(context, context.getString(R.string.boq_export_failed_title), Toast.LENGTH_SHORT).show() }
 }
@@ -533,7 +535,7 @@ fun TotalCostCard(cost: Double, excludesSteelWarehouse: Boolean = false) {
         Column(modifier = Modifier.padding(24.dp)) {
             AppText(stringResource(R.string.boq_total_saved_cost), color = Color.White.copy(alpha = 0.8f))
             AppText(String.format(Locale.US, "%,.0f EGP", cost), color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-            if (excludesSteelWarehouse) AppText("Excludes steel warehouse cost: NOT ISSUED", color = Color.White.copy(alpha = 0.8f))
+            if (excludesSteelWarehouse) AppText("Excludes the steel warehouse: cost NOT ISSUED, steel weight PARTIAL (not a project total)", color = Color.White.copy(alpha = 0.8f))
         }
     }
 }

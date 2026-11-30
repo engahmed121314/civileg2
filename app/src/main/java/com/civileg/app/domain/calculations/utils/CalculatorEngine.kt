@@ -927,8 +927,7 @@ class CalculatorEngine @Inject constructor(
 
         val claddingArea = 2.0 * span * eave + 2.0 * length * eave + 2.0 * rafterLen * length
         val weightPerM2 = (totalWeightTons * 1000.0) / (span * length)
-        // No verified unit rate: cost is NOT ISSUED (0.0), as in the Pro result. The former 2.5/kg was an unsourced constant.
-        val cost = 0.0
+        // Cost is NOT ISSUED (null): no verified unit rate. The former 2.5/kg was an unsourced constant.
 
         // Code-specific, real-grade member checks (previously hardcoded fy=240 for every code/section).
         // Column: axial and shear only, and only for an ENTERED section. Frame moments are not analysed.
@@ -1016,7 +1015,7 @@ class CalculatorEngine @Inject constructor(
             },
             notDesigned = notDesigned,
             weightBasis = listOfNotNull(if (colSection != null) "columns" else null, "rafters", if (purlinSection != null && inputs.usePurlins) "purlins" else null).joinToString(", ") + " only",
-            estimatedTotalCost = cost, costPerM2 = cost / (span * length)
+            estimatedTotalCost = null, costPerM2 = null
         )
     }
 

@@ -41,7 +41,9 @@ object WarehouseBracing {
         val weightKgM = area * 7.85e-3          // mm2 x 7.85e-3 = kg/m (7850 kg/m3)
         val perBraceKg = weightKgM * lengthM
         val count = braced.size * 2 * 2         // 2 side walls x 2 diagonals (X) per braced bay
-        val rMin = min(section.rx, section.ry)
+        // Angles: the governing radius of gyration is about the PRINCIPAL minor axis, not the x or y axis the section model reports
+        // (for L100x100x10: x-axis r = 30.8 mm but principal minor r = 19.7 mm, which matches the catalog 1.95 cm). Other shapes: min(rx, ry).
+        val rMin = if (section is SteelSectionType.LSection) angleMinPrincipalR(section.legA, section.legB, section.thickness) else min(section.rx, section.ry)
         val slender = if (rMin > 0.0) lengthM * 1000.0 / rMin else null
 
         val lines = mutableListOf<String>()
@@ -115,6 +117,19 @@ object WarehouseBracing {
             totalWeightKg = perBraceKg * count, slenderness = slender,
             lateralLoadPerPanelKn = lateralLoadPerPanelKn, braceForceKn = force, stressMpa = stress, tensionCheck = tension, tensionUtilisation = util, slendernessCheck = slenderCheck, lines = lines
         )
+    }
+
+    /** Minor principal-axis radius of gyration (mm) of the two-rectangle angle model (leg a vertical, leg b horizontal, thickness t). */
+    internal fun angleMinPrincipalR(a: Double, b: Double, t: Double): Double {
+        val a1 = a * t; val a2 = (b - t) * t; val area = a1 + a2
+        if (area <= 0.0) return 0.0
+        val x1 = t / 2.0; val y1 = a / 2.0; val x2 = t + (b - t) / 2.0; val y2 = t / 2.0
+        val xb = (a1 * x1 + a2 * x2) / area; val yb = (a1 * y1 + a2 * y2) / area
+        val ix = t * a * a * a / 12.0 + a1 * (y1 - yb) * (y1 - yb) + (b - t) * t * t * t / 12.0 + a2 * (y2 - yb) * (y2 - yb)
+        val iy = a * t * t * t / 12.0 + a1 * (x1 - xb) * (x1 - xb) + t * (b - t) * (b - t) * (b - t) / 12.0 + a2 * (x2 - xb) * (x2 - xb)
+        val ixy = a1 * (x1 - xb) * (y1 - yb) + a2 * (x2 - xb) * (y2 - yb)
+        val iMin = (ix + iy) / 2.0 - sqrt(((ix - iy) / 2.0) * ((ix - iy) / 2.0) + ixy * ixy)
+        return sqrt(iMin / area)
     }
 
     private fun f(v: Double, d: Int = 2) = String.format(java.util.Locale.US, "%.${d}f", v)
