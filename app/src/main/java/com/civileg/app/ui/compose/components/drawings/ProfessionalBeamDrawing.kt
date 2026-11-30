@@ -912,7 +912,7 @@ private fun DrawScope.drawDevelopmentAndLap(
     )
     // Label
     drawTextAnnotated(
-        text = "La: unverified",
+        text = "La = ${developmentLength.toInt()} mm",
         x = beamLeft, y = beamBottom + 112f,
         color = DevLengthColor, size = 22f
     )
@@ -971,7 +971,7 @@ private fun DrawScope.drawDevelopmentAndLap(
 
     // Label
     drawTextAnnotated(
-        text = "Lap: unverified",
+        text = "Lap = ${lapLength.toInt()} mm",
         x = beamRight - 180f, y = lapBracketY + 20f,
         color = LapSpliceColor, size = 22f
     )
