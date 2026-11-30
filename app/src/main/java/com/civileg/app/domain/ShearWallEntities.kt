@@ -10,6 +10,9 @@ enum class WallType(val displayName: String) {
     COUPLED("Coupled Shear Wall")
 }
 
+/** One verdict per wall: a failed check outranks any unassessed item. */
+enum class ShearWallVerdict { FAIL, INCOMPLETE, PASS }
+
 enum class BoundaryElementType(val displayName: String) {
     NONE("No Boundary Element Required"),
     STANDARD("Standard Boundary Element"),
@@ -38,7 +41,11 @@ data class ShearWallInput(
     val endZoneLength: Double = 0.0,      // mm (0 = auto)
     val couplingBeamLength: Double = 0.0, // mm (for coupled walls)
     val couplingBeamHeight: Double = 0.0, // mm
-    val couplingBeamClearSpan: Double = 0.0 // mm
+    val couplingBeamClearSpan: Double = 0.0, // mm
+    /** Clear storey height hu (mm), ECP 203-2025 6-8-3-2. null = not entered (check not assessed). */
+    val clearHeight: Double? = null,
+    /** Coupling-beam design shear (kN). null = not entered (coupling beam not assessed). */
+    val couplingBeamShear: Double? = null
 )
 
 // ══════════════════════════════════════════════════════════════
@@ -87,7 +94,13 @@ data class ShearWallResult(
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     val safetyChecks: List<ShearWallSafetyCheck> = emptyList(),
-    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList()
+    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
+    /** Required checks that could not be run because an input is missing. Never counted as a pass. */
+    val unassessed: List<String> = emptyList(),
+    val verdict: ShearWallVerdict =
+        if (!isSafe && safetyChecks.any { !it.isSafe } ) ShearWallVerdict.FAIL
+        else if (!isSafe || unassessed.isNotEmpty()) ShearWallVerdict.INCOMPLETE
+        else ShearWallVerdict.PASS
 )
 
 data class ShearWallSafetyCheck(

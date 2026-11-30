@@ -203,6 +203,14 @@ fun ShearWallScreen(
                 }
             }
 
+            item {
+                DesignInputField(uiState.clearHeight, "hu (mm) - optional",
+                    { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
+                    isError = uiState.clearHeightError,
+                    supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
+                        else "Clear storey height. Blank: thickness check not assessed")
+            }
+
             // ── Loads ───────────────────────────────────────────────
             item { DesignSectionHeader(stringResource(R.string.sw_loads_section), Icons.Default.ArrowDownward) }
 
@@ -283,10 +291,30 @@ fun ShearWallScreen(
             uiState.result?.let { result ->
                 // Status banner
                 item {
-                    DesignStatusBanner(
-                        ratio = result.utilizationRatio.toFloat(),
-                        isSafe = result.isSafe
-                    )
+                    if (result.verdict == com.civileg.app.domain.ShearWallVerdict.PASS) {
+                        DesignStatusBanner(
+                            ratio = result.utilizationRatio.toFloat(),
+                            isSafe = true
+                        )
+                    } else {
+                        val failed = result.verdict == com.civileg.app.domain.ShearWallVerdict.FAIL
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (failed) MaterialTheme.colorScheme.errorContainer
+                                else MaterialTheme.colorScheme.surfaceVariant),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(if (failed) "FAIL: a check failed" else "INCOMPLETE: not all checks could be run",
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                if (failed && result.unassessed.isNotEmpty()) {
+                                    Text("Also not assessed:")
+                                }
+                                result.unassessed.forEach { Text("• $it") }
+                            }
+                        }
+                    }
                 }
 
                 // Safety checks warnings
@@ -384,7 +412,7 @@ fun ShearWallScreen(
                 }
 
                 // Wall thickness rule bw >= hu/10 (ECP 203-2025 6-8-3-2, printed p.6-90), ductile walls only
-                if (result.safetyChecks.any { it.name.startsWith("Thickness") }) {
+                if (result.safetyChecks.any { it.name.startsWith("Thickness") } && result.slendernessRatio > 0.0) {
                     item { DesignSectionHeader(stringResource(R.string.sw_stability), Icons.Default.Height) }
 
                     item {
@@ -423,7 +451,7 @@ fun ShearWallScreen(
                     Card(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (result.isSafe)
+                            containerColor = if (result.verdict == com.civileg.app.domain.ShearWallVerdict.PASS)
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
                             else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
                         )

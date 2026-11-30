@@ -195,13 +195,19 @@ class ECPShearWall : ShearWallDesign {
 
         // ── 7. Slenderness check ───────────────────────────────────
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
+        val unassessed = mutableListOf<String>()
         if (thicknessRuleApplies(input)) {
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
-            ))
-            codeNotes.add(String.format(
-                "bw >= hu/10 (ECP 203-2025 6-8-3-2, printed p.6-90): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
-                input.wallHeight, input.wallHeight / 10.0, bw))
+            val hu = input.clearHeight
+            if (hu == null || hu <= 0.0) {
+                unassessed.add("Wall thickness bw >= hu/10 (ECP 203-2025 6-8-3-2): clear storey height hu not entered")
+            } else {
+                safetyChecks.add(ShearWallSafetyCheck(
+                    "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
+                ))
+                codeNotes.add(String.format(
+                    "bw >= hu/10 (ECP 203-2025 6-8-3-2, printed p.6-90): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                    hu, hu / 10.0, bw))
+            }
         }
 
         // ── 8. Quantities per story ────────────────────────────────
@@ -221,7 +227,8 @@ class ECPShearWall : ShearWallDesign {
                 "End-zone vertical steel (As,req <= As,prov)", beRebar.requiredArea, beRebar.providedArea, "mm2", beOk
             ))
         }
-        val overallSafe = flexOk && shearOk && slenderOk && beOk &&
+        // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
+        val overallSafe = unassessed.isEmpty() && flexOk && shearOk && slenderOk && beOk &&
             (couplingResult?.isSafe ?: true)
         val maxUtil = maxOf(flexUtilRatio, shearUtilRatio,
             couplingResult?.utilizationRatio ?: 0.0)
@@ -248,7 +255,8 @@ class ECPShearWall : ShearWallDesign {
             steelWeightPerStory = totalWeight,
             warnings = warnings,
             codeNotes = codeNotes,
-            safetyChecks = safetyChecks
+            safetyChecks = safetyChecks,
+            unassessed = unassessed
         )
     }
 
@@ -613,9 +621,10 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.positive("wallHeight", input.wallHeight)
 
         // ECP 203-2025 6-8-3-2 (printed p.6-90): wall thickness >= hu/10, hu = clear storey height.
-        // The app has no clear-height input, so the storey height is used as hu (conservative).
-        // The old H_total/t <= 25 limit had no printed source and is deleted.
-        val ratio = input.wallHeight / input.wallThickness
+        // hu is a user input. Not entered => not assessed (ratio 0.0, reported in ShearWallResult.unassessed).
+        val hu = input.clearHeight
+        if (hu == null || hu <= 0.0) return Pair(true, 0.0)
+        val ratio = hu / input.wallThickness
         return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
     }
 

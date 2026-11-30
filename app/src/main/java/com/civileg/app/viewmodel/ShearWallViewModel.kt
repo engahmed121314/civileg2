@@ -44,6 +44,9 @@ data class ShearWallUiState(
     val couplingBeamLength: String = "0",
     val couplingBeamHeight: String = "0",
     val couplingBeamClearSpan: String = "0",
+    /** Clear storey height hu in mm. Blank = not entered (check not assessed). 0 or negative = invalid. */
+    val clearHeight: String = "",
+    val clearHeightError: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
     val isLoading: Boolean = false,
@@ -144,6 +147,10 @@ class ShearWallViewModel @Inject constructor(
         }
     }
 
+    fun updateClearHeight(value: String) {
+        _uiState.update { it.copy(clearHeight = value, clearHeightError = false) }
+    }
+
     fun updateCoupling(
         couplingBeamLength: String? = null,
         couplingBeamHeight: String? = null,
@@ -176,6 +183,13 @@ class ShearWallViewModel @Inject constructor(
         val cbLen = state.couplingBeamLength.toDoubleOrNull() ?: 0.0
         val cbH = state.couplingBeamHeight.toDoubleOrNull() ?: 0.0
         val cbSpan = state.couplingBeamClearSpan.toDoubleOrNull() ?: 0.0
+        // Blank = not entered (optional). A typed value must be a positive number.
+        val huText = state.clearHeight.trim()
+        val clearH: Double? = if (huText.isEmpty()) null else huText.toDoubleOrNull()
+        if (huText.isNotEmpty() && (clearH == null || clearH <= 0.0)) {
+            _uiState.update { it.copy(clearHeightError = true, errors = listOf("Clear storey height hu must be greater than 0 mm, or left blank")) }
+            return
+        }
 
         InputGuard.positive("wallLength", wallLen)
         InputGuard.positive("wallThickness", wallThk)
@@ -210,7 +224,8 @@ class ShearWallViewModel @Inject constructor(
                     flangeThickness = flangeT,
                     couplingBeamLength = cbLen,
                     couplingBeamHeight = cbH,
-                    couplingBeamClearSpan = cbSpan
+                    couplingBeamClearSpan = cbSpan,
+                    clearHeight = clearH
                 )
 
                 val domainCode = when (state.designCode) {
@@ -292,10 +307,12 @@ class ShearWallViewModel @Inject constructor(
                     "Moment Capacity" to "${"%.1f".format(res.momentCapacity)} kN.m",
                     "Axial Capacity" to "${"%.1f".format(res.axialCapacity)} kN",
                     "Shear Capacity" to "${"%.1f".format(res.shearCapacity)} kN",
+                    "Overall verdict" to res.verdict.name,
+                    "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
                     "Flexural Check" to if (res.flexuralOk) "PASS" else "FAIL",
                     "Shear Check" to if (res.shearOk) "PASS" else "FAIL",
-                    "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness") }) "n/a" else if (res.slendernessOk) "PASS" else "FAIL",
-                    "hu / bw" to String.format("%.1f", res.slendernessRatio),
+                    "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL",
+                    "hu / bw" to (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"),
                     "Vertical Rebar" to "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm",
                     "Horizontal Rebar" to "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm",
                     "Boundary Element" to (if (res.boundaryElementReinforcement == null) "n/a (ordinary wall)" else res.boundaryElementType.displayName),
