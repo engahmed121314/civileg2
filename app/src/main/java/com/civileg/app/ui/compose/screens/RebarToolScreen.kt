@@ -138,7 +138,7 @@ fun RebarToolScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
-                        "Calculating... / جاري الحساب...",
+                        "\u2066Calculating... / \u2067جاري الحساب...\u2069\u2069",
                         fontSize = 14.sp,
                         color = Color.Gray
                     )

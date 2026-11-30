@@ -126,9 +126,9 @@ private data class UiCheck(
 
 /** أنواع الكمرات المدعومة في تبويب الكمرة المتقدمة. */
 private enum class BeamKind(val title: String) {
-    SIMPLY_SUPPORTED("Simple / بسيطة"),
-    FIXED("Fixed / ثابتة"),
-    CANTILEVER("Cantilever / كابولي")
+    SIMPLY_SUPPORTED("\u2066Simple / \u2067بسيطة\u2069\u2069"),
+    FIXED("\u2066Fixed / \u2067ثابتة\u2069\u2069"),
+    CANTILEVER("\u2066Cantilever / \u2067كابولي\u2069\u2069")
 }
 
 /** حالة إدخال واحدة لكل الوحدات حتى لا تُفقد القيم عند تبديل التبويبات. */
@@ -808,7 +808,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             )
         }
         item {
-            ResultCard("Flexure / الانحناء") {
+            ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.flexureResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.flexureResult.astProvided))
                 ResultRow("Bars", "${r.flexureResult.numberOfBars}Ø${r.flexureResult.barDiameter.toInt()}")
@@ -816,13 +816,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             }
         }
         item {
-            ResultCard("Shear / القص") {
+            ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Stirrups", "Ø${r.shearResult.stirrupDiameter.toInt()} @ ${r.shearResult.stirrupSpacing.toInt()} mm", bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearResult.utilizationRatio))
             }
         }
         item {
-            ResultCard("Deflection / الترخيم") {
+            ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                 ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
@@ -830,7 +830,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         }
         r.crackWidthCheck?.let { cw ->
             item {
-                ResultCard("Crack width / عرض الشقوق") {
+                ResultCard("\u2066Crack width / \u2067عرض الشقوق\u2069\u2069") {
                     ResultRow("Calculated", "%.3f mm".format(cw.calculatedWidth), bold = true)
                     ResultRow("Allowable", "%.3f mm".format(cw.allowableWidth))
                 }
@@ -878,7 +878,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
     }
     item {
-        AppText("Top end / طرف أعلى", style = MaterialTheme.typography.bodySmall)
+        AppText("\u2066Top end / \u2067طرف أعلى\u2069\u2069", style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
             selected = form.colTop,
@@ -886,7 +886,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colTop = it }
         )
         Spacer(Modifier.height(4.dp))
-        AppText("Bottom end / طرف أسفل", style = MaterialTheme.typography.bodySmall)
+        AppText("\u2066Bottom end / \u2067طرف أسفل\u2069\u2069", style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
             selected = form.colBottom,
@@ -903,7 +903,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         )
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppText("Column cap / تاج عمود", modifier = Modifier.weight(1f))
+            AppText("\u2066Column cap / \u2067تاج عمود\u2069\u2069", modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = { form.colHasCap = it })
         }
     }
@@ -918,28 +918,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
     item { CalculateButton(onCalculate) }
     result?.let { r ->
         item {
-            ResultCard("Status / الحالة") {
-                ResultRow("Overall", "PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية: لم يكتمل التحقق", bold = true)
-                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "Passes engine check / يجتاز فحص المحرك" else "Fails engine check / لا يجتاز فحص المحرك")
-                ResultRow("Note", "Moment capacity is not validated for the actual bar positions / لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية")
+            ResultCard("\u2066Status / \u2067الحالة\u2069\u2069") {
+                ResultRow("Overall", "\u2066PRELIMINARY - NOT FULLY CHECKED / \u2067نتيجة أولية: لم يكتمل التحقق\u2069\u2069", bold = true)
+                ResultRow("Reinforcement check", if (r.reinforcementResult.isSafe) "\u2066Passes engine check / \u2067يجتاز فحص المحرك\u2069\u2069" else "\u2066Fails engine check / \u2067لا يجتاز فحص المحرك\u2069\u2069")
+                ResultRow("Note", "\u2066Moment capacity is not validated for the actual bar positions / \u2067لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية\u2069\u2069")
             }
         }
         item {
-            ResultCard("Capacity / القدرة") {
+            ResultCard("\u2066Capacity / \u2067القدرة\u2069\u2069") {
                 ResultRow("Axial capacity", "%.0f kN".format(r.axialCapacity), bold = true)
                 ResultRow("Moment capacity X", "%.1f kN.m".format(r.momentCapacityX))
                 ResultRow("Moment capacity Y", "%.1f kN.m".format(r.momentCapacityY))
             }
         }
         item {
-            ResultCard("Slenderness / النحافة") {
+            ResultCard("\u2066Slenderness / \u2067النحافة\u2069\u2069") {
                 ResultRow("Effective length", "%.2f m".format(r.effectiveLength))
                 ResultRow("Slenderness ratio", "%.1f".format(r.slendernessRatio), bold = true)
-                ResultRow("Slender?", if (r.isSlender) "Yes / نعم" else "No / لا")
+                ResultRow("Slender?", if (r.isSlender) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
         item {
-            ResultCard("Reinforcement / التسليح") {
+            ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²".format(r.reinforcementResult.astRequired), bold = true)
                 ResultRow("As provided", "%.0f mm²".format(r.reinforcementResult.astProvided))
                 ResultRow("Bars", "${r.reinforcementResult.numberOfBars}Ø${r.reinforcementResult.barDiameter.toInt()}")
@@ -1015,7 +1015,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
             StatusBanner(result.flexureOk && result.shearConnectionOk && result.deflectionOk)
         }
         item {
-            ResultCard("Flexural design / التصميم للانحناء") {
+            ResultCard("\u2066Flexural design / \u2067التصميم للانحناء\u2069\u2069") {
                 ResultRow("Effective width", "${fmt(result.effectiveWidthMm, 0)} mm")
                 ResultRow("Design moment", "${fmt(result.designMomentKNm)} kN·m")
                 ResultRow("Flexural capacity", "${fmt(result.flexuralCapacityKNm)} kN·m")
@@ -1024,7 +1024,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
             }
         }
         item {
-            ResultCard("Shear connection / وصلة القص") {
+            ResultCard("\u2066Shear connection / \u2067وصلة القص\u2069\u2069") {
                 ResultRow("Stud capacity", "${fmt(result.shearStudCapacityKN)} kN")
                 ResultRow("Required studs", "${result.requiredStuds}")
                 ResultRow("Required rows", "${result.requiredStudRows}")
@@ -1032,7 +1032,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
             }
         }
         item {
-            ResultCard("Serviceability / الحدود الخدمية") {
+            ResultCard("\u2066Serviceability / \u2067الحدود الخدمية\u2069\u2069") {
                 ResultRow("Modular ratio", fmt(result.modularRatio, 2))
                 ResultRow("Transformed inertia", "${fmt(result.transformedInertiaMm4, 0)} mm⁴")
                 ResultRow("Deflection", "${fmt(result.deflectionMm)} mm")
@@ -1090,7 +1090,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
     if (result != null) {
         item { StatusBanner(result.coverOk && result.dimensionOk && result.ratingOk) }
         item {
-            ResultCard("Fire performance / الأداء تحت الحريق") {
+            ResultCard("\u2066Fire performance / \u2067الأداء تحت الحريق\u2069\u2069") {
                 ResultRow("Required rating", "${result.requiredRatingMinutes} min")
                 ResultRow("Achieved rating", "${result.achievedRatingMinutes} min")
                 ResultRow("ISO 834 temperature", "${fmt(result.iso834TemperatureC, 0)} °C")
@@ -1100,7 +1100,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
             }
         }
         item {
-            ResultCard("Detailing limits / حدود التفاصيل") {
+            ResultCard("\u2066Detailing limits / \u2067حدود التفاصيل\u2069\u2069") {
                 ResultRow("Minimum cover", "${fmt(result.minimumCoverMm, 0)} mm")
                 ResultRow("Actual cover", "${fmt(result.actualCoverMm, 0)} mm")
                 ResultRow("Minimum dimension", "${fmt(result.minimumDimensionMm, 0)} mm")
@@ -1129,7 +1129,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
     }
     item {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppText("Continuous beam / كمرة مستمرة", modifier = Modifier.weight(1f))
+            AppText("\u2066Continuous beam / \u2067كمرة مستمرة\u2069\u2069", modifier = Modifier.weight(1f))
             Switch(checked = form.deepContinuous, onCheckedChange = { form.deepContinuous = it })
         }
     }
@@ -1175,7 +1175,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
     if (result != null) {
         item { StatusBanner(result.isSafe) }
         item {
-            ResultCard("Analysis / التحليل") {
+            ResultCard("\u2066Analysis / \u2067التحليل\u2069\u2069") {
                 ResultRow("Classification ln/h", fmt(result.spanToDepthRatio, 2))
                 ResultRow("Limit", fmt(result.spanToDepthLimit, 2))
                 ResultRow("Deep beam", yesNo(result.isDeepBeam))
@@ -1187,7 +1187,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
             }
         }
         item {
-            ResultCard("Reinforcement / التسليح") {
+            ResultCard("\u2066Reinforcement / \u2067التسليح\u2069\u2069") {
                 ResultRow("Tie force", "${fmt(result.tieForce)} kN")
                 ResultRow("Tie area required", "${fmt(result.tieAreaRequired, 0)} mm²")
                 ResultRow("Tie area provided", "${fmt(result.tieAreaProvided, 0)} mm²")
@@ -1270,7 +1270,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pileContent(
             )
         }
         item {
-            ResultCard("Group capacity / قدرة المجموعة") {
+            ResultCard("\u2066Group capacity / \u2067قدرة المجموعة\u2069\u2069") {
                 ResultRow("Number of piles", "${result.numberOfPiles}")
                 ResultRow("Efficiency Eg", fmt(result.efficiency, 3))
                 ResultRow("Group capacity", "${fmt(result.groupCapacity)} kN")
@@ -1281,7 +1281,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pileContent(
             }
         }
         item {
-            ResultCard("Cap and settlement / القاعدة والهبوط") {
+            ResultCard("\u2066Cap and settlement / \u2067القاعدة والهبوط\u2069\u2069") {
                 ResultRow("Cap moment Mx", "${fmt(result.capMomentX)} kN·m")
                 ResultRow("Cap moment My", "${fmt(result.capMomentY)} kN·m")
                 ResultRow("Interaction factor", fmt(result.interactionFactor, 3))
@@ -1364,7 +1364,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
     if (result != null) {
         item { StatusBanner(result.isSafe) }
         item {
-            ResultCard("Settlement / الهبوط") {
+            ResultCard("\u2066Settlement / \u2067الهبوط\u2069\u2069") {
                 ResultRow("Immediate settlement", "${fmt(result.immediateSettlement)} mm")
                 ResultRow("Consolidation settlement", "${fmt(result.consolidationSettlement)} mm")
                 ResultRow("Total settlement", "${fmt(result.totalSettlement)} mm")
@@ -1374,7 +1374,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.settlementContent(
             }
         }
         item {
-            ResultCard("Time rate / معدل الهبوط الزمني") {
+            ResultCard("\u2066Time rate / \u2067معدل الهبوط الزمني\u2069\u2069") {
                 ResultRow("Degree of consolidation U", "${fmt(result.degreeOfConsolidation * 100.0, 1)} %")
                 ResultRow("Settlement at time t", "${fmt(result.settlementAtTime)} mm")
                 ResultRow("Time for 90% consolidation", "${fmt(result.timeFor90Consolidation)} years")
@@ -1483,11 +1483,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         SlabKind.TWO_WAY -> item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppText("Drop panel / إسقاط", modifier = Modifier.weight(1f))
+                AppText("\u2066Drop panel / \u2067إسقاط\u2069\u2069", modifier = Modifier.weight(1f))
                 Switch(checked = form.slDropPanel, onCheckedChange = { form.slDropPanel = it })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppText("Column capital / تاج عمود", modifier = Modifier.weight(1f))
+                AppText("\u2066Column capital / \u2067تاج عمود\u2069\u2069", modifier = Modifier.weight(1f))
                 Switch(checked = form.slColCapital, onCheckedChange = { form.slColCapital = it })
             }
         }
@@ -1531,7 +1531,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         form.slabKind == SlabKind.POST_TENSIONED
     ) {
         item {
-            AppText("Edges (all four) / الأطراف", style = MaterialTheme.typography.bodySmall)
+            AppText("\u2066Edges (all four) / \u2067الأطراف\u2069\u2069", style = MaterialTheme.typography.bodySmall)
             CodeChips(
                 options = EdgeCondition.entries.toList(),
                 selected = form.slEdge,
@@ -1552,7 +1552,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
     result?.let { r ->
         item { StatusBanner(isSafe = r.flexureResult.isSafe) }
         item {
-            ResultCard("Flexure / الانحناء") {
+            ResultCard("\u2066Flexure / \u2067الانحناء\u2069\u2069") {
                 ResultRow("As required", "%.0f mm²/m".format(r.flexureResult.requiredReinforcement), bold = true)
                 ResultRow("As provided", "%.0f mm²/m".format(r.flexureResult.providedReinforcement))
                 ResultRow("Bars", "Ø${r.flexureResult.barDiameter.toInt()} @ ${r.flexureResult.barSpacing.toInt()} mm")
@@ -1561,33 +1561,33 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
-            ResultCard("Shear / القص") {
+            ResultCard("\u2066Shear / \u2067القص\u2069\u2069") {
                 ResultRow("Applied", "%.1f kN".format(r.shearCheck.appliedShear))
                 ResultRow("Capacity", "%.1f kN".format(r.shearCheck.shearCapacity), bold = true)
                 ResultRow("Utilization", "%.2f".format(r.shearCheck.utilizationRatio))
-                ResultRow("Check passed?", if (r.shearCheck.isSafe) "Yes / نعم" else "No / لا")
+                ResultRow("Check passed?", if (r.shearCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
         item {
-            ResultCard("Deflection / الترخيم") {
+            ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
                 ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection))
                 ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                 ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
-                ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "Yes / نعم" else "No / لا")
+                ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }
         }
         r.punchingShearCheck?.let { p ->
             item {
-                ResultCard("Punching shear / القص الاختراقي") {
+                ResultCard("\u2066Punching shear / \u2067القص الاختراقي\u2069\u2069") {
                     ResultRow("Applied", "%.1f kN".format(p.appliedShear))
                     ResultRow("Capacity", "%.1f kN".format(p.shearCapacity), bold = true)
                     ResultRow("Utilization", "%.2f".format(p.utilizationRatio))
-                    ResultRow("Check passed?", if (p.isSafe) "Yes / نعم" else "No / لا")
+                    ResultRow("Check passed?", if (p.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
                 }
             }
         }
         item {
-            ResultCard("Quantities / الكميات") {
+            ResultCard("\u2066Quantities / \u2067الكميات\u2069\u2069") {
                 ResultRow("Concrete", "%.2f m³".format(r.concreteVolume))
                 ResultRow("Formwork", "%.1f m²".format(r.formworkArea))
             }
@@ -1646,7 +1646,7 @@ private fun NumField(
 @Composable
 private fun CalculateButton(onClick: () -> Unit) {
     AppButton(
-        label = "Calculate / احسب",
+        label = "\u2066Calculate / \u2067احسب\u2069\u2069",
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(48.dp),
         fontWeight = FontWeight.Bold,
@@ -1678,9 +1678,9 @@ private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
             )
             AppText(
                 when {
-                    incomplete -> "INCOMPLETE / غير مكتمل"
-                    isSafe -> "PRELIMINARY: the checks run passed; assessment not complete / أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل"
-                    else -> "A check did not pass / أحد الفحوص لم يجتز"
+                    incomplete -> "\u2066INCOMPLETE / \u2067غير مكتمل\u2069\u2069"
+                    isSafe -> "\u2066PRELIMINARY: the checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069"
+                    else -> "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"
                 },
                 color = color,
                 fontWeight = FontWeight.Bold
@@ -1724,7 +1724,7 @@ private fun ChecksCard(checks: List<UiCheck>) {
     if (checks.isEmpty()) return
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AppText("Design checks / فحوصات التصميم", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            AppText("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             HorizontalDivider()
             checks.forEach { check ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1750,12 +1750,12 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (warnings.isNotEmpty()) {
-                AppText("Warnings / تحذيرات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                AppText("\u2066Warnings / \u2067تحذيرات\u2069\u2069", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                 warnings.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
                 HorizontalDivider()
             }
             if (notes.isNotEmpty()) {
-                AppText("Notes / ملاحظات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                AppText("\u2066Notes / \u2067ملاحظات\u2069\u2069", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 notes.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
             }
         }
@@ -1765,7 +1765,7 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
 private fun fmt(value: Double, decimals: Int = 2): String =
     if (value.isFinite()) "%.${decimals}f".format(value) else "—"
 
-private fun yesNo(value: Boolean): String = if (value) "Yes / نعم" else "No / لا"
+private fun yesNo(value: Boolean): String = if (value) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069"
 
 /** The ECP advanced beam engine fixes the effective depth at (depth - 50 mm); a shallower section gives d <= 0. */
 internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm: Double) {
