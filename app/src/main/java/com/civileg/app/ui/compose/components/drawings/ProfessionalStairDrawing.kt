@@ -1272,12 +1272,13 @@ private fun DrawScope.drawReinforcementScheduleTable(
     val rowH = 24f
     val headerH = 28f
     val colWidths = floatArrayOf(
-        tableW * 0.12f,  // Mark
-        tableW * 0.14f,  // Diameter
-        tableW * 0.14f,  // Spacing
-        tableW * 0.24f,  // Length
-        tableW * 0.18f,  // No.
-        tableW * 0.18f   // Weight
+        tableW * 0.08f,  // Mark
+        tableW * 0.10f,  // Diameter
+        tableW * 0.12f,  // Spacing
+        tableW * 0.28f,  // Shape (ECP 203-2025 Fig 4-24, printed 4-54; El-Leithy Stairs pp.15,17,20)
+        tableW * 0.18f,  // Length
+        tableW * 0.10f,  // No.
+        tableW * 0.14f   // Weight
     )
 
     // ── Table title ──────────────────────────────────────────────────
@@ -1295,7 +1296,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         size = Size(tableW, headerH)
     )
 
-    val headers = arrayOf("Mark", "Dia.", "Spacing", "Length", "No.", "Weight")
+    val headers = arrayOf("Mark", "Dia.", "Spacing", "Shape", "Length", "No.", "Weight")
     var cx = tableLeft
     for (i in headers.indices) {
         drawTextAnnotated(
@@ -1331,6 +1332,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         "B1",
         "Ø${mainRebarDia.toInt()}",
         "@ ${mainRebarSpacing.toInt()}",
+        "Incl. 90° hk ${(10 * mainRebarDia).toInt()}",
         "${mainBarLength.toInt()} mm (net)",
         "$mainBarCount",
         "${"%.1f".format(mainBarWeight)} kg"
@@ -1371,6 +1373,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
             "T1",
             "Ø${topRebarDia.toInt()}",
             "@ ${topRebarSpacing.toInt()}",
+            "90° hk ${(10 * topRebarDia).toInt()}",
             "-",
             "$topBarCount",
             "-"
@@ -1409,6 +1412,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
             "D1",
             "Ø${distributionDia.toInt()}",
             "@ ${distributionSpacing.toInt()}",
+            "Str. 90° hk ${(10 * distributionDia).toInt()}",
             "${distBarLength.toInt()} mm",
             "$distBarCount",
             "${"%.1f".format(distBarWeight)} kg"
