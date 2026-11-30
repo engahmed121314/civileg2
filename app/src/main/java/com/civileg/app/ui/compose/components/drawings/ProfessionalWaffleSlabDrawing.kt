@@ -21,7 +21,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL WAFFLE (TWO-WAY RIBBED) SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Two-Way Ribbed Slab Detailing
-// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8, SBC 304-2018
+// Codes: ECP 203-2025 Ch. 6, ACI 318-19 Ch. 8, SBC 304-2018
 // ============================================================================
 
 /**
@@ -260,15 +260,16 @@ private fun DrawScope.drawWaffleHeader(
 ) {
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
+    // Title shortened and the code label moved to its own line so neither overprints the edge.
     drawTextAnnotated(
-        "WAFFLE (TWO-WAY RIBBED) SLAB STRUCTURAL DETAIL  |  $codeLabel",
-        W / 2f, cfg.headerHeight * 0.65f,
-        textColor, cfg.headerTextSize, center = true, bold = true
+        "WAFFLE SLAB DETAIL",
+        W / 2f, cfg.headerHeight * 0.40f,
+        textColor, cfg.headerTextSize * 0.8f, center = true, bold = true
     )
     drawTextAnnotated(
-        "ECP 203 §6.3.5 (Solid Heads & Waffle Coffer Pans) | ACI 318 §8.13 | SBC 304",
-        W / 2f, cfg.headerHeight * 0.90f,
-        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f, center = true
+        codeLabel,
+        W / 2f, cfg.headerHeight * 0.78f,
+        textColor.copy(alpha = 0.75f), cfg.annotationTextSmall * 0.9f, center = true
     )
 }
 
@@ -524,9 +525,7 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
         shearPerimColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // Solid head flexural steel is not computed by the engine, so none is drawn (drawing equals calc).
-    drawTextAnnotated("Head steel: not computed",
-        hLeft + headSizePx / 2f, hTop + headSizePx + 16f,
-        barHeadColor, cfg.annotationTextSmall, center = true, bold = true)
+    // The note lives once, under the BBS table.
 
     // Dimensions
     drawHorizontalDimension(hLeft, hLeft + headSizePx, hTop - 6f,
@@ -565,9 +564,7 @@ private fun DrawScope.drawWaffleBBSTable(
     val headers = listOf("Mark", "Component", "Rebar Size", "Cut Length", "Total No.", "Weight (kg)")
     val rows = listOf(
         listOf("RB-X", "X-Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(ribBarLenXM * 1000).toInt()} mm", "$countBotX", "%.1f".format(wBotX)),
-        listOf("RB-Y", "Y-Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(ribBarLenYM * 1000).toInt()} mm", "$countBotY", "%.1f".format(wBotY)),
-        listOf("SH-B", "Solid Head", "not computed", "-", "-", "-"),
-        listOf("MSH", "Topping Mesh", "not computed", "-", "-", "-")
+        listOf("RB-Y", "Y-Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(ribBarLenYM * 1000).toInt()} mm", "$countBotY", "%.1f".format(wBotY))
     )
 
     val colFracs = listOf(0.10f, 0.24f, 0.22f, 0.16f, 0.14f, 0.14f)
@@ -585,7 +582,7 @@ private fun DrawScope.drawWaffleBBSTable(
     )
 
     val sumY = top + cfg.tableHeaderHeight + cfg.tableRowHeight * rows.size + 14f
-    drawTextAnnotated("Rib bottom steel (head and mesh not computed): ${String.format("%.1f", totalWeight)} kg  (≈ ${String.format("%.1f", totalWeight / slabAreaM2)} kg/m² for ${String.format("%.1f", slabAreaM2)} m² slab)",
+    drawTextAnnotated("Rib bottom steel (solid head and mesh not in schedule): ${String.format("%.1f", totalWeight)} kg  (≈ ${String.format("%.1f", totalWeight / slabAreaM2)} kg/m² for ${String.format("%.1f", slabAreaM2)} m² slab)",
         left + width / 2f, sumY,
         DrawingColorDefaults.SafeGreen, cfg.annotationTextSmall, center = true, bold = true)
 }
