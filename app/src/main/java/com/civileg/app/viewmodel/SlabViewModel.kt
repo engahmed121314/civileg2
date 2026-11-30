@@ -292,7 +292,8 @@ class SlabViewModel @Inject constructor(
                         calculated = chk.value,
                         limit = chk.limit,
                         unit = chk.unit,
-                        passed = chk.isSafe
+                        passed = chk.isSafe,
+                        notAssessed = chk.notAssessed   // a not-assessed row is not a failure: the PDF banner must say PRELIMINARY, not UNSAFE
                     )
                 }
 
@@ -305,6 +306,7 @@ class SlabViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    assessmentPending = safetyChecks.any { it.notAssessed },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs("S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0)

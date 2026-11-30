@@ -626,7 +626,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 scroll_top(3); scroll_up(n)
             if not ok and prefix == "ex-ss":
                 # the card sits far down the lazy list: full top-to-bottom search on the label and on 'التربة'
-                ok = find_tap([label, "التربة"], prefix + "-find2", passes=2, steps=30)
+                ok = find_tap([label], prefix + "-find2", passes=2, steps=30)
             log.append((prefix + "_open", ok)); time.sleep(2)
             got = tap_text(calc, prefix + "-calc") or find_tap(calc, prefix + "-calc")
             log.append((prefix + "_calc", got)); time.sleep(3)
