@@ -69,7 +69,9 @@ class WallOpeningViewModel @Inject constructor(
                 _result.postValue(res)
                 _error.postValue(null)
             } catch (e: Exception) {
-                _error.postValue("فشل الحساب / Calculation failed: ${e.message}")
+                // UI text lives in resources (wo_error_calc_failed); only the engine
+                // message is posted here, and engine text stays English.
+                _error.postValue(e.message.orEmpty())
                 _result.postValue(null)
             } finally {
                 _isLoading.postValue(false)

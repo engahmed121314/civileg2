@@ -12,7 +12,7 @@ import kotlin.math.*
  *
  * References:
  *  - geotechnical method, no SBC 304 clause supplied: Deep foundations (piles)
- *  - Load factors 1.4DL + 1.6LL (SBC clause not verified here)
+ *  - Load factors: SBC 304-CR-18 Table 5.3.1 (printed p.32), 1.4D + 1.7L; service load x 1.7 = upper bound (no D/L split input)
  *  - Material safety factors (SBC clause not verified here) (γc = 1.5, γs = 1.15)
  *
  * Key SBC differences from ACI 318:
@@ -20,7 +20,7 @@ import kotlin.math.*
  *  - Structural: uses f'c = 0.8×fcu for reinforcement design (ACI-compatible)
  *  - Material partial safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction factors: φ_flexure = 0.9, φ_shear = 0.75
- *  - Load factors: 1.4DL + 1.6LL
+ *  - Load factors: 1.4D + 1.7L (Table 5.3.1b, printed p.32)
  *
  * Geotechnical capacity:
  *  - Clay: Alpha method (α varies with cu and pile type)
@@ -45,7 +45,10 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // Load factors
         private const val LF_DL = 1.4
-        private const val LF_LL = 1.6
+        // PILE-LF-1: SBC 304-CR-18 Table 5.3.1 (printed p.32): (a) U = 1.4D, (b) U = 1.4D + 1.7L + 0.5(Lr or R).
+        // PileInput has no D/L split, so the service load is factored with 1.7, the upper bound of (b) (all load live).
+        // The footnote [1] case 1.2D + 1.6L (special inspection approved) is not offered: no input for it.
+        private const val LF_LL = 1.7
 
         // Concrete properties
         private const val CONCRETE_UNIT_WEIGHT = 25.0  // kN/m³
@@ -81,7 +84,7 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
         codeNotes.add("Literature methods (books, not code clauses): clay alpha-method + Nc*cu (Skempton 1951); sand Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate with Es=25 MPa and 25 mm limit as app values. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
-        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1 p.169); fc' = 0.8*fcu; service loads factored with max(γD,γL) = $LF_LL")
+        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1 p.169); fc' = 0.8*fcu; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed p.32; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -185,16 +188,18 @@ class SBCPileFoundation : PileFoundationDesign {
         val capNotAssessed = input.capacityNotAssessed
         val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil  // PILE-NA-1
         val axialOk = capNotAssessed || axialUtil <= 1.0
+        val capLoadNA = !input.capLoadCombinationAssessed  // PILE-LF-1
+        if (capLoadNA) warnings.add(com.civileg.app.domain.PILE_CAP_NOT_ASSESSED_NOTE)
         val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
             input.lateralLoad / lateralResult.allowableLateralCapacity
         } else 0.0
         val settlementUtil = if (settlement.allowableSettlement > 0.0)
             settlement.totalSettlement / settlement.allowableSettlement else 0.0
-        val punchingUtil = if (capResult.punchingShearCapacity > 0.0)
-            capResult.punchingShearStress / capResult.punchingShearCapacity else 0.0
-        val beamShearUtil = if (capResult.beamShearCapacity > 0.0)
-            capResult.beamShearStress / capResult.beamShearCapacity else 0.0
-        val steelUtil = if (pileReinf.isSafe) 0.0 else 1.0
+        val punchingUtil = if (capLoadNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
+            capResult.punchingShearStress / capResult.punchingShearCapacity
+        val beamShearUtil = if (capLoadNA || capResult.beamShearCapacity <= 0.0) 0.0 else
+            capResult.beamShearStress / capResult.beamShearCapacity
+        val steelUtil = if (capLoadNA || pileReinf.isSafe) 0.0 else 1.0  // PILE-LF-1
         val governingCheck = listOf(
             "axial capacity (load + dragload)" to axialUtilVerdict,
             "settlement" to settlementUtil,
@@ -207,8 +212,8 @@ class SBCPileFoundation : PileFoundationDesign {
         val maxUtil = maxOf(axialUtilVerdict, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
         // Cap punching (SBC 304 Table 22.6.5.2, printed p.178) and one-way shear (Eq 22.5.5.1, printed p.173)
         // are checks like the rest: a failing cap cannot sit under a passing status.
-        val overallSafe = axialOk && lateralOk && settlement.isOk && pileReinf.isSafe &&
-            capResult.punchingShearOk && capResult.beamShearOk && concreteUtil <= 1.0
+        val overallSafe = axialOk && lateralOk && settlement.isOk && (capLoadNA || pileReinf.isSafe) &&
+            (capLoadNA || (capResult.punchingShearOk && capResult.beamShearOk)) && concreteUtil <= 1.0
 
         if (capNotAssessed) warnings.add(com.civileg.app.domain.PILE_CAPACITY_NOT_ASSESSED_NOTE)
         if (!axialOk) warnings.add(String.format(
@@ -241,6 +246,7 @@ class SBCPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
             capacityNotAssessed = capNotAssessed,
+            capChecksNotAssessed = capLoadNA,
             utilizationRatio = maxUtil,
             warnings = warnings,
             codeNotes = codeNotes
@@ -387,7 +393,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val capLength = colL + 2 * minOverhang + (gridRows - 1) * s
         val fpc = 0.8 * input.fcu  // fc' cylinder from cube input (SBC 304 uses fc')
         // PileInput loads are service (the geotechnical path compares them to the ALLOWABLE capacity); factor them here.
-        val lf = LF_LL  // = max(1.4, 1.6), conservative for an unknown D/L split
+        val lf = LF_LL  // 1.7 = upper bound of 1.4D + 1.7L, SBC 304-CR-18 Table 5.3.1b printed p.32 (unknown D/L split)
         val puTotal = input.axialLoad * lf
 
         // ── Load per pile with the column moments (statics: R = P/n + My*x/Sum(x^2) + Mx*y/Sum(y^2)) ──
@@ -754,7 +760,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val d = D - cover - tieDia       // effective depth mm
         val Ag = PI * (D / 2.0).pow(2)   // gross area mm²
 
-        // Factored loads: PileInput loads are service (geotech path compares to ALLOWABLE); factor with max(γD,γL)
+        // Factored loads: PileInput loads are service (geotech path compares to ALLOWABLE); factor with LF_LL (Table 5.3.1b upper bound, printed p.32)
         val Pu = axialLoad * LF_LL       // kN
         val Mu = moment * LF_LL          // kN.m
         val fpc = 0.8 * input.fcu        // fc' cylinder from cube input

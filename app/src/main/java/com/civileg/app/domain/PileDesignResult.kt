@@ -56,6 +56,8 @@ data class PileDesignResult(
     val codeAcceptanceComplete: Boolean = false,
     /** PILE-NA-1: true for ROCK and MIXED soil, whose axial capacity has no sourced method. */
     val capacityNotAssessed: Boolean = false,
+    /** PILE-LF-1: true for the wind and seismic load cases, whose factored load combination (cap checks and shaft steel) has no cited input (W, E). */
+    val capChecksNotAssessed: Boolean = false,
     val qualificationNotes: List<String> = PileQualification.NOTES
 )
 

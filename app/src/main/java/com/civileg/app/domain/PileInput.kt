@@ -262,3 +262,17 @@ val PileInput.capacityNotAssessed: Boolean
 
 const val PILE_CAPACITY_NOT_ASSESSED_NOTE =
     "NOT ASSESSED: axial capacity for rock and mixed soil has no sourced method in the app (informational value only, not a pass and not in the utilisation)"
+
+
+/**
+ * PILE-LF-1: the pile cap and the pile shaft steel are checked on factored loads. The printed load combinations that
+ * apply to dead plus live service load are ECP 203-2025 Eq [3-1] (printed p.3-2) and SBC 304-CR-18 Table 5.3.1 (printed p.32).
+ * Wind and earthquake combinations need W or E, which PileInput does not carry, so for the WIND and SEISMIC load cases
+ * the cap checks and the shaft steel check have no cited combination: they are NOT ASSESSED (shown, never a pass, never a failure, not in the
+ * utilisation).
+ */
+val PileInput.capLoadCombinationAssessed: Boolean
+    get() = loadCase == PileLoadCase.NORMAL
+
+const val PILE_CAP_NOT_ASSESSED_NOTE =
+    "NOT ASSESSED: pile cap and pile shaft steel checks for the wind and seismic load cases need W or E in the load combination, which the app has no input for (informational values only, not a pass and not in the utilisation)"

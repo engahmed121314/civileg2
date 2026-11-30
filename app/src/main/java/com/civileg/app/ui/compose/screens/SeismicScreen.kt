@@ -378,6 +378,7 @@ fun SeismicScreen(
                     SeismicCodeOption.entries.forEach { code ->
                         FilterChip(
                             selected = code == selectedCode,
+                            enabled = code != SeismicCodeOption.ASCE_7,
                             onClick = {
                                 selectedCode = code
                                 if (code == SeismicCodeOption.ECP_201 && selectedSoil == SoilType.E) {
@@ -414,6 +415,7 @@ fun SeismicScreen(
                         SeismicCodeOption.entries.forEach { code ->
                             DropdownMenuItem(
                                 text = { AppText(code.displayName) },
+                                enabled = code != SeismicCodeOption.ASCE_7,
                                 onClick = {
                                     selectedCode = code
                                     viewModel.updateDesignCode(code.designCode.name)
@@ -423,6 +425,14 @@ fun SeismicScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                AppText(
+                    "ASCE 7-16 / ACI is unavailable: it needs SDS and SD1 from site data (Ss, S1, site class), and no sourced input form exists yet. No result is shown instead of an invented one. غير متاح: يلزم SDS و SD1 من بيانات الموقع.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // ═══ Section 2: Site Parameters ═══════════════════════════════════

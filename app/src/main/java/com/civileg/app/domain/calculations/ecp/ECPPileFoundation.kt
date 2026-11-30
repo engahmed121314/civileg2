@@ -162,15 +162,17 @@ class ECPPileFoundation : PileFoundationDesign {
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.allowableSettlement > 0.0)
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
-        val punchingUtil = if (capResult.punchingShearCapacity > 0.0)
-            capResult.punchingShearStress / capResult.punchingShearCapacity else 0.0
-        val beamShearUtil = if (capResult.beamShearCapacity > 0.0)
-            capResult.beamShearStress / capResult.beamShearCapacity else 0.0
+        val capLoadNA = !input.capLoadCombinationAssessed  // PILE-LF-1
+        if (capLoadNA) warnings.add(com.civileg.app.domain.PILE_CAP_NOT_ASSESSED_NOTE)
+        val punchingUtil = if (capLoadNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
+            capResult.punchingShearStress / capResult.punchingShearCapacity
+        val beamShearUtil = if (capLoadNA || capResult.beamShearCapacity <= 0.0) 0.0 else
+            capResult.beamShearStress / capResult.beamShearCapacity
         val lateralUtil = if (lateralResult.allowableLateralCapacity > 0.0)
             input.lateralLoad / lateralResult.allowableLateralCapacity else 0.0
         // A failed bar check has no continuous demand/capacity ratio (the provided area is always >= the
         // required one); it reports 100% so a steel failure can never sit under a passing utilisation figure.
-        val steelUtil = if (pileReinforcement.isSafe) 0.0 else 1.0
+        val steelUtil = if (capLoadNA || pileReinforcement.isSafe) 0.0 else 1.0  // PILE-LF-1: not assessed for wind/seismic
 
         val utilizationRatio = maxOf(axialUtilVerdict, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         val isSafe = utilizationRatio <= 1.0
@@ -184,6 +186,7 @@ class ECPPileFoundation : PileFoundationDesign {
             "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
 
+        codeNotes.add("Cap load factor: service load x 1.6 = upper bound of U = 1.40 D + 1.60 L (ECP 203-2025 Eq [3-1], clause 3-2-1-1 (b), printed p.3-2); the D/L split is not an input, so the exact factor (1.4 to 1.6, or 1.5 (D+L) when L <= 0.75 D, Eq [3-2]) is not applied")
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
         codeNotes.add(
@@ -227,6 +230,7 @@ class ECPPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinforcement,
             isSafe = isSafe,
             capacityNotAssessed = capNotAssessed,
+            capChecksNotAssessed = capLoadNA,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes
@@ -406,7 +410,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // 3. Calculate pile loads with eccentricity.
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity); the checks below
         // are ULS (design strengths), so factor with max(gD, gL) = 1.6 (ECP 203 load factors; no D/L split in PileInput).
-        val lf = 1.6  // max(1.4, 1.6): ECP 203 load factors, unknown D/L split
+        val lf = 1.6  // upper bound of U = 1.40 D + 1.60 L, ECP 203-2025 Eq [3-1], printed p.3-2 (no D/L split in PileInput)
         val loadPerPile = input.axialLoad * lf / n
         val Mx = input.momentX * lf
         val My = input.momentY * lf

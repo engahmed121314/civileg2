@@ -14,7 +14,7 @@ import org.junit.Test
  *   Qa (one pile)          = 186.139 kN (PILE-GEO-1: El-Leithy clay p.40, bored alpha 0.35, was 179.071);  group efficiency 0.734944  -> 136.80 kN allowable per pile
  *   design axial per pile  = 2000/4 + 40.524 (dragload, PILE-NSF-2: 0.3*0.7*20.475*pi*0.6*5; was 35.118) = 540.524 kN -> axial ratio 3.951
  *   settlement per pile    = 500/(7500*0.6)*0.5*1000 = 55.556 mm + 30% = 72.222 mm -> ratio 2.889
- *   cap punching 1.1577/1.2125 = 0.955, one-way 0.5639/0.6246 = 0.903
+ *   cap punching 1.0911/1.2125 = 0.900, one-way 0.4760/0.6246 = 0.762 (SBC factor 1.7, PILE-LF-1; both below the lateral ratio)
  *   lateral: momentCapacity = 2*50*0.36 = 36 kN.m/m;
  *            dfix = 0.9 + sqrt(0.81 + 72/270) = 1.93763 m;
  *            Hu = 9*50*0.6*(1.93763+0.9)/(1.93763+0.9+15) = 42.954 kN; Ha = Hu/2 = 21.477 kN

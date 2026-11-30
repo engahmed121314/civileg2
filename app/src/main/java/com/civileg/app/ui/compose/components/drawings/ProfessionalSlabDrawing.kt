@@ -61,7 +61,11 @@ fun ProfessionalSlabDrawing(
     utilizationRatio: Double = 0.0,
     /** As,req from the calc engine (mm2/m). null = not supplied: the table shows a dash, nothing is re-derived here. */
     mainAsReqFromEngine: Double? = null,
-    distAsReqFromEngine: Double? = null
+    distAsReqFromEngine: Double? = null,
+    /** Top mesh from the calc engine (ECP 203-2025 6-2-1-2-3 item 9, printed p.6-7: t > 160 mm). 0 = no top mesh required, no row is drawn. */
+    topMeshDia: Double = 0.0,
+    topMeshSpacing: Double = 0.0,
+    topMeshAsReqFromEngine: Double? = null
 ) {
     // ── InputGuard: validate key dimensions before drawing ─────────────────
     // Slab span and thickness must be positive for valid geometry.
@@ -576,6 +580,21 @@ fun ProfessionalSlabDrawing(
                 String.format("%.0f", distAsProvided),
                 String.format("%.1f", distAsProvided * distLength * 0.00785)
             ))
+
+            // Top mesh (marks 3 and 4, one bar set each way) only when the engine supplied it
+            if (topMeshDia > 0.0 && topMeshSpacing > 0.0) {
+                val topAsProvided = (Math.PI * topMeshDia * topMeshDia / 4.0) * (1000.0 / topMeshSpacing)
+                rows.add(listOf(
+                    "③", "Top Mesh (X)", topMeshDia.toInt().toString(), topMeshSpacing.toInt().toString(),
+                    "${(mainLength * 1000).toInt()}", reqText(topMeshAsReqFromEngine ?: Double.NaN),
+                    String.format("%.0f", topAsProvided), String.format("%.1f", topAsProvided * mainLength * 0.00785)
+                ))
+                rows.add(listOf(
+                    "④", "Top Mesh (Y)", topMeshDia.toInt().toString(), topMeshSpacing.toInt().toString(),
+                    "${(distLength * 1000).toInt()}", reqText(topMeshAsReqFromEngine ?: Double.NaN),
+                    String.format("%.0f", topAsProvided), String.format("%.1f", topAsProvided * distLength * 0.00785)
+                ))
+            }
 
             // Compute available height for table rows
             val totalRows = rows.size + 1 /* header */ + 1 /* totals */

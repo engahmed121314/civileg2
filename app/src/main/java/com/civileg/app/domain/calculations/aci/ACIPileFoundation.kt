@@ -193,16 +193,18 @@ class ACIPileFoundation : PileFoundationDesign {
         val capNotAssessed = input.capacityNotAssessed
         val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil  // PILE-NA-1
         val axialOk = capNotAssessed || axialUtil <= 1.0
+        val capLoadNA = !input.capLoadCombinationAssessed  // PILE-LF-1
+        if (capLoadNA) warnings.add(com.civileg.app.domain.PILE_CAP_NOT_ASSESSED_NOTE)
         val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
             input.lateralLoad / lateralResult.allowableLateralCapacity
         } else 0.0
         val settlementUtil = if (settlement.allowableSettlement > 0.0)
             settlement.totalSettlement / settlement.allowableSettlement else 0.0
-        val punchingUtil = if (capResult.punchingShearCapacity > 0.0)
-            capResult.punchingShearStress / capResult.punchingShearCapacity else 0.0
-        val beamShearUtil = if (capResult.beamShearCapacity > 0.0)
-            capResult.beamShearStress / capResult.beamShearCapacity else 0.0
-        val steelUtil = if (pileReinf.isSafe) 0.0 else 1.0
+        val punchingUtil = if (capLoadNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
+            capResult.punchingShearStress / capResult.punchingShearCapacity
+        val beamShearUtil = if (capLoadNA || capResult.beamShearCapacity <= 0.0) 0.0 else
+            capResult.beamShearStress / capResult.beamShearCapacity
+        val steelUtil = if (capLoadNA || pileReinf.isSafe) 0.0 else 1.0  // PILE-LF-1
         val governingCheck = listOf(
             "axial capacity (load + dragload)" to axialUtilVerdict,
             "settlement" to settlementUtil,
@@ -214,8 +216,8 @@ class ACIPileFoundation : PileFoundationDesign {
         ).maxByOrNull { it.second }?.first ?: "none"
         val maxUtil = maxOf(axialUtilVerdict, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
         // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
-        val overallSafe = axialOk && lateralOk && settlement.isOk && pileReinf.isSafe &&
-            capResult.punchingShearOk && capResult.beamShearOk && concreteUtil <= 1.0
+        val overallSafe = axialOk && lateralOk && settlement.isOk && (capLoadNA || pileReinf.isSafe) &&
+            (capLoadNA || (capResult.punchingShearOk && capResult.beamShearOk)) && concreteUtil <= 1.0
 
         if (capNotAssessed) warnings.add(com.civileg.app.domain.PILE_CAPACITY_NOT_ASSESSED_NOTE)
         if (!axialOk) warnings.add(String.format(
@@ -249,6 +251,7 @@ class ACIPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
             capacityNotAssessed = capNotAssessed,
+            capChecksNotAssessed = capLoadNA,
             utilizationRatio = maxUtil,
             warnings = warnings,
             codeNotes = codeNotes
@@ -366,7 +369,8 @@ class ACIPileFoundation : PileFoundationDesign {
         val fsDesign = input.fy  // ACI uses fy directly with φ
 
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
-        // factor with max(1.2, 1.6) = 1.6 (ACI 318-14 5.3), conservative for an unknown D/L split.
+        // factor with 1.6 = upper bound of U = 1.2D + 1.6L (ACI 318-14 5.3.1; ACI 318-14 itself not supplied for review, the same
+        // 1.2D + 1.6L is printed as footnote [1] of SBC 304-CR-18 Table 5.3.1, p.32). No D/L split input, so the exact factor (1.2 to 1.6) is not applied.
         val lf = LF_LL
         // Load per pile with the column moments (statics: R = P/n + (|Mx|+|My|)*xMax/Sum(x^2);
         // same model as SBCPileFoundation, piles on a square grid at +/- s/2 about the cap centre).

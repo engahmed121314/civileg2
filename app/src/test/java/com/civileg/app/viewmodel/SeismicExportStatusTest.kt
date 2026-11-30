@@ -102,4 +102,21 @@ class SeismicExportStatusTest {
         val na = listOf(Reporter.SafetyCheck("x", 0.0, 0.0, "m", false, null, true))
         assertEquals("PENDING", Reporter.statusBannerKind(na, true, true))
     }
+
+    @Test fun notPermittedSystem_isListedFailWithoutNegativeLimit() {
+        // Table 12-1 stores NP as -1.0; the report must not print "Limit -1.00 m".
+        val c = SeismicExportStatus.checks(20.0, -1.0, false)
+        assertEquals(1, c.size)
+        assertEquals(0.0, c[0].limit, 0.0)
+        assertTrue(c[0].name.contains("not permitted", ignoreCase = true))
+        assertFalse(c[0].passed); assertFalse(c[0].notAssessed)
+        assertTrue(c[0].reference!!.contains("Table 12-1"))
+    }
+
+    @Test fun heightExceeded_B4_inSdcD_54mOver50m() {
+        // Harness case (SBC option): Ss=1.0, S1=0.4, TL=6, site D, risk II, system B4, 18 floors x 3.0 m, W=50000 kN
+        // -> Table 12-1 row B4 limit 50 m in SDC D (see SBC301SeismicElf), hn = 54 m: FAIL.
+        val c = SeismicExportStatus.checks(54.0, 50.0, false)
+        assertEquals(54.0, c[0].calculated, 0.0); assertEquals(50.0, c[0].limit, 0.0)
+    }
 }

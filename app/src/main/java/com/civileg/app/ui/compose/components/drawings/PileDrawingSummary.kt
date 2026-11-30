@@ -38,14 +38,16 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
             calculated = cap.punchingShearStress,
             limit = cap.punchingShearCapacity,
             unit = "MPa",
-            passed = cap.punchingShearOk
+            passed = !result.capChecksNotAssessed && cap.punchingShearOk,
+            notAssessed = result.capChecksNotAssessed
         ),
         GenericSafetyCheck(
             name = "Cap one-way shear",
             calculated = cap.beamShearStress,
             limit = cap.beamShearCapacity,
             unit = "MPa",
-            passed = cap.beamShearOk
+            passed = !result.capChecksNotAssessed && cap.beamShearOk,
+            notAssessed = result.capChecksNotAssessed
         ),
         GenericSafetyCheck(
             name = "Lateral load",
@@ -59,7 +61,8 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
             calculated = result.pileReinforcement.ratio * 100.0,
             limit = 4.0,
             unit = "%",
-            passed = result.pileReinforcement.isSafe
+            passed = !result.capChecksNotAssessed && result.pileReinforcement.isSafe,
+            notAssessed = result.capChecksNotAssessed
         )
     )
     return DrawingResultSummary(

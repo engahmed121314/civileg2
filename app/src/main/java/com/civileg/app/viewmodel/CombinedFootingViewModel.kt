@@ -317,14 +317,18 @@ class CombinedFootingViewModel @Inject constructor(
                         val topMat = fR.topReinforcement
                         val topCountF = topMat?.let { m -> if (m.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / m.spacing).toInt() else m.numberOfBars } ?: 0
                         // Same count as CalculatorEngine's combined branch (screen), so PDF, DXF and screen agree.
-                        val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / barSpacing).toInt())
+                        // Transverse = governing designed column strip (largest provided), as in CalculatorEngine's combined branch.
+                        val stripGovPdf = fR.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
+                        val transDiaPdf = stripGovPdf?.barDiameter ?: barDia
+                        val transSpacingPdf = stripGovPdf?.spacing ?: barSpacing
+                        val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / transSpacingPdf).toInt())
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
                             footingLength = fR.requiredLength, footingWidth = fR.requiredWidth,
                             footingThickness = fR.requiredThickness,
                             col1W = c1wDraw, col1D = c1dDraw, col2W = c2wDraw, col2D = c2dDraw,
                             distanceBetweenColumns = distDraw,
                             longBarCount = numBarsLong, longBarDia = barDia, longBarSpacing = barSpacing,
-                            transBarCount = numBarsTrans, transBarDia = barDia, transBarSpacing = barSpacing,
+                            transBarCount = numBarsTrans, transBarDia = transDiaPdf, transBarSpacing = transSpacingPdf,
                             soilPressureMax = fR.maxSoilPressure,
                             topBarCount = topCountF, topBarDia = topMat?.barDiameter ?: 0.0
                         )
@@ -372,8 +376,9 @@ class CombinedFootingViewModel @Inject constructor(
                     // ACI/SBC: bars per metre at the engine's spacing -> whole-width counts, as in CalculatorEngine (screen) and the PDF fallback.
                     widthMmDxf = fR.requiredWidth
                     longBottomCountDxf = kotlin.math.ceil(fR.requiredWidth / barSpacingMm).toInt().coerceAtLeast(2)
-                    transCountDxf = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / barSpacingMm).toInt())
-                    transDiaDxf = barDiaMm
+                    val stripGovDxf = fR.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
+                    transCountDxf = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / (stripGovDxf?.spacing ?: barSpacingMm)).toInt())
+                    transDiaDxf = stripGovDxf?.barDiameter ?: barDiaMm
                     val topM = fR.topReinforcement
                     if (topM != null && topM.barDiameter > 0.0) {
                         topCountDxf = if (topM.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / topM.spacing).toInt() else topM.numberOfBars

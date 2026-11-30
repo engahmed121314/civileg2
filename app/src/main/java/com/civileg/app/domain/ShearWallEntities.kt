@@ -45,7 +45,10 @@ data class ShearWallInput(
     /** Clear storey height hu (mm), ECP 203-2025 6-8-3-2. null = not entered (check not assessed). */
     val clearHeight: Double? = null,
     /** Coupling-beam design shear (kN). null = not entered (coupling beam not assessed). */
-    val couplingBeamShear: Double? = null
+    val couplingBeamShear: Double? = null,
+    /** Effective depth d (mm) of the wall section for the shear stress qu = Q/(bw d), ECP 203-2025 Eq 4-24
+     *  (printed p.4-17). The code gives no wall-specific d, so the user enters it. null = wall shear not assessed. */
+    val shearDepth: Double? = null
 )
 
 // ══════════════════════════════════════════════════════════════

@@ -250,6 +250,8 @@ class CalculatorEngine @Inject constructor(
         val isCombined: Boolean = false,
         val distanceBetweenColumns: Double = 0.0,
         val reinforcementTopX: Int = 0,
+        /** Transverse bottom bar diameter (mm) of a combined footing; 0 = same as [barDiameter]. */
+        val transverseBarDiameter: Int = 0,
         /** Top bar straight length (mm, cover to cover) and hook tail (mm, 0 = none); source text in [topLengthSource]. */
         val topBarLength: Double = 0.0,
         val topBarHookLength: Double = 0.0,
@@ -2135,8 +2137,13 @@ class CalculatorEngine @Inject constructor(
                 if (code == DesignCode.ECP || r.spacing <= 0.0) r.numberOfBars else ceil(combinedRes.requiredWidth / r.spacing).toInt()
             val numBarsX = acrossWidth(combinedRes.reinforcement).takeIf { it > 0 }
                 ?: max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
+            // ACI/SBC: the transverse mat is the designed column-strip steel (engine's transverseReinforcement), the governing (largest provided) strip applied
+            // over the full length: conservative, no strip zoning is invented. ECP maps its own count (whole-width) as before.
+            val stripGov = if (code == DesignCode.ECP) null
+                else combinedRes.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
+            val transDia = stripGov?.barDiameter?.toInt() ?: barDia
             val numBarsY = (if (code == DesignCode.ECP) combinedRes.transverseReinforcement.firstOrNull()?.numberOfBars else null)?.takeIf { it > 0 }
-                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / spacing).toInt())
+                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / (stripGov?.spacing ?: spacing)).toInt())
             val topMat = combinedRes.topReinforcement
             val topCount = topMat?.let { acrossWidth(it) } ?: 0
             val barAreaSingle = PI / 4.0 * barDia * barDia
@@ -2149,7 +2156,8 @@ class CalculatorEngine @Inject constructor(
             val topHookMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, combinedRes.requiredThickness, coverTopMm) else 0.0
             val totalLengthTop = topCount * (topStraightMm + topHookMm) / 1000.0
             val topAreaSingle = PI / 4.0 * topDiaMm * topDiaMm
-            val steelWeight = ((totalLengthX + totalLengthY) * barAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
+            val transAreaSingle = PI / 4.0 * transDia * transDia
+            val steelWeight = (totalLengthX * barAreaSingle + totalLengthY * transAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
             val cost = concreteVolume * 120.0 + steelWeight * 1.5
             val safetyChecks = listOf(
                 DesignSafetyCheck("Soil Bearing", combinedRes.soilPressure, soil, "kPa", combinedRes.soilPressure <= soil),
@@ -2168,7 +2176,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = combinedRes.isSafe, code = code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
-                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),

@@ -32,7 +32,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -95,6 +97,24 @@ fun WallOpeningScreen(
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
     var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+
+    // Stale-result invalidation: the shown result is only valid for the exact
+    // inputs it was calculated from. Any later edit clears it (same rule as BeamScreen.touch).
+    var calculatedInputs by remember { mutableStateOf<WallOpeningInputSnapshot?>(null) }
+    val currentInputs = WallOpeningInputSnapshot(
+        wallHeightMm = wallHeightMm, wallThicknessMm = wallThicknessMm,
+        openingWidthMm = openingWidthMm, openingHeightMm = openingHeightMm,
+        openingFromBaseMm = openingFromBaseMm, wallLengthMm = wallLengthMm,
+        fcu = fcu, fy = fy, loadAboveOpeningKNm = loadAboveOpeningKNm,
+        openingOffsetLeftMm = openingOffsetLeftMm, coverMm = coverMm,
+        codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed
+    )
+    LaunchedEffect(currentInputs) {
+        if (shouldInvalidateWallOpeningResult(viewModel.result.value != null, calculatedInputs, currentInputs)) {
+            viewModel.reset()
+            calculatedInputs = null
+        }
+    }
 
     val validation = validateWallOpeningInputs(
         wallHeightMm = wallHeightMm,
@@ -319,6 +339,7 @@ fun WallOpeningScreen(
                                 coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
                                 loadBasisConfirmed = loadBasisConfirmed
                             )
+                            calculatedInputs = currentInputs
                         },
                         modifier = Modifier.weight(1f),
                         enabled = validation.isValid && !isLoading,
@@ -353,7 +374,8 @@ fun WallOpeningScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         AppText(
-                            text = err,
+                            text = if (err.isBlank()) stringResource(R.string.wo_error_calc_failed)
+                                else stringResource(R.string.wo_error_calc_failed) + ": " + err,
                             modifier = Modifier.padding(12.dp),
                             color = MaterialTheme.colorScheme.error
                         )
@@ -668,3 +690,34 @@ private fun WallOpeningDesign.Result.steelUtilization(): Double {
         if (group.areaProvidedMm2 > 0.0) group.areaRequiredMm2 / group.areaProvidedMm2 else 0.0
     } ?: 0.0
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// Stale-result invalidation
+// ═══════════════════════════════════════════════════════════════════════
+
+internal data class WallOpeningInputSnapshot(
+    val wallHeightMm: String,
+    val wallThicknessMm: String,
+    val openingWidthMm: String,
+    val openingHeightMm: String,
+    val openingFromBaseMm: String,
+    val wallLengthMm: String,
+    val fcu: String,
+    val fy: String,
+    val loadAboveOpeningKNm: String,
+    val openingOffsetLeftMm: String,
+    val coverMm: String,
+    val codeName: String,
+    val loadBasisConfirmed: Boolean
+)
+
+/**
+ * A displayed result is valid only for the exact inputs it was calculated from.
+ * Any later edit (dimensions, materials, load, offset, cover, code, load-basis
+ * confirmation) must clear it so a stale verdict never survives an input change.
+ */
+internal fun shouldInvalidateWallOpeningResult(
+    hasResult: Boolean,
+    calculatedInputs: WallOpeningInputSnapshot?,
+    currentInputs: WallOpeningInputSnapshot
+): Boolean = hasResult && calculatedInputs != null && calculatedInputs != currentInputs
