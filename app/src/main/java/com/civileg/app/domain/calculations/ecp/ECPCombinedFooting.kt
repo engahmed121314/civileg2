@@ -127,8 +127,12 @@ class ECPCombinedFooting {
         val Lcol = distanceBetweenColumns / 1000.0  // m
 
         // ==================== 2. Minimum Thickness Check ====================
-        if (footingThickness < MIN_THICKNESS) {
-            warnings.add("Footing thickness ${String.format("%.0f", footingThickness)} mm < ${String.format("%.0f", MIN_THICKNESS)} mm minimum per ECP 203")
+        // ECP 203-2025 6-7-1 item 5 (printed p.6-69): thickness >= 300 mm and not less than the smaller column dimension; sized, not just warned.
+        val requestedThickness = footingThickness
+        @Suppress("NAME_SHADOWING")
+        val footingThickness = ECP2025FootingRules.sizedThickness(requestedThickness, min(min(col1Width, col1Depth), min(col2Width, col2Depth)))
+        if (footingThickness > requestedThickness) {
+            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203-2025 6-7-1 item 5 (printed p.6-69)")
         }
 
         // ==================== 3. Footing Area ====================
@@ -224,7 +228,8 @@ class ECPCombinedFooting {
             d = d,
             fcu = fcu,
             fy = fy,
-            isFooting = true
+            isFooting = true,
+            sectionH = footingThickness
         )
 
         // --- Negative moment (top steel between columns) ---
@@ -249,7 +254,8 @@ class ECPCombinedFooting {
                 d = d,
                 fcu = fcu,
                 fy = fy,
-                isFooting = true
+                isFooting = true,
+                sectionH = footingThickness
             )
         } else {
             0.0
@@ -278,7 +284,8 @@ class ECPCombinedFooting {
             d = d,
             fcu = fcu,
             fy = fy,
-            isFooting = true
+            isFooting = true,
+            sectionH = footingThickness
         )
 
         // ==================== 10. One-Way Shear Check ====================
@@ -447,7 +454,8 @@ class ECPCombinedFooting {
         d: Double,
         fcu: Double,
         fy: Double,
-        isFooting: Boolean = false
+        isFooting: Boolean = false,
+        sectionH: Double = 0.0
     ): Double {
         if (mu <= 0 || b <= 0 || d <= 0) return 0.0
 
@@ -468,7 +476,9 @@ class ECPCombinedFooting {
         var asRequired = Mu / (fs * z)
 
         // Minimum steel: ECP 203-2025 Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(fcu)/fy, 1.1/fy), with the app floor 0.0015.
-        val asMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
+        // Footing minimum, ECP 203-2025 6-7-1 item 2 (printed p.6-69): section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
+        val eqMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
+        val asMin = if (isFooting && sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
 
         asRequired = max(asRequired, asMin)
 

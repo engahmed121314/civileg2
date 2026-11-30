@@ -50,7 +50,12 @@ class ECPStrapFooting : StrapFootingDesign {
                 else mu * 1e6 / (fy / GAMMA_S * ECP2025Flexure.leverArm(k, d))
             },
             beamQcu = 0.12 * sqrt(inputs.fcu / ECP2025ConcreteShear.GAMMA_C),
-            beamRnMax = ECP2025Flexure.kLimit(inputs.fy) * inputs.fcu  // Eq 4-4 / Table 4-1 (ECP 203-2025 printed 4-5..4-6)
+            beamRnMax = ECP2025Flexure.kLimit(inputs.fy) * inputs.fcu,  // Eq 4-4 / Table 4-1 (ECP 203-2025 printed 4-5..4-6)
+            // ECP 203-2025 6-7-1 items 2 and 5 (printed p.6-69): footing min steel on b*t (0.25% mild, 0.15%-0.18% high grade), at least 5 phi 12 per metre,
+            // and a thickness of at least 300 mm and not less than the smaller column dimension. Replaces the unsourced 0.0015*b*h for the footing slabs.
+            footingMinSteelRatio = ECP2025FootingRules.minSteelSectionRatio(inputs.fcu, inputs.fy),
+            footingMinSteelAreaPerM = ECP2025FootingRules.MIN_BARS_AS_PER_M,
+            footingNotThinnerThanColumn = true
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)

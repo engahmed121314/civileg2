@@ -246,11 +246,12 @@ class SBCFooting : FootingDesign {
         var bo = 2.0 * (along + across)
         if (endCut) bo -= across
         if (sideCut) bo -= 2.0 * along
-        // 22.6.5.3 tabulates interior 40 and edge 30 only for this geometry. A footing edge cut on BOTH sides (or an end plus the
-        // sides, a corner) is outside what has been verified here: reported as a failure with a "not assessed" message, never approved.
+        // 22.6.5.3 tabulates interior 40 and edge 30 only. 'cuts' counts the footing edges that cut THIS column's perimeter (the end edge counts 1,
+        // the two side edges count 2 together). One cut at each of the two end columns is two separate supported cases, not a multiple cut.
+        // More than one cut on one column (both sides, or end plus a side) is outside what has been verified: neither approved nor failed.
         val cuts = (if (endCut) 1 else 0) + (if (sideCut) 2 else 0)
         if (cuts >= 2) {
-            val reason = "Punching not assessed: the footing edge is closer than d/2 to the column on more than one side (no verified critical-section method); increase the footing width/length"
+            val reason = "Punching not assessed: this column's own critical perimeter is cut by more than one footing edge (end edge plus side edge, or both side edges), and no verified critical-section method covers that; increase the footing width/length"
             return ShearCheckResult(
                 appliedShear = 0.0, shearCapacity = 0.0, isSafe = true, utilizationRatio = 0.0, criticalPerimeter = bo,
                 warnings = listOf(reason), assessed = false, notAssessedReason = reason

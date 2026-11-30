@@ -86,4 +86,21 @@ class SBCCombinedFootingHandCheckTest {
             assertEquals(3660.0, it.criticalPerimeter, 0.01); assertEquals(0.673, it.appliedShear, 0.003)
         }
     }
+
+    // One cut edge at EACH end column is two separate supported cases (alpha_s 30 each), not a multiple cut on one column.
+    // Multiple cuts on ONE column's own perimeter (both side edges, or end edge plus a side edge) are not assessed.
+    @Test fun oneCutAtEachEndIsAssessedButMultipleCutsAtOneColumnIsNot() {
+        val f = SBCFooting()
+        val left = f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
+        val right = f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 2100.0)
+        listOf(left, right).forEach {
+            assertEquals(true, it.assessed); assertEquals(2530.0, it.criticalPerimeter, 0.01); assertEquals(0.610, it.appliedShear, 0.003)
+        }
+        // end edge (150 < d/2) plus both side edges (margin 200 < d/2) on the same column: not assessed
+        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 150.0, 800.0).let { assertEquals(false, it.assessed) }
+        // both side edges only (end overhang 750 >= d/2): still two cut edges on one column, not assessed
+        f.checkPunchingAtFootingEnd(30.0, 400.0, 400.0, 515.0, 1000.0, 276.85, 750.0, 800.0).let { assertEquals(false, it.assessed) }
+        // the hand case design has one cut at col 2 only and nothing unassessed
+        assertEquals(emptyList<String>(), r.assessmentIncomplete)
+    }
 }

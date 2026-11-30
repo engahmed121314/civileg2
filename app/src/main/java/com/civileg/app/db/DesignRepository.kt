@@ -49,6 +49,13 @@ class DesignRepository @Inject constructor(
             put("allowablePressure", result.allowablePressure)
             put("colWidth", result.column1Size.first)
             put("colDepth", result.column1Size.second)
+            // History status, producer side only (the list/summary consumers map it): FAIL when a computed check fails, INCOMPLETE when something
+            // was not assessed or the footing acceptance is still pending, COMPLETE otherwise. `isSafe` below is unchanged so nothing reads as failed by shortcut.
+            val failing = !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
+            val reasons = result.assessmentIncomplete.orEmpty().toMutableList()
+            if (!failing && !result.isCombined) reasons.add("Footing acceptance pending: punching demand model, constants and layer order are unverified (FootingViewModel gate)")
+            put("assessment", if (failing) "FAIL" else if (reasons.isNotEmpty()) "INCOMPLETE" else "COMPLETE")
+            put("assessmentReasons", org.json.JSONArray(reasons))
         }.toString()
         saveGeneralDesign(projectId, DesignType.FOOTING, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         

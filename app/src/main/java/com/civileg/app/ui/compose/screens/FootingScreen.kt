@@ -598,7 +598,7 @@ fun FootingScreen(
                                                 color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             if (check.notAssessed) {
-                                                res.assessmentIncomplete.forEach { reason ->
+                                                res.assessmentIncomplete.orEmpty().forEach { reason ->
                                                     AppText(reason, fontSize = 11.sp, color = Color(0xFFEF6C00))
                                                 }
                                             }

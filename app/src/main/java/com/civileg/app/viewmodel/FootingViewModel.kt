@@ -286,7 +286,7 @@ class FootingViewModel @Inject constructor(
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (plan dimensions, no cover, laps, hooks or bends)" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
-                ) + (if (res.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to res.assessmentIncomplete.joinToString("; ")) else emptyMap())
+                ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Not assessed" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",
@@ -303,7 +303,7 @@ class FootingViewModel @Inject constructor(
                     isSafe = res.isSafe,
                     // Passing checks do not make a complete assessment (punching demand model, constants and layer order are unverified).
                     // Unassessed checks (res.assessmentIncomplete) keep this pending too; a computed failure has isSafe = false and still reads UNSAFE.
-                    assessmentPending = res.isSafe || res.assessmentIncomplete.isNotEmpty() && res.safetyChecks.none { !it.isSafe && !it.notAssessed },
+                    assessmentPending = res.isSafe || res.assessmentIncomplete.orEmpty().isNotEmpty() && res.safetyChecks.none { !it.isSafe && !it.notAssessed },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = emptyList(), // bar bending schedule NOT ISSUED, see the results table
                     boqRows = BoqEstimator.footingRows(res, "F1", solved.excavationDepthM, solved.workingSpaceM, solved.blindingThicknessM),

@@ -31,7 +31,7 @@ class ECPFooting : FootingDesign {
         // 0.15% floor of the concrete area for high-bond bars at fcu <= 30 (0.18% at fcu >= 40).
         private const val MIN_REIN_RATIO = 0.0015 // 0.15% per ECP 203-2025 §4-2-1-2-ج (printed p.4-100)
         // أقل سماكة للقواعد ECP 203
-        private const val MIN_THICKNESS = 300.0 // mm
+        private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed p.6-69; pile caps 400 mm)
     }
 
     // ===================== القاعدة المنفصلة =====================
@@ -59,8 +59,13 @@ class ECPFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        if (footingDepth < MIN_THICKNESS) {
-            warnings.add("أقل سماكة للقاعدة 300 مم حسب ECP 203 البند 7-1")
+        // ECP 203-2025 6-7-1 item 5 (printed p.6-69): thickness >= 300 mm and not less than the smaller column dimension. Sized, not just warned:
+        // the thickness is raised to the minimum (50 mm step) and the report states it.
+        val requestedDepth = footingDepth
+        @Suppress("NAME_SHADOWING")
+        val footingDepth = ECP2025FootingRules.sizedThickness(requestedDepth, min(columnWidth, columnDepth))
+        if (footingDepth > requestedDepth) {
+            warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 (printed p.6-69) requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
         // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
@@ -171,15 +176,15 @@ class ECPFooting : FootingDesign {
         // (Layer order is an engine convention, not a verified clause. Earlier code assumed a fixed 10 mm allowance.)
         val cover = getMinCover()
         var barDia = 12.0
-        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT)
-        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG)
+        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         var stable = false
         for (iter in 0 until 5) {
             val selected = max(reinfX.barDiameter, reinfY.barDiameter)
             if (selected == barDia) { stable = true; break }
             barDia = selected
-            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT)
-            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG)
+            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
         val d = footingDepth - cover - 0.75 * barDia
@@ -188,9 +193,9 @@ class ECPFooting : FootingDesign {
         }
         val dSafe = d.coerceAtLeast(50.0)
 
-        // 10. One-way shear: critical section at d from the column face (beam-type shear). The previous d/2 is the
-        // punching distance and under-estimated the shear. The ECP 203-2025 clause page for the footing section
-        // location was NOT located in the scan; d from the face is the standard beam-shear section (NOT ASSESSED vs 2025 text).
+        // 10. One-way shear: critical section at d from the column face (beam-type shear). ECP 203-2025 6-7-2-3-2 (printed p.6-71) and Fig 6-33(a)
+        // (printed p.6-72) put the shallow-footing section at d/2; that change is a separate verdict-changing patch (S). Note the demand direction: the shear is the soil
+        // reaction OUTSIDE the section, so d/2 gives MORE shear than d, not less.
         val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 1000.0, 0.0)  // kN
         val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 1000.0, 0.0)  // kN
 
@@ -319,13 +324,20 @@ class ECPFooting : FootingDesign {
 
     // ===================== حساب التسليح =====================
     override fun calculateFootingReinforcement(
+        fcu: Double, fy: Double, footingWidth: Double, footingLength: Double,
+        effectiveDepth: Double, designMoment: Double, direction: FootingDirection
+    ): ReinforcementResult = calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, null)
+
+    /** As the interface version, plus the footing thickness t (mm) when known so the ECP 203-2025 6-7-1 item 2 section-area minimum on b*t is enforced. */
+    fun calculateFootingReinforcement(
         fcu: Double,
         fy: Double,
         footingWidth: Double,
         footingLength: Double,
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
-        direction: FootingDirection
+        direction: FootingDirection,
+        sectionThickness: Double?
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -363,7 +375,11 @@ class ECPFooting : FootingDesign {
         // mu_min = 0.225*sqrt(fcu)/fy and not less than 1.1/fy, and not less than 0.15% for
         // high-bond bars at fcu <= 30 (0.18% at fcu >= 40). The 0.15% floor is stated on the
         // concrete area; applied here on b*d, the difference is flagged to the lead.
-        val asMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
+        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2 (printed p.6-69): section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
+        // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
+        val eqMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
+        val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
+                              else ECP2025FootingRules.MIN_BARS_AS_PER_M)
 
         val asFinal = max(asRequired, asMin)
 

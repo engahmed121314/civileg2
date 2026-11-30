@@ -50,7 +50,11 @@ object StrapFootingDesignEngine {
         /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed pp.2-32..2-34) by exposure class, no single cast-against-earth value located. */
         val cover: Double = 75.0,
         /** Minimum flexural steel ratio on the gross area b*h for the two FOOTING slabs (code table value). When null the legacy 0.0015 is used. Not applied to the strap beam. */
-        val footingMinSteelRatio: Double? = null
+        val footingMinSteelRatio: Double? = null,
+        /** When true the footing thickness is also at least the smaller column dimension (ECP 203-2025 6-7-1 item 5, printed p.6-69). Default false: no such rule is sourced for the other codes here. */
+        val footingNotThinnerThanColumn: Boolean = false,
+        /** Minimum steel area per metre width for the two FOOTING slabs, mm2/m, on top of the ratio (ECP 203-2025 6-7-1 item 2: 5 phi 12 per metre). Default 0. Not applied to the strap beam. */
+        val footingMinSteelAreaPerM: Double = 0.0
     )
 
     data class ReinforcementResult(
@@ -115,9 +119,9 @@ object StrapFootingDesignEngine {
     private fun flexureSteel(
         mu: Double, b: Double, d: Double, h: Double, fy: Double, fcu: Double,
         hook: ((Double, Double, Double, Double, Double) -> Double)? = null,
-        fails: MutableList<String>? = null, label: String = "", minRatio: Double = 0.0015
+        fails: MutableList<String>? = null, label: String = "", minRatio: Double = 0.0015, minAreaPerM: Double = 0.0
     ): Double {
-        val asMin = minRatio * b * h
+        val asMin = max(minRatio * b * h, minAreaPerM * b / 1000.0)
         if (mu <= 0.0) return asMin
         if (hook != null) {
             val req = hook(mu, b, d, fcu, fy)
@@ -183,7 +187,8 @@ object StrapFootingDesignEngine {
     /** السماكة المطلوبة من قص الاختراق (punching) عند العمود. */
     private fun requiredThickness(
         pu: Double, colB: Double, colT: Double, qu: Double, fcu: Double,
-        hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean, cover: Double
+        hook: ((Double, Double, Double, Double, Double, Boolean) -> Double)?, edge: Boolean, cover: Double,
+        notThinnerThanColumn: Boolean = false
     ): Double {
         var d = 150.0
         while (d <= 2000.0) {
@@ -191,7 +196,7 @@ object StrapFootingDesignEngine {
             if (vc >= vu) break
             d += 10.0
         }
-        return roundUp(d + cover, 25.0).coerceAtLeast(300.0)
+        return roundUp(d + cover, 25.0).coerceAtLeast(300.0).coerceAtLeast(if (notThinnerThanColumn) roundUp(min(colB, colT), 25.0) else 0.0)
     }
 
     fun design(inputs: Inputs): Result {
@@ -260,8 +265,8 @@ object StrapFootingDesignEngine {
         val pu2 = p2 * loadFactor
         val qu1 = r1 * loadFactor / area1
         val qu2 = r2 * loadFactor / area2
-        val h1 = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true, cover)
-        val h2 = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false, cover)
+        val h1 = requiredThickness(pu1, inputs.column1Width, inputs.column1Depth, qu1, fcu, inputs.punchingQcup, true, cover, inputs.footingNotThinnerThanColumn)
+        val h2 = requiredThickness(pu2, inputs.column2Width, inputs.column2Depth, qu2, fcu, inputs.punchingQcup, false, cover, inputs.footingNotThinnerThanColumn)
         val d1 = h1 - cover
         val d2 = h2 - cover
 
@@ -278,12 +283,12 @@ object StrapFootingDesignEngine {
         val mu1Len = qu1 * max(pOut1, pIn1).pow(2) / 2.0                          // kN.m/m, length direction
         val mu1W = qu1 * (a1 - inputs.column1Width / 1000.0).pow(2) / 8.0          // kN.m/m, width direction: 2·q·proj²/2 over 1 m
         val mu1 = max(mu1Len, mu1W)
-        val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015)
+        val as1 = flexureSteel(mu1, 1000.0, d1, h1, fy, fcu, inputs.flexureAs, flexFails, "Footing 1", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
         val bar1 = chooseBars(as1, a1 * 1000.0, 16.0, 100.0, 200.0)
 
         val p2Proj = max((a2 - inputs.column2Depth / 1000.0) / 2.0, 0.05)
         val mu2 = qu2 * p2Proj.pow(2) / 2.0
-        val as2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015)
+        val as2 = flexureSteel(mu2, 1000.0, d2, h2, fy, fcu, inputs.flexureAs, flexFails, "Footing 2", inputs.footingMinSteelRatio ?: 0.0015, inputs.footingMinSteelAreaPerM)
         val bar2 = chooseBars(as2, b2 * 1000.0, 16.0, 100.0, 200.0)
 
         steps.add("As footing 1 = ${"%.0f".format(as1)} mm²/m → ${bar1.numberOfBars}Ø${bar1.barDiameter.toInt()}@${"%.0f".format(bar1.spacing)}")
