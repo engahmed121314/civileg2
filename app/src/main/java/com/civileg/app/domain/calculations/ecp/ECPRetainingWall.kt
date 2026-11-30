@@ -95,7 +95,6 @@ class ECPRetainingWall : RetainingWallDesign {
         val gammaPassive = if (zwt < H) gammaSub else gamma
         val passivePressure = 0.5 * gammaPassive * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
         val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
-        val slidingFSNoPassive = mu * totalWeight / totalPa  // info only, not part of the verdict
 
         // Bearing pressure - إذا e > B/6 توزيع مثلثي
         val eccentricity = (momentResisting - momentOverturning) / totalWeight
@@ -186,12 +185,13 @@ class ECPRetainingWall : RetainingWallDesign {
         // Toe design - q_avg و Δq : M = (q_avg + Δq/3)*toe²/2 حيث q_avg=(max+min)/2, Δq=max-min
         val qAvg = (maxBearing + minBearing) / 2.0
         val deltaQ = maxBearing - minBearing
-        val toeMoment = max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        val toeMoment = max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0) // service
+        val toeMomentU = LOAD_FACTOR_DEAD * toeMoment // factored, same factor as heel
         val toeShear = max(0.0, (maxBearing + minBearing) / 2 * toe)
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0
-        val toeK = toeMoment * 1e6 / (fcu * b * toeD * toeD)
+        val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
-        val toeAs = toeMoment * 1e6 / (fy / GAMMA_S * toeZ)
+        val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
         val toeAsFinal = max(toeAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * toeD)
         val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
@@ -213,14 +213,12 @@ class ECPRetainingWall : RetainingWallDesign {
                 "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Sliding FS", slidingFS >= SLIDE_FS_LIMIT, slidingFS, SLIDE_FS_LIMIT,
                 "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value; includes halved passive = FS 2.0 on Rankine Pp)"),
-            WallSafetyCheck("Sliding FS no-passive (info)", true, slidingFSNoPassive, SLIDE_FS_LIMIT,
-                "Info only, not part of the verdict: ${"%.2f".format(slidingFSNoPassive)} ignoring passive resistance"),
             WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m"),
-            WallSafetyCheck("Shear", !needStirrups, qu, 0.67 * qcu,
-                "qu=${"%.2f".format(qu)} <= ${"%.2f".format(0.67 * qcu)}")
+            WallSafetyCheck("Shear", !needStirrups, qu, qcu,
+                "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2")
         )
 
         val isSafe = checks.all { it.isSafe }
@@ -241,7 +239,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
-            toeMoment = toeMoment * LOAD_FACTOR_DEAD, toeShear = toeShear, toeRebar = toeRebarStr,
+            toeMoment = toeMomentU, toeShear = toeShear, toeRebar = toeRebarStr,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             safetyChecks = checks, codeNotes = notes
         )
