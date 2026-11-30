@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import com.civileg.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +41,7 @@ fun NodalLoadDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            AppText("حمولة على العقدة $nodeId", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.ed_node_load, nodeId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -77,7 +79,7 @@ fun NodalLoadDialog(
         },
         confirmButton = {
             AppButton(
-                label = "إضافة",
+                label = stringResource(R.string.ed_add),
                 style = AppButtonStyle.Text,
                 fillMaxWidth = false,
                 onClick = {
@@ -89,7 +91,7 @@ fun NodalLoadDialog(
             )
         },
         dismissButton = {
-            AppButton(label = "إلغاء", style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
+            AppButton(label = stringResource(R.string.cancel), style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
         }
     )
 }
@@ -108,7 +110,7 @@ fun MemberLoadDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            AppText("حمولة على العضو $memberId", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.ed_member_load, memberId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,7 +126,7 @@ fun MemberLoadDialog(
                 OutlinedTextField(
                     value = valStr,
                     onValueChange = { valStr = it },
-                    label = { AppText("القيمة (kN/m أو kN)") },
+                    label = { AppText(stringResource(R.string.ed_load_value)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -136,8 +138,8 @@ fun MemberLoadDialog(
                         label = {
                             AppText(
                                 if (selectedType == MemberLoadType.Trapezoidal)
-                                    "طول الارتفاع من كل طرف a (m)"
-                                else "الموقع من البداية (m)"
+                                    stringResource(R.string.ed_trap_a)
+                                else stringResource(R.string.ed_pos_from_start)
                             )
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -157,7 +159,7 @@ fun MemberLoadDialog(
         },
         confirmButton = {
             AppButton(
-                label = "إضافة",
+                label = stringResource(R.string.ed_add),
                 style = AppButtonStyle.Text,
                 fillMaxWidth = false,
                 onClick = {
@@ -168,7 +170,7 @@ fun MemberLoadDialog(
             )
         },
         dismissButton = {
-            AppButton(label = "إلغاء", style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
+            AppButton(label = stringResource(R.string.cancel), style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
         }
     )
 }

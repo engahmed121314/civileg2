@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import com.civileg.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -81,14 +83,14 @@ fun EditorToolbar(
                 enabled = undoManager.canUndo,
                 modifier = Modifier.size(36.dp)
             ) {
-                Icon(Icons.Default.Undo, contentDescription = "تراجع")
+                Icon(Icons.Default.Undo, contentDescription = stringResource(R.string.ed_undo))
             }
             IconButton(
                 onClick = { undoManager.redo() },
                 enabled = undoManager.canRedo,
                 modifier = Modifier.size(36.dp)
             ) {
-                Icon(Icons.Default.Redo, contentDescription = "إعادة")
+                Icon(Icons.Default.Redo, contentDescription = stringResource(R.string.ed_redo))
             }
 
             Divider(
@@ -105,7 +107,7 @@ fun EditorToolbar(
             ) {
                 Icon(
                     imageVector = if (editorState.gridSnapEnabled) Icons.Default.GridOn else Icons.Default.GridOff,
-                    contentDescription = "التقاط الشبكة",
+                    contentDescription = stringResource(R.string.ed_grid_snap),
                     tint = if (editorState.gridSnapEnabled) MaterialTheme.colorScheme.primary else Color.Gray
                 )
             }
@@ -115,7 +117,7 @@ fun EditorToolbar(
                 onClick = { cameraState.fitAll(nodes, pixelsPerMeter, canvasW, canvasH) },
                 modifier = Modifier.size(36.dp)
             ) {
-                Icon(Icons.Default.FitScreen, contentDescription = "تحديد الكل")
+                Icon(Icons.Default.FitScreen, contentDescription = stringResource(R.string.ed_select_all))
             }
         }
     }

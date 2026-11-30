@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import com.civileg.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +33,7 @@ fun SupportPicker(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            AppText("نوع الارتكاز للعقدة $nodeId", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.ed_support_for_node, nodeId), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(
@@ -63,7 +65,7 @@ fun SupportPicker(
         },
         confirmButton = {},
         dismissButton = {
-            AppButton(label = "إلغاء", style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
+            AppButton(label = stringResource(R.string.cancel), style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
         }
     )
 }

@@ -259,7 +259,7 @@ fun DesignStatusBanner(
                     AppText(statusText, fontWeight = FontWeight.Bold, color = color)
                 }
                 AppText(
-                    "Utilization Ratio",
+                    stringResource(R.string.lbl_utilization),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -323,7 +323,7 @@ fun DetailedResultsCard(
     title: String = "",
     modifier: Modifier = Modifier
 ) {
-    val resolvedTitle = title.ifEmpty { "Detailed Results" }
+    val resolvedTitle = title.ifEmpty { stringResource(R.string.sc_detailed_results) }
     var expanded by remember { mutableStateOf(true) }
 
     Card(
@@ -396,7 +396,7 @@ fun BeamAnalysisResultsCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(
-                "Analysis",
+                stringResource(R.string.msf_analysis),
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.primary
@@ -471,9 +471,9 @@ object DesignSystem {
 @Composable
 fun statusTextComposable(ratio: Float): String = when {
     ratio > 1.0f -> stringResource(R.string.status_unsafe)
-    ratio > 0.9f -> "High Load"
-    ratio > 0.4f -> "Safe - Ideal"
-    else -> "Uneconomical"
+    ratio > 0.9f -> stringResource(R.string.sc_status_high)
+    ratio > 0.4f -> stringResource(R.string.sc_status_ideal)
+    else -> stringResource(R.string.sc_status_uneconomical)
 }
 
 // ============================================================================
@@ -577,7 +577,7 @@ fun FormulaCard(
     formulas: List<Pair<String, String>>,
     modifier: Modifier = Modifier
 ) {
-    val resolvedTitle = title.ifEmpty { "Design Equations" }
+    val resolvedTitle = title.ifEmpty { stringResource(R.string.sc_design_equations) }
     var expanded by remember { mutableStateOf(false) }
 
     Card(
