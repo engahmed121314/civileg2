@@ -51,7 +51,14 @@ fun SoilStructureScreen(
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
     var embedmentDepthMm by remember { mutableStateOf("1500") }
+    var horizontalForceKN by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    val inputsValid = listOf(
+        foundationLengthMm, foundationWidthMm, foundationThicknessMm, columnLoadKN,
+        soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm
+    ).all { it.toDoubleOrNull() != null } &&
+        (momentKNm.isBlank() || momentKNm.toDoubleOrNull() != null) &&
+        (horizontalForceKN.isBlank() || horizontalForceKN.toDoubleOrNull() != null)
 
     Scaffold(
         topBar = {
@@ -108,6 +115,9 @@ fun SoilStructureScreen(
                     DesignInputField(value = fy, label = "إجهاد الخضوع fy (MPa)", onValueChange = { fy = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 }
                 item {
+                    DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+                item {
                     DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm)", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 }
             }
@@ -121,18 +131,23 @@ fun SoilStructureScreen(
                 AppButton(
                     label = "حساب",
                     onClick = {
+                        if (!inputsValid) {
+                            viewModel.setInputError("أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية اختياريان).")
+                            return@AppButton
+                        }
                         viewModel.calculate(
-                            foundationLengthMm = foundationLengthMm.toDoubleOrNull() ?: 3000.0,
-                            foundationWidthMm = foundationWidthMm.toDoubleOrNull() ?: 2000.0,
-                            foundationThicknessMm = foundationThicknessMm.toDoubleOrNull() ?: 500.0,
-                            columnLoadKN = columnLoadKN.toDoubleOrNull() ?: 1200.0,
-                            momentKNm = momentKNm.toDoubleOrNull() ?: 50.0,
-                            soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull() ?: 150.0,
-                            soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull() ?: 18.0,
-                            frictionAngleDeg = frictionAngleDeg.toDoubleOrNull() ?: 30.0,
-                            fcu = fcu.toDoubleOrNull() ?: 25.0,
-                            fy = fy.toDoubleOrNull() ?: 360.0,
-                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull() ?: 1500.0,
+                            foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                            foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                            foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                            columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
+                            momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                            soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
+                            soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
+                            frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
+                            fcu = fcu.toDoubleOrNull()!!,
+                            fy = fy.toDoubleOrNull()!!,
+                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
+                            horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
                             code = selectedCode
                         )
                     },
@@ -159,7 +174,7 @@ fun SoilStructureScreen(
                 }
             }
 
-            uiState?.let { res ->
+            uiState?.takeIf { inputsValid }?.let { res ->
                 val context = androidx.compose.ui.platform.LocalContext.current
 
                 AppButton(
@@ -167,15 +182,15 @@ fun SoilStructureScreen(
                     onClick = {
                         viewModel.exportToPdf(
                             context = context,
-                            foundationLengthMm = foundationLengthMm.toDoubleOrNull() ?: 3000.0,
-                            foundationWidthMm = foundationWidthMm.toDoubleOrNull() ?: 2000.0,
-                            foundationThicknessMm = foundationThicknessMm.toDoubleOrNull() ?: 500.0,
-                            columnLoadKN = columnLoadKN.toDoubleOrNull() ?: 1200.0,
-                            momentKNm = momentKNm.toDoubleOrNull() ?: 50.0,
-                            soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull() ?: 150.0,
-                            soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull() ?: 18.0,
-                            frictionAngleDeg = frictionAngleDeg.toDoubleOrNull() ?: 30.0,
-                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull() ?: 1500.0
+                            foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                            foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                            foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                            columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
+                            momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                            soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
+                            soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
+                            frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
+                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!
                         )
                     },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -187,31 +202,24 @@ fun SoilStructureScreen(
 
                 DesignSectionHeader(title = "الرسم الهندسي لتفاعل المنشأ مع التربة")
 
-                AppText(
-                    text = androidx.compose.ui.res.stringResource(
-                        com.civileg.app.R.string.design_status_not_verified
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp)
-                )
-
                 Card(
                     modifier = Modifier.fillMaxWidth().height(350.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     ProfessionalSoilStructureDrawing(
-                        foundationLengthMm = foundationLengthMm.toDoubleOrNull() ?: 3000.0,
-                        foundationWidthMm = foundationWidthMm.toDoubleOrNull() ?: 2000.0,
-                        foundationThicknessMm = foundationThicknessMm.toDoubleOrNull() ?: 500.0,
-                        columnLoadKN = columnLoadKN.toDoubleOrNull() ?: 1200.0,
-                        momentKNm = momentKNm.toDoubleOrNull() ?: 50.0,
-                        soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull() ?: 150.0,
+                        foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                        foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                        foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                        columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
+                        momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                        soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
                         maxPressureKpa = res.bearing.maxPressureKpa,
                         minPressureKpa = res.bearing.minPressureKpa,
                         averagePressureKpa = res.bearing.averagePressureKpa,
-                        settlementMm = res.settlement.totalSettlementMm,
+                        settlementMm = 0.0,
+                        overturningMinFS = res.stability.minFsOverturning,
+                        slidingMinFS = res.stability.minFsSliding,
                         overturningFS = res.stability.factorOfSafetyOverturning,
                         slidingFS = res.stability.factorOfSafetySliding,
                         bearingFS = res.stability.factorOfSafetyBearing,
@@ -227,10 +235,8 @@ fun SoilStructureScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     DesignResultRow(
-                        label = "حالة التحقق",
-                        value = androidx.compose.ui.res.stringResource(
-                            com.civileg.app.R.string.design_status_not_verified
-                        )
+                        label = "النتيجة النهائية",
+                        value = if (res.isSafe) "آمن" else "غير آمن"
                     )
                     DesignResultRow(
                         label = "أقصى ضغط تربة",
@@ -241,19 +247,17 @@ fun SoilStructureScreen(
                         value = "${res.bearing.minPressureKpa.toInt()} kPa"
                     )
                     DesignResultRow(
-                        label = "الهبوط",
-                        value = "${res.settlement.totalSettlementMm.toInt()} مم"
-                    )
-                    DesignResultRow(
                         label = "عامل الأمان الانقلاب",
-                        value = "%.2f".format(res.stability.factorOfSafetyOverturning)
+                        value = com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning)
                     )
+                    if (!res.stability.factorOfSafetySliding.isInfinite()) {
+                        DesignResultRow(
+                            label = "عامل الأمان الانزلاق",
+                            value = "%.2f".format(res.stability.factorOfSafetySliding)
+                        )
+                    }
                     DesignResultRow(
-                        label = "عامل الأمان الانزلاق",
-                        value = "%.2f".format(res.stability.factorOfSafetySliding)
-                    )
-                    DesignResultRow(
-                        label = "عامل الأمان التحمل",
+                        label = "نسبة الضغط المسموح / الأقصى",
                         value = "%.2f".format(res.stability.factorOfSafetyBearing)
                     )
                 }

@@ -37,6 +37,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         fcu: Double,
         fy: Double,
         embedmentDepthMm: Double,
+        horizontalForceKN: Double = 0.0,
         code: DesignCode
     ) {
         lastCode = code
@@ -55,7 +56,8 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     frictionAngleDeg = frictionAngleDeg,
                     fcu = fcu,
                     fy = fy,
-                    embedmentDepthMm = embedmentDepthMm
+                    embedmentDepthMm = embedmentDepthMm,
+                    horizontalForceKN = horizontalForceKN
                 )
                 val res = design.design(inputs)
                 _result.value = res
@@ -67,6 +69,11 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 _isLoading.value = false
             }
         }
+    }
+
+    fun setInputError(message: String) {
+        _error.value = message
+        _result.value = null
     }
 
     fun reset() {
@@ -118,10 +125,9 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     "Max Soil Pressure" to "${"%.1f".format(res.bearing.maxPressureKpa)} kPa",
                     "Min Soil Pressure" to "${"%.1f".format(res.bearing.minPressureKpa)} kPa",
                     "Average Pressure" to "${"%.1f".format(res.bearing.averagePressureKpa)} kPa",
-                    "Settlement" to "${"%.1f".format(res.settlement.totalSettlementMm)} mm",
-                    "F.S Overturning" to "${"%.2f".format(res.stability.factorOfSafetyOverturning)}",
-                    "F.S Sliding" to "${"%.2f".format(res.stability.factorOfSafetySliding)}",
-                    "F.S Bearing" to "${"%.2f".format(res.stability.factorOfSafetyBearing)}"
+                    "F.S Overturning" to com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning),
+                    "F.S Sliding" to (if (res.stability.factorOfSafetySliding.isInfinite()) "-" else "%.2f".format(res.stability.factorOfSafetySliding)),
+                    "q_allow / q_max" to "${"%.2f".format(res.stability.factorOfSafetyBearing)}"
                 )
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
