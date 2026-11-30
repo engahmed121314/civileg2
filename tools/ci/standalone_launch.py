@@ -601,7 +601,20 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
             ("حوائط السند", "ex-rw", ["تحليل"]),
             ("الخزانات", "ex-tank", ["تصميم الخزان الآن"]),
             ("الخوازيق", "ex-pile", ["تصميم الأساسات العميقة"]),
+            # result-page sweep only (no export buttons exercised): baselines for pages that had no frames yet
+            ("حوائط القص", "ex-sw", ["تصميم حائط القص"]),
+            ("الزلازل", "ex-seis", ["تحليل القص عند القاعدة"]),
+            ("فتحات الحوائط", "ex-wo", ["تصميم", "احسب"]),
+            ("المنشآت المعدنية", "ex-steel", ["تحليل الهنجر"]),
         ]
+    SWEEP_ONLY = ("ex-sw", "ex-seis", "ex-wo", "ex-steel")
+    # PAGES filter: tools/ci/PAGES holds comma-separated page prefixes (ex-beam, ex-strap, ...) and block names
+    # (footing, combined, stair, pile, plan2d). Missing or empty file = everything.
+    sel = set()
+    if os.path.exists("tools/ci/PAGES"):
+        sel = {w.strip() for w in open("tools/ci/PAGES").read().replace("\n", ",").split(",") if w.strip()}
+    def want(name): return (not sel) or name in sel
+    pages = [pg for pg in pages if want(pg[1])]
     for label, prefix, calc in pages:
         try:
             restart_app(); dismiss_not_responding()
@@ -618,6 +631,8 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                 log.append((prefix + "_cover", fill_hordi_cover()))
                 log.append((prefix + "_calc2", find_tap(calc, prefix + "-calc2")))
                 time.sleep(3)
+            if prefix in SWEEP_ONLY:
+                sweep(prefix + "-res", 10); continue
             for kind, words in (("pdf", ["تقرير PDF", "PDF Report", "Export PDF", "تصدير تقرير التصميم", "تصدير تقرير"]), ("dxf", ["DXF (AutoCAD)", "DXF"])):
                 if kind == "dxf" and prefix in ("ex-fs", "ex-waffle", "ex-hordi"):
                     continue  # these three pages have no DXF button
@@ -648,15 +663,19 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
         except Exception as e:
             log.append((prefix + "_exception", repr(e)))
     if os.path.exists("tools/ci/ALLPAGES_ONLY"):
-        for blk in (footing_block, combined_block, stair_block):
+        for blk in (footing_block, combined_block, stair_block, pile_block):
+            if not want(blk.__name__.replace("_block", "")): continue
             try:
                 restart_app(); dismiss_not_responding(); blk()
             except Exception as e:
                 log.append((blk.__name__ + "_exception", repr(e)))
         try:
+            if not want("plan2d"): raise StopIteration
             restart_app(); dismiss_not_responding()
             log.append(("plan2d_open", tap_text(["مخطط 2D"], "plan2d-find")))
             time.sleep(3); sweep("plan2d", 4)
+        except StopIteration:
+            pass
         except Exception as e:
             log.append(("plan2d_exception", repr(e)))
     pull_exported_pdfs()
