@@ -652,7 +652,7 @@ object ElementDxfDrawings {
                 val inset = coverMm + (if (tiesOk) cdat.tieDiaMm else 0.0) + cdat.barDiaMm / 2.0
                 val pos = columnBarPositions(cdat.barCount, pcx0 + inset, pcy0 + inset, pcx0 + colW - inset, pcy0 + colD - inset)
                 if (pos != null && colW - 2.0 * inset > 0.0 && colD - 2.0 * inset > 0.0) {
-                    for ((bx, by) in pos) ex.rebar(bx, by, cdat.barDiaMm)
+                    for ((bx, by) in pos) ex.rebar(bx, by, cdat.barDiaMm, "0_DOWEL")
                 } else {
                     ex.addText(0.0, planY - 520.0, "COLUMN BAR ARRANGEMENT: NOT DEFINED", r * 0.7, "TEXT")
                 }
@@ -706,8 +706,8 @@ object ElementDxfDrawings {
                     val legAvail = xL - coverMm
                     hookLegMm = minOf(legWant, legAvail)
                     hookFits = legAvail >= legWant
-                    ex.addPolyline(listOf(xL to topY, xL to footY, (xL - hookLegMm) to footY), "REBAR")
-                    ex.addPolyline(listOf(xR to topY, xR to footY, (xR + hookLegMm) to footY), "REBAR")
+                    ex.addPolyline(listOf(xL to topY, xL to footY, (xL - hookLegMm) to footY), "0_DOWEL")
+                    ex.addPolyline(listOf(xR to topY, xR to footY, (xR + hookLegMm) to footY), "0_DOWEL")
                     embedMm = thicknessMm - footY
                     // lines only: the helper rotates its text onto the dowel. Values are written unrotated to the right.
                     if (lapMm != null) {
@@ -746,8 +746,8 @@ object ElementDxfDrawings {
             val oy = detBase + 350.0
             fun X(x: Double) = (x - x0) * kd
             fun Y(y: Double) = oy + y * kd
-            val tx = r * 0.8
-            ex.addText(0.0, detBase + 100.0, "DETAIL: COLUMN STARTERS (SCALE x${fmt(kd)} OF SECTION A-A)", tx, "TEXT")
+            val tx = r * 1.3
+            ex.addText(0.0, detBase + 100.0, "DETAIL: COLUMN STARTERS (SCALE x${fmt(kd)} OF SECTION A-A)", tx * 0.75, "TEXT")
             val fw = (colW + 2.0 * lw) * kd
             ex.rect(0.0, Y(0.0), fw, thicknessMm * kd, "FOOTINGS")
             ex.rect(X(cx0d), Y(thicknessMm), colW * kd, stub * kd, "COLUMNS")
@@ -778,25 +778,25 @@ object ElementDxfDrawings {
                 val topYd = thicknessMm + (lapMm ?: stub)
                 if (xRd > xLd) {
                     val leg = minOf(12.0 * cdat.barDiaMm, xLd - coverMm)
-                    ex.addPolyline(listOf(X(xLd) to Y(topYd), X(xLd) to Y(footYd), X(xLd - leg) to Y(footYd)), "REBAR")
-                    ex.addPolyline(listOf(X(xRd) to Y(topYd), X(xRd) to Y(footYd), X(xRd + leg) to Y(footYd)), "REBAR")
+                    ex.addPolyline(listOf(X(xLd) to Y(topYd), X(xLd) to Y(footYd), X(xLd - leg) to Y(footYd)), "0_DOWEL")
+                    ex.addPolyline(listOf(X(xRd) to Y(topYd), X(xRd) to Y(footYd), X(xRd + leg) to Y(footYd)), "0_DOWEL")
                     // hook leg dimension above the hook, left of the column, in the footing
                     ex.addDimensionH(X(xLd - leg), X(xLd), Y(footYd) + 120.0, "", offset = 60.0)
-                    ex.addText(X(xLd - leg), Y(footYd) + 120.0 + 90.0, (if (hookFits) "12db=" else "LEG=") + fmt(leg), tx * 0.7, "TEXT")
+                    ex.addText(X(xLd - leg), Y(footYd) + 120.0 + 150.0, (if (hookFits) "12db=" else "LEG=") + fmt(leg), tx * 0.85, "TEXT")
                     val xd = X(cx0d + colW)
                     if (lapMm != null) {
                         ex.addDimensionV(Y(thicknessMm), Y(topYd), xd, "", offset = 120.0)
-                        ex.addText(xd + 190.0, (Y(thicknessMm) + Y(topYd)) / 2.0 - tx * 0.25, "ls=" + fmt(lapMm), tx * 0.8, "TEXT")
+                        ex.addText(xd + 230.0, (Y(thicknessMm) + Y(topYd)) / 2.0 - tx * 0.35, "ls=" + fmt(lapMm), tx, "TEXT")
                     }
                     ex.addDimensionV(Y(footYd), Y(thicknessMm), xd, "", offset = 120.0)
-                    ex.addText(xd + 190.0, (Y(footYd) + Y(thicknessMm)) / 2.0 - tx * 0.25, "e=" + fmt(thicknessMm - footYd), tx * 0.8, "TEXT")
+                    ex.addText(xd + 230.0, (Y(footYd) + Y(thicknessMm)) / 2.0 - tx * 0.35, "e=" + fmt(thicknessMm - footYd), tx, "TEXT")
                 }
             }
             if (cdat.heightDefined) {
                 val byd = Y(thicknessMm + stub)
                 ex.addLine2D(X(cx0d) - 40.0, byd - 30.0, X(cx0d + colW) + 40.0, byd + 30.0, "COLUMNS")
                 ex.addLine2D(X(cx0d) - 40.0, byd - 90.0, X(cx0d + colW) + 40.0, byd - 30.0, "COLUMNS")
-                ex.addText(X(cx0d + colW) + 120.0, byd + 60.0, "Hc=" + fmt(cdat.columnHeightMm), tx * 0.8, "TEXT")
+                ex.addText(X(cx0d + colW) + 120.0, byd + 60.0, "Hc=" + fmt(cdat.columnHeightMm), tx, "TEXT")
             }
         }
         // Bar count and spacing per mark beside the plan, taken from the same values that cut the bars.

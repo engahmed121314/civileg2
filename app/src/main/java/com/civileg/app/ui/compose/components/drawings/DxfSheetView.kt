@@ -124,6 +124,7 @@ internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
 }
 
 private fun layerColor(layer: String): Color = when {
+    layer.contains("DOWEL") -> Color(0xFFFFA726)  // column dowels: own colour, not the grey that blends with outlines
     layer.contains("REBAR_BOTTOM") -> Color(0xFFFF5A5A)
     layer.contains("REBAR_TOP") -> Color(0xFF5AA0FF)
     layer.contains("STAIR_CAGE") -> Color(0xFFFF9F1C)
@@ -252,9 +253,9 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
                         if (k == 0) path.moveTo(px(e.xs[k]), py(e.ys[k])) else path.lineTo(px(e.xs[k]), py(e.ys[k]))
                     }
                     if (e.closed) path.close()
-                    drawPath(path, color, style = Stroke(width = stroke))
+                    drawPath(path, color, style = Stroke(width = if (e.layer.contains("DOWEL")) stroke * 2.6f else stroke))
                 }
-                'C' -> drawCircle(color, radius = max(1.2f * density, (e.r * sc).toFloat()), center = Offset(px(e.xs[0]), py(e.ys[0])), style = Stroke(width = stroke))
+                'C' -> drawCircle(color, radius = max(1.2f * density, (e.r * sc).toFloat()), center = Offset(px(e.xs[0]), py(e.ys[0])), style = Stroke(width = if (e.layer.contains("DOWEL")) stroke * 2.6f else stroke))
                 'A' -> {
                     var a1 = e.a1
                     if (a1 < e.a0) a1 += 360.0

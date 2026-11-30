@@ -70,6 +70,7 @@ class DxfExporter {
             "FOOTINGS" to 3,
             "WALLS" to 5,
             "REBAR" to 1,
+            "0_DOWEL" to 30,
             "STIRRUPS" to 6,
             "DIMENSIONS" to 2,
             "TEXT" to 7,
