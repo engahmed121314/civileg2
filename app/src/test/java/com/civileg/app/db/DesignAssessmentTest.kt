@@ -69,4 +69,11 @@ class DesignAssessmentTest {
         assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.WATER_TANK, """{"verdict":"NOT ASSESSED"}""").assessment())
         assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.WATER_TANK, "{}").assessment())
     }
+
+    @Test fun footingAssessmentMapsFromInputData() {
+        assertEquals(DesignAssessment.PASS, withInput(DesignType.FOOTING, """{"assessment":"COMPLETE"}""").assessment())
+        assertEquals(DesignAssessment.FAIL, withInput(DesignType.FOOTING, """{"assessment":"FAIL"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.FOOTING, """{"assessment":"INCOMPLETE"}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.FOOTING, "{}").assessment())
+    }
 }
