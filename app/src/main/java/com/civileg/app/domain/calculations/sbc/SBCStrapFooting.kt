@@ -4,6 +4,9 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.StrapFootingDesign
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.core.engineering.StrapFootingDesignEngine
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
  * تصميم القاعدة الشريطية حسب الكود السعودي SBC 304
@@ -41,11 +44,35 @@ class SBCStrapFooting : StrapFootingDesign {
         InputGuard.nonNegative("column2Width", inputs.column2Width)
 
         // ── حقن معاملات تحميل SBC 304 §9.2 ──
+        // SBC 304-CR-18 works on f'c = 0.8 fcu (same as SBCFooting); the engine's legacy paths use fcu directly with no phi,
+        // which overstated every capacity. Hooks below put phi and f'c in.
+        val fcPrime = 0.8 * inputs.fcu
+        val phiShear = 0.75
+        val phiFlex = 0.90
+        val beta1 = if (fcPrime <= 28.0) 0.85 else max(0.65, 0.85 - 0.05 * (fcPrime - 28.0) / 7.0)
+        val rhoBal = 0.85 * beta1 * (fcPrime / inputs.fy) * (0.003 / (0.003 + inputs.fy / 200000.0))
+        val rnBal = phiFlex * rhoBal * inputs.fy * (1.0 - 0.5 * rhoBal * inputs.fy / (0.85 * fcPrime))
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
             liveLoadFactor = LF_LIVE,
-            beamRnMax = 0.9 * 0.85 * 0.85 * inputs.fcu * 0.003 / (0.003 + inputs.fy / 200000.0) *
-                (1.0 - 0.59 * 0.85 * 0.85 * inputs.fcu * 0.003 / (0.003 + inputs.fy / 200000.0) * inputs.fy / (0.85 * inputs.fcu))
+            // Two-way shear, SBC 304-CR-18 Table 22.6.5.2 (printed p.183): vc = least of 0.33, 0.17(1+2/beta), 0.083(2+alpha_s d/b0), times sqrt(f'c);
+            // alpha_s = 40 interior, 30 edge (22.6.5.3). Returned as phi*vc (phi = 0.75).
+            punchingQcup = { _, d, b0, colB, colT, edge ->
+                val beta = max(colB, colT) / min(colB, colT).coerceAtLeast(1.0)
+                val alphaS = if (edge) 30.0 else 40.0
+                val r = sqrt(fcPrime)
+                phiShear * minOf(0.33 * r, 0.17 * (1.0 + 2.0 / beta) * r, 0.083 * (2.0 + alphaS * d / b0) * r)
+            },
+            // Rn-rho method with phi = 0.90 and f'c (as SBCFooting.calculateFootingReinforcement); NaN above the balanced section.
+            flexureAs = { mu, b, d, _, fy ->
+                val rn = mu * 1e6 / (phiFlex * b * d * d)
+                val term = 1.0 - 2.0 * rn / (0.85 * fcPrime)
+                if (term <= 0.0 || rn > rnBal / phiFlex) Double.NaN
+                else (0.85 * fcPrime / fy) * (1.0 - sqrt(term)) * b * d
+            },
+            // One-way shear, 22.5.5.1: phi*0.17*sqrt(f'c)
+            beamQcu = phiShear * 0.17 * sqrt(fcPrime),
+            beamRnMax = rnBal  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)
