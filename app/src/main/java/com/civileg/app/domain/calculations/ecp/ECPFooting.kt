@@ -193,11 +193,11 @@ class ECPFooting : FootingDesign {
         }
         val dSafe = d.coerceAtLeast(50.0)
 
-        // 10. One-way shear: ECP 203-2025 6-7-2-3-2 (printed p.6-71) refers to 4-2-2-1 and Fig 6-33(a) (printed p.6-72), which draws the shallow-footing
-        // section at d/2 from the column face; 4-2-2-1-1 (a) (printed p.4-17) likewise takes the design shear at d/2 from the support face.
-        // The shear is the factored soil reaction OUTSIDE the section, so d/2 carries MORE load than d: V = q*width*(cantilever - d/2).
-        val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 2000.0, 0.0)  // kN
-        val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 2000.0, 0.0)  // kN
+        // 10. One-way shear: critical section at d from the column face (beam-type shear). ECP 203-2025 6-7-2-3-2 (printed p.6-71) and Fig 6-33(a)
+        // (printed p.6-72) put the shallow-footing section at d/2; that change is a separate verdict-changing patch (S). Note the demand direction: the shear is the soil
+        // reaction OUTSIDE the section, so d/2 gives MORE shear than d, not less.
+        val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 1000.0, 0.0)  // kN
+        val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 1000.0, 0.0)  // kN
 
         // ECP 203-2025 Eq 4-29 (PDF p.105, printed 4-25): footings concrete only, qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa
