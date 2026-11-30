@@ -2778,6 +2778,13 @@
     <string name="plan2d_y_spans">Y spans (mm, comma separated)</string>
     <string name="plan2d_apply_grid">Apply grid</string>
     <string name="plan2d_add_column_type">Add column type</string>
+    <string name="footing_col_starter_title">Column starters (for the drawing)</string>
+    <string name="footing_col_starter_hint">Optional. Blank = NOT DEFINED, nothing is drawn or assumed. Not used in the design.</string>
+    <string name="footing_col_bar_dia">Column bar dia (mm)</string>
+    <string name="footing_col_bar_count">Column bar count (min 4)</string>
+    <string name="footing_col_tie_dia">Column tie dia (mm)</string>
+    <string name="footing_col_tie_spacing">Column tie spacing (mm)</string>
+    <string name="footing_col_height">Column height (mm)</string>
     <string name="plan2d_add_footing_type">Add footing type</string>
     <string name="plan2d_quantities_title">Quantities</string>
     <string name="plan2d_quantities_note">Read from the design results. Tap a type, then a grid node to place; tap the node again to remove.</string>

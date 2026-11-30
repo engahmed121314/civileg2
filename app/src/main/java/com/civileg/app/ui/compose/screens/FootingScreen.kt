@@ -133,6 +133,13 @@ fun FootingScreen(
     var workingSpace by remember { mutableStateOf("0.5") }
     var blindingThickness by remember { mutableStateOf("0.1") }
 
+    // Optional column data for the footing drawing (dowels, ties, height). Blank = NOT DEFINED on the sheet; never assumed.
+    var colBarDia by remember { mutableStateOf("") }
+    var colBarCount by remember { mutableStateOf("") }
+    var colTieDia by remember { mutableStateOf("") }
+    var colTieSpacing by remember { mutableStateOf("") }
+    var colHeight by remember { mutableStateOf("") }
+
     // Optional boundary limits: blank used to mean "no limit". Now an explicit checkbox decides.
     var limitLeftOn by remember { mutableStateOf(false) }
     var limitRightOn by remember { mutableStateOf(false) }
@@ -293,6 +300,27 @@ fun FootingScreen(
                 }
             }
 
+            if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
+                item {
+                    AppText(stringResource(R.string.footing_col_starter_title), fontWeight = FontWeight.Bold)
+                    AppText(
+                        stringResource(R.string.footing_col_starter_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "colBarDia", colBarDia, stringResource(R.string.footing_col_bar_dia), { colBarDia = it; touch("colBarDia") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "colBarCount", colBarCount, stringResource(R.string.footing_col_bar_count), { colBarCount = it; touch("colBarCount") }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "colTieDia", colTieDia, stringResource(R.string.footing_col_tie_dia), { colTieDia = it; touch("colTieDia") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "colTieSpacing", colTieSpacing, stringResource(R.string.footing_col_tie_spacing), { colTieSpacing = it; touch("colTieSpacing") }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "colHeight", colHeight, stringResource(R.string.footing_col_height), { colHeight = it; touch("colHeight") }, Modifier.weight(1f))
+                    }
+                }
+            }
 
             item {
                 // LazyColumn item index per field (the combined-only row shifts later rows by one).
@@ -302,7 +330,8 @@ fun FootingScreen(
                     "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "barDiameter" to 6 + shift, "barSpacing" to 6 + shift,
-                    "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift
+                    "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift,
+                    "colBarDia" to 10, "colBarCount" to 10, "colTieDia" to 10, "colTieSpacing" to 10, "colHeight" to 10
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormErrorSummary(form)
@@ -315,6 +344,14 @@ fun FootingScreen(
                             if (combined) add("combined") else add("single")
                             if (limitLeftOn) add("left")
                             if (limitRightOn) add("right")
+                            // Optional column fields are validated only when something is typed in them (isolated footing only).
+                            if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
+                                if (colBarDia.isNotBlank()) add("colBarDia")
+                                if (colBarCount.isNotBlank()) add("colBarCount")
+                                if (colTieDia.isNotBlank()) add("colTieDia")
+                                if (colTieSpacing.isNotBlank()) add("colTieSpacing")
+                                if (colHeight.isNotBlank()) add("colHeight")
+                            }
                         }
                         // Order = on-screen order. Only physical rules (positive / non-negative / whole);
                         // no code limits are invented here.
@@ -336,7 +373,12 @@ fun FootingScreen(
                                 FieldSpec("barSpacing", barSpacing, FieldKind.POSITIVE),
                                 FieldSpec("excavationDepth", excavationDepth, FieldKind.NON_NEGATIVE),
                                 FieldSpec("workingSpace", workingSpace, FieldKind.NON_NEGATIVE),
-                                FieldSpec("blindingThickness", blindingThickness, FieldKind.NON_NEGATIVE)
+                                FieldSpec("blindingThickness", blindingThickness, FieldKind.NON_NEGATIVE),
+                                FieldSpec("colBarDia", colBarDia, FieldKind.POSITIVE, group = "colBarDia"),
+                                FieldSpec("colBarCount", colBarCount, FieldKind.POSITIVE_INT, group = "colBarCount", min = 4.0),
+                                FieldSpec("colTieDia", colTieDia, FieldKind.POSITIVE, group = "colTieDia"),
+                                FieldSpec("colTieSpacing", colTieSpacing, FieldKind.POSITIVE, group = "colTieSpacing"),
+                                FieldSpec("colHeight", colHeight, FieldKind.POSITIVE, group = "colHeight")
                             ),
                             activeGroups = groups
                         )
@@ -368,7 +410,17 @@ fun FootingScreen(
                             maxRight = checked.valueOrNull("maxRight")?.let { it * 1000.0 },
                             excavationDepthM = checked.value("excavationDepth"),
                             workingSpaceM = checked.value("workingSpace"),
-                            blindingThicknessM = checked.value("blindingThickness")
+                            blindingThicknessM = checked.value("blindingThickness"),
+                            // Only what was typed; a blank field stays 0 = NOT DEFINED on the drawing.
+                            column = if (selectedType == CalculatorEngine.FootingType.ISOLATED &&
+                                listOf("colBarDia", "colBarCount", "colTieDia", "colTieSpacing", "colHeight").any { checked.valueOrNull(it) != null }
+                            ) com.civileg.app.utils.ColumnStarterData(
+                                barDiaMm = checked.valueOrNull("colBarDia") ?: 0.0,
+                                barCount = checked.valueOrNull("colBarCount")?.toInt() ?: 0,
+                                tieDiaMm = checked.valueOrNull("colTieDia") ?: 0.0,
+                                tieSpacingMm = checked.valueOrNull("colTieSpacing") ?: 0.0,
+                                columnHeightMm = checked.valueOrNull("colHeight") ?: 0.0
+                            ) else null
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -660,6 +712,8 @@ fun FootingScreen(
                                     col2X = col2XPos,
                                     soilPressureMax = res.soilPressure,
                                     soilPressureMin = res.soilPressure,
+                                    column = solvedInputs?.column,
+                                    fyMpa = solvedInputs?.fy ?: 0.0,
                                     viewMode = selectedViewMode,
                                     resultSummary = footingDrawingSummary(res),
                                     modifier = Modifier.fillMaxWidth()
@@ -736,6 +790,8 @@ fun FootingScreen(
                             col2X = col2XPos,
                             soilPressureMax = res.soilPressure,
                             soilPressureMin = res.soilPressure,
+                            column = solvedInputs?.column,
+                            fyMpa = solvedInputs?.fy ?: 0.0,
                             viewMode = 0,
                             resultSummary = footingDrawingSummary(res),
                             modifier = Modifier.fillMaxWidth()

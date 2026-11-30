@@ -62,7 +62,9 @@ class FootingViewModel @Inject constructor(
         val code: DesignCode,
         val preferredDiameter: Int, val preferredSpacing: Double,
         val maxLeftMm: Double?, val maxRightMm: Double?,
-        val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double
+        val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double,
+        /** Column dowel, tie and height data the user entered for the drawing; null = none entered. Not used by the design. */
+        val column: com.civileg.app.utils.ColumnStarterData? = null
     )
     private val _solvedInputs = MutableLiveData<FootingSolvedInputs?>()
     val solvedInputs: LiveData<FootingSolvedInputs?> = _solvedInputs
@@ -85,7 +87,8 @@ class FootingViewModel @Inject constructor(
         maxRight: Double?,
         excavationDepthM: Double,
         workingSpaceM: Double,
-        blindingThicknessM: Double
+        blindingThicknessM: Double,
+        column: com.civileg.app.utils.ColumnStarterData? = null
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -131,7 +134,7 @@ class FootingViewModel @Inject constructor(
                 _solvedInputs.value = FootingSolvedInputs(
                     type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
                     preferredDiameter, preferredSpacing, maxLeft, maxRight,
-                    excavationDepthM, workingSpaceM, blindingThicknessM
+                    excavationDepthM, workingSpaceM, blindingThicknessM, column
                 )
                 _result.value = res
                 _error.value = null
@@ -182,6 +185,7 @@ class FootingViewModel @Inject constructor(
                 fyMpa = solved?.fy ?: 0.0,
                 fcuMpa = solved?.fcu ?: 0.0,
                 code = if (solved?.code == DesignCode.ECP) "ECP" else "SBC",
+                column = solved?.column,
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",

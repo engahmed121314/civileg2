@@ -43,6 +43,10 @@ fun ProfessionalFootingDrawing(
     col2X: Double = 0.0,
     soilPressureMax: Double = 0.0,
     soilPressureMin: Double = 0.0,
+    /** Column dowels, ties and height. Null or a 0 field means "not defined": nothing is drawn for it and NOT DEFINED is printed. */
+    column: com.civileg.app.utils.ColumnStarterData? = null,
+    /** Steel yield (MPa) for the dowel lap; 0 = lap not defined. */
+    fyMpa: Double = 0.0,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -250,6 +254,29 @@ fun ProfessionalFootingDrawing(
                 )
                 // Column cross hatching
                 drawHatchPattern(cL, cT, colDrawW, colDrawD, spacing = 5f, angleDeg = -45f, color = Color(0x66666666))
+                // Column ties and bars inside the outline (only when the column data defines them)
+                val cdP = column ?: com.civileg.app.utils.ColumnStarterData()
+                val coverPxP = (cover * scale).toFloat()
+                if (cdP.tiesDefined) {
+                    drawRect(
+                        color = C.StirrupPurple,
+                        topLeft = Offset(cL + coverPxP, cT + coverPxP),
+                        size = Size((colDrawW - 2f * coverPxP).coerceAtLeast(1f), (colDrawD - 2f * coverPxP).coerceAtLeast(1f)),
+                        style = Stroke(width = cfg.strokeDefault)
+                    )
+                }
+                if (cdP.dowelsDefined) {
+                    val insetP = ((cover + (if (cdP.tiesDefined) cdP.tieDiaMm else 0.0) + cdP.barDiaMm / 2.0) * scale).toFloat()
+                    val posP = com.civileg.app.utils.ElementDxfDrawings.columnBarPositions(
+                        cdP.barCount, (cL + insetP).toDouble(), (cT + insetP).toDouble(),
+                        (cL + colDrawW - insetP).toDouble(), (cT + colDrawD - insetP).toDouble()
+                    )
+                    if (posP != null && colDrawW > 2f * insetP && colDrawD > 2f * insetP) {
+                        for ((px, py) in posP) {
+                            drawCircle(color = C.AccentCyan, radius = ((cdP.barDiaMm / 2.0) * scale).toFloat().coerceAtLeast(2.5f), center = Offset(px.toFloat(), py.toFloat()))
+                        }
+                    }
+                }
 
                 // ── Punching shear perimeter ───────────────────────
                 val d = safeThick - cover
@@ -559,6 +586,57 @@ fun ProfessionalFootingDrawing(
             size = Size(secSpanPx, thickPx),
             style = Stroke(width = 2.5f)
         )
+
+        // Column dowels and ties in section (only what the column data supports)
+        run {
+            val cdS = column ?: com.civileg.app.utils.ColumnStarterData()
+            val vs = thickPx / thickMm.toFloat()
+            val tieD = if (cdS.tiesDefined) cdS.tieDiaMm else 0.0
+            val footYmm = cover + 2.0 * rebarXDia + cdS.barDiaMm / 2.0  // dowel foot rests on the top mesh layer
+            val colLeftS = sCenterX - colWpx / 2f
+            if (cdS.tiesDefined) {
+                var tyMm = footYmm
+                var nT = 0
+                while (tyMm <= thickMm && nT < 80) {
+                    val ty = sBottom - (tyMm * vs).toFloat()
+                    drawLine(C.StirrupPurple, Offset(colLeftS + (cover * secScale).toFloat(), ty), Offset(colLeftS + colWpx - (cover * secScale).toFloat(), ty), strokeWidth = cfg.strokeDefault)
+                    tyMm += cdS.tieSpacingMm
+                    nT++
+                }
+            }
+            var embedS = 0.0
+            if (cdS.dowelsDefined) {
+                val insetS = ((cover + tieD + cdS.barDiaMm / 2.0) * secScale).toFloat()
+                val xL = colLeftS + insetS
+                val xR = colLeftS + colWpx - insetS
+                if (xR > xL) {
+                    val footY = sBottom - (footYmm * vs).toFloat()
+                    val topYs = sTop - colHpx + 4f
+                    val legWant = (12.0 * cdS.barDiaMm * secScale).toFloat()  // 90 deg hook 12 db, SBC 304-CR-2018 Table 25.3.1 p.211
+                    val leg = min(legWant, (xL - sLeft - (cover * secScale).toFloat()).coerceAtLeast(0f))
+                    val sw = cfg.strokeRebar
+                    drawLine(C.AccentCyan, Offset(xL, topYs), Offset(xL, footY), strokeWidth = sw)
+                    drawLine(C.AccentCyan, Offset(xL, footY), Offset(xL - leg, footY), strokeWidth = sw)
+                    drawLine(C.AccentCyan, Offset(xR, topYs), Offset(xR, footY), strokeWidth = sw)
+                    drawLine(C.AccentCyan, Offset(xR, footY), Offset(xR + leg, footY), strokeWidth = sw)
+                    embedS = thickMm - footYmm
+                }
+            }
+            val lapS: Double? = if (cdS.dowelsDefined && designCode != DesignCode.ECP && fyMpa > 0.0 && fyMpa <= 420.0)
+                com.civileg.app.utils.ElementDxfDrawings.Detailing.lsc(cdS.barDiaMm, fyMpa) else null
+            fun f0(v: Double) = v.roundToInt().toString()
+            val noteLines = listOf(
+                if (cdS.dowelsDefined) "DOWELS ${cdS.barCount} dia ${f0(cdS.barDiaMm)}, HOOK 12 db, e=${f0(embedS)}" else "DOWELS: NOT DEFINED",
+                if (cdS.dowelsDefined) (if (lapS != null) "LAP ls=${f0(lapS)} (SBC 25.5.5.1a)" else "LAP: NOT DEFINED") else "LAP / EMBEDMENT: NOT DEFINED",
+                if (cdS.tiesDefined) "TIES dia ${f0(cdS.tieDiaMm)} @ ${f0(cdS.tieSpacingMm)} THROUGH FOOTING" else "TIES: NOT DEFINED",
+                if (cdS.heightDefined) "COLUMN HEIGHT Hc=${f0(cdS.columnHeightMm)}" else "COLUMN HEIGHT: NOT DEFINED"
+            )
+            val nSize = cfg.annotationTextSmall
+            val nX = min(sCenterX + colWpx / 2f + 14f, w - margin - 30f * nSize * 0.55f)
+            noteLines.forEachIndexed { i, t ->
+                drawTextAnnotated(t, nX, sTop - 8f - (noteLines.size - 1 - i) * nSize * 1.3f, C.AccentCyan, nSize)
+            }
+        }
 
         // Cover dimension
         val coverPx = (cover * secScale).toFloat().coerceIn(3f, 12f)

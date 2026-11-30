@@ -2781,6 +2781,13 @@
     <string name="plan2d_y_spans">فتحات المحور Y (مم، مفصولة بفواصل)</string>
     <string name="plan2d_apply_grid">تطبيق الشبكة</string>
     <string name="plan2d_add_column_type">إضافة نوع عمود</string>
+    <string name="footing_col_starter_title">أسياخ بداية العمود (للرسم)</string>
+    <string name="footing_col_starter_hint">اختياري. الحقل الفارغ = غير محدد، ولا يُرسم ولا يُفترض شيء. لا يدخل في التصميم.</string>
+    <string name="footing_col_bar_dia">قطر سيخ العمود (مم)</string>
+    <string name="footing_col_bar_count">عدد أسياخ العمود (الحد الأدنى 4)</string>
+    <string name="footing_col_tie_dia">قطر كانة العمود (مم)</string>
+    <string name="footing_col_tie_spacing">تباعد كانات العمود (مم)</string>
+    <string name="footing_col_height">ارتفاع العمود (مم)</string>
     <string name="plan2d_add_footing_type">إضافة نوع قاعدة</string>
     <string name="plan2d_quantities_title">الكميات</string>
     <string name="plan2d_quantities_note">مقروءة من نتائج التصميم. اختر نوعاً ثم اضغط عقدة الشبكة للوضع، واضغطها مرة أخرى للحذف.</string>

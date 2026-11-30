@@ -12,6 +12,23 @@ package com.civileg.app.utils
  * These factories make [ExportManager.exportReportAndDxf] real: pass the produced
  * [DxfDrawable] alongside the report inputs to emit PDF + DXF in one call.
  */
+/**
+ * Column data a footing sheet may draw (dowels, ties, height). Every field is entered by the user or taken from a column design;
+ * a value of 0 means "not defined" and the sheet prints NOT DEFINED instead of drawing it. Nothing here has a default value
+ * the drawing could take for a real one.
+ */
+data class ColumnStarterData(
+    val barDiaMm: Double = 0.0,
+    val barCount: Int = 0,
+    val tieDiaMm: Double = 0.0,
+    val tieSpacingMm: Double = 0.0,
+    val columnHeightMm: Double = 0.0
+) {
+    val dowelsDefined: Boolean get() = barDiaMm > 0.0 && barCount >= 4
+    val tiesDefined: Boolean get() = tieDiaMm > 0.0 && tieSpacingMm > 0.0
+    val heightDefined: Boolean get() = columnHeightMm > 0.0
+}
+
 object ElementDxfDrawings {
 
     // ───────────────────────────────────────────────────────────────────────────
@@ -583,7 +600,8 @@ object ElementDxfDrawings {
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
         code: String = "SBC",
-        reviewNotes: List<String> = emptyList()
+        reviewNotes: List<String> = emptyList(),
+        column: ColumnStarterData? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
@@ -596,8 +614,14 @@ object ElementDxfDrawings {
         val colD = columnDepthMm.coerceAtLeast(0.0)
         val abar = Math.PI * barDiaMm * barDiaMm / 4.0
         val haveMat = fyMpa > 0.0 && fcuMpa > 0.0
-        val stub = 600.0
-        val planY = thicknessMm + stub + 1500.0
+        // Column starter data (dowels, ties, height). Drawn only when defined; otherwise NOT DEFINED is printed.
+        val cdat = column ?: ColumnStarterData()
+        val dowelsOk = cdat.dowelsDefined && colW > 0.0 && colD > 0.0
+        val tiesOk = cdat.tiesDefined && colW > 0.0 && colD > 0.0
+        // Compression lap, SBC 304-CR-2018 25.5.5.1(a) p.205, valid for fy up to 420 MPa only; no lap value is invented otherwise.
+        val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
+        val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
+        val planY = thicknessMm + stub + 1900.0
         val H = planY + lengthMm + 500.0
         val panelLeft = widthMm + 1600.0
         val panelW = maxOf(2400.0, widthMm * 1.1)
@@ -615,6 +639,22 @@ object ElementDxfDrawings {
         for (i in 0 until planBarsL) {
             val xx = coverMm + i * (widthMm - 2.0 * coverMm) / maxOf(planBarsL - 1, 1)
             ex.addLine2D(xx, planY + coverMm, xx, planY + lengthMm - coverMm, "0_REBAR_BOTTOM")
+        }
+        if (colW > 0.0 && colD > 0.0) {
+            val pcx0 = (widthMm - colW) / 2.0
+            val pcy0 = planY + (lengthMm - colD) / 2.0
+            if (tiesOk) ex.rect(pcx0 + coverMm, pcy0 + coverMm, colW - 2.0 * coverMm, colD - 2.0 * coverMm, "STIRRUPS")
+            if (dowelsOk) {
+                val inset = coverMm + (if (tiesOk) cdat.tieDiaMm else 0.0) + cdat.barDiaMm / 2.0
+                val pos = columnBarPositions(cdat.barCount, pcx0 + inset, pcy0 + inset, pcx0 + colW - inset, pcy0 + colD - inset)
+                if (pos != null && colW - 2.0 * inset > 0.0 && colD - 2.0 * inset > 0.0) {
+                    for ((bx, by) in pos) ex.rebar(bx, by, cdat.barDiaMm)
+                } else {
+                    ex.addText(0.0, planY - 520.0, "COLUMN BAR ARRANGEMENT: NOT DEFINED", r * 0.7, "TEXT")
+                }
+            } else {
+                ex.addText(0.0, planY - 520.0, "COLUMN BARS IN PLAN: NOT DEFINED", r * 0.7, "TEXT")
+            }
         }
         ex.addDimensionH(0.0, widthMm, planY - 250.0, fmt(widthMm), offset = 100.0)
         ex.addDimensionV(planY, planY + lengthMm, widthMm + 250.0, fmt(lengthMm), offset = 100.0)
@@ -635,6 +675,52 @@ object ElementDxfDrawings {
         var n2 = 0
         while (xx < widthMm - coverMm - sp * 0.5 && n2 < 80) { ex.rebar(xx, yb2, barDiaMm); xx += sp; n2++ }
         ex.addDimensionV(0.0, thicknessMm, widthMm + 250.0, fmt(thicknessMm), offset = 100.0)
+        // Column dowels and ties in section (only what the column data supports).
+        var embedMm = 0.0
+        var hookLegMm = 0.0
+        var hookFits = true
+        if (colW > 0.0) {
+            val cx0s = (widthMm - colW) / 2.0
+            val tieD = if (tiesOk) cdat.tieDiaMm else 0.0
+            val footY = coverMm + 2.0 * barDiaMm + cdat.barDiaMm / 2.0  // dowel foot rests on the top layer of the mesh
+            val topY = thicknessMm + (lapMm ?: stub)
+            if (tiesOk) {
+                var ty = footY
+                var nT = 0
+                while (ty <= thicknessMm + stub - 50.0 && nT < 80) {
+                    ex.addLine2D(cx0s + coverMm, ty, cx0s + colW - coverMm, ty, "STIRRUPS")
+                    ty += cdat.tieSpacingMm
+                    nT++
+                }
+            }
+            if (dowelsOk) {
+                val inset = coverMm + tieD + cdat.barDiaMm / 2.0
+                val xL = cx0s + inset
+                val xR = cx0s + colW - inset
+                if (xR > xL) {
+                    val legWant = 12.0 * cdat.barDiaMm  // 90 deg hook extension 12 db, SBC 304-CR-2018 Table 25.3.1 p.211
+                    val legAvail = xL - coverMm
+                    hookLegMm = minOf(legWant, legAvail)
+                    hookFits = legAvail >= legWant
+                    ex.addPolyline(listOf(xL to topY, xL to footY, (xL - hookLegMm) to footY), "REBAR")
+                    ex.addPolyline(listOf(xR to topY, xR to footY, (xR + hookLegMm) to footY), "REBAR")
+                    embedMm = thicknessMm - footY
+                    if (lapMm != null) ex.addDimensionV(thicknessMm, topY, cx0s + colW, "ls=" + fmt(lapMm), offset = 120.0)
+                    ex.addDimensionV(footY, thicknessMm, cx0s + colW, "e=" + fmt(embedMm), offset = 120.0)
+                }
+            }
+            val ly = thicknessMm + stub + 1100.0
+            ex.addText(0.0, ly, if (dowelsOk) "DOWELS: ${cdat.barCount} Ø${fmt(cdat.barDiaMm)} (FROM COLUMN DATA)" else "DOWELS: NOT DEFINED (NO COLUMN BAR DATA)", r * 0.7, "TEXT")
+            ex.addText(0.0, ly - 100.0, if (tiesOk) "TIES: Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} THROUGH THE FOOTING DEPTH" else "TIES: NOT DEFINED (NO COLUMN TIE DATA)", r * 0.7, "TEXT")
+            ex.addText(0.0, ly - 200.0, if (cdat.heightDefined) "COLUMN HEIGHT Hc = ${fmt(cdat.columnHeightMm)} (STUB SHOWN BROKEN)" else "COLUMN HEIGHT: NOT DEFINED", r * 0.7, "TEXT")
+            if (dowelsOk && lapMm == null) ex.addText(0.0, ly - 300.0, "DOWEL LAP: NOT DEFINED (" + (if (code == "ECP") "NO ECP LAP VALUE CITED" else "SBC 25.5.5.1(a) COVERS fy <= 420 MPa") + ")", r * 0.7, "TEXT")
+            if (cdat.heightDefined) {
+                // break marks across the stub top
+                val by0 = thicknessMm + stub
+                ex.addLine2D(cx0s - 40.0, by0 - 30.0, cx0s + colW + 40.0, by0 + 30.0, "COLUMNS")
+                ex.addLine2D(cx0s - 40.0, by0 - 90.0, cx0s + colW + 40.0, by0 - 30.0, "COLUMNS")
+            }
+        }
         // Section dimensions as in a detail sheet: projection, column width, projection (all from the calc inputs).
         if (colW > 0.0) {
             val cx0 = (widthMm - colW) / 2.0
@@ -691,7 +777,50 @@ object ElementDxfDrawings {
                 anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
             }
         }
+        if (dowelsOk) {
+            val dbC = cdat.barDiaMm
+            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304-CR-2018 Table 25.3.1 p.211)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
+            if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a) p.205, compression lap, fy up to 420 MPa)"
+            if (haveMat) {
+                val reqEmb: Double
+                val src: String
+                if (code == "ECP") {
+                    val f = when {
+                        fyMpa <= 280.0 -> if (fcuMpa <= 20.0) 38.0 else if (fcuMpa <= 25.0) 36.0 else 35.0
+                        fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
+                        else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
+                    }
+                    reqEmb = f * dbC
+                    src = "${f.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, tension value used, conservative for a compression dowel)"
+                } else {
+                    reqEmb = Detailing.ldc(dbC, fyMpa, 0.8 * fcuMpa)
+                    src = "ldc (SBC 304-CR-2018 25.4.9.1-2 p.204, fc' = 0.8 fcu assumed)"
+                }
+                anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
+            }
+        } else {
+            anchorNotes += "Column dowels: NOT DEFINED (no column bar data entered). Not drawn."
+        }
+        anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
+        anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
         ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", reviewNotes + anchorNotes)
+    }
+
+    /**
+     * Column bar positions in plan for a rectangle of bar centres (x1,y1)-(x2,y2): 4 corner bars, plus an equal number per face
+     * when (count - 4) divides by 4. Any other count has no arrangement defined, so null (nothing is guessed).
+     */
+    fun columnBarPositions(count: Int, x1: Double, y1: Double, x2: Double, y2: Double): List<Pair<Double, Double>>? {
+        if (count < 4 || (count - 4) % 4 != 0) return null
+        val k = (count - 4) / 4
+        val pts = ArrayList<Pair<Double, Double>>()
+        pts += x1 to y1; pts += x2 to y1; pts += x1 to y2; pts += x2 to y2
+        for (i in 1..k) {
+            val fx = x1 + (x2 - x1) * i / (k + 1)
+            val fy = y1 + (y2 - y1) * i / (k + 1)
+            pts += fx to y1; pts += fx to y2; pts += x1 to fy; pts += x2 to fy
+        }
+        return pts
     }
 
 
