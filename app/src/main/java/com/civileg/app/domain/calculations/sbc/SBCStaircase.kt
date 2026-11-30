@@ -225,7 +225,7 @@ class SBCStaircase : StaircaseDesign {
 
         // SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min on the gross area Ag = b x h.
         // fy < 420: 0.0020 Ag; fy >= 420: greater of 0.0018 x 420 / fy and 0.0014, times Ag.
-        val minSteelRatio = if (input.fy < 420.0) SBC_MIN_STEEL_RATIO else max(0.0018 * 420.0 / input.fy, 0.0014)
+        val minSteelRatio = minSteelRatioFor(input.fy)
         val minSteelArea = minSteelRatio * b * waistThickness
 
         if (astRequired < minSteelArea) {
@@ -250,7 +250,7 @@ class SBCStaircase : StaircaseDesign {
         // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
         // ECP 203 rule (6-2-1-3-2 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
-        val distAreaFinal = minSteelRatio * b * waistThickness
+        val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
         val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
         val distributionRebarArea = parseBarArea(distributionRebar)
 
@@ -428,6 +428,13 @@ class SBCStaircase : StaircaseDesign {
         val spacing = 1000.0 / numBars
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
+
+    /** SBC 304-CR-18 Table 7.6.1.1 (printed 48) / Table 24.4.3.2 (printed 197), checked on the page images. */
+    internal fun minSteelRatioFor(fy: Double): Double =
+        if (fy < 420.0) SBC_MIN_STEEL_RATIO else max(0.0018 * 420.0 / fy, 0.0014)
+
+    /** Required distribution steel, mm2 per metre of flight length: ratio x 1000 x h. Does not depend on the main steel. */
+    internal fun distributionAreaPerM(fy: Double, hMm: Double): Double = minSteelRatioFor(fy) * 1000.0 * hMm
 
     /**
      * Distribution (shrinkage and temperature) bars, mm2 per metre of flight length, spacing along the flight.

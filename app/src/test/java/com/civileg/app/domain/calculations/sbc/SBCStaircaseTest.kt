@@ -286,4 +286,12 @@ class SBCStaircaseTest {
         // requirement governs: 400 mm2/m with dia 10 -> 196 -> 190
         assertEquals(190, distSpacing(engine.selectDistBars(400.0, 200.0)))
     }
+
+    @Test
+    fun `distribution area is ratio times b x h independent of main steel`() {
+        assertEquals(400.0, engine.distributionAreaPerM(360.0, 200.0), 1e-9)
+        assertEquals(360.0, engine.distributionAreaPerM(420.0, 200.0), 1e-9)
+        assertEquals(302.4, engine.distributionAreaPerM(500.0, 200.0), 1e-9)
+        assertEquals(0.0014, engine.minSteelRatioFor(600.0), 1e-12)
+    }
 }

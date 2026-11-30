@@ -235,11 +235,7 @@ class ACIStaircase : StaircaseDesign {
         // (page 143 of the supplied bilingual translation; Ag = b x h):
         // - deformed bars, fy < 420 MPa: 0.0020 Ag
         // - deformed bars, fy >= 420 MPa: greater of 0.0018 x 420 / fy and 0.0014, times Ag
-        val minSteelRatio = if (input.fy < 420.0) {
-            0.0020
-        } else {
-            max(0.0018 * 420.0 / input.fy, 0.0014)
-        }
+        val minSteelRatio = minSteelRatioFor(input.fy)
         val minSteelArea = minSteelRatio * b * waistThickness
 
         if (astRequired < minSteelArea) {
@@ -264,8 +260,7 @@ class ACIStaircase : StaircaseDesign {
         // clause supplies it, so it is not used.
         // ACI 318-14 Table 24.4.3.2 (printed page 636 of the supplied translation): same ratios as Table 7.6.1.1,
         // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
-        val distAreaMin = minSteelRatio * b * waistThickness
-        val distAreaFinal = distAreaMin
+        val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
         // distAreaFinal is mm2 per metre of flight length; the bars run across the width and are spaced along the flight.
         val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
         val distributionRebarArea = parseDistBarArea(distributionRebar)
@@ -451,6 +446,13 @@ class ACIStaircase : StaircaseDesign {
         val spacing = 1000.0 / numBars
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
+
+    /** ACI 318-14 Table 7.6.1.1 / Table 24.4.3.2: 0.0020 below fy 420, else greater of 0.0018x420/fy and 0.0014. */
+    internal fun minSteelRatioFor(fy: Double): Double =
+        if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
+
+    /** Required distribution steel, mm2 per metre of flight length: ratio x 1000 x h. Does not depend on the main steel. */
+    internal fun distributionAreaPerM(fy: Double, hMm: Double): Double = minSteelRatioFor(fy) * 1000.0 * hMm
 
     /**
      * Distribution (shrinkage and temperature) bars. [requiredAreaPerM] is mm2 per metre of flight length;
