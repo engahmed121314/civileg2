@@ -5,11 +5,70 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
-class ECPSlab : SlabDesign {
+/**
+ * @param coverMm clear cover to the outer bar layer, mm. Default 20 = ECP 203-2025 Table 4-13 (printed p.4-72), slab, exposure class 1.
+ * @param barDiaMm bar diameter assumed for the effective depth, mm: d = t - cover - barDia/2 for the bottom layer (default 12, the former "-6").
+ */
+class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double = 12.0) : SlabDesign {
     
+    /** Outcome of a serviceability exemption test: [exempt] false means the check is required and not implemented. */
+    data class Exemption(val exempt: Boolean, val value: Double, val limit: Double, val unit: String, val text: String)
+
     companion object {
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
+
+        /**
+         * ECP 203-2025 Table 4-13 (printed p.4-72), "walls and solid slabs" columns, exposure classes 1..4:
+         * fcu <= 25 N/mm2: 20, 25, 30, 40 mm; fcu > 25 N/mm2: 20, 20, 25, 35 mm. The table note also requires cover >= the largest bar diameter,
+         * applied by the caller.
+         */
+        fun slabCover(exposureClass: Int, fcu: Double): Double {
+            require(exposureClass in 1..4) { "Exposure class must be 1 to 4 (ECP 203-2025 Table 4-13)" }
+            val high = fcu > 25.0
+            return when (exposureClass) {
+                1 -> 20.0
+                2 -> if (high) 20.0 else 25.0
+                3 -> if (high) 25.0 else 30.0
+                else -> if (high) 35.0 else 40.0
+            }
+        }
+
+        /**
+         * Deflection-check exemption, ECP 203-2025 4-3-1-3-1 (printed p.4-64 to 4-66). Applies only to ordinary buildings with
+         * live load <= 5 kN/m2 and span < 6 m (strict, the conservative reading of the text; the Table 4-10 title says "<= 6 m").
+         * The 4-3-1-3-1 item c/d condition (no brittle partitions or finishes that deflection could damage) is not an input of this page and is assumed met.
+         * One-way, simply supported solid slab: Ln/t <= 25 (Table 4-10), divided by (0.40 + fy/700) (Eq 4-81) when fy is not 420, fy <= 500.
+         * Two-way, simply supported (beta_p = 0): t >= max(100 mm, a(0.85 + fy/1600) / (15 + 25/(b/a) + 10 beta_p)) (Eq 4-82), a = short span, b = long span.
+         */
+        fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double): Exemption {
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a, p.4-64)")
+            if (shortSpanMm >= 6000.0) return Exemption(false, 0.0, 0.0, "", "span >= 6 m (4-3-1-3-1 item a, p.4-64)")
+            if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b, p.4-65)")
+            return if (oneWay) {
+                val limit = 25.0 / (0.40 + fy / 700.0)
+                val ratio = shortSpanMm / thicknessMm
+                Exemption(ratio <= limit, ratio, limit, "L/t", "Table 4-10 simply supported solid slab: L/t = ${"%.1f".format(ratio)} vs ${"%.1f".format(limit)} (25 / (0.40 + fy/700), Eq 4-81)")
+            } else {
+                val a = shortSpanMm
+                val b = longSpanMm
+                val tReq = max(100.0, a * (0.85 + fy / 1600.0) / (15.0 + 25.0 / (b / a)))
+                Exemption(thicknessMm >= tReq, thicknessMm, tReq, "mm", "Eq 4-82 (p.4-66), simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm")
+            }
+        }
+
+        /**
+         * Crack-width check exemption, ECP 203-2025 4-3-2-4 item a.1 (printed p.4-72): fy <= 420, exposure class 1 or 2 ("sections one and two"),
+         * live load <= 5 kN/m2, solid slab t <= 160 mm. Outside this a crack-width check (4-3-2-6, classes 3 and 4) is required and is not implemented.
+         */
+        fun crackExemption(exposureClass: Int, fy: Double, liveLoad: Double, thicknessMm: Double): Exemption {
+            val why = ArrayList<String>()
+            if (fy > 420.0) why += "fy > 420"
+            if (exposureClass > 2) why += "exposure class $exposureClass"
+            if (liveLoad > 5.0) why += "live load > 5 kN/m2"
+            if (thicknessMm > 160.0) why += "t > 160 mm"
+            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1 (p.4-72): fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + ") and not implemented")
+        }
     }
 
     override fun designOneWaySlab(
@@ -32,7 +91,8 @@ class ECPSlab : SlabDesign {
         clearSpan: Double,
         designMoment: Double,
         designShear: Double,
-        minThickness: Double
+        minThickness: Double,
+        layerOffset: Double = 0.0   // mm: a bar layer placed on top of the bottom layer has d reduced by one bar diameter
     ): SlabDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -44,7 +104,7 @@ class ECPSlab : SlabDesign {
         
         // عرض الوحدة = 1 متر = 1000 مم
         val width = 1000.0
-        val effectiveDepth = slabThickness - getMinCover() - 6  // تقريب للحديد (يفترض سيخ 12 مم)
+        val effectiveDepth = slabThickness - getMinCover() - barDiaMm / 2.0 - layerOffset  // d = t - cover - db/2 (- db for the second layer)
         
         // حساب التسليح للانحناء - K-method حسب ECP 203 البند 4-2-2-1
         // Mu يجب أن يكون العزم التصميمي (Ultimate) بدون قسمة على معامل التحميل
@@ -165,7 +225,8 @@ class ECPSlab : SlabDesign {
         val MuLong = coefficients.positiveLong * totalLoad * longSpan * longSpan / 1_000_000.0 // kN.m/m
         val resultLong = designSlabStrip(
             fcu, fy, slabThickness, longSpan,
-            MuLong, totalLoad * longSpan / 2000.0, tMinTwo
+            MuLong, totalLoad * longSpan / 2000.0, tMinTwo,
+            layerOffset = barDiaMm   // long-span bars sit on the short-span bars: d is one bar diameter less (El-Leithy Solid Slabs p.94, d = ts-20 / ts-30)
         )
         
         return TwoWaySlabResult(
@@ -270,5 +331,5 @@ class ECPSlab : SlabDesign {
 
     override fun getMinReinforcementRatio(): Double = 0.0013 // 0.13% Ag
     override fun getMaxBarSpacing(): Double = 200.0
-    override fun getMinCover(): Double = 20.0 // 20 مم للبلاطات المحمية
+    override fun getMinCover(): Double = coverMm
 }

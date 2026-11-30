@@ -25,6 +25,7 @@ import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.PileDesignResult
+import com.civileg.app.domain.calculations.ecp.ECPSlab
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.calculations.ecp.SteelDesignEngine
 import com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine
@@ -317,12 +318,23 @@ class CalculatorEngine @Inject constructor(
         val barBondClass: com.civileg.app.domain.entities.BarBondClass? = null,
         /** Deflection/serviceability qualification; FALSE = not assessed
          * (explicit absence, not a pass), even with a declared bond class. */
-        val serviceabilityAssessed: Boolean = false
+        val serviceabilityAssessed: Boolean = false,
+        /** Clear cover used by the engine for d; 0 = not recorded (legacy). The drawing must use this value. */
+        val coverMm: Double = 0.0,
+        /** Exposure class (ECP 203-2025 Table 4-13) the cover was taken for; 0 = not applicable/not recorded. */
+        val exposureClass: Int = 0,
+        /** Top mesh required for t > 160 mm (ECP 203-2025 6-2-1-2-3 item 9, p.6-7): provided bar, spacing 0 = none. */
+        val topMeshBar: ReinforcementBar = ReinforcementBar(),
+        val topMeshRequired: Double = 0.0
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
          * components and legacy payloads can never carry it. FALSE for all
          * current results because serviceability is unassessed. */
+        /** One verdict for the solid-slab page: every computed check passes AND serviceability is assessed. A failing check is a FAIL regardless of this. */
+        val verdictComplete: Boolean
+            get() = isSafe && serviceabilityAssessed
+
         val engineeringAcceptance: Boolean
             get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN
     }
@@ -1726,7 +1738,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -1844,7 +1856,9 @@ class CalculatorEngine @Inject constructor(
             // 0.87·fy lever arm to every code, so ACI and SBC silently returned ECP numbers.
             // The engine now owns the code-dependent design; this block only maps its result
             // onto SlabResult. lx/ly are metres here, the engines work in mm.
-            val slabEngine = CalculationFactory.getSlabDesign(domainCode)
+            // ECP: cover from Table 4-13 for the chosen exposure class (never less than the bar diameter) and d from the real bar diameter.
+            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode).getMinCover()
+            val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
             val shortM = min(lx, ly)
             val longM = max(lx, ly)
             val shortSpan = shortM * 1000.0
@@ -1919,13 +1933,37 @@ class CalculatorEngine @Inject constructor(
                 secondaryProvided >= secondaryRequired - 1e-6
             val secondaryBar = ReinforcementBar(spacing = secondarySpacing, diameter = preferredDiameter)
 
+            val isEcp = domainCode == DesignCode.ECP
+            // ECP 203-2025 6-2-1-2-3 item 9 (printed p.6-7): slab thicker than 160 mm needs a top mesh of at least 20 % of the main steel and at least 5 bars of 8 mm per m.
+            val topMeshReq = if (isEcp && ts > 160.0) max(0.2 * mainProvided, 5.0 * PI / 4.0 * 8.0 * 8.0) else 0.0
+            val topDia = if (topMeshReq > 0.0 && PI / 4.0 * 64.0 * 1000.0 / 50.0 < topMeshReq) preferredDiameter else 8
+            val topSpacing = if (topMeshReq > 0.0) (PI / 4.0 * topDia * topDia * 1000.0 / topMeshReq).coerceIn(50.0, 200.0) else 0.0
+            val topMeshProv = if (topMeshReq > 0.0) PI / 4.0 * topDia * topDia * 1000.0 / topSpacing else 0.0
+            val topMeshSafe = topMeshProv >= topMeshReq - 1e-6
+            val topMeshBar = if (topMeshReq > 0.0) ReinforcementBar(spacing = topSpacing, diameter = topDia) else ReinforcementBar(spacing = 0.0)
+
             val concreteVol = lx * ly * ts / 1000.0
-            val steelW = (mainProvided + secondaryProvided) * lx * ly * 7850.0 / 1e6
+            val steelW = (mainProvided + secondaryProvided + topMeshProv * 2.0) * lx * ly * 7850.0 / 1e6
             val costVal = concreteVol * 120.0 + steelW * 1.5
             val vu = wu * shortM / 2.0
             val flexureSafe = mainProvided >= mainRequired - 1e-6
             val shearSafe = vu <= mainRes.shearCapacity
             val thicknessSafe = ts >= mainRes.minThickness
+            // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
+            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad) else null
+            val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
+            val serviceabilityDone = defl != null && crack != null && defl.exempt && crack.exempt
+            val serviceChecks = buildList {
+                if (defl != null) add(DesignSafetyCheck(if (defl.exempt) "Deflection (check exempt)" else "Deflection (required, NOT ASSESSED)", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt))
+                if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
+            }
+            val serviceNotes = buildList {
+                add("Supports: all edges simply supported (continuous or fixed edges are not supported on this page); no support top steel is designed")
+                if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt, " else "check required, NOT ASSESSED, ") + defl.text)
+                if (crack != null) add("Cracking: " + crack.text)
+                if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13 p.4-72, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (El-Leithy Solid Slabs p.94)")
+                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9 p.6-7): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+            }
 
             val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
             val steps = listOf(
@@ -1982,7 +2020,7 @@ class CalculatorEngine @Inject constructor(
                 thickness = ts,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
                 // too-thin slab can never be reported as SAFE with all three codes.
-                isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe,
+                isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe && topMeshSafe,
                 code = code,
                 reinforcementMain = ReinforcementBar(spacing = mainSpacing, diameter = preferredDiameter, weightKg = steelW),
                 reinforcementSecondary = secondaryBar,
@@ -1999,8 +2037,13 @@ class CalculatorEngine @Inject constructor(
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
                     DesignSafetyCheck("Min Thickness", ts, mainRes.minThickness, "mm", thicknessSafe)
-                ),
-                suggestions = mainRes.warnings + mainRes.codeNotes,
+                ) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe)) else emptyList()) + serviceChecks,
+                suggestions = mainRes.warnings + mainRes.codeNotes + serviceNotes,
+                serviceabilityAssessed = serviceabilityDone,
+                coverMm = slabCover,
+                exposureClass = if (isEcp) exposureClass else 0,
+                topMeshBar = topMeshBar,
+                topMeshRequired = topMeshReq,
                 calculationSteps = steps
             )
         } catch (e: Exception) {
