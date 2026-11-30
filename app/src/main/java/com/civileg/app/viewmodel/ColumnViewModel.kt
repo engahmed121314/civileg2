@@ -335,6 +335,20 @@ class ColumnViewModel @Inject constructor(
                     } else {
                         // Auto: show what the typed diameter would need, without changing the design.
                         fit = bar.check(fitIn, dia)
+                        // The automatic bars themselves must fit the section. If they do not, draw and report the layout that does
+                        // (least steel that fits), or stop with "no valid layout": never draw a layout the page has rejected.
+                        val autoFit = bar.check(fitIn, auto.reinforcement.diameter, auto.reinforcement.numBars)
+                        if (!autoFit.fits) {
+                            val choice = bar.economic(fitIn)
+                            val cf = choice.fit
+                            if (cf == null) {
+                                val msg = "No valid bar layout fits this section (automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} do not fit): ${choice.reason} / لا يوجد توزيع حديد صالح للمقطع"
+                                _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(msg), rebarFit = fit, rebarChoiceNote = msg) }
+                                return@launch
+                            }
+                            note = "Automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} do not fit the section. Results and drawing use ${cf.count} dia ${cf.diameter}: ${choice.reason}"
+                            useDia = cf.diameter; useBars = cf.count; useAuto = false
+                        }
                     }
                 }
                 val res = if (useAuto) auto else calculatorEngine.designColumn(

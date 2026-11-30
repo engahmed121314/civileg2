@@ -624,10 +624,7 @@ fun SlabScreen(
                     }
                 }
 
-                item {
-                    AppText(stringResource(R.string.slab_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    SlabFormulasCard()
-                }
+                // The generic equation card was placeholder text, not the method of the selected code edition; the engine steps card above is the record.
 
                 item {
                     val pdfErrorMsg = stringResource(R.string.beam_pdf_error)
@@ -1100,19 +1097,6 @@ private fun ResultItem(label: String, value: String) {
         AppText(value, fontWeight = FontWeight.Bold)
     }
 }
-}
-
-@Composable
-private fun SlabFormulasCard() {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            FormulaItem("1. Wu = 1.4 * DL + 1.6 * LL")
-            FormulaItem("2. Mx = Wu * Lx² / 8 (or Code Alpha/Beta Factors)")
-            FormulaItem("3. ts_min = L / Factor (Deflection check)")
-            FormulaItem("4. As = Mu / (fy/gamma_s * j * d)")
-            FormulaItem("5. Check Punching: q_p = Wu * (Area) / (Perimeter * d) < q_p_limit")
-        }
-    }
 }
 
 @Composable
