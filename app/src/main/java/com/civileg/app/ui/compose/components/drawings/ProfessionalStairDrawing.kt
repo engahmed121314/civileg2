@@ -141,7 +141,10 @@ fun ProfessionalStairDrawing(
     val dwgNetTitle = stringResource(R.string.st_dwg_net_title)
     val dwgMainFmt = stringResource(R.string.st_dwg_main)
     val dwgDistFmt = stringResource(R.string.st_dwg_dist)
-    val dwgNotBars = stringResource(R.string.st_dwg_not_bars)
+    // The 10 phi end hook is the ECP 203-2025 Fig 4-24 rule (El-Leithy). No hook rule is verified for ACI or SBC,
+    // so hooks are drawn and described only on ECP drawings.
+    val hooksVerified = designCode == DesignCode.ECP
+    val dwgNotBars = stringResource(if (hooksVerified) R.string.st_dwg_not_bars else R.string.st_dwg_not_bars_nohook)
     val dwgFinal = stringResource(R.string.st_dwg_final)
     val dwgFooterFmt = stringResource(R.string.st_dwg_footer)
     val dwgChecksFmt = stringResource(R.string.st_dwg_checks)
@@ -216,7 +219,8 @@ fun ProfessionalStairDrawing(
             mainRebarDia = mainRebarDia, mainRebarSpacing = mainRebarSpacing,
             topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing,
             distributionDia = distributionDia, distributionSpacing = distributionSpacing,
-            cover = cover, slopeAngleDeg = slopeAngleDeg
+            cover = cover, slopeAngleDeg = slopeAngleDeg,
+            hooksVerified = hooksVerified
         )
         if (false) drawElevationView(
             zoneLeft = cfg.margin, zoneTop = if (reinfElevation) ch * 0.34f else cfg.margin * 0.5f,
@@ -260,7 +264,8 @@ fun ProfessionalStairDrawing(
             hasLanding = hasLanding, landingLength = landingLength,
             mainRebarDia = mainRebarDia, mainRebarSpacing = mainRebarSpacing,
             distributionDia = distributionDia, distributionSpacing = distributionSpacing,
-            topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing
+            topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing,
+            hooksVerified = hooksVerified
         )
         } // end section/plan views
 
@@ -293,7 +298,8 @@ fun ProfessionalStairDrawing(
             topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing,
             distributionDia = distributionDia, distributionSpacing = distributionSpacing,
             cover = cover, hasLanding = hasLanding,
-            landingLength = landingLength, actualLandingThickness = actualLandingThickness
+            landingLength = landingLength, actualLandingThickness = actualLandingThickness,
+            hooksVerified = hooksVerified
         )
         } // end reinforcement table
 
@@ -330,7 +336,8 @@ private fun DrawScope.drawStairFlightSection(
     mainRebarDia: Double, mainRebarSpacing: Double,
     topRebarDia: Double, topRebarSpacing: Double,
     distributionDia: Double, distributionSpacing: Double,
-    cover: Double, slopeAngleDeg: Double
+    cover: Double, slopeAngleDeg: Double,
+    hooksVerified: Boolean
 ) {
     val zoneW = zoneRight - zoneLeft
     val zoneH = zoneBottom - zoneTop
@@ -383,7 +390,7 @@ private fun DrawScope.drawStairFlightSection(
         // End hooks: main bar bent up into both supports (El-Leithy Stairs p.15, p.17), 90 deg, extension 10 phi
         // (ECP 203-2025 Fig 4-24, printed 4-54). Drawn along the slab normal toward the top face, at least 6 px.
         val hookPx = max(10f * mainRebarDia.toFloat() * scale, 6f)
-        for (f in floatArrayOf(0f, 1f)) {
+        if (hooksVerified) for (f in floatArrayOf(0f, 1f)) {
             val h0 = along(offPx, f)
             drawLine(RebarBlue, h0, Offset(h0.x - nx * hookPx, h0.y - ny * hookPx), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
         }
@@ -1064,7 +1071,8 @@ private fun DrawScope.drawPlanView(
     hasLanding: Boolean, landingLength: Double,
     mainRebarDia: Double, mainRebarSpacing: Double,
     distributionDia: Double, distributionSpacing: Double,
-    topRebarDia: Double = 0.0, topRebarSpacing: Double = 0.0
+    topRebarDia: Double = 0.0, topRebarSpacing: Double = 0.0,
+    hooksVerified: Boolean = false
 ) {
     val zoneW = zoneRight - zoneLeft
     val zoneH = zoneBottom - zoneTop
@@ -1168,9 +1176,11 @@ private fun DrawScope.drawPlanView(
             )
             // End hooks (El-Leithy Stairs p.15, p.17: main bar bent into both supports;
             // ECP 203-2025 Fig 4-24, printed 4-54: hook extension 10 phi). Short tick, scaled, min 4 px.
-            val hook = max(10f * mainRebarDia.toFloat() * planScale, 4f)
-            drawLine(color = RebarBlue, start = Offset(planLeft + 4f, by), end = Offset(planLeft + 4f, by + hook), strokeWidth = 1.4f)
-            drawLine(color = RebarBlue, start = Offset(planLeft + stairPlanW - 4f, by), end = Offset(planLeft + stairPlanW - 4f, by + hook), strokeWidth = 1.4f)
+            if (hooksVerified) {
+                val hook = max(10f * mainRebarDia.toFloat() * planScale, 4f)
+                drawLine(color = RebarBlue, start = Offset(planLeft + 4f, by), end = Offset(planLeft + 4f, by + hook), strokeWidth = 1.4f)
+                drawLine(color = RebarBlue, start = Offset(planLeft + stairPlanW - 4f, by), end = Offset(planLeft + stairPlanW - 4f, by + hook), strokeWidth = 1.4f)
+            }
         }
     }
 
@@ -1274,7 +1284,8 @@ private fun DrawScope.drawReinforcementScheduleTable(
     topRebarDia: Double, topRebarSpacing: Double,
     distributionDia: Double, distributionSpacing: Double,
     cover: Double, hasLanding: Boolean,
-    landingLength: Double, actualLandingThickness: Double
+    landingLength: Double, actualLandingThickness: Double,
+    hooksVerified: Boolean
 ) {
     val tableLeft = 16f
     val tableW = cw - 32f
@@ -1341,7 +1352,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         "B1",
         "Ø${mainRebarDia.toInt()}",
         "@ ${mainRebarSpacing.toInt()}",
-        "Incl. 90° hk ${(10 * mainRebarDia).toInt()}",
+        if (hooksVerified) "Incl. 90° hk ${(10 * mainRebarDia).toInt()}" else "Straight, no hooks",
         "${mainBarLength.toInt()} mm (net)",
         "$mainBarCount",
         "${"%.1f".format(mainBarWeight)} kg"

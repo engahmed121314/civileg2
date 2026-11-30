@@ -692,6 +692,7 @@ fun StairScreen(
                                 viewMode = selectedViewMode,
                                 quantityReview = res.quantityReview,
                                 documentaryBasisLabel = res.documentaryBasisLabel,
+                                designCode = res.code,
                                 resultSummary = stairDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -739,6 +740,7 @@ fun StairScreen(
                         viewMode = 0,
                         quantityReview = res.quantityReview,
                                 documentaryBasisLabel = res.documentaryBasisLabel,
+                                designCode = res.code,
                                 resultSummary = stairDrawingSummary(res),
                         modifier = Modifier.fillMaxWidth()
                     )
