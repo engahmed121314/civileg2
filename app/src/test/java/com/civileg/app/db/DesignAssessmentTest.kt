@@ -81,7 +81,7 @@ class DesignAssessmentTest {
         assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.STAIRCASE, """{"codeAcceptanceComplete":false,"listedChecksFailed":false}""").assessment())
         assertEquals(DesignAssessment.FAIL, withInput(DesignType.STAIRCASE, """{"codeAcceptanceComplete":false,"listedChecksFailed":true}""").assessment())
         assertEquals(DesignAssessment.PASS, withInput(DesignType.STAIRCASE, """{"codeAcceptanceComplete":true,"listedChecksFailed":false}""").assessment())
-        assertEquals(DesignAssessment.NOT_TRACKED, withInput(DesignType.STAIRCASE, """{"codeAcceptanceComplete":false}""").assessment())
-        assertEquals(DesignAssessment.NOT_TRACKED, withInput(DesignType.STAIRCASE, "not json").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.STAIRCASE, """{"codeAcceptanceComplete":false}""").assessment())
+        assertEquals(DesignAssessment.INCOMPLETE, withInput(DesignType.STAIRCASE, "not json").assessment())
     }
 }

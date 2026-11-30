@@ -59,20 +59,20 @@ private fun Design.tankAssessment(): DesignAssessment = try {
 /**
  * Stair rows save codeAcceptanceComplete and listedChecksFailed in inputData (a saved stair is always isSafe=false).
  * listedChecksFailed true = FAIL; false with incomplete acceptance = INCOMPLETE (pending, not failed); false and complete = PASS.
- * Rows saved before listedChecksFailed existed (or bad JSON) stay NOT_TRACKED, i.e. as stored: a failure cannot be ruled out.
+ * Rows saved before listedChecksFailed existed (or bad JSON) are INCOMPLETE (decision 10:38: saved isSafe was always false, so neither FAIL nor PASS can be claimed).
  */
 private fun Design.stairAssessment(): DesignAssessment = try {
     val o = JsonParser.parseString(inputData).asJsonObject
     val failed = o.get("listedChecksFailed")?.takeIf { !it.isJsonNull }?.asBoolean
     val complete = o.get("codeAcceptanceComplete")?.takeIf { !it.isJsonNull }?.asBoolean
     when {
-        failed == null -> DesignAssessment.NOT_TRACKED
+        failed == null -> DesignAssessment.INCOMPLETE
         failed -> DesignAssessment.FAIL
         complete == false -> DesignAssessment.INCOMPLETE
         complete == true -> DesignAssessment.PASS
-        else -> DesignAssessment.NOT_TRACKED
+        else -> DesignAssessment.INCOMPLETE
     }
-} catch (e: Exception) { DesignAssessment.NOT_TRACKED }
+} catch (e: Exception) { DesignAssessment.INCOMPLETE }
 
 /** True when the stored steel/capacity numbers are not a verified design quantity. */
 fun Design.quantitiesProvisional(): Boolean = type == DesignType.SHEAR_WALL && (assessment() == DesignAssessment.INCOMPLETE ||
