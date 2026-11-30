@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import io.mockk.mockk
 import org.junit.Test
 
 /** The retaining wall, tank and stair sheets carry the calc's own geometry and bars, with no placeholder text. */
@@ -47,7 +48,7 @@ class RetainingWallTankSheetTest {
 
     @Test
     fun retainingWallResult_carriesTheEngineGeometryTheDrawingUses() {
-        val r = CalculatorEngine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, DesignCode.ECP)
+        val r = CalculatorEngine(mockk(relaxed = true)).designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, DesignCode.ECP)
         assertEquals(400.0, r.baseThicknessMm, 1e-6)   // max(0.1 H, 0.35 m)
         assertEquals(250.0, r.stemTopThicknessMm, 1e-6)
         assertEquals(0.3 * r.baseWidth, r.toeLengthMm, 1e-6)
