@@ -35,7 +35,9 @@ interface WaffleSlabDesign {
         ribSpacing: Double,
         clearSpan: Double,
         totalLoad: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Clear cover to longitudinal steel. Legacy direct callers used 20 cover + 8 nominal link allowance. */
+        clearCover: Double = 28.0
     ): RibDesignResult
 
     /**
@@ -90,15 +92,38 @@ interface WaffleSlabDesign {
         val codeNotes: List<String> = emptyList(),
         val safetyChecks: List<SafetyCheckItem> = emptyList(),
         val ribDesign: RibDesignResult? = null,
-        /** Ribs spanning ly, designed as simply supported ribs under the full factored load (no two-way sharing). */
+        /** Ribs spanning ly, under the explicitly scoped analysis load. */
         val ribDesignY: RibDesignResult? = null,
         val solidHeadDesign: SolidHeadDesignResult? = null,
         val punchingShearCheck: PunchingShearCheck? = null,
         val deflectionCheck: FlatSlabDesign.DeflectionResult? = null,
         val concreteVolume: Double = 0.0,
         val steelWeight: Double = 0.0,
-        val cost: Double = 0.0
-    )
+        val cost: Double = 0.0,
+        /** Full engineering assessment, false for every currently supported scoped result. Known check failures still take priority in [verdict]. */
+        val assessed: Boolean = false,
+        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: El-Leithy p.121-124 layout. 0 = not assessed. */
+        val voidsAlongX: Int = 0,
+        val voidsAlongY: Int = 0,
+        val voidSizeMm: Double = 0.0,
+        val solidPartXMm: Double = 0.0,
+        val solidPartYMm: Double = 0.0
+    ) {
+        val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed }
+        /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
+        val assessment: String get() = when {
+            hasFailedChecks -> "FAIL"
+            !assessed -> "INCOMPLETE"
+            isSafe -> "COMPLETE"
+            else -> "FAIL"
+        }
+        val verdict: String get() = when {
+            hasFailedChecks -> "FAIL: a calculated check failed; full design remains incomplete"
+            !assessed -> "NOT ASSESSED: full design incomplete"
+            isSafe -> "PASS"
+            else -> "FAIL"
+        }
+    }
 
     data class RibDesignResult(
         val flexureReinforcement: RebarResult,
@@ -141,6 +166,16 @@ interface WaffleSlabDesign {
         val liveLoad: Double = 3.0,        // kN/m2
         val deadLoad: Double = 3.0,        // kN/m2
         val clearCover: Double = 25.0,     // mm
-        val designCode: DesignCode = DesignCode.ECP
+        val designCode: DesignCode = DesignCode.ECP,
+        /** How the slab is carried. Must be chosen by the user: only ON_BEAMS has scoped internal-rib checks. */
+        val supportCase: SupportCase = SupportCase.UNSPECIFIED
     )
+
+    enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }
+
+    companion object {
+        /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
+        fun notAssessed(reason: String): WaffleSlabResult =
+            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false)
+    }
 }

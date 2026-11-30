@@ -55,6 +55,22 @@ object WaffleHeadCalc {
         return WaffleSlabDesign.PunchingShearCheck(vuKn, vc, ok, util)
     }
 
+    /** ECP 203-2025 Table 6-2 (first table, ribs both ways with full flange), p.6-9; same values as El-Leithy Marcus table p.104. r = 1.0 ... 2.0 step 0.1. */
+    private val R_ALPHA = doubleArrayOf(0.396, 0.473, 0.543, 0.606, 0.660, 0.706, 0.746, 0.778, 0.806, 0.830, 0.849)
+    private val R_BETA = doubleArrayOf(0.396, 0.333, 0.262, 0.212, 0.172, 0.140, 0.113, 0.093, 0.077, 0.063, 0.053)
+
+    private fun interp(tab: DoubleArray, r: Double): Double {
+        val x = ((r.coerceIn(1.0, 2.0) - 1.0) * 10.0)
+        val i = x.toInt().coerceAtMost(9)
+        return tab[i] + (tab[i + 1] - tab[i]) * (x - i)
+    }
+
+    /** Verified low-live-load branch only; ECP printed p.6-9 Table 6-2(a). */
+    fun loadShare(rLongOverShort: Double, liveKnM2: Double): Triple<Double, Double, String> {
+        require(rLongOverShort in 1.0..2.0 && liveKnM2 in 0.0..5.0)
+        return Triple(interp(R_ALPHA, rLongOverShort), interp(R_BETA, rLongOverShort), "ECP 203-2025 Table 6-2(a) p.6-9; El-Leithy p.103-104")
+    }
+
     data class HeadFlexure(val notes: List<String>, val asReqMm2: Double, val mNegColumnStripKnM: Double)
 
     /** ECP 203-2025 Table 6-3 (p.6-18), interior panel without drop panel: Ln/35 (fy 350), 33 (420), 31 (500), 26 (600), 22 (700); next higher grade used. */

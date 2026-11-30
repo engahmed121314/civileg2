@@ -50,110 +50,24 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
     }
 
     override fun design(input: WaffleSlabInput): WaffleSlabResult {
-        // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("input", input)
-        InputGuard.positive("input.fcu", input.fcu)
-        InputGuard.positive("input.fy", input.fy)
-        InputGuard.positive("input.lx", input.lx)
-        InputGuard.positive("input.ly", input.ly)
-        InputGuard.positive("input.ribWidth", input.ribWidth)
-        InputGuard.positive("input.ribHeight", input.ribHeight)
-        InputGuard.positive("input.ribSpacing", input.ribSpacing)
-        InputGuard.positive("input.columnWidth", input.columnWidth)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-        val safetyChecks = mutableListOf<SafetyCheckItem>()
-
-        codeNotes.add("φ_shear = $PHI_SHEAR (SBC 304-CR-18 Table 21.2.1b p.169); φ_flex = $PHI_FLEXURE assumes a tension-controlled section (21.2.2, not checked)")
-        codeNotes.add("Load: Wu = 1.4×DL + 1.7×LL (SBC 304-CR-18 Table 5.3.1b, p.32; 1.2D + 1.6L only with approved special inspection)")
-
-        val fc = input.fcu
-
-        // ── 1. Load combinations per SBC 304 §3-2 ───────────────
-        val wu = 1.4 * input.deadLoad + 1.7 * input.liveLoad  // SBC 304-CR-18 Table 5.3.1(b), p.32
-        codeNotes.add("Wu = 1.4×DL + 1.7×LL = ${String.format("%.2f", wu)} kN/m²")
-
-        // ── 2. Rib Design ───────────────────────────────────────────
-        val ribDesign = designRib(
-            fcu = input.fcu, fy = input.fy,
-            ribWidth = input.ribWidth, ribHeight = input.ribHeight,
-            ribSpacing = input.ribSpacing,
-            clearSpan = input.lx,
-            totalLoad = wu,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
-        val ribDesignY = designRib(
-            fcu = input.fcu, fy = input.fy,
-            ribWidth = input.ribWidth, ribHeight = input.ribHeight,
-            ribSpacing = input.ribSpacing,
-            clearSpan = input.ly,
-            totalLoad = wu,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
-        warnings.addAll(ribDesignY.warnings.map { "Ribs along Y: $it" })
-        warnings.addAll(ribDesign.warnings)
-        codeNotes.addAll(ribDesign.codeNotes)
-
-        // ── 3. Column strip moment for solid head ─────────────────────
-        val axialLoad = wu * input.lx * input.ly / 1e6  // kN (total factored load)
-        val columnStripMoment = wu * input.lx * input.ly / 1e6 * input.lx / 1000.0 / 32.0  // kN.m approx
-        val columnShear = axialLoad  // kN (punching shear demand ≈ Vu)
-
-        // ── Column load, punching at the solid head (sourced); head flexure and deflection are not computed ──
-        val columnLoad = wu * input.lx * input.ly / 1e6  // kN: tributary area x factored wu (wu already includes the dead load entered)
-        codeNotes.add("Column load = wu x lx x ly = ${String.format("%.1f", columnLoad)} kN (tributary area, factored once)")
-        val punchingShearCheck = checkPunchingShear(
-            fcu = input.fcu, fy = input.fy,
-            solidHeadSize = input.solidHeadSize,
-            columnSize = input.columnWidth,
-            axialLoad = columnLoad,
-            shear = columnLoad,
-            totalDepth = input.ribHeight + input.toppingThickness
-        )
-        val solidHeadDesign: WaffleSlabDesign.SolidHeadDesignResult? = null
-        val deflectionCheck: com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult? = null
-
-        // ── 8. Quantities ────────────────────────────────────────────
-        val numRibsX = max(1, (input.lx / input.ribSpacing).toInt())
-        val numRibsY = max(1, (input.ly / input.ribSpacing).toInt())
-        val ribVolume = (input.ribWidth * input.ribHeight * (numRibsX * input.ly + numRibsY * input.lx - numRibsX * numRibsY * input.ribWidth)) / 1e9  // all ribs, crossings counted once
-        val toppingVolume = (input.lx * input.ly * input.toppingThickness) / 1e9
-        val solidHeadVolume = input.ribHeight * (input.solidHeadSize - input.ribWidth).coerceAtLeast(0.0).let { it * it } / 1e9  // one head per panel (4 corners x 1/4), solid minus the ribs already counted
-        val concreteVolume = ribVolume + toppingVolume + solidHeadVolume
-        val providedSteel = ribDesign.flexureReinforcement.providedArea
-        val providedSteelY = ribDesignY.flexureReinforcement.providedArea
-        val steelWeight = ((numRibsX * providedSteelY * (input.ly / 1000.0) / 1e6) + (numRibsY * providedSteel * (input.lx / 1000.0) / 1e6)) * STEEL_UNIT_WEIGHT
-
-        val isSafe = ribDesign.isSafe && ribDesignY.isSafe && punchingShearCheck.isSafe
-        val punchUtil = punchingShearCheck.utilizationRatio
-        val utilizationRatio = maxOf(ribDesign.utilizationRatio, ribDesignY.utilizationRatio, punchUtil)
-
-        if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a SBC 304-CR-18 check failed")
-        if (utilizationRatio > 1.0) warnings.add("⚠ Utilization ratio = ${String.format("%.2f", utilizationRatio)} > 1.0")
-
-        safetyChecks.add(SafetyCheckItem("Rib flexure and shear", ribDesign.utilizationRatio, 1.0, "see rib notes", passed = ribDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Punching shear at the solid head", punchUtil, 1.0, "SBC 304-CR-18 Table 22.6.5.2 p.183", passed = punchingShearCheck.isSafe))
-
-        return WaffleSlabResult(
-            isSafe = isSafe,
-            utilizationRatio = utilizationRatio,
-            warnings = warnings,
-            codeNotes = codeNotes,
-            safetyChecks = safetyChecks,
-            ribDesign = ribDesign,
-            ribDesignY = ribDesignY,
-            solidHeadDesign = solidHeadDesign,
-            punchingShearCheck = punchingShearCheck,
-            deflectionCheck = deflectionCheck,
-            concreteVolume = concreteVolume,
-            steelWeight = steelWeight,
-            cost = concreteVolume * CONCRETE_COST_PER_M3 + steelWeight * STEEL_COST_PER_KG
-        )
+        InputGuard.positive("fcu", input.fcu)
+        InputGuard.positive("fy", input.fy)
+        InputGuard.positive("lx", input.lx)
+        InputGuard.positive("ly", input.ly)
+        InputGuard.positive("ribHeight", input.ribHeight)
+        InputGuard.positive("ribWidth", input.ribWidth)
+        InputGuard.positive("ribSpacing", input.ribSpacing)
+        InputGuard.positive("toppingThickness", input.toppingThickness)
+        InputGuard.nonNegative("deadLoad", input.deadLoad)
+        InputGuard.nonNegative("liveLoad", input.liveLoad)
+        if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.notAssessed("Select the support case explicitly: beams or columns")
+        if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
+            return WaffleSlabDesign.notAssessed("slab carried directly on columns: El-Leithy p.307 needs a drop panel and a flat-slab analysis, which is not implemented; punching, head steel and rib design are not assessed")
+        }
+        return WaffleSlabDesign.notAssessed("The complete two-way joist analysis, detailing and deflection method has not been verified for this code. No fabrication schedule or quantities are issued.")
     }
 
-    // ═══════════════════════════════════════════════════════════════════════════════════
-    // RIB DESIGN — SBC 304
     // ════════════════════════════════════════════════════════════════════════════════════
 
     override fun designRib(
@@ -164,7 +78,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         ribSpacing: Double,
         clearSpan: Double,
         totalLoad: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        clearCover: Double
     ): WaffleSlabDesign.RibDesignResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.positive("fcu", fcu)
@@ -173,6 +88,8 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.positive("ribHeight", ribHeight)
         InputGuard.positive("ribSpacing", ribSpacing)
         InputGuard.positive("clearSpan", clearSpan)
+        InputGuard.positive("clearCover", clearCover)
+        require(clearCover < ribHeight) { "Clear cover must be less than rib height" }
         InputGuard.nonNegative("totalLoad", totalLoad)
         InputGuard.notNull("loadCombination", loadCombination)
         val warnings = mutableListOf<String>()
@@ -182,7 +99,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
             com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, listOf(12, 14, 16, 20, 25, 32), com.civileg.app.domain.calculations.base.WaffleRibCalc.phiFlex(fc, fy, ribWidth, PHI_FLEXURE),
             ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
-            RIB_COVER_MM, RIB_LINK_MM,
+            clearCover, 0.0,
             { d, _ -> max(0.25 * sqrt(fc) / fy, 1.4 / fy) * ribWidth * d }, // minimum steel: SBC 304-CR-18 9.6.1.2 p.68,
             com.civileg.app.domain.calculations.base.WaffleRibCalc.sbcShear(fc, ribWidth),
             "Rib shear is not computed",

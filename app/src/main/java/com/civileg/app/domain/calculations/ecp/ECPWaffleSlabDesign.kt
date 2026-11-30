@@ -53,7 +53,6 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
     }
 
     override fun design(input: WaffleSlabInput): WaffleSlabResult {
-        // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
@@ -61,109 +60,22 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.positive("ly", input.ly)
         InputGuard.positive("ribHeight", input.ribHeight)
         InputGuard.positive("ribWidth", input.ribWidth)
+        InputGuard.positive("ribSpacing", input.ribSpacing)
+        InputGuard.positive("toppingThickness", input.toppingThickness)
+        InputGuard.positive("clearCover", input.clearCover)
+        require(input.clearCover < input.ribHeight) { "Clear cover must be less than rib height" }
+        require(input.ribSpacing > input.ribWidth) { "Rib spacing must exceed rib width" }
         InputGuard.nonNegative("deadLoad", input.deadLoad)
         InputGuard.nonNegative("liveLoad", input.liveLoad)
-
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-        val safetyChecks = mutableListOf<SafetyCheckItem>()
-
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S (ECP 203-2025); no phi factor in ECP flexure and shear")
-
-        // ── 1. Input validation ─────────────────────────────────────
-        if (input.lx <= 0 || input.ly <= 0) {
-            return WaffleSlabResult(
-                isSafe = false, utilizationRatio = 2.0,
-                warnings = listOf("Invalid spans"),
-                concreteVolume = 0.0, steelWeight = 0.0, cost = 0.0
-            )
+        if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.notAssessed("Select the support case explicitly: beams or columns")
+        if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
+            return WaffleSlabDesign.notAssessed("slab carried directly on columns: El-Leithy p.307 needs a drop panel and a flat-slab analysis, which is not implemented; punching, head steel and rib design are not assessed")
         }
-
-        // ── 2. Geometry validation ──────────────────────────────────
-        val ribSpacing = input.ribSpacing
-        if (input.ribSpacing > 600) {
-            warnings.add("Rib spacing ${input.ribSpacing.toInt()} mm exceeds ECP 203 limit of 600 mm")
-        }
-
-        // ── 3. Load calculations ────────────────────────────────────
-        val wu = getFactoredLoad(input.deadLoad, input.liveLoad) // kN/m²
-        codeNotes.add("Wu = 1.4×DL + 1.6×LL = ${String.format("%.2f", wu)} kN/m²")
-
-        // ── 4. Rib Design ───────────────────────────────────────────
-        val ribDesign = designRib(
-            fcu = input.fcu,
-            fy = input.fy,
-            ribWidth = input.ribWidth,
-            ribHeight = input.ribHeight,
-            ribSpacing = input.ribSpacing,
-            clearSpan = input.lx,
-            totalLoad = wu,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
-        val ribDesignY = designRib(
-            fcu = input.fcu,
-            fy = input.fy,
-            ribWidth = input.ribWidth,
-            ribHeight = input.ribHeight,
-            ribSpacing = input.ribSpacing,
-            clearSpan = input.ly,
-            totalLoad = wu,
-            loadCombination = LoadCombination.DEAD_LIVE
-        )
-        warnings.addAll(ribDesignY.warnings.map { "Ribs along Y: $it" })
-        warnings.addAll(ribDesign.warnings)
-        codeNotes.addAll(ribDesign.codeNotes)
-
-        // ── Column load, punching at the solid head (sourced); head flexure and deflection are not computed ──
-        val columnLoad = wu * input.lx * input.ly / 1e6  // kN: tributary area x factored wu (wu already includes the dead load entered)
-        codeNotes.add("Column load = wu x lx x ly = ${String.format("%.1f", columnLoad)} kN (tributary area, factored once)")
-        val punchingShearCheck = com.civileg.app.domain.calculations.base.WaffleHeadCalc.punching(
-            com.civileg.app.domain.calculations.base.WaffleHeadCalc.Code.ECP, input.fcu, input.solidHeadSize, input.columnWidth,
-            input.ribHeight + input.toppingThickness, columnLoad, wu)
-        codeNotes.add("Punching: Vu = Qup = Ru - wu (c+d)^2 (ECP 203-2025 Fig 6-12c p.6-28, Eq 4-44 p.4-26); d from the assumed 16 mm head bar")
-        val solidHeadDesign: WaffleSlabDesign.SolidHeadDesignResult? = null
-        val deflectionCheck: com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult? = null
-
-        // ── 8. Quantities ────────────────────────────────────────────
-        val numRibsX = max(1, (input.lx / input.ribSpacing).toInt())
-        val numRibsY = max(1, (input.ly / input.ribSpacing).toInt())
-        val ribVolume = (input.ribWidth * input.ribHeight * (numRibsX * input.ly + numRibsY * input.lx - numRibsX * numRibsY * input.ribWidth)) / 1e9  // all ribs, crossings counted once
-        val toppingVolume = (input.lx * input.ly * input.toppingThickness) / 1e9
-        val solidHeadVolume = input.ribHeight * (input.solidHeadSize - input.ribWidth).coerceAtLeast(0.0).let { it * it } / 1e9  // one head per panel (4 corners x 1/4), solid minus the ribs already counted
-        val concreteVolume = ribVolume + toppingVolume + solidHeadVolume
-        val providedSteel = ribDesign.flexureReinforcement.providedArea
-        val providedSteelY = ribDesignY.flexureReinforcement.providedArea
-        val steelWeight = ((numRibsX * providedSteelY * (input.ly / 1000.0) / 1e6) + (numRibsY * providedSteel * (input.lx / 1000.0) / 1e6)) * 7850.0
-
-        val isSafe = ribDesign.isSafe && ribDesignY.isSafe && punchingShearCheck.isSafe
-        val punchUtil = punchingShearCheck.utilizationRatio
-        val utilizationRatio = maxOf(ribDesign.utilizationRatio, ribDesignY.utilizationRatio, punchUtil)
-
-        if (!isSafe) warnings.add("⚠ Waffle slab is not accepted: a ECP 203-2025 check failed")
-        if (utilizationRatio > 1.0) warnings.add("⚠ Utilization ratio = ${String.format("%.2f", utilizationRatio)} > 1.0")
-
-        safetyChecks.add(SafetyCheckItem("Rib flexure and shear", ribDesign.utilizationRatio, 1.0, "see rib notes", passed = ribDesign.isSafe))
-        safetyChecks.add(SafetyCheckItem("Punching shear at the solid head", punchUtil, 1.0, "ECP 203-2025 p.4-27/4-28", passed = punchingShearCheck.isSafe))
-
-        return WaffleSlabResult(
-            isSafe = isSafe,
-            utilizationRatio = utilizationRatio,
-            warnings = warnings,
-            codeNotes = codeNotes,
-            safetyChecks = safetyChecks,
-            ribDesign = ribDesign,
-            ribDesignY = ribDesignY,
-            solidHeadDesign = solidHeadDesign,
-            punchingShearCheck = punchingShearCheck,
-            deflectionCheck = deflectionCheck,
-            concreteVolume = concreteVolume,
-            steelWeight = steelWeight,
-            cost = concreteVolume * 500.0 + steelWeight * 1.5
+        return com.civileg.app.domain.calculations.base.WaffleBeamDesign.run(
+            this, input
         )
     }
 
-    // ═══════════════════════════════════════════════════════════════════════════════════
-    // RIB DESIGN — ECP 203
     // ════════════════════════════════════════════════════════════════════════════════════
 
     override fun designRib(
@@ -174,7 +86,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         ribSpacing: Double,
         clearSpan: Double,
         totalLoad: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        clearCover: Double
     ): WaffleSlabDesign.RibDesignResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -183,6 +96,9 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.positive("ribHeight", ribHeight)
         InputGuard.positive("ribSpacing", ribSpacing)
         InputGuard.positive("clearSpan", clearSpan)
+        InputGuard.positive("clearCover", clearCover)
+        require(clearCover < ribHeight) { "Clear cover must be less than rib height" }
+        InputGuard.nonNegative("totalLoad", totalLoad)
         InputGuard.notNull("loadCombination", loadCombination)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
@@ -191,9 +107,9 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
             com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS, com.civileg.app.domain.calculations.base.WaffleRibCalc.ecpFlex(fcu, fy, ribWidth),
             ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
-            RIB_COVER_MM, RIB_LINK_MM,
+            clearCover, 0.0,
             { d, asCalc -> com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, ribHeight, d, asCalc, true) },
-            com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear({ d, _, _, _ -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 }, 1.0, "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi"),
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear({ d, _, _, _ -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 }, 1.0, "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi; QR = qcu bw d as El-Leithy p.121"),
             "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",
             warnings, codeNotes
         )

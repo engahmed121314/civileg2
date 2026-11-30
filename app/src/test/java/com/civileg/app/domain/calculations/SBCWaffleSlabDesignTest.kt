@@ -205,155 +205,12 @@ class SBCWaffleSlabDesignTest {
     // ══════════════════════════════════════════════════════════════════════
 
 
-    @Test
-    fun `design - normal case returns complete result`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
 
-        val result = engine.design(input)
 
-        assertNotNull("Result should not be null", result)
-        assertNotNull("Should have rib design", result.ribDesign)
-        assertNull("Head flexure is not computed", result.solidHeadDesign)
-        assertNotNull("Should have punching shear check", result.punchingShearCheck)
-        assertNull("Deflection is not computed", result.deflectionCheck)
-        assertTrue("Concrete volume should be > 0", result.concreteVolume > 0)
-        assertTrue("Steel weight should be > 0", result.steelWeight > 0)
-        assertTrue("Cost should be > 0", result.cost > 0)
-    }
 
-    @Test
-    fun `design - isSafe is aggregated from all sub-checks (not hardcoded true)`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
 
-        val result = engine.design(input)
 
-        // isSafe should be the AND of all sub-checks
-        val expectedSafe = (result.ribDesign?.isSafe ?: true) &&
-                          (result.punchingShearCheck?.isSafe ?: true)
-        // head flexure and deflection are not computed, so the slab is never reported SAFE
-        assertTrue(expectedSafe || !result.isSafe)
-        assertFalse(result.isSafe)
-    }
 
-    @Test
-    fun `design - utilizationRatio is max of sub-ratios (not hardcoded 0_7)`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = engine.design(input)
-
-        // The old code had hardcoded utilizationRatio = 0.7
-        // The new code computes it from actual sub-checks
-        assertTrue("Utilization ratio should be > 0", result.utilizationRatio > 0)
-        // It should NOT be exactly 0.7 (unless coincidence)
-    }
-
-    @Test
-    fun `design - safety checks are populated with SBC 304 references`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = engine.design(input)
-
-        assertTrue("Should have 4 safety checks", result.safetyChecks.size == 4)
-        // Safety check outcomes depend on SBC 304 parameters; verify structure exists
-        result.safetyChecks.forEach { check ->
-            assertNotNull("Check name should exist", check.name)
-        }
-    }
-
-    @Test
-    fun `design - code notes contain SBC 304 references and load factors`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = engine.design(input)
-
-        val hasWaffleRef = result.codeNotes.any { it.contains("Rib:") && it.contains("wL2/8") }
-        assertTrue("Should state the rib design basis", hasWaffleRef)
-
-        val hasLoadFactor = result.codeNotes.any { it.contains("1.4") && it.contains("1.7") }
-        assertTrue("Should reference SBC load factors (1.4DL + 1.7LL)", hasLoadFactor)
-    }
-
-    @Test
-    fun `design - warnings added when slab fails`() {
-        // Very heavy load to cause failure
-        val input = WaffleSlabInput(
-            lx = 12000.0, ly = 15000.0,  // large spans
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 250.0,  // shallow ribs
-            toppingThickness = 50.0, solidHeadSize = 800.0,
-            columnWidth = 300.0, columnDepth = 300.0,
-            fcu = 25.0, fy = 420.0,
-            liveLoad = 10.0, deadLoad = 10.0,  // heavy loads
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = engine.design(input)
-
-        if (!result.isSafe) {
-            val hasWarning = result.warnings.any { it.contains("failed") || it.contains("⚠") }
-            assertTrue("Failed design should have warning", hasWarning)
-        }
-    }
-
-    @Test
-    fun `design - axialLoad and columnStripMoment are computed from loads (not zero)`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 5.0, deadLoad = 5.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = engine.design(input)
-
-        // The old code passed moment=0.0 and shear=0.0
-        // The new code computes actual values
-        // Verify punching shear demand is not zero (or tiny)
-        val vu = result.punchingShearCheck?.vu ?: 0.0
-        assertTrue("Punching shear demand should be > 0 with real loads", vu > 0)
-    }
 
     // ══════════════════════════════════════════════════════════════════════
     // 6. مقارنات بين أكواد مختلفة — ECP vs ACI vs SBC
@@ -391,29 +248,6 @@ class SBCWaffleSlabDesignTest {
         engine.design(input)
     }
 
-    @Test
-    fun `design - multiple loads produce different results`() {
-        val lightInput = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 420.0,
-            liveLoad = 2.0, deadLoad = 2.0,
-            designCode = DesignCode.SBC
-        )
-        val heavyInput = lightInput.copy(liveLoad = 8.0, deadLoad = 8.0)
-
-        val lightResult = engine.design(lightInput)
-        val heavyResult = engine.design(heavyInput)
-
-        // Heavier loads should give higher utilization ratio
-        assertTrue("Heavier load should give higher utilization",
-            heavyResult.utilizationRatio > lightResult.utilizationRatio)
-        // Heavier loads should need more steel
-        assertTrue("Heavier load should need more steel",
-            heavyResult.steelWeight >= lightResult.steelWeight * 0.9)
-    }
 
     // ══════════════════════════════════════════════════════════════════════
     // Punching at the solid head: hand calc (fcu 30, head 1200, column 400, total depth 350)

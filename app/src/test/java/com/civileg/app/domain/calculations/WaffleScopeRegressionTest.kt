@@ -1,0 +1,115 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.calculations.base.WaffleBeamLayout
+import com.civileg.app.domain.calculations.base.WaffleHeadCalc
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
+import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
+import com.civileg.app.domain.calculations.sbc.SBCWaffleSlabDesign
+import com.civileg.app.domain.calculations.aci.ACIWaffleSlabDesign
+import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.entities.LoadCombination
+import org.junit.Assert.*
+import org.junit.Test
+
+class WaffleScopeRegressionTest {
+    private val engine = ECPWaffleSlabDesign()
+    private val beam = WaffleSlabInput(supportCase = SupportCase.ON_BEAMS)
+
+    @Test fun `no support choice cannot silently become a beam slab`() {
+        val r = engine.design(WaffleSlabInput())
+        assertFalse(r.assessed)
+        assertNull(r.ribDesign)
+        assertEquals("INCOMPLETE", r.assessment)
+    }
+
+    @Test fun `columns have no head assumptions or fabrication outputs`() {
+        val r = engine.design(beam.copy(supportCase = SupportCase.ON_COLUMNS))
+        assertNull(r.ribDesign)
+        assertNull(r.punchingShearCheck)
+        assertNull(r.solidHeadDesign)
+        assertFalse(r.isSafe)
+        assertEquals(0.0, r.concreteVolume, 0.0)
+        assertFalse(r.assessed)
+    }
+
+    @Test fun `SBC and ACI whole page remain unassessed`() {
+        listOf(SBCWaffleSlabDesign(), ACIWaffleSlabDesign()).forEach {
+            val r = it.design(beam)
+            assertFalse(r.assessed)
+            assertNull(r.ribDesign)
+            assertTrue(r.safetyChecks.isEmpty())
+        }
+    }
+
+    @Test fun `high live load and aspect ratio outside sourced branch are withheld`() {
+        assertNull(engine.design(beam.copy(liveLoad = 5.01)).ribDesign)
+        assertNull(engine.design(beam.copy(ly = 12001.0)).ribDesign)
+        assertNotNull(engine.design(beam.copy(liveLoad = 5.0)).ribDesign)
+        assertNotNull(engine.design(beam.copy(ly = 12000.0)).ribDesign)
+    }
+
+    @Test fun `Marcus interpolation and solid envelope hand calculation`() {
+        // ECP Table 6-2(a), printed p.6-9: r1.25 => alpha .5745, beta .237.
+        // El-Leithy p.101 concrete density25; full-solid analysis envelope25*.350=8.750.
+        // wu=1.4*(3+8.75)+1.6*3=21.25; wX=7.324875; MX=32.9619375; VX=21.974625.
+        // wY=3.02175; MY=21.2466796875; VY=11.3315625.
+        val (a, b) = WaffleHeadCalc.loadShare(1.25, 3.0)
+        assertEquals(.5745, a, 1e-9)
+        assertEquals(.237, b, 1e-9)
+        val r = engine.design(beam)
+        val x = engine.designRib(30.0,400.0,150.0,300.0,600.0,6000.0,21.25*.5745,LoadCombination.DEAD_LIVE,25.0)
+        val y = engine.designRib(30.0,400.0,150.0,300.0,600.0,7500.0,21.25*.237,LoadCombination.DEAD_LIVE,25.0)
+        assertEquals(x.flexureReinforcement, r.ribDesign!!.flexureReinforcement)
+        assertEquals(y.flexureReinforcement, r.ribDesignY!!.flexureReinforcement)
+        assertEquals(x.utilizationRatio, r.ribDesign!!.utilizationRatio, 1e-9)
+        assertFalse(r.assessed)
+        assertFalse(r.isSafe)
+    }
+
+    @Test fun `trial geometry volume is not the self weight envelope`() {
+        // El-Leithy p.124: L=2X+ne+(n-1)b. Default nX9 nY11, X375 Y525.
+        // Concrete6*7.5*.35-9*11*.45*.45*.3=9.73575 m3, not full-solid15.75.
+        val r = engine.design(beam)
+        assertEquals(9, r.voidsAlongX)
+        assertEquals(11, r.voidsAlongY)
+        assertEquals(375.0, r.solidPartXMm, 1e-9)
+        assertEquals(525.0, r.solidPartYMm, 1e-9)
+        assertEquals(9.73575, r.concreteVolume, 1e-8)
+        val sourceExample = WaffleBeamLayout.layout(8000.0,8000.0,500.0,100.0,250.0)!!
+        assertEquals(15, sourceExample.nx)
+        assertEquals(300.0, sourceExample.xxMm, 1e-9)
+        assertEquals(0.0, r.steelWeight, 0.0)
+        assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1",r,6000.0,7500.0,600.0,1000.0).isEmpty())
+        assertTrue(BoqEstimator.waffleSlabRows(r,6.0,7.5).isEmpty())
+    }
+
+    @Test fun `known failures outrank incomplete design`() {
+        val r = engine.design(beam.copy(deadLoad = 100.0))
+        assertTrue(r.hasFailedChecks)
+        assertTrue(r.verdict.startsWith("FAIL"))
+        assertEquals("FAIL", r.assessment)
+        assertFalse(r.isSafe)
+    }
+
+    @Test fun `cover input changes the calculated reinforcement rather than only the drawing`() {
+        val a = engine.design(beam.copy(clearCover = 20.0))
+        val b = engine.design(beam.copy(clearCover = 55.0))
+        assertNotEquals(a.ribDesign!!.flexureReinforcement, b.ribDesign!!.flexureReinforcement)
+    }
+
+    @Test fun `assessment metadata distinguishes complete incomplete and failure`() {
+        val partial = WaffleSlabDesign.WaffleSlabResult(isSafe = false, utilizationRatio = .5)
+        assertEquals("INCOMPLETE", partial.assessment)
+        assertEquals("COMPLETE", partial.copy(assessed = true, isSafe = true).assessment)
+        assertEquals("FAIL", partial.copy(assessed = true).assessment)
+    }
+
+    @Test fun `overstressed rib is not accepted by inventing a solid extension`() {
+        val r = engine.designRib(30.0,400.0,150.0,300.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
+        assertFalse(r.shearReinforcement.isSafe)
+        assertTrue(r.shearReinforcement.utilizationRatio > 1.0)
+    }
+}

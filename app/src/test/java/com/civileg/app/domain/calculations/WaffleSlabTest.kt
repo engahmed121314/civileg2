@@ -55,68 +55,8 @@ class WaffleSlabTest {
         assertEquals("com.civileg.app.domain.calculations.sbc.SBCWaffleSlabDesign", sbc.javaClass.name)
     }
 
-    @Test
-    fun `ECP Waffle Slab full design returns valid result`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 400.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.ECP
-        )
 
-        val result = ecpWaffle.design(input)
 
-        assertNotNull(result)
-        assertTrue(result.concreteVolume > 0)
-        assertTrue(result.steelWeight > 0)
-        assertTrue(result.cost > 0)
-        assertNotNull(result.ribDesign)
-        assertNotNull(result.punchingShearCheck)
-        assertNull(result.deflectionCheck)
-    }
-
-    @Test
-    fun `ACI Waffle Slab full design returns valid result`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 60.0,  // ACI uses ksi
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.ACI
-        )
-
-        val result = aciWaffle.design(input)
-
-        assertNotNull(result)
-        assertTrue(result.concreteVolume > 0)
-        assertTrue(result.steelWeight > 0)
-        assertNotNull(result.ribDesign)
-    }
-
-    @Test
-    fun `SBC Waffle Slab full design returns valid result`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 400.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = sbcWaffle.design(input)
-
-        assertNotNull(result)
-        assertTrue(result.concreteVolume > 0)
-        assertTrue(result.steelWeight > 0)
-        assertNotNull(result.ribDesign)
-    }
 
     @Test
     fun `Rib design produces valid reinforcement for all codes`() {
@@ -147,33 +87,6 @@ class WaffleSlabTest {
         assertEquals(1047.9, sbc.vc, 0.5)
     }
 
-    @Test
-    fun `Different codes produce different results for same geometry`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 400.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0
-        )
-
-        val ecpResult = ecpWaffle.design(input.copy(designCode = DesignCode.ECP))
-        val aciResult = aciWaffle.design(input.copy(designCode = DesignCode.ACI))
-        val sbcResult = sbcWaffle.design(input.copy(designCode = DesignCode.SBC))
-
-        // Each code should produce different steel weights due to different load factors and formulas
-        assertTrue(ecpResult.steelWeight > 0.0)
-        assertTrue(aciResult.steelWeight > 0.0)
-        assertTrue(sbcResult.steelWeight > 0.0)
-
-        // At least one should be different (different safety factors)
-        val allDifferent = (ecpResult.steelWeight != aciResult.steelWeight) ||
-                          (aciResult.steelWeight != sbcResult.steelWeight) ||
-                          (ecpResult.steelWeight != sbcResult.steelWeight)
-        assertTrue(allDifferent)
-    }
 
     // Hand-computed, ECP 203-2025: fcu 30, fy 400, lx 6.0 m, ly 7.5 m, h = 300 + 50 = 350 mm, column 400 mm, DL 5, LL 3.
     // wu = 1.4x5 + 1.6x3 = 11.80 kN/m2; d = 350 - 20 - 1.5x16 = 306 mm.
@@ -195,12 +108,4 @@ class WaffleSlabTest {
         assertTrue(r.notes.any { it.contains("Ln/33 = 215") })
     }
 
-    @Test
-    fun `ECP waffle result carries no unverified clause note`() {
-        val r = ecpWaffle.design(WaffleSlabInput(fcu = 30.0, fy = 400.0, lx = 6000.0, ly = 7500.0, ribHeight = 300.0, ribWidth = 150.0,
-            ribSpacing = 600.0, toppingThickness = 50.0, solidHeadSize = 1200.0, columnWidth = 400.0, deadLoad = 5.0, liveLoad = 3.0))
-        assertFalse(r.codeNotes.any { it.contains("clause not verified") })
-        assertEquals(525.1, r.punchingShearCheck!!.vu, 0.1)
-        assertFalse(r.isSafe)
-    }
 }

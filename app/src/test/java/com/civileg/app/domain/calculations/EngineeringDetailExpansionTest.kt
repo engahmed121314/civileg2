@@ -84,18 +84,18 @@ class EngineeringDetailExpansionTest {
     // ─── Waffle slab ─────────────────────────────────────────────────────
 
     @Test
-    fun `waffle slab ECP publishes safety checks`() {
-        val r = ECPWaffleSlabDesign().design(WaffleSlabDesign.WaffleSlabInput())
-        assertTrue("ECP waffle should expose >= 4 checks, got ${r.safetyChecks.size}", r.safetyChecks.size >= 4)
-        assertTrue(r.safetyChecks.any { it.name.contains("Rib flexure") })
-        assertTrue(r.safetyChecks.any { it.name.contains("Deflection") })
+    fun `waffle slab ECP publishes scoped safety checks`() {
+        val r = ECPWaffleSlabDesign().design(WaffleSlabDesign.WaffleSlabInput(supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS))
+        assertTrue(r.safetyChecks.size >= 4)
+        assertFalse(r.assessed)
+        assertFalse(r.isSafe)
     }
 
     @Test
-    fun `waffle slab ACI publishes safety checks`() {
+    fun `waffle slab ACI does not invent whole page checks`() {
         val r = ACIWaffleSlabDesign().design(WaffleSlabDesign.WaffleSlabInput())
-        assertTrue("ACI waffle should expose >= 4 checks, got ${r.safetyChecks.size}", r.safetyChecks.size >= 4)
-        assertTrue(r.safetyChecks.any { it.name.contains("Punching") })
+        assertFalse(r.assessed)
+        assertTrue(r.safetyChecks.isEmpty())
     }
 
     // ─── Flat slab ───────────────────────────────────────────────────────
