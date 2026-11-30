@@ -104,8 +104,7 @@ class ECPSlab : SlabDesign {
             warnings.add("Shear capacity exceeded - increase thickness")
         }
         
-        codeNotes.add(String.format("qcu = %.2f MPa (slab shear formula 0.24 sqrt(fcu/gc) is from the earlier edition; ECP 203-2025 4-2-1 slab shear NOT VERIFIED)", qcu))
-        warnings.add("Slab shear check not verified against ECP 203-2025")
+        codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1 p.4-25, Eq 4-29 p.4-19)", qcu))
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
@@ -260,11 +259,11 @@ class ECPSlab : SlabDesign {
     override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
         // ECP 203-2025 6-2-1-2-1 (p.6-4): one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
         // not less than 80 mm (static loads). CONTINUOUS has no end-count here, so L/35 is used (conservative vs L/40).
-        // CANTILEVER: clause not read, the earlier L/10 value is unsourced (NOT ASSESSED by the code).
-        val ratio = when (supportCondition) {
+        // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1 (p.6-4); the old L/10 was unsourced and is removed.
+        val ratio: Double = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
             SupportCondition.CONTINUOUS -> 35.0
-            SupportCondition.CANTILEVER -> 10.0
+            SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
         }
         return max(span / ratio, 80.0)
     }
