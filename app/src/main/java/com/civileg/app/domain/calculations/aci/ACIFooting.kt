@@ -134,11 +134,7 @@ class ACIFooting : FootingDesign {
         codeNotes.add(String.format("One-way shear capacity: %.2f MPa", vc_oneWay))
 
         // 11. فحص قص الاختراق
-        // Vu = Pu - qu*(c1+d)(c2+d): net of the factored soil reaction inside the critical perimeter at d/2
-        // (ACI 318-14 22.6.4.1; SBC 304-CR-18 22.6.4.1). Same statics as the ECP and SBC engines.
-        val punchArea_m2 = (columnWidth + d) / 1000.0 * (columnDepth + d) / 1000.0
-        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchForce, loadCombination)
+        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad, loadCombination)
 
         // 12. تصميم التسليح في الاتجاهين
         val reinfX = flexurePerMeter(fcu, fy, footingDepth, d, Mu_x / (L / 1000.0), FootingDirection.SHORT)
@@ -218,7 +214,7 @@ class ACIFooting : FootingDesign {
             0.083 * (2.0 + alphaS * effectiveDepth / b0) * sqrt(fc_prime)
         )
         val capacity = PHI_SHEAR * vn * b0 * effectiveDepth / 1000.0
-        // punchingShearForce is the NET factored force Vu (caller subtracts the soil reaction inside b0).
+        // Note: ACI 318 applies φ=0.75 directly on capacity side (vc), so no 0.90 reduction on demand side is needed. SBC/ECP apply 0.90 on Vu side as an approximation for soil reaction within the critical perimeter.
         val isSafe = punchingShearForce <= capacity
         
         return ShearCheckResult(
@@ -471,10 +467,8 @@ class ACIFooting : FootingDesign {
         }
 
         // ── Step 8: punching shear at both columns (Table 22.6.5.2, αs = 40) ──
-        fun netPunch(pu: Double, cw: Double, cd: Double) =
-            (pu - qu * (cw + effectiveDepth) / 1000.0 * (cd + effectiveDepth) / 1000.0).coerceAtLeast(0.001)
-        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, netPunch(axialLoad1, columnWidth, columnDepth), loadCombination)
-        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, netPunch(axialLoad2, col2Width, col2Depth), loadCombination)
+        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
+        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
 
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
                      punching1.isSafe && punching2.isSafe &&
