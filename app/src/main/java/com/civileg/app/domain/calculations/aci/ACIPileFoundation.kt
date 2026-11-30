@@ -286,8 +286,10 @@ class ACIPileFoundation : PileFoundationDesign {
             SoilType.MIXED -> {
                 val clayDepth = L * 0.4
                 val sandDepth = L * 0.6
-                val alpha = calculateAlphaFactor(input.cu, input.pileType)
-                Qs = alpha * input.cu * PI * D * clayDepth
+                // ACI-ALPHA-1: the clay part uses the El-Leithy unit adhesion (p.40, p.44) like the CLAY row; the API psi
+                // curve that was here is not in the book. The 40/60 clay/sand split, the sand beta term and the Nq
+                // end bearing of MIXED are still UNSOURCED app values (open item, delete or source).
+                Qs = com.civileg.app.domain.BookPileGeotech.clayUnitAdhesion(input.pileType, input.cu) * PI * D * clayDepth
                 val K = calculateKFactor(input.pileType)
                 val beta = K * tan(input.phi * PI / 180.0)
                 Qs += beta * input.gammaSoil * sandDepth / 2.0 * PI * D * sandDepth
@@ -318,28 +320,6 @@ class ACIPileFoundation : PileFoundationDesign {
             fs = fs,
             utilizationRatio = if (Qa > 0) input.axialLoad / Qa else 2.0
         )
-    }
-
-    private fun calculateAlphaFactor(cu: Double, pileType: PileType): Double {
-        // API RP 2A-WSD 6.4.2 alpha method, applied as a CONTINUOUS curve
-        // (design decision 2026-11-21: replace the old banded curve that dropped
-        // alpha 0.75 -> 0.5 at cu = 50 kPa). With the engine's implicit
-        // overburden p'0 = 100 kPa, psi = cu/100:
-        //   psi <= 1: alpha = min(1.0, 0.5 * psi^-0.5)
-        //   psi >  1: alpha = 0.5 * psi^-0.25
-        // Continuous at cu = 25 (1.0) and cu = 100 (0.5) by construction.
-        val psi = cu / 100.0
-        val baseAlpha = if (psi <= 1.0) {
-            (0.5 * psi.pow(-0.5)).coerceAtMost(1.0)
-        } else {
-            0.5 * psi.pow(-0.25)
-        }
-        return when (pileType) {
-            PileType.DRIVEN -> baseAlpha
-            PileType.BORED -> baseAlpha * 0.7
-            PileType.CFA -> baseAlpha * 0.8
-            PileType.MICROPILE -> baseAlpha * 0.6
-        }
     }
 
     private fun calculateKFactor(pileType: PileType): Double {

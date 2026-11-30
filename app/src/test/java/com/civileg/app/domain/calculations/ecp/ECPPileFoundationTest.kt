@@ -406,6 +406,9 @@ class ECPPileCapStaticsTest {
         )
         val d = r.capThickness - 75.0 - 10.0
         val bo = 4.0 * 400.0 + 4.0 * d
-        assertEquals(2000.0 * 1000.0 / (bo * d), r.punchingShearStress, 1e-6)
+        // The cap is designed on the factored load: 1.6 x 2000 = 3200 kN. The 1.6 factor is an APP ASSUMPTION
+        // (max of 1.4/1.6, PileInput has no D/L split), not a cited ECP 203-2025 page: open item.
+        // No pile centre lies inside the critical perimeter, so the whole factored column load goes to punching.
+        assertEquals(3200.0 * 1000.0 / (bo * d), r.punchingShearStress, 1e-6)
     }
 }
