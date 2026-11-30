@@ -84,13 +84,14 @@ class ACIWallOpening : WallOpeningDesign {
         val allowableStress = ALLOWABLE_STRESS_FACTOR * fcu
         steps.add("Maximum stress around opening = ${"%.3f".format(maxStress)} MPa; allowable = ${"%.3f".format(allowableStress)} MPa")
 
-        val isSafe = headerReinf.isSafe && sillReinf.isSafe &&
-            verticalReinf.isSafe && openingReinf.isSafe &&
-            maxStress <= allowableStress
+        // لم تُراجع أحكام هذا الكود على نصه في هذه النسخة: الحكم غير مُقيّم ولا يُعتمد أي PASS.
+        // لا يُستخدم اجتماع صفوف التسليح وفحص الإجهاد كحكم أمان.
 
         if (maxStress > allowableStress) {
             warnings.add("Maximum stress around opening exceeds allowable — increase wall thickness or reinforcement.")
         }
+
+        warnings.add(0, "تصميم فتحة الحائط بهذا الكود غير مُتحقق منه في هذه النسخة: فحص الإجهاد وقواعد تسليح العتبة وحول الفتحة بلا مصدر كودي مؤكد. القيم المعروضة مرجعية فقط والحكم: غير مُقيّم (NOT ASSESSED).")
 
         codeNotes.add("ACI 318-19: Wall opening design — reinforcement around opening")
         codeNotes.add("CodeReference.ACI.WALL_OPENING")
@@ -102,7 +103,7 @@ class ACIWallOpening : WallOpeningDesign {
             sillReinforcement = sillReinf,
             verticalReinforcementEachSide = verticalReinf,
             maxStressMpa = maxStress,
-            isSafe = isSafe,
+            status = WallOpeningDesign.Status.NOT_ASSESSED,
             warnings = warnings,
             codeNotes = codeNotes,
             calculationSteps = steps
