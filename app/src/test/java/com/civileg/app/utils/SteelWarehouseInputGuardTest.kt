@@ -78,7 +78,8 @@ class SteelWarehouseInputGuardTest {
         val res = engine.calculateSteelWarehousePro(valid())
         assertTrue("BoM must not be empty", res.billOfMaterials.isNotEmpty())
         assertTrue("BoM weights come from the member takeoff", res.billOfMaterials.all { it.weightKg > 0.0 })
-        assertTrue("cost is NOT ISSUED (no verified unit rates)", res.totalCost == 0.0 && res.billOfMaterials.all { it.totalCost == 0.0 })
+        assertTrue("cost is NOT ISSUED (null, not zero)", res.totalCost == null && res.billOfMaterials.all { it.totalCost == null })
+        assertTrue("weights labelled partial", res.notes.any { it.contains("PARTIAL") })
         assertTrue("notes state cost NOT ISSUED", res.notes.any { it.contains("NOT ISSUED") })
     }
 }

@@ -477,7 +477,7 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL: ${res.weightBasis}; excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
+            ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
             ResultRow(stringResource(R.string.steel_weight_m2) + " (PARTIAL)", "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(k, "${String.format("%.2f", v)} Tons") }

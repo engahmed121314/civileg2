@@ -250,6 +250,12 @@ class DesignRepository @Inject constructor(
             put("totalWeight", result.totalWeight)
             put("totalCladdingArea", result.totalCladdingArea)
             put("safetyStatus", result.safetyStatus)
+            put("weightIsPartial", true)
+            put("weightBasis", result.weightBasis)
+            put("weightIsApproximate", true)
+            put("costIssued", false)
+            put("designComplete", false)
+            put("notDesigned", org.json.JSONArray(result.notDesigned))
         }.toString()
         saveGeneralDesign(
             projectId = projectId,

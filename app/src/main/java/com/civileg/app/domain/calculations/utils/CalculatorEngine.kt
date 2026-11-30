@@ -990,6 +990,7 @@ class CalculatorEngine @Inject constructor(
             else if (purlinSection != null && inputs.usePurlins) add("Purlins: entered section, no purlin check is run")
             if (inputs.useBracing && inputs.overrideBraceSection == null) add("Bracing: NOT ISSUED (no brace section entered)")
             add("Connections, base plates and anchor bolts: NOT DESIGNED")
+            add("Section properties come from a plate-model approximation of the shape (e.g. HEA 100 area 2000 vs catalog 2120 mm2), so weights and capacities are approximate, not a verified takeoff; local and lateral-torsional buckling are not checked")
             if (colSection == null || (purlinSection == null && inputs.usePurlins)) add("Steel weight and the footing self-weight share exclude the undesigned members")
         }
 
@@ -1037,7 +1038,7 @@ class CalculatorEngine @Inject constructor(
                 e.key.startsWith("Rafters") -> "Structural Beams"
                 else -> "Secondary Members"
             }
-            BOMItem(e.key, cat, e.value, "Tons", e.value * 1000.0, 0.0)
+            BOMItem(e.key, cat, e.value, "Tons", e.value * 1000.0, null)
         }
         return SteelWarehouseProResult(
             codeName = inputs.code.displayName,
@@ -1052,11 +1053,9 @@ class CalculatorEngine @Inject constructor(
             utilization = basicRes.mainFrame.utilizationMoment,
             compressionZone = "Top Flange in Midspan",
             tensionZone = "Bottom Flange in Midspan",
-            notes = listOf("Design performed according to ${inputs.code.displayName}", "Cost: NOT ISSUED (no verified unit rates)"),
+            notes = listOf("Design performed according to ${inputs.code.displayName}", "Cost: NOT ISSUED (no verified unit rates)", "Weights are PARTIAL (${basicRes.weightBasis}) and approximate (plate-model section areas, not catalog weights)") + basicRes.notDesigned,
             billOfMaterials = bom,
-            totalCost = 0.0, // NOT ISSUED: no verified unit rates
-            durationWeeks = 8,
-            safetyScore = if (basicRes.safetyStatus) 95.0 else 60.0
+            totalCost = null // NOT ISSUED: no verified unit rates
         )
     }
 

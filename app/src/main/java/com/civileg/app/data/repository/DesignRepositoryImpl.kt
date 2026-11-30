@@ -215,7 +215,15 @@ class DesignRepositoryImpl(
             steelWeight = result.totalWeight * 1000.0,
             totalCost = 0.0, // NOT ISSUED: no verified steel unit rate; the BOQ shows NOT ISSUED for this design
             result = result,
-            codeUsed = "Steel Code"
+            codeUsed = "Steel Code",
+            inputData = org.json.JSONObject().apply {
+                put("weightIsPartial", true)
+                put("weightBasis", result.weightBasis)
+                put("weightIsApproximate", true)
+                put("costIssued", false)
+                put("designComplete", false)
+                put("notDesigned", org.json.JSONArray(result.notDesigned))
+            }.toString()
         )
     }
 
@@ -223,10 +231,10 @@ class DesignRepositoryImpl(
 
     private suspend fun saveGeneralDesign(
         projectId: Long, type: DesignType, name: String, isSafe: Boolean, utilizationRatio: Double,
-        concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String
+        concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String, inputData: String = "{}"
     ) {
         val design = Design(
-            projectId = projectId, type = type, name = name, inputData = "{}",
+            projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
             concreteVolume = concreteVolume, steelWeight = steelWeight, totalCost = totalCost
         )
