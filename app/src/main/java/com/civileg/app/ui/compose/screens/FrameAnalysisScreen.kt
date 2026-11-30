@@ -176,7 +176,7 @@ fun FrameAnalysisScreen(
                             )
                             var showTemplatesMenu by remember { mutableStateOf(false) }
                             DropdownMenuItem(
-                                text = { AppText("Templates") },
+                                text = { AppText(stringResource(R.string.frame_templates)) },
                                 onClick = { showTemplatesMenu = true },
                                 leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) }
                             )

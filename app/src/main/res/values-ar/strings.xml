@@ -2969,4 +2969,20 @@
     <string name="qt_paint_gallons_us">الدهان (جالون أمريكي)</string>
     <string name="qt_recommended_volume">الحجم الموصى به: %1$s م³ (طريقة منشورية)</string>
     <string name="qt_reverse">العكس (1 %1$s بوحدة %2$s)</string>
+    <string name="psum_title">الملخص التنفيذي للمشروع</string>
+    <string name="psum_cost_breakdown">توزيع التكلفة حسب العنصر</string>
+    <string name="psum_total_cost">إجمالي التكلفة</string>
+    <string name="psum_concrete">الخرسانة</string>
+    <string name="psum_steel">الحديد</string>
+    <string name="psum_steel_density">كثافة التسليح</string>
+    <string name="psum_design_count">عدد التصاميم</string>
+    <string name="psum_elements">عناصر</string>
+    <string name="mbbs_title">جدول حصر الحديد الرئيسي للمشروع</string>
+    <string name="mbbs_subtitle">قائمة التصنيع بالمصنع</string>
+    <string name="mbbs_no_data">لا توجد بيانات تصميم لإنشاء جدول حصر الحديد.</string>
+    <string name="mbbs_shape">Ø%1$s - شكل %2$s</string>
+    <string name="mbbs_qty">العدد: %1$d</string>
+    <string name="frame_templates">قوالب جاهزة</string>
+    <string name="psum_avg_cost">متوسط التكلفة للعنصر المسعّر</string>
+    <string name="psum_priced_fmt">جنيه، %1$d/%2$d مسعّر</string>
 </resources>

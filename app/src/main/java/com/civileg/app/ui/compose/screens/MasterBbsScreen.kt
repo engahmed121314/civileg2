@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,7 +50,7 @@ fun MasterBbsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { AppText("Project Master BBS", fontWeight = FontWeight.Bold) },
+                title = { AppText(stringResource(R.string.mbbs_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -71,7 +73,7 @@ fun MasterBbsScreen(
             ) {
                 item {
                     AppText(projectName, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                    AppText("Factory Fabrication List", style = MaterialTheme.typography.bodyMedium)
+                    AppText(stringResource(R.string.mbbs_subtitle), style = MaterialTheme.typography.bodyMedium)
                 }
 
                 if (combinedBbs.isNotEmpty()) {
@@ -91,7 +93,7 @@ fun MasterBbsScreen(
                 } else {
                     item {
                         Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                            AppText("No design data found for BBS generation.", color = Color.Gray)
+                            AppText(stringResource(R.string.mbbs_no_data), color = Color.Gray)
                         }
                     }
                 }
@@ -105,11 +107,11 @@ fun BbsListItem(entry: BbsEntry) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                AppText("Ø${entry.diameter} - Shape ${entry.shapeCode}", fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.mbbs_shape, entry.diameter.toString(), entry.shapeCode.toString()), fontWeight = FontWeight.Bold)
                 AppText("L = ${entry.totalLengthPerBar.toInt()} mm", fontSize = 12.sp, color = Color.Gray)
             }
             Column(horizontalAlignment = Alignment.End) {
-                AppText("Qty: ${entry.count}", fontWeight = FontWeight.Black)
+                AppText(stringResource(R.string.mbbs_qty, entry.count), fontWeight = FontWeight.Black)
                 AppText("${String.format(Locale.US, "%.1f", entry.totalWeightKg)} kg", fontSize = 11.sp)
             }
         }

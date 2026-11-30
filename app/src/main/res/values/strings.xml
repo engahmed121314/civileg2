@@ -2966,4 +2966,20 @@
     <string name="qt_paint_gallons_us">Paint (gallons US)</string>
     <string name="qt_recommended_volume">Recommended volume: %1$s m³ (prismoidal)</string>
     <string name="qt_reverse">Reverse (1 %1$s in %2$s)</string>
+    <string name="psum_title">Project Executive Summary</string>
+    <string name="psum_cost_breakdown">Cost Breakdown by Element</string>
+    <string name="psum_total_cost">Total Cost</string>
+    <string name="psum_concrete">Concrete</string>
+    <string name="psum_steel">Steel</string>
+    <string name="psum_steel_density">Steel Density</string>
+    <string name="psum_design_count">Design Count</string>
+    <string name="psum_elements">Elements</string>
+    <string name="mbbs_title">Project Master BBS</string>
+    <string name="mbbs_subtitle">Factory Fabrication List</string>
+    <string name="mbbs_no_data">No design data found for BBS generation.</string>
+    <string name="mbbs_shape">Ø%1$s - Shape %2$s</string>
+    <string name="mbbs_qty">Qty: %1$d</string>
+    <string name="frame_templates">Templates</string>
+    <string name="psum_avg_cost">Avg Cost/Priced Elem</string>
+    <string name="psum_priced_fmt">EGP, %1$d/%2$d priced</string>
 </resources>
