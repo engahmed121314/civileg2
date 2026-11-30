@@ -129,11 +129,6 @@ class DesignRepository @Inject constructor(
             put("assessment", result.assessment.name)   // COMPLETE / INCOMPLETE / FAIL: the saved boolean alone cannot tell incomplete from failed
             put("coverMm", result.coverMm)
             put("deflectionConditionsConfirmed", result.deflectionConditionsConfirmed)
-            // Hollow block: the bond-aware classifier decides the saved assessment (replaces the generic slab value above).
-            if (result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
-                put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,
-                    com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classifySlab(result)))
-            }
         }.toString()
         // The saved flag is "safe": hollow block needs its acceptance, a solid slab needs every check passed AND serviceability assessed (incomplete is never saved as safe).
         saveGeneralDesign(projectId, DesignType.SLAB, name, if(result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) result.engineeringAcceptance else if (result.type == CalculatorEngine.SlabType.SOLID) result.verdictComplete else result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
@@ -396,8 +391,6 @@ class DesignRepository @Inject constructor(
             put("barSpacing", result.barSpacing)
             put("isSafe", result.isSafe)
             put("utilizationRatio", result.utilizationRatio)
-            put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,
-                com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classify(result).kind))
         }.toString()
         saveGeneralDesign(
             projectId = projectId,

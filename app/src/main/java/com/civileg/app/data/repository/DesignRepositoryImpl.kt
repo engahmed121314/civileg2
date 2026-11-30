@@ -129,17 +129,8 @@ class DesignRepositoryImpl(
 
     override suspend fun saveSlabDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
-        val hordi = com.civileg.app.domain.calculations.utils.HordiVerdict
-        val assessment = when {
-            result is com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabResult &&
-                result.type == com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.HOLLOW_BLOCK ->
-                hordi.label(hordi.classifySlab(result))
-            else -> null
-        }
-        val hollowComplete = assessment == null || assessment == "COMPLETE"
-        saveGeneralDesign(projectId, DesignType.SLAB, name, f.isSafe && hollowComplete, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
-            inputData = if (assessment != null) org.json.JSONObject().put(hordi.KEY, assessment).toString() else "{}")
+        saveGeneralDesign(projectId, DesignType.SLAB, name, f.isSafe, f.utilizationRatio,
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
         val slab = Slab(
             projectId = projectId, type = f.type.ifEmpty { "Solid" }, spanX = 4.0, spanY = 5.0,
             thickness = f.thickness, load = f.totalLoad, fcu = 25.0, fy = 360.0,
@@ -240,8 +231,7 @@ class DesignRepositoryImpl(
 
     private suspend fun saveGeneralDesign(
         projectId: Long, type: DesignType, name: String, isSafe: Boolean, utilizationRatio: Double,
-        concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String,
-        inputData: String = "{}"
+        concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String, inputData: String = "{}"
     ) {
         val design = Design(
             projectId = projectId, type = type, name = name, inputData = inputData,
