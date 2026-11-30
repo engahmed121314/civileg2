@@ -23,8 +23,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build free debug APK
         run: ./gradlew assembleFreeDebug --no-daemon
-      - name: Unit tests for the ECP combined footing engine
-        run: ./gradlew testFreeDebugUnitTest --tests 'com.civileg.app.domain.calculations.ecp.ECPCombined*' --no-daemon
+      - name: Unit tests for the changed engines
+        run: ./gradlew testFreeDebugUnitTest --tests 'com.civileg.app.domain.calculations.ecp.ECPCombined*' --tests 'com.civileg.app.domain.calculations.ecp.ECPRetainingWall*' --tests 'com.civileg.app.domain.calculations.CorrectedEquationsTest' --no-daemon
       - name: Free memory before the emulator
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[launch]')
         run: |

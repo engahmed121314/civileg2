@@ -31,9 +31,9 @@ class ECPRetainingWallPassiveHandCheckTest {
         assertEquals(2.5862, r.bearingFS, 0.001)
     }
 
-    @Test fun slidingWithHalvedPassiveAndNoPassiveInfo() {
+    @Test fun slidingWithHalvedPassiveSingleVerdict() {
         assertEquals(1.4368, r.slidingFS, 0.001)
-        val info = r.safetyChecks.first { it.name == "Sliding FS no-passive (info)" }
-        assertEquals(1.3818, info.value, 0.001)
+        // one sliding verdict only: the no-passive info row was removed (hand value 0.5*169.5/61.333 = 1.3818 is no longer listed)
+        assertEquals(1, r.safetyChecks.count { it.name.startsWith("Sliding") })
     }
 }
