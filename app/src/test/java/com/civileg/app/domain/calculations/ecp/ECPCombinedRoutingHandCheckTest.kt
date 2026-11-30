@@ -41,7 +41,9 @@ class ECPCombinedRoutingHandCheckTest {
         assertEquals(7850.0, r.requiredLength, 0.1)
         assertEquals(3150.0, r.requiredWidth, 0.1)
         assertEquals(800.0, r.requiredThickness, 0.01)
-        assertEquals(242.6448, r.soilPressure, 0.001)
+        // Service pressure (ECP 203-2025 bearing is checked at service level): P = 2400+1600 = 4000 kN on 7.85 x 3.15 = 24.7275 m2
+        // with the resultant at the plan centroid -> uniform q = 4000 / 24.7275 = 161.76 kPa (= ultimate 242.6448 / 1.5), below the net allowable 200 - 25*0.8 = 180.
+        assertEquals(161.7632, r.soilPressure, 0.001)
     }
 
     @Test fun handCaseASteelAndShear() {
@@ -84,7 +86,8 @@ class ECPCombinedRoutingHandCheckTest {
         )
         assertEquals(7850.0, rd.requiredLength, 0.1)
         assertEquals(3150.0, rd.requiredWidth, 0.1)
-        assertEquals(226.4685, rd.soilPressure, 0.001)
+        // Same service loads and plan -> same service pressure 4000 / 24.7275 = 161.76 kPa (= ultimate 226.4685 / 1.4).
+        assertEquals(161.7632, rd.soilPressure, 0.001)
         assertEquals(10899.82, rd.reinforcement.astRequired, 0.5)
         assertTrue(rd.isSafe)
     }
