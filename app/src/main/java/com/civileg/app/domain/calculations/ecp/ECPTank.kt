@@ -330,6 +330,7 @@ class ECPTank : TankDesign {
         codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
         codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
+        codeNotes.add("Crack control (circular wall): NOT COMPUTED - no located free clause; wall isSafe = provided >= required hoop steel")
 
         if (!isCrackSafe) {
             warnings.add("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار")
@@ -407,6 +408,19 @@ class ECPTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
+        // فحص قص الاختراق
+        val punchingPerimeter = if (isCircular) {
+            2 * PI * (wallThickness / 1000.0 + d / 1000.0)
+        } else {
+            2 * (wallThickness / 1000.0 + d / 1000.0 + wallThickness / 1000.0 + d / 1000.0)
+        }
+        val punchingShearCapacity = 0.316 * sqrt(fcu / GAMMA_C) * (punchingPerimeter * 1000.0) * d / 1000.0 // kN; perimeter m -> mm (was 1000x too small)
+        val soilPressure = totalPressure / (L * B) // kPa
+        val criticalArea = (wallThickness / 1000.0 + d / 1000.0) * (wallThickness / 1000.0 + d / 1000.0)
+        val punchingLoad = totalPressure * L * B - soilPressure * criticalArea // kN
+
+        codeNotes.add(String.format(java.util.Locale.US, "Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict", punchingLoad, punchingShearCapacity))
+
         codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
 
         return ReinforcementResult(
@@ -416,7 +430,7 @@ class ECPTank : TankDesign {
             numberOfBars = barsPerMeter,
             tiesDiameter = barDiameter, // same both ways
             tiesSpacing = spacing,
-            isSafe = asProvided >= asRequired - 1e-6, // flexural steel coverage
+            isSafe = asProvided >= asRequired - 1e-6, // flexural steel coverage; punching surrogate is NOT ASSESSED and carries no verdict
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
             warnings = warnings,
