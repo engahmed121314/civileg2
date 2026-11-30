@@ -866,7 +866,7 @@ fun PileFoundationScreen(
                         ResultRow("${stringResource(R.string.pile_reinforcement)}: ${stringResource(R.string.pile_status)}",
                             when {
                                 !reinf.isSafe -> stringResource(R.string.pile_increase_bars)
-                                !res.isSafe -> "Steel ratio within limits, but the overall design check FAILED (see the status card above)"
+                                !res.isSafe -> stringResource(R.string.pile_ratio_ok_overall_failed)
                                 else -> stringResource(R.string.pile_adequate)
                             },
                             if (sectionOk) Color(0xFF2E7D32) else Color(0xFFC62828)
@@ -905,7 +905,7 @@ fun PileFoundationScreen(
                         title = stringResource(R.string.pile_detail_drawing),
                         subtitle = stringResource(R.string.pile_drawing_sub),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf("All", "Plan", "Section", "Elevation"),
+                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {

@@ -477,12 +477,7 @@ fun FootingScreen(
                                         progress = { animatedRatio },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = when {
-                                            res.utilizationRatio > 1.0 -> Color.Red
-                                            res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
-                                            res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
-                                            else -> Color(0xFF2196F3)
-                                        },
+                                        color = if (footingFailed) Color.Red else Color(0xFF757575),
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(

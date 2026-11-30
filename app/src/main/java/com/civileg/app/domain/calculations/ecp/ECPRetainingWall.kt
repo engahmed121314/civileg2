@@ -213,7 +213,7 @@ class ECPRetainingWall : RetainingWallDesign {
                 "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Sliding FS", slidingFS >= SLIDE_FS_LIMIT, slidingFS, SLIDE_FS_LIMIT,
                 "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value; includes halved passive = FS 2.0 on Rankine Pp)"),
-            WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
+            WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m"),

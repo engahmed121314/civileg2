@@ -1037,7 +1037,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         progress = { animatedRatio },
                         modifier = Modifier.size(54.dp),
                         strokeWidth = 5.dp,
-                        color = utilizationColor,
+                        color = if (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance))) Color(0xFF757575) else utilizationColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     AppText(

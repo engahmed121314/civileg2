@@ -300,7 +300,7 @@ fun ColumnScreen(
                                         progress = { animatedRatio },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = ecoColor,
+                                        color = if (result.isSafe && !result.assessmentComplete) Color(0xFF757575) else ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(

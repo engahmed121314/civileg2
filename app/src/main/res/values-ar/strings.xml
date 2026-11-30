@@ -525,7 +525,7 @@
     <string name="screen_steel_tables_title">جداول قطاعات الحديد</string>
 
     <string name="design_caution">تنبيه: تصميم مبدئي فقط</string>
-    <string name="consultant_ratio">معامل أمان الاستشاري</string>
+    <string name="consultant_ratio">نسبة الاستخدام للفحوص المُقيَّمة</string>
     <string name="view_elevation">واجهة</string>
     <string name="view_section">قطاع</string>
     <string name="view_reinforcement">تسليح</string>
@@ -3142,4 +3142,5 @@
     <string name="column_view_rebar_not_drawn">جدول الحديد وأشكال القضبان غير مرسومة لهذا التصميم. تحتاج عمودًا مستطيلًا بدون تاج وبـ 4 قضبان أو أكثر.</string>
     <string name="column_view_circular_not_drawn">المنظور وجدول الحديد غير مرسومين للعمود الدائري. المرسوم فقط القطاع الدائري (في «قطاع» و«الكل») بعدد الأسياخ وأقطارها والكانات من التصميم.</string>
     <string name="column_view_part_note">هذا جزء من اللوحة. ملاحظات المراجعة والتحققات في عرض «الكل» وفي ملفي DXF وPDF.</string>
+    <string name="pile_ratio_ok_overall_failed">نسبة الحديد ضمن الحدود، لكن فحص التصميم الكلي فشل (راجع بطاقة الحالة أعلاه)</string>
 </resources>
