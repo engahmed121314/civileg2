@@ -33,8 +33,15 @@ class ACIStrapFooting : StrapFootingDesign {
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
             liveLoadFactor = LF_LIVE,
-            beamRnMax = 0.9 * 0.85 * 0.85 * inputs.fcu * 0.003 / (0.003 + inputs.fy / 200000.0) *
-                (1.0 - 0.59 * 0.85 * 0.85 * inputs.fcu * 0.003 / (0.003 + inputs.fy / 200000.0) * inputs.fy / (0.85 * inputs.fcu))
+            // phi*Mn/(b d^2) of the balanced section: rho_bal = 0.85*beta1*(f'c/fy)*0.003/(0.003+fy/Es), Rn = phi*rho*fy*(1 - 0.5*rho*fy/(0.85 f'c)), phi = 0.90,
+            // f'c = 0.8 fcu as in ACIFooting (that conversion is not verified from the printed text). The earlier expression left out the /fy of rho_bal,
+            // giving a NEGATIVE Rn for fcu = 25, fy = 360 and a NaN strap depth.
+            beamRnMax = run {
+                val fc = 0.8 * inputs.fcu
+                val beta1 = if (fc <= 28.0) 0.85 else maxOf(0.65, 0.85 - 0.05 * (fc - 28.0) / 7.0)
+                val rhoBal = 0.85 * beta1 * (fc / inputs.fy) * (0.003 / (0.003 + inputs.fy / 200000.0))
+                0.90 * rhoBal * inputs.fy * (1.0 - 0.5 * rhoBal * inputs.fy / (0.85 * fc))
+            }
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)
