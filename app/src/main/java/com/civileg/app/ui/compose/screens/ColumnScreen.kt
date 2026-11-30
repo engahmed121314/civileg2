@@ -400,7 +400,7 @@ fun ColumnScreen(
                                 AppText(
                                     "Dia ${f.diameter} mm: ${f.countForArea} bars (even) give ${"%.0f".format(f.countForArea * Math.PI * f.diameter * f.diameter / 4.0)} mm2 for the required steel; " +
                                         "at most ${f.maxCountThatFits} fit on the perimeter at ${"%.0f".format(f.minClearMm)} mm clear. " +
-                                        "Shown bars: ${f.count} dia ${f.diameter}, ${"%.2f".format(f.ratioPercent)}% of Ag.",
+                                        "Checked bars: ${f.count} dia ${f.diameter}, ${"%.2f".format(f.ratioPercent)}% of Ag.",
                                     fontSize = 12.sp
                                 )
                                 f.notes.forEach { AppText(it, fontSize = 11.sp) }
@@ -797,9 +797,9 @@ private fun EngineeringFormulasCard() {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            FormulaItem("\u2066" + stringResource(R.string.col_eq_1) + "\u2069")
+            FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
             AppText(stringResource(R.string.col_eq_1n), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FormulaItem("\u2066" + stringResource(R.string.col_eq_2) + "\u2069")
+            FormulaLtr("2.", "e = max(Mu / Pu, 0.05 t, 20 mm)")
             AppText(stringResource(R.string.col_eq_2n), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormulaItem(stringResource(R.string.col_eq_3))
             FormulaItem(stringResource(R.string.col_eq_4))
@@ -824,6 +824,21 @@ private fun ResultDataRow(label: String, value: String) {
         AppText(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
     }
 }
+}
+
+/** Number and formula as two separate pieces, so the formula is always laid out left to right and the list number cannot land inside it on an RTL screen. */
+@Composable
+private fun FormulaLtr(number: String, formula: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        AppText(text = number, fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+        AppText(
+            text = formula,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+            color = MaterialTheme.colorScheme.secondary
+        )
+    }
 }
 
 @Composable
