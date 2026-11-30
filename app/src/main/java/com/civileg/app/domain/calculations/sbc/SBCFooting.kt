@@ -17,7 +17,6 @@ class SBCFooting : FootingDesign {
         private const val GAMMA_C = 1.5  // ACI doesn't divide f'c by gamma, but SBC uses similar approach
         private const val GAMMA_S = 1.15
         private const val MIN_THICKNESS = 300.0  // mm
-        private const val PUNCHING_SHEAR_REDUCTION = 0.90  // SBC/ECP: approximate reduction for soil reaction within critical perimeter
     }
     
     // SBC 304 follows ACI 318 closely for footing design
@@ -130,7 +129,11 @@ class SBCFooting : FootingDesign {
         }
 
         // 8. فحص قص الاختراق
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad, loadCombination)
+        // Vu = Pu - qu*(c1+d)(c2+d): factored column load minus the factored soil reaction inside the critical
+        // perimeter at d/2 from the face (SBC 304-CR-18 22.6.4.1 / 22.6.5, same statics as the ECP engine).
+        val punchArea_m2 = (columnWidth + d) / 1000.0 * (columnDepth + d) / 1000.0
+        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
+        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchForce, loadCombination)
 
         // 9. تصميم التسليح في الاتجاهين
         val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT)
@@ -199,13 +202,13 @@ class SBCFooting : FootingDesign {
         val vc = minOf(
             0.33 * sqrt(fc_prime),
             0.17 * (1.0 + 2.0 / beta) * sqrt(fc_prime),
-            0.083 * (2.0 + 4.0 * effectiveDepth / b0) * sqrt(fc_prime)
+            0.083 * (2.0 + 40.0 * effectiveDepth / b0) * sqrt(fc_prime)  // alpha_s = 40 interior, SBC 304-CR-18 22.6.5.3 (printed p.183)
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
         val phi = 0.75
         // القوة القاطعة المطبقة (خصم رد فعل التربة داخل المحيط)
         val punchingArea = (columnWidth + 2.0 * effectiveDepth) * (columnDepth + 2.0 * effectiveDepth)
-        val V_net = punchingShearForce * PUNCHING_SHEAR_REDUCTION  // 90% تقريباً من الحمل
+        val V_net = punchingShearForce  // caller passes the NET factored force (column load minus soil reaction inside b0)
         val vp_applied = (V_net * 1000.0) / (b0 * effectiveDepth)  // MPa
 
         val capacity = phi * vc * b0 * effectiveDepth / 1000.0  // kN
@@ -443,8 +446,11 @@ class SBCFooting : FootingDesign {
         }
 
         // Punching shear at BOTH columns
-        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, axialLoad1, loadCombination)
-        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, axialLoad2, loadCombination)
+        // Net force = Pu - qu*(c1+d)(c2+d) (soil reaction inside the critical perimeter, 22.6.4.1)
+        fun netPunch(pu: Double, cw: Double, cd: Double) =
+            (pu - qu * (cw + effectiveDepth) / 1000.0 * (cd + effectiveDepth) / 1000.0).coerceAtLeast(0.001)
+        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, effectiveDepth, netPunch(axialLoad1, columnWidth, columnDepth), loadCombination)
+        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, effectiveDepth, netPunch(axialLoad2, col2Width, col2Depth), loadCombination)
 
         val isSafe = maxSoilPressure <= soilBearingCapacity * 1.05 &&  // allow 5% over for rounding
                      punching1.isSafe && punching2.isSafe &&
