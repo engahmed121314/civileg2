@@ -282,14 +282,18 @@ fun ProfessionalPileDrawing(
             )
 
             // Cap dimension lines
-            drawHorizontalDimension(capLeft, capLeft + capDrawL, capTop - 2f, "L=${safeCapL.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            // Dimension text is drawn here, off-centre: the centred helper text sat on the section markers A.
+            drawHorizontalDimension(capLeft, capLeft + capDrawL, capTop - 2f, "", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            drawTextAnnotated("L=${safeCapL.toInt()}", capLeft + capDrawL * 0.25f, capTop - 2f - 12f - 4f, dimColor, cfg.valueLabelTextSize, center = true)
             drawVerticalDimension(capTop, capTop + capDrawW, capLeft - 2f, "W=${safeCapW.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -14f)
 
             // Spacing dimension between two adjacent piles
             if (nCols > 1) {
                 val p1x = capLeft + capDrawL * 0.5f / nCols
                 val p2x = capLeft + capDrawL * 1.5f / nCols
-                drawHorizontalDimension(p1x, p2x, capTop + capDrawW + 2f, "s=${safeSpacing.toInt()}", dimColor, cfg.annotationTextSmall, offset = 10f)
+                drawHorizontalDimension(p1x, p2x, capTop + capDrawW + 2f, "", dimColor, cfg.annotationTextSmall, offset = 10f)
+                val sTxt = "s=${safeSpacing.toInt()}"
+                drawTextAnnotated(sTxt, p1x - 8f - sTxt.length * cfg.annotationTextSmall * 0.55f, capTop + capDrawW + 2f + 10f + cfg.annotationTextSmall * 0.4f, dimColor, cfg.annotationTextSmall)
             }
 
             // Section cut line
@@ -411,7 +415,9 @@ fun ProfessionalPileDrawing(
                 elevLeft, groundY + soilLayerH, elevW, pileBottomY - groundY - soilLayerH + 10f,
                 spacing = 6f, angleDeg = 30f, color = Color(0x885D4037)
             )
-            drawTextAnnotated("BEARING STRATUM", elevLeft + 6f, groundY + soilLayerH + 14f, bearingLayerColor, cfg.dimTextSize, bold = true)
+            // two short lines so the label stays left of the pile shaft
+            drawTextAnnotated("BEARING", elevLeft + 6f, groundY + soilLayerH + 14f, bearingLayerColor, cfg.dimTextSize, bold = true)
+            drawTextAnnotated("STRATUM", elevLeft + 6f, groundY + soilLayerH + 14f + cfg.dimTextSize * 1.2f, bearingLayerColor, cfg.dimTextSize, bold = true)
 
             // Pile body
             drawRect(
@@ -480,9 +486,14 @@ fun ProfessionalPileDrawing(
             )
 
             // Cap thickness dimension
+            // dimension line outside the cap edge, text unrotated beside it (the rotated helper text sat on the cap and the pile)
             drawVerticalDimension(
                 pileTopY - capDrawH, pileTopY, eCenterX + capDrawW_elev / 2f + 4f,
-                "${safeCapT.toInt()}", dimColor, cfg.annotationTextSmall, offset = -12f
+                "", dimColor, cfg.annotationTextSmall, offset = 12f
+            )
+            drawTextAnnotated(
+                "${safeCapT.toInt()}", eCenterX + capDrawW_elev / 2f + 4f + 12f + 10f,
+                pileTopY - capDrawH / 2f + cfg.annotationTextSmall * 0.35f, dimColor, cfg.annotationTextSmall
             )
 
             // Load arrow at top
@@ -509,8 +520,8 @@ fun ProfessionalPileDrawing(
 
             val headers = listOf("Mark", "Description", "Dia", "Qty", "Spacing")
             val colWidths = listOf(
-                tblW * 0.09f, tblW * 0.41f, tblW * 0.14f,
-                tblW * 0.12f, tblW * 0.24f
+                tblW * 0.12f, tblW * 0.38f, tblW * 0.13f,
+                tblW * 0.11f, tblW * 0.26f
             )
             val rows = listOf(
                 listOf("\u2460", "Pile Long. Bars", "Ø$longitDia", "$longitBars", "-"),
