@@ -85,13 +85,14 @@ class SBCWallOpening : WallOpeningDesign {
         val allowableStress = ALLOWABLE_STRESS_FACTOR * fcu
         steps.add("الإجهاد الأقصى حول الفتحة = ${"%.3f".format(maxStress)} MPa (Maximum stress; المسموح ${"%.3f".format(allowableStress)} MPa)")
 
-        val isSafe = headerReinf.isSafe && sillReinf.isSafe &&
-            verticalReinf.isSafe && openingReinf.isSafe &&
-            maxStress <= allowableStress
+        // لم تُراجع أحكام هذا الكود على نصه في هذه النسخة: الحكم غير مُقيّم ولا يُعتمد أي PASS.
+        // لا يُستخدم اجتماع صفوف التسليح وفحص الإجهاد كحكم أمان.
 
         if (maxStress > allowableStress) {
             warnings.add("الإجهاد الأقصى حول الفتحة يتجاوز المسموح حسب SBC — زيد سماكة الحائط أو حجم التسليح.")
         }
+
+        warnings.add(0, "تصميم فتحة الحائط بهذا الكود غير مُتحقق منه في هذه النسخة: فحص الإجهاد وقواعد تسليح العتبة وحول الفتحة بلا مصدر كودي مؤكد. القيم المعروضة مرجعية فقط والحكم: غير مُقيّم (NOT ASSESSED).")
 
         codeNotes.add("SBC 304-2018: تصميم فتحة حائط خرساني مسلح")
         codeNotes.add("CodeReference.SBC.WALL_OPENING")
@@ -104,7 +105,7 @@ class SBCWallOpening : WallOpeningDesign {
             sillReinforcement = sillReinf,
             verticalReinforcementEachSide = verticalReinf,
             maxStressMpa = maxStress,
-            isSafe = isSafe,
+            status = WallOpeningDesign.Status.NOT_ASSESSED,
             warnings = warnings,
             codeNotes = codeNotes,
             calculationSteps = steps
