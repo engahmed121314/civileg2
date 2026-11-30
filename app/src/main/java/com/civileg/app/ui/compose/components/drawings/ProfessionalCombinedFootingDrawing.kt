@@ -316,12 +316,15 @@ fun ProfessionalCombinedFootingDrawing(
             drawRect(color = concreteStroke, topLeft = Offset(sLeft, sTop), size = Size(secSpanPx, thickPx), style = Stroke(width = 2.5f))
 
             // Thickness dimension
-            drawVerticalDimension(sTop, sBottom, sRight, "t=${safeThick.toInt()}", dimColor, cfg.valueLabelTextSize, offset = 16f)
+            // line only; the value is drawn unrotated beside it (the helper's rotated text sat on the line)
+            drawVerticalDimension(sTop, sBottom, sRight, "", dimColor, cfg.valueLabelTextSize, offset = 10f)
+            drawTextAnnotated("t=${safeThick.toInt()}", sRight + 10f + 8f, (sTop + sBottom) / 2f + cfg.valueLabelTextSize * 0.35f, dimColor, cfg.valueLabelTextSize)
 
             // Cover
             val coverPx = (cover * secScale).toFloat().coerceIn(3f, 10f)
             drawLine(C.SafeGreen, Offset(sLeft + 15f, sBottom), Offset(sLeft + 15f, sBottom - coverPx), strokeWidth = 1f)
-            drawTextAnnotated("c=${cover.toInt()}", sLeft + 30f, sBottom - coverPx / 2f + 3f, C.SafeGreen, cfg.annotationTextSmall)
+            // left of the section, clear of the first bars and the bubble
+            drawTextAnnotated("c=${cover.toInt()}", sLeft - 10f - cfg.annotationTextSmall * 3.2f, sBottom - coverPx / 2f + 3f, C.SafeGreen, cfg.annotationTextSmall)
 
             // ══════════════════════════════════════════════════════════
             //  SOIL PRESSURE DIAGRAM (Trapezoidal)
@@ -336,7 +339,8 @@ fun ProfessionalCombinedFootingDrawing(
 
                 val maxP = if (soilPressureMax > 0) soilPressureMax.toFloat() else 250f
                 val minP = if (soilPressureMin > 0) soilPressureMin.toFloat() else 120f
-                val pressureScaleVal = if (maxP > 0) (pressH - 12f) / maxP else 0f
+                // leave room under the heading for the q_max label
+                val pressureScaleVal = if (maxP > 0) (pressH - 12f - cfg.valueLabelTextSize * 2f).coerceAtLeast(4f) / maxP else 0f
                 val maxBarH = maxP * pressureScaleVal
                 val minBarH = minP * pressureScaleVal
 

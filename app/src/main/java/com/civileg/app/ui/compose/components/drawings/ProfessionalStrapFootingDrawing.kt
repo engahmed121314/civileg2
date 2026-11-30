@@ -274,7 +274,8 @@ fun ProfessionalStrapFootingDrawing(
             drawVerticalDimension(f2Top, f2Bottom, f2Right, "B2=${f2WMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = 10f)
             drawHorizontalDimension(f1Right, f2Left, centerY + drawStrapW, "D=${distMm.toInt()}", C.ExtensionGray, cfg.annotationTextSmall, offset = 10f)
 
-            drawTextAnnotated("PLAN", f1Left + 20f, max(f1Bottom, f2Bottom) + 18f, C.ExtensionGray, cfg.dimTextSize, bold = true)
+            // left margin: at f1Left+20 the label ran into bubble 1 at the footing corner
+            drawTextAnnotated("PLAN", margin, max(f1Bottom, f2Bottom) + 18f, C.ExtensionGray, cfg.dimTextSize, bold = true)
 
             // Section cut line
             if (viewMode == 0) {
@@ -399,8 +400,12 @@ fun ProfessionalStrapFootingDrawing(
             }
 
             // Thickness dimensions
-            drawVerticalDimension(f1TopY, f1BottomY, sRight, "t=${maxThick.toInt()}", dimColor, cfg.annotationTextSmall, offset = 14f)
-            drawVerticalDimension(strapTopY, strapBottomY, sRight, "ts=${safeStrapT.toInt()}", dimColor, cfg.annotationTextSmall, offset = 14f + cfg.annotationTextSmall * 2.4f)
+            // lines only (blank text); the two values are drawn unrotated to the right, t at the top and ts at the bottom
+            val dimGap = cfg.annotationTextSmall * 1.2f
+            drawVerticalDimension(f1TopY, f1BottomY, sRight, "", dimColor, cfg.annotationTextSmall, offset = 8f)
+            drawVerticalDimension(strapTopY, strapBottomY, sRight, "", dimColor, cfg.annotationTextSmall, offset = 8f + dimGap)
+            drawTextAnnotated("t=${maxThick.toInt()}", sRight + 8f + dimGap + 8f, f1TopY + cfg.annotationTextSmall, dimColor, cfg.annotationTextSmall)
+            drawTextAnnotated("ts=${safeStrapT.toInt()}", sRight + 8f + dimGap + 8f, strapBottomY - 2f, dimColor, cfg.annotationTextSmall)
 
             // Cover
             val coverPx = 4f
@@ -472,7 +477,8 @@ fun ProfessionalStrapFootingDrawing(
                 // dimension text is drawn here, not by the helper: the helper puts the text on the dimension line
                 // (horizontal) or rotates it onto the section (vertical)
                 drawHorizontalDimension(beamLeft, beamLeft + beamW, beamTopY, "", dimColor, cfg.valueLabelTextSize, offset = -14f)
-                drawTextAnnotated("b=${safeStrapW.toInt()}", beamLeft + beamW / 2f, beamTopY - 14f - cfg.valueLabelTextSize * 0.5f, dimColor, cfg.valueLabelTextSize, center = true)
+                // value beside the right end of the b dimension line, clear of the heading above
+                drawTextAnnotated("b=${safeStrapW.toInt()}", beamLeft + beamW + 8f, beamTopY - 14f + cfg.valueLabelTextSize * 0.35f, dimColor, cfg.valueLabelTextSize)
                 drawVerticalDimension(beamTopY, beamTopY + beamH, beamLeft + beamW, "", dimColor, cfg.valueLabelTextSize, offset = 14f)
                 drawTextAnnotated("h=${safeStrapT.toInt()}", beamLeft + beamW + 14f + 14f, beamTopY + beamH / 2f + cfg.valueLabelTextSize * 0.35f, dimColor, cfg.valueLabelTextSize)
 
@@ -485,7 +491,9 @@ fun ProfessionalStrapFootingDrawing(
 
         // ── Section separator: detail → table ─────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(tblTop - h * 0.01f - cfg.sectionLabelTextSize * 0.6f, w, "", cfg)
+            // below the strap detail (its "c" label ends under detBottom) and only as wide as the table, so it
+            // stays out of the result block
+            drawSectionSeparator(tblTop - h * 0.004f, w * 0.52f, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -498,12 +506,12 @@ fun ProfessionalStrapFootingDrawing(
 
             val headers = listOf("Mark", "Location", "Dia", "No.", "Len. mm", "Notes")
             val colWidths = listOf(
-                tblWidth * 0.12f, tblWidth * 0.23f, tblWidth * 0.08f,
-                tblWidth * 0.08f, tblWidth * 0.17f, tblWidth * 0.32f
+                tblWidth * 0.12f, tblWidth * 0.27f, tblWidth * 0.08f,
+                tblWidth * 0.08f, tblWidth * 0.17f, tblWidth * 0.28f
             )
             val rows = listOf(
-                listOf("\u2460", "Footing 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. direction"),
-                listOf("\u2461", "Footing 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. direction"),
+                listOf("\u2460", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. direction"),
+                listOf("\u2461", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. direction"),
                 if (strapTopCount > 0) listOf("\u2462", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom bars")
                 else listOf("\u2462", "Strap beam", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom + 2 top")
             ) + (if (strapTopCount > 0) listOf(listOf("\u2463", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
