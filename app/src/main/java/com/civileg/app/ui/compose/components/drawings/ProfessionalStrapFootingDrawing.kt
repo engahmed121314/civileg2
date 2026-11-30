@@ -511,14 +511,14 @@ fun ProfessionalStrapFootingDrawing(
 
             val headers = listOf("Mark", "Location", "Dia", "No.", "Len. mm", "Notes")
             val colWidths = listOf(
-                tblWidth * 0.12f, tblWidth * 0.27f, tblWidth * 0.08f,
-                tblWidth * 0.08f, tblWidth * 0.17f, tblWidth * 0.28f
+                tblWidth * 0.12f, tblWidth * 0.22f, tblWidth * 0.09f,
+                tblWidth * 0.09f, tblWidth * 0.20f, tblWidth * 0.28f
             )
             val rows = listOf(
-                listOf("\u2460", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. direction"),
-                listOf("\u2461", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. direction"),
+                listOf("\u2460", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. dir."),
+                listOf("\u2461", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. dir."),
                 if (strapTopCount > 0) listOf("\u2462", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom bars")
-                else listOf("\u2462", "Strap beam", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom + 2 top")
+                else listOf("\u2462", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bot + 2 top")
             ) + (if (strapTopCount > 0) listOf(listOf("\u2463", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
 
             // sizes follow the text size (text is density-scaled, cfg row heights are not)

@@ -82,6 +82,14 @@ fun StrapFootingScreen(
     val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     var selectedViewMode by remember { mutableStateOf(0) }
+    // Card height per view. "All" stacks plan, section, detail and a 5-row table; in 400 dp the table was clipped.
+    val wRatio = config.screenWidthDp / 360f
+    val drawingHeight = when (selectedViewMode) {
+        1 -> (350 * wRatio).toInt().coerceIn(250, 450)
+        2 -> (320 * wRatio).toInt().coerceIn(220, 420)
+        3 -> (400 * wRatio).toInt().coerceIn(300, 520)
+        else -> (640 * wRatio).toInt().coerceIn(560, 900)
+    }
 
     var col1Load by remember { mutableStateOf("1200") }
     var col2Load by remember { mutableStateOf("1800") }
@@ -266,7 +274,7 @@ fun StrapFootingScreen(
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
-                                modifier = Modifier.fillMaxWidth().height(400.dp)
+                                modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
                             )
                         }
                     }
@@ -304,7 +312,7 @@ fun StrapFootingScreen(
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
-                                modifier = Modifier.fillMaxWidth().height(400.dp)
+                                modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
                             )
                         }
                     }
