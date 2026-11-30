@@ -1148,6 +1148,9 @@ class CalculatorEngine @Inject constructor(
         val slendernessLimit = if (domainCode == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.EcpColumnRules.shortLimitLambdaI(true) else 22.0
         val isSlender = slenderness > slendernessLimit
 
+        // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
+        val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
+
         // First pass with the un-magnified moments.
         var designMx = mx
         var designMy = my
@@ -1163,7 +1166,7 @@ class CalculatorEngine @Inject constructor(
             momentMagnifier = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
                 fcu = fcu, width = width, depth = depth,
-                reinforcementArea = res.astProvided, isCircular = isCircular
+                reinforcementArea = manualArea ?: res.astProvided, isCircular = isCircular
             )
             if (momentMagnifier > 1.0 && momentMagnifier.isFinite()) {
                 designMx *= momentMagnifier
@@ -1177,7 +1180,7 @@ class CalculatorEngine @Inject constructor(
         }
 
         if (manualBars != null) {
-            val chosenArea = manualBars * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0
+            val chosenArea = manualArea ?: 0.0
             res = res.copy(
                 numberOfBars = manualBars, barDiameter = preferredDiameter.toDouble(), astProvided = chosenArea,
                 isSafe = res.isSafe && chosenArea >= res.astRequired - 1e-6
@@ -1254,6 +1257,7 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
+            if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check. Ties (diameter and spacing) come from the automatic design and are NOT checked against the entered bar diameter.")
             if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2020 Eq. 4-12-a. Use a full P-M interaction check.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
             else if (domainCode != DesignCode.ECP && momentMagnifier > 1.4 + 1e-9) add("CHECK NOT ASSESSED: delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. ACI/SBC 6.2.6 limits second-order Mu to 1.4 x first-order Mu when slenderness cannot be neglected; bracing and M1/M2 are not modelled, so applicability is unverified and this does not change the result.")
