@@ -268,7 +268,11 @@ fun ProfessionalStrapFootingDrawing(
             drawTextAnnotated("\u2462", (strapLeft + strapRight) / 2f, strapBottom + 12f, barStrapColor, cfg.dimTextSize, center = true, bold = true)
 
             // Dimensions
-            drawHorizontalDimension(f1Left, f1Right, f1Top, "L1=${f1LMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            // footing 1 is narrow, so a centred label ran over the A line and the footing edge. Line only; the value is
+            // drawn above the dimension line, right-aligned to the footing's right edge (left of the A line).
+            drawHorizontalDimension(f1Left, f1Right, f1Top, "", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            val l1Txt = "L1=${f1LMm.toInt()}"
+            drawTextAnnotated(l1Txt, f1Right - l1Txt.length * cfg.valueLabelTextSize * 0.6f, f1Top - 12f - 6f, dimColor, cfg.valueLabelTextSize)
             drawHorizontalDimension(f2Left, f2Right, f2Top, "L2=${f2LMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -12f)
             drawVerticalDimension(f1Top, f1Bottom, f1Left, "B1=${f1WMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -14f)
             drawVerticalDimension(f2Top, f2Bottom, f2Right, "B2=${f2WMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = 10f)
@@ -300,7 +304,8 @@ fun ProfessionalStrapFootingDrawing(
             val secRight = w - margin
             val maxSecW = secRight - secLeft - 140f  // room for the two thickness dimensions at the right end
 
-            drawTextAnnotated("SECTION A-A", secLeft - 50f, secTop + 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
+            // baseline lowered so the heading clears the dashed separator above it
+            drawTextAnnotated("SECTION A-A", secLeft - 50f, secTop + 4f + cfg.dimTextSize * 0.7f, C.ExtensionGray, cfg.dimTextSize, bold = true)
 
             val secScale = maxSecW / totalLen.toFloat()
             val f1LenPx = f1LMm.toFloat() * secScale

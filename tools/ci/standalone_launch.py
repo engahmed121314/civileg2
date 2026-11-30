@@ -638,6 +638,11 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
                     adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2); dismiss_not_responding()
                 if kind == "dxf":
                     open(f"{out}/{prefix}-dxf-logcat.txt", "wb").write(adb("logcat", "-d", "-t", "300").stdout)
+            if prefix == "ex-strap":
+                # the sheet sits above the result tables: scroll the whole page and keep every frame
+                scroll_top(8)
+                for k in range(6):
+                    scroll_up(1); shot(f"strap-sheet-{k}")
         except Exception as e:
             log.append((prefix + "_exception", repr(e)))
     if os.path.exists("tools/ci/ALLPAGES_ONLY"):
