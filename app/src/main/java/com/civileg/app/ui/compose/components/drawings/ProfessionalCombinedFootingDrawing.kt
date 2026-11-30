@@ -61,7 +61,8 @@ fun ProfessionalCombinedFootingDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    val codeLabel = designCode.version
+    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
+    val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
@@ -418,7 +419,7 @@ fun ProfessionalCombinedFootingDrawing(
         val blockTopLeft = drawMeasuredSheetBlock(
             summary = resultSummary,
             drawingTitle = "Combined Footing Detail",
-            designCode = codeLabel,
+            designCode = codeStatus,
             right = w - cfg.margin * 0.3f,
             bottom = h - cfg.margin * 0.3f,
             cfg = cfg

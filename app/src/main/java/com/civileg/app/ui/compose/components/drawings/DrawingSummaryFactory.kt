@@ -171,6 +171,23 @@ fun hordiSlabDrawingSummary(
         codeNotes = result.warnings + result.codeNotes
     )
 
-/** Footing and strap engines follow ECP 203-2025 for the clauses named on their steps; other clauses are not compared. */
+/**
+ * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
+ * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
+ */
+fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
+    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203-2025"
+    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR-2018"
+    else -> code.version
+}
+
+/** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
+fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
+    com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
+        foundationCodeTitle(code) + " (partial)"
+    else -> code.version
+}
+
 private fun ecp2025Label(code: com.civileg.app.domain.entities.DesignCode): String =
-    if (code == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025 (partial: clauses on steps)" else code.version
+    if (code == com.civileg.app.domain.entities.DesignCode.ECP || code == com.civileg.app.domain.entities.DesignCode.SBC)
+        foundationCodeTitle(code) + " (partial: clauses on steps)" else code.version

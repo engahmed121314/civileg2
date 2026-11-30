@@ -64,7 +64,8 @@ fun ProfessionalFootingDrawing(
     val cfg = drawingDimensionsConfig()
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    val codeLabel = designCode.version
+    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
+    val codeStatus = foundationCodeStatus(designCode)
 
     Canvas(
         modifier = modifier
@@ -779,7 +780,7 @@ fun ProfessionalFootingDrawing(
         val blockTopLeft = drawMeasuredSheetBlock(
             summary = resultSummary,
             drawingTitle = "Footing Detail",
-            designCode = codeLabel,
+            designCode = codeStatus,
             right = w - cfg.margin * 0.3f,
             // The reinforcement table fills the bottom band, so the result box sits right above it.
             bottom = tblTop - cfg.margin * 0.3f,

@@ -68,7 +68,8 @@ fun ProfessionalStrapFootingDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    val codeLabel = designCode.version
+    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
+    val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
@@ -490,7 +491,8 @@ fun ProfessionalStrapFootingDrawing(
                 // Cover
                 val cpx = 4f
                 drawLine(C.SafeGreen, Offset(beamLeft + beamW - 2f, beamTopY + beamH), Offset(beamLeft + beamW - 2f, beamTopY + beamH - cpx), strokeWidth = 1f)
-                drawTextAnnotated("c", beamLeft + beamW - cfg.annotationTextSmall * 1.2f, beamTopY + beamH + cfg.annotationTextSmall * 1.1f, C.SafeGreen, cfg.annotationTextSmall)
+                // the cover mark carries its value (a bare "c" read as a stray letter); it sits right of the tick, below the beam
+                drawTextAnnotated("c=${cover.toInt()}", beamLeft + beamW + 6f, beamTopY + beamH + cfg.annotationTextSmall * 1.1f, C.SafeGreen, cfg.annotationTextSmall)
             }
         } // end strap beam detail
 
@@ -545,7 +547,7 @@ fun ProfessionalStrapFootingDrawing(
         val blockTopLeft = drawMeasuredSheetBlock(
             summary = resultSummary,
             drawingTitle = "Strap Footing Detail",
-            designCode = codeLabel,
+            designCode = codeStatus,
             right = w - cfg.margin * 0.3f,
             bottom = h - cfg.margin * 0.3f,
             cfg = cfg
