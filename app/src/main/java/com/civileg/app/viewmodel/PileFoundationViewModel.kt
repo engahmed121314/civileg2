@@ -224,14 +224,45 @@ class PileFoundationViewModel @Inject constructor(
                     "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
                     "Cap Steel" to "${"%.1f".format(cap.steelWeight)} kg",
                     "Pile Rebar" to reinf.barString,
+                    "Warnings" to (if (res.warnings.isEmpty()) "none" else res.warnings.joinToString("; ")),
                     "Qualification" to res.qualificationNotes.joinToString(" ")
                 )
 
-                val safetyChecks = res.warnings.map { w ->
+                // PILE-CHK-1: engine warnings (spacing, diameter, dragload) are notes, not failed checks with 0/0 values.
+                // The rows below are the real demand/capacity checks the engine uses for its verdict.
+                val safetyChecks = mutableListOf<GenericSafetyCheck>()
+                val loadPerPileKn = res.axialLoad / res.numberOfPiles
+                val axialDemandKn = loadPerPileKn + res.negativeSkinFriction
+                val axialCapKn = capacity.allowableCapacity * group.efficiencyFactor
+                safetyChecks.add(
                     GenericSafetyCheck(
-                        name = w, passed = false, calculated = 0.0, limit = 0.0, unit = ""
+                        name = "Axial capacity per pile (load + dragload)",
+                        passed = axialDemandKn <= axialCapKn,
+                        calculated = axialDemandKn,
+                        limit = axialCapKn,
+                        unit = "kN"
                     )
-                }.toMutableList()
+                )
+                if (res.lateralLoad > 0.0) {
+                    safetyChecks.add(
+                        GenericSafetyCheck(
+                            name = "Lateral load (Broms)",
+                            passed = res.lateralLoad <= res.lateralCapacity,
+                            calculated = res.lateralLoad,
+                            limit = res.lateralCapacity,
+                            unit = "kN"
+                        )
+                    )
+                }
+                safetyChecks.add(
+                    GenericSafetyCheck(
+                        name = "Pile longitudinal steel",
+                        passed = res.pileReinforcement.isSafe,
+                        calculated = 0.0,
+                        limit = 0.0,
+                        unit = ""
+                    )
+                )
                 safetyChecks.add(
                     GenericSafetyCheck(
                         name = "Punching Shear",
