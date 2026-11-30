@@ -3147,4 +3147,12 @@
     <string name="fs_view_sec_b">قطاع B-B</string>
     <string name="fs_view_bbs">جدول الحديد</string>
     <string name="fs_panel_plan_subtitle">مسقط لوحة البلاطة المسطحة</string>
+    <string name="pile_calc_steps_title">خطوات حساب الخازوق</string>
+    <string name="pile_bbs_title">جدول تسليح الخازوق</string>
+    <string name="pile_boq_title">حصر كميات الخازوق</string>
+    <string name="pile_status_preliminary">مبدئي: التقديرات مقبولة وليست تصميمًا معتمدًا بالكود</string>
+    <string name="pile_status_failed">فشل الفحص (تقدير تقريبي): راجع المدخلات وبيانات التربة، وليس حكمًا هندسيًا نهائيًا</string>
+    <string name="pile_dragload">الحمل الإضافي على الخازوق (احتكاك سالب)</string>
+    <string name="pile_design_axial">الحمل المحوري التصميمي للخازوق (الحمل + الحمل الإضافي)</string>
+    <string name="pile_calculating">جارٍ الحساب...</string>
 </resources>

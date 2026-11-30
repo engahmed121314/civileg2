@@ -628,13 +628,13 @@ fun PileFoundationScreen(
 
                 // ── Status Card ──
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = "Pile Calculation Steps") }
+                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.pile_calc_steps_title)) }
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generatePileBbs("PG1", res)
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Pile Bar Bending Schedule") }
+                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.pile_bbs_title)) }
                     }
 
                     val boqRows = runCatching {
@@ -644,7 +644,7 @@ fun PileFoundationScreen(
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Pile Bill of Quantities") }
+                        item { BoqTableCard(boqRows, title = stringResource(R.string.pile_boq_title)) }
                     }
                 }
                 item {
@@ -676,8 +676,8 @@ fun PileFoundationScreen(
                                         AppText(
                                             when (pileStatus) {
                                                 com.civileg.app.domain.PileStatus.ACCEPTED -> stringResource(R.string.pile_safe)
-                                                com.civileg.app.domain.PileStatus.PRELIMINARY -> "PRELIMINARY: estimates pass, not a code-accepted design"
-                                                com.civileg.app.domain.PileStatus.CHECKS_FAILED -> "CHECK FAILED (approximate estimate): resolve inputs and soil data; not a final engineering verdict"
+                                                com.civileg.app.domain.PileStatus.PRELIMINARY -> stringResource(R.string.pile_status_preliminary)
+                                                com.civileg.app.domain.PileStatus.CHECKS_FAILED -> stringResource(R.string.pile_status_failed)
                                             },
                                             fontWeight = FontWeight.Bold,
                                             color = statusColor
@@ -754,8 +754,8 @@ fun PileFoundationScreen(
                         ResultRow(stringResource(R.string.pile_fos), "${"%.1f".format(capacity.fs)}")
                         ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(res.axialLoad / res.numberOfPiles)} kN")
                         if (res.negativeSkinFriction > 0.01) {
-                            ResultRow("Dragload per pile (negative skin friction)", "${"%.1f".format(res.negativeSkinFriction)} kN")
-                            ResultRow("Design axial per pile (load + dragload)", "${"%.1f".format(res.axialLoad / res.numberOfPiles + res.negativeSkinFriction)} kN")
+                            ResultRow(stringResource(R.string.pile_dragload), "${"%.1f".format(res.negativeSkinFriction)} kN")
+                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(res.axialLoad / res.numberOfPiles + res.negativeSkinFriction)} kN")
                         }
                     }
                 }
@@ -999,7 +999,7 @@ fun PileFoundationScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.pile_calculating), fontSize = 14.sp, color = Color.Gray)
                     }
                 }
             }
