@@ -366,6 +366,8 @@ class DesignRepository @Inject constructor(
 
     suspend fun saveWaffleSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult) {
         val inputData = JSONObject().apply {
+            put("assessment", result.assessment)
+            put("assessed", result.assessed)
             put("concreteVolume", result.concreteVolume)
             put("steelWeight", result.steelWeight)
             put("isSafe", result.isSafe)

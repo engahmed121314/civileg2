@@ -153,7 +153,7 @@ class BoqEstimatorTest {
     @Test
     fun `waffle slab boq uses design volumes and panel soffit`() {
         val result = com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult(
-            isSafe = true, utilizationRatio = 0.9,
+            isSafe = true, utilizationRatio = 0.9, assessed = true,
             concreteVolume = 18.0, steelWeight = 900.0
         )
 

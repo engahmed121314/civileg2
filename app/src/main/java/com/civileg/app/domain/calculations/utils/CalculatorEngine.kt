@@ -1830,22 +1830,17 @@ class CalculatorEngine @Inject constructor(
                     fy = fy,
                     liveLoad = liveLoad,
                     deadLoad = deadLoad,
-                    designCode = domainCode
+                    designCode = domainCode,
+                    supportCase = WaffleSlabDesign.SupportCase.ON_COLUMNS
                 )
 
                 val waffleResult = waffleDesign.design(waffleInput)
 
-                val concreteVol = waffleResult.concreteVolume.let { if (it > 0.0) it else lx * ly * ts / 1000.0 }
-                val steelW = waffleResult.steelWeight.let { if (it > 0.0) it else {
-                    val ribArea = waffleResult.ribDesign?.flexureReinforcement?.providedArea ?: 0.0
-                    val headArea = waffleResult.solidHeadDesign?.flexureReinforcement?.providedArea ?: 0.0
-                    (ribArea + headArea) * lx * ly * 7850.0 / 1e6
-                }}
-                val costVal = waffleResult.cost.let { if (it > 0.0) it else concreteVol * 120.0 + steelW * 1.5 }
-
-                val ribDesign = waffleResult.ribDesign
-                val barSpacing = ribDesign?.flexureReinforcement?.spacing?.toDouble() ?: 200.0
-                val barDiameter = ribDesign?.flexureReinforcement?.diameter ?: 16
+                val concreteVol = waffleResult.concreteVolume
+                val steelW = waffleResult.steelWeight
+                val costVal = 0.0
+                val barSpacing = 0.0
+                val barDiameter = 0
 
                 return SlabResult(
                     type = type,
@@ -1862,6 +1857,8 @@ class CalculatorEngine @Inject constructor(
                     concreteVolume = concreteVol,
                     steelWeight = steelW,
                     cost = costVal,
+                    serviceabilityAssessed = false,
+                    warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed)
                     }

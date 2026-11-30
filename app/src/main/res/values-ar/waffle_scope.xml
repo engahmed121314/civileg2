@@ -1,0 +1,29 @@
+<resources>
+    <string name="wfs_support">حالة الارتكاز</string>
+    <string name="wfs_select">اختر حالة الارتكاز</string>
+    <string name="wfs_beams">ارتكاز بسيط على كمرات</string>
+    <string name="wfs_columns">على أعمدة (غير مقيم)</string>
+    <string name="wfs_review">فحص محدود لبلاطة وافل</string>
+    <string name="wfs_status">الحالة</string>
+    <string name="wfs_geometry">هندسة مبدئية فقط</string>
+    <string name="wfs_concrete">حجم الخرسانة، وليس حصر كميات كاملا</string>
+    <string name="wfs_y">الأعصاب الداخلية في اتجاه Y</string>
+    <string name="wfs_flex">حديد الانحناء المحسوب فقط</string>
+    <string name="wfs_util">نسبة الاستغلال</string>
+    <string name="wfs_shear">قص العصب، خرسانة فقط</string>
+    <string name="wfs_as">مساحة الحديد المتاح / المطلوب</string>
+    <string name="wfs_check">فحص العصب</string>
+    <string name="wfs_spacing">المسافة بين محاور الأعصاب (مم)</string>
+    <string name="wfs_width">عرض العصب (مم)</string>
+    <string name="wfs_height">ارتفاع العصب أسفل الطبقة العلوية (مم)</string>
+    <string name="wfs_topping">سمك الطبقة العلوية (مم)</string>
+    <string name="wfs_dead">الحمل الدائم الإضافي (كيلونيوتن/م²)</string>
+    <string name="wfs_live">الحمل الحي (كيلونيوتن/م²)</string>
+    <string name="wfs_cover">الغطاء الصافي لحديد التسليح الطولي (مم)</string>
+    <string name="wfs_lx">البحر X (مم)</string>
+    <string name="wfs_ly">البحر Y (مم)</string>
+    <string name="wfs_fail">غير ناجح: فشل أحد الفحوص المحسوبة، والتصميم الكامل غير مكتمل</string>
+    <string name="wfs_pass">ناجح، للفحص المحدد فقط</string>
+    <string name="wfs_incomplete">غير مقيم: التصميم الكامل غير مكتمل</string>
+    <string name="wfs_x">الأعصاب الداخلية في اتجاه X</string>
+</resources>

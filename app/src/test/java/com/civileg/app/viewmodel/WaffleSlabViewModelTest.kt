@@ -33,7 +33,8 @@ class WaffleSlabViewModelTest {
         liveLoad = 3.0,
         deadLoad = 3.0,
         clearCover = 25.0,
-        designCode = DesignCode.ECP
+        designCode = DesignCode.ECP,
+        supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS
     )
 
     @Before
@@ -138,9 +139,9 @@ class WaffleSlabViewModelTest {
     // 10. result has steelWeight > 0
     // ═══════════════════════════════════════════════════════════════════════
     @Test
-    fun `result has positive steel weight`() {
+    fun `incomplete result withholds steel weight`() {
         val result = ecpWaffle.design(defaultInput)
-        assertTrue("Steel weight should be positive", result.steelWeight > 0.0)
+        assertEquals(0.0, result.steelWeight, 0.0)
     }
 
     // ── Additional coverage tests ──────────────────────────────────────────
@@ -151,7 +152,8 @@ class WaffleSlabViewModelTest {
         val aciInput = defaultInput.copy(designCode = DesignCode.ACI)
         val result = aciWaffle.design(aciInput)
         assertNotNull("ACI waffle slab result should not be null", result)
-        assertTrue("ACI concrete volume should be positive", result.concreteVolume > 0.0)
+        assertFalse(result.assessed)
+        assertNull(result.ribDesign)
     }
 
     @Test(expected = IllegalArgumentException::class)

@@ -609,40 +609,11 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `waffle slab bbs schedules ribs both ways and solid head`() {
-        val rebar = com.civileg.app.domain.RebarResult(
-            bars = 0, diameter = 16, spacing = 150,
-            providedArea = 1340.0, requiredArea = 1200.0, ratio = 0.9
-        )
-        val result = com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult(
-            isSafe = true,
-            utilizationRatio = 0.9,
-            ribDesign = com.civileg.app.domain.calculations.base.WaffleSlabDesign.RibDesignResult(
-                flexureReinforcement = rebar,
-                shearReinforcement = com.civileg.app.domain.entities.ShearReinforcementResult(),
-                isSafe = true,
-                utilizationRatio = 0.9
-            ),
-            solidHeadDesign = com.civileg.app.domain.calculations.base.WaffleSlabDesign.SolidHeadDesignResult(
-                flexureReinforcement = rebar,
-                punchingShear = com.civileg.app.domain.calculations.base.WaffleSlabDesign.PunchingShearCheck(
-                    vu = 300.0, vc = 400.0, isSafe = true, utilizationRatio = 0.75
-                ),
-                isSafe = true
-            )
-        )
-
-        val entries = BbsGenerator.generateWaffleSlabBbs(
-            mark = "WS1", result = result,
-            lxMm = 6000.0, lyMm = 7500.0, ribSpacingMm = 600.0, solidHeadSizeMm = 1000.0
-        )
-
-        assertEquals(4, entries.size)
-        // ((7500 - 50) / 600).toInt() + 1 = 13 ribs in X
-        assertEquals(13, entries.first { it.barMark == "01" }.count)
-        // ((6000 - 50) / 600).toInt() + 1 = 10 ribs in Y
-        assertEquals(10, entries.first { it.barMark == "02" }.count)
-        assertTrue(entries.all { it.totalWeightKg > 0.0 })
+    fun `waffle slab bbs withheld for incomplete page`() {
+        val result = com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign().design(
+            com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput(
+                supportCase = com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase.ON_BEAMS))
+        assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1", result, 6000.0, 7500.0, 600.0, 1000.0).isEmpty())
     }
 
     @Test

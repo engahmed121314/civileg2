@@ -743,6 +743,7 @@ object BbsGenerator {
         InputGuard.positive("ribSpacing", ribSpacingMm)
         InputGuard.inRange("cover", coverMm, 10.0, 75.0)
 
+        if (!result.assessed) return emptyList()
         val rib = result.ribDesign ?: return emptyList()
         val dia = rib.flexureReinforcement.diameter
         val spacing = rib.flexureReinforcement.spacing
