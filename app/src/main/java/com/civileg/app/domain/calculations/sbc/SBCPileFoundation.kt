@@ -182,7 +182,9 @@ class SBCPileFoundation : PileFoundationDesign {
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
         // PILE-CONC-1: El-Leithy Deep Foundations p.36, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
-        val axialOk = axialUtil <= 1.0
+        val capNotAssessed = input.capacityNotAssessed
+        val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil  // PILE-NA-1
+        val axialOk = capNotAssessed || axialUtil <= 1.0
         val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
             input.lateralLoad / lateralResult.allowableLateralCapacity
         } else 0.0
@@ -194,7 +196,7 @@ class SBCPileFoundation : PileFoundationDesign {
             capResult.beamShearStress / capResult.beamShearCapacity else 0.0
         val steelUtil = if (pileReinf.isSafe) 0.0 else 1.0
         val governingCheck = listOf(
-            "axial capacity (load + dragload)" to axialUtil,
+            "axial capacity (load + dragload)" to axialUtilVerdict,
             "settlement" to settlementUtil,
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
@@ -202,12 +204,13 @@ class SBCPileFoundation : PileFoundationDesign {
             "pile longitudinal steel" to steelUtil,
             "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
-        val maxUtil = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
+        val maxUtil = maxOf(axialUtilVerdict, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
         // Cap punching (SBC 304 Table 22.6.5.2, printed p.178) and one-way shear (Eq 22.5.5.1, printed p.173)
         // are checks like the rest: a failing cap cannot sit under a passing status.
         val overallSafe = axialOk && lateralOk && settlement.isOk && pileReinf.isSafe &&
             capResult.punchingShearOk && capResult.beamShearOk && concreteUtil <= 1.0
 
+        if (capNotAssessed) warnings.add(com.civileg.app.domain.PILE_CAPACITY_NOT_ASSESSED_NOTE)
         if (!axialOk) warnings.add(String.format(
             "Pile axial %.0f kN per pile (load %.0f + dragload %.0f) > allowable %.0f kN per pile",
             axialDemandPerPile, loadPerPile, negSkinFriction, allowablePerPile
@@ -237,6 +240,7 @@ class SBCPileFoundation : PileFoundationDesign {
             negativeSkinFriction = negSkinFriction,
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
+            capacityNotAssessed = capNotAssessed,
             utilizationRatio = maxUtil,
             warnings = warnings,
             codeNotes = codeNotes

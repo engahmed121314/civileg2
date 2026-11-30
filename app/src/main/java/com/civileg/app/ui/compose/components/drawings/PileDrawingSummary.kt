@@ -22,7 +22,9 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
             calculated = axialDemandPerPile,
             limit = allowablePerPile,
             unit = "kN",
-            passed = axialDemandPerPile <= allowablePerPile
+            // PILE-NA-1: rock/mixed capacity has no sourced method: shown, never a pass, never a failure
+            passed = !result.capacityNotAssessed && axialDemandPerPile <= allowablePerPile,
+            notAssessed = result.capacityNotAssessed
         ),
         GenericSafetyCheck(
             name = "Settlement",

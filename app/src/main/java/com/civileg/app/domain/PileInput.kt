@@ -249,3 +249,16 @@ fun pileConcreteWorkingUtil(pileDiameterMm: Double, demandPerPileKn: Double): Do
 }
 
 const val PILE_CONCRETE_FCO_N_MM2 = 4.0  // El-Leithy p.36 lower bound of 4.0 to 5.0
+
+
+/**
+ * PILE-NA-1: ROCK and MIXED single-pile capacity use app formulas with no printed source (rock socket 0.2 cu / 5 cu,
+ * MIXED 40/60 split with beta and Nq terms). The numbers stay on the page as information, but the axial capacity check
+ * is NOT ASSESSED: it never passes, never fails the design and is left out of the utilisation. Failed checks that have a
+ * source (cap shear, settlement, lateral, steel, concrete working stress) still decide the verdict.
+ */
+val PileInput.capacityNotAssessed: Boolean
+    get() = soilType == SoilType.ROCK || soilType == SoilType.MIXED
+
+const val PILE_CAPACITY_NOT_ASSESSED_NOTE =
+    "NOT ASSESSED: axial capacity for rock and mixed soil has no sourced method in the app (informational value only, not a pass and not in the utilisation)"
