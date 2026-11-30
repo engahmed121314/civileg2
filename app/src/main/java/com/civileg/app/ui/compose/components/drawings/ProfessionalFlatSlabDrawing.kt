@@ -484,7 +484,7 @@ private fun DrawScope.drawFlatSlabSectionAA(
 
     // ── Top Negative Reinforcement (over columns, curtailed at 0.3 Ln) ────
     val lnPx = spanPx - colWPx
-    val curtailPx = lnPx * 0.30f // El-Leithy Flat Slabs p.65 (no drop): column-strip top bars extend 0.30 Ln from the column face
+    val curtailPx = lnPx * 0.30f // ECP/ACI detailing rule: top steel extends 0.3 Ln
     val topRebarY = secY + 6f
 
     // Left negative steel
@@ -500,14 +500,14 @@ private fun DrawScope.drawFlatSlabSectionAA(
     drawLine(color = topBarColor, start = Offset(secR + 10f, topRebarY), end = Offset(secR + 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
-    drawTextAnnotated("Top Steel: ${colTopRebar.barString} (0.30 Ln)", secL + colWPx + curtailPx / 2f, topRebarY - 8f,
+    drawTextAnnotated("Top Steel: ${colTopRebar.barString} (0.3 Ln)", secL + colWPx + curtailPx / 2f, topRebarY - 8f,
         topBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Bottom Positive Reinforcement (continuous through midspan) ────────
     val botRebarY = secY + slabThickPx - 6f
     drawLine(color = botBarColor, start = Offset(secL + colWPx * 0.5f, botRebarY), end = Offset(secR - colWPx * 0.5f, botRebarY),
         strokeWidth = 3f, cap = StrokeCap.Round)
-    drawTextAnnotated("Bot Steel: ${colBotRebar.barString}", secL + spanPx / 2f, botRebarY + 12f,
+    drawTextAnnotated("Bot Steel: ${colBotRebar.barString} (Continuous)", secL + spanPx / 2f, botRebarY + 12f,
         botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────
@@ -549,7 +549,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
     drawRect(color = panelStroke, topLeft = Offset(secL, secY), size = Size(spanPx, slabThickPx),
         style = Stroke(2f))
 
-    // Middle strip top rebar (field-strip top bars 0.22 Ln, El-Leithy Flat Slabs p.65)
+    // Middle strip top rebar (curtailed at 0.22 Ln per ECP/ACI)
     val curtailPx = spanPx * 0.22f
     val topY = secY + 6f
     drawLine(color = topBarColor, start = Offset(secL, topY), end = Offset(secL + curtailPx, topY),
@@ -563,7 +563,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
     val botY = secY + slabThickPx - 6f
     drawLine(color = botBarColor, start = Offset(secL, botY), end = Offset(secR, botY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
-    drawTextAnnotated("Bottom: ${midBotRebar.barString}", secL + spanPx / 2f, botY + 12f,
+    drawTextAnnotated("Bottom: ${midBotRebar.barString} (Continuous Mesh)", secL + spanPx / 2f, botY + 12f,
         botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
     // Dimensions
