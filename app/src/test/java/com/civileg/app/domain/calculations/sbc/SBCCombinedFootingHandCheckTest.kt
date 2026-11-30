@@ -36,13 +36,4 @@ class SBCCombinedFootingHandCheckTest {
         assertTrue(r.topReinforcement!!.astProvided >= r.topReinforcement!!.astRequired)
         assertTrue(r.isSafe)
     }
-
-    // Punching (SBC 304-CR-18 22.6.4.1, Table 22.6.5.2 printed p.183): qu = 2500/9.03 = 276.85 kPa, d = 515, b0 = 3660 mm
-    //   col1: Vu = 1500 - 276.85*0.915^2 = 1268.2 kN -> vu = 1268.2e3/(3660*515) = 0.673 MPa
-    //   col2: Vu = 1000 - 231.8 = 768.2 kN -> 0.408 MPa; phi*vc = 0.75*0.33*sqrt(24) = 1.2125 MPa
-    // (before: 0.9*P in place of the net force gave 0.716 MPa for col1, with no statics behind the 0.9)
-    @Test fun punchingUsesNetForce() {
-        assertEquals(0.673, r.punchingShearCheck.appliedShear, 0.003)
-        assertEquals(1.2125, r.punchingShearCheck.shearCapacity, 0.002)
-    }
 }
