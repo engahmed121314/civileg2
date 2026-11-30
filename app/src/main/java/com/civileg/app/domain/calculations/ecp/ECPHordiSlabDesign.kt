@@ -133,13 +133,16 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             fy <= 350.0 -> 0.45
             fy <= 400.0 -> 0.42
             fy <= 420.0 -> 0.41
-            else -> 0.39
+            fy <= 500.0 -> 0.39 // fy between listed grades takes the next-higher grade value (conservative)
+            fy <= 600.0 -> 0.36 // ECP 203-2025 Table 4-1, printed p. 4-6
+            fy <= 700.0 -> 0.33
+            else -> 0.33
         }
         if (asRequired.isFinite()) {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
-                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2020 Table 4-1) — enlarge rib")
+                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2025 Table 4-1, p. 4-6) — enlarge rib")
             }
         }
 
@@ -162,7 +165,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
-                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2020 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
+                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2025 Table 4-1, p. 4-6) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
 
