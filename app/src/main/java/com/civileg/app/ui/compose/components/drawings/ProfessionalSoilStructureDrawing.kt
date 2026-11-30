@@ -180,7 +180,6 @@ fun ProfessionalSoilStructureDrawing(
                 val halfW = (W - 3 * margin) / 2f
 
                 drawSectionSeparator(botY - 7f, W, "SOIL MECHANICS & STABILITY ANALYSIS", cfg)
-                drawCombinedSectionLabel(H * 0.015f, W, listOf("Elevation", "Kern Plan", "Pressures", "Stability"), cfg)
 
                 // Top-Left: Elevation
                 drawZoneLabel(margin, topY + 2f, "ELEVATION", cfg)
@@ -263,7 +262,7 @@ private fun DrawScope.drawSoilStructureHeader(
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
     drawTextAnnotated(
-        "SOIL-STRUCTURE INTERACTION & BEARING CAPACITY  |  $codeLabel",
+        "SOIL-STRUCTURE INTERACTION",
         W / 2f, cfg.headerHeight * 0.65f,
         textColor, cfg.headerTextSize, center = true, bold = true
     )
@@ -600,7 +599,7 @@ private fun DrawScope.drawContactPressureSummary(
     )
     val step = cfg.annotationTextSmall * 1.8f
     lines.forEachIndexed { i, t ->
-        val y = top + 16f + step * i
+        val y = top + cfg.sectionLabelTextSize * 1.6f + step * i
         if (y < top + height) {
             drawTextAnnotated(t, left + 10f, y, textColor, cfg.annotationTextSmall, bold = i == 1)
         }
@@ -626,24 +625,24 @@ private fun DrawScope.drawSoilStructureTable(
 
     val headers = listOf("Check", "Demand", "Limit", "F.S.", "Status")
     val rows = mutableListOf(
-        listOf("Bearing (q_max)", "${String.format("%.1f", maxPressureKpa)} kPa", "${String.format("%.1f", soilBearingCapacityKpa)} kPa",
+        listOf("Bearing q_max (kPa)", String.format("%.1f", maxPressureKpa), String.format("%.1f", soilBearingCapacityKpa),
             "%.2f".format(bearingFS), if (brPass) "SAFE ✓" else "FAIL ✗"),
-        listOf("Overturning", "M=${String.format("%.0f", abs(momentKNm))}", "PL/2=${String.format("%.0f", columnLoadKN * safeL / 2000.0)}",
+        listOf("Overturning M, PL/2 (kN·m)", String.format("%.0f", abs(momentKNm)), String.format("%.0f", columnLoadKN * safeL / 2000.0),
             fs(overturningFS), "—")
     )
     if (!slidingFS.isInfinite()) {
         rows.add(listOf("Sliding", "H", "P·tanφ", fs(slidingFS), "—"))
     }
-    rows.add(listOf("Kern (e ≤ L/6)", "${eccentricityMm.toInt()} mm", "${kernLimitMm.toInt()} mm",
+    rows.add(listOf("Kern e, L/6 (mm)", "${eccentricityMm.toInt()}", "${kernLimitMm.toInt()}",
         "—", if (isFullCompression) "SAFE ✓" else "FAIL ✗"))
     rows.add(listOf("Overall stability", "—", "—", "—",
         if (brPass && isFullCompression) "INCOMPLETE" else "FAIL ✗"))
 
-    val colFracs = listOf(0.32f, 0.20f, 0.20f, 0.14f, 0.14f)
+    val colFracs = listOf(0.40f, 0.17f, 0.17f, 0.13f, 0.13f)
     val colWidths = colFracs.map { it * width }
 
     drawResponsiveReinforcementTable(
-        x = left, y = top,
+        x = left, y = top + cfg.sectionLabelTextSize * 1.4f,
         colWidths = colWidths,
         headers = headers,
         rows = rows,

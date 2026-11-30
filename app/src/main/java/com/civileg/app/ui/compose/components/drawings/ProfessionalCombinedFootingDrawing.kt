@@ -378,9 +378,21 @@ fun ProfessionalCombinedFootingDrawing(
         // ══════════════════════════════════════════════════════════
         //  REINFORCEMENT TABLE
         // ══════════════════════════════════════════════════════════
+        // ── Responsive title block ─────────────────────────────
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
+            drawingTitle = "Combined Footing Detail",
+            designCode = codeStatus,
+            right = w - cfg.margin * 0.3f,
+            bottom = h - cfg.margin * 0.3f,
+            cfg = cfg
+        )
         if (viewMode == 0 || viewMode == 3) {
             val tblLeft = margin
-            val tblWidth = w - 2 * margin
+            // the sheet block sits bottom-right: when the table would run under it, the table stops at the block's left edge
+            val tblRows = 2 + (if (longTopCount > 0) 1 else 0)
+            val tblBottomEst = tblTop + cfg.sectionLabelTextSize * 0.8f + maxOf(cfg.tableHeaderHeight, cfg.tableTextSize * 2.3f) + tblRows * maxOf(cfg.tableRowHeight, cfg.tableTextSize * 2.0f)
+            val tblWidth = if (tblBottomEst > blockTopLeft.y && blockTopLeft.x > margin * 3) blockTopLeft.x - margin * 2 else w - 2 * margin
 
             val longSpacing = if (longBottomCount > 1) (widMm / (longBottomCount - 1)).toInt() else widMm.toInt()
             val transSpacing = if (transBottomCount > 1) (lenMm / (transBottomCount - 1)).toInt() else lenMm.toInt()
@@ -416,15 +428,6 @@ fun ProfessionalCombinedFootingDrawing(
             )
         } // end reinforcement table
 
-        // ── Responsive title block ─────────────────────────────
-        val blockTopLeft = drawMeasuredSheetBlock(
-            summary = resultSummary,
-            drawingTitle = "Combined Footing Detail",
-            designCode = codeStatus,
-            right = w - cfg.margin * 0.3f,
-            bottom = h - cfg.margin * 0.3f,
-            cfg = cfg
-        )
         drawNorthArrow(
             x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
             y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
