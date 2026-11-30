@@ -56,7 +56,10 @@ fun ProfessionalSlabDrawing(
     fcu: Double = 25.0,
     fy: Double = 360.0,
     isSafe: Boolean = true,
-    utilizationRatio: Double = 0.0
+    utilizationRatio: Double = 0.0,
+    /** As,req from the calc engine (mm2/m). null = not supplied: the table shows a dash, nothing is re-derived here. */
+    mainAsReqFromEngine: Double? = null,
+    distAsReqFromEngine: Double? = null
 ) {
     // ── InputGuard: validate key dimensions before drawing ─────────────────
     // Slab span and thickness must be positive for valid geometry.
@@ -68,7 +71,6 @@ fun ProfessionalSlabDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: z = 0.87d, min ρ = 0.0018 (fy≤400), shrinkage per fy
     // ACI 318-19:  z = 0.9d, min ρ = 0.0018 (grade 40) / 0.0020 (grade 60)
     // SBC 304-2018: adopts ACI provisions with SBC minimum steel ratios
     val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
@@ -534,25 +536,10 @@ fun ProfessionalSlabDrawing(
             val tblRight = w - margin
             val tblWidth = tblRight - tblLeft
 
-            // Calculate required As using CORRECT equations
-            val effDepth = (slabThickness - cover).coerceAtLeast(50.0)  // mm
-            // FIX: Use 0.87d lever arm (standard for slabs), was 0.9d (unconservative)
-            val z = 0.87 * effDepth  // mm lever arm
-            val wu = if (factoredLoad > 0) factoredLoad else 10.0  // kN/m²
-            val realMx = if (momentX > 0) momentX else wu * spanX * spanX / 8.0
-            val realMy = if (momentY > 0) momentY else wu * spanY * spanY / 8.0
-            val mainAsReq = (realMx * 1e6 / (0.87 * fy * z)).coerceAtLeast(0.0)
-            val distAsReq = (realMy * 1e6 / (0.87 * fy * z)).coerceAtLeast(0.0)
-            val topAsReq = mainAsReq * 0.5
-            // FIX: Shrinkage ratio now fy-dependent per ECP 203 / ACI 318
-            // ρ_min = max(0.26*(√fcu/fy)^(2/3)/fy, 0.0013) simplified to:
-            val shrinkageRatio = when {
-                fy <= 250.0 -> 0.0020
-                fy <= 360.0 -> 0.0018
-                fy <= 420.0 -> 0.0014
-                else -> 0.0012
-            }
-            val shrinkageAsReq = shrinkageRatio * 1000.0 * slabThickness
+            // As,req comes from the calc engine only (no local re-derivation, no invented constants)
+            val mainAsReq = mainAsReqFromEngine ?: Double.NaN
+            val distAsReq = distAsReqFromEngine ?: Double.NaN
+            fun reqText(v: Double) = if (v.isNaN()) "—" else String.format("%.0f", v)
 
             // As provided
             val safeMainSpacing = if (mainRebarSpacing > 0) mainRebarSpacing else 200.0
@@ -564,7 +551,6 @@ fun ProfessionalSlabDrawing(
 
             val mainLength = spanX
             val distLength = spanY
-            val topBarLength = if (spanRatio < 0.5) 0.0 else spanX * 0.3
 
             // Build rows
             val rows = mutableListOf<List<String>>()
@@ -574,7 +560,7 @@ fun ProfessionalSlabDrawing(
                 safeMainDia.toInt().toString(),
                 safeMainSpacing.toInt().toString(),
                 "${(mainLength * 1000).toInt()}",
-                String.format("%.0f", mainAsReq),
+                reqText(mainAsReq),
                 String.format("%.0f", mainAsProvided),
                 String.format("%.1f", mainAsProvided * mainLength * 0.00785)
             ))
@@ -584,52 +570,10 @@ fun ProfessionalSlabDrawing(
                 safeDistDia.toInt().toString(),
                 safeDistSpacing.toInt().toString(),
                 "${(distLength * 1000).toInt()}",
-                String.format("%.0f", distAsReq),
+                reqText(distAsReq),
                 String.format("%.0f", distAsProvided),
                 String.format("%.1f", distAsProvided * distLength * 0.00785)
             ))
-            if (topBarLength > 0) {
-                val topAsProvided = mainAsProvided
-                rows.add(listOf(
-                    "③",
-                    "Top Support",
-                    safeMainDia.toInt().toString(),
-                    safeMainSpacing.toInt().toString(),
-                    "${(topBarLength * 1000).toInt()}",
-                    String.format("%.0f", topAsReq),
-                    String.format("%.0f", topAsProvided),
-                    String.format("%.1f", topAsProvided * topBarLength * 0.00785)
-                ))
-            }
-            val shrinkageDia = 10.0
-            val shrinkageSpacing = (Math.PI * shrinkageDia * shrinkageDia / 4.0 * 1000.0 / shrinkageAsReq)
-                .coerceIn(150.0, 300.0)
-            val shrinkageAsProvided = (Math.PI * shrinkageDia * shrinkageDia / 4.0) * (1000.0 / shrinkageSpacing)
-            rows.add(listOf(
-                "④",
-                "Shrinkage §4-2-5",
-                shrinkageDia.toInt().toString(),
-                shrinkageSpacing.toInt().toString(),
-                "${(distLength * 1000).toInt()}",
-                String.format("%.0f", shrinkageAsReq),
-                String.format("%.0f", shrinkageAsProvided),
-                String.format("%.1f", shrinkageAsProvided * distLength * 0.00785)
-            ))
-            if (isHordi || isWaffle) {
-                val ribBarLen = (slabThickness * 0.7 * 1000).toInt().toString()
-                val safeRibSpacing = if (ribSpacing > 0) ribSpacing else 500.0
-                val ribAs = (Math.PI * safeMainDia * safeMainDia / 4.0) * (1000.0 / safeRibSpacing)
-                rows.add(listOf(
-                    "⑤",
-                    "Rib Bars",
-                    safeMainDia.toInt().toString(),
-                    safeRibSpacing.toInt().toString(),
-                    ribBarLen,
-                    String.format("%.0f", mainAsReq * 0.6),
-                    String.format("%.0f", ribAs),
-                    String.format("%.1f", ribAs * slabThickness * 0.7 * 0.00785)
-                ))
-            }
 
             // Compute available height for table rows
             val totalRows = rows.size + 1 /* header */ + 1 /* totals */

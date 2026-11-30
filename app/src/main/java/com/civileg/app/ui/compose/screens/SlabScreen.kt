@@ -690,7 +690,9 @@ fun SlabScreen(
                                         fcu = sol.fcu,
                                         fy = sol.fy,
                                         isSafe = res.isSafe,
-                                        utilizationRatio = res.utilizationRatio
+                                        utilizationRatio = res.utilizationRatio,
+                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
+                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit
                                     )
             }
                                 }
@@ -775,7 +777,9 @@ fun SlabScreen(
                                 fcu = sol.fcu,
                                 fy = sol.fy,
                                 isSafe = res.isSafe,
-                                utilizationRatio = res.utilizationRatio
+                                utilizationRatio = res.utilizationRatio,
+                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
+                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit
                             )
             }
                         }
