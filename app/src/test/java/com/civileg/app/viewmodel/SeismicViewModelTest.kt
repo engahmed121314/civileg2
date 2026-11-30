@@ -92,22 +92,20 @@ class SeismicViewModelTest {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // 5. calculate() with negative height → handled (height estimated from weight)
-    //     Negative buildingHeight is unusual but InputGuard does not guard it
-    //     directly; the engine estimates height when h <= 0
+    // 5. calculate() with zero height → rejected
+    //     T1 = Ct x H^0.75 needs the real height; the old weight-based height
+    //     estimate was unsourced and was removed (ECP 201, Farghal notes p.21).
     // ═══════════════════════════════════════════════════════════════════════
-    @Test
-    fun `calculate with zero height estimates from weight`() {
-        val result = ecpSeismic.calculateBaseShear(
+    @Test(expected = IllegalArgumentException::class)
+    fun `calculate with zero height is rejected, no weight-based estimate`() {
+        ecpSeismic.calculateBaseShear(
             totalWeight = 50000.0,
             seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.C,
             importanceFactor = 1.0,
             responseModificationFactor = 5.0,
-            buildingHeight = 0.0 // should auto-estimate
+            buildingHeight = 0.0
         )
-        // With estimated height, result should still be valid
-        assertTrue("Base shear should still be positive with estimated height", result.baseShear > 0)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
