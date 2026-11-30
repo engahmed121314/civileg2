@@ -60,9 +60,25 @@ object ExportUtils {
             }
             context.startActivity(intent)
         } catch (e: android.content.ActivityNotFoundException) {
-            Toast.makeText(context, "No app found to open this file type.", Toast.LENGTH_LONG).show()
+            // No viewer installed: keep the file reachable. Save a copy where the user can find it
+            // (app Downloads folder, no permission needed) and open the share sheet.
+            val saved = try {
+                context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
+                    ?.let { copyToDir(file, it) }
+            } catch (_: Exception) { null }
+            val where = saved?.absolutePath ?: file.absolutePath
+            Toast.makeText(context, "No viewer installed. Saved to $where", Toast.LENGTH_LONG).show()
+            shareFile(context, file, mimeType)
         } catch (e: Exception) {
             Toast.makeText(context, "Error opening file: ${e.message}", Toast.LENGTH_LONG).show()
         }
+    }
+
+    /** Copies [file] into [dir] (created if needed) and returns the copy. */
+    fun copyToDir(file: File, dir: File): File {
+        dir.mkdirs()
+        val out = File(dir, file.name)
+        file.copyTo(out, overwrite = true)
+        return out
     }
 }
