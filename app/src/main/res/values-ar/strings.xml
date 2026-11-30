@@ -2825,8 +2825,8 @@
     <string name="plan2d_dxf_failed">فشل تصدير DXF</string>
     <string name="plan2d_dxf_failed_detail">فشل تصدير DXF: %1$s</string>
     <string name="plan2d_unknown">غير معروف</string>
-    <string name="plan2d_chip_column">%1$s %2$dx%3$d</string>
-    <string name="plan2d_chip_footing">%1$s P=%2$d</string>
+    <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
+    <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b مم</string>
     <string name="plan2d_f_h">h مم</string>
     <string name="plan2d_f_pu">Pu كيلونيوتن</string>

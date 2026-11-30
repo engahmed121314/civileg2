@@ -80,14 +80,14 @@ fun Plan2DScreen(
                     FilterChip(
                         selected = kind == PlanElementKind.COLUMN && selectedId == t.id,
                         onClick = { viewModel.selectType(PlanElementKind.COLUMN, t.id) },
-                        label = { Text(stringResource(R.string.plan2d_chip_column, t.id, t.widthMm.toInt(), t.depthMm.toInt())) }
+                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_column, t.id, t.widthMm.toInt().toString(), t.depthMm.toInt().toString()) + "\u2069") }
                     )
                 }
                 state.footingTypes.forEach { t ->
                     FilterChip(
                         selected = kind == PlanElementKind.FOOTING && selectedId == t.id,
                         onClick = { viewModel.selectType(PlanElementKind.FOOTING, t.id) },
-                        label = { Text(stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt())) }
+                        label = { Text("\u2066" + stringResource(R.string.plan2d_chip_footing, t.id, t.pKn.toInt().toString()) + "\u2069") }
                     )
                 }
             }
@@ -210,16 +210,28 @@ private fun PlanCanvas(
     val line = MaterialTheme.colorScheme.outline
     val colColor = Color(0xFF1565C0)
     val ftgColor = Color(0xFF2E7D32)
-    val extentX = (xs.last() - xs.first()).coerceAtLeast(1.0)
-    val extentY = (ys.last() - ys.first()).coerceAtLeast(1.0)
+    // Extents include the drawn footing/column rectangles so nothing is clipped at a grid edge.
+    // A fixed 2000 mm pad keeps node positions stable while elements are placed; it grows only if a rectangle is larger.
+    val pad = 2000.0
+    var minX = xs.first() - pad; var maxX = xs.last() + pad; var minY = ys.first() - pad; var maxY = ys.last() + pad
+    for (e in state.elements) {
+        val sz0 = if (e.kind == PlanElementKind.COLUMN) table?.columnSizes?.get(e.typeId) else table?.footingSizes?.get(e.typeId)
+        if (sz0 != null) {
+            val cx0 = xs[e.gridI]; val cy0 = ys[e.gridJ]
+            minX = minOf(minX, cx0 - sz0.first / 2); maxX = maxOf(maxX, cx0 + sz0.first / 2)
+            minY = minOf(minY, cy0 - sz0.second / 2); maxY = maxOf(maxY, cy0 + sz0.second / 2)
+        }
+    }
+    val extentX = (maxX - minX).coerceAtLeast(1.0)
+    val extentY = (maxY - minY).coerceAtLeast(1.0)
     val margin = 24f
 
     Canvas(
         Modifier.fillMaxWidth().height(320.dp).background(MaterialTheme.colorScheme.surface)
-            .pointerInput(xs, ys) {
+            .pointerInput(xs, ys, minX, minY, extentX, extentY) {
                 detectTapGestures { tap ->
                     val scale = min((size.width - 2 * margin) / extentX.toFloat(), (size.height - 2 * margin) / extentY.toFloat())
-                    val ox = margin; val oy = size.height - margin
+                    val ox = margin - minX.toFloat() * scale; val oy = size.height - margin + minY.toFloat() * scale
                     var best: Pair<Int, Int>? = null
                     var bestD = Float.MAX_VALUE
                     for (i in xs.indices) for (j in ys.indices) {
@@ -233,7 +245,7 @@ private fun PlanCanvas(
             }
     ) {
         val scale = min((size.width - 2 * margin) / extentX.toFloat(), (size.height - 2 * margin) / extentY.toFloat())
-        val ox = margin; val oy = size.height - margin
+        val ox = margin - minX.toFloat() * scale; val oy = size.height - margin + minY.toFloat() * scale
         fun pt(x: Double, y: Double) = Offset(ox + x.toFloat() * scale, oy - y.toFloat() * scale)
         xs.forEach { x -> drawLine(line, pt(x, ys.first()), pt(x, ys.last()), strokeWidth = 1f) }
         ys.forEach { y -> drawLine(line, pt(xs.first(), y), pt(xs.last(), y), strokeWidth = 1f) }
