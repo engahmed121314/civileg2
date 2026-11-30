@@ -231,9 +231,10 @@ class ACIStaircase : StaircaseDesign {
         // Required steel area
         var astRequired = rho * b * d
 
-        // Minimum steel per ACI 318 Table 24.4.3.2 (Shrinkage & Temp)
-        // - fy < 420 MPa: 0.0020
-        // - fy ≥ 420 MPa: max(0.0018 * 420 / fy, 0.0014)
+        // Minimum flexural steel, ACI 318-14 Table 7.6.1.1, As,min for nonprestressed one-way slabs
+        // (page 143 of the supplied bilingual translation; Ag = b x h):
+        // - deformed bars, fy < 420 MPa: 0.0020 Ag
+        // - deformed bars, fy >= 420 MPa: greater of 0.0018 x 420 / fy and 0.0014, times Ag
         val minSteelRatio = if (input.fy < 420.0) {
             0.0020
         } else {
@@ -272,7 +273,7 @@ class ACIStaircase : StaircaseDesign {
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
         // Vc per ACI 22.5.5.1: Vc = 0.17λ√(f'c) × b × d
-        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N (λ = 1.0 for normal weight)
+        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N, ACI 318-14 Eq. 22.5.5.1 (page 563 of the supplied translation; lambda = 1.0 normal weight)
         val phiVc = PHI_SHEAR * Vc / 1000.0  // kN
 
         // Maximum shear per ACI 22.5.1.2
