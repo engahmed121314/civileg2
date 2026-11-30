@@ -587,7 +587,9 @@ class ECPBeam : BeamDesign {
         // (تم حذف × 0.85 الذي كان ACI-style — fs = fy/γs كافي للأمان)
         // Provided steel: the compression bars balance As2 = As' fs'/fs of the tension steel; the rest (limited to As1) works with the concrete block.
         // The old line used the whole tension area with z1 AND the compression area with the couple (double count, utilization too low = false SAFE).
-        // fs' = min(fs, Es eps_cu (c - d')/c) at c = c_max (Table 4-1, p.4-6); plain statics, not a printed-page citation: unverified.
+        // fs' = min(fs, Es eps_cu (c - d')/c) at c = c_max (Table 4-1, ECP 203-2025 printed p.4-6). Source: printed p.4-9 item 1: when d'/d is not below
+        // 0.20 (fy 240), 0.15 (350), 0.10 (400, 420) the compression steel stress comes from strain compatibility; below those limits Eq 4-6/4-7 (p.4-8) take fs' = fy/gs,
+        // so the strain-compatibility value used here is equal or conservative in both cases.
         val cLimit = neutralAxisDepth
         val fsComp = if (cLimit > 0) (E_S * 0.003 * (cLimit - (d_prime + dpShift)) / cLimit).coerceIn(0.0, fs) else 0.0
         val as2Eff = minOf(compressionBarArea * fsComp / fs, tensionBarArea)
