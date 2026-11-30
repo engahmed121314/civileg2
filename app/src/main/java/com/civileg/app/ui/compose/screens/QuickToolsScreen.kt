@@ -143,11 +143,11 @@ private fun RebarWeightTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.RebarWeightResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Rebar Weight & Count", fontWeight = FontWeight.Bold)
-            QInput("Diameter (mm)", d, { d = it })
-            QInput("Length per bar (m)", len, { len = it })
-            QInput("Number of bars", cnt, { cnt = it }, KeyboardType.Number)
-            AppButton(label = "Calculate", onClick = {
+            AppText(stringResource(R.string.qt_rebar_weight_count), fontWeight = FontWeight.Bold)
+            QInput(stringResource(R.string.qt_diameter_mm), d, { d = it })
+            QInput(stringResource(R.string.qt_length_per_bar_m), len, { len = it })
+            QInput(stringResource(R.string.qt_number_of_bars), cnt, { cnt = it }, KeyboardType.Number)
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val dd = d.toDoubleOrNull() ?: return@AppButton
                 val ll = len.toDoubleOrNull() ?: return@AppButton
                 val cc = cnt.toIntOrNull() ?: return@AppButton
@@ -156,15 +156,15 @@ private fun RebarWeightTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Weight (kg/m)", "%.3f".format(r.weightPerMeterKg))
-                QRow("Total length (m)", "%.2f".format(r.totalLengthM))
-                QRow("Total weight (kg)", "%.2f".format(r.totalWeightKg))
-                QRow("Total weight (ton)", "%.3f".format(r.totalWeightTon))
-                QRow("Area per bar (mm²)", "%.1f".format(r.singleBarAreaMm2))
-                QRow("Total area (mm²)", "%.1f".format(r.totalAreaMm2))
-                QRow("Total area (cm²)", "%.2f".format(r.totalAreaCm2))
-                QRow("12m bars per ton", r.bars12mPerTon.toString())
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_weight_kg_m), "%.3f".format(r.weightPerMeterKg))
+                QRow(stringResource(R.string.qt_total_length_m), "%.2f".format(r.totalLengthM))
+                QRow(stringResource(R.string.qt_total_weight_kg), "%.2f".format(r.totalWeightKg))
+                QRow(stringResource(R.string.qt_total_weight_ton), "%.3f".format(r.totalWeightTon))
+                QRow(stringResource(R.string.qt_area_per_bar_mm), "%.1f".format(r.singleBarAreaMm2))
+                QRow(stringResource(R.string.qt_total_area_mm), "%.1f".format(r.totalAreaMm2))
+                QRow(stringResource(R.string.qt_total_area_cm), "%.2f".format(r.totalAreaCm2))
+                QRow(stringResource(R.string.qt_12m_bars_per_ton), r.bars12mPerTon.toString())
             }
         }
     }
@@ -179,11 +179,11 @@ private fun RebarSubstitutionTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.RebarSubstitutionResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Equivalent Rebar Substitution", fontWeight = FontWeight.Bold)
-            QInput("Original count", cnt, { cnt = it }, KeyboardType.Number)
-            QInput("Original diameter (mm)", d1, { d1 = it })
-            QInput("New diameter (mm)", d2, { d2 = it })
-            AppButton(label = "Calculate", onClick = {
+            AppText(stringResource(R.string.qt_equivalent_rebar_substitution), fontWeight = FontWeight.Bold)
+            QInput(stringResource(R.string.qt_original_count), cnt, { cnt = it }, KeyboardType.Number)
+            QInput(stringResource(R.string.qt_original_diameter_mm), d1, { d1 = it })
+            QInput(stringResource(R.string.qt_new_diameter_mm), d2, { d2 = it })
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val c = cnt.toIntOrNull() ?: return@AppButton
                 val a = d1.toDoubleOrNull() ?: return@AppButton
                 val b = d2.toDoubleOrNull() ?: return@AppButton
@@ -192,14 +192,14 @@ private fun RebarSubstitutionTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Original area (mm²)", "%.1f".format(r.origAreaMm2))
-                QRow("New diameter (mm)", "%.0f".format(r.newDiameterMm))
-                QRow("Required count", r.requiredCount.toString(), true)
-                QRow("Provided area (mm²)", "%.1f".format(r.providedAreaMm2))
-                QRow("Area difference (mm²)", "%.1f".format(r.areaDifferenceMm2))
-                QRow("Change (%)", "%.2f".format(r.percentageChange))
-                QRow("Area check", if (r.isSafe) "Passes (preliminary)" else "Fails")
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_original_area_mm), "%.1f".format(r.origAreaMm2))
+                QRow(stringResource(R.string.qt_new_diameter_mm), "%.0f".format(r.newDiameterMm))
+                QRow(stringResource(R.string.qt_required_count), r.requiredCount.toString(), true)
+                QRow(stringResource(R.string.qt_provided_area_mm), "%.1f".format(r.providedAreaMm2))
+                QRow(stringResource(R.string.qt_area_difference_mm), "%.1f".format(r.areaDifferenceMm2))
+                QRow(stringResource(R.string.qt_change), "%.2f".format(r.percentageChange))
+                QRow(stringResource(R.string.qt_area_check), if (r.isSafe) "Passes (preliminary)" else "Fails")
             }
         }
     }
@@ -216,19 +216,19 @@ private fun DevelopmentLengthTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.DevelopmentLengthResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Development Length & Lap Splice", fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.qt_development_length_lap_splice), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = code, onValueChange = {}, readOnly = true, label = { AppText("Code") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = code, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_code)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = listOf("ECP_203", "ACI_318", "SBC_304"), selected = code, onSelect = { code = it })
             }
-            QInput("Diameter (mm)", d, { d = it })
-            QInput("fc / fcu (MPa)", fc, { fc = it })
-            QInput("fy (MPa)", fy, { fy = it })
+            QInput(stringResource(R.string.qt_diameter_mm), d, { d = it })
+            QInput(stringResource(R.string.qt_fc_fcu_mpa), fc, { fc = it })
+            QInput(stringResource(R.string.qt_fy_mpa), fy, { fy = it })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = top, onCheckedChange = { top = it })
-                AppText("Top bar")
+                AppText(stringResource(R.string.qt_top_bar))
             }
-            AppButton(label = "Calculate", onClick = {
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val dd = d.toDoubleOrNull() ?: return@AppButton
                 val fcc = fc.toDoubleOrNull() ?: return@AppButton
                 val fyy = fy.toDoubleOrNull() ?: return@AppButton
@@ -239,15 +239,15 @@ private fun DevelopmentLengthTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Code", r.code.name)
-                QRow("Basic Ld (cm)", "%.1f".format(r.basicLdCm))
-                QRow("Ld multiple (d)", "%.1f".format(r.basicLdMultiple))
-                QRow("Splice Class A (cm)", "%.1f".format(r.tensionSpliceClassACm))
-                QRow("Splice Class B (cm)", "%.1f".format(r.tensionSpliceClassBCm))
-                QRow("Compression splice (cm)", "%.1f".format(r.compressionSpliceCm))
-                QRow("90° hook (mm)", "%.0f".format(r.standard90HookMm))
-                QRow("180° hook (mm)", "%.0f".format(r.standard180HookMm))
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_code), r.code.name)
+                QRow(stringResource(R.string.qt_basic_ld_cm), "%.1f".format(r.basicLdCm))
+                QRow(stringResource(R.string.qt_ld_multiple_d), "%.1f".format(r.basicLdMultiple))
+                QRow(stringResource(R.string.qt_splice_class_a_cm), "%.1f".format(r.tensionSpliceClassACm))
+                QRow(stringResource(R.string.qt_splice_class_b_cm), "%.1f".format(r.tensionSpliceClassBCm))
+                QRow(stringResource(R.string.qt_compression_splice_cm), "%.1f".format(r.compressionSpliceCm))
+                QRow(stringResource(R.string.qt_90_hook_mm), "%.0f".format(r.standard90HookMm))
+                QRow(stringResource(R.string.qt_180_hook_mm), "%.0f".format(r.standard180HookMm))
                 AppText(r.explanation, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -262,10 +262,10 @@ private fun ConcreteBatchTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.ConcreteBatchResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Concrete Volume & Batch", fontWeight = FontWeight.Bold)
-            QInput("Volume (m³)", vol, { vol = it })
-            QInput("Cement bags per m³", bags, { bags = it })
-            AppButton(label = "Calculate", onClick = {
+            AppText(stringResource(R.string.qt_concrete_volume_batch), fontWeight = FontWeight.Bold)
+            QInput(stringResource(R.string.qt_volume_m), vol, { vol = it })
+            QInput(stringResource(R.string.qt_cement_bags_per_m), bags, { bags = it })
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val v = vol.toDoubleOrNull() ?: return@AppButton
                 val b = bags.toDoubleOrNull() ?: return@AppButton
                 res = QuickToolsEngine.calculateConcreteBatch(v, b)
@@ -273,15 +273,15 @@ private fun ConcreteBatchTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Volume (m³)", "%.2f".format(r.volumeM3))
-                QRow("Cement (kg/m³)", "%.0f".format(r.cementContentKgPerM3))
-                QRow("Total cement (kg)", "%.0f".format(r.totalCementKg))
-                QRow("Cement bags (50kg)", r.totalCementBags50Kg.toString(), true)
-                QRow("Cement (ton)", "%.2f".format(r.totalCementTon))
-                QRow("Sand (m³)", "%.2f".format(r.sandVolumeM3))
-                QRow("Gravel (m³)", "%.2f".format(r.gravelVolumeM3))
-                QRow("Water (L)", "%.0f".format(r.waterLiters))
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_volume_m), "%.2f".format(r.volumeM3))
+                QRow(stringResource(R.string.qt_cement_kg_m), "%.0f".format(r.cementContentKgPerM3))
+                QRow(stringResource(R.string.qt_total_cement_kg), "%.0f".format(r.totalCementKg))
+                QRow(stringResource(R.string.qt_cement_bags_50kg), r.totalCementBags50Kg.toString(), true)
+                QRow(stringResource(R.string.qt_cement_ton), "%.2f".format(r.totalCementTon))
+                QRow(stringResource(R.string.qt_sand_m), "%.2f".format(r.sandVolumeM3))
+                QRow(stringResource(R.string.qt_gravel_m), "%.2f".format(r.gravelVolumeM3))
+                QRow(stringResource(R.string.qt_water_l), "%.0f".format(r.waterLiters))
             }
         }
     }
@@ -296,13 +296,13 @@ private fun PreDimensioningTab() {
     val types = QuickToolsEngine.StructuralMemberType.values().map { it.name }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Structural Pre-Dimensioning", fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.qt_structural_pre_dimensioning), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = type, onValueChange = {}, readOnly = true, label = { AppText("Member type") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = type, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_member_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = types, selected = type, onSelect = { type = it })
             }
-            QInput("Span (m)", span, { span = it })
-            AppButton(label = "Calculate", onClick = {
+            QInput(stringResource(R.string.qt_span_m), span, { span = it })
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val s = span.toDoubleOrNull() ?: return@AppButton
                 val t = QuickToolsEngine.StructuralMemberType.valueOf(type)
                 res = QuickToolsEngine.calculatePreDimensioning(t, s)
@@ -310,12 +310,12 @@ private fun PreDimensioningTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Member type", r.memberType.name)
-                QRow("Span (m)", "%.2f".format(r.spanM))
-                QRow("Depth (cm)", "%.0f".format(r.recommendedDepthCm), true)
-                QRow("Total thickness (cm)", "%.0f".format(r.recommendedTotalThicknessCm))
-                QRow("Width (cm)", "%.0f".format(r.recommendedWidthCm))
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_member_type), r.memberType.name)
+                QRow(stringResource(R.string.qt_span_m), "%.2f".format(r.spanM))
+                QRow(stringResource(R.string.qt_depth_cm), "%.0f".format(r.recommendedDepthCm), true)
+                QRow(stringResource(R.string.qt_total_thickness_cm), "%.0f".format(r.recommendedTotalThicknessCm))
+                QRow(stringResource(R.string.qt_width_cm), "%.0f".format(r.recommendedWidthCm))
                 AppText(r.formulaUsed, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 AppText(r.notes, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -332,11 +332,11 @@ private fun SlopeTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.SlopeLevelResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Slope & Level Difference", fontWeight = FontWeight.Bold)
-            QInput("Level 1 (m)", l1, { l1 = it })
-            QInput("Level 2 (m)", l2, { l2 = it })
-            QInput("Horizontal distance (m)", dist, { dist = it })
-            AppButton(label = "Calculate", onClick = {
+            AppText(stringResource(R.string.qt_slope_level_difference), fontWeight = FontWeight.Bold)
+            QInput(stringResource(R.string.qt_level_1_m), l1, { l1 = it })
+            QInput(stringResource(R.string.qt_level_2_m), l2, { l2 = it })
+            QInput(stringResource(R.string.qt_horizontal_distance_m), dist, { dist = it })
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val a = l1.toDoubleOrNull() ?: return@AppButton
                 val b = l2.toDoubleOrNull() ?: return@AppButton
                 val d = dist.toDoubleOrNull() ?: return@AppButton
@@ -345,13 +345,13 @@ private fun SlopeTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Elevation diff (m)", "%.3f".format(r.elevationDifferenceM))
-                QRow("Elevation diff (cm)", "%.1f".format(r.elevationDifferenceCm))
-                QRow("Slope (%)", "%.2f".format(r.slopePercentage))
-                QRow("Slope ratio 1:X", "%.1f".format(r.slopeRatio1ToX))
-                QRow("Angle (deg)", "%.2f".format(r.slopeAngleDegrees))
-                QRow("Direction", r.direction.name)
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_elevation_diff_m), "%.3f".format(r.elevationDifferenceM))
+                QRow(stringResource(R.string.qt_elevation_diff_cm), "%.1f".format(r.elevationDifferenceCm))
+                QRow(stringResource(R.string.qt_slope), "%.2f".format(r.slopePercentage))
+                QRow(stringResource(R.string.qt_slope_ratio_1_x), "%.1f".format(r.slopeRatio1ToX))
+                QRow(stringResource(R.string.qt_angle_deg), "%.2f".format(r.slopeAngleDegrees))
+                QRow(stringResource(R.string.qt_direction), r.direction.name)
             }
         }
     }
@@ -366,17 +366,17 @@ private fun MasonryTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.MasonryResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Brickwork & Mortar", fontWeight = FontWeight.Bold)
-            QInput("Wall area (m²)", area, { area = it })
+            AppText(stringResource(R.string.qt_brickwork_mortar), fontWeight = FontWeight.Bold)
+            QInput(stringResource(R.string.qt_wall_area_m), area, { area = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = brick, onValueChange = {}, readOnly = true, label = { AppText("Brick type") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = brick, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_brick_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = thick, onValueChange = {}, readOnly = true, label = { AppText("Thickness") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = thick, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_thickness)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
             }
-            AppButton(label = "Calculate", onClick = {
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val a = area.toDoubleOrNull() ?: return@AppButton
                 val b = QuickToolsEngine.BrickType.valueOf(brick)
                 val t = QuickToolsEngine.WallThickness.valueOf(thick)
@@ -385,12 +385,12 @@ private fun MasonryTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Wall area (m²)", "%.2f".format(r.wallAreaM2))
-                QRow("Bricks", r.numberOfBricks.toString(), true)
-                QRow("Mortar (m³)", "%.2f".format(r.mortarVolumeM3))
-                QRow("Cement bags (50kg)", r.cementBags50Kg.toString())
-                QRow("Sand (m³)", "%.2f".format(r.sandVolumeM3))
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_wall_area_m), "%.2f".format(r.wallAreaM2))
+                QRow(stringResource(R.string.qt_bricks), r.numberOfBricks.toString(), true)
+                QRow(stringResource(R.string.qt_mortar_m), "%.2f".format(r.mortarVolumeM3))
+                QRow(stringResource(R.string.qt_cement_bags_50kg), r.cementBags50Kg.toString())
+                QRow(stringResource(R.string.qt_sand_m), "%.2f".format(r.sandVolumeM3))
             }
         }
     }
@@ -404,13 +404,13 @@ private fun FormworkTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.FormworkStrippingResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Formwork Stripping Time", fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.qt_formwork_stripping_time), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = type, onValueChange = {}, readOnly = true, label = { AppText("Element type") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = type, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_element_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
             }
-            QInput("Span (m)", span, { span = it })
-            AppButton(label = "Calculate", onClick = {
+            QInput(stringResource(R.string.qt_span_m), span, { span = it })
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val s = span.toDoubleOrNull() ?: return@AppButton
                 val t = QuickToolsEngine.FormworkElementType.valueOf(type)
                 res = QuickToolsEngine.calculateFormworkStrippingTime(t, s)
@@ -418,11 +418,11 @@ private fun FormworkTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Element type", r.elementType.name)
-                QRow("Span (m)", "%.2f".format(r.spanM))
-                QRow("Min days (ordinary)", r.minimumDaysOrdinaryCement.toString(), true)
-                QRow("Min days (rapid)", r.minimumDaysRapidCement.toString())
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_element_type), r.elementType.name)
+                QRow(stringResource(R.string.qt_span_m), "%.2f".format(r.spanM))
+                QRow(stringResource(R.string.qt_min_days_ordinary), r.minimumDaysOrdinaryCement.toString(), true)
+                QRow(stringResource(R.string.qt_min_days_rapid), r.minimumDaysRapidCement.toString())
                 AppText(r.codeFormula, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 AppText(r.safetyRule, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -471,22 +471,22 @@ private fun UnitConverterTab() {
 
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Unit Converter", fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.qt_unit_converter), fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtyType, onValueChange = {}, readOnly = true, label = { AppText("Quantity") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = qtyType, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_quantity)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = types, selected = qtyType, onSelect = { qtyType = it; fromUnit = QuickToolsEngine.unitsFor(QuickToolsEngine.QuantityType.values().first { q -> q.label == it }).firstOrNull() ?: fromUnit; toUnit = fromUnit; result = null })
             }
-            QInput("Value", value, { value = it })
+            QInput(stringResource(R.string.qt_value), value, { value = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = fromUnit, onValueChange = {}, readOnly = true, label = { AppText("From") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = fromUnit, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_from)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = unitsForType, selected = fromUnit, onSelect = { fromUnit = it })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = toUnit, onValueChange = {}, readOnly = true, label = { AppText("To") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+                OutlinedTextField(value = toUnit, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_to)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                 DropdownSelector(options = unitsForType, selected = toUnit, onSelect = { toUnit = it })
             }
             AppButton(
-                label = "Convert",
+                label = stringResource(R.string.qt_convert),
                 onClick = {
                     val v = value.toDoubleOrNull() ?: return@AppButton
                     val type = QuickToolsEngine.QuantityType.values().firstOrNull { it.label == qtyType } ?: return@AppButton
@@ -497,12 +497,12 @@ private fun UnitConverterTab() {
         }
         result?.let { r ->
             QCard {
-                AppText("Result", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                AppText(stringResource(R.string.qt_result), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 AppText(
                     "%.6g  $fromUnit = %.6g  $toUnit".format(value.toDoubleOrNull() ?: 0.0, r),
                     fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary
                 )
-                QRow("Reverse (1 $toUnit in $fromUnit)", "%.6g".format(
+                QRow(stringResource(R.string.qt_reverse, toUnit, fromUnit), "%.6g".format(
                     try {
                         QuickToolsEngine.convertUnit(
                             QuickToolsEngine.QuantityType.values().first { it.label == qtyType },
@@ -525,12 +525,12 @@ private fun EarthworkVolumeTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.EarthworkVolumeResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Earthwork Volume (Cut/Fill)", fontWeight = FontWeight.Bold)
-            QInput("End area 1 (m²)", a1, { a1 = it })
-            QInput("End area 2 (m²)", a2, { a2 = it })
-            QInput("Distance between sections (m)", dist, { dist = it })
-            QInput("Mid-section area m² (optional)", am, { am = it })
-            AppButton(label = "Calculate", onClick = {
+            AppText(stringResource(R.string.qt_earthwork_volume_cut_fill), fontWeight = FontWeight.Bold)
+            QInput(stringResource(R.string.qt_end_area_1_m), a1, { a1 = it })
+            QInput(stringResource(R.string.qt_end_area_2_m), a2, { a2 = it })
+            QInput(stringResource(R.string.qt_distance_between_sections_m), dist, { dist = it })
+            QInput(stringResource(R.string.qt_mid_section_area_m_optional), am, { am = it })
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val x1 = a1.toDoubleOrNull() ?: return@AppButton
                 val x2 = a2.toDoubleOrNull() ?: return@AppButton
                 val d = dist.toDoubleOrNull() ?: return@AppButton
@@ -540,13 +540,13 @@ private fun EarthworkVolumeTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Average end area method (m³)", "%.2f".format(r.averageEndAreaVolumeM3))
-                QRow("Prismoidal method (m³)", "%.2f".format(r.prismoidalVolumeM3), true)
-                QRow("Prismoidal correction (%)", "%.2f".format(r.prismoidalCorrectionPct))
-                QRow("Mid-section area (m²)", "%.2f".format(r.midSectionAreaM2))
-                QRow("Volume per meter run (m³/m)", "%.2f".format(r.volumePerMeterRunM3))
-                AppText("Recommended volume: %.2f m³ (prismoidal)".format(r.recommendedVolumeM3), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_average_end_area_method_m), "%.2f".format(r.averageEndAreaVolumeM3))
+                QRow(stringResource(R.string.qt_prismoidal_method_m), "%.2f".format(r.prismoidalVolumeM3), true)
+                QRow(stringResource(R.string.qt_prismoidal_correction), "%.2f".format(r.prismoidalCorrectionPct))
+                QRow(stringResource(R.string.qt_mid_section_area_m), "%.2f".format(r.midSectionAreaM2))
+                QRow(stringResource(R.string.qt_volume_per_meter_run_m_m), "%.2f".format(r.volumePerMeterRunM3))
+                AppText(stringResource(R.string.qt_recommended_volume, "%.2f".format(r.recommendedVolumeM3)), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -563,13 +563,13 @@ private fun PlasterPaintTab() {
     var res by remember { mutableStateOf<QuickToolsEngine.PlasterAndPaintResult?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
-            AppText("Plaster & Paint Estimator", fontWeight = FontWeight.Bold)
-            QInput("Gross wall area (m²)", gross, { gross = it })
-            QInput("Openings area (m²)", openings, { openings = it })
-            QInput("Plaster thickness (cm)", thick, { thick = it })
-            QInput("Paint coats", coats, { coats = it }, KeyboardType.Number)
-            QInput("Paint coverage (m²/L per coat)", coverage, { coverage = it })
-            AppButton(label = "Calculate", onClick = {
+            AppText(stringResource(R.string.qt_plaster_paint_estimator), fontWeight = FontWeight.Bold)
+            QInput(stringResource(R.string.qt_gross_wall_area_m), gross, { gross = it })
+            QInput(stringResource(R.string.qt_openings_area_m), openings, { openings = it })
+            QInput(stringResource(R.string.qt_plaster_thickness_cm), thick, { thick = it })
+            QInput(stringResource(R.string.qt_paint_coats), coats, { coats = it }, KeyboardType.Number)
+            QInput(stringResource(R.string.qt_paint_coverage_m_l_per_coat), coverage, { coverage = it })
+            AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val g = gross.toDoubleOrNull() ?: return@AppButton
                 val o = openings.toDoubleOrNull() ?: 0.0
                 val t = thick.toDoubleOrNull() ?: return@AppButton
@@ -580,13 +580,13 @@ private fun PlasterPaintTab() {
         }
         res?.let { r ->
             QCard {
-                AppText("Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                QRow("Net plaster area (m²)", "%.2f".format(r.netAreaM2), true)
-                QRow("Plaster mortar (m³)", "%.2f".format(r.plasterMortarVolumeM3))
-                QRow("Cement bags (50kg)", r.plasterCementBags50Kg.toString())
-                QRow("Sand (m³)", "%.2f".format(r.plasterSandVolumeM3))
-                QRow("Paint required (L)", "%.1f".format(r.paintRequiredLiters), true)
-                QRow("Paint (gallons US)", "%.1f".format(r.paintRequiredLiters / 3.785411784))
+                AppText(stringResource(R.string.qt_results), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                QRow(stringResource(R.string.qt_net_plaster_area_m), "%.2f".format(r.netAreaM2), true)
+                QRow(stringResource(R.string.qt_plaster_mortar_m), "%.2f".format(r.plasterMortarVolumeM3))
+                QRow(stringResource(R.string.qt_cement_bags_50kg), r.plasterCementBags50Kg.toString())
+                QRow(stringResource(R.string.qt_sand_m), "%.2f".format(r.plasterSandVolumeM3))
+                QRow(stringResource(R.string.qt_paint_required_l), "%.1f".format(r.paintRequiredLiters), true)
+                QRow(stringResource(R.string.qt_paint_gallons_us), "%.1f".format(r.paintRequiredLiters / 3.785411784))
             }
         }
     }
