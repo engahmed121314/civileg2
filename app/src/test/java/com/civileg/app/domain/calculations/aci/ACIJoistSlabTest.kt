@@ -18,28 +18,28 @@ class ACIJoistSlabTest {
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
 
     @Test fun `unspecified support is not safe and says not assessed`() {
-        val r = design(3.0, SlabSupportCondition.UNSPECIFIED, ordinary)
+        val r = design(3000.0, SlabSupportCondition.UNSPECIFIED, ordinary)
         assertFalse(r.isSafe)
         assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
         assertEquals(false, r.assessedFailure) // missing input, not a failed check
     }
 
     @Test fun `undeclared loading is not safe and says not assessed`() {
-        val r = design(3.0, SlabSupportCondition.SIMPLY_SUPPORTED, DeflectionLoadingApplicability.UNDECLARED)
+        val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, DeflectionLoadingApplicability.UNDECLARED)
         assertFalse(r.isSafe)
         assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
     }
 
     @Test fun `declared passing deflection check can be safe with no not-assessed warning`() {
-        // span 3.0 m: l/h = 3000/250 = 12 <= 16 (simply supported, fy 420)
-        val r = design(3.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
+        // span 3000 mm: l/h = 3000/250 = 12 <= 16 (simply supported, fy 420)
+        val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
         assertTrue(r.warnings.none { it.startsWith("Deflection not assessed") })
         assertTrue(r.isSafe)
     }
 
     @Test fun `declared failing deflection check is not safe with the failure warning`() {
-        // span 6.0 m: l/h = 6000/250 = 24 > 16
-        val r = design(6.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
+        // span 6000 mm: l/h = 6000/250 = 24 > 16
+        val r = design(6000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
         assertFalse(r.isSafe)
         assertTrue(r.warnings.any { it.contains("Deflection deemed-to-satisfy FAILED") })
         assertEquals(true, r.assessedFailure)

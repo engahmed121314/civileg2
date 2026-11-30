@@ -97,8 +97,7 @@ class ECPHordiRibEstimateTest {
         // blockK = 2550 and asCalc = 114.4 — distinct from the ECP 144.86 above.
         val r = design(moment = 10.0)
         assertEquals(144.86, r.requiredReinforcement, 0.5)
-        assertTrue(r.codeNotes.any { it.contains("ECP 203-2020") })
-        assertFalse(r.codeNotes.any { it.contains("2025") })
+        assertTrue(r.codeNotes.any { it.contains("ECP 203-2025") })
     }
 
     @Test
