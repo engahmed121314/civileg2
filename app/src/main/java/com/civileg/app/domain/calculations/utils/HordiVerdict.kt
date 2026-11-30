@@ -12,13 +12,20 @@ object HordiVerdict {
 
     data class Verdict(val kind: Kind, val failReasons: List<String>, val inputsNeeded: List<String>)
 
-    private fun isMissingInputWarning(w: String) =
-        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed")
+    /** Warnings that mean "an input or condition is missing", never a failed check. */
+    fun isMissingInputWarning(w: String) =
+        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed") ||
+            w.startsWith("ASSUMED INPUT") || w.contains("NOT MET with the assumed 50 mm topping")
 
+    /**
+     * Structured: uses [SlabDesignResult.assessedFailure], never warning text, to decide FAIL.
+     * Legacy results (flag null): isSafe=false with bond AND deflection both assessed can only be a
+     * failed check, so FAIL; otherwise INCOMPLETE. Warning text is used only to LIST reasons.
+     */
     fun classify(res: SlabDesignResult, extraFailReasons: List<String> = emptyList()): Verdict {
-        val genuine = res.warnings.filterNot { isMissingInputWarning(it) }
+        val failed = res.assessedFailure ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed)
         val fails = buildList {
-            if (!res.isSafe && genuine.isNotEmpty()) addAll(genuine)
+            if (failed) addAll(res.warnings.filterNot { isMissingInputWarning(it) })
             addAll(extraFailReasons)
         }.distinct()
         val needed = buildList {
@@ -26,10 +33,29 @@ object HordiVerdict {
             if (!res.serviceabilityAssessed) add("Declare support condition and ordinary loading for the deflection check, or compute deflection")
         }
         val kind = when {
-            fails.isNotEmpty() -> Kind.FAIL
+            failed || extraFailReasons.isNotEmpty() -> Kind.FAIL
             needed.isNotEmpty() || !res.isSafe -> Kind.INCOMPLETE
             else -> Kind.COMPLETE
         }
         return Verdict(kind, fails, needed)
+    }
+
+    /** Persisted key/value contract: Design.inputData.assessment = COMPLETE | INCOMPLETE | FAIL. */
+    const val KEY = "assessment"
+
+    fun label(kind: Kind): String = kind.name
+
+    /**
+     * Generic slab result of the hollow-block path (CalculatorEngine.SlabResult).
+     * Structured: a flagged assessed failure wins; missing bond / deflection / assumed topping is
+     * INCOMPLETE; COMPLETE only when engineeringAcceptance holds. No warning text is parsed.
+     */
+    fun classifySlab(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabResult): Kind {
+        val failed = res.assessedFailure ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed)
+        return when {
+            failed -> Kind.FAIL
+            res.engineeringAcceptance -> Kind.COMPLETE
+            else -> Kind.INCOMPLETE
+        }
     }
 }

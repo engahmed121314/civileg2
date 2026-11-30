@@ -95,7 +95,8 @@ class ACIJoistSlab : HordiSlabDesign {
             codeNotes = listOf("Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention") + servNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
-            serviceabilityAssessed = serv.assessed // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
+            serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
+            assessedFailure = !(isGeometrySafe && designShear <= phiVc) || (serv.evaluated && !serv.safe)
         )
     }
 }

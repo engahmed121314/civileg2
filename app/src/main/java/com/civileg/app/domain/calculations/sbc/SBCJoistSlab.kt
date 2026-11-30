@@ -266,7 +266,8 @@ class SBCJoistSlab : HordiSlabDesign {
             codeNotes = codeNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
-            serviceabilityAssessed = serv.assessed // Table 9.3.1.1 deemed-to-satisfy performed
+            serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
+            assessedFailure = !(isGeometrySafe && isShearSafe && rho <= rhoMax) || (serv.evaluated && !serv.safe)
         )
     }
 

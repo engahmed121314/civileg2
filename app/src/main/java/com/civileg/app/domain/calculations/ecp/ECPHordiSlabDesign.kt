@@ -245,7 +245,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass,
-            serviceabilityAssessed = serv.assessed
+            serviceabilityAssessed = serv.assessed,
+            assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe)
         )
     }
 }

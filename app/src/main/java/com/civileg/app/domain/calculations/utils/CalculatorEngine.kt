@@ -329,7 +329,9 @@ class CalculatorEngine @Inject constructor(
         val topMeshBar: ReinforcementBar = ReinforcementBar(),
         val topMeshRequired: Double = 0.0,
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
-        val deflectionConditionsConfirmed: Boolean = false
+        val deflectionConditionsConfirmed: Boolean = false,
+        /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
+        val assessedFailure: Boolean? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
@@ -1809,7 +1811,8 @@ class CalculatorEngine @Inject constructor(
                     bondClassAssessed = res.bondClassAssessed,
                     barBondClass = res.barBondClass,
                     // Topping is assumed, so no qualification can be complete on this path.
-                    serviceabilityAssessed = false
+                    serviceabilityAssessed = false,
+                    assessedFailure = res.assessedFailure
                 )
             }
 

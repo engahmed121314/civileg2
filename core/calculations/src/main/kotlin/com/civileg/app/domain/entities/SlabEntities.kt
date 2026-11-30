@@ -140,7 +140,11 @@ data class SlabDesignResult(
     /** Deflection/serviceability qualification. FALSE everywhere today: no
      * hordi engine performs a deflection check. The absence is explicit, not
      * a silent pass — even with a declared bond class. */
-    val serviceabilityAssessed: Boolean = false
+    val serviceabilityAssessed: Boolean = false,
+    /** Structured: TRUE when an actually assessed check failed (flexure, shear, geometry,
+     * adopted steel, or a declared deflection check). FALSE when every assessed check passed
+     * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */
+    val assessedFailure: Boolean? = null
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
