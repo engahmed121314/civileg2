@@ -338,50 +338,16 @@ fun ShearWallScreen(
                 item { DesignSectionHeader(stringResource(R.string.sw_flexural_design), Icons.Default.Square) }
 
                 item {
-                    ResultCard(isSafe = result.flexuralOk) {
-                        DesignResultRow(stringResource(R.string.moment_capacity),
-                            "${"%.1f".format(result.momentCapacity)} kN.m")
-                        DesignResultRow(stringResource(R.string.axial_capacity),
-                            "${"%.1f".format(result.axialCapacity)} kN")
-                        DesignResultRow("Compression block depth a",
-                            "${"%.1f".format(result.compressionDepth)} mm")
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
-                        AppText(stringResource(R.string.required_reinforcement), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        DesignResultRow(stringResource(R.string.status),
-                            "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
-                        DesignResultRow("As Provided",
-                            "${"%.0f".format(result.verticalReinforcement.providedArea)} mm²")
-                        DesignResultRow("As Required",
-                            "${"%.0f".format(result.verticalReinforcement.requiredArea)} mm²")
-                        DesignResultRow("Ratio",
-                            "${"%.2f".format(result.verticalReinforcement.ratio)}")
-                    }
+                    NotAssessedCard(result.unassessed.filter { it.startsWith("Flexure") },
+                        "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 
                 // Shear Design Results
                 item { DesignSectionHeader(stringResource(R.string.sw_shear_design), Icons.AutoMirrored.Default.CompareArrows) }
 
                 item {
-                    ResultCard(isSafe = result.shearOk) {
-                        DesignResultRow(stringResource(R.string.shear_capacity),
-                            "${"%.1f".format(result.shearCapacity)} kN")
-                        DesignResultRow("Concrete shear Vc",
-                            "${"%.1f".format(result.concreteShearCapacity)} kN")
-                        DesignResultRow("Steel shear Vs",
-                            "${"%.1f".format(result.steelShearCapacity)} kN")
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
-                        AppText(stringResource(R.string.sw_shear_design), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        DesignResultRow("Provided",
-                            "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm")
-                        DesignResultRow("As Provided",
-                            "${"%.0f".format(result.horizontalReinforcement.providedArea)} mm²")
-                        DesignResultRow("As Required",
-                            "${"%.0f".format(result.horizontalReinforcement.requiredArea)} mm²")
-                    }
+                    NotAssessedCard(result.unassessed.filter { it.startsWith("Wall shear") },
+                        "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 
                 // End-zone (concentrated) steel, ductile walls only: ECP 203-2025 6-8-3-3-3, printed p.6-91
@@ -394,19 +360,6 @@ fun ShearWallScreen(
                             DesignResultRow("Ties spacing s0", "${be.spacing} mm")
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
-                        }
-                    }
-                }
-
-                // Coupling Beam
-                result.couplingBeamResult?.let { cb ->
-                    item { DesignSectionHeader(stringResource(R.string.sw_coupling_section), Icons.Default.CropSquare) }
-
-                    item {
-                        ResultCard(isSafe = cb.isSafe) {
-                            DesignResultRow("Diagonal Bars", "${cb.diagonalBars}Φ${cb.diagonalBarDiameter}")
-                            DesignResultRow("Transverse", "Φ${cb.transverseBarsDiameter} @ ${cb.transverseBarsSpacing} mm")
-                            DesignResultRow(stringResource(R.string.steel_util_ratio), "${(cb.utilizationRatio * 100).toInt()}%")
                         }
                     }
                 }
@@ -638,6 +591,22 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
                 "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+
+@Composable
+private fun NotAssessedCard(reasons: List<String>, layout: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("NOT ASSESSED", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            reasons.forEach { Text(it) }
+            Text(layout, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

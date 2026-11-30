@@ -30,7 +30,9 @@ class ShearWallVerdictTest {
         val c = r.safetyChecks.first { it.name.startsWith("Thickness") }
         assertEquals(10.0, c.value, 1e-9)
         assertTrue(c.isSafe)
-        assertTrue(r.unassessed.isEmpty())
+        assertTrue(r.unassessed.none { it.startsWith("Wall thickness") })
+        // flexure/shear are not assessed, so the verdict can never be PASS
+        assertEquals(ShearWallVerdict.INCOMPLETE, r.verdict)
     }
 
     @Test
@@ -44,6 +46,14 @@ class ShearWallVerdictTest {
     fun ordinaryWallHasNoThicknessRow() {
         val r = engine.designWall(special.copy(wallType = WallType.ORDINARY, clearHeight = null))
         assertTrue(r.safetyChecks.none { it.name.startsWith("Thickness") })
-        assertTrue(r.unassessed.isEmpty())
+        assertTrue(r.unassessed.none { it.startsWith("Wall thickness") })
+    }
+
+    @Test
+    fun flexureAndShearAreNeverPassOrFailRows() {
+        val r = engine.designWall(special.copy(clearHeight = 3000.0))
+        assertTrue(r.safetyChecks.none { it.name.startsWith("Flexure") || it.name.startsWith("Axial") || it.name.startsWith("Shear") })
+        assertTrue(r.unassessed.any { it.startsWith("Flexure") })
+        assertTrue(r.unassessed.any { it.startsWith("Wall shear") })
     }
 }

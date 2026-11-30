@@ -123,19 +123,8 @@ class ECPShearWall : ShearWallDesign {
             if (Mn > 0) input.bendingMoment / Mn else 2.0,
             if (Pn > 0) input.axialLoad / Pn else 0.0
         )
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Flexure (Mu/Mn)",
-            if (Mn > 0) input.bendingMoment / Mn else 2.0,
-            1.0, "ratio", flexOk
-        ))
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Axial (Pu/Pn)",
-            if (Pn > 0) input.axialLoad / Pn else 2.0,
-            1.0, "ratio", input.axialLoad <= Pn
-        ))
-
-        codeNotes.add(String.format("Mn = %.1f kN.m (Mu = %.1f kN.m)", Mn, input.bendingMoment))
-        codeNotes.add(String.format("Pn = %.1f kN (Pu = %.1f kN)", Pn, input.axialLoad))
+        // Flexure/axial capacity is NOT assessed: the Mn/Pn model (circular bar selection, ACI beta1, 0.85/0.08Ag Pn,
+        // d = 0.8 Lw) has no printed ECP source. Rows removed; strain-compatibility replacement pending.
 
         // ── 3. Vertical reinforcement selection ────────────────────
         val vertRebar = designVerticalReinforcement(input, a, d, c)
@@ -149,11 +138,8 @@ class ECPShearWall : ShearWallDesign {
         val Vn = min(Vc + Vs, VnMax)
         val shearOk = input.shearForce <= Vn
         val shearUtilRatio = if (Vn > 0) input.shearForce / Vn else 2.0
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Shear (Vu/Vn)", input.shearForce, Vn, "kN", shearOk
-        ))
-        codeNotes.add(String.format("Vc = %.1f kN, Vs = %.1f kN, Vn = %.1f kN (Vu = %.1f kN)",
-            Vc, Vs, Vn, input.shearForce))
+        // Shear is NOT assessed: Eq 6-65 (p.6-92) is a stress limit whose d, hw and mu_st inputs the app does not
+        // define from a source (d = 0.8 Lw is unsourced), and the ordinary-wall Vc is unverified. Row removed.
 
         // Horizontal reinforcement
         val horzRebar = designHorizontalReinforcement(input, Vc, d)
@@ -188,14 +174,19 @@ class ECPShearWall : ShearWallDesign {
                 couplingResult.diagonalBars, couplingResult.diagonalBarDiameter,
                 couplingResult.transverseBarsDiameter, couplingResult.transverseBarsSpacing
             ))
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Coupling Beam", couplingResult.utilizationRatio, 1.0, "ratio", couplingResult.isSafe
-            ))
         }
 
         // ── 7. Slenderness check ───────────────────────────────────
         val (slenderOk, slendernessRatio) = checkSlenderness(input)
         val unassessed = mutableListOf<String>()
+        unassessed.add("Flexure and axial capacity: ECP strain-compatibility check not implemented")
+        unassessed.add("Wall shear capacity (ECP Eq 6-65): required inputs/definitions not implemented")
+        if (input.wallType == WallType.COUPLED) {
+            unassessed.add("Coupling beam (ECP 6-8-3-7): beam shear input and sourced checks not implemented")
+        }
+        if (input.wallType != WallType.ORDINARY && input.endZoneLength <= 0.0) {
+            unassessed.add("End-zone length: auto length c/2 depends on the unassessed flexural neutral axis")
+        }
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
@@ -228,10 +219,11 @@ class ECPShearWall : ShearWallDesign {
             ))
         }
         // isSafe means every required check ran and passed; unassessed items keep it false (verdict INCOMPLETE).
-        val overallSafe = unassessed.isEmpty() && flexOk && shearOk && slenderOk && beOk &&
-            (couplingResult?.isSafe ?: true)
-        val maxUtil = maxOf(flexUtilRatio, shearUtilRatio,
-            couplingResult?.utilizationRatio ?: 0.0)
+        val overallSafe = unassessed.isEmpty() && slenderOk && beOk
+        // Utilization only from assessed checks (thickness ratio/10, end-zone steel req/prov).
+        val maxUtil = maxOf(
+            if (slendernessRatio > 0.0) slendernessRatio / 10.0 else 0.0,
+            beRebar?.let { if (it.providedArea > 0) it.requiredArea / it.providedArea else 2.0 } ?: 0.0)
 
         return ShearWallResult(
             isSafe = overallSafe,
@@ -250,13 +242,14 @@ class ECPShearWall : ShearWallDesign {
             horizontalReinforcement = horzRebar,
             slendernessOk = slenderOk,
             slendernessRatio = slendernessRatio,
-            couplingBeamResult = couplingResult,
+            couplingBeamResult = null,  // invented coupling-beam estimate removed (see unassessed)
             concreteVolumePerStory = concreteVolPerStory,
             steelWeightPerStory = totalWeight,
             warnings = warnings,
             codeNotes = codeNotes,
             safetyChecks = safetyChecks,
-            unassessed = unassessed
+            unassessed = unassessed,
+            sourceVerified = true
         )
     }
 

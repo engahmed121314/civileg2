@@ -304,13 +304,10 @@ class ShearWallViewModel @Inject constructor(
                     "Design Code" to state.designCode
                 )
                 val resultsMap = mutableMapOf(
-                    "Moment Capacity" to "${"%.1f".format(res.momentCapacity)} kN.m",
-                    "Axial Capacity" to "${"%.1f".format(res.axialCapacity)} kN",
-                    "Shear Capacity" to "${"%.1f".format(res.shearCapacity)} kN",
+                    "Flexure / axial capacity" to "NOT ASSESSED",
+                    "Wall shear capacity" to "NOT ASSESSED",
                     "Overall verdict" to res.verdict.name,
                     "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
-                    "Flexural Check" to if (res.flexuralOk) "PASS" else "FAIL",
-                    "Shear Check" to if (res.shearOk) "PASS" else "FAIL",
                     "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL",
                     "hu / bw" to (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"),
                     "Vertical Rebar" to "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm",
@@ -335,7 +332,8 @@ class ShearWallViewModel @Inject constructor(
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
-                    isSafe = res.isSafe,
+                    isSafe = res.verdict == com.civileg.app.domain.ShearWallVerdict.PASS,
+                    assessmentPending = res.verdict == com.civileg.app.domain.ShearWallVerdict.INCOMPLETE,
                     drawingBitmap = pendingDrawingBitmap,
                     drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
