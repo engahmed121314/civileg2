@@ -4,12 +4,13 @@ import com.google.gson.JsonParser
 
 /**
  * Assessment state of a saved design, read from the stored result JSON (no schema change).
- * Only SHEAR_WALL rows carry the verdict today. Rows saved before the verdict existed have no
+ * SHEAR_WALL rows carry a "verdict" in results; SLAB rows carry "assessment" in inputData. Rows saved before the verdict existed have no
  * "verdict" key and are treated as INCOMPLETE (legacy numbers were never source-verified).
  */
 enum class DesignAssessment { NOT_TRACKED, PASS, FAIL, INCOMPLETE }
 
 fun Design.assessment(): DesignAssessment {
+    if (type == DesignType.SLAB) return slabAssessment()
     if (type != DesignType.SHEAR_WALL) return DesignAssessment.NOT_TRACKED
     val obj = try { JsonParser.parseString(results).asJsonObject } catch (e: Exception) { return DesignAssessment.INCOMPLETE }
     return when (obj.get("verdict")?.takeIf { !it.isJsonNull }?.asString) {
@@ -19,9 +20,21 @@ fun Design.assessment(): DesignAssessment {
     }
 }
 
+/**
+ * Solid/other slabs save "assessment" (COMPLETE / INCOMPLETE / FAIL) in inputData. Rows saved before that key existed
+ * (or unreadable JSON) are INCOMPLETE: the saved boolean alone cannot tell incomplete from failed, so they are never counted as failed.
+ */
+private fun Design.slabAssessment(): DesignAssessment = try {
+    when (JsonParser.parseString(inputData).asJsonObject.get("assessment")?.takeIf { !it.isJsonNull }?.asString) {
+        "COMPLETE" -> DesignAssessment.PASS
+        "FAIL" -> DesignAssessment.FAIL
+        else -> DesignAssessment.INCOMPLETE
+    }
+} catch (e: Exception) { DesignAssessment.INCOMPLETE }
+
 /** True when the stored steel/capacity numbers are not a verified design quantity. */
-fun Design.quantitiesProvisional(): Boolean = assessment() == DesignAssessment.INCOMPLETE ||
-    (assessment() == DesignAssessment.FAIL && hasUnassessed())
+fun Design.quantitiesProvisional(): Boolean = type == DesignType.SHEAR_WALL && (assessment() == DesignAssessment.INCOMPLETE ||
+    (assessment() == DesignAssessment.FAIL && hasUnassessed()))
 
 private fun Design.hasUnassessed(): Boolean = try {
     JsonParser.parseString(results).asJsonObject.getAsJsonArray("unassessed")?.size()?.let { it > 0 } ?: true
