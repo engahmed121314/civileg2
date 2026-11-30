@@ -125,8 +125,12 @@ class DesignRepository @Inject constructor(
             put("thickness", result.thickness)
             put("load", result.totalLoad)
             put("type", result.type.toString())
+            put("exposureClass", result.exposureClass)
+            put("coverMm", result.coverMm)
+            put("deflectionConditionsConfirmed", result.deflectionConditionsConfirmed)
         }.toString()
-        saveGeneralDesign(projectId, DesignType.SLAB, name, if(result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) result.engineeringAcceptance else result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        // The saved flag is "safe": hollow block needs its acceptance, a solid slab needs every check passed AND serviceability assessed (incomplete is never saved as safe).
+        saveGeneralDesign(projectId, DesignType.SLAB, name, if(result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) result.engineeringAcceptance else if (result.type == CalculatorEngine.SlabType.SOLID) result.verdictComplete else result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
         val slab = Slab(
             projectId = projectId, type = result.type.toString(), spanX = spanX, spanY = spanY,
