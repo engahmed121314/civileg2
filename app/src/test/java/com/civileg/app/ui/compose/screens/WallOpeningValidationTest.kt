@@ -24,7 +24,9 @@ class WallOpeningValidationTest {
         wallLengthMm: String = "5000",
         fcu: String = "25",
         fy: String = "360",
-        loadAboveOpeningKNm: String = "20"
+        loadAboveOpeningKNm: String = "20",
+        openingOffsetLeftMm: String = "",
+        coverMm: String = "25"
     ) = validateWallOpeningInputs(
         wallHeightMm = wallHeightMm,
         wallThicknessMm = wallThicknessMm,
@@ -35,6 +37,8 @@ class WallOpeningValidationTest {
         fcu = fcu,
         fy = fy,
         loadAboveOpeningKNm = loadAboveOpeningKNm,
+        openingOffsetLeftMm = openingOffsetLeftMm,
+        coverMm = coverMm,
         numberMessage = "number",
         positiveMessage = "positive",
         openingWidthMessage = "width",
@@ -95,5 +99,21 @@ class WallOpeningValidationTest {
 
         assertFalse(result.isValid)
         assertEquals("positive", result.errors[Field.LOAD_ABOVE])
+    }
+
+    @Test
+    fun `blank opening offset means centered and is valid`() {
+        assertTrue(validate(openingOffsetLeftMm = "").isValid)
+    }
+
+    @Test
+    fun `opening offset that pushes the opening past the wall end is rejected`() {
+        val result = validate(openingOffsetLeftMm = "4500", openingWidthMm = "1000", wallLengthMm = "5000")
+        assertEquals("width", result.errors[Field.OFFSET_LEFT])
+    }
+
+    @Test
+    fun `zero load above the opening is allowed`() {
+        assertTrue(validate(loadAboveOpeningKNm = "0").isValid)
     }
 }
