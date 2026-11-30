@@ -412,7 +412,7 @@ private fun DrawScope.drawStairFlightSection(
         val offPx = max(t - (cover + topRebarDia / 2.0).toFloat() * scale, 4f)
         val p1 = along(offPx, 1.0f)
         drawLine(TopRebarBlue, p1, Offset(ex - 4f, ey - 12f), strokeWidth = 1.4f)
-        drawTextWithBackground("Ø${topRebarDia.toInt()} @ ${topRebarSpacing.toInt()} c/c  Extra bars", ex - 150f, ey - 22f, TopRebarBlue, Color(0xCC1A1A2E), 15f)
+        drawTextWithBackground("Ø${topRebarDia.toInt()} @ ${topRebarSpacing.toInt()} c/c  Extra bars (length not designed)", ex - 250f, ey - 22f, TopRebarBlue, Color(0xCC1A1A2E), 15f)
     }
     drawTextAnnotated("Cover = ${cover.toInt()} mm", ox + 6f, zoneTop + 18f, DimensionWhite, 15f)
 
