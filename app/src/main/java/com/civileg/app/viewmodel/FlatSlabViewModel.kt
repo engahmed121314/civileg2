@@ -230,7 +230,8 @@ class FlatSlabViewModel @Inject constructor(
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
                     // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
-                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed,
+                    // A utilization row above 100% may not sit beside SAFE until the owner's hand check explains it (punching Vu > Vc).
+                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed || res.utilizationRatio > 1.0,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly)
