@@ -718,7 +718,6 @@ fun SecondaryMembersCard(res: SecondaryMembersResult) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
             AppText(stringResource(R.string.steel_purlins_format, res.purlinSection.sectionName), fontSize = 13.sp)
-            AppText(stringResource(R.string.steel_girts_format, res.girtSection.sectionName), fontSize = 13.sp)
         }
     }
 }
@@ -3016,37 +3015,23 @@ fun SteelBOMTable(
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_columns),
-                quantity = "${(inputs.length / inputs.baySpacing).toInt() + 1}",
+                quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
                 weight = "not itemised",
                 section = result.mainFrame.columnSection.sectionName
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_rafters),
-                quantity = "${(inputs.length / inputs.baySpacing).toInt() + 1}",
+                quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
                 weight = "not itemised",
                 section = result.mainFrame.rafterSection.sectionName
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_purlins),
-                quantity = "${(inputs.span / 1.5).toInt() * ((inputs.length / inputs.baySpacing).toInt() + 1)}",
+                quantity = "${result.secondaryMembers.purlinCount}",
                 weight = "not itemised",
                 section = result.secondaryMembers.purlinSection.sectionName
-            )
-
-            BOMRow(
-                item = stringResource(R.string.steel_bom_girts),
-                quantity = "${(inputs.eaveHeight / 1.5).toInt() * 2 * ((inputs.length / inputs.baySpacing).toInt() + 1)}",
-                weight = "not itemised",
-                section = result.secondaryMembers.girtSection.sectionName
-            )
-
-            BOMRow(
-                item = stringResource(R.string.steel_bom_plates),
-                quantity = "${result.mainFrame.basePlateBoltsCount * 4}",
-                weight = "not itemised",
-                section = "${result.mainFrame.basePlateThickness.toInt()} mm"
             )
 
             Divider()

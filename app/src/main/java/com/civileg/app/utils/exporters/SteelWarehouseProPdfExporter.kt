@@ -93,7 +93,6 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         // 4. Schedules
         addMemberSchedule(document, inputs, result)
         addBracingSection(document, result)
-        addConnectionSchedule(document, result)
         
         // 5. BOQ & Cost
         addMaterialTakeoff(document, result, inputs)
@@ -134,11 +133,11 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         addRow("Report Date", SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()))
         document.add(info)
 
-        // safetyStatus currently reflects the deflection check only (see CalculatorEngine);
-        // member capacity is not confirmed, so a pass must not read as an overall approval.
+        // safetyStatus = deflection AND rafter flexure/shear AND column axial/shear (see CalculatorEngine).
+        // A failing check outranks any "preliminary" wording: one verdict only.
         val statusColor = if (result.safetyStatus) DeviceRgb(239, 108, 0) else ERROR
         document.add(Paragraph("\n"))
-        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - deflection check passes; member capacity not computed" else "STATUS: REVIEW REQUIRED")
+        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - main frame checks pass (deflection, rafter flexure and shear, column axial and shear); connections, footing, wind and snow are not designed here" else "STATUS: REVIEW REQUIRED")
             .setFont(helvetica(true)).setFontSize(12f).setFontColor(statusColor).setTextAlignment(TextAlignment.CENTER)
             .setPadding(10f).setBorder(SolidBorder(statusColor, 1f)))
     }
@@ -240,11 +239,10 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         val table = Table(UnitValue.createPercentArray(floatArrayOf(8f, 20f, 27f, 23f, 22f))).useAllAvailableWidth()
         table.addHeaderCell(headerCell("MARK")).addHeaderCell(headerCell("MEMBER")).addHeaderCell(headerCell("SECTION")).addHeaderCell(headerCell("QTY / COUNT")).addHeaderCell(headerCell("WEIGHT (kg)"))
 
-        val numBays = (inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1)
+        val numBays = Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) // same rule as the engine
         val members = mutableListOf(Triple("C1", "Main Columns", result.mainFrame.columnSection), Triple("R1", "Main Rafters", result.mainFrame.rafterSection))
         result.mainFrame.floorBeamSection?.let { members.add(Triple("FB1", "Floor Beams", it)) }
         members.add(Triple("P1", "Roof Purlins", result.secondaryMembers.purlinSection))
-        members.add(Triple("G1", "Side Girts", result.secondaryMembers.girtSection))
         members.add(Triple("B1", "X-Bracing System", result.secondaryMembers.bracingSection))
 
         members.forEachIndexed { i, m ->
@@ -292,24 +290,6 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         } catch (e: Exception) {
             document.add(Paragraph("Bracing drawing error: ${e.message}").setFontColor(ERROR))
         }
-    }
-
-    private fun addConnectionSchedule(document: Document, result: SteelWarehouseAnalysisResult) {
-        document.add(Paragraph("\nConnection, Plates & Anchor Bolt Schedule").setFontSize(12f).setBold().setFontColor(PRIMARY))
-        document.add(LineSeparator(SolidLine(0.5f)).setMarginBottom(5f))
-        
-        val table = Table(UnitValue.createPercentArray(floatArrayOf(25f, 40f, 15f, 20f))).useAllAvailableWidth()
-        table.addHeaderCell(headerCell("COMPONENT")).addHeaderCell(headerCell("SPECIFICATIONS / DETAILING")).addHeaderCell(headerCell("UNIT")).addHeaderCell(headerCell("STATUS"))
-        
-        // These rows mix result values with typical placeholders and no capacity check is
-        // run behind them, so none may carry PASS/SAFE.
-        table.addCell(dataCell("Base Plates (PL)", true)).addCell(dataCell("Thickness: ${result.mainFrame.basePlateThickness.toInt()}mm, Grade: S355")).addCell(dataCell("mm")).addCell(dataCell("NOT ASSESSED", true, null, NOT_ASSESSED_GRAY))
-        table.addCell(dataCell("Anchor Bolts", true, ROW_ALT)).addCell(dataCell("Type: M24 Grade 8.8, Qty: ${result.mainFrame.basePlateBoltsCount} per base", false, ROW_ALT)).addCell(dataCell("Nos", false, ROW_ALT)).addCell(dataCell("NOT ASSESSED", true, ROW_ALT, NOT_ASSESSED_GRAY))
-        table.addCell(dataCell("End Plates (PL)")).addCell(dataCell("Thickness: 20mm, Grade: S355, High-Strength Bolted (typical, not designed)")).addCell(dataCell("mm")).addCell(dataCell("NOT ASSESSED", true, null, NOT_ASSESSED_GRAY))
-
-        // The note is the last row of the table so it cannot be orphaned onto the next page.
-        table.addCell(Cell(1, 4).setBorder(null).add(Paragraph("Connection details above are typical values, not designed against the calculated forces.").setFontSize(7f).setFontColor(ColorConstants.GRAY)))
-        document.add(table)
     }
 
     private fun addMaterialTakeoff(document: Document, result: SteelWarehouseAnalysisResult, inputs: SteelWarehouseInputs) {

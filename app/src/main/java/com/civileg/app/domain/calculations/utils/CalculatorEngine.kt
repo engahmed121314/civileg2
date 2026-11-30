@@ -935,11 +935,16 @@ class CalculatorEngine @Inject constructor(
             rafSection, rafSection.grade, 0.0, maxMoment, maxShear, span * 1000.0, bay * 1000.0, inputs.code
         )
 
+        // One verdict: deflection, rafter flexure and shear, and column axial/shear must all pass (utilisation <= 1.0).
+        // The utilisations come from the existing code-specific member functions above; no new number is introduced.
+        val frameChecksPass = maxDeflection <= allowableDef && rafFlexUtil <= 1.0 && rafShearUtil <= 1.0 &&
+            colAxialUtil <= 1.0 && colShearUtil <= 1.0
+
         val mainFrame = MainFrameResult(
             columnSection = colSection, rafterSection = rafSection,
             maxMoment = maxMoment, maxShear = maxShear, maxAxial = maxAxial,
             maxDeflection = maxDeflection, allowableDeflection = allowableDef,
-            isSafe = maxDeflection <= allowableDef,
+            isSafe = frameChecksPass,
             utilizationMoment = rafFlexUtil, // measured ratio, not clamped
             utilizationShear = max(rafShearUtil, colShearUtil),
             utilizationAxial = colAxialUtil
@@ -976,8 +981,14 @@ class CalculatorEngine @Inject constructor(
                 inputs.code, inputs.braceFyMpa, inputs.braceFuMpa, inputs.braceNetAreaMm2),
             mainFrame = mainFrame, secondaryMembers = secondary, connections = connections,
             totalWeight = totalWeightTons, totalCladdingArea = claddingArea, weightPerM2 = weightPerM2,
-            resultsByCode = inputs.code.displayName, safetyStatus = maxDeflection <= allowableDef,
-            recommendations = if (maxDeflection > allowableDef) listOf("Increase rafter section height to control deflection") else emptyList(),
+            resultsByCode = inputs.code.displayName, safetyStatus = frameChecksPass,
+            recommendations = buildList {
+                if (maxDeflection > allowableDef) add("Increase rafter section height to control deflection")
+                if (rafFlexUtil > 1.0) add("Rafter flexure utilisation ${"%.2f".format(rafFlexUtil)} exceeds 1.0: increase the rafter section")
+                if (rafShearUtil > 1.0) add("Rafter shear utilisation ${"%.2f".format(rafShearUtil)} exceeds 1.0: increase the rafter section")
+                if (colAxialUtil > 1.0) add("Column axial utilisation ${"%.2f".format(colAxialUtil)} exceeds 1.0: increase the column section")
+                if (colShearUtil > 1.0) add("Column shear utilisation ${"%.2f".format(colShearUtil)} exceeds 1.0: increase the column section")
+            },
             materialTakeoff = mapOf("Columns (${colSection.sectionName})" to columnWeightTons, "Rafters (${rafSection.sectionName})" to rafterWeightTons, "Purlins (${purlinSection.sectionName})" to purlinWeightTons),
             estimatedTotalCost = cost, costPerM2 = cost / (span * length)
         )
