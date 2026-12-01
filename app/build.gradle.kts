@@ -80,6 +80,7 @@ android {
     productFlavors {
         create("free") {
             dimension = "distribution"
+            proguardFiles("proguard-free.pro")
         }
 
         create("play") {

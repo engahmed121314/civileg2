@@ -21,8 +21,6 @@
 # --- Room Database ---
 -keep class * extends androidx.room.RoomDatabase
 -dontwarn androidx.room.paging.**
--keep class com.civileg.app.db.** { *; }
--keep class com.civileg.app.db.entities.** { *; }
 -keep @androidx.room.Entity class *
 -keepclassmembers @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao interface *
@@ -37,9 +35,6 @@
 -dontwarn dagger.hilt.internal.**
 
 # --- Data Classes (Gson Serialization) ---
--keep class com.civileg.app.db.** { *; }
--keep class com.civileg.app.model.** { *; }
--keep class com.civileg.app.domain.entities.** { *; }
 -keepattributes Signature
 -keepattributes *Annotation*
 -keep class com.google.gson.reflect.TypeToken { *; }
@@ -70,11 +65,9 @@
 }
 
 # --- Compose ---
--keep class androidx.compose.** { *; }
 -dontwarn androidx.compose.**
 
 # --- Navigation ---
--keep class androidx.navigation.** { *; }
 -dontwarn androidx.navigation.**
 
 # --- Prevent removal of enum values ---
@@ -88,25 +81,19 @@
 -keep class kotlin.Metadata { *; }
 
 # --- AndroidX ---
--keep class androidx.** { *; }
 -dontwarn androidx.**
 
 # --- SLF4J (used by some libraries transitively) ---
 -dontwarn org.slf4j.**
--keep class org.slf4j.** { *; }
 
 # --- Google Play Billing ---
--keep class com.android.billingclient.** { *; }
 -dontwarn com.android.billingclient.**
 
 # --- Google AdMob & UMP ---
--keep class com.google.android.gms.ads.** { *; }
--keep class com.google.android.ump.** { *; }
 -dontwarn com.google.android.gms.ads.**
 -dontwarn com.google.android.ump.**
 
 # --- Play Integrity API ---
--keep class com.google.android.play.core.integrity.** { *; }
 -dontwarn com.google.android.play.core.integrity.**
 
 # --- Security: Calculation classes protection ---
@@ -119,3 +106,12 @@
 -keep class com.civileg.app.domain.calculations.CalculationFactory { *; }
 -keep interface com.civileg.app.domain.calculations.base.* { *; }
 
+
+# --- Gson / saved-design JSON (field names are stored data: keep fields, rename classes and methods) ---
+# Saved designs, drafts and backups are written as JSON with the field names. Renaming a field would
+# break reloading older saves, so only fields are kept; class names, methods and logic are obfuscated.
+-keepclassmembers class com.civileg.app.db.** { <fields>; }
+-keepclassmembers class com.civileg.app.model.** { <fields>; }
+-keepclassmembers class com.civileg.app.domain.** { <fields>; }
+-keepclassmembers class com.civileg.app.data.** { <fields>; }
+-keepclassmembers class com.civileg.app.viewmodel.** { <fields>; }
