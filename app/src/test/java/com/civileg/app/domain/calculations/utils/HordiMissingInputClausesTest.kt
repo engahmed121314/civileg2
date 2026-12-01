@@ -1,0 +1,25 @@
+package com.civileg.app.domain.calculations.utils
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class HordiMissingInputClausesTest {
+    @Test fun `known item names its clause`() {
+        val s = HordiMissingInputClauses.annotate("Exposure, sustained loading, duration and partition sensitivity")
+        assertTrue(s.contains("Table 4-13 p. 4-72")); assertTrue(s.contains("Eq. 4-73 p. 4-62"))
+    }
+    @Test fun `no sourced clause is stated not left bare`() {
+        assertTrue(HordiMissingInputClauses.annotate("Effective flange width and its code basis").contains(HordiMissingInputClauses.NONE))
+        assertTrue(HordiMissingInputClauses.annotate("Something unmapped").endsWith("[${HordiMissingInputClauses.NONE}]"))
+    }
+    @Test fun `every item gets a bracketed reference and items stay semicolon separated`() {
+        val out = HordiMissingInputClauses.annotateAll(listOf("Actual panel rib count", "Stock-bar length"))
+        assertEquals(2, out.split("; ").size)
+        assertTrue(out.split("; ").all { it.endsWith("]") })
+    }
+    @Test fun `real unresolved list is fully annotated`() {
+        val items = JoistDetailCase().unresolved()
+        assertTrue(items.isNotEmpty())
+        assertTrue(HordiMissingInputClauses.annotateAll(items).split("; ").all { it.endsWith("]") })
+    }
+}

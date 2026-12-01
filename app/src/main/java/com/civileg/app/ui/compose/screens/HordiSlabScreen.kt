@@ -486,7 +486,7 @@ fun HordiSlabScreen(
                             val rows = buildList {
                                 add("Engineering status" to "NOT ISSUED. Bounded section review only")
                                 add("Unverified requirements" to review.limitations)
-                                if (review.missingInputs.isNotEmpty()) add("Missing inputs" to review.missingInputs.joinToString("; "))
+                                if (review.missingInputs.isNotEmpty()) add("Missing inputs" to com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs))
                                 if (review.unsupported.isNotEmpty()) add("Unsupported" to review.unsupported.joinToString("; "))
                                 review.section?.let { check ->
                                     add("Effective depth" to "${check.effectiveDepthMm} mm")
