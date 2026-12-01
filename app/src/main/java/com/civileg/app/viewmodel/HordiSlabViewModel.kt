@@ -324,7 +324,7 @@ class HordiSlabViewModel @Inject constructor(
                     "Rib Pitch (not bar spacing)" to "${params.ribSpacing} mm",
                     "Min Thickness" to "${res.minThickness} mm",
                     "Shear Capacity (concrete only)" to (if (res.shearCapacity.isFinite()) "${"%.1f".format(res.shearCapacity)} kN" else "NOT ASSESSED"),
-                    "Utilization" to (if (!res.shearCapacity.isFinite()) "NOT ASSESSED - shear capacity has no sourced formula for the selected code" else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))),
+                    "Utilization" to (if (!res.shearCapacity.isFinite()) "NOT ASSESSED - shear capacity has no sourced formula for the selected code" else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))),
                     "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
                     "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
                     "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
@@ -357,7 +357,7 @@ class HordiSlabViewModel @Inject constructor(
                 val specificRows = specificReview?.let { review -> buildMap<String, String> {
                     put("ECP 2020 Review Scope", "Partial case review only. No construction approval")
                     put("Unverified Design Requirements", review.limitations)
-                    put("Missing Case Inputs", review.missingInputs.joinToString("; ").ifBlank { "None in input contract" })
+                    put("Missing Case Inputs", com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs).ifBlank { "None in input contract" })
                     put("Unsupported Case Conditions", review.unsupported.joinToString("; ").ifBlank { "None in bounded strategy" })
                     review.section?.let { check ->
                         put("ECP2020 Section Required Area incl Minimum", check.requiredAreaWithMinimumMm2?.let { "${reviewNumber(it)} mm2" } ?: "No singly reinforced solution")
