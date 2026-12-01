@@ -23,6 +23,21 @@ object ECP2020JoistRules {
         )
     }
 
+    /** §6-2-3 item 1, printed p.6-15 / PDF206: the rib spacing may be increased up to 1.50 m. */
+    fun waffleRibSpacingLimitMm(): Double = 1500.0
+
+    /** §6-2-3 item 3, printed p.6-16 / PDF207: rib width at least max(t/4, 100 mm), t = total slab thickness. */
+    fun waffleRibWidthLimitMm(totalDepthMm: Double): Double {
+        require(totalDepthMm.isFinite() && totalDepthMm > 0)
+        return max(100.0, totalDepthMm / 4.0)
+    }
+
+    /** §6-2-3 item 2, printed p.6-15 / PDF206: topping at least max(e/12, 50 mm), e = clear width between ribs. */
+    fun waffleToppingLimitMm(clearBlockMm: Double): Double {
+        require(clearBlockMm.isFinite() && clearBlockMm > 0)
+        return max(50.0, clearBlockMm / 12.0)
+    }
+
     /** §6-2-1-1-1(a), doc6-3 / PDF236, expressly referenced for
      * rib spans by §6-2-2-4, doc6-17 / PDF250. Total slab thickness,
      * not topping or effective depth. Simple span only in this workflow.

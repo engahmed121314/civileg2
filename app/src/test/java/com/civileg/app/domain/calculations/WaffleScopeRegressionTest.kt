@@ -139,6 +139,38 @@ class WaffleScopeRegressionTest {
         assertTrue(c2c.codeNotes.any { it.contains("centre-to-centre") })
     }
 
+    @Test fun `900 mm rib spacing is inside the ECP 6-2-3 limit but its topping is not`() {
+        // ECP 203-2025 6-2-3 item 1 (p.6-15) allows the rib spacing up to 1500 mm, so 900 mm is legal and gets no row.
+        // Item 2 needs the topping to reach max(e/12, 50); El-Leithy p.98 is stricter at e/10, and e = 900 - 150 = 750,
+        // so the topping row asks for 75 mm.
+        val r = engine.design(beam.copy(ribSpacing = 900.0))
+        assertTrue(r.safetyChecks.none { it.name.contains("Rib spacing") })
+        val topping = r.safetyChecks.first { it.name.startsWith("Topping") }
+        assertEquals(75.0, topping.limit, 1e-9)
+        assertFalse(topping.passed)
+        assertTrue(r.warnings.any { it.contains("e/10 = 75") })
+    }
+
+    @Test fun `rib spacing above 1500 mm gets its row with the clause`() {
+        val r = engine.design(beam.copy(ribSpacing = 1600.0))
+        val row = r.safetyChecks.first { it.name.contains("Rib spacing") }
+        assertEquals(1600.0, row.calculated, 1e-9)
+        assertEquals(1500.0, row.limit, 1e-9)
+        assertFalse(row.passed)
+        assertTrue(row.name.contains("6-2-3"))
+        assertTrue(r.warnings.any { it.contains("6-2-3") && it.contains("1500") })
+    }
+
+    @Test fun `a narrow rib against a deep slab gets the rib width row`() {
+        // t = 650 mm, so 6-2-3 item 3 (p.6-16) needs max(t/4 = 162.5 mm, 100 mm) and the 150 mm rib fails it.
+        val r = engine.design(beam.copy(ribHeight = 600.0))
+        val row = r.safetyChecks.first { it.name.contains("Rib width") }
+        assertEquals(150.0, row.calculated, 1e-9)
+        assertEquals(162.5, row.limit, 1e-9)
+        assertFalse(row.passed)
+        assertTrue(row.name.contains("6-2-3"))
+    }
+
     @Test fun `both ribs carry the shear demand and the steel area a reader needs`() {
         val r = engine.design(beam)
         assertEquals(21.97, r.ribDesign!!.shearDemandKn, 0.01)

@@ -140,6 +140,25 @@ object WaffleBeamDesign {
             if (!thicknessOk) warnings.add("Thickness ${"%.0f".format(tTotal)} mm < a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a p.6-7)")
         }
 
+        // ── Rib geometry, ECP 203-2025 6-2-3 printed p.6-15 / p.6-16 (PDF 206-207) ──
+        // The printed limits are: rib spacing <= 1500 mm (item 1), topping >= max(e/12, 50 mm) (item 2), and
+        // rib width >= max(t/4, 100 mm) (item 3). Item 2 is already governed by the stricter max(50, e/10) row
+        // above (El-Leithy p.98), so only the two limits nothing else checks get a row, and only when they fail.
+        val spacingLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleRibSpacingLimitMm()
+        val ribWidthLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleRibWidthLimitMm(tTotal)
+        var geometryOk = true
+        if (input.ribSpacing > spacingLimitMm) {
+            geometryOk = false
+            checks.add(SafetyCheckItem("Rib spacing <= 1500 mm (ECP 203-2025 6-2-3 item 1, p.6-15)", input.ribSpacing, spacingLimitMm, "mm", passed = false))
+            warnings.add("Rib spacing ${"%.0f".format(input.ribSpacing)} mm > 1500 mm (ECP 203-2025 6-2-3 item 1, p.6-15): reduce the rib spacing to 1500 mm or less, or design the slab as a solid or flat slab. The ribs are still designed at this spacing; the row is the code's geometry limit, not a strength check.")
+        }
+        if (bw < ribWidthLimitMm) {
+            geometryOk = false
+            checks.add(SafetyCheckItem("Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3, p.6-16)", bw, ribWidthLimitMm, "mm", passed = false))
+            warnings.add("Rib width ${"%.0f".format(bw)} mm < max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (ECP 203-2025 6-2-3 item 3, p.6-16): widen the rib to ${"%.1f".format(ribWidthLimitMm)} mm or more, or reduce the slab thickness.")
+        }
+        notes.add("Rib geometry (ECP 203-2025 6-2-3 p.6-15 / p.6-16): spacing ${"%.0f".format(input.ribSpacing)} mm against 1500 mm; rib width ${"%.0f".format(bw)} mm against max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm); topping ${"%.0f".format(input.toppingThickness)} mm against max(e/12 = ${"%.1f".format(e / 12.0)} mm, 50 mm), which the stricter e/10 row above already governs. A limit gets a row only when it fails.")
+
 
         // ── Quantities ──
         val t = tTotal
@@ -153,7 +172,7 @@ object WaffleBeamDesign {
                 "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, flange width/2) (ECP 203-2025 4-2-2-1-6(د)(2) p.4-23)",
                 input.ribHeight, shearLimitMm, "mm", passed = false))
         }
-        val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk
+        val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk && geometryOk
         // Demand over resistance only. Topping and thickness are minimum checks: their ratios are compliance, not demand,
         // and mixing them in made the page read exactly 100.0 percent whenever the topping sat on its minimum.
         val util = maxOf(ribX.utilizationRatio, ribY.utilizationRatio)
