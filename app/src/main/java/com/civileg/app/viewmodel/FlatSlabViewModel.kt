@@ -182,7 +182,11 @@ class FlatSlabViewModel @Inject constructor(
                     "DL (finish)" to "${input.floorFinish} kN/m²",
                     "LL" to "${input.liveLoad} kN/m²",
                     "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
-                    "Design Code" to (if (lastCode == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-18 text" else lastCode.version)   // the app names the code family; no edition is claimed beyond what each cited check states
+                    "Design Code" to when (lastCode) {
+                        DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
+                        DesignCode.SBC -> "SBC 304-CR-18 (clause numbers as ACI 318-14)"
+                        else -> "ECP 203-2025"
+                    }   // the app names the code family; no edition is claimed beyond what each cited check states
                 )
 
                 val resultsMap = mapOf(
@@ -193,7 +197,7 @@ class FlatSlabViewModel @Inject constructor(
                     "Col Top Rebar" to res.columnStripTopRebar.barString,
                     "Col Bot Rebar" to res.columnStripBotRebar.barString,
                     "Punching Vu" to "${"%.1f".format(res.punchingShearVu)} kN",
-                    "Punching Vc" to "${"%.1f".format(res.punchingShearVc)} kN",
+                    "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
                     "Steel Wt" to "${"%.1f".format(res.steelWeightPerPanel)} kg",

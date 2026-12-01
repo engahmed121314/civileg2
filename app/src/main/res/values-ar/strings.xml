@@ -3159,7 +3159,6 @@
     <string name="fs_view_sec_b">قطاع B-B</string>
     <string name="fs_view_bbs">جدول الحديد</string>
     <string name="fs_panel_plan_subtitle">مسقط لوحة البلاطة المسطحة</string>
-    <string name="chk_fs_punch_conc_318">القص الثاقب، الخرسانة فقط (Table 22.6.5.2): يلزم مسامير قص</string>
     <string name="chk_fs_punch_studs_318">القص الثاقب مع مسامير القص (22.6.6, 22.6.8)</string>
     <string name="chk_fs_punch_outer">القص الثاقب خارج لوحة السقوط</string>
     <string name="chk_fs_min_thk">أدنى سماكة</string>
@@ -3172,7 +3171,6 @@
     <string name="chk_fs_ms_top_y">الشريط الأوسط، علوي (Y)</string>
     <string name="chk_fs_ms_bot_y">الشريط الأوسط، سفلي (Y)</string>
     <string name="chk_fs_live_defl_318">ترخيم الحمل الحي (تقدير، Table 24.2.2)</string>
-    <string name="chk_fs_punch_conc_ecp">القص الثاقب، الخرسانة فقط (Eq 4-46): يلزم مسامير قص</string>
     <string name="chk_fs_punch_studs_ecp">القص الثاقب مع مسامير القص (Eq 4-47)</string>
     <string name="chk_fs_defl_est">الترخيم (تقدير)</string>
     <string name="chk_fs_live_defl_est">ترخيم الحمل الحي (تقدير)</string>

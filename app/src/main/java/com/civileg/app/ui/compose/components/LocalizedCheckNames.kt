@@ -42,7 +42,6 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "2R + G (Comfort)" to R.string.chk_st_comfort,
     "Riser ≤ 180mm" to R.string.chk_st_riser,
     "Going ≥ 250mm" to R.string.chk_st_going,
-    "Punching, concrete only (Table 22.6.5.2): studs required" to R.string.chk_fs_punch_conc_318,
     "Punching shear with studs (22.6.6, 22.6.8)" to R.string.chk_fs_punch_studs_318,
     "Punching outside drop panel" to R.string.chk_fs_punch_outer,
     "Min. Thickness" to R.string.chk_fs_min_thk,
@@ -55,7 +54,6 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Mid-strip top (Y)" to R.string.chk_fs_ms_top_y,
     "Mid-strip bottom (Y)" to R.string.chk_fs_ms_bot_y,
     "Live deflection (estimate, Table 24.2.2)" to R.string.chk_fs_live_defl_318,
-    "Punching, concrete only (Eq 4-46): studs required" to R.string.chk_fs_punch_conc_ecp,
     "Punching shear with studs (Eq 4-47)" to R.string.chk_fs_punch_studs_ecp,
     "Deflection (estimate)" to R.string.chk_fs_defl_est,
     "Live deflection (estimate)" to R.string.chk_fs_live_defl_est
