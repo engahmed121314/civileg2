@@ -179,7 +179,7 @@ class WaffleSlabViewModel @Inject constructor(
                 val resultsMap = mutableMapOf("Status" to res.verdict)
                 res.ribDesign?.let { rib ->
                     resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
+                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not assessed)"
                     resultsMap["Rib X As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib X effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                     resultsMap["Rib X shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not assessed"
@@ -187,7 +187,7 @@ class WaffleSlabViewModel @Inject constructor(
                 }
                 res.ribDesignY?.let { rib ->
                     resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
-                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
+                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not assessed)"
                     resultsMap["Rib Y As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
                     resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                     resultsMap["Rib Y shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not assessed"

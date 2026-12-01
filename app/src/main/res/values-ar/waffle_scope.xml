@@ -10,6 +10,7 @@
     <string name="wfs_y">الأعصاب الداخلية في اتجاه Y</string>
     <string name="wfs_flex">حديد الانحناء المحسوب فقط</string>
     <string name="wfs_util">نسبة الاستغلال</string>
+    <string name="wfs_util_flexure_only">(للانحناء فقط، القص غير مقيم)</string>
     <string name="wfs_shear">قص العصب، خرسانة فقط</string>
     <string name="wfs_vu">قوة القص التصميمية Vu</string>
     <string name="wfs_shear_not_assessed">غير مقيم: القص بالخرسانة فقط غير مسموح عند هذا العمق، يلزم تسليح قص للعصب</string>

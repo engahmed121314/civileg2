@@ -10,6 +10,7 @@
     <string name="wfs_y">Internal ribs along Y</string>
     <string name="wfs_flex">Calculated flexure steel only</string>
     <string name="wfs_util">Utilization</string>
+    <string name="wfs_util_flexure_only">(flexure only, shear not assessed)</string>
     <string name="wfs_shear">Rib shear, concrete only</string>
     <string name="wfs_vu">Design shear Vu</string>
     <string name="wfs_shear_not_assessed">NOT ASSESSED: concrete-only shear not permitted at this depth, rib links required</string>

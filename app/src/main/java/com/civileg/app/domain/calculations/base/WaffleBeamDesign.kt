@@ -179,7 +179,7 @@ object WaffleBeamDesign {
         if (!safe) warnings.add("⚠ Waffle slab is not accepted: a ECP 203-2025 check failed")
 
         return WaffleSlabResult(
-            isSafe = false, utilizationRatio = if (safe) util else max(util, 1.0001),
+            isSafe = false, utilizationRatio = util, // real demand over resistance; a failure is carried by the status and the checks, never by a raised ratio
             warnings = warnings, codeNotes = notes, safetyChecks = checks,
             ribDesign = ribX, ribDesignY = ribY,
             concreteVolume = concrete, steelWeight = 0.0, cost = 0.0, assessed = false,

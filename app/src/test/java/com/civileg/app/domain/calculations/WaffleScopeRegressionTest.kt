@@ -199,7 +199,9 @@ class WaffleScopeRegressionTest {
         // At the 300 mm default the rib shows its flexure ratio 99.1 percent, shear being withheld; the page is not accepted.
         val d = engine.design(beam)
         assertEquals(0.991, d.ribDesign!!.utilizationRatio, 0.002)
-        assertTrue(d.utilizationRatio > 1.0)
+        // The page ratio is the real larger rib ratio, never raised; the failure is carried by the assessment and the clause row.
+        assertEquals(0.991, d.utilizationRatio, 0.002)
+        assertEquals("FAIL", d.assessment)
     }
 
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
