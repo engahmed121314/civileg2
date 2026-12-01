@@ -248,7 +248,9 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass,
             serviceabilityAssessed = serv.assessed,
-            assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe)
+            assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
+            // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
+            utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0
         )
     }
 }

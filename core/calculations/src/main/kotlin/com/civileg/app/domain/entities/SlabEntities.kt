@@ -148,7 +148,13 @@ data class SlabDesignResult(
     /** Structured: TRUE when an actually assessed check failed (flexure, shear, geometry,
      * adopted steel, or a declared deflection check). FALSE when every assessed check passed
      * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */
-    val assessedFailure: Boolean? = null
+    val assessedFailure: Boolean? = null,
+    /** TRUE when utilizationRatio holds the engine's fixed marker value (2.0) instead of a measured
+     * ratio: the result failed a check that has no ratio (for example a bar layout that does not fit
+     * the rib) or a ratio could not be formed. The numeric value is unchanged for existing consumers;
+     * displays must show "n/a" for it, not a percentage. Default FALSE: every other result carries a
+     * measured ratio. */
+    val utilizationIsFailureMarker: Boolean = false
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
