@@ -533,8 +533,8 @@ item {
 
                     // Safety Checks
                     item {
-                        SafetyCheckList(res.safetyChecks.map {
-                            Triple(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed)
+                        SafetyCheckListRows(res.safetyChecks.map {
+                            SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
                         })
                     }
 

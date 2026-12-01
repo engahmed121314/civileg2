@@ -445,9 +445,17 @@ fun ResultDataCard(
 // SAFETY CHECK LIST WITH PREMIUM GEOMETRIC BORDERS
 // ============================================================================
 
+data class SafetyCheckRow(val name: String, val detail: String, val isSafe: Boolean, val informational: Boolean = false)
+
 @Composable
 fun SafetyCheckList(
     checks: List<Triple<String, String, Boolean>>, // (name, detail, isSafe)
+    modifier: Modifier = Modifier
+) = SafetyCheckListRows(checks.map { SafetyCheckRow(it.first, it.second, it.third) }, modifier)
+
+@Composable
+fun SafetyCheckListRows(
+    checks: List<SafetyCheckRow>,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -466,43 +474,45 @@ fun SafetyCheckList(
             )
             Spacer(modifier = Modifier.height(8.dp))
 
-            checks.forEach { (name, detail, isSafe) ->
+            checks.forEach { row ->
+                // Informational rows report a comparison the design rescues (e.g. concrete-only punching when the studs carry the verdict): secondary colour, INFO label, never FAIL.
+                val accent = if (row.informational) PremiumColorsLight.onSurfaceVariant else if (row.isSafe) PremiumColorsLight.safe else PremiumColorsLight.unsafe
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .border(
                             width = 1.dp,
-                            color = if (isSafe) PremiumColorsLight.safe else PremiumColorsLight.unsafe,
+                            color = accent,
                             shape = RoundedCornerShape(8.dp)
                         )
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        if (isSafe) Icons.Default.CheckCircle else Icons.Default.Cancel,
+                        if (row.informational) Icons.Default.Info else if (row.isSafe) Icons.Default.CheckCircle else Icons.Default.Cancel,
                         contentDescription = null,
-                        tint = if (isSafe) PremiumColorsLight.safe else PremiumColorsLight.unsafe,
+                        tint = accent,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         AppText(
-                            name,
+                            row.name,
                             fontWeight = FontWeight.Medium,
                             fontSize = 13.sp
                         )
                         AppText(
-                            detail,
+                            row.detail,
                             fontSize = 11.sp,
                             color = PremiumColorsLight.onSurfaceVariant
                         )
                     }
                     AppText(
-                        if (isSafe) "PASS ✓" else "FAIL ✗",
+                        if (row.informational) "INFO" else if (row.isSafe) "PASS ✓" else "FAIL ✗",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
-                        color = if (isSafe) PremiumColorsLight.safe else PremiumColorsLight.unsafe
+                        color = accent
                     )
                 }
             }

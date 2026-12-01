@@ -21,11 +21,13 @@ class SBCFlatSlabClauseTest {
         // Msc (8.10.7.2, equal spans) = 0.035 qLu l2 ln^2; gamma_v = 0.4 (square, 8.4.2.3.2 / 8.4.4.2.2); J of the 613 mm square perimeter = 3.37e10 mm4;
         // corner stress = Vu/(bo d) + 0.4 (Mx + My) (306.5)/J -> equivalent Vu = 931.6 kN.
         val r = engine.design(FlatSlabInput())
-        // Concrete only: Vu 931.6 > phi Vc 707.8, so studs are needed. That comparison is not a PASS/FAIL row (the studs rescue it); it is carried
-        // by the result values and the punching note, and the verdict row is the with-studs one below.
-        assertEquals(931.6, r.punchingShearVu, 931.6 * 0.01)
-        assertEquals(707.8, r.punchingShearVc, 707.8 * 0.01)
-        assertTrue(r.safetyChecks.none { it.name.startsWith("Punching, concrete only") })
+        // Concrete only: Vu 931.6 > phi Vc 707.8, so studs are needed. The comparison is an informational row (never a verdict);
+        // the verdict row is the with-studs one below.
+        val conc = check(r, "Punching, concrete only (Table 22.6.5.2): studs required")
+        assertEquals(931.6, conc.calculated, 931.6 * 0.01)
+        assertEquals(707.8, conc.limit, 707.8 * 0.01)
+        assertFalse(conc.passed)
+        assertTrue(conc.informational)
         assertTrue(r.safetyChecks.none { it.name == "Punching Shear" })
         val s = check(r, "Punching shear with studs (22.6.6, 22.6.8)")
         assertTrue(s.passed)

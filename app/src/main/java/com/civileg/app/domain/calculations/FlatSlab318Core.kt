@@ -521,7 +521,8 @@ internal class FlatSlab318Core(
         val punchCertainFail = !punchAssessed && gravityStress > 0.66 * min(sqrt(fc), 8.3)
         if (punchAssessed) {
             if (studsDesigned) {
-                // The concrete-only comparison (Vu > phi Vc, Table 22.6.5.2) is not a row: a row would read PASS or FAIL for a stage the studs rescue. It stays in the punching note and in Vu/Vc of the result.
+                // Concrete alone fails (Vu > phi Vc, Table 22.6.5.2) and the studs below are designed to rescue it, so the comparison is an informational row, never a verdict: the with-studs row is the verdict.
+                safetyChecks.add(SafetyCheckItem("Punching, concrete only (Table 22.6.5.2): studs required", punchRes.vu, punchRes.vc, "kN", passed = false, informational = true))
                 safetyChecks.add(SafetyCheckItem("Punching shear with studs (22.6.6, 22.6.8)", punchRes.vu, punchRes.vsProvided, "kN", punchRes.isSafe))
             } else {
                 safetyChecks.add(SafetyCheckItem("Punching Shear", punchRes.vu, punchRes.vc, "kN", punchRes.isSafe))

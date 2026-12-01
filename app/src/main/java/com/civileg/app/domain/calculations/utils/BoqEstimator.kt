@@ -106,11 +106,14 @@ object BoqEstimator {
         mark: String = "Retaining wall",
         excavationDepthM: Double = 0.0,
         backfillWidthM: Double = 1.0,
-        waterproofingAreaM2: Double = 0.0
+        waterproofingAreaM2: Double = 0.0,
+        // Whole-wall steel from the bar schedule. When given, the BOQ row is that total, so the BOQ and the schedule print one number.
+        // Without it the row falls back to the per-metre stem-steel estimate x length (an estimate, not the schedule).
+        scheduleSteelKg: Double? = null
     ): List<BoqRow> {
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume * wallLengthM),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight * wallLengthM),
+            item(2, "Reinforcement steel - $mark", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
             item(3, "Formwork - $mark (both faces)", "m2", 2 * result.height * wallLengthM),
             item(4, "Formwork - $mark (base soffit)", "m2", result.baseWidth / 1000.0 * wallLengthM)
         )

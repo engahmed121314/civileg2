@@ -13,5 +13,7 @@ data class GenericSafetyCheck(
     val reference: String? = null,
     val pointType: String? = null,
     /** true = not assessed (not a computed failure); passed is false so it can never count as a pass. */
-    val notAssessed: Boolean = false
+    val notAssessed: Boolean = false,
+    /** true = informational comparison row, not a verdict: excluded from PASS/FAIL banners and tallies. */
+    val informational: Boolean = false
 ) : Parcelable

@@ -398,8 +398,10 @@ object BbsGenerator {
         mark: String,
         result: RetainingWallResult,
         wallLengthM: Double = 1.0,
-        coverMm: Double = 50.0
+        // 0 = use the cover the wall was designed with (result.coverMm: ECP 50, ACI/SBC 75), so the schedule cannot disagree with the calc.
+        coverMmOverride: Double = 0.0
     ): List<BbsEntry> {
+        val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 50.0
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("wallLength", wallLengthM)
         InputGuard.positive("wallHeight", result.height)
@@ -423,13 +425,15 @@ object BbsGenerator {
         // 01 - Stem vertical bars, inner + outer face
         val vertPerFace = (((lengthMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
         val vertCount = vertPerFace * 2
-        val vertLength = heightMm + 40 * stemDia + 12 * stemDia
+        // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed p.4-52, L hook:
+        // leg 12 phi, bend arc not added). The old "+ 40 d anchorage" was an unsourced constant that also double-counted the base depth already inside H.
+        val vertStraight = heightMm - 2 * coverMm
+        val vertLength = vertStraight + 12 * stemDia
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = stemDia, shapeCode = 0, count = vertCount,
-                lengthA = heightMm,
-                lengthB = 40.0 * stemDia,
+                lengthA = vertStraight,
                 lengthC = 12.0 * stemDia,
                 totalLengthPerBar = vertLength,
                 totalWeightKg = vertCount * vertLength / 1000.0 * (stemDia.toDouble().pow(2) / 162.0)
@@ -439,7 +443,7 @@ object BbsGenerator {
         // 02 - Stem horizontal bars, inner + outer face
         val horizLayers = (((heightMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
         val horizCount = horizLayers * 2
-        val horizLength = (lengthMm - 2 * coverMm) + 2 * 9 * stemDia
+        val horizLength = lengthMm - 2 * coverMm   // straight, no end hooks: none is required by the calc (one bar length, one source)
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "02",
@@ -455,7 +459,7 @@ object BbsGenerator {
 
         // 03 - Base transverse bars (toe to heel)
         val transverseCount = (((lengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val transverseLength = (baseWidthMm - 2 * coverMm) + 2 * 40 * baseDia
+        val transverseLength = baseWidthMm - 2 * coverMm   // straight base to base; the old "+ 2 x 40 d" made a 2000 mm base carry 4140 mm bars
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "03",
@@ -468,7 +472,7 @@ object BbsGenerator {
 
         // 04 - Base longitudinal distribution bars
         val distCount = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val distLength = (lengthMm - 2 * coverMm) + 2 * 9 * baseDia
+        val distLength = lengthMm - 2 * coverMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "04",

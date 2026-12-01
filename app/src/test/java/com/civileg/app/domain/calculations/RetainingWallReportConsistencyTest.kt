@@ -102,4 +102,47 @@ class RetainingWallReportConsistencyTest {
         assertTrue("states the required area (1111.5 prints as 1112)", step3.formulaWithValues.contains("As,req = 1112"))
         assertTrue("states the provided area", step3.formulaWithValues.contains("provided"))
     }
+
+    @Test
+    fun `step 1 formula prints a font-safe minus`() {
+        // U+2212 is missing from the PDF font and printed "tan2(45 deg 30/2)"; ASCII hyphen renders.
+        val step1 = ecpReportCase().calculationSteps.first { it.stepNumber == 1 }
+        assertFalse(step1.formulaWithValues.contains('\u2212'))
+        assertTrue(step1.formulaWithValues.contains("45\u00B0 - 30\u00B0/2"))
+    }
+
+    @Test
+    fun `boq steel row is the bar schedule total when one is given`() {
+        val r = ecpReportCase()
+        val perMetre = com.civileg.app.domain.calculations.utils.BoqEstimator.retainingWallRows(r, 10.0, "RW1")
+        assertEquals("fallback = per-metre estimate x length", r.steelWeight * 10.0, perMetre[1].quantity, 1e-9)
+        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
+        val total = bbs.sumOf { it.totalWeightKg }
+        val withSchedule = com.civileg.app.domain.calculations.utils.BoqEstimator.retainingWallRows(r, 10.0, "RW1", scheduleSteelKg = total)
+        assertEquals("BOQ steel = bar schedule total", total, withSchedule[1].quantity, 1e-9)
+        assertTrue("schedule total is the whole wall, far above the 1 m stem estimate", total > r.steelWeight * 10.0)
+    }
+
+    @Test
+    fun `bar schedule lengths come from the geometry, no unsourced constants`() {
+        val r = ecpReportCase()   // H 4000, base 2000, cover 50, stem and base bars phi 16 / phi 28
+        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
+        val vert = bbs.first { it.barMark == "01" }
+        assertEquals("(4000 - 2 x 50) + 12 x 16", 4092.0, vert.totalLengthPerBar, 1e-6)
+        assertEquals("horizontal stem bars: 10000 - 2 x 50, straight", 9900.0, bbs.first { it.barMark == "02" }.totalLengthPerBar, 1e-6)
+        val base = bbs.first { it.barMark == "03" }.totalLengthPerBar
+        assertEquals("base bar: 2000 - 2 x 50, never longer than the base", 1900.0, base, 1e-6)
+        assertEquals("distribution: 10000 - 2 x 50", 9900.0, bbs.first { it.barMark == "04" }.totalLengthPerBar, 1e-6)
+        // weight = count x length x d^2/162
+        assertEquals(vert.count * 4.092 * (16.0 * 16.0 / 162.0), vert.totalWeightKg, 1e-6)
+    }
+
+    @Test
+    fun `stem anchorage into the base is stated as not assessed, never as a pass or fail`() {
+        val r = ecpReportCase()
+        val step7 = r.calculationSteps.first { it.stepNumber == 7 }
+        assertEquals("NOT ASSESSED", step7.result)
+        assertTrue(step7.formulaWithValues.contains("350 mm vertical"))   // 400 - 50 cover
+        assertEquals("a warning step, not a check", com.civileg.app.domain.entities.StepStatus.WARNING, step7.status)
+    }
 }

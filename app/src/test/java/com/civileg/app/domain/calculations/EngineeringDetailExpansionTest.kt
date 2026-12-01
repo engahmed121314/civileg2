@@ -530,9 +530,10 @@ class EngineeringDetailExpansionTest {
             height = 4.0, soilDensity = 18.0, frictionAngle = 30.0, surcharge = 10.0,
             fcu = 25.0, fy = 360.0, preferredDiameter = 16, code = DesignCode.ECP
         )
-        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
+        assertEquals("seven traceable steps expected (step 7 is the stem anchorage, stated NOT ASSESSED)", 7, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("stability checks must be present", r.calculationSteps.any { it.title == "Overturning Stability" })
+        assertEquals("NOT ASSESSED", r.calculationSteps.first { it.stepNumber == 7 }.result)
     }
 
     @Test

@@ -111,7 +111,7 @@ interface WaffleSlabDesign {
         val solidPartXMm: Double = 0.0,
         val solidPartYMm: Double = 0.0
     ) {
-        val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed }
+        val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
         val assessment: String get() = when {
             hasFailedChecks -> "FAIL"
