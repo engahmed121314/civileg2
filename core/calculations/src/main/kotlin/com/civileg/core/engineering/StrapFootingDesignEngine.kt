@@ -170,7 +170,7 @@ object StrapFootingDesignEngine {
                 }
             }
             fails?.add(
-                "$label: ${"%.0f".format(asRequired)} mm²/m over ${"%.0f".format(widthMm)} mm needs $nØ${dia.toInt()} at " +
+                "$label: ${"%.0f".format(asRequired)} mm²/m over ${"%.0f".format(widthMm)} mm needs ${n}Ø${dia.toInt()} at " +
                     "${"%.1f".format(spacing)} mm, below the ${"%.0f".format(minSpacing)} mm minimum; $remedy"
             )
         }
