@@ -10,12 +10,12 @@ import com.itextpdf.layout.properties.TextAlignment
 import java.io.ByteArrayOutputStream
 
 /**
- * Renders DrawingScene primitives to PDF bytes using iText 8.
+ * Renders DrawingScene primitives to PDF bytes using iText 8 (Android implementation of [DrawingPdfRenderer]).
  */
-object PdfRenderer {
+object PdfRenderer : DrawingPdfRenderer {
     private const val MM_TO_PT = 2.83464567f
 
-    fun renderToPdfBytes(scene: DrawingScene): ByteArray {
+    override fun renderToPdfBytes(scene: DrawingScene): ByteArray {
         val baos = ByteArrayOutputStream()
         PdfWriter(baos).use { writer ->
             PdfDocument(writer).use { pdfDoc ->
