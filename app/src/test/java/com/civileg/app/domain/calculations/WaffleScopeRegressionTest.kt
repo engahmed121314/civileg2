@@ -125,6 +125,16 @@ class WaffleScopeRegressionTest {
         assertEquals(247.0, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
     }
 
+    @Test fun `both ribs carry the shear demand and the steel area a reader needs`() {
+        val r = engine.design(beam)
+        assertEquals(21.97, r.ribDesign!!.shearDemandKn, 0.01)
+        assertEquals(11.33, r.ribDesignY!!.shearDemandKn, 0.01)
+        assertEquals(452.0, r.ribDesign!!.flexureReinforcement.providedArea, 1.0)
+        assertEquals(226.0, r.ribDesignY!!.flexureReinforcement.providedArea, 1.0)
+        val deep = engine.design(beam.copy(ribHeight = 350.0))
+        assertTrue(deep.ribDesign!!.shearDemandKn.isNaN())
+    }
+
     @Test fun `the note says the topping flange was left out of the flexural capacity`() {
         val r = engine.design(beam)
         assertTrue(r.codeNotes.any { it.contains("topping flange is ignored") })

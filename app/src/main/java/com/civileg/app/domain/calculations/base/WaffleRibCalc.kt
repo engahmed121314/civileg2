@@ -139,6 +139,10 @@ object WaffleRibCalc {
             ShearReinforcementResult(isSafe = false, utilizationRatio = 2.0, warnings = listOf(shearNotComputedNote))
         }
 
+        val shearDemandKn = if (shear != null && shear.inadmissible == null) {
+            if (shear.atD) wLine * (spanM / 2.0 - c.dUsed / 1000.0) else vu
+        } else Double.NaN
+
         val flexUtil = if (c.cap > 0) mu / c.cap else Double.POSITIVE_INFINITY
         val safe = flexOk && sh.isSafe
         // Shear not assessed: the clause row carries the failure, so the rib reports its flexure utilization and no invented ratio.
@@ -148,7 +152,7 @@ object WaffleRibCalc {
             providedArea = provided, requiredArea = if (calcAtD.isFinite()) calcAtD else Double.POSITIVE_INFINITY,
             ratio = provided / (ribWidth * c.dUsed)
         )
-        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe || sh.utilizationRatio.isNaN()) combinedUtil else maxOf(combinedUtil, 1.0001), warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed)
+        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe || sh.utilizationRatio.isNaN()) combinedUtil else maxOf(combinedUtil, 1.0001), warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn)
     }
 
     private fun f(x: Double) = String.format("%.2f", x)
