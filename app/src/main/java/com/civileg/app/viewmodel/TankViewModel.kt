@@ -122,7 +122,7 @@ class TankViewModel @Inject constructor(
         val base = res.baseReinforcement
         val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
         return com.civileg.app.utils.ElementDxfDrawings.tankSection(
-            title = "TANK ${res.type.displayName}",
+            title = "TANK ${res.type.displayNameEn}",
             widthMm = res.width * 1000.0,
             heightMm = res.height * 1000.0,
             wallThicknessMm = res.wallThickness,
@@ -162,7 +162,7 @@ class TankViewModel @Inject constructor(
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateTankDrawing(
-                        tankType = res.type.displayName,
+                        tankType = res.type.displayNameEn,
                         length = res.length,
                         width = res.width,
                         height = res.height,
@@ -183,13 +183,17 @@ class TankViewModel @Inject constructor(
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
                 }
+                // ADR-009: the PDF is English-only. displayName follows the device locale; on an
+                // Arabic device it put Arabic into the EN-only PDF, whose font drops the glyphs
+                // and prints just the hyphen. Always use displayNameEn here.
+                val tankTypeEn = res.type.displayNameEn
                 val inputsMap = mapOf(
-                    "Tank Type" to res.type.displayName,
-                    "Length" to "${res.length} m",
-                    "Width" to "${res.width} m",
-                    "Height" to "${res.height} m",
-                    "Wall Thickness" to "${res.wallThickness} mm",
-                    "Base Thickness" to "${res.baseThickness} mm",
+                    "Tank Type" to tankTypeEn,
+                    "Length" to "${String.format("%.2f", res.length)} m",
+                    "Width" to "${String.format("%.2f", res.width)} m",
+                    "Height" to "${String.format("%.2f", res.height)} m",
+                    "Wall Thickness" to "${String.format("%.0f", res.wallThickness)} mm",
+                    "Base Thickness" to "${String.format("%.0f", res.baseThickness)} mm",
                     "Design Code" to codeName,
                     "fcu" to "${res.fcu} MPa",
                     "fy" to "${res.fy} MPa",
@@ -217,10 +221,10 @@ class TankViewModel @Inject constructor(
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "تقرير تصميم خزان - ${res.type.displayName}",
-                    titleEn = "Tank Design Report — ${res.type.displayName}",
-                    subtitle = "Code: $codeName  •  ${res.length}×${res.width}×${res.height}m",
-                    designType = "Tank (${res.type.displayName})",
+                    titleAr = "تقرير تصميم خزان - $tankTypeEn",
+                    titleEn = "Tank Design Report — $tankTypeEn",
+                    subtitle = "Code: $codeName  •  ${String.format("%.2f", res.length)}×${String.format("%.2f", res.width)}×${String.format("%.2f", res.height)}m",
+                    designType = "Tank ($tankTypeEn)",
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
@@ -243,7 +247,9 @@ class TankViewModel @Inject constructor(
                         } else 0.0
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
+                    // No `drawing` here: the PDF used to also write a sibling DXF next to the PDF,
+                    // duplicating the DXF from the Tank Drawing card (exportToDxf). One DXF per
+                    // export - the card's export action is the single DXF writer.
                     outputPath = file.absolutePath
                 ).pdfFile
 
