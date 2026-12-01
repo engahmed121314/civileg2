@@ -48,9 +48,9 @@ jobs:
               r=E.parse(p).getroot()
               t+=int(r.get('tests',0)); f+=int(r.get('failures',0)); e+=int(r.get('errors',0)); s+=int(r.get('skipped',0))
           print(f"KMP-TESTSUMMARY {t} tests, {f} failures, {e} errors, {s} skipped")
-          PY
           a=[0,0,0,0]
           for p in glob.glob('app/build/test-results/**/*.xml', recursive=True):
               r=E.parse(p).getroot()
               a[0]+=int(r.get('tests',0)); a[1]+=int(r.get('failures',0)); a[2]+=int(r.get('errors',0)); a[3]+=int(r.get('skipped',0))
           print(f"KMP-APP-TESTSUMMARY {a[0]} tests, {a[1]} failures, {a[2]} errors, {a[3]} skipped")
+          PY
