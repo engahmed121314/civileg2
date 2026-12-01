@@ -506,8 +506,9 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                     br.lines.forEach { AppTextBlock(it, fontSize = 11.sp) }
                 }
             }
-            if (res.mainFrame.floorBeamSection != null) {
-                ResultRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
+            val floorBeamSection = res.mainFrame.floorBeamSection
+            if (floorBeamSection != null) {
+                ResultRow(stringResource(R.string.steel_intermediate_floor_beam), floorBeamSection.sectionName)
                 ResultRow(stringResource(R.string.steel_floor_beam_moment), "${String.format("%.1f", res.mainFrame.floorBeamMaxMoment)} kN.m")
             }
             // One verdict. A failing check outranks everything; a pass is only PRELIMINARY while anything is not designed.

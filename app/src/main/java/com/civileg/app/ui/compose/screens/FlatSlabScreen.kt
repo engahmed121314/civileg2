@@ -364,7 +364,7 @@ item {
                                 colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
                                 shape = PremiumDesignSystem.CardShape
                             ) {
-                                AppText(res.notAssessedReason, fontSize = 13.sp, color = Color(0xFFF57C00),
+                                AppText(res.notAssessedReason.orEmpty(), fontSize = 13.sp, color = Color(0xFFF57C00),
                                     modifier = Modifier.padding(14.dp))
                             }
                         } else SafetyStatusCard(
