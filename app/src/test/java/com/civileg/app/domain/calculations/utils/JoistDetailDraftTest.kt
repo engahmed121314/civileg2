@@ -30,4 +30,18 @@ class JoistDetailDraftTest {
         assertTrue(c.serviceability!!.partitionInstallationMonths!!.isNaN())
         assertTrue(c.unresolved().contains("Valid partition installation time"))
     }
+    @Test fun `entered bar sizes reach the case without the seismic choice`() {
+        val c = JoistDetailDraft(values = mapOf("linkDiameter" to "10", "mainDiameter" to "16"))
+            .toCase(5000.0, 20.0, 5.0, 25.0)
+        assertNull(c.detailing)
+        assertEquals(10.0, c.enteredLinkDiameterMm!!, 1e-9)
+        assertEquals(16, c.enteredMainBarDiameterMm)
+        assertTrue(c.unresolved().any { it.contains("seismic") })
+    }
+    @Test fun `blank bar size entries stay missing not defaulted`() {
+        val c = JoistDetailDraft(values = mapOf("linkDiameter" to "", "mainDiameter" to "bad"))
+            .toCase(5000.0, 20.0, 5.0, 25.0)
+        assertNull(c.enteredLinkDiameterMm)
+        assertNull(c.enteredMainBarDiameterMm)
+    }
 }
