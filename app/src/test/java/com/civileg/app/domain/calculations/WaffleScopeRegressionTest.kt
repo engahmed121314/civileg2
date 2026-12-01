@@ -192,9 +192,14 @@ class WaffleScopeRegressionTest {
 
     @Test fun `page utilization is demand over resistance, not a minimum check ratio`() {
         // Topping 50 mm sits exactly on its minimum, which used to force the page to 100.0 percent while the ribs were at 99.1.
-        val r = engine.design(beam)
-        assertTrue(r.utilizationRatio < 1.0)
-        assertEquals(0.991, r.utilizationRatio, 0.002)
+        // Inside the shear limit (5000 x 6250, h 250, hand_check.py): X rib 93.9 percent, Y rib 86.3, page = the larger.
+        val r = engine.design(beam.copy(lx = 5000.0, ly = 6250.0, ribHeight = 250.0))
+        assertTrue(r.safetyChecks.all { it.passed })
+        assertEquals(0.939, r.utilizationRatio, 0.002)
+        // At the 300 mm default the rib shows its flexure ratio 99.1 percent, shear being withheld; the page is not accepted.
+        val d = engine.design(beam)
+        assertEquals(0.991, d.ribDesign!!.utilizationRatio, 0.002)
+        assertTrue(d.utilizationRatio > 1.0)
     }
 
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
@@ -215,8 +220,14 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `overstressed rib is not accepted by inventing a solid extension`() {
-        val r = engine.designRib(30.0,400.0,150.0,300.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
+        // h 250 mm is inside the concrete-only limit, so the 36 kN demand is compared with Vc and fails.
+        val r = engine.designRib(30.0,400.0,150.0,250.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
         assertFalse(r.shearReinforcement.isSafe)
         assertTrue(r.shearReinforcement.utilizationRatio > 1.0)
+        // At 300 mm the shear is withheld, never replaced by a number; the rib is still not accepted.
+        val deep = engine.designRib(30.0,400.0,150.0,300.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
+        assertFalse(deep.shearReinforcement.isSafe)
+        assertTrue(deep.shearReinforcement.concreteShearCapacity.isNaN())
+        assertFalse(deep.isSafe)
     }
 }

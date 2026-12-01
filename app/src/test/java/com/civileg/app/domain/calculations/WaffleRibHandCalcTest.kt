@@ -28,17 +28,29 @@ class WaffleRibHandCalcTest {
         assertEquals(12, r.flexureReinforcement.diameter)
         assertEquals(326.50, r.flexureReinforcement.requiredArea, 0.05)
         assertEquals(339.29, r.flexureReinforcement.providedArea, 0.01)
-        assertEquals(28.55, r.shearReinforcement.concreteShearCapacity, 0.01)
+        // Flexure above is unchanged. Vc = 28.55 kN is the arithmetic of Eq 4-29 at d = 266 mm, but a 300 mm rib is outside the
+        // concrete-only limit of 4-2-2-1-6(د)(2) p.4-23, max(250, 2.5 ts, bw/2) = 250 mm, so the engine withholds it:
+        // no capacity, no shear demand, flexure utilization only, and the rib is not accepted.
+        assertTrue(r.shearReinforcement.concreteShearCapacity.isNaN())
+        assertTrue(r.shearDemandKn.isNaN())
         assertEquals(27.0 / 27.93, r.utilizationRatio, 0.01)
-        assertTrue(r.isSafe)
+        assertFalse(r.isSafe)
+        // Inside the limit (h 250 mm) the capacity exists: Vc = 0.16 sqrt(20) x 150 x d / 1000 with d the design depth.
+        val inside = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 250.0, 600.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
+        assertEquals(0.16 * Math.sqrt(20.0) * 150.0 * inside.ribEffectiveDepthMm / 1000.0, inside.shearReinforcement.concreteShearCapacity, 0.01)
+        assertEquals(18.0, inside.shearDemandKn, 0.01)
     }
 
     @Test fun `rib load is not factored twice and scales with spacing`() {
-        val a = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 300.0, 600.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
-        val b = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 300.0, 1200.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
-        // doubling the spacing doubles w, so Vu goes 18 -> 36 kN and exceeds Vc 28.55 kN
-        assertTrue(a.isSafe)
-        assertFalse(b.isSafe)
+        // Inside the concrete-only limit (h 250 mm) so that the shear demand is computed.
+        val a = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 250.0, 600.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
+        val b = ECPWaffleSlabDesign().designRib(30.0, 400.0, 150.0, 250.0, 1200.0, 6000.0, 10.0, LoadCombination.DEAD_LIVE)
+        // doubling the spacing doubles w once: Vu goes 18 -> 36 kN, never 72 (no second factoring)
+        assertEquals(18.0, a.shearDemandKn, 0.01)
+        assertEquals(36.0, b.shearDemandKn, 0.01)
+        // 36 kN exceeds Vc, so the wide-spaced rib fails its shear check
+        assertFalse(b.shearReinforcement.isSafe)
+        assertTrue(b.shearReinforcement.utilizationRatio > 1.0)
     }
 
 }
