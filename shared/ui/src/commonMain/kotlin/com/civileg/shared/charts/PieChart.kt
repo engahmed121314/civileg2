@@ -15,12 +15,12 @@ import androidx.compose.ui.unit.dp
 
 data class PieSlice(val label: String, val value: Double)
 
-/** MPAndroidChart "VORDIPLOM" palette, same colors the Android PieChart used in ProjectSummaryScreen. */
+/** MPAndroidChart "VORDIPLOM" palette. Verified against ColorTemplate.java at tag v3.1.0 (the version in libs.versions.toml). */
 val VordiplomColors = listOf(
     Color(0xFFC0FF8C), Color(0xFFFFF78C), Color(0xFFFFD08C), Color(0xFF8CEAFF), Color(0xFFFF8C9D),
 )
 
-/** MPAndroidChart "MATERIAL" palette, used in SteelDesignScreen. */
+/** MPAndroidChart "MATERIAL" palette. Verified against ColorTemplate.java at tag v3.1.0. */
 val MaterialChartColors = listOf(
     Color(0xFF2ECC71), Color(0xFFF1C40F), Color(0xFFE74C3C), Color(0xFF3498DB),
 )
