@@ -290,7 +290,6 @@ class HordiSlabViewModel @Inject constructor(
         val params = snapshot.input
         val capturedDrawing = pendingDrawingBitmap?.takeIf { it.first === snapshot }?.second
         pendingDrawingBitmap = null
-        val dxfDrawing = buildDxfDrawing()
         viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.withContext(Dispatchers.Main) { _isExporting.value = true }
             try {
@@ -415,7 +414,6 @@ class HordiSlabViewModel @Inject constructor(
                         params.ribWidth, params.ribSpacing, mainBodiesWeightKg, partialPanelBottom?.schedule?.totalWeightKg
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = dxfDrawing,
                     outputPath = file.absolutePath
                 ).pdfFile
 

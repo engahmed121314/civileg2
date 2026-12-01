@@ -264,7 +264,6 @@ class RetainingWallViewModel @Inject constructor(
                             waterproofingAreaM2 = currentResult.height * wallLengthM
                         ),
                         drawingBitmap = drawingBitmap,
-                        drawing = buildDxfDrawing(),
                         outputPath = file.absolutePath
                     ).pdfFile
                     generated

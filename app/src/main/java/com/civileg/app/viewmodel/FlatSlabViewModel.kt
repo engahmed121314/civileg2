@@ -245,7 +245,6 @@ class FlatSlabViewModel @Inject constructor(
                         res, input.lx / 1000.0, input.ly / 1000.0, "FS1"
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
                 pendingDrawingBitmap = null  // consume after use

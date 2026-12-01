@@ -342,73 +342,6 @@ class CombinedFootingViewModel @Inject constructor(
                 val codeName = state.designCode
                 val eR = ecpRes
                 val fR = footingRes
-                val distMm = state.distanceBetweenColumns.toDoubleOrNull() ?: 5000.0
-                val colWidthMm = state.col1Width.toDoubleOrNull() ?: 400.0
-                var lengthMm = 0.0
-                var thicknessMm = 0.0
-                var barDiaMm = 16.0
-                var barSpacingMm = 150.0
-                var hasData = false
-                var widthMmDxf = 0.0
-                var longBottomCountDxf = 0
-                var transCountDxf = 0
-                var transDiaDxf = 0.0
-                var topCountDxf = 0
-                var topDiaDxf = 0.0
-                if (eR != null) {
-                    widthMmDxf = eR.footingWidth * 1000.0
-                    val bn = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
-                    longBottomCountDxf = bn.getOrNull(0) ?: 0
-                    val tn = Regex("\\d+").findAll(eR.transBottomBars).map { it.value.toInt() }.toList()
-                    transCountDxf = tn.getOrNull(0) ?: 0
-                    transDiaDxf = tn.getOrNull(1)?.toDouble() ?: 0.0
-                    val pn = Regex("\\d+").findAll(eR.longTopBars).map { it.value.toInt() }.toList()
-                    if (eR.longTopAs > 0.0) { topCountDxf = pn.getOrNull(0) ?: 0; topDiaDxf = pn.getOrNull(1)?.toDouble() ?: 0.0 }
-                    lengthMm = eR.footingLength * 1000.0
-                    thicknessMm = eR.footingThickness
-                    val nums = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
-                    val longCount = nums.getOrNull(0) ?: 8
-                    barDiaMm = nums.getOrNull(1)?.toDouble() ?: 16.0
-                    barSpacingMm = ((lengthMm - 2 * 75.0) / (longCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
-                    hasData = true
-                } else if (fR != null) {
-                    lengthMm = fR.requiredLength
-                    thicknessMm = fR.requiredThickness
-                    barDiaMm = fR.reinforcement.barDiameter
-                    barSpacingMm = fR.reinforcement.spacing.takeIf { it > 0 } ?: 150.0
-                    // ACI/SBC: bars per metre at the engine's spacing -> whole-width counts, as in CalculatorEngine (screen) and the PDF fallback.
-                    widthMmDxf = fR.requiredWidth
-                    longBottomCountDxf = kotlin.math.ceil(fR.requiredWidth / barSpacingMm).toInt().coerceAtLeast(2)
-                    val stripGovDxf = fR.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
-                    transCountDxf = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / (stripGovDxf?.spacing ?: barSpacingMm)).toInt())
-                    transDiaDxf = stripGovDxf?.barDiameter ?: barDiaMm
-                    val topM = fR.topReinforcement
-                    if (topM != null && topM.barDiameter > 0.0) {
-                        topCountDxf = if (topM.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / topM.spacing).toInt() else topM.numberOfBars
-                        topDiaDxf = topM.barDiameter
-                    }
-                    hasData = true
-                }
-                val dxfDrawing = if (hasData) {
-                    val centerMm = lengthMm / 2.0
-                    com.civileg.app.utils.ElementDxfDrawings.combinedFootingSection(
-                        title = "COMBINED FOOTING",
-                        lengthMm = lengthMm,
-                        thicknessMm = thicknessMm,
-                        coverMm = 75.0,  // the engine's cover (ECPCombinedFooting d = t - 75 - ...); the sheet used 50 before
-                        barDiaMm = barDiaMm,
-                        barSpacingMm = barSpacingMm,
-                        columnWidthMm = colWidthMm,
-                        columnPositionsMm = listOf(centerMm - distMm / 2.0, centerMm + distMm / 2.0),
-                        widthMm = widthMmDxf,
-                        longBottomCount = longBottomCountDxf,
-                        transCount = transCountDxf,
-                        transDiaMm = transDiaDxf,
-                        topCount = topCountDxf,
-                        topDiaMm = topDiaDxf
-                    )
-                } else null
-
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة مشتركة",
                     titleEn = "Combined Footing Design Report",
@@ -429,7 +362,6 @@ class CombinedFootingViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)
                     } ?: emptyList(),
                     drawingBitmap = drawingBitmap,
-                    drawing = dxfDrawing,
                     outputPath = file.absolutePath
                 ).pdfFile
 
