@@ -172,13 +172,17 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `both ribs carry the shear demand and the steel area a reader needs`() {
-        val r = engine.design(beam)
-        assertEquals(21.97, r.ribDesign!!.shearDemandKn, 0.01)
-        assertEquals(11.33, r.ribDesignY!!.shearDemandKn, 0.01)
-        assertEquals(452.0, r.ribDesign!!.flexureReinforcement.providedArea, 1.0)
-        assertEquals(226.0, r.ribDesignY!!.flexureReinforcement.providedArea, 1.0)
+        // Inside the ECP 4-2-2-1-6(د)(2) limit (h 250 mm), hand_check.py: X Vu 20.16 kN, 5 bars = 565 mm2;
+        // Y Vu 10.40 kN, 3 bars = 339 mm2 (the 226 mm2 once written here was 2 bars and never the engine's design).
+        val r = engine.design(beam.copy(ribHeight = 250.0))
+        assertEquals(20.16, r.ribDesign!!.shearDemandKn, 0.01)
+        assertEquals(10.40, r.ribDesignY!!.shearDemandKn, 0.01)
+        assertEquals(565.0, r.ribDesign!!.flexureReinforcement.providedArea, 1.0)
+        assertEquals(339.0, r.ribDesignY!!.flexureReinforcement.providedArea, 1.0)
+        // At the 300 mm default the rib is outside the limit, so no shear demand is printed.
         val deep = engine.design(beam)
         assertTrue(deep.ribDesign!!.shearDemandKn.isNaN())
+        assertEquals(339.0, deep.ribDesignY!!.flexureReinforcement.providedArea, 1.0)
     }
 
     @Test fun `the note says the topping flange was left out of the flexural capacity`() {
