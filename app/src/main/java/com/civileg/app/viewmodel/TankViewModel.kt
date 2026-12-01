@@ -199,7 +199,6 @@ class TankViewModel @Inject constructor(
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
-                    "Soil Pressure" to "${String.format("%.1f", res.soilPressure)} kPa",
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
                     "Wall Reinforcement" to res.wallReinforcement.barString,
                     "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,

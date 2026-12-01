@@ -2915,6 +2915,12 @@ class CalculatorEngine @Inject constructor(
             codeAcceptanceComplete = res.assessmentComplete,
             floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
+            // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
+            // working moment (gamma_w*h^3/6, Mostafa notes p.5), so the 1.4 fluid factor (ECP 203-2025
+            // Eq 3-3, printed p.3-3) is applied here; SBC/ACI engines already store it factored
+            // (SBC 304-CR-18 5.3.7(a), printed p.30). No soil model exists on this page, so
+            // soilPressure stays unset and the PDF does not print a Soil Pressure row.
+            mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
