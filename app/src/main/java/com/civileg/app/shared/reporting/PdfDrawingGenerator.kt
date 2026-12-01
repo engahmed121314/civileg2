@@ -3787,10 +3787,15 @@ object PdfDrawingGenerator {
         // Foundation block embedded
         canvas.drawRect(sL + 80f, sT + 80f, sL + 240f, sT + 160f, fillPaint(CONCRETE))
         canvas.drawRect(sL + 80f, sT + 80f, sL + 240f, sT + 160f, outlineP)
-        // Water Table Line
-        val gwtY = sT + 200f
-        canvas.drawLine(sL, gwtY, sL + sW, gwtY, createPaint(WATER_BLUE, 3f))
-        canvas.drawText("▼ GWT", sL + 20f, gwtY - 10f, textPaint(Color.CYAN, 14f, true))
+        // Water Table Line - drawn only when the caller supplies a depth (NaN/blank: omitted, never invented).
+        // Placed by the gwt argument against the embedment depth: the foundation block spans ground (sT+80) to base (sT+160) over `depth` metres.
+        if (!gwt.isNaN() && gwt > 0.0 && depth > 0.0) {
+            val gwtY = sT + 80f + (gwt / depth).toFloat() * 80f
+            if (gwtY in sT + 10f..sT + sH - 10f) {
+                canvas.drawLine(sL, gwtY, sL + sW, gwtY, createPaint(WATER_BLUE, 3f))
+                canvas.drawText("▼ GWT = ${"%.1f".format(gwt)} m", sL + 20f, gwtY - 10f, textPaint(Color.CYAN, 14f, true))
+            }
+        }
         canvas.drawText("View 2: Soil Profile & GWT", sL, sT - 20f, titleP)
 
         // View 3: Contact Pressure Diagram (Bottom)
@@ -3808,7 +3813,8 @@ object PdfDrawingGenerator {
         canvas.drawPath(qPath, fillPaint(Color.argb(120, 74, 144, 217)))
         canvas.drawPath(qPath, createPaint(REBAR_BLUE, 2.5f))
         canvas.drawText("View 3: Contact Pressure & Capacity", qL, qT - 15f, titleP)
-        canvas.drawText("q_ult = ${"%.1f".format(qUlt)} kN/m²", qL + 120f, qT + 100f, labelP)
+        // The engine reports a maximum contact pressure, not an ultimate capacity: label it q_max.
+        canvas.drawText("q_max = ${"%.1f".format(qUlt)} kN/m²", qL + 120f, qT + 100f, labelP)
         canvas.drawText("q_allow = ${"%.1f".format(qAllow)} kN/m²", qL + 120f, qT + 140f, labelP)
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Soil Bearing Detail")
