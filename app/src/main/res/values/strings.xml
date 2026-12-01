@@ -1338,7 +1338,7 @@
     <string name="frame_section_name_hint">Section Name</string>
     <string name="frame_nodal_loads_tab">Node Loads</string>
     <string name="frame_member_loads_tab">Member Loads</string>
-    <string name="frame_nodal_loads">Nodal Loads</string>
+    <string name="frame_nodal_loads">Node Loads</string>
     <string name="add">Add</string>
     <string name="frame_no_nodal_loads">No nodal loads</string>
     <string name="frame_member_loads">Member Loads</string>
@@ -3292,4 +3292,11 @@
     <string name="hordi_btn_export_pdf">Export PDF</string>
     <string name="hordi_btn_save">Save</string>
     <string name="home_topbar_subtitle">Professional Suite</string>
+    <string name="trend_chart_title">Historical trend (last 30 days)</string>
+    <string name="trend_chart_subtitle">Daily pass rate versus failures</string>
+    <string name="trend_chart_empty">No trend data yet</string>
+    <string name="trend_legend_pass">Pass</string>
+    <string name="trend_legend_fail">Fail</string>
+    <string name="trend_legend_line">Pass-rate trend line</string>
+    <string name="trend_best_day">Best day: %1$s  (%2$s)</string>
 </resources>
