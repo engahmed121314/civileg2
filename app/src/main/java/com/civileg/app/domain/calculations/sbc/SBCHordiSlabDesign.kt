@@ -46,7 +46,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304 §6.4
         private const val MIN_TOPPING = 50.0            // mm — SBC (أعلى من ACI بسبب المناخ الحار)
         private const val MAX_RIB_SPACING = 700.0       // mm
-        private const val MIN_REIN_RATIO = 0.002        // legacy engine value; not a climate rule in the supplied SBC 304 text (cf. Table 7.6.1.1, fy < 420); applicability to hordi ribs unverified
+        private const val MIN_REIN_RATIO = 0.002        // legacy value, topping mesh only; rib min steel is 9.6.1.2 below
         private const val COVER_INTERIOR = 40.0         // mm — SBC 304 §7.7
         private const val COVER_CORROSIVE = 65.0        // mm — المناطق الساحلية
         private const val COVER_SEISMIC = 50.0          // mm — المناطق الزلزالية
@@ -156,8 +156,12 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             rhoBal * 0.9  // fallback to near-balanced
         }
 
-        // Legacy minimum reinforcement; the supplied SBC 304 text has no climate basis for 0.002 and its applicability to this member is unverified
-        val rhoMin = max(MIN_REIN_RATIO, 0.25 * sqrt(fc) / fy)
+        // SBC 304-CR-2018 9.6.1.2 (printed p.68): As,min = the greater of (a) 0.25*sqrt(f'c)/fy
+        // and (b) 1.4/fy, times bw*d. The rib is a nonprestressed beam (Chapter 9 limits apply;
+        // 9.8.1 does not exempt joists), so the one-way-slab ratio of Table 7.6.1.1 is not the rib
+        // rule; and once leg (b) is present the legacy 0.002 can never govern (1.4/fy < 0.002 would
+        // need fy > 700 MPa, beyond any bar grade the app offers).
+        val rhoMin = max(0.25 * sqrt(fc) / fy, 1.4 / fy)
         val rhoFinal = max(rho, rhoMin)
         val asRequired = rhoFinal * b * d
 
