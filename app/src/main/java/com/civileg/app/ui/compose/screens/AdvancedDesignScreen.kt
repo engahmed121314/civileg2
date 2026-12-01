@@ -1637,14 +1637,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
 
 @Composable
 private fun SectionTitle(english: String, arabic: String) {
-    Column {
-        AppText(english, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        AppText(
-            arabic,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+    // One language per locale (the RTL sweep rule): never stack the English and Arabic titles.
+    AppText(
+        if (com.civileg.app.utils.LocaleHelper.isArabic()) arabic else english,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold
+    )
 }
 
 @Composable
