@@ -27,6 +27,9 @@ object HordiUtilizationDisplay {
         return if (measured != null && measured.isFinite() && measured >= 1.0) measured else null
     }
 
+    /** Failed-check name and clause to print next to an n/a (null when none was named). */
+    fun markerCheckName(result: SlabDesignResult): String? = result.utilizationMarkerCheck?.takeIf { it.isNotBlank() }
+
     /** True when the engine value is the failure marker (structured flag set by the engine). */
     fun isFailureMarker(result: SlabDesignResult, @Suppress("UNUSED_PARAMETER") designShearKn: Double = Double.NaN): Boolean =
         result.utilizationIsFailureMarker
