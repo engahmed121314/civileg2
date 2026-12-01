@@ -297,6 +297,8 @@ class CalculatorEngine @Inject constructor(
         val reinforcementMain: ReinforcementBar = ReinforcementBar(), val reinforcementSecondary: ReinforcementBar = ReinforcementBar(),
         val isSafe: Boolean = false, val concreteVolume: Double = 0.0, val steelWeight: Double = 0.0,
         val cost: Double = 0.0, val code: DesignCode = DesignCode.ECP,
+        /** Unit prices typed by the user (price per m3 of concrete, per kg of steel). Null = unpriced; cost is then 0.0. */
+        val unitPriceConcrete: Double? = null, val unitPriceSteel: Double? = null,
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
         val punchingSafe: Boolean = true, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val minThickness: Double = 0.0,
@@ -1791,7 +1793,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -1825,9 +1827,11 @@ class CalculatorEngine @Inject constructor(
                         .take(2).any { !it.passed }
                 val concreteVol = lx * ly * ts / 1000.0
                 val steelW = res.providedReinforcement * lx * ly * 7850.0 / 1e6
-                val costVal = concreteVol * 120.0 + steelW * 1.5
+                // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
+                val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
 
                 return SlabResult(
+                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                     type = type, thickness = ts, isSafe = res.isSafe, code = code,
                     reinforcementMain = ReinforcementBar(spacing = res.barSpacing, diameter = res.barDiameter.toInt()),
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
@@ -2013,7 +2017,8 @@ class CalculatorEngine @Inject constructor(
 
             val concreteVol = lx * ly * ts / 1000.0
             val steelW = (mainProvided + secondaryProvided + topMeshProv * 2.0) * lx * ly * 7850.0 / 1e6
-            val costVal = concreteVol * 120.0 + steelW * 1.5
+            // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
+            val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
             val vu = wu * shortM / 2.0
             val flexureSafe = mainProvided >= mainRequired - 1e-6
             val shearSafe = vu <= mainRes.shearCapacity
@@ -2110,6 +2115,7 @@ class CalculatorEngine @Inject constructor(
                 concreteVolume = concreteVol,
                 steelWeight = steelW,
                 cost = costVal,
+                unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                 minThickness = mainRes.minThickness,
                 safetyChecks = listOf(
                     DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),

@@ -94,7 +94,9 @@ class SlabViewModel @Inject constructor(
         ribWidth: Double,
         ribSpacing: Double,
         exposureClass: Int = 1,
-        deflectionConditionsConfirmed: Boolean = false
+        deflectionConditionsConfirmed: Boolean = false,
+        unitPriceConcrete: Double? = null,
+        unitPriceSteel: Double? = null
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -123,7 +125,8 @@ class SlabViewModel @Inject constructor(
                     dropPanelThickness = dropPanelThickness, columnSize = columnSize,
                     openingWidth = openingWidth, openingLength = openingLength,
                     ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
-                    deflectionConditionsConfirmed = deflectionConditionsConfirmed
+                    deflectionConditionsConfirmed = deflectionConditionsConfirmed,
+                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel
                 )
                 
                 // Validate consistency & Dead Load logic

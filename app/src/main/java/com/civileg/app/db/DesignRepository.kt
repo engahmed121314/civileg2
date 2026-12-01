@@ -138,6 +138,8 @@ class DesignRepository @Inject constructor(
             put("assessment", result.assessment.name)   // COMPLETE / INCOMPLETE / FAIL: the saved boolean alone cannot tell incomplete from failed
             put("coverMm", result.coverMm)
             put("deflectionConditionsConfirmed", result.deflectionConditionsConfirmed)
+            // User-entered unit prices: their presence is what marks the saved cost as priced (see Design.costWithheld()).
+            if (result.unitPriceConcrete != null && result.unitPriceSteel != null) { put("unitPriceConcrete", result.unitPriceConcrete); put("unitPriceSteel", result.unitPriceSteel) }
             // Hollow block: the bond-aware classifier decides the saved assessment (replaces the generic slab value above).
             if (result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
                 put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,

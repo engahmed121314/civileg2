@@ -85,6 +85,9 @@ fun SlabScreen(
     /** (previous code was ECP, the cleared number, new code): set when a code switch clears the strength field, dropped on the next edit of it. */
     var strengthNotice by remember { mutableStateOf<Triple<Boolean, String, DesignCode>?>(null) }
     var fy by remember { mutableStateOf("360") }
+    // Optional unit prices typed by the user. Empty = unpriced; there is no built-in rate.
+    var priceConcrete by remember { mutableStateOf("") }
+    var priceSteel by remember { mutableStateOf("") }
     var preferredDiameter by remember { mutableStateOf("12") }
     // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
     var exposureClass by remember { mutableStateOf(1) }
@@ -309,6 +312,15 @@ fun SlabScreen(
                 }
             }
 
+            reg("priceConcrete", "priceSteel")
+            item {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    ValidatedNumberField(form, "priceConcrete", priceConcrete, stringResource(R.string.slab_price_concrete), { priceConcrete = it; touch("priceConcrete") }, Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    ValidatedNumberField(form, "priceSteel", priceSteel, stringResource(R.string.slab_price_steel), { priceSteel = it; touch("priceSteel") }, Modifier.weight(1f))
+                }
+            }
+
             reg("thickness", "preferredDiameter")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -452,6 +464,10 @@ fun SlabScreen(
                                 FieldSpec("ribSpacing", ribSpacing, FieldKind.POSITIVE, group = "rib"),
                                 FieldSpec("ribSpacingY", ribSpacingY, FieldKind.POSITIVE, group = "waffle"),
                                 FieldSpec("columnSize", columnSize, FieldKind.POSITIVE, group = "waffle")
+                            ) + listOfNotNull(
+                                // Optional: validated only when something is typed.
+                                if (priceConcrete.isNotBlank()) FieldSpec("priceConcrete", priceConcrete, FieldKind.POSITIVE) else null,
+                                if (priceSteel.isNotBlank()) FieldSpec("priceSteel", priceSteel, FieldKind.POSITIVE) else null
                             ),
                             activeGroups = groups
                         )
@@ -484,7 +500,9 @@ fun SlabScreen(
                             ribWidth = checked.valueOrNull("ribWidth") ?: 0.0,
                             ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0,
                             exposureClass = exposureClass,
-                            deflectionConditionsConfirmed = deflectionConditionsConfirmed
+                            deflectionConditionsConfirmed = deflectionConditionsConfirmed,
+                            unitPriceConcrete = checked.valueOrNull("priceConcrete"),
+                            unitPriceSteel = checked.valueOrNull("priceSteel")
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1085,8 +1103,8 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
             }
 
-            // The engine cost uses unit rates (120 per m3 concrete, 1.5 per kg steel) that have no source: no invented number is shown.
-            ResultItem(stringResource(R.string.slab_cost_label), stringResource(R.string.slab_cost_not_issued))
+            // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
+            ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
 
             if (res.trimmerReinforcement.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
