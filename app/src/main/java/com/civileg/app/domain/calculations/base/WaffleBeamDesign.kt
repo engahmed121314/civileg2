@@ -126,7 +126,9 @@ object WaffleBeamDesign {
                 input.ribHeight, shearLimitMm, "mm", passed = false))
         }
         val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk
-        val util = maxOf(ribX.utilizationRatio, ribY.utilizationRatio, tsMin / input.toppingThickness, aSpan / 35.0 / tTotal)
+        // Demand over resistance only. Topping and thickness are minimum checks: their ratios are compliance, not demand,
+        // and mixing them in made the page read exactly 100.0 percent whenever the topping sat on its minimum.
+        val util = maxOf(ribX.utilizationRatio, ribY.utilizationRatio)
         if (!safe) warnings.add("⚠ Waffle slab is not accepted: a ECP 203-2025 check failed")
 
         return WaffleSlabResult(

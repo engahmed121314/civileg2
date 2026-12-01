@@ -125,6 +125,13 @@ class WaffleScopeRegressionTest {
         assertEquals(247.0, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
     }
 
+    @Test fun `page utilization is demand over resistance, not a minimum check ratio`() {
+        // Topping 50 mm sits exactly on its minimum, which used to force the page to 100.0 percent while the ribs were at 99.1.
+        val r = engine.design(beam)
+        assertTrue(r.utilizationRatio < 1.0)
+        assertEquals(0.991, r.utilizationRatio, 0.002)
+    }
+
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
         // ECP 203-2025 4-2-2-1-6(د)(2) p.4-23: limit = max(250, 2.5 ts, larger part/2) = max(250, 125, 300) = 300 mm.
         val inside = engine.design(beam)
