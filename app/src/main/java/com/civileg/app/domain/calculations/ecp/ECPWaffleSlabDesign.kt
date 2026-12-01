@@ -67,6 +67,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         require(input.ribSpacing > input.ribWidth) { "Rib spacing must exceed rib width" }
         InputGuard.nonNegative("deadLoad", input.deadLoad)
         InputGuard.nonNegative("liveLoad", input.liveLoad)
+        InputGuard.nonNegative("supportWidthMm", input.supportWidthMm)
+        require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.notAssessed("Select the support case explicitly: beams or columns")
         if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
             return WaffleSlabDesign.notAssessed("slab carried directly on columns: El-Leithy p.307 needs a drop panel and a flat-slab analysis, which is not implemented; punching, head steel and rib design are not assessed")

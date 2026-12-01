@@ -174,12 +174,19 @@ interface WaffleSlabDesign {
         val liveLoad: Double = 3.0,        // kN/m2
         val deadLoad: Double = 3.0,        // kN/m2
         val clearCover: Double = 25.0,     // mm
+        /** How the entered panel dimension becomes the rib span used in the analysis. */
+        val spanBasis: SpanBasis = SpanBasis.CENTRE_TO_CENTRE,
+        /** Width of the support at each side, mm. Needed when [spanBasis] is CLEAR, for the effective span of 6-2-1-1-1(a). */
+        val supportWidthMm: Double = 0.0,
         val designCode: DesignCode = DesignCode.ECP,
         /** How the slab is carried. Must be chosen by the user: only ON_BEAMS has scoped internal-rib checks. */
         val supportCase: SupportCase = SupportCase.UNSPECIFIED
     )
 
     enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }
+
+    /** Centre-to-centre as entered, or a clear span that is turned into the ECP 203-2025 6-2-1-1-1(a) effective span. */
+    enum class SpanBasis { CENTRE_TO_CENTRE, CLEAR }
 
     companion object {
         /**

@@ -24,6 +24,9 @@
     <string name="wfs_live">الحمل الحي (كيلونيوتن/م²)</string>
     <string name="wfs_cover">الغطاء الصافي لحديد التسليح الطولي (مم)</string>
     <string name="wfs_lx">البحر X (مم)</string>
+    <string name="wfs_span_c2c">البحر بين المحاور</string>
+    <string name="wfs_span_clear">البحر صافٍ، استخدم عرض الارتكاز</string>
+    <string name="wfs_support_width">عرض الارتكاز من كل جانب (مم)، يستخدم للبحر الصافي</string>
     <string name="wfs_ly">البحر Y (مم)</string>
     <string name="wfs_fail">غير ناجح: فشل أحد الفحوص المحسوبة، والتصميم الكامل غير مكتمل</string>
     <string name="wfs_pass">ناجح، للفحص المحدد فقط</string>

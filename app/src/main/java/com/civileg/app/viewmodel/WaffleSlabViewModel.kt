@@ -66,7 +66,9 @@ class WaffleSlabViewModel @Inject constructor(
         deadLoad: Double,         // kN/m2
         clearCover: Double,       // mm
         designCode: String = "ECP",
-        supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED
+        supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED,
+        spanBasis: WaffleSlabDesign.SpanBasis = WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE,
+        supportWidthMm: Double = 0.0
     ) {
         clearResult()
         viewModelScope.launch {
@@ -84,6 +86,7 @@ class WaffleSlabViewModel @Inject constructor(
                 InputGuard.nonNegative("liveLoad", liveLoad)
                 InputGuard.nonNegative("deadLoad", deadLoad)
                 InputGuard.positive("clearCover", clearCover)
+                InputGuard.nonNegative("supportWidthMm", supportWidthMm)
 
                 val code = DesignCode.valueOf(designCode)
                 val input = WaffleSlabDesign.WaffleSlabInput(
@@ -101,6 +104,8 @@ class WaffleSlabViewModel @Inject constructor(
                     liveLoad = liveLoad,
                     deadLoad = deadLoad,
                     clearCover = clearCover,
+                    spanBasis = spanBasis,
+                    supportWidthMm = supportWidthMm,
                     designCode = code,
                     supportCase = supportCase
                 )
@@ -165,7 +170,10 @@ class WaffleSlabViewModel @Inject constructor(
                     "Superimposed Dead Load" to "${input.deadLoad} kN/m²",
                     "Live Load" to "${input.liveLoad} kN/m²",
                     "Clear Cover" to "${input.clearCover} mm",
-                    "Design Code" to if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName
+                    "Design Code" to if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName,
+                    // The rib span drives every moment and shear on the page, so the basis is printed with the inputs.
+                    "Span basis" to if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) "centre-to-centre, as entered" else "clear, effective span per ECP 203-2025 6-2-1-1-1(a)",
+                    "Support width each side" to "${input.supportWidthMm} mm"
                 )
 
                 val resultsMap = mutableMapOf("Status" to res.verdict)

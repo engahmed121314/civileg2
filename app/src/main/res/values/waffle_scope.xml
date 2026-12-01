@@ -24,6 +24,9 @@
     <string name="wfs_live">Live load (kN/m²)</string>
     <string name="wfs_cover">Clear cover to longitudinal bars (mm)</string>
     <string name="wfs_lx">Lx (mm)</string>
+    <string name="wfs_span_c2c">Span centre-to-centre</string>
+    <string name="wfs_span_clear">Span clear, use support width</string>
+    <string name="wfs_support_width">Support width each side (mm), used for a clear span</string>
     <string name="wfs_ly">Ly (mm)</string>
     <string name="wfs_fail">FAIL: a calculated check failed; full design incomplete</string>
     <string name="wfs_pass">PASS, scoped check only</string>

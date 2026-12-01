@@ -67,13 +67,15 @@ fun WaffleSlabScreen(
     var liveLoad by remember { mutableStateOf("3") }
     var deadLoad by remember { mutableStateOf("3") }
     var clearCover by remember { mutableStateOf("25") }
+    var spanBasis by remember { mutableStateOf(WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) }
+    var supportWidth by remember { mutableStateOf("") }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
 
-    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase) {
+    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth) {
         viewModel.clearResult()
     }
 
@@ -166,6 +168,24 @@ fun WaffleSlabScreen(
                     }
                 }
                 item {
+                    CodeSelectorChips(
+                        selectedCode = spanBasis.name,
+                        codes = listOf(
+                            WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE.name to stringResource(R.string.wfs_span_c2c),
+                            WaffleSlabDesign.SpanBasis.CLEAR.name to stringResource(R.string.wfs_span_clear)
+                        ),
+                        onCodeSelected = { spanBasis = WaffleSlabDesign.SpanBasis.valueOf(it) }
+                    )
+                }
+                item {
+                    PremiumInputField(
+                        supportWidth,
+                        stringResource(R.string.wfs_support_width),
+                        { supportWidth = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -247,7 +267,9 @@ fun WaffleSlabScreen(
                                 deadLoad = deadLoad.toDoubleOrNull() ?: Double.NaN,
                                 clearCover = clearCover.toDoubleOrNull() ?: Double.NaN,
                                 designCode = designCode,
-                                supportCase = supportCase
+                                supportCase = supportCase,
+                                spanBasis = spanBasis,
+                                supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),

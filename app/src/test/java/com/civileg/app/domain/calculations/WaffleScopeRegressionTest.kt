@@ -125,6 +125,20 @@ class WaffleScopeRegressionTest {
         assertEquals(247.0, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
     }
 
+    @Test fun `the span basis is asked and the clear span becomes the effective span`() {
+        // ECP 203-2025 6-2-1-1-1(a): min(clear + h, 1.05 clear, centre-to-centre). Clear 6000 on 250 mm supports, h 350:
+        // min(6350, 6300, 6250) = 6250 mm, so the X rib needs more steel than the 6000 mm centre-to-centre default.
+        val c2c = engine.design(beam)
+        val noWidth = engine.design(beam.copy(spanBasis = WaffleSlabDesign.SpanBasis.CLEAR))
+        assertNull(noWidth.ribDesign)
+        assertTrue(noWidth.warnings.any { it.contains("6-2-1-1-1") })
+        val clear = engine.design(beam.copy(spanBasis = WaffleSlabDesign.SpanBasis.CLEAR, supportWidthMm = 250.0))
+        assertEquals(5, clear.ribDesign!!.flexureReinforcement.bars)
+        assertEquals(4, c2c.ribDesign!!.flexureReinforcement.bars)
+        assertTrue(clear.codeNotes.any { it.contains("effective span") && it.contains("6250.0") })
+        assertTrue(c2c.codeNotes.any { it.contains("centre-to-centre") })
+    }
+
     @Test fun `both ribs carry the shear demand and the steel area a reader needs`() {
         val r = engine.design(beam)
         assertEquals(21.97, r.ribDesign!!.shearDemandKn, 0.01)
