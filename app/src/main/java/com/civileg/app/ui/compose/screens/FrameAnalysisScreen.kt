@@ -656,10 +656,11 @@ private fun DrawingTab(
                             viewModel.setDrawingViewMode(index)
                         },
                         text = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppText(en, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                AppText(ar, fontSize = 9.sp, color = Color.Gray)
-                            }
+                            AppText(
+                                if (com.civileg.app.ui.compose.components.common.isArabicUi()) ar else en,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     )
                 }

@@ -691,7 +691,7 @@ fun AdvancedDesignScreen(onNavigateBack: () -> Unit = {}) {
                         onClick = { moduleIndex = index },
                         text = {
                             AppText(
-                                "${module.title} / ${module.titleAr}",
+                                if (com.civileg.app.ui.compose.components.common.isArabicUi()) module.titleAr else module.title,
                                 fontWeight = if (moduleIndex == index) FontWeight.Bold else FontWeight.Normal
                             )
                         }
