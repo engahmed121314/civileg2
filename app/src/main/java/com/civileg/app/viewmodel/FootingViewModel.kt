@@ -261,13 +261,16 @@ class FootingViewModel @Inject constructor(
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
                 }
+                val isCombined = res.type == CalculatorEngine.FootingType.COMBINED
                 val inputsMap = mapOf(
                     "Footing Type" to res.type.displayNameEn, // the English-only PDF printed a blank for the Arabic name
                     "Width" to "${res.width} mm",
                     "Length" to "${res.length} mm",
                     "Thickness" to "${res.thickness} mm",
                     "Column Size" to "${res.column1Size.first}×${res.column1Size.second} mm",
-                    "Soil Pressure" to "${String.format("%.2f", res.soilPressure)} kN/m²",
+                    // res.soilPressure is the SERVICE pressure on every path (the ECP combined engine's ultimate q is divided by the factor it used),
+                    // and it is the number compared with the allowable below it. Say so.
+                    "Soil Pressure (service)" to "${String.format("%.2f", res.soilPressure)} kN/m²",
                     "Allowable Pressure" to "${String.format("%.2f", res.allowablePressure)} kN/m²",
                     "Design Code" to codeName,
                     "fcu" to "${solved.fcu} MPa",
@@ -277,9 +280,16 @@ class FootingViewModel @Inject constructor(
                     "Blinding Thickness" to "${solved.blindingThicknessM} m",
                     // Entered load from the solved snapshot. The old line printed soil pressure x area,
                     // a derived service load, under the label "Applied Load".
-                    "Entered axial load Pu" to "${String.format("%.1f", solved.pu)} kN",
-                    "Entered service load Ps" to (solved.ps?.let { "${String.format("%.1f", it)} kN" } ?: "not entered (combined or legacy record: basis unknown)")
-                )
+                    // Basis, stated because the number alone misdescribes itself: the entered Pu is the FACTORED load on every type. The single
+                    // footing uses it for strength and takes Ps for the plan and bearing; the combined footing now hands it to the engine as
+                    // factored too (before that change the combined design multiplied it by 1.5 a second time). Ps stays the unfactored load.
+                    (if (isCombined) "Entered axial load Pu1 (factored)" else "Entered axial load Pu (factored)")
+                        to "${String.format("%.1f", solved.pu)} kN",
+                    "Entered service load Ps (service)" to (solved.ps?.let { "${String.format("%.1f", it)} kN" } ?: "not entered (combined or legacy record: basis unknown)")
+                ) + (if (isCombined) mapOf(
+                    // The second column load drives the combined design (resultant position, plan length, hogging moment) and was never printed.
+                    "Entered axial load Pu2 (factored)" to "${String.format("%.1f", solved.pu2)} kN"
+                ) else emptyMap())
                 val resultsMap = mapOf(
                     "Reinforcement" to res.reinforcementBottom.barString,
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
