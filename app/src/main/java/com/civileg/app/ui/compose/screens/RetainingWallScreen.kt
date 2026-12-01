@@ -446,6 +446,7 @@ fun RetainingWallScreen(
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingHeightDp = fittedHeight ?: drawingHeight,
+                        viewModesApply = fittedHeight == null, // the sheet is one drawing; tabs would not change it
                         drawingContent = {
                             // The sheet is the same drawing the PDF and the DXF export use.
                             val rwSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
