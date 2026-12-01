@@ -229,6 +229,33 @@ class WaffleScopeRegressionTest {
         assertEquals(0.871, r.ribDesignY!!.utilizationRatio, 0.002)
     }
 
+    @Test fun `the failure-marker flag is set where the ratio is a stand-in and only there`() {
+        // Real ratios: the default and the passing case are not markers, and the ratio values are untouched.
+        assertFalse(engine.design(beam).utilizationIsFailureMarker)
+        assertFalse(engine.design(beam).ribDesign!!.utilizationIsFailureMarker)
+        assertFalse(engine.design(beam.copy(lx = 5000.0, ly = 6250.0, ribHeight = 250.0)).utilizationIsFailureMarker)
+        // Not assessed results carry 0.0, which must never print as a percentage.
+        val none = engine.design(WaffleSlabInput())
+        assertEquals(0.0, none.utilizationRatio, 0.0)
+        assertTrue(none.utilizationIsFailureMarker)
+        assertTrue(engine.design(beam.copy(liveLoad = 6.0)).utilizationIsFailureMarker)
+        assertTrue(SBCWaffleSlabDesign().design(beam).utilizationIsFailureMarker)
+        assertTrue(ACIWaffleSlabDesign().design(beam).utilizationIsFailureMarker)
+        // Head not inside the column zone: the fixed 2.0 stand-in is flagged, a real ratio is not.
+        val outside = WaffleHeadCalc.punching(WaffleHeadCalc.Code.ECP, 30.0, 300.0, 400.0, 350.0, 100.0)
+        assertEquals(2.0, outside.utilizationRatio, 0.0)
+        assertTrue(outside.utilizationIsFailureMarker)
+        val inside = WaffleHeadCalc.punching(WaffleHeadCalc.Code.ECP, 30.0, 1500.0, 400.0, 350.0, 100.0)
+        assertFalse(inside.utilizationIsFailureMarker)
+        // Shear not computed (no Shear object): the rib's 2.0 stand-in is flagged.
+        val noShear = com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
+            com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS,
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.ecpFlex(30.0, 400.0, 150.0),
+            150.0, 250.0, 600.0, 6000.0, 10.0, 25.0, 0.0,
+            { d, asCalc -> 100.0 }, null, "shear not computed", mutableListOf(), mutableListOf())
+        assertTrue(noShear.utilizationIsFailureMarker)
+    }
+
     @Test fun `overstressed rib is not accepted by inventing a solid extension`() {
         // h 250 mm is inside the concrete-only limit, so the 36 kN demand is compared with Vc and fails.
         val r = engine.designRib(30.0,400.0,150.0,250.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)

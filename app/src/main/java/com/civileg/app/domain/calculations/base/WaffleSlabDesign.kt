@@ -109,7 +109,9 @@ interface WaffleSlabDesign {
         val voidsAlongY: Int = 0,
         val voidSizeMm: Double = 0.0,
         val solidPartXMm: Double = 0.0,
-        val solidPartYMm: Double = 0.0
+        val solidPartYMm: Double = 0.0,
+        /** True when [utilizationRatio] is not a real demand over resistance (a not-assessed 0.0 or a non-finite value): a display must not print it as a percentage. The ratio value itself is unchanged. */
+        val utilizationIsFailureMarker: Boolean = false
     ) {
         val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
         /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
@@ -139,7 +141,9 @@ interface WaffleSlabDesign {
         /** Effective depth to the steel centroid that the capacity and the required area were both evaluated at, mm. */
         val ribEffectiveDepthMm: Double = 0.0,
         /** Shear demand the rib was checked against, kN. NaN when rib shear is not assessed. */
-        val shearDemandKn: Double = Double.NaN
+        val shearDemandKn: Double = Double.NaN,
+        /** True when [utilizationRatio] is a stand-in (shear not computed, or a non-finite value), not a real ratio. Value unchanged. */
+        val utilizationIsFailureMarker: Boolean = false
     )
 
     data class SolidHeadDesignResult(
@@ -152,7 +156,9 @@ interface WaffleSlabDesign {
         val vu: Double,
         val vc: Double,
         val isSafe: Boolean,
-        val utilizationRatio: Double
+        val utilizationRatio: Double,
+        /** True when [utilizationRatio] is the fixed stand-in used for a head that does not enclose the column, or a non-finite value. Value unchanged. */
+        val utilizationIsFailureMarker: Boolean = false
     )
 
     // ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -203,6 +209,6 @@ interface WaffleSlabDesign {
 
         /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
         fun notAssessed(reason: String): WaffleSlabResult =
-            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false)
+            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false, utilizationIsFailureMarker = true)
     }
 }

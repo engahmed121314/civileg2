@@ -12,7 +12,7 @@ class SBCWaffleSlabDesign : WaffleSlabDesign {
         val slab = SlabType.Waffle(input.ribHeight + input.toppingThickness, input.ribWidth, input.ribHeight, input.ribSpacing, input.lx / 1000.0, input.ly / 1000.0, supports)
         val r = SBCWaffleReview.evaluate(slab, input.fcu, input.fy, false)
         return WaffleSlabDesign.WaffleSlabResult(
-            isSafe = false, utilizationRatio = 0.0, assessed = false,
+            isSafe = false, utilizationRatio = 0.0, assessed = false, utilizationIsFailureMarker = true,
             safetyChecks = r.geometryChecks.map { SafetyCheckItem(it.name + " (" + it.source + ")", it.actual, it.limit, it.unit, it.passed) },
             warnings = listOf("Full design NOT ASSESSED: support case " + input.supportCase.name + "; no panel analysis, punching, serviceability or fabrication schedule"),
             codeNotes = listOf(r.referenceLabel) + r.notes + listOf("Topping temperature minimum only: ${r.toppingTemperatureMinimumMm2PerM} mm2/m; maximum spacing ${r.toppingTemperatureMaxSpacingMm} mm. No mesh selection or quantities.")

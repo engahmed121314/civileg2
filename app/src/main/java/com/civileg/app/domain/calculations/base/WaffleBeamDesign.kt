@@ -183,7 +183,8 @@ object WaffleBeamDesign {
             warnings = warnings, codeNotes = notes, safetyChecks = checks,
             ribDesign = ribX, ribDesignY = ribY,
             concreteVolume = concrete, steelWeight = 0.0, cost = 0.0, assessed = false,
-            voidsAlongX = lay.nx, voidsAlongY = lay.ny, voidSizeMm = lay.eMm, solidPartXMm = lay.xxMm, solidPartYMm = lay.xyMm
+            voidsAlongX = lay.nx, voidsAlongY = lay.ny, voidSizeMm = lay.eMm, solidPartXMm = lay.xxMm, solidPartYMm = lay.xyMm,
+            utilizationIsFailureMarker = !util.isFinite() || ribX.utilizationIsFailureMarker || ribY.utilizationIsFailureMarker
         )
     }
 }

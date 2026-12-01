@@ -52,7 +52,7 @@ object WaffleHeadCalc {
         val inside = headSizeMm >= columnMm + d
         val ok = inside && vuKn <= vc + 1e-9
         val util = if (!inside) 2.0 else if (vc > 0) vuKn / vc else Double.POSITIVE_INFINITY
-        return WaffleSlabDesign.PunchingShearCheck(vuKn, vc, ok, util)
+        return WaffleSlabDesign.PunchingShearCheck(vuKn, vc, ok, util, utilizationIsFailureMarker = !inside || !util.isFinite())
     }
 
     /** ECP 203-2025 Table 6-2 (first table, ribs both ways with full flange), p.6-9; same values as El-Leithy Marcus table p.104. r = 1.0 ... 2.0 step 0.1. */
