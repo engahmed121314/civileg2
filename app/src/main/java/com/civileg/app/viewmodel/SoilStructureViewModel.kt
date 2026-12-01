@@ -114,6 +114,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     phi = frictionAngleDeg,
                     qUlt = res.bearing.maxPressureKpa,
                     qAllow = soilBearingCapacityKpa,
+                    qMin = res.bearing.minPressureKpa,
                     gwt = gwtDepthM ?: Double.NaN,
                     isSafe = res.isSafe
                 )
