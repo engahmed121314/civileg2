@@ -133,7 +133,9 @@ interface WaffleSlabDesign {
         val isSafe: Boolean,
         val utilizationRatio: Double,
         val warnings: List<String> = emptyList(),
-        val codeNotes: List<String> = emptyList()
+        val codeNotes: List<String> = emptyList(),
+        /** Bars per row, bottom row first, as laid out in the rib (El-Leithy p.3-4). Empty when no layout was made. */
+        val rowsPerRow: List<Int> = emptyList()
     )
 
     data class SolidHeadDesignResult(
@@ -176,6 +178,18 @@ interface WaffleSlabDesign {
     enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }
 
     companion object {
+        /**
+         * Bars of one rib as a schedule line: count and diameter per rib, with the row arrangement when there is more than one row.
+         * A rib is not a bar at a spacing, so the rib spacing is never printed here.
+         */
+        fun ribBarText(rib: RibDesignResult): String {
+            val bars = rib.flexureReinforcement.bars
+            val dia = rib.flexureReinforcement.diameter
+            if (bars <= 0 || dia <= 0) return "no bars"
+            val split = if (rib.rowsPerRow.size > 1) " (" + rib.rowsPerRow.joinToString(" + ") + ")" else ""
+            return "$bars φ$dia per rib$split"
+        }
+
         /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
         fun notAssessed(reason: String): WaffleSlabResult =
             WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false)

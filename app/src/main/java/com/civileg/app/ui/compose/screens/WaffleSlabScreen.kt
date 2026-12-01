@@ -287,7 +287,7 @@ fun WaffleSlabScreen(
                             ResultDataCard(
                                 stringResource(R.string.wfs_x),
                                 listOf(
-                                    stringResource(R.string.waffle_slab_bottom_bars) to rib.flexureReinforcement.barString,
+                                    stringResource(R.string.waffle_slab_bottom_bars) to WaffleSlabDesign.ribBarText(rib),
                                     stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
                                     stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
                                     stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100),
@@ -304,7 +304,7 @@ fun WaffleSlabScreen(
                     }
 
                     res.ribDesignY?.let { rib -> item {
-                        ResultDataCard(stringResource(R.string.wfs_y), listOf(stringResource(R.string.wfs_flex) to rib.flexureReinforcement.barString, stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100)), icon = Icons.Default.ViewColumn)
+                        ResultDataCard(stringResource(R.string.wfs_y), listOf(stringResource(R.string.wfs_flex) to WaffleSlabDesign.ribBarText(rib), stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100)), icon = Icons.Default.ViewColumn)
                     } }
                     // Safety Checks List
                     if (res.safetyChecks.isNotEmpty()) {

@@ -147,7 +147,7 @@ object WaffleRibCalc {
             providedArea = provided, requiredArea = if (calcAtD.isFinite()) calcAtD else Double.POSITIVE_INFINITY,
             ratio = provided / (ribWidth * c.dUsed)
         )
-        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe || sh.utilizationRatio.isNaN()) combinedUtil else maxOf(combinedUtil, 1.0001), warnings.toList(), codeNotes.toList())
+        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe || sh.utilizationRatio.isNaN()) combinedUtil else maxOf(combinedUtil, 1.0001), warnings.toList(), codeNotes.toList(), c.layout.rows)
     }
 
     private fun f(x: Double) = String.format("%.2f", x)

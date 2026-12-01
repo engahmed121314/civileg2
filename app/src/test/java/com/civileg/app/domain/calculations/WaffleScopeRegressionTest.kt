@@ -107,6 +107,14 @@ class WaffleScopeRegressionTest {
         assertEquals("FAIL", partial.copy(assessed = true).assessment)
     }
 
+    @Test fun `rib bars read as a count per rib, never as a bar at the rib spacing`() {
+        val r = engine.design(beam)
+        val text = WaffleSlabDesign.ribBarText(r.ribDesign!!)
+        assertEquals("4 φ12 per rib (2 + 2)", text)
+        assertFalse(text.contains("@600"))
+        assertEquals("3 φ12 per rib", WaffleSlabDesign.ribBarText(r.ribDesignY!!))
+    }
+
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
         // ECP 203-2025 4-2-2-1-6(د)(2) p.4-23: limit = max(250, 2.5 ts, larger part/2) = max(250, 125, 300) = 300 mm.
         val inside = engine.design(beam)

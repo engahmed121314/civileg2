@@ -170,11 +170,11 @@ class WaffleSlabViewModel @Inject constructor(
 
                 val resultsMap = mutableMapOf("Status" to res.verdict)
                 res.ribDesign?.let { rib ->
-                    resultsMap["Internal rib X, calculated flexure only"] = rib.flexureReinforcement.barString
+                    resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
                     resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
                 }
                 res.ribDesignY?.let { rib ->
-                    resultsMap["Internal rib Y, calculated flexure only"] = rib.flexureReinforcement.barString
+                    resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
                     resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
                 }
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
