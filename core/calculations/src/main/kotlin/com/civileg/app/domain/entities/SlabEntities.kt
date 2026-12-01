@@ -154,7 +154,10 @@ data class SlabDesignResult(
      * the rib) or a ratio could not be formed. The numeric value is unchanged for existing consumers;
      * displays must show "n/a" for it, not a percentage. Default FALSE: every other result carries a
      * measured ratio. */
-    val utilizationIsFailureMarker: Boolean = false
+    val utilizationIsFailureMarker: Boolean = false,
+    /** With utilizationIsFailureMarker: the real max(shear, steel-area) ratio when the engine could
+     * form one (a genuine overload still reads as its percentage), else null. NULL elsewhere. */
+    val utilizationMeasuredRatio: Double? = null
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components

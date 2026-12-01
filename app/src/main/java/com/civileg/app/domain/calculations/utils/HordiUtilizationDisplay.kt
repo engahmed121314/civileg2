@@ -19,6 +19,14 @@ object HordiUtilizationDisplay {
         return maxOf(shear, area)
     }
 
+    /** Ratio to print: the engine ratio normally; for a failure marker the measured ratio when it
+     * is >= 1.0 (a genuine overload keeps its percentage); NULL means print "n/a (a check failed)". */
+    fun displayRatio(result: SlabDesignResult): Double? {
+        if (!result.utilizationIsFailureMarker) return result.utilizationRatio
+        val measured = result.utilizationMeasuredRatio
+        return if (measured != null && measured.isFinite() && measured >= 1.0) measured else null
+    }
+
     /** True when the engine value is the failure marker (structured flag set by the engine). */
     fun isFailureMarker(result: SlabDesignResult, @Suppress("UNUSED_PARAMETER") designShearKn: Double = Double.NaN): Boolean =
         result.utilizationIsFailureMarker

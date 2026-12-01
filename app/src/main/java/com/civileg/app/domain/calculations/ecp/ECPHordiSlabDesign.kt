@@ -250,7 +250,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             serviceabilityAssessed = serv.assessed,
             assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
-            utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0
+            utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,
+            utilizationMeasuredRatio = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) maxOf(shearUtilization, areaUtilization) else null
         )
     }
 }

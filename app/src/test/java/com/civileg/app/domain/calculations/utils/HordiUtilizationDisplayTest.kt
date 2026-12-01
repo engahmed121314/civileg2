@@ -25,4 +25,15 @@ class HordiUtilizationDisplayTest {
     @Test fun `passing case is never a marker`() {
         assertFalse(HordiUtilizationDisplay.isFailureMarker(r(0.72, 244.8, 339.3, 20.67, false), 10.0))
     }
+    @Test fun `marker with measured overload shows the real ratio`() {
+        val res = r(2.0, 244.8, 339.3, 20.67, true, marker = true).copy(utilizationMeasuredRatio = 1.45)
+        assertEquals(1.45, HordiUtilizationDisplay.displayRatio(res)!!, 1e-9)
+    }
+    @Test fun `marker with measured below one or unknown shows n a`() {
+        assertNull(HordiUtilizationDisplay.displayRatio(r(2.0, 244.8, 339.3, 20.67, true, marker = true).copy(utilizationMeasuredRatio = 0.72)))
+        assertNull(HordiUtilizationDisplay.displayRatio(r(2.0, 244.8, 339.3, 20.67, true, marker = true)))
+    }
+    @Test fun `no marker shows the engine ratio`() {
+        assertEquals(0.72, HordiUtilizationDisplay.displayRatio(r(0.72, 244.8, 339.3, 20.67, false))!!, 1e-9)
+    }
 }
