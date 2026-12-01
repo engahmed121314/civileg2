@@ -1589,7 +1589,10 @@ object PdfDrawingGenerator {
             x = 80f, y = H * 0.6f,
             data = listOf(
                 listOf("Mark", "Type", "Direction", "Spacing", "Dia"),
-                listOf("PT1", "Tendon", "X-direction", "@ ${mainSpacing.toInt()} mm", "Ø${mainDia.toInt()}mm"),
+                // No tendon size reaches this generator (SlabInputs and generateSlabDrawingByType carry
+                // no tendon field; mainDia is the mild-steel main bar diameter), so the PT1 diameter
+                // is honestly "not designed" until a real tendon size is piped through.
+                listOf("PT1", "Tendon", "X-direction", "@ ${mainSpacing.toInt()} mm", "not designed"),
                 listOf("R1", "Mild steel", "Y-direction", "@ ${distSpacing.toInt()} mm", "Ø${distDia.toInt()}mm")
             )
         )
