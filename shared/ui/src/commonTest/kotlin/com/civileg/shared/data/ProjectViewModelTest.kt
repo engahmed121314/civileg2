@@ -80,7 +80,9 @@ class ProjectViewModelTest {
     @Test fun viewModelExposesFlows() = runTest {
         val store = InMemoryProjectStore(); val vm = ProjectViewModel(store, rec)
         vm.allProjects.launchIn(backgroundScope); vm.activeProjectCount.launchIn(backgroundScope)
+        runCurrent() // let WhileSubscribed sharing coroutines subscribe before mutating
         vm.insert(Project(name = "a")); vm.insert(Project(name = "b", status = ProjectStatus.ON_HOLD))
+        runCurrent() // propagate store emissions into the StateFlows
         assertEquals(2, vm.allProjects.value.size); assertEquals(1, vm.activeProjectCount.value)
     }
 }
