@@ -10,23 +10,18 @@ import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
 /**
- * تصميم البلاطة الهوردي حسب الكود السعودي SBC 304
- * SBC 304 Hordi (Ribbed/Joist) Slab Design — تطبيق مستقل وليس fallback لـ ACI
+ * تصميم البلاطة الهوردي (أعصاب اتجاه واحد) حسب SBC 304-CR-2018 — تطبيق مستقل وليس fallback لـ ACI
  *
- * الاختلافات الرئيسية عن ACI 318:
- * - SBC 304 يستخدم fcu مباشرة مع معاملات أمان جزئية: γc = 1.5, γs = 1.15
- * - أقل سماكة للـ topping: 50 مم (SBC) مقابل 38 مم (ACI) — للمناخ الحار
- * - أقل عرض للضلع: 100 مم (SBC) في المناطق الزلزالية
- * - تباعد أقصى للأسياخ مختلف: min(3d, 450mm) مع تعديل زلزالي min(2d, 250mm)
- * - نسبة تسليح أدنى: 0.002 قيمة محرك قديمة؛ لا يوجد في نص SBC 304 المرجعي قاعدة مناخية لها (انظر الجدول 7.6.1.1 لبلاطات اتجاه واحد)
- * - غطاء خرساني أكبر: 40 مم داخلي، 65 مم خارجي/ساحلي
- *
- * المراجع:
- * - SBC 304 البند 6.4 (البلاطات المصمتة والهوردي)
- * - SBC 304 البند 4.2 (الانحناء)
- * - SBC 304 البند 4.3 (القص)
- * - SBC 304 البند 21 (متطلبات الزلازل)
- * - SBC 304 البند 7.7 (الغطاء الخرساني)
+ * المراجع (كل قيمة منسوبة لنص SBC 304-CR-2018 المطبوع؛ الترقيم القديم §6.4/§7.7 كان من إصدار سابق):
+ * - البند 9.8 (أنظمة الأعصاب باتجاه واحد، ص 72): حدود المقطع 9.8.1.1–9.8.1.4، سماكة الغشاء 9.8.2.1.1/9.8.3.1
+ * - البند 9.6.1.2 (ص 68): الحد الأدنى لتسليح انحناء الضلع (يُعامل كجسر غير مسبق الإجهاد)
+ * - الجدول 9.3.1.1 (ص 74): التحقق المقبول من الترخيم l/h عبر HordiDeemedToSatisfy
+ * - البند 22.2 (ص 172/182): كتلة الإجهاد المكافئة، β1 (الجدول 22.2.2.4.3)، εcu = 0.003 (22.2.2.1)
+ * - الجدول 21.2.1 (ص 168): معاملات تخفيض المقاومة φ — لا يوجد في النص معاملات جزئية للمواد (γc/γs)
+ * - الجدول 5.3.1 (ص 32): توافقيات الأحمال (1.4D + 1.7L)
+ * - الجدول 20.6.1.3.1 (ص 165): الغطاء الخرساني، صف البلاطات والأعصاب والحوائط
+ * - البند 24.4.3 (ص 194): تسليح الانكماش والحرارة لغشاء الضغط (عبر 9.8.1.7)
+ * - البندان 25.2.1/25.2.2 (ص 201): توزيع الأسياخ داخل عرض الضلع
  */
 class SBCHordiSlabDesign : HordiSlabDesign {
 
@@ -43,13 +38,13 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         /** Keeps a number+unit run left-to-right inside an Arabic sentence (Unicode LTR isolate). */
         private fun ltr(s: String) = "\u2066" + s + "\u2069"
 
-        private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304 §6.4
-        private const val MIN_TOPPING = 50.0            // mm — SBC (أعلى من ACI بسبب المناخ الحار)
-        private const val MAX_RIB_SPACING = 700.0       // mm
-        private const val MIN_REIN_RATIO = 0.002        // legacy value, topping mesh only; rib min steel is 9.6.1.2 below
-        private const val COVER_INTERIOR = 40.0         // mm — SBC 304 §7.7
-        private const val COVER_CORROSIVE = 65.0        // mm — المناطق الساحلية
-        private const val COVER_SEISMIC = 50.0          // mm — المناطق الزلزالية
+        private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304-CR-2018 9.8.1.2 (printed p.72)
+        private const val MAX_CLEAR_RIB_SPACING = 750.0 // mm — SBC 304-CR-2018 9.8.1.4 (printed p.72)
+        /** Joist row of Table 20.6.1.3.1 (printed p.165): slabs, joists, walls, not exposed to
+         * weather, Dia 36 and smaller. The engine has no exposure input, so the printed
+         * not-exposed joist value is the reported minimum; weather exposure raises it to
+         * 40/50 mm by bar diameter and cast-against-ground to 75 mm (same table). */
+        private const val COVER_MIN_JOIST = 20.0        // mm
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0                 // MPa
     }
@@ -91,13 +86,19 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // 1. SBC 304-specific checks
         // ══════════════════════════════════════════════════════════════════
         if (ribWidth < MIN_RIB_WIDTH) {
-            warnings.add("SBC 304-6.4: عرض الضلع ${ltr("%.0f mm".format(ribWidth))} < ${ltr("%.0f mm".format(MIN_RIB_WIDTH))} (الحد الأدنى)")
+            warnings.add("SBC 304-CR-2018 9.8.1.2: عرض الضلع ${ltr("%.0f mm".format(ribWidth))} < ${ltr("%.0f mm".format(MIN_RIB_WIDTH))} (الحد الأدنى)")
         }
-        if (toppingThickness < MIN_TOPPING) {
-            warnings.add("SBC 304-6.4: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < ${ltr("%.0f mm".format(MIN_TOPPING))} (الحد الأدنى للمناخ الحار)")
+        // 9.8.1.4 (printed p.72): the limit is on the CLEAR spacing between ribs, not the center-to-center pitch.
+        val clearRibSpacing = ribSpacing - ribWidth
+        if (clearRibSpacing > MAX_CLEAR_RIB_SPACING) {
+            warnings.add("SBC 304-CR-2018 9.8.1.4: صافي التباعد بين الضلوع ${ltr("%.0f mm".format(clearRibSpacing))} > ${ltr("%.0f mm".format(MAX_CLEAR_RIB_SPACING))} (الحد الأقصى) — المقطع خارج حدود 9.8.1 ويُعامل كبلاطات وجسور وفق 9.8.1.8")
         }
-        if (ribSpacing > MAX_RIB_SPACING) {
-            warnings.add("SBC 304-6.4: تباعد الضلوع ${ltr("%.0f mm".format(ribSpacing))} > ${ltr("%.0f mm".format(MAX_RIB_SPACING))} (الحد الأقصى)")
+        // 9.8.3.1/9.8.2.1.1 (printed p.72): topping at least the greater of one-twelfth the clear rib
+        // distance and 50 mm (other fillers/removable forms) or 40 mm (structural burned-clay/concrete
+        // fillers). There is no filler-type input, so the removable-forms 50 mm governs.
+        val minTopping = maxOf(50.0, clearRibSpacing / 12.0)
+        if (toppingThickness < minTopping) {
+            warnings.add("SBC 304-CR-2018 9.8.3.1: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < الحد الأدنى ${ltr("%.1f mm".format(minTopping))} (الأكبر من 50 mm وصافي التباعد/12؛ 40 mm فقط مع قوالب بلوك إنشائية وفق 9.8.2.1.1)")
         }
         // SBC 304-CR-2018 9.8.1.3: rib overall depth <= 3.5 x minimum rib width; 9.8.1.8 routes
         // construction outside 9.8.1.1-4 to slab-and-beam design, so this stays a warning and the
@@ -114,14 +115,12 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val fcDesign = fc / GAMMA_C
         val fsDesign = fy / GAMMA_S
 
-        val codeCover = when (loadCombination) {
-            LoadCombination.DEAD_LIVE_EARTHQUAKE, LoadCombination.DEAD_EARTHQUAKE -> COVER_SEISMIC
-            else -> COVER_INTERIOR
-        }
-        // Input contract: the caller-supplied cover drives the geometry. The
-        // §7.7 interior/seismic value is a reported minimum, not a substitute.
-        if (coverMm < codeCover) {
-            warnings.add("Supplied cover ${coverMm.toInt()} mm is below the SBC 304 §7.7 ${if (codeCover == COVER_SEISMIC) "seismic" else "interior"} minimum ${codeCover.toInt()} mm — geometry uses the supplied cover; increase cover")
+        // Input contract: the caller-supplied cover drives the geometry. The Table 20.6.1.3.1
+        // joist value is a reported minimum, not a substitute. (The old §7.7 citation and the
+        // seismic-keyed 50 mm were the previous SBC edition's numbering; the 2018 text has no
+        // seismic-specific cover.)
+        if (coverMm < COVER_MIN_JOIST) {
+            warnings.add("Supplied cover ${coverMm.toInt()} mm is below the SBC 304-CR-2018 Table 20.6.1.3.1 (printed p.165) minimum ${COVER_MIN_JOIST.toInt()} mm for joists not exposed to weather — geometry uses the supplied cover; increase cover")
         }
 
         // Effective depth from the caller-supplied cover and main-bar diameter
@@ -207,27 +206,23 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val isShearSafe = true // not a pass: excluded from isSafe below and reported as a missing check
         warnings.add("Shear capacity NOT ASSESSED: SBC 304-CR-2018 shear strength formula not yet sourced to the printed text; design shear ${ltr(String.format("%.1f kN", designShear))} is unchecked")
 
-        // Seismic shear check (SBC 304-21.5)
-        if (isSeismic) {
-            val seismicMaxSpacing = min(d / 4.0, 100.0)  // mm
-            codeNotes.add("SBC 304-21: Seismic stirrup max spacing = ${seismicMaxSpacing.toInt()}mm")
-        }
-
         // ══════════════════════════════════════════════════════════════════
-        // 6. Topping Design (SBC 304-6.4.3)
+        // 6. Topping mesh — 9.8.1.7 routes slab-perpendicular reinforcement to 24.4 (printed p.194):
+        //    Table 24.4.3.2 ratio of GROSS topping area (0.0020 for fy < 420; for fy >= 420 the
+        //    greater of 0.0018*420/fy and 0.0014); 24.4.3.3 spacing cap = the lesser of 4h and 300 mm.
         // ══════════════════════════════════════════════════════════════════
-        val toppingD = toppingThickness - coverMm - 4.0  // caller cover + half of assumed 8 mm mesh bar
-        val toppingMinAs = MIN_REIN_RATIO * 1000.0 * toppingD  // mm²/m
-        val toppingBarDia = 8.0  // typical topping mesh
+        val sTempRatio = if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
+        val toppingMinAs = sTempRatio * 1000.0 * toppingThickness  // mm²/m, gross-area basis
+        val toppingBarDia = 8.0  // declared assumption: typical mesh bar; the code fixes the ratio, not the diameter
         val toppingBarArea = PI * toppingBarDia * toppingBarDia / 4.0
-        val toppingBarsPerM = ceil(toppingMinAs / toppingBarArea).toInt().coerceIn(5, 12)
-        val toppingSpacing = floor(1000.0 / toppingBarsPerM).coerceIn(100.0, 300.0)
+        val toppingBarsPerM = ceil(toppingMinAs / toppingBarArea).toInt().coerceAtLeast(1)
+        val toppingSpacing = floor(1000.0 / toppingBarsPerM).coerceAtMost(minOf(4.0 * toppingThickness, 300.0))
 
         // ══════════════════════════════════════════════════════════════════
         // 7. Code Notes & Results
         // ══════════════════════════════════════════════════════════════════
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
-        codeNotes.add("SBC 304-CR-2018 §6.4: Hordi Slab Design (independent SBC implementation)")
+        codeNotes.add("SBC 304-CR-2018 §9.8 (printed p.72): one-way joist (hordi) design (independent SBC implementation)")
 
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
         val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
@@ -243,15 +238,11 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
-        codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh")
+        codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area, printed p.194; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
         codeNotes.add("Shear: NOT ASSESSED (no sourced SBC 304-CR-2018 formula)")
         codeNotes.add("Format warning: this engine mixes partial factors (γc 1.5, γs 1.15 for fcd/fsd) with φ factors (0.9) in one flexure path; the SBC 304-CR-2018 strength-reduction (φ) format is not shown in the source for the γ values, so the flexure numbers are UNVERIFIED against SBC text")
-        codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304 §7.7 ${if (isSeismic) "seismic" else "interior"} minimum ${codeCover.toInt()}mm${if (coverMm < codeCover) " — BELOW MINIMUM" else " satisfied"})")
-
-        if (isSeismic) {
-            codeNotes.add("SBC 304-21: Seismic provisions applied")
-        }
+        codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 (printed p.165) joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
 
         return SlabDesignResult(
             requiredReinforcement = asRequired,
