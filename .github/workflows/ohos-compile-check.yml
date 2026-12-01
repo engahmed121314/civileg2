@@ -38,6 +38,12 @@ jobs:
             ~/.gradle/wrapper
           key: ohos-${{ hashFiles('experiments/ohos/minicmp/gradle/libs.versions.toml', 'experiments/ohos/minicmp/build.gradle.kts', 'experiments/ohos/minicmp/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: ohos-
+      - name: Linker runtime libraries (the SIG LLVM ld.lld needs libxml2.so.2)
+        working-directory: .
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libxml2 libtinfo6 || true
+          ldconfig -p | grep -E 'libxml2|libtinfo' || true
       - name: Compile (compileKotlinOhosArm64)
         run: ./gradlew compileKotlinOhosArm64 --no-daemon --console=plain
       - name: Link (linkReleaseSharedOhosArm64)
