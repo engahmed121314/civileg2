@@ -1355,7 +1355,10 @@ object ElementDxfDrawings {
         stepCageHeightMm: Double = 0.0,
         stepCageLengthMm: Double = 0.0,
         /** 0 = blank input: label says spacing is not defined. Height and length of 0 = derived from the stair design. */
-        stepCageSpacingMm: Double = 0.0
+        stepCageSpacingMm: Double = 0.0,
+        /** Bar counts of the quantity review (edge lines closed). 0 = not supplied, the sheet counts across the width itself. */
+        mainBarCount: Int = 0,
+        distBarCount: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -1572,14 +1575,14 @@ object ElementDxfDrawings {
             val wStair = stairWidthMm
             fun nAcross(sp: Double): Int = if (sp > 0.0 && wStair > 0.0) kotlin.math.floor((wStair - 2.0 * coverMm) / sp).toInt() + 1 else 0
             val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
-            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
+            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, if (mainBarCount > 0) mainBarCount else nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
             if (topBarDiaMm > 0.0) {
                 val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
                 shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm), cutMm = Detailing.cutLength(p2, topBarDiaMm))
             }
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
-                val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
+                val nd = if (distBarCount > 0) distBarCount else if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
                 shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
                 // Step bars: diameter taken equal to the secondary bar (El-Leithy 2013 p.30 shows them without a size), labelled in the notes.
                 val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
