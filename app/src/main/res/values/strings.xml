@@ -313,7 +313,7 @@
     <string name="home_welcome">Civil Engineer</string>
     <string name="home_tagline">Professional multi-code engineering design</string>
     <string name="home_cta">Start your next structural project with precision and professionalism\nSupports Egyptian Code ECP 203, American ACI 318, and Saudi SBC 304</string>
-    <string name="home_version_badge">v3.0 — Professional Edition</string>
+    <string name="home_version_badge">v%1$s — Professional Edition</string>
     <string name="home_stat_saved">Saved Designs</string>
     <string name="home_stat_codes">Codes Used</string>
     <string name="home_stat_types">Element Types</string>
@@ -3291,4 +3291,5 @@
     <string name="hordi_jc_e_CORROSIVE">Corrosive</string>
     <string name="hordi_btn_export_pdf">Export PDF</string>
     <string name="hordi_btn_save">Save</string>
+    <string name="home_topbar_subtitle">Professional Suite</string>
 </resources>
