@@ -649,8 +649,14 @@ object PdfDrawingGenerator {
                 listOf("Mark", "Dia", "No.", "Spacing", "Length"),
                 listOf("B1", "${mainRebarDia.toInt()}mm", "$mainRebarCount", "-", "${span.toInt()}mm"),
                 listOf("S1", "${stirrupDia.toInt()}mm", "-", "${stirrupSpacing.toInt()}mm", "-")
-            ) + if (hasTopSteel && topRebarCount > 0) listOf(listOf("T1", "${topRebarDia.toInt()}mm", "$topRebarCount", "-", "${(span*0.3).toInt()}mm")) else emptyList()
+            ) + if (hasTopSteel && topRebarCount > 0) listOf(listOf("T1", "${topRebarDia.toInt()}mm", "$topRebarCount", "-", "${span.toInt()}mm")) else emptyList()
         )
+        // No computed moment envelope exists, so no honest top-bar cut-off can be drawn or
+        // scheduled: T1 runs the full span (drawn and scheduled) until an envelope-based
+        // cut-off is implemented (drawing todo).
+        if (hasTopSteel && topRebarCount > 0) {
+            canvas.drawText("Cut-off not computed, bar drawn full length", W * 0.5f, H * 0.60f + 32f + 3 * 28f + 16f, textPaint(DIM_TEXT, 12f))
+        }
 
         // Title block
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Beam Detail")
@@ -1583,7 +1589,7 @@ object PdfDrawingGenerator {
             x = 80f, y = H * 0.6f,
             data = listOf(
                 listOf("Mark", "Type", "Direction", "Spacing", "Dia"),
-                listOf("PT1", "Tendon", "X-direction", "@ ${mainSpacing.toInt()} mm", "Ø${mainDia.toInt()}mm (15.2mm strand)"),
+                listOf("PT1", "Tendon", "X-direction", "@ ${mainSpacing.toInt()} mm", "Ø${mainDia.toInt()}mm"),
                 listOf("R1", "Mild steel", "Y-direction", "@ ${distSpacing.toInt()} mm", "Ø${distDia.toInt()}mm")
             )
         )
