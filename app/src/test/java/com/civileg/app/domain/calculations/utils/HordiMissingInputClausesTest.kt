@@ -22,4 +22,10 @@ class HordiMissingInputClausesTest {
         assertTrue(items.isNotEmpty())
         assertTrue(HordiMissingInputClauses.annotateAll(items).split("; ").all { it.endsWith("]") })
     }
+    @Test fun `summary row is Missing plus its reference`() {
+        val s = HordiMissingInputClauses.missingRow("Exposure, sustained loading, duration and partition sensitivity")
+        assertTrue(s.startsWith("Missing ["))
+        assertTrue(s.contains("Eq. 4-73 p. 4-62"))
+        assertTrue(HordiMissingInputClauses.missingRow("Actual panel rib count").contains(HordiMissingInputClauses.NONE))
+    }
 }
