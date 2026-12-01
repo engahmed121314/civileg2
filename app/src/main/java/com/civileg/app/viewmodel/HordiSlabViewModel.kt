@@ -324,7 +324,7 @@ class HordiSlabViewModel @Inject constructor(
                     "Rib Pitch (not bar spacing)" to "${params.ribSpacing} mm",
                     "Min Thickness" to "${res.minThickness} mm",
                     "Shear Capacity (concrete only)" to (if (res.shearCapacity.isFinite()) "${"%.1f".format(res.shearCapacity)} kN" else "NOT ASSESSED"),
-                    "Utilization" to (if (!res.shearCapacity.isFinite()) "NOT ASSESSED" else if (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.isFailureMarker(res, params.designShear)) "n/a - a check failed (see Failed check)" else com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio)),
+                    "Utilization" to (if (!res.shearCapacity.isFinite()) "NOT ASSESSED" else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it) } ?: "n/a - a check failed (see Failed check)")),
                     "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
                     "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
                     "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
