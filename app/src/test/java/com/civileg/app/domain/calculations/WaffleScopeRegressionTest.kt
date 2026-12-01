@@ -221,6 +221,14 @@ class WaffleScopeRegressionTest {
         assertTrue(deep.codeNotes.any { it.contains("Next step") })
     }
 
+    @Test fun `a failing rib shows its real ratio, not one raised to 100 percent`() {
+        // 6000 x 7500, h 250 (hand_check.py): the X rib fails the Mumax limit while its flexure ratio is 99.0 percent.
+        val r = engine.design(beam.copy(ribHeight = 250.0))
+        assertFalse(r.ribDesign!!.isSafe)
+        assertEquals(0.990, r.ribDesign!!.utilizationRatio, 0.002)
+        assertEquals(0.871, r.ribDesignY!!.utilizationRatio, 0.002)
+    }
+
     @Test fun `overstressed rib is not accepted by inventing a solid extension`() {
         // h 250 mm is inside the concrete-only limit, so the 36 kN demand is compared with Vc and fails.
         val r = engine.designRib(30.0,400.0,150.0,250.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)

@@ -145,14 +145,15 @@ object WaffleRibCalc {
 
         val flexUtil = if (c.cap > 0) mu / c.cap else Double.POSITIVE_INFINITY
         val safe = flexOk && sh.isSafe
-        // Shear not assessed: the clause row carries the failure, so the rib reports its flexure utilization and no invented ratio.
+        // The rib reports its real demand over resistance, never a ratio raised to mark failure: the check row and the status carry it.
+        // Shear not assessed: the clause row carries the failure, so the rib reports its flexure utilization only.
         val combinedUtil = if (sh.utilizationRatio.isNaN()) flexUtil else maxOf(flexUtil, sh.utilizationRatio)
         val flexure = RebarResult(
             bars = c.n, diameter = dia, spacing = ribSpacing.toInt(),
             providedArea = provided, requiredArea = if (calcAtD.isFinite()) calcAtD else Double.POSITIVE_INFINITY,
             ratio = provided / (ribWidth * c.dUsed)
         )
-        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe || sh.utilizationRatio.isNaN()) combinedUtil else maxOf(combinedUtil, 1.0001), warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn)
+        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, combinedUtil, warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn)
     }
 
     private fun f(x: Double) = String.format("%.2f", x)
