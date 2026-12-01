@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import kotlin.math.max
 
-/** Positive-moment, singly reinforced T-rib section check, ECP203-2020.
+/** Positive-moment, singly reinforced T-rib section check, ECP 203-2025.
  * Eqs4-1/2, equivalent block a=0.8c (primary PDF84), Table4-1 (PDF86),
  * web minimum-steel rule (PDF89). No redistribution, axial force, compression
  * reinforcement credit, negative moment, shear, anchorage or serviceability.

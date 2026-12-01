@@ -3,43 +3,46 @@ package com.civileg.app.domain.calculations.ecp
 import kotlin.math.max
 import kotlin.math.sqrt
 
-/** ECP 203-2020 rules transcribed from the supplied primary scan.
+/** ECP 203-2025 rules, each verified against the supplied ECP 203/2025 scan
+ * (per-rule printed-page citations below; scan offsets: chapter 4 PDF page =
+ * printed + 80, chapter 6 = printed + 191, chapter 7 = printed + 305).
  * This is a bounded rule set, not a complete joist design or detailing approval.
  * No hook, support length, exposure or load decomposition is assumed.
  */
 object ECP2020JoistRules {
-    const val EDITION = "ECP 203-2020"
+    const val EDITION = "ECP 203-2025"
 
     data class GeometryCheck(val clause: String, val requirement: String, val passed: Boolean)
 
-    /** ECP 203-2020 6-2-2-1 (printed p. 6-15, supplied PDF248, verified against the page render).. Dimensions in mm. */
+    /** ECP 203-2025 6-2-2-1 (printed p. 6-14, PDF205, Fig 6-4, verified against the page render). Dimensions in mm. */
     fun geometry(webWidth: Double, ribSpacing: Double, depth: Double, topping: Double): List<GeometryCheck> {
         require(listOf(webWidth, ribSpacing, depth, topping).all { it.isFinite() && it > 0 })
         val clear = ribSpacing - webWidth
         return listOf(
-            GeometryCheck("ECP 203-2020 6-2-2-1", "Clear block width must be positive and at most 700 mm", clear > 0 && clear <= 700),
-            GeometryCheck("ECP 203-2020 6-2-2-1", "Rib width must be at least max(100 mm, total depth / 3)", webWidth >= max(100.0, depth / 3)),
-            GeometryCheck("ECP 203-2020 6-2-2-1", "Topping must be at least max(50 mm, clear block width / 10) and less than total depth", topping >= max(50.0, clear / 10) && topping < depth)
+            GeometryCheck("ECP 203-2025 6-2-2-1", "Clear block width must be positive and at most 700 mm", clear > 0 && clear <= 700),
+            GeometryCheck("ECP 203-2025 6-2-2-1", "Rib width must be at least max(100 mm, total depth / 3)", webWidth >= max(100.0, depth / 3)),
+            GeometryCheck("ECP 203-2025 6-2-2-1", "Topping must be at least max(50 mm, clear block width / 10) and less than total depth", topping >= max(50.0, clear / 10) && topping < depth)
         )
     }
 
-    /** §6-2-3 item 1, printed p.6-15 / PDF206: the rib spacing may be increased up to 1.50 m. */
+    /** ECP 203-2025 §6-2-3 item 1, printed p. 6-15 (PDF206, verified against the page render): the rib spacing may be increased up to 1.50 m. */
     fun waffleRibSpacingLimitMm(): Double = 1500.0
 
-    /** §6-2-3 item 3, printed p.6-16 / PDF207: rib width at least max(t/4, 100 mm), t = total slab thickness. */
+    /** ECP 203-2025 §6-2-3 item 3, printed p. 6-16 (PDF207, verified against the page render): rib width at least max(t/4, 100 mm), t = total slab thickness. */
     fun waffleRibWidthLimitMm(totalDepthMm: Double): Double {
         require(totalDepthMm.isFinite() && totalDepthMm > 0)
         return max(100.0, totalDepthMm / 4.0)
     }
 
-    /** §6-2-3 item 2, printed p.6-15 / PDF206: topping at least max(e/12, 50 mm), e = clear width between ribs. */
+    /** ECP 203-2025 §6-2-3 item 2, printed p. 6-15 (PDF206, verified against the page render): topping at least max(e/12, 50 mm), e = clear width between ribs. */
     fun waffleToppingLimitMm(clearBlockMm: Double): Double {
         require(clearBlockMm.isFinite() && clearBlockMm > 0)
         return max(50.0, clearBlockMm / 12.0)
     }
 
-    /** §6-2-1-1-1(a), doc6-3 / PDF236, expressly referenced for
-     * rib spans by §6-2-2-4, doc6-17 / PDF250. Total slab thickness,
+    /** ECP 203-2025 §6-2-1-1-1 item أ, printed p. 6-3 (PDF194, verified against
+     * the page render), expressly referenced for rib spans by the §6-2-2-4
+     * general notes, printed p. 6-15 (PDF206). Total slab thickness,
      * not topping or effective depth. Simple span only in this workflow.
      */
     fun simpleRibEffectiveSpanMm(clearSpanMm: Double, totalDepthMm: Double,
@@ -49,7 +52,8 @@ object ECP2020JoistRules {
         return minOf(maxOf(clearSpanMm + totalDepthMm, 1.05 * clearSpanMm), centerToCenter)
     }
 
-    /** §6-2-2-2, doc6-16 / PDF249. This gives count only, not cross-rib design.
+    /** ECP 203-2025 §6-2-2-2, printed p. 6-14..6-15 (PDF205..206, verified
+     * against the page render). This gives count only, not cross-rib design.
      * A live-load intensity is required, never inferred from a factored moment.
      */
     fun crossRibCount(effectiveSpanMm: Double, liveLoadKnM2: Double): Int {
@@ -68,7 +72,7 @@ object ECP2020JoistRules {
         val minimumTotalDepthMm: Double, val minimumBottomAreaMm2: Double,
         val topToActualBottomAreaRatio: Double = 0.5)
 
-    /** §6-2-2-2, doc6-16 / PDF249. Minimum section and bottom steel
+    /** ECP 203-2025 §6-2-2-2, printed p. 6-14..6-15 (PDF205..206). Minimum section and bottom steel
      * are no less than the main ribs. Top steel must be at least half the
      * ACTUAL cross-rib bottom steel, not simply half this minimum.
      * No demand, position for three ribs, bar selection or anchorage is inferred.
@@ -120,11 +124,12 @@ object ECP2020JoistRules {
         return depthMm <= concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
     }
 
-    /** Table4-13, doc4-71 / PDF201: general elements, including ribs,
-     * not the walls/solid-slab branch. Largest-bar floor also applies.
-     * Tables2-21..23 durability exposure/mix requirements, fire, execution tolerance
-     * and special exposure requirements remain separate. Table4-13 is not
-     * the complete durability-cover chain.
+    /** ECP 203-2025 Table 4-13, printed p. 4-72 (PDF152, verified against the
+     * page render), required by §4-3-6 ب on p. 4-71 (PDF151): general elements,
+     * including ribs, not the walls/solid-slab branch. Largest-bar floor also
+     * applies (table footnote). Tables2-21..23 durability exposure/mix requirements,
+     * fire, execution tolerance and special exposure requirements remain separate.
+     * Table4-13 is not the complete durability-cover chain.
      */
     fun minimumCrackControlRibCoverMm(fcu: Double, exposure: com.civileg.app.domain.calculations.utils.JoistDetailCase.Exposure,
         largestBarMm: Double): Double {
@@ -139,7 +144,9 @@ object ECP2020JoistRules {
         return maxOf(table, largestBarMm)
     }
 
-    /** §7-3-3-1, doc7-6/7 / PDF361/362, Fig7-2a b.
+    /** ECP 203-2025 §7-3-1 (under §7-3; the 2020 edition numbered it §7-3-3-1),
+     * printed p. 7-6 (PDF311), Figs 7-2a/b on p. 7-7 (PDF312, verified against
+     * the page render).
      * Individual equal-diameter bars, one layer. No bundles or second layer.
      */
     fun minimumIndividualBarClearMm(diameterMm: Int, aggregateMm: Double): Double {
@@ -162,8 +169,10 @@ object ECP2020JoistRules {
         return 0.16 * sqrt(fcu / 1.5) * webWidth * effectiveDepth / 1000
     }
 
-    /** Eqs4-66/67 and Tables4-7/8, doc4-49..52 (PDF129..133).
-     * Straight, individual, deformed tension bars only. No excess-steel
+    /** ECP 203-2025 Eq 4-66 printed p. 4-50 (PDF130), Eq 4-67 p. 4-51 (PDF131),
+     * Tables 4-7/4-8 p. 4-52/4-53 (PDF132/133, verified against the page renders;
+     * αβ = 0.75 for straight deformed tension bars; deformed floor max(40φ, 300 mm)
+     * on p. 4-51). Straight, individual, deformed tension bars only. No excess-steel
      * reduction, bundling, hooks or laps. Top-position eta is explicit.
      */
     fun straightTensionDevelopmentMm(

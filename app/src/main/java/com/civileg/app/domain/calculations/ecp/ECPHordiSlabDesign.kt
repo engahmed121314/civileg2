@@ -15,7 +15,7 @@ import kotlin.math.PI
 import kotlin.math.sqrt
 
 /**
- * ECP 203-2020 Hordi/Ribbed/Joist slab rib estimate (supplied primary scan).
+ * ECP 203-2025 Hordi/Ribbed/Joist slab rib estimate (supplied primary scan).
  *
  * Limit-state format with embedded material factors (γc, γs) — no ACI φ factors.
  *  - Flexure: §4-2-1-2-أ Eq. 4-1/4-2, equivalent block on the rectangular WEB

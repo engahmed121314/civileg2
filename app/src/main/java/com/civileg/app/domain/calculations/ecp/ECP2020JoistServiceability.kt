@@ -1,20 +1,21 @@
 package com.civileg.app.domain.calculations.ecp
 
-/** Partial serviceability arithmetic from supplied ECP203-2020 PDF197,
- * printed doc4-61, Eq4-73. This is NOT a complete deflection check.
+/** Partial serviceability arithmetic, verified against the supplied ECP 203/2025 scan:
+ * Eq 2-1 printed p. 2-23 (PDF51), Eq 4-70 p. 4-60 (PDF140), Eqs 4-71-a/b p. 4-61
+ * (PDF141), Eq 4-73 p. 4-62 (PDF142). This is NOT a complete deflection check.
  * Initial partial Eq4-73 helper, extended with separately verified Eq2-1
  * and Eqs4-70/71. The full physical-case deflection chain is not integrated.
- * PDF197 specifies compression-steel ratio at midspan for simply supported
- * and continuous members, and at the fixed support for cantilevers; its
- * cross-reference resolves to4-2-1-2-2(d), PDF87-88, but no explicit
- * compression-ratio denominator has been verified in that clause. The page also warns about higher
- * steel stresses/grades. Callers must not interpret this arithmetic as an
- * acceptance check for such a section.
+ * p. 4-62 specifies the compression-steel ratio at midspan for simply supported
+ * and continuous members, and at the fixed support for cantilevers (referring to
+ * §4-2-1-2-د for μ'); no explicit compression-ratio denominator has been verified
+ * in that clause. The page also warns about higher steel stresses/grades.
+ * Callers must not interpret this arithmetic as an acceptance check for such a section.
  */
 object ECP2020JoistServiceability {
-    /** Supplied primary PDF51 / doc2-23 Eq2-1, explicitly referenced by
-     * the immediate-deflection clause on PDF142. fcu is the characteristic
-     * cube strength, not cylinder strength (PDF49 / doc2-21). The20..60MPa
+    /** ECP 203-2025 Eq 2-1, printed p. 2-23 (PDF51, verified against the page
+     * render), explicitly referenced by the immediate-deflection clause on
+     * p. 4-60 (PDF140). fcu is the characteristic
+     * cube strength, not cylinder strength. The20..60MPa
      * range matches the bounded reinforced-concrete section strategy here.
      */
     fun concreteElasticModulusMpa(fcuMpa: Double): Double {
@@ -22,7 +23,8 @@ object ECP2020JoistServiceability {
         return 4400.0 * kotlin.math.sqrt(fcuMpa)
     }
 
-    /** PDF143 / doc4-60, Eqs4-71a,b. Gross concrete inertia and distance
+    /** ECP 203-2025 Eqs 4-71-a/b, printed p. 4-61 (PDF141, verified against
+     * the page render). Gross concrete inertia and distance
      * to the extreme tensile fibre must be supplied from a verified section.
      * Units: N, mm; return kN.m. Not the ultimate factored moment.
      */
@@ -34,7 +36,8 @@ object ECP2020JoistServiceability {
         return result
     }
 
-    /** PDF142-143 / doc4-59..60, Eq4-70. Only the printed cracked-demand
+    /** ECP 203-2025 Eq 4-70, printed p. 4-60 (PDF140, verified against the
+     * page render). Only the printed cracked-demand
      * range Ma >= Mcr is evaluated. Uncracked/zero-demand handling is left
      * unresolved rather than extrapolating the equation outside that range.
      * Icr is supplied from a separately verified transformed cracked section;
@@ -51,7 +54,8 @@ object ECP2020JoistServiceability {
         return weight * grossInertiaMm4 + (1 - weight) * crackedInertiaMm4
     }
 
-    /** Only printed discrete durations and >=5 years are evaluated. The
+    /** ECP 203-2025 Eq 4-73, printed p. 4-62 (PDF142, verified against the
+     * page render). Only printed discrete durations and >=5 years are evaluated. The
      * intervening curve is not replaced with an invented interpolation.
      * Compression-steel ratio mu' is supplied explicitly, never default0.
      * Its section-area definition and applicability must be checked against

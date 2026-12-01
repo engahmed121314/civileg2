@@ -111,7 +111,7 @@ class HordiSlabViewModel @Inject constructor(
                     loadCombination = loadCombination, designCode = designCode, coverMm = coverMm, barBondClass = barBondClass, supportCondition = supportCondition, loadingApplicability = loadingApplicability, detailCase = detailCase
                 )
 
-                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) {
+                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
                     val geometry = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(
                         ribWidth, ribSpacing, totalThickness, toppingThickness
                     )
@@ -119,7 +119,7 @@ class HordiSlabViewModel @Inject constructor(
                         geometry.filterNot { it.passed }.joinToString("; ") { "${it.clause}: ${it.requirement}" }
                     }
                 }
-                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) {
+                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
                         detailCase, fcu, fy, ribWidth, ribSpacing, totalThickness, toppingThickness
                     )
@@ -187,7 +187,7 @@ class HordiSlabViewModel @Inject constructor(
             coverMm = det.coverToLinkOutsideMm,
             bottomDiaMm = det.mainBarDiameterMm.toDouble(), bottomCount = det.barsPerRib,
             stirrupDiaMm = det.linkDiameterMm, stirrupSpacingMm = 0.0,
-            code = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+            code = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP else com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI,
             fyMpa = p.fy, fcuMpa = p.fcu,
             reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; link spacing is not computed, so no links are drawn"),
@@ -198,12 +198,12 @@ class HordiSlabViewModel @Inject constructor(
     /** Explicit main-bar-body review takeoff, not a complete adopted layout. */
     private fun scheduleFor(snapshot: com.civileg.app.domain.calculations.utils.CalculatedCaseState.Snapshot<HordiSlabInputParams, SlabDesignResult>): com.civileg.app.domain.calculations.utils.AdoptedReinforcementSchedule? {
         val p = snapshot.input
-        val caseReview = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+        val caseReview = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
             com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
                 p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
             ) else null
         // Never issue adopted body quantities from a failed section/shear case.
-        if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020 &&
+        if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025 &&
             (caseReview == null || !com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.permitsPartialBodyTakeoff(caseReview))) return null
         val specific = caseReview?.section
         val source = specific?.let { check ->
@@ -239,14 +239,14 @@ class HordiSlabViewModel @Inject constructor(
 
     fun codeSpecificReview(): com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? {
         val p = calculatedInput ?: return null
-        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
+        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) return null
         return com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
             p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
         )
     }
 
     private fun panelBottomTakeoffFor(p: HordiSlabInputParams): com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.Result? {
-        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
+        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) return null
         return com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.build(
             p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
         )
@@ -326,7 +326,7 @@ class HordiSlabViewModel @Inject constructor(
                     "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
                 )
 
-                val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+                val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(params.detailCase,
                         params.fcu, params.fy, params.ribWidth, params.ribSpacing, params.totalThickness, params.toppingThickness)
                     else null
