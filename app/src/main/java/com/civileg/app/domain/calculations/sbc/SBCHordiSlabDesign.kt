@@ -26,13 +26,8 @@ import kotlin.math.*
 class SBCHordiSlabDesign : HordiSlabDesign {
 
     companion object {
-        // SBC 304 material safety factors
-        private const val GAMMA_C = 1.5
-        private const val GAMMA_S = 1.15
-
-        // SBC 304 strength reduction factors
+        // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a), printed p.168)
         private const val PHI_FLEXURE = 0.9
-        private const val PHI_SHEAR = 0.75
 
         // SBC 304 limits
         /** Keeps a number+unit run left-to-right inside an Arabic sentence (Unicode LTR isolate). */
@@ -112,8 +107,6 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // SBC 304 follows ACI 318: f'c = 0.8 × fcu (cube-to-cylinder)
         val fc = 0.8 * fcu
-        val fcDesign = fc / GAMMA_C
-        val fsDesign = fy / GAMMA_S
 
         // Input contract: the caller-supplied cover drives the geometry. The Table 20.6.1.3.1
         // joist value is a reported minimum, not a substitute. (The old §7.7 citation and the
@@ -186,15 +179,6 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         var ribLayoutOk = ribLayout.ok
         if (!ribLayout.ok) warnings.add(ribLayout.problem ?: "Bars do not fit the rib")
 
-        // Max spacing per SBC 304 (seismic modification)
-        val isSeismic = loadCombination == LoadCombination.DEAD_LIVE_EARTHQUAKE ||
-                        loadCombination == LoadCombination.DEAD_EARTHQUAKE
-        val maxSpacing = if (isSeismic) {
-            min(2.0 * d, 250.0)  // SBC 304-21: stricter spacing in seismic zones
-        } else {
-            min(3.0 * d, 450.0)  // SBC 304 normal
-        }
-
         // ══════════════════════════════════════════════════════════════════
         // 5. Shear Design per SBC 304 §4.3
         // ══════════════════════════════════════════════════════════════════
@@ -234,14 +218,14 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("φ_flex = $PHI_FLEXURE (SBC 304-CR-2018 Table 21.2.1(a), printed p.168); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area, printed p.194; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
         codeNotes.add("Shear: NOT ASSESSED (no sourced SBC 304-CR-2018 formula)")
-        codeNotes.add("Format warning: this engine mixes partial factors (γc 1.5, γs 1.15 for fcd/fsd) with φ factors (0.9) in one flexure path; the SBC 304-CR-2018 strength-reduction (φ) format is not shown in the source for the γ values, so the flexure numbers are UNVERIFIED against SBC text")
+        codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3 p.182, εcu 0.003 per 22.2.2.1 p.172). Residual unverified assumption: φ = 0.90 is the tension-controlled value (21.2.2, printed p.169); εt is not computed, so an over-reinforced rib is not derated")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 (printed p.165) joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
 
         return SlabDesignResult(
