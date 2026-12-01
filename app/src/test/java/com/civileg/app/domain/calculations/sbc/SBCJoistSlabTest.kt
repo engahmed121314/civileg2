@@ -219,7 +219,10 @@ class SBCJoistSlabTest {
         val ecpWide = run(ecp, 900.0)
         assertTrue(sbcWide.warnings.any { it.contains("8.4.1") })
         assertFalse(sbcWide.isSafe)
-        assertTrue(aciWide.isSafe)
+        // ACI wide case: shear stays NOT ASSESSED, so isSafe is false regardless of the 750 mm clear spacing it accepts.
+        assertTrue(aciWide.shearCapacity.isNaN())
+        assertTrue(aciWide.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
+        assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)
         assertTrue(ecpWide.providedReinforcement < ecpWide.requiredReinforcement)
         assertTrue(ecpWide.utilizationRatio > 1.0)
