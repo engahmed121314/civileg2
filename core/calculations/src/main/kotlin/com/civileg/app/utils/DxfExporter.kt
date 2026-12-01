@@ -1,8 +1,5 @@
 package com.civileg.app.utils
 
-import android.util.Log
-import java.io.File
-import java.io.FileOutputStream
 import java.util.Locale
 import com.civileg.app.domain.calculations.utils.BbsEntry
 
@@ -23,7 +20,6 @@ import com.civileg.app.domain.calculations.utils.BbsEntry
 class DxfExporter {
 
     companion object {
-        private const val TAG = "DxfExporter"
         private const val DXF_VERSION = "AC1027"
         private const val MODEL_SPACE_BLOCK_RECORD = "1F"
         private const val PAPER_SPACE_BLOCK_RECORD = "1B"
@@ -86,23 +82,6 @@ class DxfExporter {
                 .trimEnd('0')
                 .trimEnd('.')
                 .ifEmpty { "0.0" }
-        }
-
-        /**
-         * Write a DXF companion (`<pdfName>.dxf`) next to [pdfFile].
-         * Best-effort: returns the DXF file, or null if writing failed.
-         */
-        @JvmStatic
-        fun writeSibling(
-            pdfFile: File,
-            drawing: DxfDrawable,
-            bbsEntries: List<BbsEntry> = emptyList()
-        ): File? = try {
-            val dxf = File(pdfFile.parentFile, pdfFile.nameWithoutExtension + ".dxf")
-            DxfExporter().exportDxf(drawing, dxf.absolutePath, bbsEntries)
-        } catch (e: Exception) {
-            Log.e(TAG, "DXF companion export failed: ${e.message}", e)
-            null
         }
     }
 
@@ -202,28 +181,6 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
     // PUBLIC API — EXPORT
     // ───────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Export a [DxfDrawable] to a `.dxf` file.
-     *
-     * @return the written file, or null when the drawing could not be persisted.
-     */
-    fun exportDxf(
-        drawing: DxfDrawable,
-        outputPath: String,
-        bbsEntries: List<BbsEntry> = emptyList()
-    ): File? {
-        val content = renderToString(drawing, bbsEntries)
-        return try {
-            val file = File(outputPath)
-            file.parentFile?.mkdirs()
-            FileOutputStream(file).use { out -> out.write(content.toByteArray(Charsets.US_ASCII)) }
-            file
-        } catch (e: Exception) {
-            Log.e(TAG, "DXF export failed: ${e.message}", e)
-            null
-        }
-    }
 
     /** Serialize a [DxfDrawable] to a DXF string (no file I/O). Useful for tests/validation. */
     fun renderToString(
@@ -826,66 +783,4 @@ class DxfExporter {
     // ───────────────────────────────────────────────────────────────────────────
     // LEGACY SUPPORT (Site Layout export)
     // ───────────────────────────────────────────────────────────────────────────
-
-    /**
-     * Legacy export for site layout (backward compatibility).
-     * Writes a complete DXF sheet: plot boundary, axes, columns and footings.
-     */
-    fun exportSiteLayout(
-        columns: List<ColumnLoad>,
-        plotWidth: Double,
-        plotLength: Double,
-        soilCapacity: Double = 200.0,
-        outputPath: String
-    ): File {
-        val widthMm = plotWidth * 1000.0
-        val lengthMm = plotLength * 1000.0
-        val drawing = DxfDrawable { ex ->
-            ex.addSheetFrame(
-                contentWidth = widthMm,
-                contentHeight = lengthMm,
-                title = "SITE GENERAL LAYOUT",
-                subtitle = "Column positions and footing outlines",
-                scaleText = "1:100"
-            )
-            ex.addPolyline(
-                listOf(0.0 to 0.0, widthMm to 0.0, widthMm to lengthMm, 0.0 to lengthMm),
-                "0",
-                closed = true
-            )
-            columns.map { it.x }.distinct().sorted().forEach { x ->
-                ex.addLine2D(x, -1000.0, x, lengthMm + 1000.0, "AXES")
-            }
-            columns.map { it.y }.distinct().sorted().forEach { y ->
-                ex.addLine2D(-1000.0, y, widthMm + 1000.0, y, "AXES")
-            }
-            columns.forEach { col ->
-                ex.addPolyline(
-                    listOf(
-                        (col.x - col.width / 2.0) to (col.y - col.depth / 2.0),
-                        (col.x + col.width / 2.0) to (col.y - col.depth / 2.0),
-                        (col.x + col.width / 2.0) to (col.y + col.depth / 2.0),
-                        (col.x - col.width / 2.0) to (col.y + col.depth / 2.0)
-                    ),
-                    "COLUMNS",
-                    closed = true
-                )
-                val footingSide = Math.sqrt((col.axialLoad * 1.1) / soilCapacity) * 1000.0
-                ex.addPolyline(
-                    listOf(
-                        (col.x - footingSide / 2.0) to (col.y - footingSide / 2.0),
-                        (col.x + footingSide / 2.0) to (col.y - footingSide / 2.0),
-                        (col.x + footingSide / 2.0) to (col.y + footingSide / 2.0),
-                        (col.x - footingSide / 2.0) to (col.y + footingSide / 2.0)
-                    ),
-                    "FOOTINGS",
-                    closed = true
-                )
-                ex.addText(col.x + col.width / 2.0, col.y + col.depth / 2.0, col.id, 150.0, "TEXT")
-            }
-        }
-        val file = File(outputPath)
-        exportDxf(drawing, file.absolutePath)
-        return file
-    }
 }
