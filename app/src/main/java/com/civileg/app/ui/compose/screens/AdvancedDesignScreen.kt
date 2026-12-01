@@ -775,7 +775,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         CodeChips(
             options = BeamKind.entries,
             selected = form.beamKind,
-            label = { it.title },
+            label = { AdvancedLocale.loc(it.title) },
             onSelected = { form.beamKind = it }
         )
     }
@@ -802,7 +802,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
         CodeChips(
             options = LoadCombination.entries.toList(),
             selected = form.beamCombo,
-            label = { it.name },
+            label = { AdvancedLocale.combo(it.name) },
             onSelected = { form.beamCombo = it }
         )
     }
@@ -884,7 +884,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         }
     }
     item {
-        AppText("\u2066Top end / \u2067طرف أعلى\u2069\u2069", style = MaterialTheme.typography.bodySmall)
+        AppText(AdvancedLocale.loc("\u2066Top end / \u2067طرف أعلى\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
             selected = form.colTop,
@@ -892,7 +892,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colTop = it }
         )
         Spacer(Modifier.height(4.dp))
-        AppText("\u2066Bottom end / \u2067طرف أسفل\u2069\u2069", style = MaterialTheme.typography.bodySmall)
+        AppText(AdvancedLocale.loc("\u2066Bottom end / \u2067طرف أسفل\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
         CodeChips(
             options = EndCondition.entries.toList(),
             selected = form.colBottom,
@@ -909,7 +909,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         )
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppText("\u2066Column cap / \u2067تاج عمود\u2069\u2069", modifier = Modifier.weight(1f))
+            AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.colHasCap, onCheckedChange = { form.colHasCap = it })
         }
     }
@@ -917,7 +917,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
         CodeChips(
             options = LoadCombination.entries.toList(),
             selected = form.colCombo,
-            label = { it.name },
+            label = { AdvancedLocale.combo(it.name) },
             onSelected = { form.colCombo = it }
         )
     }
@@ -1068,7 +1068,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.fireContent(
         CodeChips(
             options = FireElementType.entries,
             selected = form.fireElement,
-            label = { it.label },
+            label = { AdvancedLocale.loc(it.label) },
             onSelected = { form.fireElement = it }
         )
     }
@@ -1135,7 +1135,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
     }
     item {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppText("\u2066Continuous beam / \u2067كمرة مستمرة\u2069\u2069", modifier = Modifier.weight(1f))
+            AppText(AdvancedLocale.loc("\u2066Continuous beam / \u2067كمرة مستمرة\u2069\u2069"), modifier = Modifier.weight(1f))
             Switch(checked = form.deepContinuous, onCheckedChange = { form.deepContinuous = it })
         }
     }
@@ -1425,7 +1425,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         CodeChips(
             options = SlabKind.entries,
             selected = form.slabKind,
-            label = { "${it.title} / ${it.titleAr}" },
+            label = { if (com.civileg.app.utils.LocaleHelper.isArabic()) it.titleAr else it.title },
             onSelected = { form.slabKind = it }
         )
     }
@@ -1489,11 +1489,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         }
         SlabKind.TWO_WAY -> item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppText("\u2066Drop panel / \u2067إسقاط\u2069\u2069", modifier = Modifier.weight(1f))
+                AppText(AdvancedLocale.loc("\u2066Drop panel / \u2067إسقاط\u2069\u2069"), modifier = Modifier.weight(1f))
                 Switch(checked = form.slDropPanel, onCheckedChange = { form.slDropPanel = it })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppText("\u2066Column capital / \u2067تاج عمود\u2069\u2069", modifier = Modifier.weight(1f))
+                AppText(AdvancedLocale.loc("\u2066Column capital / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
                 Switch(checked = form.slColCapital, onCheckedChange = { form.slColCapital = it })
             }
         }
@@ -1537,7 +1537,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         form.slabKind == SlabKind.POST_TENSIONED
     ) {
         item {
-            AppText("\u2066Edges (all four) / \u2067الأطراف\u2069\u2069", style = MaterialTheme.typography.bodySmall)
+            AppText(AdvancedLocale.loc("\u2066Edges (all four) / \u2067الأطراف\u2069\u2069"), style = MaterialTheme.typography.bodySmall)
             CodeChips(
                 options = EdgeCondition.entries.toList(),
                 selected = form.slEdge,
@@ -1550,7 +1550,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
         CodeChips(
             options = LoadCombination.entries.toList(),
             selected = form.slabCombo,
-            label = { it.name },
+            label = { AdvancedLocale.combo(it.name) },
             onSelected = { form.slabCombo = it }
         )
     }
@@ -1673,7 +1673,7 @@ private fun NumField(
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        label = { AppText(label) },
+        label = { AppText(AdvancedLocale.loc(label)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier
@@ -1683,7 +1683,7 @@ private fun NumField(
 @Composable
 private fun CalculateButton(onClick: () -> Unit) {
     AppButton(
-        label = "\u2066Calculate / \u2067احسب\u2069\u2069",
+        label = AdvancedLocale.loc("\u2066Calculate / \u2067احسب\u2069\u2069"),
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(48.dp),
         fontWeight = FontWeight.Bold,
@@ -1714,11 +1714,11 @@ private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
                 tint = color
             )
             AppText(
-                when {
+                AdvancedLocale.loc(when {
                     incomplete -> "\u2066INCOMPLETE / \u2067غير مكتمل\u2069\u2069"
                     isSafe -> "\u2066PRELIMINARY: the checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069"
                     else -> "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"
-                },
+                }),
                 color = color,
                 fontWeight = FontWeight.Bold
             )
@@ -1730,7 +1730,7 @@ private fun StatusBanner(isSafe: Boolean, incomplete: Boolean = false) {
 private fun ResultCard(title: String, content: @Composable () -> Unit) {
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AppText(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            AppText(AdvancedLocale.loc(title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             HorizontalDivider()
             content()
         }
@@ -1738,7 +1738,9 @@ private fun ResultCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ResultRow(label: String, value: String, bold: Boolean = false) {
+private fun ResultRow(rawLabel: String, rawValue: String, bold: Boolean = false) {
+    val label = AdvancedLocale.loc(rawLabel)
+    val value = AdvancedLocale.loc(rawValue)
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         AppText(
@@ -1761,7 +1763,7 @@ private fun ChecksCard(checks: List<UiCheck>) {
     if (checks.isEmpty()) return
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AppText("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            AppText(AdvancedLocale.loc("\u2066Design checks / \u2067فحوصات التصميم\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             HorizontalDivider()
             checks.forEach { check ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1787,12 +1789,12 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
     Card(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (warnings.isNotEmpty()) {
-                AppText("\u2066Warnings / \u2067تحذيرات\u2069\u2069", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                AppText(AdvancedLocale.loc("\u2066Warnings / \u2067تحذيرات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                 warnings.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
                 HorizontalDivider()
             }
             if (notes.isNotEmpty()) {
-                AppText("\u2066Notes / \u2067ملاحظات\u2069\u2069", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                AppText(AdvancedLocale.loc("\u2066Notes / \u2067ملاحظات\u2069\u2069"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 notes.forEach { AppTextBlock("• $it", style = MaterialTheme.typography.bodySmall) }
             }
         }
@@ -1802,7 +1804,7 @@ private fun NotesCard(warnings: List<String>, notes: List<String>) {
 private fun fmt(value: Double, decimals: Int = 2): String =
     if (value.isFinite()) "%.${decimals}f".format(value) else "—"
 
-private fun yesNo(value: Boolean): String = if (value) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069"
+private fun yesNo(value: Boolean): String = AdvancedLocale.loc(if (value) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
 
 /** The ECP advanced beam engine fixes the effective depth at (depth - 50 mm); a shallower section gives d <= 0. */
 internal fun requireValidBeamGeometry(code: DesignCode, widthMm: Double, depthMm: Double) {

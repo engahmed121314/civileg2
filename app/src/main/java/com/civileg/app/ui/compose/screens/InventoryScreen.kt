@@ -214,8 +214,8 @@ fun InventoryDashboard(items: List<InventoryItem>) {
             AppText(stringResource(R.string.boq_feasibility_section), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                DashboardStat(label = "Total Items", value = "${items.size}", color = MaterialTheme.colorScheme.primary)
-                DashboardStat(label = "Low Stock", value = "$lowStockCount", color = if (lowStockCount > 0) Color.Red else Color.Gray)
+                DashboardStat(label = stringResource(R.string.inv_total_items), value = "${items.size}", color = MaterialTheme.colorScheme.primary)
+                DashboardStat(label = stringResource(R.string.inv_low_stock), value = "$lowStockCount", color = if (lowStockCount > 0) Color.Red else Color.Gray)
             }
         }
     }
@@ -242,16 +242,13 @@ fun InventoryUserGuide() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(Modifier.width(8.dp))
-                AppText("How to use Site Inventory?", fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.inv_how_title), fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Icon(if(expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }
             if (expanded) {
                 Spacer(Modifier.height(8.dp))
-                AppText("1. Add items like Cement, Sand, or Equipment.\n" +
-                     "2. Set an 'Alert Quantity' to get notified when stock is low.\n" +
-                     "3. Use the PDF button in the top bar to generate a report for the site manager.\n" +
-                     "4. Low stock items are highlighted in red.", 
+                AppText(stringResource(R.string.inv_how_body),
                      fontSize = 12.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }
