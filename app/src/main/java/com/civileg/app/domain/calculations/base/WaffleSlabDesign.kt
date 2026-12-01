@@ -37,7 +37,9 @@ interface WaffleSlabDesign {
         totalLoad: Double,
         loadCombination: LoadCombination,
         /** Clear cover to longitudinal steel. Legacy direct callers used 20 cover + 8 nominal link allowance. */
-        clearCover: Double = 28.0
+        clearCover: Double = 28.0,
+        /** Topping thickness, mm. Feeds the concrete-only shear eligibility of the code's rib clauses; 0 = not supplied. */
+        toppingThickness: Double = 0.0
     ): RibDesignResult
 
     /**

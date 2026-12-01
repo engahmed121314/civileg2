@@ -19,7 +19,7 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
         )
     }
 
-    override fun designRib(fcu: Double, fy: Double, ribWidth: Double, ribHeight: Double, ribSpacing: Double, clearSpan: Double, totalLoad: Double, loadCombination: LoadCombination, clearCover: Double): WaffleSlabDesign.RibDesignResult =
+    override fun designRib(fcu: Double, fy: Double, ribWidth: Double, ribHeight: Double, ribSpacing: Double, clearSpan: Double, totalLoad: Double, loadCombination: LoadCombination, clearCover: Double, toppingThickness: Double): WaffleSlabDesign.RibDesignResult =
         WaffleSlabDesign.RibDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), ShearReinforcementResult(isSafe = false), false, 0.0,
             warnings = listOf("NOT ASSESSED: use the optional advanced waffle moment/d/As group. An area load is not an established two-way rib demand."))
 

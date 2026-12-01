@@ -107,6 +107,23 @@ class WaffleScopeRegressionTest {
         assertEquals("FAIL", partial.copy(assessed = true).assessment)
     }
 
+    @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
+        // ECP 203-2025 4-2-2-1-6(د)(2) p.4-23: limit = max(250, 2.5 ts, larger part/2) = max(250, 125, 300) = 300 mm.
+        val inside = engine.design(beam)
+        assertTrue(inside.ribDesign!!.shearReinforcement.concreteShearCapacity.isFinite())
+        assertTrue(inside.ribDesign!!.shearReinforcement.isSafe)
+        val deep = engine.design(beam.copy(ribHeight = 350.0))
+        val rib = deep.ribDesign!!
+        assertTrue(rib.shearReinforcement.concreteShearCapacity.isNaN())
+        assertFalse(rib.shearReinforcement.isSafe)
+        assertFalse(rib.isSafe)
+        assertTrue(deep.hasFailedChecks)
+        assertEquals("FAIL", deep.assessment)
+        assertTrue(deep.safetyChecks.any { it.name.contains("4-2-2-1-6") && !it.passed })
+        assertTrue(deep.warnings.any { it.contains("4-2-2-1-6") && it.contains("Next step") })
+        assertTrue(deep.codeNotes.any { it.contains("Next step") })
+    }
+
     @Test fun `overstressed rib is not accepted by inventing a solid extension`() {
         val r = engine.designRib(30.0,400.0,150.0,300.0,1200.0,6000.0,10.0,LoadCombination.DEAD_LIVE)
         assertFalse(r.shearReinforcement.isSafe)

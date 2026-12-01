@@ -87,7 +87,8 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         clearSpan: Double,
         totalLoad: Double,
         loadCombination: LoadCombination,
-        clearCover: Double
+        clearCover: Double,
+        toppingThickness: Double
     ): WaffleSlabDesign.RibDesignResult {
         // ── InputGuard (ADR-010) — ECP 203 ──
         InputGuard.positive("fcu", fcu)
@@ -102,6 +103,16 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.notNull("loadCombination", loadCombination)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
+        // Concrete-only shear is permitted only inside the depth limit of 4-2-2-1-6(د)(2) p.4-23.
+        // The larger part of a hollow-block rib section is the flange, whose width here is the rib spacing.
+        val toppingMm = maxOf(toppingThickness, 0.0)
+        val flangeWidthMm = ribSpacing
+        val shearLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
+            .concreteOnlyDepthLimitMm(toppingMm, flangeWidthMm)
+        val shearEligible = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
+            .concreteOnlyGeometryEligible(ribHeight, toppingMm, flangeWidthMm)
+        val shearInadmissible: String? = if (shearEligible) null else
+            "Rib shear NOT ASSESSED: ECP 203-2025 4-2-2-1-6(د)(2) p.4-23 permits concrete-only shear design of a hollow-block rib only when the depth does not exceed max(250 mm, 2.5 x flange thickness, flange width/2) = ${"%.0f".format(shearLimitMm)} mm, and this rib is ${"%.0f".format(ribHeight)} mm. Next step: design shear links for the rib, or bring the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the flange so that half of it reaches ${"%.0f".format(ribHeight)} mm. None of these is designed on this page"
         val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
@@ -109,7 +120,12 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
             ribWidth, ribHeight, ribSpacing, clearSpan, totalLoad,
             clearCover, 0.0,
             { d, asCalc -> com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, ribHeight, d, asCalc, true) },
-            com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear({ d, _, _, _ -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 }, 1.0, "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi; QR = qcu bw d as El-Leithy p.121"),
+            com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear(
+                { d, _, _, _ -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 },
+                1.0,
+                "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi; QR = qcu bw d as El-Leithy p.121",
+                inadmissible = shearInadmissible
+            ),
             "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",
             warnings, codeNotes
         )
