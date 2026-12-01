@@ -1,0 +1,104 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.pow
+import kotlin.math.tan
+
+/**
+ * Regression for the 2026-12-01 retaining wall report (RetainingWall_Report_1796092204107):
+ * the report printed "Active Pressure Pa 0.00 kN/m" and "Utilization 0.00" (facade never set
+ * pa / utilizationRatio), a Stem Flexure row valued with the engine's internal bar pick
+ * (2Φ28 = 1231.5) while the sheet drew the preferred-diameter selection (6Ø16 = 1206.4),
+ * a Step 3 line mangled by the Φ/→ glyphs, and safety rows with no units.
+ *
+ * Hand values (ECP 203, H = 4.0 m, γ = 18 kN/m³, φ = 30°, q = 10 kPa, fcu = 25, fy = 400):
+ *   ka      = tan²(45° − 30°/2) = 0.33333
+ *   stemH   = H − tBase = 4.0 − 0.4 = 3.6 m
+ *   M_unf   = ka·γ·stemH³/6 + ka·q·stemH²/2 = 46.656 + 21.600 = 68.256 kN·m/m
+ *   Mu      = 1.6 × 68.256 = 109.21 kN·m/m                     (matches the report's Step 2)
+ *   d       = 400 − 50 − 8 = 342 mm
+ *   As,min  = 0.26·√fcu/fy · b · d = 0.00325 × 1000 × 342 = 1111.5 mm²/m  (governs over As(Mu) = 960)
+ *   Pa      = 0.5·ka·γ·H² + ka·q·H = 48.0 + 13.333 = 61.33 kN/m
+ *   Vu      = 1.6 × (ka·γ·stemH²/2 + ka·q·stemH) = 1.6 × 50.88 = 81.41 kN/m
+ *   qu      = Vu/(b·d) = 0.238 MPa  vs  qcu = 0.24·√(fcu/1.5) = 0.980 MPa   (the report's "0.24 vs 0.98" row)
+ */
+class RetainingWallReportConsistencyTest {
+
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+
+    private fun ecpReportCase() = engine.designRetainingWall(
+        height = 4.0, soilDensity = 18.0, frictionAngle = 30.0, surcharge = 10.0,
+        fcu = 25.0, fy = 400.0, preferredDiameter = 16, code = DesignCode.ECP
+    )
+
+    private fun check(r: CalculatorEngine.RetainingWallResult, name: String) =
+        r.safetyChecks.first { it.name == name }
+
+    @Test
+    fun `active pressure and utilization are the calculated values, not zero`() {
+        val r = ecpReportCase()
+        val ka = tan(Math.toRadians(30.0)).pow(2)
+        assertEquals("Mu = 1.6 x unfactored stem moment", 109.21, r.muStem, 0.01)
+        assertEquals("Pa = 0.5*ka*gamma*H^2 + ka*q*H", 61.333, r.pa, 0.01)
+        assertTrue("Pa must never print 0.00 for a real wall", r.pa > 0.0)
+        assertEquals("ka recorded", ka, r.ka, 1e-9)
+
+        // Utilization = governing demand/capacity; here sliding (FS 0.99 vs 1.5) governs.
+        val expected = 1.5 / r.factorOfSafetySliding
+        assertEquals("utilization is the governing check ratio", expected, r.utilizationRatio, 1e-9)
+        assertTrue("sliding fails so utilization exceeds 1.0", r.utilizationRatio > 1.0)
+    }
+
+    @Test
+    fun `stem flexure row values the drawn bars, and passes iff they cover the requirement`() {
+        val r = ecpReportCase()
+        val flexure = check(r, "Stem Flexure")
+        // The sheet draws 6Ø16 (preferred diameter), not the engine's internal 2Φ28.
+        assertEquals(6, r.stemReinforcement.numBars)
+        assertEquals(16, r.stemReinforcement.diameter)
+        assertEquals("check value = steel on the sheet", r.stemReinforcement.area, flexure.value, 1e-9)
+        assertEquals("6Ø16 = 1206.4 mm2/m, not the 1231.5 the report printed", 1206.37, flexure.value, 0.01)
+        assertEquals("As,min governs: 0.26*sqrt(25)/400*1000*342", 1111.5, flexure.limit, 0.01)
+        assertTrue("1206.4 >= 1111.5 passes", flexure.isSafe)
+        assertEquals("mm²/m", flexure.unit)
+    }
+
+    @Test
+    fun `every code's flexure row matches its drawn bars with no hidden grace`() {
+        for (code in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val r = engine.designRetainingWall(
+                height = 3.0, soilDensity = 18.0, frictionAngle = 30.0, surcharge = 0.0,
+                fcu = 30.0, fy = 420.0, preferredDiameter = 16, code = code
+            )
+            val flexure = check(r, "Stem Flexure")
+            assertEquals("$code: check value = drawn stem steel", r.stemReinforcement.area, flexure.value, 1e-9)
+            assertEquals("$code: pass iff provided >= required",
+                flexure.value >= flexure.limit - 1e-6, flexure.isSafe)
+        }
+    }
+
+    @Test
+    fun `safety rows carry units and step 3 names required and provided steel`() {
+        val r = ecpReportCase()
+        assertEquals("kPa", check(r, "Bearing").unit)
+        assertEquals("MPa", check(r, "Shear").unit)
+        // The report's unlabeled "0.24 vs 0.98" row is the stem shear check.
+        val shear = check(r, "Shear")
+        assertEquals("qu = Vu/(b d)", 0.238, shear.value, 0.001)
+        assertEquals("qcu = 0.24*sqrt(fcu/1.5)", 0.980, shear.limit, 0.001)
+        assertTrue(shear.isSafe)
+
+        val step3 = r.calculationSteps.first { it.stepNumber == 3 }
+        assertFalse("no Greek capital phi (drops out of the PDF font)", step3.result.contains('\u03A6'))
+        assertFalse(step3.formulaWithValues.contains('\u03A6'))
+        assertTrue("prints the drawn bars", step3.result.contains("6\u00D816"))
+        assertTrue("states the required area", step3.formulaWithValues.contains("As,req = 1111"))
+        assertTrue("states the provided area", step3.formulaWithValues.contains("provided"))
+    }
+}

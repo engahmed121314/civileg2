@@ -224,7 +224,7 @@ class RetainingWallViewModel @Inject constructor(
                         "Design Code" to codeName
                     )
                     val resultsMap = mutableMapOf(
-                        "Active Pressure Pa" to "${String.format("%.2f", currentResult.pa)} kN/m",
+                        "Active Pressure Pa (soil + surcharge)" to "${String.format("%.2f", currentResult.pa)} kN/m",
                         "Stem Moment" to "${String.format("%.2f", currentResult.muStem)} kN.m/m",
                         "Stem Reinforcement" to currentResult.stemReinforcement.barString,
                         "Base Reinforcement" to currentResult.baseReinforcement.barString,
@@ -233,7 +233,7 @@ class RetainingWallViewModel @Inject constructor(
                         "Max Bearing Pressure" to "${String.format("%.1f", currentResult.maxBearingPressure)} kPa",
                         "Min Bearing Pressure" to "${String.format("%.1f", currentResult.minBearingPressure)} kPa",
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
-                        "Utilization" to String.format("%.2f", currentResult.utilizationRatio),
+                        "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
                         "Steel Weight" to "${String.format("%.1f", currentResult.steelWeight)} kg"
                     )

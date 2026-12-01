@@ -3004,13 +3004,38 @@ class CalculatorEngine @Inject constructor(
         }
         val baseBar = parseBarSpec(res.toeRebar, 0.0)
 
+        // The steel that is DRAWN and printed is stemBar. The engine's own selection (selectBars: fewest bars, first diameter in its list) can be a
+        // different arrangement (2 phi 28 = 1231.5 mm2) from the preferred-diameter one the sheet shows (6 phi 16 = 1206.4 mm2), and the safety row,
+        // the steel weight and the step line must all describe the steel on the sheet.
+        val stemProvided = stemBar.area.takeIf { it > 0.0 } ?: res.stemMainRebarArea
+
         val concreteVolume = baseWidth * baseThick + (stemBaseThick + stemTopThick) / 2.0 * height
-        val steelWeight = (res.stemMainRebarArea / 1e6) * height * 7850.0 * 2.0
+        val steelWeight = (stemProvided / 1e6) * height * 7850.0 * 2.0
         val cost = concreteVolume * 120.0 + steelWeight * 1.5
 
-        val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, "", it.isSafe)
+        // Units were dropped ("") for every row, so the report printed "0.24 vs 0.98" with nothing to say what it was.
+        fun checkUnit(name: String) = when (name) {
+            "Bearing" -> "kPa"
+            "Stem Flexure" -> "mm\u00B2/m"
+            "Shear" -> "MPa"
+            else -> ""   // OT FS and Sliding FS are dimensionless factors of safety
         }
+        val checks = res.safetyChecks.map {
+            if (it.name == "Stem Flexure")
+                // value = steel provided (the bars on the sheet), limit = steel required; PASS when provided >= required.
+                DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit)
+            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe)
+        }
+        val stemBarsOk = checks.firstOrNull { it.name == "Stem Flexure" }?.isSafe ?: true
+
+        // Utilisation = demand / capacity of the governing check, from the rows above (nothing new is assumed):
+        // FS rows: target / FS; bearing and shear: value / limit; flexure: required / provided. Above 1.0 means a check fails.
+        val utilisation = checks.maxOfOrNull {
+            when (it.name) {
+                "OT FS", "Sliding FS", "Stem Flexure" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
+                else -> if (it.limit > 0.0) it.value / it.limit else Double.POSITIVE_INFINITY
+            }
+        } ?: 0.0
 
         val ref = codeNoteRef(code)
         val ka = tan(Math.toRadians(45.0 - frictionAngle / 2.0)).pow(2)
@@ -3032,8 +3057,8 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 3, title = "Stem Steel",
                 formula = if(code == DesignCode.ECP) "K = Mu/(fcu*b*d^2); As,req = Mu/((fy/1.15)*z), with minimum" else "Rn = Mu/(0.9*b*d^2); As,req = rho*b*d, with minimum",
-                formulaWithValues = "As = ${"%.0f".format(res.stemMainRebarArea)} mm²/m → ${res.stemMainRebar}",
-                result = res.stemMainRebar, unit = "mm²/m",
+                formulaWithValues = "As,req = ${"%.0f".format(requiredStem)} mm²/m; provided ${stemBar.barString} per m = ${"%.0f".format(stemProvided)} mm²/m",
+                result = "${stemBar.barString} per m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
@@ -3067,9 +3092,12 @@ class CalculatorEngine @Inject constructor(
             stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
             toeLengthMm = toeLength * 1000.0, heelLengthMm = heelLength * 1000.0,
             stemReinforcement = stemBar, baseReinforcement = baseBar,
-            safetyChecks = checks, isSafe = res.isSafe,
+            safetyChecks = checks, isSafe = res.isSafe && stemBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
+            // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
+            pa = 0.5 * ka * soilDensity * height * height + ka * surcharge * height,
+            utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
             calculationSteps = steps,
