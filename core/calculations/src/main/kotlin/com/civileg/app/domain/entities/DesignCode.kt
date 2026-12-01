@@ -1,10 +1,7 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
-@Parcelize
-enum class DesignCode(val displayName: String, val version: String) : Parcelable {
+enum class DesignCode(val displayName: String, val version: String) {
     // The version text is shown in headers and exports. It names the code family only: no edition is claimed
     // unless a particular check is individually verified against the supplied edition (stated beside that check).
     ECP("Egyptian Code", "ECP 203 (edition not verified)"),

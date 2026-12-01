@@ -1,7 +1,5 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 import kotlin.math.*
 
 /**
@@ -117,7 +115,6 @@ enum class BeamSectionType(val displayName: String) {
  * نتيجة تصميم الكمرة المضاعفة التسليح (Doubly-Reinforced Beam)
  * يُستخدم عندما يكون المقطع صغيراً للعزم المطلوب بالتسليح الأحادي فقط
  */
-@Parcelize
 data class DoublyReinforcedResult(
     val needsCompressionSteel: Boolean,
     val balancedMoment: Double,       // kN.m - العزم المتوازن الذي يتحمله المقطع الأحادي
@@ -131,4 +128,4 @@ data class DoublyReinforcedResult(
     val isSafe: Boolean,
     val utilizationRatio: Double,
     val codeNotes: String
-) : Parcelable
+)

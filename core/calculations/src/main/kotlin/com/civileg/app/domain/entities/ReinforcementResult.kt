@@ -1,9 +1,6 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
-@Parcelize
 data class ReinforcementResult(
     val astRequired: Double,        // mm² - مساحة الحديد المطلوبة
     val astProvided: Double,        // mm² - مساحة الحديد المقدمة
@@ -22,7 +19,7 @@ data class ReinforcementResult(
     val spacing: Double = 0.0,
     val description: String = "",
     val neutralAxisDepth: Double = 0.0  // mm - عمق المحور المحايد
-) : Parcelable {
+) {
     val barString: String get() = if (numberOfBars > 0) "${numberOfBars}Ø${barDiameter.toInt()}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${barDiameter.toInt()}/m" else description
 
     val safetyStatus: String

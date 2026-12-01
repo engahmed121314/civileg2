@@ -1,9 +1,6 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
-@Parcelize
 data class ColumnInputs(
     val fcu: Double,
     val fy: Double,
@@ -15,9 +12,8 @@ data class ColumnInputs(
     val columnType: ColumnType = ColumnType.Rectangular(300.0, 300.0),
     val connectedSlabType: ConnectedSlabType = ConnectedSlabType.SOLID,
     val hasColumnCap: Boolean = false
-) : Parcelable
+)
 
-@Parcelize
 data class BeamInputs(
     val fcu: Double,
     val fy: Double,
@@ -30,9 +26,8 @@ data class BeamInputs(
     val deadLoad: Double = 0.0,
     val liveLoad: Double = 0.0,
     val loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
-) : Parcelable
+)
 
-@Parcelize
 data class SlabInputs(
     val fcu: Double,
     val fy: Double,
@@ -42,17 +37,15 @@ data class SlabInputs(
     val shortSpan: Double = 4.0,
     val longSpan: Double = 5.0,
     val loadCombination: LoadCombination = LoadCombination.DEAD_LIVE
-) : Parcelable
+)
 
-@Parcelize
 data class FootingInputs(
     val axialLoad: Double,
     val soilCapacity: Double,
     val fcu: Double,
     val fy: Double
-) : Parcelable
+)
 
-@Parcelize
 data class SteelInputs(
     val axialLoad: Double,      // Pu (kN)
     val moment: Double,         // Mu (kN.m)
@@ -60,30 +53,27 @@ data class SteelInputs(
     val unbracedLength: Double, // Lb (mm)
     val length: Double = 0.0,   // Total member length (mm)
     val grade: SteelGrade = SteelGrade.ST37
-) : Parcelable
+)
 
 
-@Parcelize
 data class ColumnAlternative(
     val barDiameter: Double,
     val numberOfBars: Int,
     val totalArea: Double,
     val utilizationRatio: Double,
     val isSafe: Boolean
-) : Parcelable
+)
 
-@Parcelize
 data class MomentShearDiagrams(
     val momentPoints: List<Pair<Double, Double>>,
     val shearPoints: List<Pair<Double, Double>>,
     val normalPoints: List<Pair<Double, Double>> = emptyList()
-) : Parcelable
+)
 
-@Parcelize
 data class MaterialPrices(
     val concretePerM3: Double = 1200.0,    // EGP per m³
     val steelPerTon: Double = 18000.0,     // EGP per ton
     val formworkPerM2: Double = 150.0,     // EGP per m²
     val excavationPerM3: Double = 50.0,   // EGP per m³
     val waterproofingPerM2: Double = 80.0 // EGP per m²
-) : Parcelable
+)

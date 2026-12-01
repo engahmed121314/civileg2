@@ -1,9 +1,6 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
-@Parcelize
 data class GenericSafetyCheck(
     val name: String,
     val calculated: Double,
@@ -16,4 +13,4 @@ data class GenericSafetyCheck(
     val notAssessed: Boolean = false,
     /** true = informational comparison row, not a verdict: excluded from PASS/FAIL banners and tallies. */
     val informational: Boolean = false
-) : Parcelable
+)

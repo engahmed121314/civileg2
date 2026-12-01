@@ -1,7 +1,5 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
 /**
  * Comprehensive Beam Design Result - covers ALL design aspects from the 9 reference PDFs:
@@ -10,7 +8,6 @@ import kotlinx.parcelize.Parcelize
  * 09: Shear Design, 10: Torsion Design,
  * 11: Empirical Reinforcement, 12: Moment of Resistance
  */
-@Parcelize
 data class BeamDesignResult(
     // ===== 1. INPUT PARAMETERS =====
     val beamWidth: Double,          // mm - b
@@ -181,13 +178,12 @@ data class BeamDesignResult(
 
     // ===== 14. STEP-BY-STEP CALCULATION LOG =====
     val calculationSteps: List<CalculationStep> = emptyList()
-) : Parcelable
+)
 
 /**
  * A single calculation step with formula and computed value.
  * Used to display step-by-step calculations in the UI.
  */
-@Parcelize
 data class CalculationStep(
     val stepNumber: Int,
     val title: String,           // e.g. "Step 1: Ultimate Load"
@@ -199,10 +195,9 @@ data class CalculationStep(
     val codeReference: String = "", // e.g. "ECP 203 §4-2-2"
     val isPass: Boolean = true, // for checks
     val status: StepStatus = StepStatus.CALCULATION
-) : Parcelable
+)
 
-@Parcelize
-enum class StepStatus : Parcelable {
+enum class StepStatus {
     CALCULATION,    // Normal calculation step
     CHECK_PASS,     // Safety check passed
     CHECK_FAIL,     // Safety check failed
@@ -214,7 +209,6 @@ enum class StepStatus : Parcelable {
 /**
  * Safety check item for display
  */
-@Parcelize
 data class SafetyCheckItem(
     val name: String,
     val calculated: Double,
@@ -222,7 +216,7 @@ data class SafetyCheckItem(
     val unit: String,
     val isSafe: Boolean,
     val codeRef: String = ""
-) : Parcelable
+)
 
 /**
  * Loading case types for BMD/SFD diagrams

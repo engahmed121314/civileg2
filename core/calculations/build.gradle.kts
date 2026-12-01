@@ -1,37 +1,29 @@
+// Pure Kotlin (JVM) module: design engines (ECP 203, SBC 304, ACI 318, AISC 360),
+// BOQ/takeoff, drawing model, DXF and the PDF-report model. It must stay free of
+// android.*, androidx.*, kotlin-parcelize and any JVM-only third-party library
+// (iText lives in :app behind the PdfReportEngine interface) so that it can later
+// move to Kotlin Multiplatform for the iOS and HarmonyOS ports.
 plugins {
-    id("com.android.library")
-    id("org.jetbrains.kotlin.android")
-    id("kotlin-parcelize")
+    id("org.jetbrains.kotlin.jvm")
 }
 
-android {
-    namespace = "com.civileg.core.calculations"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 26
+sourceSets {
+    named("main") {
+        java.setSrcDirs(listOf("src/main/kotlin", "src/main/java"))
     }
+}
 
-    sourceSets {
-        getByName("main") {
-            java.setSrcDirs(listOf("src/main/kotlin", "src/main/java"))
-        }
-    }
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
 dependencies {
-    implementation(libs.firebase.crashlytics)
-    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.0")
     testImplementation(libs.junit)
 }

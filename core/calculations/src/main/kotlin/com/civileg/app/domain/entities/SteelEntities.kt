@@ -1,8 +1,5 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
-import kotlinx.parcelize.RawValue
 import kotlin.math.*
 
 /**
@@ -12,12 +9,11 @@ sealed class SteelSectionType(
     val displayName: String, 
     val sectionName: String,
     val codeReference: String
-) : Parcelable {
+) {
     
     /**
      * قطاع I أو H
      */
-    @Parcelize
     data class ISection(
         val h: Double,            // mm - depth
         val bf: Double,           // mm - flange width
@@ -30,7 +26,6 @@ sealed class SteelSectionType(
     /**
      * قطاع C (Channel)
      */
-    @Parcelize
     data class CSection(
         val h: Double,
         val bf: Double,
@@ -43,7 +38,6 @@ sealed class SteelSectionType(
     /**
      * قطاع L (Angle)
      */
-    @Parcelize
     data class LSection(
         val legA: Double,
         val legB: Double,
@@ -55,7 +49,6 @@ sealed class SteelSectionType(
     /**
      * قطاع أنبوبي Circular Hollow
      */
-    @Parcelize
     data class CHS(
         val outerDiameter: Double,
         val thickness: Double,
@@ -66,7 +59,6 @@ sealed class SteelSectionType(
     /**
      * قطاع مربع/مستطيل مجوف RHS/SHS
      */
-    @Parcelize
     data class RHS(
         val width: Double,
         val height: Double,
@@ -78,7 +70,6 @@ sealed class SteelSectionType(
     /**
      * قطاع T
      */
-    @Parcelize
     data class TSection(
         val flangeWidth: Double,
         val flangeThickness: Double,
@@ -92,7 +83,6 @@ sealed class SteelSectionType(
      * قطاع جسر لوح ملحوم Plate Girder
      * Supports different top/bottom flanges (asymmetric girders)
      */
-    @Parcelize
     data class PlateGirder(
         val h: Double,              // mm - overall depth
         val bfTop: Double,          // mm - top flange width
@@ -108,7 +98,6 @@ sealed class SteelSectionType(
     /**
      * أنبوب حديدي ASTM Pipe (Std, XS, XXS wall thicknesses)
      */
-    @Parcelize
     data class Pipe(
         val outerDiameter: Double,  // mm (nominal)
         val wallThickness: Double, // mm
@@ -120,10 +109,9 @@ sealed class SteelSectionType(
     /**
      * قطاع مركب Built-up
      */
-    @Parcelize
     data class BuiltUp(
         val sections: List<SteelSectionType>,
-        val connectionType: @RawValue ConnectionType,
+        val connectionType: ConnectionType,
         val customName: String? = null
     ) : SteelSectionType("Built-up Section", customName ?: "Built-up", "AISC 360-E6")
     
@@ -478,8 +466,7 @@ private fun calculateIyPlateGirder(h: Double, bfTop: Double, bfBot: Double, tfTo
     return bfTop.pow(3) * tfTop / 12.0 + bfBot.pow(3) * tfBot / 12.0 + (h - tfTop - tfBot) * tw.pow(3) / 12.0
 }
 
-@Parcelize
-enum class SteelGrade(val displayName: String, val fy: Double, val fu: Double, val codeReference: String) : Parcelable {
+enum class SteelGrade(val displayName: String, val fy: Double, val fu: Double, val codeReference: String) {
     ST37("St37", 240.0, 360.0, "ECP 205-2.1"),
     ST44("St44", 280.0, 440.0, "ECP 205-2.1"),
     ST52("ST52", 360.0, 520.0, "ECP 205-2.1"),
@@ -493,12 +480,11 @@ enum class SteelGrade(val displayName: String, val fy: Double, val fu: Double, v
 /**
  * أنواع الوصلات المعدنية
  */
-sealed class ConnectionType(val displayName: String, val codeReference: String) : Parcelable {
+sealed class ConnectionType(val displayName: String, val codeReference: String) {
     
     /**
      * وصلة ملحومة Welded
      */
-    @Parcelize
     data class Welded(
         val weldType: WeldType,
         val weldSize: Double,     // mm
@@ -509,7 +495,6 @@ sealed class ConnectionType(val displayName: String, val codeReference: String) 
     /**
      * وصلة مسامير Bolted
      */
-    @Parcelize
     data class Bolted(
         val boltDiameter: Double, // mm
         val boltGrade: BoltGrade,
@@ -521,7 +506,6 @@ sealed class ConnectionType(val displayName: String, val codeReference: String) 
     /**
      * وصلة بريس (مسامير ضغط) Pressed
      */
-    @Parcelize
     data class Pressed(
         val pressForce: Double,   // kN
         val contactArea: Double,  // mm²
@@ -531,31 +515,27 @@ sealed class ConnectionType(val displayName: String, val codeReference: String) 
     /**
      * وصلة مركبة (لحام + مسامير)
      */
-    @Parcelize
     data class Hybrid(
         val welded: Welded,
         val bolted: Bolted
     ) : ConnectionType("Hybrid Connection", "AISC 360-J1.7")
 }
 
-@Parcelize
-enum class WeldType(val displayName: String) : Parcelable {
+enum class WeldType(val displayName: String) {
     FILLET("Fillet Weld"),
     GROOVE("Groove Weld"),
     PLUG("Plug Weld"),
     SLOT("Slot Weld")
 }
 
-@Parcelize
-enum class ElectrodeType(val displayName: String, val tensileStrength: Double) : Parcelable {
+enum class ElectrodeType(val displayName: String, val tensileStrength: Double) {
     E60XX("E60XX", 414.0),
     E70XX("E70XX", 482.0),
     E80XX("E80XX", 552.0),
     E90XX("E90XX", 621.0)
 }
 
-@Parcelize
-enum class BoltGrade(val displayName: String, val fy: Double, val fu: Double, val codeReference: String) : Parcelable {
+enum class BoltGrade(val displayName: String, val fy: Double, val fu: Double, val codeReference: String) {
     GRADE_4_6("Grade 4.6", 240.0, 400.0, "ECP 205-5.1"),
     GRADE_8_8("Grade 8.8", 640.0, 800.0, "ECP 205-5.1 / AISC 360-J3"),
     GRADE_10_9("Grade 10.9", 900.0, 1000.0, "ECP 205-5.1"),
@@ -563,16 +543,14 @@ enum class BoltGrade(val displayName: String, val fy: Double, val fu: Double, va
     A490("A490", 900.0, 1040.0, "AISC 360-J3")
 }
 
-@Parcelize
-enum class BoltPattern(val displayName: String) : Parcelable {
+enum class BoltPattern(val displayName: String) {
     SINGLE_ROW("Single Row"),
     DOUBLE_ROW("Double Row"),
     STAGGERED("Staggered"),
     GRID("Grid")
 }
 
-@Parcelize
-enum class BoltConnectionType(val displayName: String) : Parcelable {
+enum class BoltConnectionType(val displayName: String) {
     BEARING("Bearing Type"),
     SLIP_CRITICAL("Slip-Critical"),
     TENSION("Tension"),
@@ -582,7 +560,6 @@ enum class BoltConnectionType(val displayName: String) : Parcelable {
 /**
  * نتيجة تصميم العناصر المعدنية
  */
-@Parcelize
 data class SteelMemberResult(
     val sectionType: SteelSectionType,
     val memberType: SteelMemberType,
@@ -598,7 +575,7 @@ data class SteelMemberResult(
     val cost: Double,
     val warnings: List<String>,
     val codeNotes: List<String>,
-    val detailedResults: @RawValue Map<String, Any> = emptyMap(),
+    val detailedResults: Map<String, Any> = emptyMap(),
     /**
      * false when a governing check is not implemented for this section (e.g. flexure of a
      * noncompact or slender section without a local-buckling reduction). isSafe then only
@@ -606,14 +583,12 @@ data class SteelMemberResult(
      */
     val assessmentComplete: Boolean = true,
     val incompleteReasons: List<String> = emptyList()
-) : Parcelable
+)
 
-@Parcelize
-enum class SteelMemberType : Parcelable {
+enum class SteelMemberType {
     COLUMN, BEAM, BRACING, TRUSS_MEMBER, GIRDERS
 }
 
-@Parcelize
 data class ConnectionDesignResult(
     val connectionType: ConnectionType,
     val capacity: Double,
@@ -626,18 +601,16 @@ data class ConnectionDesignResult(
     // mm — thickness of the connected plate used in the capacity checks; drawn as the
     // end plate by ProfessionalSteelDrawing/PdfDrawingGenerator (AUDIT 9.20, P1-6).
     val endPlateThickness: Double = 12.0
-) : Parcelable
+)
 
-@Parcelize
 data class BucklingCheckResult(
     val slendernessRatio: Double,
     val criticalStress: Double,
     val bucklingMode: BucklingMode,
     val isSafe: Boolean,
     val codeReference: String
-) : Parcelable
+)
 
-@Parcelize
-enum class BucklingMode : Parcelable {
+enum class BucklingMode {
     FLEXURAL, TORSIONAL, FLEXURAL_TORSIONAL, LOCAL
 }

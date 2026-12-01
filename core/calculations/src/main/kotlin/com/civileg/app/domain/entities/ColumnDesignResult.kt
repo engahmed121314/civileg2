@@ -1,14 +1,11 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
 /**
  * Comprehensive Column Design Result
  * Based on ECP 203 (Egyptian Code) - Eng. Yasser El-Leathy's Notes
  * Covers: Slenderness, K-factors, Additional Moments, Flexure, Shear, Ties
  */
-@Parcelize
 data class ColumnDesignResult(
     // ===== INPUT =====
     val columnWidth: Double,          // mm - b (out of plane)
@@ -99,12 +96,11 @@ data class ColumnDesignResult(
 
     // ===== STEP-BY-STEP =====
     val calculationSteps: List<CalculationStep> = emptyList()
-) : Parcelable
+)
 
-@Parcelize
 data class RebarAlternative(
     val count: Int,
     val diameter: Int,
     val area: Double,
     val description: String
-) : Parcelable
+)

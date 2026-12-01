@@ -1,40 +1,33 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
-import kotlinx.parcelize.RawValue
 
 /**
  * جميع أنواع البلاطات الخرسانية المدعومة في التطبيق
  */
-sealed class SlabType(val displayName: String, val codeReference: String) : Parcelable {
+sealed class SlabType(val displayName: String, val codeReference: String) {
     
-    @Parcelize
     data class Solid(
         val thickness: Double,
         val shortSpan: Double,
         val longSpan: Double,
-        val supportConditions: @RawValue SlabSupportConditions
+        val supportConditions: SlabSupportConditions
     ) : SlabType("Solid Slab", "ECP 203-6.2 / ACI 318-8.3")
     
-    @Parcelize
     data class OneWay(
         val thickness: Double,
         val span: Double,
         val width: Double
     ) : SlabType("One-Way Slab", "ECP 203-6.2.1 / ACI 318-8.3.1")
     
-    @Parcelize
     data class TwoWay(
         val thickness: Double,
         val shortSpan: Double,
         val longSpan: Double,
-        val supportConditions: @RawValue SlabSupportConditions,
+        val supportConditions: SlabSupportConditions,
         val dropPanel: Boolean = false,
         val columnCapital: Boolean = false
     ) : SlabType("Two-Way Slab", "ECP 203-6.2.2 / ACI 318-8.4")
     
-    @Parcelize
     data class Hordi(
         val totalThickness: Double,
         val ribWidth: Double,
@@ -42,10 +35,9 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val blockWidth: Double,
         val blockHeight: Double,
         val span: Double,
-        val supportConditions: @RawValue SlabSupportConditions
+        val supportConditions: SlabSupportConditions
     ) : SlabType("Hollow Block (Hordi) Slab", "ECP 203-6.4 / SBC 304-8.4")
     
-    @Parcelize
     data class Waffle(
         val totalThickness: Double,
         val ribWidth: Double,
@@ -53,14 +45,13 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val ribSpacing: Double,
         val shortSpan: Double,
         val longSpan: Double,
-        val supportConditions: @RawValue SlabSupportConditions,
+        val supportConditions: SlabSupportConditions,
         /** Optional positive strip moment kNm/m and adopted web section data. All three or none. */
         val analysisMomentKnMPerM: Double? = null,
         val adoptedEffectiveDepthMm: Double? = null,
         val adoptedSteelAreaMm2PerRib: Double? = null
     ) : SlabType("Waffle Slab", "ACI 318-8.4 / ECP 203-6.4")
     
-    @Parcelize
     data class PostTensioned(
         val thickness: Double,
         val shortSpan: Double,
@@ -68,10 +59,9 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val tendonType: TendonType,
         val prestressForce: Double,
         val eccentricity: Double,
-        val supportConditions: @RawValue SlabSupportConditions
+        val supportConditions: SlabSupportConditions
     ) : SlabType("Post-Tensioned Slab", "ACI 318-24 / ECP 203-9")
 
-    @Parcelize
     data class FlatPlate(
         val thickness: Double,
         val panelLength: Double,
@@ -79,7 +69,6 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val columnSize: Double
     ) : SlabType("Flat Plate", "ACI 318-8.4 / ECP 203-6.5")
 
-    @Parcelize
     data class FlatSlab(
         val thickness: Double,
         val dropPanelThickness: Double,
@@ -89,7 +78,6 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val columnSize: Double
     ) : SlabType("Flat Slab with Drop Panels", "ACI 318-8.4 / ECP 203-6.5")
 
-    @Parcelize
     data class Precast(
         val thickness: Double,
         val width: Double,
@@ -99,24 +87,19 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
     ) : SlabType("Precast Slab", "ACI 318-16 / PCI Design Handbook")
 }
 
-@Parcelize
-enum class TendonType(val displayName: String) : Parcelable { BONDED("Bonded"), UNBONDED("Unbonded"), EXTERNAL("External") }
+enum class TendonType(val displayName: String) { BONDED("Bonded"), UNBONDED("Unbonded"), EXTERNAL("External") }
 
-@Parcelize
-enum class PrestressType(val displayName: String) : Parcelable { PRETENSIONED("Pretensioned"), POSTTENSIONED("Post-tensioned") }
+enum class PrestressType(val displayName: String) { PRETENSIONED("Pretensioned"), POSTTENSIONED("Post-tensioned") }
 
-@Parcelize
 data class SlabSupportConditions(
     val edgeA: EdgeCondition,
     val edgeB: EdgeCondition,
     val edgeC: EdgeCondition,
     val edgeD: EdgeCondition
-) : Parcelable
+)
 
-@Parcelize
-enum class EdgeCondition : Parcelable { FIXED, SIMPLY_SUPPORTED, FREE, CONTINUOUS }
+enum class EdgeCondition { FIXED, SIMPLY_SUPPORTED, FREE, CONTINUOUS }
 
-@Parcelize
 data class SlabDesignResult(
     val requiredReinforcement: Double,
     val providedReinforcement: Double,
@@ -149,7 +132,7 @@ data class SlabDesignResult(
      * adopted steel, or a declared deflection check). FALSE when every assessed check passed
      * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */
     val assessedFailure: Boolean? = null
-) : Parcelable {
+) {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
      * and legacy payloads can never carry it. FALSE for all current results
@@ -158,7 +141,6 @@ data class SlabDesignResult(
         get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != BarBondClass.UNKNOWN
 }
 
-@Parcelize
 data class AdvancedSlabResult(
     val slabType: SlabType,
     val flexureResult: SlabDesignResult,
@@ -173,33 +155,28 @@ data class AdvancedSlabResult(
     val warnings: List<String>,
     val codeNotes: List<String>,
     val waffleReview: WaffleCodeReview? = null
-) : Parcelable
+)
 
-@Parcelize
 data class ReinforcementLayout(
     val topBars: BarLayout,
     val bottomBars: BarLayout,
     val distributionBars: BarLayout?,
     val additionalBars: List<BarLayout>
-) : Parcelable
+)
 
-@Parcelize
 data class BarLayout(
     val diameter: Double,
     val spacing: Double,
     val direction: BarDirection,
     val length: Double,
     val numberOfBars: Int
-) : Parcelable
+)
 
-@Parcelize
-enum class BarDirection : Parcelable { SHORT, LONG, BOTH, DIAGONAL }
+enum class BarDirection { SHORT, LONG, BOTH, DIAGONAL }
 
 /** Sourced partial two-way-joist review, never a complete panel design or fabrication schedule. */
-@Parcelize
-data class WaffleReviewCheck(val name: String, val actual: Double, val limit: Double, val unit: String, val passed: Boolean, val source: String) : Parcelable
+data class WaffleReviewCheck(val name: String, val actual: Double, val limit: Double, val unit: String, val passed: Boolean, val source: String)
 
-@Parcelize
 data class WaffleSectionReview(
     val momentPerRibKnM: Double,
     val effectiveDepthMm: Double,
@@ -211,9 +188,8 @@ data class WaffleSectionReview(
     val phi: Double,
     val phiMnKnM: Double,
     val passed: Boolean
-) : Parcelable
+)
 
-@Parcelize
 data class WaffleCodeReview(
     val referenceLabel: String,
     val geometryChecks: List<WaffleReviewCheck>,
@@ -221,7 +197,7 @@ data class WaffleCodeReview(
     val toppingTemperatureMaxSpacingMm: Double,
     val section: WaffleSectionReview? = null,
     val notes: List<String> = emptyList()
-) : Parcelable {
+) {
     val hasFailure: Boolean get() = geometryChecks.any { !it.passed } || section?.passed == false
     val assessment: String get() = if (hasFailure) "FAIL" else "INCOMPLETE"
 }

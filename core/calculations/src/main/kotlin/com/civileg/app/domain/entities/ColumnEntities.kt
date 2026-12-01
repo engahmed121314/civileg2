@@ -1,33 +1,27 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 import kotlin.math.PI
 
 /**
  * جميع أنواع الأعمدة المدعومة
  */
-sealed class ColumnType(val displayName: String, val codeReference: String) : Parcelable {
+sealed class ColumnType(val displayName: String, val codeReference: String) {
     
-    @Parcelize
     data class Rectangular(
         val width: Double,      // mm
         val depth: Double       // mm
     ) : ColumnType("Rectangular Column", "ECP 203-4.2 / ACI 318-10.3")
     
-    @Parcelize
     data class Circular(
         val diameter: Double    // mm
     ) : ColumnType("Circular Column", "ECP 203-4.2 / ACI 318-10.7")
     
-    @Parcelize
     data class LShaped(
         val legWidth: Double,   // mm
         val legDepth: Double,   // mm
         val thickness: Double   // mm
     ) : ColumnType("L-Shaped Column", "ACI 318-10.3 / Special Section")
     
-    @Parcelize
     data class TShaped(
         val flangeWidth: Double,
         val flangeThickness: Double,
@@ -35,14 +29,12 @@ sealed class ColumnType(val displayName: String, val codeReference: String) : Pa
         val webDepth: Double
     ) : ColumnType("T-Shaped Column", "ACI 318-10.3 / Special Section")
     
-    @Parcelize
     data class Composite(
         val steelArea: Double,      // mm²
         val concreteWidth: Double,  // mm
         val concreteDepth: Double   // mm
     ) : ColumnType("Composite Column", "AISC 360-I1 / ECP 205")
     
-    @Parcelize
     data class Tubular(
         val outerDiameter: Double,
         val innerDiameter: Double
@@ -61,8 +53,7 @@ sealed class ColumnType(val displayName: String, val codeReference: String) : Pa
 /**
  * أنواع الأسقف المتصلة بالعمود
  */
-@Parcelize
-enum class ConnectedSlabType(val displayName: String) : Parcelable {
+enum class ConnectedSlabType(val displayName: String) {
     SOLID("Solid Slab / مصمتة"),
     FLAT("Flat Slab / مسطحة"),
     HORDI("Hordi Slab / هوردي")
@@ -71,14 +62,12 @@ enum class ConnectedSlabType(val displayName: String) : Parcelable {
 /**
  * ظروف تثبيت الأعمدة
  */
-@Parcelize
 data class ColumnEndConditions(
     val topCondition: EndCondition,
     val bottomCondition: EndCondition
-) : Parcelable
+)
 
-@Parcelize
-enum class EndCondition(val displayName: String, val effectiveLengthFactor: Double) : Parcelable {
+enum class EndCondition(val displayName: String, val effectiveLengthFactor: Double) {
     FIXED("Fixed", 0.65),
     PINNED("Pinned/Hinged", 1.0),
     ROLLER("Roller", 1.0),
@@ -89,7 +78,6 @@ enum class EndCondition(val displayName: String, val effectiveLengthFactor: Doub
 /**
  * نتيجة تصميم متقدمة للأعمدة
  */
-@Parcelize
 data class AdvancedColumnResult(
     val columnType: ColumnType,
     val axialCapacity: Double,
@@ -106,12 +94,11 @@ data class AdvancedColumnResult(
     val codeNotes: List<String>,
     val steelWeightPerMeter: Double = 0.0,
     val concreteVolumePerMeter: Double = 0.0
-) : Parcelable
+)
 
 /**
  * Column shear design result — used by ECPColumn, ACIColumn, SBCColumn
  */
-@Parcelize
 data class ColumnShearDesignResult(
     val Vu: Double,                   // factored shear force (kN)
     val Vc: Double,                   // concrete shear capacity (kN)
@@ -127,34 +114,31 @@ data class ColumnShearDesignResult(
     val isSafe: Boolean,
     val utilizationRatio: Double = 0.0,
     val codeNotes: List<String> = emptyList()
-) : Parcelable
+)
 
-@Parcelize
 data class BiaxialCheckResult(
     val mxRatio: Double,
     val myRatio: Double,
     val interactionFactor: Double,
     val isSafe: Boolean,
     val formula: String
-) : Parcelable
+)
 
-@Parcelize
 data class PunchingCheckResult(
     val appliedShear: Double,
     val capacity: Double,
     val isSafe: Boolean,
     val hasCap: Boolean,
     val criticalPerimeter: Double
-) : Parcelable
+)
 
 /**
  * Slenderness check result per ECP 203 §4-2-3
  */
-@Parcelize
 data class SlendernessCheckResult(
     val slendernessRatio: Double,       // λ = KL/r
     val threshold: Double,              // 15 (braced) or 10 (unbraced)
     val isShortColumn: Boolean,         // λ ≤ threshold
     val isBraced: Boolean,
     val recommendation: String
-) : Parcelable
+)

@@ -1,12 +1,9 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
 /**
  * نتائج التحقق من الترخيم (Deflection)
  */
-@Parcelize
 data class DeflectionCheckResult(
     val immediateDeflection: Double = 0.0,
     val longTermDeflection: Double = 0.0,
@@ -17,12 +14,11 @@ data class DeflectionCheckResult(
     val message: String = "",
     val recommendation: String = "",
     val warnings: List<String> = emptyList()
-) : Parcelable
+)
 
 /**
  * نتائج التحقق من القص (Shear)
  */
-@Parcelize
 data class ShearCheckResult(
     val appliedShear: Double = 0.0,
     val shearCapacity: Double = 0.0,
@@ -35,9 +31,8 @@ data class ShearCheckResult(
      *  that nothing failed; it is NOT a pass. Consumers must show NOT ASSESSED / preliminary, never PASS or FAIL. */
     val assessed: Boolean = true,
     val notAssessedReason: String? = null
-) : Parcelable
+)
 
-@Parcelize
 data class StirrupZone(
     val name: String,
     val startLocation: Double, // mm
@@ -46,12 +41,11 @@ data class StirrupZone(
     val numLegs: Int = 2,
     val diameter: Int = 8,
     val description: String = ""
-) : Parcelable
+)
 
 /**
  * نتائج تسليح القص (للكمرات)
  */
-@Parcelize
 data class ShearReinforcementResult(
     val concreteShearCapacity: Double = 0.0,
     val requiredArea: Double = 0.0,
@@ -66,34 +60,31 @@ data class ShearReinforcementResult(
     val utilizationRatio: Double = 0.0,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
-) : Parcelable
+)
 
 /**
  * نتائج التحقق من عرض الشروخ (Crack Width)
  */
-@Parcelize
 data class CrackWidthCheckResult(
     val calculatedWidth: Double = 0.0,
     val allowableWidth: Double = 0.0,
     val isSafe: Boolean = true,
     val codeReference: String = ""
-) : Parcelable
+)
 
 /**
  * نتائج التحقق من طول التماسك (Development Length)
  */
-@Parcelize
 data class DevelopmentLengthCheckResult(
     val requiredLength: Double = 0.0,
     val availableLength: Double = 0.0,
     val isSafe: Boolean = true,
     val codeReference: String = ""
-) : Parcelable
+)
 
 /**
  * نتائج التحقق من الثقب (Punching Shear)
  */
-@Parcelize
 data class PunchingShearCheckResult(
     val appliedShear: Double = 0.0,
     val shearCapacity: Double = 0.0,
@@ -103,12 +94,11 @@ data class PunchingShearCheckResult(
     val shearHeadsRequired: Boolean = false,
     val codeReference: String = "",
     val warnings: List<String> = emptyList()
-) : Parcelable
+)
 
 /**
  * حسابات ما بعد الشد (Post Tension)
  */
-@Parcelize
 data class PostTensionCalculations(
     val prestressForce: Double = 0.0,
     val losses: PrestressLosses = PrestressLosses(),
@@ -117,9 +107,8 @@ data class PostTensionCalculations(
     val stressAtTransfer: Double = 0.0,
     val stressAtService: Double = 0.0,
     val isSafe: Boolean = true
-) : Parcelable
+)
 
-@Parcelize
 data class PrestressLosses(
     val elasticShortening: Double = 0.0,
     val creep: Double = 0.0,
@@ -129,13 +118,12 @@ data class PrestressLosses(
     val anchorage: Double = 0.0,
     val totalLoss: Double = 0.0,
     val totalLossPercentage: Double = 0.0
-) : Parcelable
+)
 
 /**
  * شروط التثبيت (Support Conditions)
  */
-@Parcelize
-enum class SupportCondition : Parcelable { 
+enum class SupportCondition { 
     SIMPLY_SUPPORTED, 
     CONTINUOUS, 
     CANTILEVER 
@@ -144,8 +132,7 @@ enum class SupportCondition : Parcelable {
 /**
  * موقع سيخ التسليح (Bar Location)
  */
-@Parcelize
-enum class BarLocation : Parcelable { 
+enum class BarLocation { 
     TOP, 
     BOTTOM, 
     SIDE 
@@ -154,8 +141,7 @@ enum class BarLocation : Parcelable {
 /**
  * نوع طلاء الحديد (Coating Type)
  */
-@Parcelize
-enum class CoatingType : Parcelable { 
+enum class CoatingType { 
     UNCOATED, 
     EPOXY_COATED, 
     GALVANIZED 
@@ -164,7 +150,6 @@ enum class CoatingType : Parcelable {
 /**
  * ملخص المشروع (Project Summary)
  */
-@Parcelize
 data class ProjectSummary(
     val totalConcrete: Double = 0.0,
     val totalSteel: Double = 0.0,
@@ -178,4 +163,4 @@ data class ProjectSummary(
     val costBreakdown: Map<String, Double> = emptyMap(),
     /** Non-null = totals exclude withheld quantities/costs (e.g. flat-slab steel); show as a partial known subtotal, not a project total. */
     val partialCostNote: String? = null
-) : Parcelable
+)
