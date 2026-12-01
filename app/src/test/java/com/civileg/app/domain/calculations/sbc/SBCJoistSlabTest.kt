@@ -196,10 +196,11 @@ class SBCJoistSlabTest {
         // joist factor; ECP Eq.4-29 concrete-only 0.16·√(fcu/γc)·bw·d with NO φ factor
         // and d=211 from interface defaults (cover25+link8+bar12/2).
         assertEquals(0.25 * sqrt(30.0 / 1.5) * 150.0 * 220.0 / 1000.0 * 0.75, sbcResult.shearCapacity, 1e-9)
-        assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 219.0 / 1000.0 * 0.75 * 1.1, aciResult.shearCapacity, 1e-9)
+        // ACI hordi path: shear is NOT ASSESSED (formula not sourced to the supplied SBC text), so no number is reported.
+        assertTrue(aciResult.shearCapacity.isNaN())
+        assertTrue(aciResult.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
+        assertFalse(aciResult.isSafe)
         assertEquals(0.16 * sqrt(30.0 / 1.5) * 150.0 * 211.0 / 1000.0, ecpResult.shearCapacity, 1e-9)
-        assertTrue("SBC shear=${sbcResult.shearCapacity}, ACI shear=${aciResult.shearCapacity}",
-            sbcResult.shearCapacity > aciResult.shearCapacity)
 
         // Different flexural widths: ECP web-only estimate (no flange credit) cannot
         // solve this demand on a 150 mm rib and must say so; SBC effective flange and

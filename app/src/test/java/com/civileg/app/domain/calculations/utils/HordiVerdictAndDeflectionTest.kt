@@ -47,30 +47,38 @@ class HordiVerdictAndDeflectionTest {
             barBondClass = bond, supportCondition = support, loadingApplicability = loading)
 
     @Test fun `all inputs declared and passing is COMPLETE`() {
-        val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.DEFORMED)
+        val r = ecp(10.0, 5.0, 4000.0, ss, ordinary, BarBondClass.DEFORMED)
         assertEquals(HordiVerdict.Kind.COMPLETE, HordiVerdict.classify(r).kind)
     }
 
+    @Test fun `T-section delta makes span 4500 over t 250 a deflection FAIL`() {
+        // 4500/250 = 18.0 > 20.59 x 0.80 (b/B = 150/600 = 0.25, Fig 4-32, Table 4-10 note هـ) = 16.47
+        val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.DEFORMED)
+        val v = HordiVerdict.classify(r)
+        assertEquals(HordiVerdict.Kind.FAIL, v.kind)
+        assertTrue(v.failReasons.any { it.contains("adjusted limit 16.47") && it.contains("delta 0.800") })
+    }
+
     @Test fun `unknown deflection exemption is INCOMPLETE and never safe`() {
-        val r = ecp(10.0, 5.0, 4500.0, SlabSupportCondition.UNSPECIFIED, ordinary, BarBondClass.DEFORMED)
+        val r = ecp(10.0, 5.0, 4000.0, SlabSupportCondition.UNSPECIFIED, ordinary, BarBondClass.DEFORMED)
         assertFalse(r.isSafe)
         val v = HordiVerdict.classify(r)
         assertEquals(HordiVerdict.Kind.INCOMPLETE, v.kind)
         assertTrue(v.inputsNeeded.isNotEmpty())
-        val u = ecp(10.0, 5.0, 4500.0, ss, DeflectionLoadingApplicability.UNDECLARED, BarBondClass.DEFORMED)
+        val u = ecp(10.0, 5.0, 4000.0, ss, DeflectionLoadingApplicability.UNDECLARED, BarBondClass.DEFORMED)
         assertFalse(u.isSafe)
         assertEquals(HordiVerdict.Kind.INCOMPLETE, HordiVerdict.classify(u).kind)
     }
 
     @Test fun `unknown bond class is INCOMPLETE not FAIL`() {
-        val r = ecp(10.0, 5.0, 4500.0, ss, ordinary, BarBondClass.UNKNOWN)
+        val r = ecp(10.0, 5.0, 4000.0, ss, ordinary, BarBondClass.UNKNOWN)
         assertFalse(r.isSafe)
         assertEquals(HordiVerdict.Kind.INCOMPLETE, HordiVerdict.classify(r).kind)
     }
 
     @Test fun `failed check outranks incomplete when inputs are also missing`() {
         // shear far above concrete-only capacity AND bond unknown AND support unspecified
-        val r = ecp(10.0, 500.0, 4500.0, SlabSupportCondition.UNSPECIFIED, ordinary, BarBondClass.UNKNOWN)
+        val r = ecp(10.0, 500.0, 4000.0, SlabSupportCondition.UNSPECIFIED, ordinary, BarBondClass.UNKNOWN)
         val v = HordiVerdict.classify(r)
         assertEquals(HordiVerdict.Kind.FAIL, v.kind)
         assertTrue(v.failReasons.isNotEmpty())
