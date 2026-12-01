@@ -9,7 +9,7 @@ kotlin {
     // iOS targets only compile on macOS with Xcode. Gradle skips them on Linux.
     iosArm64()
     iosSimulatorArm64()
-    iosX64()
+    // iosX64 omitted: Compose Multiplatform 1.12 does not publish it (Gradle reported it unresolved).
 
     sourceSets {
         commonMain.dependencies {
