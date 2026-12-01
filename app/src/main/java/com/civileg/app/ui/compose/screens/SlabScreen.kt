@@ -82,6 +82,8 @@ fun SlabScreen(
     var liveLoad by remember { mutableStateOf("3.0") }
     var thickness by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("25") }
+    /** (previous code was ECP, the cleared number, new code): set when a code switch clears the strength field, dropped on the next edit of it. */
+    var strengthNotice by remember { mutableStateOf<Triple<Boolean, String, DesignCode>?>(null) }
     var fy by remember { mutableStateOf("360") }
     var preferredDiameter by remember { mutableStateOf("12") }
     // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
@@ -223,7 +225,16 @@ fun SlabScreen(
                                 DropdownMenuItem(
                                     text = { AppText(code.displayName) },
                                     onClick = {
-                                        if (selectedCode != code) viewModel.clearResult()
+                                        if (selectedCode != code) {
+                                            viewModel.clearResult()
+                                            // The strength entry changes meaning between ECP (fcu, cube) and SBC/ACI (f'c, cylinder). No conversion factor is printed in either code,
+                                            // so none is applied: the field is cleared and the notice below keeps the old number visible.
+                                            if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
+                                                strengthNotice = Triple(selectedCode == DesignCode.ECP, fcu, code)
+                                                fcu = ""
+                                                form.clear("fcu")
+                                            }
+                                        }
                                         selectedCode = code
                                         expandedCode = false
                                     }
@@ -283,12 +294,21 @@ fun SlabScreen(
             reg("fcu", "fy")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null; touch("fcu") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
             }
             
+            strengthNotice?.let { n ->
+                item {
+                    AppText(
+                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
+                        fontSize = 12.sp, color = Color(0xFFE65100)
+                    )
+                }
+            }
+
             reg("thickness", "preferredDiameter")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {

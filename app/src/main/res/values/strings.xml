@@ -3082,6 +3082,8 @@
     <string name="slab_verdict_incomplete">INCOMPLETE</string>
     <string name="slab_verdict_preliminary">PRELIMINARY</string>
     <string name="slab_verdict_safe">SAFE</string>
+    <string name="slab_fcu_cleared">fcu %1$s was cleared: the selected code uses f\'c (cylinder). No cube to cylinder conversion is applied, enter f\'c.</string>
+    <string name="slab_fc_cleared">f\'c %1$s was cleared: the selected code uses fcu (cube). No cylinder to cube conversion is applied, enter fcu.</string>
     <string name="slab_moment_my">Moment My</string>
     <string name="slab_punching_label">Punching</string>
     <string name="slab_punching_safe">SAFE ✓</string>

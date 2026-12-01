@@ -3085,6 +3085,8 @@
     <string name="slab_verdict_incomplete">غير مكتمل</string>
     <string name="slab_verdict_preliminary">مبدئي</string>
     <string name="slab_verdict_safe">آمن</string>
+    <string name="slab_fcu_cleared">تم مسح fcu %1$s لأن الكود المختار يستخدم f\'c (أسطوانة). لا يوجد تحويل بين المكعب والأسطوانة، أدخل f\'c.</string>
+    <string name="slab_fc_cleared">تم مسح f\'c %1$s لأن الكود المختار يستخدم fcu (مكعب). لا يوجد تحويل بين الأسطوانة والمكعب، أدخل fcu.</string>
     <string name="slab_moment_my">عزم My</string>
     <string name="slab_punching_label">القص الثاقب</string>
     <string name="slab_punching_safe">آمن ✓</string>
