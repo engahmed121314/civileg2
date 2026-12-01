@@ -433,13 +433,12 @@ class ECPFooting : FootingDesign {
     // ===================== القاعدة المشتركة =====================
     // COMB-ECP-ROUTE-1: route through the specialized ECPCombinedFooting (exact statics: bottom steel
     // at the overhangs, TOP steel at the zero-shear point between columns, transverse strips, punching
-    // perimeter truncated at the footing edge, one-way shear at d from the column face). The previous
-    // body here used approximate statics (negative moment taken as the longer-cantilever moment) and
-    // treated the interface loads as ultimate while the SBC/ACI implementations treat them as service.
-    // Interface loads are FACTORED (ultimate), the same convention as the SBC/ACI combined ports and the isolated footing, and the
-    // contract LoadCombination.getFactorForCode documents: P_service = P_factored / factor. This path used to multiply the interface
-    // load by the factor and hand the same factor to the engine to recover service, which designed the plan and the steel for 1.5x
-    // the Pu the field is labelled with. The factor is still handed to the engine so its service recovery is exact for any combination.
+    // perimeter truncated at the footing edge, one-way shear at d/2 from the column face).
+    // Interface loads are FACTORED (ultimate), the same convention as the SBC/ACI combined ports and the
+    // isolated footing, and the contract LoadCombination.getFactorForCode documents: P_service = P_factored / factor.
+    // This path used to multiply the interface load by the factor and hand the same factor to the engine to
+    // recover service, which designed the plan and the steel for 1.5x the Pu the field is labelled with.
+    // The factor is still handed to the engine so its service-level recovery is exact for any load combination.
     override fun designCombinedFooting(
         fcu: Double,
         fy: Double,
@@ -548,6 +547,17 @@ class ECPFooting : FootingDesign {
             maxSoilPressure = r.qMax / factor,
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
+            // One-way shear (ECP 203-2025 6-7-2-3-2, printed p.6-71): carried so the screen can name the check that failed instead of only
+            // printing an unsafe verdict. r.isSafe already includes it; this row is what makes the reason visible.
+            oneWayShearCheck = ShearCheckResult(
+                appliedShear = r.oneWayShearVu,
+                shearCapacity = r.oneWayShearVc,
+                isSafe = r.oneWayShearSafe,
+                utilizationRatio = if (r.oneWayShearVc > 0.0) r.oneWayShearVu / r.oneWayShearVc else Double.POSITIVE_INFINITY,
+                criticalSection = r.effectiveDepth / 2.0,
+                warnings = if (r.oneWayShearSafe) emptyList()
+                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed p.6-71) - increase the thickness")
+            ),
             isSafe = r.isSafe,
             warnings = r.warnings,
             codeNotes = codeNotes,

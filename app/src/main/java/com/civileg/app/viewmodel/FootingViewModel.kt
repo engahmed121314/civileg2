@@ -88,7 +88,9 @@ class FootingViewModel @Inject constructor(
         excavationDepthM: Double,
         workingSpaceM: Double,
         blindingThicknessM: Double,
-        column: com.civileg.app.utils.ColumnStarterData? = null
+        column: com.civileg.app.utils.ColumnStarterData? = null,
+        /** Combined footing depth, mm, from the screen's thickness field. */
+        combinedThickness: Double = 600.0
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -121,7 +123,8 @@ class FootingViewModel @Inject constructor(
                     p2 = p2,
                     distance = distance,
                     maxLeft = maxLeft,
-                    maxRight = maxRight
+                    maxRight = maxRight,
+                    combinedThickness = combinedThickness
                 )
                 
                 // Validate Footing

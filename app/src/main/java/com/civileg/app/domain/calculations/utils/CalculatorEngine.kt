@@ -2137,7 +2137,9 @@ class CalculatorEngine @Inject constructor(
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
-        ps: Double? = null
+        ps: Double? = null,
+        /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
+        combinedThickness: Double = 600.0
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -2145,6 +2147,7 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("soil", soil)
         InputGuard.positive("colB", colB)
         InputGuard.positive("colT", colT)
+        InputGuard.positive("combinedThickness", combinedThickness)
 
         val domainCode = code
         maxLeft?.let { InputGuard.positive("maxLeft", it) }
@@ -2154,7 +2157,9 @@ class CalculatorEngine @Inject constructor(
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
 
-        val initialDepth = 600.0
+        // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
+        // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
+        val initialDepth = if (type == FootingType.COMBINED) combinedThickness else 600.0
 
         if (type == FootingType.COMBINED && p2 > 0.0 && distance > 0.0) {
             val combinedRes = footingEngine.designCombinedFooting(
@@ -2212,6 +2217,12 @@ class CalculatorEngine @Inject constructor(
                     isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
                     notAssessed = !combinedRes.punchingShearCheck.assessed),
                 DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe)
+            ) + listOfNotNull(
+                // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
+                // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
+                combinedRes.oneWayShearCheck?.let {
+                    DesignSafetyCheck("One-way Shear", it.appliedShear, it.shearCapacity, "kN", it.isSafe)
+                }
             )
             return FootingResult(
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
