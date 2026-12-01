@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.*
-import io.mockk.mockk
 import org.junit.Assert.*
 import org.junit.Test
 
