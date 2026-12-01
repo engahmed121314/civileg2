@@ -233,7 +233,7 @@ fun ProfessionalSoilStructureDrawing(
         val blockTopLeft = drawMeasuredSheetBlock(
             summary = resultSummary,
             drawingTitle = "Soil-Structure Interaction",
-            designCode = codeLabel,
+            designCode = "Statics (code not applied)",
             right = W - margin * 0.3f,
             bottom = H - margin * 0.3f,
             cfg = cfg
@@ -243,11 +243,7 @@ fun ProfessionalSoilStructureDrawing(
             y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
             size = cfg.annotationTextSmall * 1.4f
         )
-        drawScaleBar(
-            x = margin, y = H - cfg.margin * 0.8f,
-            scale = 0.05f, realLengthMm = 1000f,
-            cfg = cfg
-        )
+        drawTextAnnotated("NTS", margin, H - cfg.margin * 0.8f, DrawingColorDefaults.DimensionWhite, cfg.annotationTextSmall)
     }
 }
 

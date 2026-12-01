@@ -127,6 +127,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     "Average Pressure" to "${"%.1f".format(res.bearing.averagePressureKpa)} kPa",
                     "F.S Overturning" to com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning),
                     "Verdict" to res.verdict,
+                    "Basis" to "Statics vs entered allowable pressure; selected design code not applied",
                     "F.S Sliding" to (if (res.stability.factorOfSafetySliding.isInfinite()) "-" else "%.2f".format(res.stability.factorOfSafetySliding)),
                     "q_allow / q_max" to "${"%.2f".format(res.stability.factorOfSafetyBearing)}"
                 )

@@ -52,10 +52,13 @@ fun SoilStructureScreen(
     var fy by remember { mutableStateOf("360") }
     var embedmentDepthMm by remember { mutableStateOf("1500") }
     var horizontalForceKN by remember { mutableStateOf("") }
+    var columnWidthMm by remember { mutableStateOf("500") }
+    var columnDepthMm by remember { mutableStateOf("500") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val inputsValid = listOf(
         foundationLengthMm, foundationWidthMm, foundationThicknessMm, columnLoadKN,
-        soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm
+        soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm,
+        columnWidthMm, columnDepthMm
     ).all { it.toDoubleOrNull() != null } &&
         (momentKNm.isBlank() || momentKNm.toDoubleOrNull() != null) &&
         (horizontalForceKN.isBlank() || horizontalForceKN.toDoubleOrNull() != null)
@@ -79,6 +82,11 @@ fun SoilStructureScreen(
                 .padding(16.dp)
         ) {
             DesignSectionHeader(title = "بيانات الأساس والتربة")
+            AppText(
+                text = "ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود للرسم فقط.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -116,6 +124,12 @@ fun SoilStructureScreen(
                 }
                 item {
                     DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+                item {
+                    DesignInputField(value = columnWidthMm, label = "عرض العمود للرسم فقط (mm)", onValueChange = { columnWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+                item {
+                    DesignInputField(value = columnDepthMm, label = "عمق العمود للرسم فقط (mm)", onValueChange = { columnDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 }
                 item {
                     DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm)", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
@@ -222,6 +236,8 @@ fun SoilStructureScreen(
                         slidingFS = res.stability.factorOfSafetySliding,
                         bearingFS = res.stability.factorOfSafetyBearing,
                         cover = 75.0,
+                        columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
+                        columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
                         designCode = selectedCode,
                         modifier = Modifier.fillMaxSize()
                     )

@@ -8,7 +8,7 @@ class ACISOilStructure : SoilStructureInteraction {
     override fun design(inputs: SoilStructureInteraction.Inputs): SoilStructureInteraction.Result =
         SoilStructureCommon.run(
             inputs,
-            "ACI 318: soil pressure under the foundation",
-            listOf("Pressures from static equilibrium: q = P/A ± M/Z")
+            "توزيع ضغوط التربة تحت الأساس (إحصاء)",
+            listOf("الضغوط وفحص عدم الشد محسوبة من الاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت، والكود المختار لا يغيّر هذه النتائج")
         )
 }
