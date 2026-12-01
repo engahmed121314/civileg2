@@ -86,6 +86,7 @@ object WaffleBeamDesign {
         warnings.addAll(ribX.warnings)
         notes.addAll(ribX.codeNotes.map { "X: $it" })
         notes.addAll(ribY.codeNotes.map { "Y: $it" })
+        notes.add("Rib flexure is computed on the ${"%.0f".format(bw)} mm rectangular web alone; the ${"%.0f".format(input.toppingThickness)} mm topping flange is ignored, which is conservative: a T-section would resist more than the printed capacity.")
 
         // ── Solid part and void layout (El-Leithy p.121-124) ──
         val xReq = WaffleBeamLayout.MIN_SOLID_MM
