@@ -177,7 +177,7 @@ class WaffleScopeRegressionTest {
         assertEquals(11.33, r.ribDesignY!!.shearDemandKn, 0.01)
         assertEquals(452.0, r.ribDesign!!.flexureReinforcement.providedArea, 1.0)
         assertEquals(226.0, r.ribDesignY!!.flexureReinforcement.providedArea, 1.0)
-        val deep = engine.design(beam.copy(ribHeight = 350.0))
+        val deep = engine.design(beam)
         assertTrue(deep.ribDesign!!.shearDemandKn.isNaN())
     }
 
@@ -194,11 +194,11 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
-        // ECP 203-2025 4-2-2-1-6(د)(2) p.4-23: limit = max(250, 2.5 ts, larger part/2) = max(250, 125, 300) = 300 mm.
-        val inside = engine.design(beam)
+        // ECP 203-2025 4-2-2-1-6(د)(2) p.4-23: limit = max(250, 2.5 ts, stem/2) = max(250, 125, 75) = 250 mm, so the 300 mm default is already outside it.
+        val inside = engine.design(beam.copy(ribHeight = 250.0))
         assertTrue(inside.ribDesign!!.shearReinforcement.concreteShearCapacity.isFinite())
         assertTrue(inside.ribDesign!!.shearReinforcement.isSafe)
-        val deep = engine.design(beam.copy(ribHeight = 350.0))
+        val deep = engine.design(beam)
         val rib = deep.ribDesign!!
         assertTrue(rib.shearReinforcement.concreteShearCapacity.isNaN())
         assertFalse(rib.shearReinforcement.isSafe)

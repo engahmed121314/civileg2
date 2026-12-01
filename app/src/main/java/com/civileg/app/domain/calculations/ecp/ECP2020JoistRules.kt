@@ -105,19 +105,19 @@ object ECP2020JoistRules {
 
     /** §4-2-2-1-6(د)(2), ECP 203-2025 printed p. 4-23 (PDF103, read at 300 dpi): concrete-only shear design per Eq (4-29) is
      * allowed for buried beams and hollow-block slabs when the depth does not exceed 250 mm, 2.5 x the T-flange thickness,
-     * or half the width of the larger part. [largerPartWidthMm] is the flange width of a T or hollow-block rib, NOT the web.
+     * or half the stem width (عرض الجذع), whichever is larger. [stemWidthMm] is the web (stem) width of the rib, as printed.
      * [toppingMm] = 0 means the flange thickness was not supplied, so that alternative drops out (stricter, never wider).
      * Passing this limit is not the shear demand check or full detailing.
      */
-    fun concreteOnlyDepthLimitMm(toppingMm: Double, largerPartWidthMm: Double): Double {
+    fun concreteOnlyDepthLimitMm(toppingMm: Double, stemWidthMm: Double): Double {
         require(toppingMm.isFinite() && toppingMm >= 0)
-        require(largerPartWidthMm.isFinite() && largerPartWidthMm > 0)
-        return maxOf(250.0, 2.5 * toppingMm, largerPartWidthMm / 2.0)
+        require(stemWidthMm.isFinite() && stemWidthMm > 0)
+        return maxOf(250.0, 2.5 * toppingMm, stemWidthMm / 2.0)
     }
 
-    fun concreteOnlyGeometryEligible(depthMm: Double, toppingMm: Double, largerPartWidthMm: Double): Boolean {
+    fun concreteOnlyGeometryEligible(depthMm: Double, toppingMm: Double, stemWidthMm: Double): Boolean {
         require(depthMm.isFinite() && depthMm > 0)
-        return depthMm <= concreteOnlyDepthLimitMm(toppingMm, largerPartWidthMm)
+        return depthMm <= concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
     }
 
     /** Table4-13, doc4-71 / PDF201: general elements, including ribs,

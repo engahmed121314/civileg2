@@ -101,13 +101,13 @@ object WaffleBeamDesign {
         val ribY = d.designRib(input.fcu, input.fy, bw, input.ribHeight, spacing, spanY, shareY * wu, com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, input.clearCover, input.toppingThickness)
 
         // ── Concrete-only shear eligibility, ECP 203-2025 4-2-2-1-6(د)(2) p.4-23 ──
-        // The larger part of a hollow-block rib section is the flange, whose width here is the rib spacing.
+        // Half the stem (rib web) width, as printed: عرض الجذع.
         val shearLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
-            .concreteOnlyDepthLimitMm(input.toppingThickness, spacing)
+            .concreteOnlyDepthLimitMm(input.toppingThickness, bw)
         val shearEligible = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
-            .concreteOnlyGeometryEligible(input.ribHeight, input.toppingThickness, spacing)
+            .concreteOnlyGeometryEligible(input.ribHeight, input.toppingThickness, bw)
         if (!shearEligible) {
-            notes.add("Concrete-only rib shear is not permitted here: h = ${"%.0f".format(input.ribHeight)} mm > limit ${"%.0f".format(shearLimitMm)} mm = max(250 mm, 2.5 ts = ${"%.0f".format(2.5 * input.toppingThickness)} mm, flange/2 = ${"%.0f".format(spacing / 2.0)} mm) (ECP 203-2025 4-2-2-1-6(د)(2) p.4-23). Next step: design shear links for the ribs, or reduce the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the flange (rib spacing) so that half of it reaches ${"%.0f".format(input.ribHeight)} mm. No links are designed on this page.")
+            notes.add("Concrete-only rib shear is not permitted here: h = ${"%.0f".format(input.ribHeight)} mm > limit ${"%.0f".format(shearLimitMm)} mm = max(250 mm, 2.5 ts = ${"%.0f".format(2.5 * input.toppingThickness)} mm, stem/2 = ${"%.0f".format(bw / 2.0)} mm) (ECP 203-2025 4-2-2-1-6(د)(2) p.4-23). Next step: design shear links for the ribs, or reduce the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(input.ribHeight)} mm. No links are designed on this page.")
         }
         warnings.addAll(ribY.warnings.map { "Ribs along Y: $it" })
         warnings.addAll(ribX.warnings)
@@ -169,7 +169,7 @@ object WaffleBeamDesign {
         checks.add(1, SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", passed = ribY.isSafe))
         if (!shearEligible) {
             checks.add(2, SafetyCheckItem(
-                "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, flange width/2) (ECP 203-2025 4-2-2-1-6(د)(2) p.4-23)",
+                "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2) p.4-23)",
                 input.ribHeight, shearLimitMm, "mm", passed = false))
         }
         val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk && geometryOk

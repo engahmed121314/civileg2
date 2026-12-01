@@ -106,15 +106,15 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         // Concrete-only shear is permitted only inside the depth limit of 4-2-2-1-6(د)(2) p.4-23.
-        // The larger part of a hollow-block rib section is the flange, whose width here is the rib spacing.
+        // The printed clause says half the stem width (عرض الجذع), whichever is larger: the stem is the rib web.
         val toppingMm = maxOf(toppingThickness, 0.0)
-        val flangeWidthMm = ribSpacing
+        val stemWidthMm = ribWidth
         val shearLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
-            .concreteOnlyDepthLimitMm(toppingMm, flangeWidthMm)
+            .concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
         val shearEligible = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
-            .concreteOnlyGeometryEligible(ribHeight, toppingMm, flangeWidthMm)
+            .concreteOnlyGeometryEligible(ribHeight, toppingMm, stemWidthMm)
         val shearInadmissible: String? = if (shearEligible) null else
-            "Rib shear NOT ASSESSED: ECP 203-2025 4-2-2-1-6(د)(2) p.4-23 permits concrete-only shear design of a hollow-block rib only when the depth does not exceed max(250 mm, 2.5 x flange thickness, flange width/2) = ${"%.0f".format(shearLimitMm)} mm, and this rib is ${"%.0f".format(ribHeight)} mm. Next step: design shear links for the rib, or bring the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the flange so that half of it reaches ${"%.0f".format(ribHeight)} mm. None of these is designed on this page"
+            "Rib shear NOT ASSESSED: ECP 203-2025 4-2-2-1-6(د)(2) p.4-23 permits concrete-only shear design of a hollow-block rib only when the depth does not exceed max(250 mm, 2.5 x flange thickness, stem width/2) = ${"%.0f".format(shearLimitMm)} mm, and this rib is ${"%.0f".format(ribHeight)} mm. Next step: design shear links for the rib, or bring the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(ribHeight)} mm. None of these is designed on this page"
         val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
