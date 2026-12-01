@@ -1,0 +1,39 @@
+name: shared/ui JVM tests (standalone)
+
+# Closes the gap that the Android workflow does not exercise shared/ui.
+# Runs only for the shared-ui review branch or by hand. No secrets, no signing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "review/shared-ui-kmp" ]
+    paths:
+      - "shared/ui/**"
+      - ".github/workflows/shared-ui-jvmtest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  jvmtest:
+    name: shared/ui jvmTest (JDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Run jvmTest (compiles commonMain + jvm)
+        run: ./gradlew --project-dir shared/ui jvmTest --no-daemon --console=plain
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          t=f=e=s=0
+          for p in glob.glob('shared/ui/build/test-results/**/*.xml', recursive=True):
+              r=E.parse(p).getroot()
+              t+=int(r.get('tests',0)); f+=int(r.get('failures',0)); e+=int(r.get('errors',0)); s+=int(r.get('skipped',0))
+          print(f"SHAREDUI-TESTSUMMARY {t} tests, {f} failures, {e} errors, {s} skipped")
+          PY
