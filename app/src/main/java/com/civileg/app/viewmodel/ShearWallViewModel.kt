@@ -61,6 +61,56 @@ data class ShearWallUiState(
     val errors: List<String> = emptyList()
 )
 
+/** Rows of the PDF inputs table, from the calculated snapshot. d and hu are printed for ECP only (the other engines do not use them). */
+internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
+    val inputsMap = mapOf(
+        "Wall Type" to state.wallType.displayName,
+        "Wall Shape" to state.wallShape,
+        "Wall Length" to "${state.wallLength} mm",
+        "Wall Thickness" to "${state.wallThickness} mm",
+        "Story Height" to "${state.storyHeight} m",
+        "Number of Stories" to state.numberOfStories,
+        (if (state.designCode != "ECP") "f'c (cylinder)" else "f'cu") to "${state.fcu} MPa",
+        "fy" to "${state.fy} MPa",
+        "fyv" to "${state.fyv} MPa",
+        "Pu" to "${state.axialLoad} kN",
+        "Vu" to "${state.shearForce} kN",
+        "Mu" to "${state.bendingMoment} kN.m",
+        "Design Code" to state.designCode
+    ).toMutableMap().also { m ->
+        if (state.designCode == "ECP") {
+            m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
+            m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
+        }
+    }
+    return inputsMap
+}
+
+/** Rows of the PDF results table for the calculated snapshot [state]. Rows that exist for one code only are printed for that code only. */
+internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult): Map<String, String> {
+    val resultsMap = mutableMapOf(
+        "Overall verdict" to res.verdict.name,
+        "Code basis" to (if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode),
+        "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
+        "Vertical Rebar" to "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm",
+        "Horizontal Rebar" to "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm",
+        "Boundary Element" to (if (res.boundaryElementReinforcement != null) res.boundaryElementType.displayName
+            else if (state.wallType == WallType.ORDINARY) "n/a (ordinary wall)" else "not designed, see Not assessed"),
+        "Concrete/Story" to "${"%.3f".format(res.concreteVolumePerStory)} m³",
+        "Steel/Story" to "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (PROVISIONAL: bar layout not verified, not a design quantity)"),
+        "Utilization" to (if (res.utilizationRatio.isNaN()) "n/a (no assessed ratio)" else "${(res.utilizationRatio * 100).toInt()}%")
+    )
+    // Rows that exist for one code only are printed for that code only (the hu/bw thickness row is ECP-only in the engine).
+    if (state.designCode == "ECP") {
+        resultsMap.put("Thickness check bw >= hu/10", if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL")
+        resultsMap.put("hu / bw", (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"))
+    }
+    // Capacity rows come from the safety-check list below with their own name, unit and order. Say so when a family has no row.
+    if (res.safetyChecks.none { it.name.startsWith("Flexure") }) resultsMap["Flexure"] = "NOT ASSESSED"
+    if (res.safetyChecks.none { it.name.startsWith("Wall shear") }) resultsMap["Wall shear"] = "NOT ASSESSED"
+    return resultsMap
+}
+
 private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
     wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
     axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
@@ -293,7 +343,7 @@ class ShearWallViewModel @Inject constructor(
         lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
         lines.add("VERDICT: ${res.verdict.name}")
         res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
-        res.unassessed.take(8).forEach { lines.add("NOT ASSESSED: " + it.take(110)) }
+        res.unassessed.take(8).forEach { lines.add("NOT ASSESSED: $it") }   // ElementDxfDrawings.notes wraps each line at a word boundary
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
             title = "SHEAR WALL ${snap.wallType.displayName}",
             widthMm = inp.wallLength,
@@ -349,46 +399,8 @@ class ShearWallViewModel @Inject constructor(
                 directory.mkdirs()
                 val file = File(directory, fileName)
 
-                val inputsMap = mapOf(
-                    "Wall Type" to state.wallType.displayName,
-                    "Wall Shape" to state.wallShape,
-                    "Wall Length" to "${state.wallLength} mm",
-                    "Wall Thickness" to "${state.wallThickness} mm",
-                    "Story Height" to "${state.storyHeight} m",
-                    "Number of Stories" to state.numberOfStories,
-                    (if (state.designCode != "ECP") "f'c (cylinder)" else "f'cu") to "${state.fcu} MPa",
-                    "fy" to "${state.fy} MPa",
-                    "fyv" to "${state.fyv} MPa",
-                    "Pu" to "${state.axialLoad} kN",
-                    "Vu" to "${state.shearForce} kN",
-                    "Mu" to "${state.bendingMoment} kN.m",
-                    "Design Code" to state.designCode
-                ).toMutableMap().also { m ->
-                    if (state.designCode == "ECP") {
-                        m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
-                        m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
-                    }
-                }
-                val resultsMap = mutableMapOf(
-                    "Overall verdict" to res.verdict.name,
-                    "Code basis" to (if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode),
-                    "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
-                    "Vertical Rebar" to "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm",
-                    "Horizontal Rebar" to "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm",
-                    "Boundary Element" to (if (res.boundaryElementReinforcement != null) res.boundaryElementType.displayName
-                        else if (state.wallType == WallType.ORDINARY) "n/a (ordinary wall)" else "not designed, see Not assessed"),
-                    "Concrete/Story" to "${"%.3f".format(res.concreteVolumePerStory)} m³",
-                    "Steel/Story" to "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (PROVISIONAL: bar layout not verified, not a design quantity)"),
-                    "Utilization" to (if (res.utilizationRatio.isNaN()) "n/a (no assessed ratio)" else "${(res.utilizationRatio * 100).toInt()}%")
-                )
-                // Rows that exist for one code only are printed for that code only (the hu/bw thickness row is ECP-only in the engine).
-                if (state.designCode == "ECP") {
-                    resultsMap.put("Thickness check bw >= hu/10", if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL")
-                    resultsMap.put("hu / bw", (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"))
-                }
-                // Capacity rows come from the safety-check list below with their own name, unit and order. Say so when a family has no row.
-                if (res.safetyChecks.none { it.name.startsWith("Flexure") }) resultsMap["Flexure"] = "NOT ASSESSED"
-                if (res.safetyChecks.none { it.name.startsWith("Wall shear") }) resultsMap["Wall shear"] = "NOT ASSESSED"
+                val inputsMap = shearWallPdfInputs(state)
+                val resultsMap = shearWallPdfResults(state, res)
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.value,
