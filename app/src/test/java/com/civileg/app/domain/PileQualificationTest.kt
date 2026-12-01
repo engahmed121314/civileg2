@@ -43,7 +43,10 @@ class PileQualificationTest {
 
     @Test
     fun `pile lanes no longer cite SBC chapter 7 or unverified ECP clause numbers`() {
-        val base = listOf("src/main/java", "app/src/main/java").map { File(it) }.firstOrNull { it.exists() } ?: return
+        // The pile lanes moved into :core:calculations; Gradle runs app tests from app/, IDEs may run from the root.
+        val bases = listOf("../core/calculations/src/main/kotlin", "core/calculations/src/main/kotlin").map { File(it) }
+        if (bases.none { it.exists() }) return
+        val base = bases.first { it.exists() }
         for (rel in listOf("sbc/SBCPileFoundation.kt", "ecp/ECPPileFoundation.kt")) {
             val f = File(base, "com/civileg/app/domain/calculations/$rel")
             assertTrue(f.path, f.exists())
