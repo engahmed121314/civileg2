@@ -61,7 +61,9 @@ fun ProfessionalSoilStructureDrawing(
     cover: Double,
     columnWidthMm: Double = 500.0,
     columnDepthMm: Double = 500.0,
-    waterTableDepthM: Double = 2.5,
+    // No default depth: null means the user did not enter a groundwater level.
+    // The elevation view renders no GWT line until a value is entered.
+    waterTableDepthM: Double? = null,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -273,7 +275,7 @@ private fun DrawScope.drawSoilStructureElevation(
     safeL: Double, safeW: Double, safeT: Double, safeColW: Double, safeColD: Double,
     columnLoadKN: Double, momentKNm: Double, eccentricityMm: Double, isFullCompression: Boolean,
     soilBearingCapacityKpa: Double, maxPressureKpa: Double, minPressureKpa: Double, averagePressureKpa: Double,
-    waterTableDepthM: Double,
+    waterTableDepthM: Double?,
     concreteFill: Color, concreteStroke: Color, concreteLight: Color,
     soilBrown: Color, soilSandColor: Color, soilClayColor: Color, waterBlue: Color,
     pressureColor: Color, allowableColor: Color, unsafeColor: Color, warningColor: Color,
