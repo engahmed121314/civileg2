@@ -18,9 +18,9 @@ class ECPHordiRibEstimateTest {
 
     private fun design(
         t: Double = 250.0, topping: Double = 50.0, moment: Double, shear: Double = 5.0,
-        // span never enters the flexure/shear arithmetic; 4500 keeps Ln/t = 18 <=
-        // 20.59 (Table 4-10 ribbed, simply supported, 20 / (0.4+400/700) = 20.59, ECP 203-2025 p. 4-65 note b divides) so the flexure-focused tests stay on the passing side.
-        span: Double = 4500.0,
+        // span never enters the flexure/shear arithmetic; 4000 keeps Ln/t = 16.0 <=
+        // 16.47 (Table 4-10 ribbed, simply supported: 20 / (0.4+400/700) = 20.59 per note b, times delta 0.80 for b/B = 150/600 = 0.25 per note هـ, Fig 4-32) so the flexure-focused tests stay on the passing side.
+        span: Double = 4000.0,
         support: com.civileg.app.domain.calculations.base.SlabSupportCondition =
             com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
         loading: com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability =
@@ -51,7 +51,7 @@ class ECPHordiRibEstimateTest {
         assertTrue(r.isSafe)
         assertTrue(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.DEFORMED, r.barBondClass)
-        // span 4500/250 = 18 <= 20/0.97143 = 20.59: deemed-to-satisfy PASS (Table 4-10)
+        // span 4000/250 = 16.0 <= 20.59 x 0.80 = 16.47: deemed-to-satisfy PASS (Table 4-10 with the T-section delta)
         assertTrue(r.serviceabilityAssessed)
         assertTrue(r.codeNotes.any { it.contains("Table 4-10") })
         assertTrue(r.engineeringAcceptance) // all three dimensions now qualified
@@ -117,7 +117,7 @@ class ECPHordiRibEstimateTest {
         // disc = (2010·201)² − 2·2010·1e7 → asCalc = 153.13 mm²
         val r = ECPHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 400.0, ribWidth = 150.0, ribSpacing = 600.0,
-            totalThickness = 250.0, toppingThickness = 50.0, span = 4500.0,
+            totalThickness = 250.0, toppingThickness = 50.0, span = 4000.0,
             designMoment = 10.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
             coverMm = 35.0,
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
@@ -150,7 +150,7 @@ class ECPHordiRibEstimateTest {
         // Same case with an explicit declaration: floor 0.0015·150·250 = 56.25 (fcu 30 gives 0.15%, ECP 203-2025 p. 4-10).
         val r = ECPHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 400.0, ribWidth = 150.0, ribSpacing = 600.0,
-            totalThickness = 250.0, toppingThickness = 50.0, span = 4500.0,
+            totalThickness = 250.0, toppingThickness = 50.0, span = 4000.0,
             designMoment = 1.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
             barBondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED,
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
@@ -240,5 +240,19 @@ class ECPHordiRibEstimateTest {
         assertEquals(226.19, r.providedReinforcement, 0.01)
         assertTrue(r.isSafe)
         assertTrue(r.warnings.none { it.contains("At least 2 bars") })
+    }
+
+    @Test
+    fun `T-section delta follows Fig 4-32 and the summary shows base and adjusted limits`() {
+        val d = com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
+        assertEquals(0.80, d.ecpTSectionDelta(150.0, 600.0), 1e-9)   // b/B 0.25
+        assertEquals(0.80, d.ecpTSectionDelta(150.0, 500.0), 1e-9)   // b/B 0.30
+        assertEquals(0.80 + 0.20 * 0.2 / 0.7, d.ecpTSectionDelta(200.0, 400.0), 1e-9) // b/B 0.50
+        assertEquals(1.0, d.ecpTSectionDelta(500.0, 500.0), 1e-9)
+        val ss = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED
+        val ok = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
+        val r = d.ecp(4200.0, 250.0, 400.0, ss, ok, 150.0, 500.0) // 16.8 > 16.47
+        assertTrue(r.assessed); assertFalse(r.safe)
+        assertTrue(r.summary.contains("base limit 20.59") && r.summary.contains("delta 0.800") && r.summary.contains("adjusted limit 16.47"))
     }
 }

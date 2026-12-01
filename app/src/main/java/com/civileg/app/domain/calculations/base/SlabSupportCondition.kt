@@ -62,7 +62,16 @@ object HordiDeemedToSatisfy {
      * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (p. 4-65 note b).
      * The span input is treated as the clear span Ln (a center-to-center input
      * is conservative here). */
-    fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
+    /** T-section reduction factor delta, ECP 203-2025 Fig 4-32 (p. 4-65): 0.80 for b/B <= 0.30, straight line to 1.00 at b/B = 1.00. */
+    fun ecpTSectionDelta(webWidthMm: Double, flangeWidthMm: Double): Double {
+        val r = (webWidthMm / flangeWidthMm).coerceIn(0.0, 1.0)
+        return if (r <= 0.30) 0.80 else 0.80 + 0.20 * (r - 0.30) / 0.70
+    }
+
+    /** webWidthMm/flangeWidthMm: when both are finite the rib is treated as a T-section and the limit is multiplied by delta
+     * (Table 4-10 note هـ, applied on the lead's ruling that a hordi rib is a T-section). The summary shows the base and adjusted limits. */
+    fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability,
+            webWidthMm: Double = Double.NaN, flangeWidthMm: Double = Double.NaN): DeemedToSatisfy {
         gate(cond, loading, "ECP Table 4-10 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
@@ -83,10 +92,14 @@ object HordiDeemedToSatisfy {
         }
         val factor = 0.40 + fy / 700.0 // Eq. 4-81
         // ECP 203-2025 p. 4-65 note (b): for steel other than fy 420 the table values are DIVIDED by Eq. 4-81 (قسمة), not multiplied.
-        val limit = base / factor
+        val baseLimit = base / factor
+        val tSection = webWidthMm.isFinite() && flangeWidthMm.isFinite() && webWidthMm > 0 && flangeWidthMm > 0
+        val delta = if (tSection) ecpTSectionDelta(webWidthMm, flangeWidthMm) else 1.0
+        val limit = baseLimit * delta
         val ratio = spanMm / totalThicknessMm
+        val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-10 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 (p. 4-65) ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)})")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 (p. 4-65) ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed

@@ -218,7 +218,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             warnings.add("Bar surface/bond class UNKNOWN — result is a conservative estimate and cannot be accepted; declare barBondClass to qualify")
         }
         // ── Serviceability — Table 4-10 deemed-to-satisfy Ln/t (ribbed slabs) ──
-        val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability)
+        val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing)
         if (!serv.assessed) {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
             warnings.add("Deflection not assessed: ${serv.summary}")

@@ -195,14 +195,13 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // 5. Shear Design per SBC 304 §4.3
         // ══════════════════════════════════════════════════════════════════
-        // Vc = 0.24 × √fcu × bw × d (SBC 304 with fcu directly)
-        val Vc = 0.24 * sqrt(fcu) * b * d / 1000.0  // kN per rib
-        val phiVc = PHI_SHEAR * Vc
-        val isShearSafe = designShear <= phiVc
-
-        if (!isShearSafe) {
-            warnings.add("SBC 304: القص ${ltr(String.format("%.1f kN", designShear))} > ${ltr(String.format("φVc = %.1f kN", phiVc))} — زِد سماكة الضلع")
-        }
+        // SHEAR NOT ASSESSED. The previous Vc = 0.24*sqrt(fcu)*b*d is the ECP-style form under an SBC label;
+        // it is not sourced to SBC 304-CR-2018 text, and converting to the ACI form by analogy is also unsourced.
+        // No shear capacity is reported until the SBC clause is read from the printed text.
+        val Vc = Double.NaN
+        val phiVc = Double.NaN
+        val isShearSafe = true // not a pass: excluded from isSafe below and reported as a missing check
+        warnings.add("Shear capacity NOT ASSESSED: SBC 304-CR-2018 shear strength formula not yet sourced to the printed text; design shear ${ltr(String.format("%.1f kN", designShear))} is unchecked")
 
         // Seismic shear check (SBC 304-21.5)
         if (isSeismic) {
@@ -242,7 +241,8 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
-        codeNotes.add("Vc = ${String.format("%.1f", Vc)} kN, φVc = ${String.format("%.1f", phiVc)} kN")
+        codeNotes.add("Shear: NOT ASSESSED (no sourced SBC 304-CR-2018 formula)")
+        codeNotes.add("Format warning: this engine mixes partial factors (γc 1.5, γs 1.15 for fcd/fsd) with φ factors (0.9) in one flexure path; the SBC 304-CR-2018 strength-reduction (φ) format is not shown in the source for the γ values, so the flexure numbers are UNVERIFIED against SBC text")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304 §7.7 ${if (isSeismic) "seismic" else "interior"} minimum ${codeCover.toInt()}mm${if (coverMm < codeCover) " — BELOW MINIMUM" else " satisfied"})")
 
         if (isSeismic) {
@@ -256,7 +256,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
             shearCapacity = Vc,
-            isSafe = ribLayoutOk && discriminant > 0 && isShearSafe && rhoFinal <= rhoBal * 1.5 && serv.evaluated && serv.safe,
+            isSafe = false, // shear is not assessed, so no SBC hordi result is a pass
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
             codeNotes = codeNotes,

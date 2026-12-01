@@ -30,11 +30,14 @@ class ACIJoistSlabTest {
         assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
     }
 
-    @Test fun `declared passing deflection check can be safe with no not-assessed warning`() {
+    @Test fun `declared passing deflection check is still not safe because shear is not assessed`() {
         // span 3000 mm: l/h = 3000/250 = 12 <= 16 (simply supported, fy 420)
         val r = design(3000.0, SlabSupportCondition.SIMPLY_SUPPORTED, ordinary)
         assertTrue(r.warnings.none { it.startsWith("Deflection not assessed") })
-        assertTrue(r.isSafe)
+        assertTrue(r.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
+        assertTrue(r.shearCapacity.isNaN())
+        assertFalse(r.isSafe)
+        assertEquals(false, r.assessedFailure) // missing sourced formula, not a failed check
     }
 
     @Test fun `declared failing deflection check is not safe with the failure warning`() {

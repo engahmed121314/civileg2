@@ -61,13 +61,13 @@ fun HordiSlabScreen(
     var designCode by remember { mutableStateOf(defaultDesignCode().name) }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
-    var ribWidth by remember { mutableStateOf("120") }
+    var ribWidth by remember { mutableStateOf("150") }
     var ribSpacing by remember { mutableStateOf("500") }
-    var totalThickness by remember { mutableStateOf("350") }
+    var totalThickness by remember { mutableStateOf("250") }
     var toppingThickness by remember { mutableStateOf("50") }
-    var span by remember { mutableStateOf("6000") }
-    var designMoment by remember { mutableStateOf("80") }
-    var designShear by remember { mutableStateOf("30") }
+    var span by remember { mutableStateOf("4000") }
+    var designMoment by remember { mutableStateOf("10") }
+    var designShear by remember { mutableStateOf("10") }
     var loadCombination by remember { mutableStateOf(LoadCombination.DEAD_LIVE) }
     var loadCombinationExpanded by remember { mutableStateOf(false) }
     var cover by remember { mutableStateOf("") }
@@ -152,8 +152,8 @@ fun HordiSlabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, "fcu (MPa)", { viewModel.clearResult(); fcu = it }, modifier = Modifier.weight(1f))
-                        PremiumInputField(fy, "fy (MPa)", { viewModel.clearResult(); fy = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, stringResource(R.string.hordi_in_fcu), { viewModel.clearResult(); fcu = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fy, stringResource(R.string.hordi_in_fy), { viewModel.clearResult(); fy = it }, modifier = Modifier.weight(1f))
                     }
                 }
 
@@ -165,11 +165,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            ribWidth, "Rib Width (mm)", { viewModel.clearResult(); ribWidth = it },
+                            ribWidth, stringResource(R.string.hordi_in_rib_width), { viewModel.clearResult(); ribWidth = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            ribSpacing, "Rib Spacing (mm)", { viewModel.clearResult(); ribSpacing = it },
+                            ribSpacing, stringResource(R.string.hordi_in_rib_spacing), { viewModel.clearResult(); ribSpacing = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -180,11 +180,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            totalThickness, "Total Thickness (mm)", { viewModel.clearResult(); totalThickness = it },
+                            totalThickness, stringResource(R.string.hordi_in_total_thickness), { viewModel.clearResult(); totalThickness = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            toppingThickness, "Topping Thk (mm)", { viewModel.clearResult(); toppingThickness = it },
+                            toppingThickness, stringResource(R.string.hordi_in_topping), { viewModel.clearResult(); toppingThickness = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -204,11 +204,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            designMoment, "Moment (kN.m/rib)", { viewModel.clearResult(); designMoment = it },
+                            designMoment, stringResource(R.string.hordi_in_moment), { viewModel.clearResult(); designMoment = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            designShear, "Shear (kN/rib)", { viewModel.clearResult(); designShear = it },
+                            designShear, stringResource(R.string.hordi_in_shear), { viewModel.clearResult(); designShear = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -216,7 +216,7 @@ fun HordiSlabScreen(
 
                 item {
                     PremiumInputField(
-                        cover, "Actual cover to outermost reinforcement (mm)", { viewModel.clearResult(); cover = it },
+                        cover, stringResource(R.string.hordi_in_cover), { viewModel.clearResult(); cover = it },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -550,9 +550,9 @@ fun HordiSlabScreen(
                         ResultDataCard(
                             stringResource(R.string.hordi_card_shear),
                             listOf(
-                                stringResource(R.string.hordi_row_shear_capacity) to String.format("%.1f kN", res.shearCapacity),
+                                stringResource(R.string.hordi_row_shear_capacity) to (if (res.shearCapacity.isFinite()) String.format("%.1f kN", res.shearCapacity) else stringResource(R.string.hordi_val_not_assessed)),
                                 stringResource(R.string.hordi_row_min_thickness) to String.format("%.0f mm", res.minThickness),
-                                stringResource(R.string.hordi_row_utilization) to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio, 1),
+                                stringResource(R.string.hordi_row_utilization) to (if (res.shearCapacity.isFinite()) com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio, 1) else stringResource(R.string.hordi_val_not_assessed)),
                                 stringResource(R.string.hordi_row_serviceability) to if (res.serviceabilityAssessed) stringResource(R.string.hordi_val_assessed) else stringResource(R.string.hordi_val_deflection_not_computed)
                             ),
                             icon = Icons.Default.Shield,
@@ -599,7 +599,7 @@ fun HordiSlabScreen(
                     item {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
-                                label = "Export PDF",
+                                label = stringResource(R.string.hordi_btn_export_pdf),
                                 onClick = { viewModel.exportToPdf(context) { } },
                                 modifier = Modifier.weight(1f),
                                 enabled = !isExporting,
@@ -609,7 +609,7 @@ fun HordiSlabScreen(
                                 icon = Icons.Default.PictureAsPdf
                             )
                             AppButton(
-                                label = "Save",
+                                label = stringResource(R.string.hordi_btn_save),
                                 onClick = { /* save */ },
                                 modifier = Modifier.weight(1f),
                                 enabled = false,

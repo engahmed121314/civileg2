@@ -3,6 +3,8 @@ package com.civileg.app.ui.compose.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.civileg.app.domain.calculations.utils.JoistDetailCase
@@ -14,50 +16,28 @@ import com.civileg.app.ui.components.AppText
 fun JoistDetailInputCard(draft: JoistDetailDraft, onChange: (JoistDetailDraft) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppText("مدخلات مراجعة العصب / Joist review inputs")
-            AppText("هذه مراجعة جزئية وليست لوحة تنفيذ. لا تفترض قيمًا غير معروفة. / Partial review, not construction detailing. Leave unknown values empty.")
-            val fields = listOf(
-                "ribCount" to "عدد الأعصاب الفعلي / Actual rib count",
-                "flangeWidth" to "عرض الشفة الفعال mm / Effective flange width",
-                "leftWidth" to "عرض المسند الأيسر mm / Left support width",
-                "rightWidth" to "عرض المسند الأيمن mm / Right support width",
-                "leftMoment" to "عزم سالب أيسر kN.m/rib / Left negative moment magnitude",
-                "rightMoment" to "عزم سالب أيمن kN.m/rib / Right negative moment magnitude",
-                "leftAnchorage" to "طول رباط متاح أيسر mm / Left available anchorage",
-                "rightAnchorage" to "طول رباط متاح أيمن mm / Right available anchorage",
-                "deadLoad" to "حمل ميت kN/m2 / Dead load",
-                "liveLoad" to "حمل حي kN/m2 / Live load",
-                "serviceMoment" to "عزم خدمة موجب kN.m/rib / Service positive moment",
-                "sustainedFraction" to "نسبة الحمل المستمر 0-1 / Sustained fraction",
-                "duration" to "مدة التحميل بالشهور / Duration months",
-                "partitionTime" to "تركيب القواطيع بالشهور عند اللزوم / Partition time if applicable",
-                "linkDiameter" to "قطر الكانة mm، صفر دون كانة / Link diameter, zero if none",
-                "aggregate" to "أقصى مقاس ركام mm / Aggregate size",
-                "mainDiameter" to "قطر السيخ الرئيسي mm / Main bar diameter",
-                "barCount" to "عدد الأسياخ بالعصب / Bars per rib",
-                "stockLength" to "طول السيخ التجاري mm / Stock length",
-                "leftSolid" to "منطقة مصمتة يسرى mm / Left solid zone",
-                "rightSolid" to "منطقة مصمتة يمنى mm / Right solid zone"
-            )
-            fields.forEach { (key, label) ->
-                PremiumInputField(draft.values[key].orEmpty(), label,
+            AppText(stringResource(R.string.hordi_jc_title))
+            AppText(stringResource(R.string.hordi_jc_note))
+            val fields = listOf("ribCount", "flangeWidth", "leftWidth", "rightWidth", "leftMoment", "rightMoment", "leftAnchorage", "rightAnchorage", "deadLoad", "liveLoad", "serviceMoment", "sustainedFraction", "duration", "partitionTime", "linkDiameter", "aggregate", "mainDiameter", "barCount", "stockLength", "leftSolid", "rightSolid")
+            fields.forEach { key ->
+                PremiumInputField(draft.values[key].orEmpty(), joistLabel(key),
                     { onChange(draft.copy(values = draft.values + (key to it))) }, modifier = Modifier.fillMaxWidth())
             }
-            ReviewChoice("المسند الأيسر / Left restraint", draft.leftRestraint,
+            ReviewChoice(stringResource(R.string.hordi_jc_left_restraint), draft.leftRestraint,
                 JoistDetailCase.Restraint.entries) { onChange(draft.copy(leftRestraint = it)) }
-            ReviewChoice("المسند الأيمن / Right restraint", draft.rightRestraint,
+            ReviewChoice(stringResource(R.string.hordi_jc_right_restraint), draft.rightRestraint,
                 JoistDetailCase.Restraint.entries) { onChange(draft.copy(rightRestraint = it)) }
-            ReviewChoice("مادة المسند الأيسر / Left material", draft.leftMaterial,
+            ReviewChoice(stringResource(R.string.hordi_jc_left_material), draft.leftMaterial,
                 JoistDetailCase.SupportMaterial.entries) { onChange(draft.copy(leftMaterial = it)) }
-            ReviewChoice("مادة المسند الأيمن / Right material", draft.rightMaterial,
+            ReviewChoice(stringResource(R.string.hordi_jc_right_material), draft.rightMaterial,
                 JoistDetailCase.SupportMaterial.entries) { onChange(draft.copy(rightMaterial = it)) }
-            ReviewChoice("بيئة التعرض / Exposure", draft.exposure,
+            ReviewChoice(stringResource(R.string.hordi_jc_exposure), draft.exposure,
                 JoistDetailCase.Exposure.entries) { onChange(draft.copy(exposure = it)) }
-            ReviewChoice("أحمال موزعة بانتظام؟ / Uniform loading?", draft.uniformlyDistributed,
+            ReviewChoice(stringResource(R.string.hordi_jc_uniform), draft.uniformlyDistributed,
                 listOf(true, false)) { onChange(draft.copy(uniformlyDistributed = it)) }
-            ReviewChoice("تفاصيل زلزالية؟ / Seismic detailing?", draft.seismicRequired,
+            ReviewChoice(stringResource(R.string.hordi_jc_seismic), draft.seismicRequired,
                 listOf(true, false)) { onChange(draft.copy(seismicRequired = it)) }
-            ReviewChoice("قواطيع حساسة للترخيم؟ / Sensitive partitions?", draft.sensitivePartitions,
+            ReviewChoice(stringResource(R.string.hordi_jc_partitions), draft.sensitivePartitions,
                 listOf(true, false)) { onChange(draft.copy(sensitivePartitions = it)) }
         }
     }
@@ -69,7 +49,53 @@ private fun <T> ReviewChoice(label: String, selected: T?, options: List<T>, onCh
         AppText(label)
         options.forEach { option ->
             FilterChip(selected = selected == option, onClick = { onChange(option) },
-                label = { AppText(when (option) { true -> "نعم / Yes"; false -> "لا / No"; else -> option.toString() }) })
+                label = { AppText(when (option) { true -> stringResource(R.string.hordi_jc_yes); false -> stringResource(R.string.hordi_jc_no)
+                    is JoistDetailCase.Restraint -> joistChip("r", option.name)
+                    is JoistDetailCase.SupportMaterial -> joistChip("m", option.name)
+                    is JoistDetailCase.Exposure -> joistChip("e", option.name)
+                    else -> option.toString() }) })
         }
     }
 }
+
+@Composable
+private fun joistLabel(key: String): String = stringResource(when (key) {
+    "ribCount" -> R.string.hordi_jc_ribCount
+    "flangeWidth" -> R.string.hordi_jc_flangeWidth
+    "leftWidth" -> R.string.hordi_jc_leftWidth
+    "rightWidth" -> R.string.hordi_jc_rightWidth
+    "leftMoment" -> R.string.hordi_jc_leftMoment
+    "rightMoment" -> R.string.hordi_jc_rightMoment
+    "leftAnchorage" -> R.string.hordi_jc_leftAnchorage
+    "rightAnchorage" -> R.string.hordi_jc_rightAnchorage
+    "deadLoad" -> R.string.hordi_jc_deadLoad
+    "liveLoad" -> R.string.hordi_jc_liveLoad
+    "serviceMoment" -> R.string.hordi_jc_serviceMoment
+    "sustainedFraction" -> R.string.hordi_jc_sustainedFraction
+    "duration" -> R.string.hordi_jc_duration
+    "partitionTime" -> R.string.hordi_jc_partitionTime
+    "linkDiameter" -> R.string.hordi_jc_linkDiameter
+    "aggregate" -> R.string.hordi_jc_aggregate
+    "mainDiameter" -> R.string.hordi_jc_mainDiameter
+    "barCount" -> R.string.hordi_jc_barCount
+    "stockLength" -> R.string.hordi_jc_stockLength
+    "leftSolid" -> R.string.hordi_jc_leftSolid
+    "rightSolid" -> R.string.hordi_jc_rightSolid
+    else -> error("unknown joist field $key")
+})
+
+@Composable
+private fun joistChip(group: String, name: String): String = stringResource(when ("$group:$name") {
+    "r:SIMPLE" -> R.string.hordi_jc_r_SIMPLE
+    "r:CONTINUOUS" -> R.string.hordi_jc_r_CONTINUOUS
+    "r:FIXED" -> R.string.hordi_jc_r_FIXED
+    "r:FREE" -> R.string.hordi_jc_r_FREE
+    "m:CONCRETE" -> R.string.hordi_jc_m_CONCRETE
+    "m:MASONRY" -> R.string.hordi_jc_m_MASONRY
+    "m:OTHER" -> R.string.hordi_jc_m_OTHER
+    "e:PROTECTED_INTERIOR" -> R.string.hordi_jc_e_PROTECTED_INTERIOR
+    "e:UNPROTECTED" -> R.string.hordi_jc_e_UNPROTECTED
+    "e:HARMFUL" -> R.string.hordi_jc_e_HARMFUL
+    "e:CORROSIVE" -> R.string.hordi_jc_e_CORROSIVE
+    else -> error("unknown joist option $group:$name")
+})
