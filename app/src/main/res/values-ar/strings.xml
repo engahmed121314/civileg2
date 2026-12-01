@@ -3295,4 +3295,11 @@
     <string name="hordi_btn_export_pdf">تصدير PDF</string>
     <string name="hordi_btn_save">حفظ</string>
     <string name="home_topbar_subtitle">الحزمة الاحترافية</string>
+    <string name="trend_chart_title">الاتجاه التاريخي (آخر 30 يوم)</string>
+    <string name="trend_chart_subtitle">نسبة النجاح اليومية مقارنة بالفارق</string>
+    <string name="trend_chart_empty">لا توجد بيانات اتجاه بعد</string>
+    <string name="trend_legend_pass">ناجح</string>
+    <string name="trend_legend_fail">فاشل</string>
+    <string name="trend_legend_line">خط اتجاه النجاح</string>
+    <string name="trend_best_day">أعلى يوم: %1$s  (%2$s)</string>
 </resources>

@@ -15,7 +15,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.civileg.app.R
 import androidx.compose.ui.unit.dp
 import com.civileg.app.db.DailyTrend
 import com.civileg.app.ui.theme.ThemeColors
@@ -41,13 +43,13 @@ fun DailyTrendChart(
     Card(modifier = modifier) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(
-                "الاتجاه التاريخي (آخر 30 يوم)",
+                stringResource(R.string.trend_chart_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             AppText(
-                "نسبة النجاح اليومية مقارنة بالفارق",
+                stringResource(R.string.trend_chart_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray
             )
@@ -55,7 +57,7 @@ fun DailyTrendChart(
             if (trend.isEmpty()) {
                 Spacer(modifier = Modifier.height(24.dp))
                 AppText(
-                    "لا توجد بيانات اتجاه بعد",
+                    stringResource(R.string.trend_chart_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.Gray,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -176,13 +178,13 @@ fun DailyTrendChart(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    LegendDot(safe, "ناجح")
-                    LegendDot(unsafe, "فاشل")
-                    LegendDot(trendColor, "خط اتجاه النجاح")
+                    LegendDot(safe, stringResource(R.string.trend_legend_pass))
+                    LegendDot(unsafe, stringResource(R.string.trend_legend_fail))
+                    LegendDot(trendColor, stringResource(R.string.trend_legend_line))
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 AppText(
-                    "أعلى يوم: ${chronological.maxByOrNull { it.passRate }?.date ?: "—"}  (${String.format("%.0f%%", chronological.maxOfOrNull { it.passRate } ?: 0.0)})",
+                    stringResource(R.string.trend_best_day, chronological.maxByOrNull { it.passRate }?.date ?: "—", String.format("%.0f%%", chronological.maxOfOrNull { it.passRate } ?: 0.0)),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.Gray
                 )
