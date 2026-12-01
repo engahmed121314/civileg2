@@ -342,7 +342,8 @@ fun RetainingWallScreen(
                     BoqEstimator.retainingWallRows(
                         res, wallLengthM, "RW1",
                         viewModel.excavationDepthM, viewModel.backfillWidthM,
-                        waterproofingAreaM2 = res.height * wallLengthM
+                        waterproofingAreaM2 = res.height * wallLengthM,
+                        scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
                     )
                 }.getOrDefault(emptyList())
                 if (boqRows.isNotEmpty()) {

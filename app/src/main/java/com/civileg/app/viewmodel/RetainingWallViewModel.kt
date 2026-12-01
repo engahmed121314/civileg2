@@ -223,6 +223,12 @@ class RetainingWallViewModel @Inject constructor(
                         "Trench Width" to "$backfillWidthM m",
                         "Design Code" to codeName
                     )
+                    // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar
+                    // estimate (75.8 kg for the 4 m case) and is printed only when no schedule could be built.
+                    val bbsEntries = runCatching {
+                        BbsGenerator.generateRetainingWallBbs("RW1", currentResult, wallLengthM)
+                    }.getOrDefault(emptyList())
+                    val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
                     val resultsMap = mutableMapOf(
                         "Active Pressure Pa (soil + surcharge)" to "${String.format("%.2f", currentResult.pa)} kN/m",
                         "Stem Moment" to "${String.format("%.2f", currentResult.muStem)} kN.m/m",
@@ -235,7 +241,8 @@ class RetainingWallViewModel @Inject constructor(
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
                         "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
-                        "Steel Weight" to "${String.format("%.1f", currentResult.steelWeight)} kg"
+                        (if (scheduleSteelKg != null) "Steel Weight (bar schedule, whole $wallLengthM m wall)" else "Steel Weight (stem main bars, per m run)") to
+                            "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg"
                     )
                     val safetyChecks = currentResult.safetyChecks.map { chk ->
                         GenericSafetyCheck(
@@ -255,13 +262,12 @@ class RetainingWallViewModel @Inject constructor(
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe,
                         calculationSteps = currentResult.calculationSteps,
-                        bbsEntries = runCatching {
-                            BbsGenerator.generateRetainingWallBbs("RW1", currentResult, wallLengthM)
-                        }.getOrDefault(emptyList()),
+                        bbsEntries = bbsEntries,
                         boqRows = BoqEstimator.retainingWallRows(
                             currentResult, wallLengthM, "RW1",
                             excavationDepthM, backfillWidthM,
-                            waterproofingAreaM2 = currentResult.height * wallLengthM
+                            waterproofingAreaM2 = currentResult.height * wallLengthM,
+                            scheduleSteelKg = scheduleSteelKg
                         ),
                         drawingBitmap = drawingBitmap,
                         outputPath = file.absolutePath

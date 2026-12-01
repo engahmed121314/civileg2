@@ -102,4 +102,24 @@ class RetainingWallReportConsistencyTest {
         assertTrue("states the required area (1111.5 prints as 1112)", step3.formulaWithValues.contains("As,req = 1112"))
         assertTrue("states the provided area", step3.formulaWithValues.contains("provided"))
     }
+
+    @Test
+    fun `step 1 formula prints a font-safe minus`() {
+        // U+2212 is missing from the PDF font and printed "tan2(45 deg 30/2)"; ASCII hyphen renders.
+        val step1 = ecpReportCase().calculationSteps.first { it.stepNumber == 1 }
+        assertFalse(step1.formulaWithValues.contains('\u2212'))
+        assertTrue(step1.formulaWithValues.contains("45\u00B0 - 30\u00B0/2"))
+    }
+
+    @Test
+    fun `boq steel row is the bar schedule total when one is given`() {
+        val r = ecpReportCase()
+        val perMetre = com.civileg.app.domain.calculations.utils.BoqEstimator.retainingWallRows(r, 10.0, "RW1")
+        assertEquals("fallback = per-metre estimate x length", r.steelWeight * 10.0, perMetre[1].quantity, 1e-9)
+        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
+        val total = bbs.sumOf { it.totalWeightKg }
+        val withSchedule = com.civileg.app.domain.calculations.utils.BoqEstimator.retainingWallRows(r, 10.0, "RW1", scheduleSteelKg = total)
+        assertEquals("BOQ steel = bar schedule total", total, withSchedule[1].quantity, 1e-9)
+        assertTrue("schedule total is the whole wall, far above the 1 m stem estimate", total > r.steelWeight * 10.0)
+    }
 }

@@ -3043,7 +3043,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 1, title = "Active Earth Pressure",
                 formula = "ka = tan²(45° − φ/2)",
-                formulaWithValues = "ka = tan²(45° − ${"%.0f".format(frictionAngle)}°/2) = ${"%.3f".format(ka)}",
+                formulaWithValues = "ka = tan²(45° - ${"%.0f".format(frictionAngle)}°/2) = ${"%.3f".format(ka)}",
                 result = "ka = ${"%.3f".format(ka)}", unit = "",
                 codeReference = ref
             ),
