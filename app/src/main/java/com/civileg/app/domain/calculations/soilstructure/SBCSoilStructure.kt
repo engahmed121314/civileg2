@@ -8,7 +8,7 @@ class SBCSoilStructure : SoilStructureInteraction {
     override fun design(inputs: SoilStructureInteraction.Inputs): SoilStructureInteraction.Result =
         SoilStructureCommon.run(
             inputs,
-            "SBC 304: توزيع ضغوط التربة تحت الأساس",
-            listOf("الضغوط من الاتزان الستاتيكي: q = P/A ± M/Z")
+            "توزيع ضغوط التربة تحت الأساس (إحصاء)",
+            listOf("الضغوط وفحص عدم الشد محسوبة من الاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت، والكود المختار لا يغيّر هذه النتائج")
         )
 }

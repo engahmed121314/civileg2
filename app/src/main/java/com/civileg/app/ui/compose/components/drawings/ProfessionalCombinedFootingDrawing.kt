@@ -394,9 +394,12 @@ fun ProfessionalCombinedFootingDrawing(
             val tblBottomEst = tblTop + cfg.sectionLabelTextSize * 0.8f + maxOf(cfg.tableHeaderHeight, cfg.tableTextSize * 2.3f) + tblRows * maxOf(cfg.tableRowHeight, cfg.tableTextSize * 2.0f)
             val tblWidth = if (tblBottomEst > blockTopLeft.y && blockTopLeft.x > margin * 3) blockTopLeft.x - margin * 2 else w - 2 * margin
 
-            val longSpacing = if (longBottomCount > 1) (widMm / (longBottomCount - 1)).toInt() else widMm.toInt()
-            val transSpacing = if (transBottomCount > 1) (lenMm / (transBottomCount - 1)).toInt() else lenMm.toInt()
-            val topSpacing = if (longTopCount > 1) (widMm / (longTopCount - 1)).toInt() else widMm.toInt()
+            // Centre spacing of n bars laid cover to cover: (dimension - 2 cover) / (n - 1), the same span the length column uses. The old
+            // dimension / (n - 1) over-stated it (131 mm for 17 bars over 2100 mm where the design is 125 mm, i.e. less steel than required).
+            fun spanSpacing(dimMm: Double, n: Int): Int = if (n > 1) ((dimMm - 2.0 * cover) / (n - 1)).toInt() else (dimMm - 2.0 * cover).toInt()
+            val longSpacing = spanSpacing(widMm, longBottomCount)
+            val transSpacing = spanSpacing(lenMm, transBottomCount)
+            val topSpacing = spanSpacing(widMm, longTopCount)
 
             val headers = listOf("No.", "Dir.", "Dia", "Qty", "Spc", "Len. mm")  // short headers: the table is narrowed beside the sheet block; Dia and Spc are in mm
             val colWidths = listOf(
@@ -407,8 +410,8 @@ fun ProfessionalCombinedFootingDrawing(
             val topHookMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(longTopDia, footingThickness, cover)
             val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() else ""
             val rows = buildList {
-                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), (lenMm - 2.0 * cover).toInt().toString()))
-                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), (widMm - 2.0 * cover).toInt().toString()))
+                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover).toInt().toString()))
+                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widMm, cover).toInt().toString()))
                 if (longTopCount > 0) {
                     add(listOf("\u2462", "Long.top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
                 }

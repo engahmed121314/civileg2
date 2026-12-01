@@ -77,7 +77,7 @@ class ECPCombinedFooting {
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-        private const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) cast against ground; ECP 203-2025 footing-cover clause not located
+        const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) cast against ground; ECP 203-2025 footing-cover clause not located
         private const val MIN_REIN_RATIO = 0.0015  // lower bound only; ECP 203-2025 Eq 4-9 (printed 4-100) min steel applied below
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
@@ -386,10 +386,10 @@ class ECPCombinedFooting {
 
         // Steel weight estimate
         val longBottomWeight = if (longBottomBarResult.first > 0) {
-            longBottomBarResult.first * PI * (longBottomBarResult.third / 2.0).pow(2) / 1e6 * length * STEEL_DENSITY  // area m2 x length m  // longitudinal bars run along the length
+            longBottomBarResult.first * PI * (longBottomBarResult.third / 2.0).pow(2) / 1e6 * CombinedTopBar.straightMm(length * 1000.0, MIN_COVER) / 1000.0 * STEEL_DENSITY  // bar as placed: L - 2 cover, straight (one length for weight, sheet and BBS)
         } else 0.0
         val transWeight = if (transBottomBarResult.first > 0) {
-            transBottomBarResult.first * PI * (transBottomBarResult.third / 2.0).pow(2) / 1e6 * width * STEEL_DENSITY  // transverse bars run across the width
+            transBottomBarResult.first * PI * (transBottomBarResult.third / 2.0).pow(2) / 1e6 * CombinedTopBar.straightMm(width * 1000.0, MIN_COVER) / 1000.0 * STEEL_DENSITY  // bar as placed: B - 2 cover, straight
         } else 0.0
         // Top (hogging) bars: cover to cover plus one hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52). No cut-off is computed.
         val topDia = longTopBarResult.third.toDouble()

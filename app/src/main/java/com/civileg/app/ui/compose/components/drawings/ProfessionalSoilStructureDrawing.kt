@@ -61,7 +61,9 @@ fun ProfessionalSoilStructureDrawing(
     cover: Double,
     columnWidthMm: Double = 500.0,
     columnDepthMm: Double = 500.0,
-    waterTableDepthM: Double = 2.5,
+    // No default depth: null means the user did not enter a groundwater level.
+    // The elevation view renders no GWT line until a value is entered.
+    waterTableDepthM: Double? = null,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -233,7 +235,7 @@ fun ProfessionalSoilStructureDrawing(
         val blockTopLeft = drawMeasuredSheetBlock(
             summary = resultSummary,
             drawingTitle = "Soil-Structure Interaction",
-            designCode = codeLabel,
+            designCode = "Statics (code not applied)",
             right = W - margin * 0.3f,
             bottom = H - margin * 0.3f,
             cfg = cfg
@@ -243,11 +245,7 @@ fun ProfessionalSoilStructureDrawing(
             y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
             size = cfg.annotationTextSmall * 1.4f
         )
-        drawScaleBar(
-            x = margin, y = H - cfg.margin * 0.8f,
-            scale = 0.05f, realLengthMm = 1000f,
-            cfg = cfg
-        )
+        drawTextAnnotated("NTS", margin, H - cfg.margin * 0.8f, DrawingColorDefaults.DimensionWhite, cfg.annotationTextSmall)
     }
 }
 
@@ -277,7 +275,7 @@ private fun DrawScope.drawSoilStructureElevation(
     safeL: Double, safeW: Double, safeT: Double, safeColW: Double, safeColD: Double,
     columnLoadKN: Double, momentKNm: Double, eccentricityMm: Double, isFullCompression: Boolean,
     soilBearingCapacityKpa: Double, maxPressureKpa: Double, minPressureKpa: Double, averagePressureKpa: Double,
-    waterTableDepthM: Double,
+    waterTableDepthM: Double?,
     concreteFill: Color, concreteStroke: Color, concreteLight: Color,
     soilBrown: Color, soilSandColor: Color, soilClayColor: Color, waterBlue: Color,
     pressureColor: Color, allowableColor: Color, unsafeColor: Color, warningColor: Color,
@@ -334,6 +332,12 @@ private fun DrawScope.drawSoilStructureElevation(
     )
     drawHatchPattern(left, stratum1Bot, width, stratum2Bot - stratum1Bot,
         cfg.hatchSpacing * 1.2f, -45f, soilClayColor.copy(alpha = 0.35f))
+
+    // The strata fills are generic graphics with no borehole behind them: mark them schematic.
+    drawTextAnnotated("Strata (schematic)", left + 8f, (footBotY + stratum1Bot) / 2f,
+        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f)
+    drawTextAnnotated("Strata (schematic)", left + 8f, (stratum1Bot + stratum2Bot) / 2f,
+        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f)
 
     // ── Foundation Slab ───────────────────────────────────────────────────
     drawRect(color = concreteFill, topLeft = Offset(footX, footY), size = Size(drawL, drawT))

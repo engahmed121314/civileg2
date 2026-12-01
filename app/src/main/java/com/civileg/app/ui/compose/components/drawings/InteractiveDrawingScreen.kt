@@ -39,7 +39,6 @@ fun InteractiveDrawingScreen(
     viewModes: List<String> = emptyList(),
     selectedViewMode: Int = 0,
     onViewModeChanged: (Int) -> Unit = {},
-    viewModesApply: Boolean = true, // false when the drawing is one fixed sheet: tabs that change nothing are hidden
     drawingHeightDp: Int = 0, // 0 = auto from device
     onExportPdf: (() -> Unit)? = null,
     onExportDxf: (() -> Unit)? = null,
@@ -107,7 +106,7 @@ fun InteractiveDrawingScreen(
             )
 
             // View mode tabs
-            if (viewModesApply && resolvedViewModes.size > 1) {
+            if (resolvedViewModes.size > 1) {
                 Surface(
                     color = Color(0x22FFFFFF),
                     modifier = Modifier.fillMaxWidth()

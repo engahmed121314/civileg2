@@ -8,9 +8,8 @@ import kotlin.math.sqrt
 
 /**
  * Solid slab strength design for the SBC and ACI paths of the solid slab page.
- * Every rule below is from SBC 304-CR-2018 (/downloads file, clause numbers as printed); the ACI path uses the same text because the ACI 318 PDF
- * is not available, so the ACI numbers still need a check against ACI 318 itself.
- * Units: mm, N/mm2 (MPa), kN, per metre width (b = 1000 mm). f'c is passed in; the caller converts the cube strength (f'c = 0.8 fcu, a conversion SBC 304 does not state).
+ * Every rule below is from SBC 304-CR-2018 (clause numbers as printed). The ACI path uses the same text and carries the label "ACI 318-14 evaluated from SBC 304-CR-18 text".
+ * Units: mm, N/mm2 (MPa), kN, per metre width (b = 1000 mm). f'c is the cylinder strength entered on the page (no cube conversion).
  */
 object SbcSolidSlab {
     const val B = 1000.0

@@ -52,13 +52,20 @@ fun SoilStructureScreen(
     var fy by remember { mutableStateOf("360") }
     var embedmentDepthMm by remember { mutableStateOf("1500") }
     var horizontalForceKN by remember { mutableStateOf("") }
+    var columnWidthMm by remember { mutableStateOf("500") }
+    var columnDepthMm by remember { mutableStateOf("500") }
+    var cohesionKpa by remember { mutableStateOf("") }
+    var gwtDepthM by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val inputsValid = listOf(
         foundationLengthMm, foundationWidthMm, foundationThicknessMm, columnLoadKN,
-        soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm
+        soilBearingCapacityKpa, soilUnitWeightKNm3, frictionAngleDeg, fcu, fy, embedmentDepthMm,
+        columnWidthMm, columnDepthMm
     ).all { it.toDoubleOrNull() != null } &&
         (momentKNm.isBlank() || momentKNm.toDoubleOrNull() != null) &&
-        (horizontalForceKN.isBlank() || horizontalForceKN.toDoubleOrNull() != null)
+        (horizontalForceKN.isBlank() || horizontalForceKN.toDoubleOrNull() != null) &&
+        (cohesionKpa.isBlank() || cohesionKpa.toDoubleOrNull() != null) &&
+        (gwtDepthM.isBlank() || gwtDepthM.toDoubleOrNull() != null)
 
     Scaffold(
         topBar = {
@@ -79,6 +86,11 @@ fun SoilStructureScreen(
                 .padding(16.dp)
         ) {
             DesignSectionHeader(title = "بيانات الأساس والتربة")
+            AppText(
+                text = "ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -118,7 +130,19 @@ fun SoilStructureScreen(
                     DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 }
                 item {
+                    DesignInputField(value = columnWidthMm, label = "عرض العمود للرسم فقط (mm)", onValueChange = { columnWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+                item {
+                    DesignInputField(value = columnDepthMm, label = "عمق العمود للرسم فقط (mm)", onValueChange = { columnDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+                item {
                     DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm)", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+                item {
+                    DesignInputField(value = cohesionKpa, label = "تماسك التربة c (kPa) - اختياري، للرسم فقط", onValueChange = { cohesionKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+                item {
+                    DesignInputField(value = gwtDepthM, label = "عمق المياه الجوفية تحت سطح الأرض (m) - اختياري، للرسم فقط", onValueChange = { gwtDepthM = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 }
             }
 
@@ -132,7 +156,7 @@ fun SoilStructureScreen(
                     label = "حساب",
                     onClick = {
                         if (!inputsValid) {
-                            viewModel.setInputError("أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية اختياريان).")
+                            viewModel.setInputError("أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية والتماسك والمياه الجوفية اختيارية).")
                             return@AppButton
                         }
                         viewModel.calculate(
@@ -190,7 +214,9 @@ fun SoilStructureScreen(
                             soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
                             soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
                             frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!
+                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
+                            cohesionKpa = cohesionKpa.toDoubleOrNull(),
+                            gwtDepthM = gwtDepthM.toDoubleOrNull()
                         )
                     },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -222,6 +248,9 @@ fun SoilStructureScreen(
                         slidingFS = res.stability.factorOfSafetySliding,
                         bearingFS = res.stability.factorOfSafetyBearing,
                         cover = 75.0,
+                        columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
+                        columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
+                        waterTableDepthM = gwtDepthM.toDoubleOrNull(),
                         designCode = selectedCode,
                         modifier = Modifier.fillMaxSize()
                     )

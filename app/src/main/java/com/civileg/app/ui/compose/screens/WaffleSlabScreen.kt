@@ -67,13 +67,15 @@ fun WaffleSlabScreen(
     var liveLoad by remember { mutableStateOf("3") }
     var deadLoad by remember { mutableStateOf("3") }
     var clearCover by remember { mutableStateOf("25") }
+    var spanBasis by remember { mutableStateOf(WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) }
+    var supportWidth by remember { mutableStateOf("") }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
 
-    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase) {
+    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth) {
         viewModel.clearResult()
     }
 
@@ -166,6 +168,24 @@ fun WaffleSlabScreen(
                     }
                 }
                 item {
+                    CodeSelectorChips(
+                        selectedCode = spanBasis.name,
+                        codes = listOf(
+                            WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE.name to stringResource(R.string.wfs_span_c2c),
+                            WaffleSlabDesign.SpanBasis.CLEAR.name to stringResource(R.string.wfs_span_clear)
+                        ),
+                        onCodeSelected = { spanBasis = WaffleSlabDesign.SpanBasis.valueOf(it) }
+                    )
+                }
+                item {
+                    PremiumInputField(
+                        supportWidth,
+                        stringResource(R.string.wfs_support_width),
+                        { supportWidth = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -247,7 +267,9 @@ fun WaffleSlabScreen(
                                 deadLoad = deadLoad.toDoubleOrNull() ?: Double.NaN,
                                 clearCover = clearCover.toDoubleOrNull() ?: Double.NaN,
                                 designCode = designCode,
-                                supportCase = supportCase
+                                supportCase = supportCase,
+                                spanBasis = spanBasis,
+                                supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -286,13 +308,7 @@ fun WaffleSlabScreen(
                         item {
                             ResultDataCard(
                                 stringResource(R.string.wfs_x),
-                                listOf(
-                                    stringResource(R.string.waffle_slab_bottom_bars) to rib.flexureReinforcement.barString,
-                                    stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
-                                    stringResource(R.string.wfs_shear) to String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity),
-                                    stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100),
-                                    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
-                                ),
+                                ribRows(rib),
                                 icon = Icons.Default.ViewColumn,
                                 accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935)
                             )
@@ -304,7 +320,7 @@ fun WaffleSlabScreen(
                     }
 
                     res.ribDesignY?.let { rib -> item {
-                        ResultDataCard(stringResource(R.string.wfs_y), listOf(stringResource(R.string.wfs_flex) to rib.flexureReinforcement.barString, stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100)), icon = Icons.Default.ViewColumn)
+                        ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
                     } }
                     // Safety Checks List
                     if (res.safetyChecks.isNotEmpty()) {
@@ -404,3 +420,19 @@ fun WaffleSlabScreen(
         }
     }
 }
+
+/**
+ * Rows of one rib card: bars, steel, depth, shear demand against capacity, utilization and the check.
+ * A capacity or a demand that was not computed is never printed as a number.
+ */
+@Composable
+private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, String>> = listOf(
+    stringResource(R.string.waffle_slab_bottom_bars) to WaffleSlabDesign.ribBarText(rib),
+    stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
+    stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
+    stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
+    stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
+    stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
+        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
+    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
+)

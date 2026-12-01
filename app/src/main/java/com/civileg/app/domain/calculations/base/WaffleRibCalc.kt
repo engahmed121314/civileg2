@@ -55,7 +55,14 @@ object WaffleRibCalc {
      * [atD]: check at distance d from the support face of the simple span (Vu = w(L/2 - d), Mu = w d (L - d)/2)
      * instead of at the support; ECP Eq 4-29 does not depend on Mu so it uses the support value (conservative).
      */
-    class Shear(val capacityKn: (d: Double, asProv: Double, vuKn: Double, muKnM: Double) -> Double, val phi: Double, val source: String, val atD: Boolean = false)
+    class Shear(
+        val capacityKn: (d: Double, asProv: Double, vuKn: Double, muKnM: Double) -> Double,
+        val phi: Double,
+        val source: String,
+        val atD: Boolean = false,
+        /** Set when the code forbids concrete-only shear design at this section: no capacity is computed and the rib cannot be accepted. */
+        val inadmissible: String? = null
+    )
 
     fun design(
         code: BeamBarLayout.Code,
@@ -90,7 +97,8 @@ object WaffleRibCalc {
         val dia = c.dia.toInt()
         val area = PI * dia * dia / 4.0
         val provided = c.n * area
-        val calcAtD = reqAs(ribHeight - coverMm - linkMm - dia / 2.0)
+        // The requirement belongs to the section that is designed: same effective depth as the layout and the capacity.
+        val calcAtD = reqAs(c.dUsed)
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
         var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
@@ -102,7 +110,18 @@ object WaffleRibCalc {
             if (!flexOk) warnings.add("Rib resists ${f(c.cap)} kN.m < Mu ${f(mu)} kN.m with d = ${f0(c.dUsed)} mm; enlarge the rib or the depth")
         }
 
-        val sh = if (shear != null) {
+        val sh = if (shear != null && shear.inadmissible != null) {
+            val reason = shear.inadmissible!!
+            warnings.add(reason)
+            codeNotes.add(reason)
+            ShearReinforcementResult(
+                concreteShearCapacity = Double.NaN,
+                isSafe = false,
+                utilizationRatio = Double.NaN,
+                warnings = listOf(reason),
+                codeNotes = listOf(reason)
+            )
+        } else if (shear != null) {
             val dM = c.dUsed / 1000.0
             val vuS = if (shear.atD) wLine * (spanM / 2.0 - dM) else vu
             val muS = if (shear.atD) wLine * dM * (spanM - dM) / 2.0 else mu
@@ -120,14 +139,21 @@ object WaffleRibCalc {
             ShearReinforcementResult(isSafe = false, utilizationRatio = 2.0, warnings = listOf(shearNotComputedNote))
         }
 
+        val shearDemandKn = if (shear != null && shear.inadmissible == null) {
+            if (shear.atD) wLine * (spanM / 2.0 - c.dUsed / 1000.0) else vu
+        } else Double.NaN
+
         val flexUtil = if (c.cap > 0) mu / c.cap else Double.POSITIVE_INFINITY
         val safe = flexOk && sh.isSafe
+        // The rib reports its real demand over resistance, never a ratio raised to mark failure: the check row and the status carry it.
+        // Shear not assessed: the clause row carries the failure, so the rib reports its flexure utilization only.
+        val combinedUtil = if (sh.utilizationRatio.isNaN()) flexUtil else maxOf(flexUtil, sh.utilizationRatio)
         val flexure = RebarResult(
             bars = c.n, diameter = dia, spacing = ribSpacing.toInt(),
             providedArea = provided, requiredArea = if (calcAtD.isFinite()) calcAtD else Double.POSITIVE_INFINITY,
             ratio = provided / (ribWidth * c.dUsed)
         )
-        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe) maxOf(flexUtil, sh.utilizationRatio) else maxOf(flexUtil, sh.utilizationRatio, 1.0001), warnings.toList(), codeNotes.toList())
+        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, combinedUtil, warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn)
     }
 
     private fun f(x: Double) = String.format("%.2f", x)

@@ -216,12 +216,11 @@ object ElementDxfDrawings {
         // Shapes panel and schedule
         val barLen = spanMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
-        val fcP = 0.8 * fcuMpa // cylinder strength taken as 0.8 fcu (assumption, labelled in the notes)
-        val b1 = Detailing.withLaps(barLen, bottomDiaMm, fyMpa, fcP, false)
-        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = b1.first)
+        // Cut lengths are the drawn bar length: no lap splice is added. This sheet does not know the design code and fcu is a cube strength,
+        // so no development or lap length is computed here (see the termination notes).
+        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = barLen)
         if (topCount > 0 && topDiaMm > 0.0) {
-            val b2 = Detailing.withLaps(barLen, topDiaMm, fyMpa, fcP, true)
-            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = b2.first)
+            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = barLen)
         }
         val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
         val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
@@ -233,7 +232,8 @@ object ElementDxfDrawings {
         if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
         val termNotes = ArrayList<String>()
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2 p.70: OK"
-        if (fyMpa > 0.0 && fcuMpa > 0.0) termNotes += "Anchorage at the support face: required ld ${fmt(Detailing.ld(bottomDiaMm, fyMpa, 0.8 * fcuMpa, false))} mm for the bottom bars (Table 25.4.2.2 p.212); the support must provide this length (9.7.3.8.2-3 p.70)"
+        termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
+        termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3 p.69) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
@@ -603,8 +603,8 @@ object ElementDxfDrawings {
         secSpacingMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
-        /** Cylinder strength f'c used for lap lengths: 0.8 fcu on ECP (assumption), the entered f'c on SBC. */
-        fcCylMpa: Double = 0.8 * fcuMpa,
+        /** Cylinder strength f'c entered on SBC/ACI, used for lap lengths. 0.0 (ECP) = no lap lengths computed: no cube-to-cylinder factor is applied. */
+        fcCylMpa: Double = 0.0,
         topDiaMm: Double = 0.0,
         topSpacingMm: Double = 0.0,
         sbcMinSteelNote: Boolean = true,
@@ -1006,9 +1006,8 @@ object ElementDxfDrawings {
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
             anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 p.201, 20 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
-                val ldv = Detailing.ld(barDiaMm, fyMpa, 0.8 * fcuMpa, false)
-                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
-                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm (SBC 304-CR-2018 Table 25.4.2.2 p.212, fc' = 0.8 fcu assumed), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED, the 90 deg hooks do not add capacity per Table 25.3.1 note"
+                // The strength input is cube strength fcu and no fcu-to-f'c conversion is cited, so ld is not computed and no OK / NOT SATISFIED is printed.
+                anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC Table 25.4.2.2 needs f'c); available ${fmt(avail1)} mm and ${fmt(avail2)} mm"
             }
         }
         if (dowelsOk) {
@@ -1016,21 +1015,19 @@ object ElementDxfDrawings {
             anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304-CR-2018 Table 25.3.1 p.211)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
             if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a) p.205, compression lap, fy up to 420 MPa)"
             if (haveMat) {
-                val reqEmb: Double
-                val src: String
                 if (code == "ECP") {
                     val f = when {
                         fyMpa <= 280.0 -> if (fcuMpa <= 20.0) 38.0 else if (fcuMpa <= 25.0) 36.0 else 35.0
                         fyMpa >= 500.0 -> if (fcuMpa <= 25.0) 67.0 else if (fcuMpa <= 30.0) 65.0 else if (fcuMpa <= 35.0) 57.0 else if (fcuMpa <= 40.0) 53.0 else 50.0
                         else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
                     }
-                    reqEmb = f * dbC
-                    src = "${f.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, tension value used, conservative for a compression dowel)"
+                    val reqEmb = f * dbC
+                    val src = "${f.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, tension value used, conservative for a compression dowel)"
+                    anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
                 } else {
-                    reqEmb = Detailing.ldc(dbC, fyMpa, 0.8 * fcuMpa)
-                    src = "ldc (SBC 304-CR-2018 25.4.9.1-2 p.204, fc' = 0.8 fcu assumed)"
+                    // SBC ldc needs f'c; the input is cube strength fcu and no conversion is cited, so it is not computed.
+                    anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm: required ldc NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC 25.4.9.1-2 needs f'c)"
                 }
-                anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
             }
         } else {
             anchorNotes += "Column dowels: NOT DEFINED (no column bar data entered). Not drawn."
@@ -1355,10 +1352,7 @@ object ElementDxfDrawings {
         stepCageHeightMm: Double = 0.0,
         stepCageLengthMm: Double = 0.0,
         /** 0 = blank input: label says spacing is not defined. Height and length of 0 = derived from the stair design. */
-        stepCageSpacingMm: Double = 0.0,
-        /** Bar counts of the quantity review (edge lines closed). 0 = not supplied, the sheet counts across the width itself. */
-        mainBarCount: Int = 0,
-        distBarCount: Int = 0
+        stepCageSpacingMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -1575,14 +1569,14 @@ object ElementDxfDrawings {
             val wStair = stairWidthMm
             fun nAcross(sp: Double): Int = if (sp > 0.0 && wStair > 0.0) kotlin.math.floor((wStair - 2.0 * coverMm) / sp).toInt() + 1 else 0
             val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
-            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, if (mainBarCount > 0) mainBarCount else nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
+            shapes += BarShape("1", p1, barDiaMm, barSpacingMm, nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
             if (topBarDiaMm > 0.0) {
                 val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
                 shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm), cutMm = Detailing.cutLength(p2, topBarDiaMm))
             }
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
-                val nd = if (distBarCount > 0) distBarCount else if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
+                val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
                 shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
                 // Step bars: diameter taken equal to the secondary bar (El-Leithy 2013 p.30 shows them without a size), labelled in the notes.
                 val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
@@ -2442,14 +2436,12 @@ object ElementDxfDrawings {
         if (!oneWay) ex.addDimensionV(planY, planY + lyMm, -300.0, fmt(lyMm), offset = 100.0)
         // Shapes panel and schedule
         val barLen = lxMm - 2.0 * coverMm
-        val fcP = 0.8 * fcuMpa // cylinder strength taken as 0.8 fcu (assumption, labelled in the notes)
         val shapes = ArrayList<BarShape>()
-        val b1 = Detailing.withLaps(barLen, bottomDiaMm, fyMpa, fcP, false)
-        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount * nRibsX, cutMm = b1.first)
+        // No lap splice is added: fcu is a cube strength and no f'c conversion is cited, so lap lengths are not computed (see the notes).
+        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount * nRibsX, cutMm = barLen)
         if (hasY) {
             val barLenY = lyMm - 2.0 * coverMm
-            val b3 = Detailing.withLaps(barLenY, bottomDiaYMm, fyMpa, fcP, false)
-            shapes += BarShape("3", listOf(0.0 to 0.0, barLenY to 0.0), bottomDiaYMm, 0.0, bottomCountY * nRibsY, cutMm = b3.first)
+            shapes += BarShape("3", listOf(0.0 to 0.0, barLenY to 0.0), bottomDiaYMm, 0.0, bottomCountY * nRibsY, cutMm = barLenY)
         }
         if (withStir) {
             val cw = ribWidthMm - 2.0 * coverMm
@@ -2467,6 +2459,7 @@ object ElementDxfDrawings {
         n += if (oneWay) "Topping mesh, support steel and deflection: not computed, not drawn" else "Solid head steel, topping mesh and deflection: not computed, not drawn"
         if (hasY) n += "Mark 3: ${bottomCountY}Ø${fmt(bottomDiaYMm)} per rib in ${rowsY.size} row(s) ${rowsY.joinToString("+")} for the ${nRibsY} ribs spanning ${fmt(lyMm)} mm. Each direction is a simply supported rib carrying the full factored load (no two-way load sharing, conservative); the books' two-way method is not applied"
         else if (!oneWay) n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
+        n += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED: concrete input is cube strength fcu, no ECP or f'c lap clause is implemented)"
         n += "Section 3:1, plan at true scale, rib positions are a schematic (centred in the panel); cover ${fmt(coverMm)} mm"
         ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n)
     }

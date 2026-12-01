@@ -63,8 +63,10 @@ class ACIJoistSlab : HordiSlabDesign {
         val astRequired = rho * b * d
         
         // Shear Design
-        val Vc = 0.17 * sqrt(fc) * bw * d / 1000.0
-        val phiVc = 0.75 * 1.1 * Vc
+        // SHEAR NOT ASSESSED: the 0.17*sqrt(f'c) and 1.1 joist factor are not sourced to the SBC 304-CR-2018 text
+        // supplied for this project, and no conversion by analogy is made.
+        val phiVc = Double.NaN
+        val shearWarning = "Shear capacity NOT ASSESSED: ACI-basis formula not sourced to the supplied SBC 304-CR-2018 text; design shear ${String.format("%.1f", designShear)} kN is unchecked"
 
         // ── Serviceability — ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy l/h ──
         // (supplied bilingual ACI translation, vol 1 code page 211; TOC provenance
@@ -80,7 +82,7 @@ class ACIJoistSlab : HordiSlabDesign {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
-        val isSafe = isGeometrySafe && designShear <= phiVc && serv.evaluated && serv.safe
+        val isSafe = false // shear not assessed, so never a pass
 
         return SlabDesignResult(
             requiredReinforcement = astRequired,
@@ -90,13 +92,13 @@ class ACIJoistSlab : HordiSlabDesign {
             minThickness = h,
             shearCapacity = phiVc,
             isSafe = isSafe,
-            utilizationRatio = if (phiVc > 0) designShear / phiVc else 0.0,
-            warnings = servWarnings,
+            utilizationRatio = 0.0,
+            warnings = servWarnings + shearWarning,
             codeNotes = listOf("Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention") + servNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
-            assessedFailure = !(isGeometrySafe && designShear <= phiVc) || (serv.evaluated && !serv.safe)
+            assessedFailure = !isGeometrySafe || (serv.evaluated && !serv.safe)
         )
     }
 }

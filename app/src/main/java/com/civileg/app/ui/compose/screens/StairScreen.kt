@@ -654,7 +654,6 @@ fun StairScreen(
                         title = stringResource(R.string.stair_drawing_title),
                         subtitle = stringResource(R.string.stair_drawing_subtitle),
                         drawingHeightDp = fittedHeight ?: drawingHeight,
-                        viewModesApply = fittedHeight == null, // the sheet is one drawing; tabs would not change it
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_elevation), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },

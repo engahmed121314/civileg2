@@ -10,8 +10,12 @@
     <string name="wfs_y">الأعصاب الداخلية في اتجاه Y</string>
     <string name="wfs_flex">حديد الانحناء المحسوب فقط</string>
     <string name="wfs_util">نسبة الاستغلال</string>
+    <string name="wfs_util_flexure_only">(للانحناء فقط، القص غير مقيم)</string>
     <string name="wfs_shear">قص العصب، خرسانة فقط</string>
+    <string name="wfs_vu">قوة القص التصميمية Vu</string>
+    <string name="wfs_shear_not_assessed">غير مقيم: القص بالخرسانة فقط غير مسموح عند هذا العمق، يلزم تسليح قص للعصب</string>
     <string name="wfs_as">مساحة الحديد المتاح / المطلوب</string>
+    <string name="wfs_d">العمق الفعال d</string>
     <string name="wfs_check">فحص العصب</string>
     <string name="wfs_spacing">المسافة بين محاور الأعصاب (مم)</string>
     <string name="wfs_width">عرض العصب (مم)</string>
@@ -21,6 +25,9 @@
     <string name="wfs_live">الحمل الحي (كيلونيوتن/م²)</string>
     <string name="wfs_cover">الغطاء الصافي لحديد التسليح الطولي (مم)</string>
     <string name="wfs_lx">البحر X (مم)</string>
+    <string name="wfs_span_c2c">البحر بين المحاور</string>
+    <string name="wfs_span_clear">البحر صافٍ، استخدم عرض الارتكاز</string>
+    <string name="wfs_support_width">عرض الارتكاز من كل جانب (مم)، يستخدم للبحر الصافي</string>
     <string name="wfs_ly">البحر Y (مم)</string>
     <string name="wfs_fail">غير ناجح: فشل أحد الفحوص المحسوبة، والتصميم الكامل غير مكتمل</string>
     <string name="wfs_pass">ناجح، للفحص المحدد فقط</string>

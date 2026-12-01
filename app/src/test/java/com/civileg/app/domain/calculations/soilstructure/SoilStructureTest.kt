@@ -118,21 +118,15 @@ class SoilStructureTest {
     }
 
     @Test
-    fun ecpNotesReferenceECP203() {
-        val res = ECPSoilStructure().design(baseInputs)
-        assertTrue("ECP notes must reference ECP 203", res.codeNotes.any { it.contains("ECP 203") })
-    }
-
-    @Test
-    fun aciNotesReferenceACI318() {
-        val res = ACISOilStructure().design(baseInputs)
-        assertTrue("ACI notes must reference ACI 318", res.codeNotes.any { it.contains("ACI 318") })
-    }
-
-    @Test
-    fun sbcNotesReferenceSBC304() {
-        val res = SBCSoilStructure().design(baseInputs)
-        assertTrue("SBC notes must reference SBC 304", res.codeNotes.any { it.contains("SBC 304") })
+    fun codeSelectionDoesNotChangeResultsAndPageSaysSo() {
+        val ecp = ECPSoilStructure().design(baseInputs)
+        val sbc = SBCSoilStructure().design(baseInputs)
+        val aci = ACISOilStructure().design(baseInputs)
+        assertEquals(ecp.maxSoilPressureKpa, sbc.maxSoilPressureKpa, 0.0)
+        assertEquals(ecp.maxSoilPressureKpa, aci.maxSoilPressureKpa, 0.0)
+        listOf(ecp, sbc, aci).forEach { r ->
+            assertTrue("notes must say the code does not change results", r.codeNotes.any { it.contains("لا يغيّر") })
+        }
     }
 
     @Test

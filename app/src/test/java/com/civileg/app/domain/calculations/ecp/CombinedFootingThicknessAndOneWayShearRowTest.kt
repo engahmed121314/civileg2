@@ -1,0 +1,63 @@
+package com.civileg.app.domain.calculations.ecp
+
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The combined page's thickness is an input, and one-way shear is a listed check.
+ *
+ * Hand anchor: ECP golden geometry, factored P1 = 1500, P2 = 1800 kN, columns 400x500, c-c 4.0 m, SBC 200 kPa, fcu 25, fy 360.
+ *   t = 600 (the default): d = 515, L = 5750, B = 2300, q_ult = 249.53 kPa, w = 249.53*2.30 = 573.9 kN/m
+ *     Vu at d/2 from the col-2 inner face (ECP 203-2025 6-7-2-3-2, printed p.6-71): x = 4.6932 - 0.25 - 0.2575 = 4.1857 m,
+ *     V = 573.9*4.1857 - 1500 = 902.2 kN; Vc = 0.16*sqrt(25/1.5)*2300*515/1000 = 773.7 kN (Eq 4-29, printed p.4-25) -> FAILS.
+ *   t = 700: d = 615, L = 5800, B = 2300, q_ult = 247.38, w = 568.97, x = 4.1607, Vu = 867.3 kN, Vc = 923.9 kN -> passes.
+ * So the failing check the page used to hide behind an unsafe verdict is the one a 100 mm thickening answers.
+ */
+class CombinedFootingThicknessAndOneWayShearRowTest {
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+
+    private fun design(combinedThickness: Double? = null) = engine.calculateFooting(
+        CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,
+        p2 = 1800.0, distance = 4000.0,
+        combinedThickness = combinedThickness ?: 600.0
+    )
+
+    @Test fun defaultDepthIs600AndOneWayShearIsAListedFailingRow() {
+        val r = design()
+        assertEquals(600.0, r.thickness, 0.01)
+        val row = r.safetyChecks.firstOrNull { it.name == "One-way Shear" }
+        assertNotNull("the failing check must be listed, not only implied by an unsafe verdict", row)
+        assertEquals(902.2, row!!.value, 1.0)
+        assertEquals(773.7, row.limit, 1.0)
+        assertFalse(row.isSafe)
+        // A listed failing check is what the PDF header and the card read as UNSAFE.
+        assertFalse(r.isSafe)
+    }
+
+    @Test fun theDepthInputReachesTheDesign() {
+        val r = design(700.0)
+        assertEquals(700.0, r.thickness, 0.01)
+        assertEquals(5800.0, r.length, 1.0)
+        assertEquals(2300.0, r.width, 1.0)
+        val row = r.safetyChecks.firstOrNull { it.name == "One-way Shear" }
+        assertNotNull(row)
+        assertEquals(867.3, row!!.value, 1.0)
+        assertEquals(923.9, row.limit, 1.0)
+        assertTrue("thickening to 700 mm must clear the one-way shear check", row.isSafe)
+    }
+
+    @Test fun theIsolatedFootingKeepsItsOwnRequestedDepth() {
+        // The field belongs to the combined page: a single footing must not inherit it.
+        val isolated = engine.calculateFooting(
+            CalculatorEngine.FootingType.ISOLATED, 1500.0, 25.0, 360.0, 200.0, 400.0, 400.0, DesignCode.ECP,
+            ps = 1000.0, combinedThickness = 900.0
+        )
+        assertTrue("isolated thickness ${isolated.thickness}", isolated.thickness < 900.0)
+    }
+}

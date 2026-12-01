@@ -660,15 +660,15 @@ class BbsGeneratorTest {
         assertEquals(3, entries.size)
         assertEquals(listOf(8, 6, 12), entries.map { it.count })
         assertEquals(listOf(16, 16, 16), entries.map { it.diameter })
-        // longitudinal: 5200 - 2*75 + 2*9*16
-        assertEquals(5200.0 - 2 * 75.0 + 2 * 9 * 16, entries[0].totalLengthPerBar, 1e-6)
+        // longitudinal: 5200 - 2*75 (straight, no hooks)
+        assertEquals(5200.0 - 2 * 75.0, entries[0].totalLengthPerBar, 1e-6)  // straight bar as placed, no 9d hooks
         // top: 5200 - 150 = 5050 straight + 12*16 = 192 hook = 5242 mm; weight 6 x 5.242 x 256/162 = 49.70 kg
         assertEquals(5050.0, entries[1].lengthA, 1e-6)
         assertEquals(192.0, entries[1].lengthB, 1e-6)
         assertEquals(5242.0, entries[1].totalLengthPerBar, 1e-6)
         assertEquals(49.70, entries[1].totalWeightKg, 0.01)
-        // transverse: 2400 - 2*75 + 2*9*16
-        assertEquals(2400.0 - 2 * 75.0 + 2 * 9 * 16, entries[2].totalLengthPerBar, 1e-6)
+        // transverse: 2400 - 2*75
+        assertEquals(2400.0 - 2 * 75.0, entries[2].totalLengthPerBar, 1e-6)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 }

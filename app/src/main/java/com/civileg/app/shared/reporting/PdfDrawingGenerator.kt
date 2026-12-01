@@ -649,8 +649,14 @@ object PdfDrawingGenerator {
                 listOf("Mark", "Dia", "No.", "Spacing", "Length"),
                 listOf("B1", "${mainRebarDia.toInt()}mm", "$mainRebarCount", "-", "${span.toInt()}mm"),
                 listOf("S1", "${stirrupDia.toInt()}mm", "-", "${stirrupSpacing.toInt()}mm", "-")
-            ) + if (hasTopSteel && topRebarCount > 0) listOf(listOf("T1", "${topRebarDia.toInt()}mm", "$topRebarCount", "-", "${(span*0.3).toInt()}mm")) else emptyList()
+            ) + if (hasTopSteel && topRebarCount > 0) listOf(listOf("T1", "${topRebarDia.toInt()}mm", "$topRebarCount", "-", "${span.toInt()}mm")) else emptyList()
         )
+        // No computed moment envelope exists, so no honest top-bar cut-off can be drawn or
+        // scheduled: T1 runs the full span (drawn and scheduled) until an envelope-based
+        // cut-off is implemented (drawing todo).
+        if (hasTopSteel && topRebarCount > 0) {
+            canvas.drawText("Cut-off not computed, bar drawn full length", W * 0.5f, H * 0.60f + 32f + 3 * 28f + 16f, textPaint(DIM_TEXT, 12f))
+        }
 
         // Title block
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Beam Detail")
@@ -1583,7 +1589,11 @@ object PdfDrawingGenerator {
             x = 80f, y = H * 0.6f,
             data = listOf(
                 listOf("Mark", "Type", "Direction", "Spacing", "Dia"),
-                listOf("PT1", "Tendon", "X-direction", "@ ${mainSpacing.toInt()} mm", "Ø${mainDia.toInt()}mm (15.2mm strand)"),
+                // No tendon design reaches this generator (SlabInputs and generateSlabDrawingByType carry
+                // no tendon field; mainDia/mainSpacing are the mild-steel main bar values), and the plan's
+                // X-direction tendon banding is a fixed drawing convention, not a designed layout, so the
+                // whole PT1 tendon spec honestly reads "not designed" until PT design data is piped through.
+                listOf("PT1", "Tendon", "not designed", "not designed", "not designed"),
                 listOf("R1", "Mild steel", "Y-direction", "@ ${distSpacing.toInt()} mm", "Ø${distDia.toInt()}mm")
             )
         )
@@ -3787,10 +3797,15 @@ object PdfDrawingGenerator {
         // Foundation block embedded
         canvas.drawRect(sL + 80f, sT + 80f, sL + 240f, sT + 160f, fillPaint(CONCRETE))
         canvas.drawRect(sL + 80f, sT + 80f, sL + 240f, sT + 160f, outlineP)
-        // Water Table Line
-        val gwtY = sT + 200f
-        canvas.drawLine(sL, gwtY, sL + sW, gwtY, createPaint(WATER_BLUE, 3f))
-        canvas.drawText("▼ GWT", sL + 20f, gwtY - 10f, textPaint(Color.CYAN, 14f, true))
+        // Water Table Line - drawn only when the caller supplies a depth (NaN/blank: omitted, never invented).
+        // Placed by the gwt argument against the embedment depth: the foundation block spans ground (sT+80) to base (sT+160) over `depth` metres.
+        if (!gwt.isNaN() && gwt > 0.0 && depth > 0.0) {
+            val gwtY = sT + 80f + (gwt / depth).toFloat() * 80f
+            if (gwtY in sT + 10f..sT + sH - 10f) {
+                canvas.drawLine(sL, gwtY, sL + sW, gwtY, createPaint(WATER_BLUE, 3f))
+                canvas.drawText("▼ GWT = ${"%.1f".format(gwt)} m", sL + 20f, gwtY - 10f, textPaint(Color.CYAN, 14f, true))
+            }
+        }
         canvas.drawText("View 2: Soil Profile & GWT", sL, sT - 20f, titleP)
 
         // View 3: Contact Pressure Diagram (Bottom)
@@ -3808,7 +3823,8 @@ object PdfDrawingGenerator {
         canvas.drawPath(qPath, fillPaint(Color.argb(120, 74, 144, 217)))
         canvas.drawPath(qPath, createPaint(REBAR_BLUE, 2.5f))
         canvas.drawText("View 3: Contact Pressure & Capacity", qL, qT - 15f, titleP)
-        canvas.drawText("q_ult = ${"%.1f".format(qUlt)} kN/m²", qL + 120f, qT + 100f, labelP)
+        // The engine reports a maximum contact pressure, not an ultimate capacity: label it q_max.
+        canvas.drawText("q_max = ${"%.1f".format(qUlt)} kN/m²", qL + 120f, qT + 100f, labelP)
         canvas.drawText("q_allow = ${"%.1f".format(qAllow)} kN/m²", qL + 120f, qT + 140f, labelP)
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Soil Bearing Detail")

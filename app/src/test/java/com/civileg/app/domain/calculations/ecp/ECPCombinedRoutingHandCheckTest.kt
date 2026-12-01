@@ -8,10 +8,11 @@ import org.junit.Test
 
 /**
  * COMB-ECP-ROUTE-1: ECPFooting.designCombinedFooting now delegates to the specialized
- * ECPCombinedFooting. Interface loads are SERVICE; they are factored by the load
- * combination and the same factor is handed to the engine via serviceLoadFactor.
+ * ECPCombinedFooting. Interface loads are FACTORED (ultimate), as in the SBC/ACI combined ports and in
+ * LoadCombination.getFactorForCode's contract (P_service = P_factored / factor); the same factor is handed to the
+ * engine via serviceLoadFactor so it recovers service exactly. This path used to multiply by the factor as well.
  *
- * Hand case A (DEAD_LIVE, factor 1.5): service P1=2400, P2=1600 kN, S=3.0m,
+ * Hand case A (DEAD_LIVE, factor 1.5): factored P1=3600, P2=2400 kN (= 2400/1600 service x 1.5), S=3.0m,
  * cols 400x400, t=800, SBC=200 kPa, fcu=25, fy=360:
  *   netSBC = 200-25*0.8 = 180; A req = 4000*1.1/180 = 24.444 m2; centroid = 1.2m from col1
  *   L = max(sqrt(24.444*2.5), 4.30) -> 7.85m, B = 3.15m; col1X = 2.725, col2X = 5.725; d = 715
@@ -31,7 +32,7 @@ import org.junit.Test
 class ECPCombinedRoutingHandCheckTest {
 
     private val r = ECPFooting().designCombinedFooting(
-        fcu = 25.0, fy = 360.0, axialLoad1 = 2400.0, axialLoad2 = 1600.0,
+        fcu = 25.0, fy = 360.0, axialLoad1 = 3600.0, axialLoad2 = 2400.0,
         distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
         loadCombination = LoadCombination.DEAD_LIVE,
         columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
@@ -60,7 +61,7 @@ class ECPCombinedRoutingHandCheckTest {
     }
 
     @Test fun routingMatchesDirectEngineCall() {
-        // Delegation with service loads must reproduce a direct engine call with factored loads.
+        // The facade hands factored loads to the engine unchanged: it must reproduce the direct call exactly.
         val direct = ECPCombinedFooting().design(
             p1 = 2400.0 * 1.5, p2 = 1600.0 * 1.5,
             col1Width = 400.0, col1Depth = 400.0, col2Width = 400.0, col2Depth = 400.0,
@@ -76,10 +77,10 @@ class ECPCombinedRoutingHandCheckTest {
     }
 
     @Test fun deadOnlyThreadsTheSameFactor() {
-        // DEAD_ONLY (factor 1.4): identical SERVICE loads -> identical dimensions (service sizing),
+        // DEAD_ONLY (factor 1.4): the same SERVICE loads (2400/1600 -> factored 3360/2240) give the same dimensions (service sizing),
         // lower ultimate pressure -> less bottom steel. Verifies serviceLoadFactor threading.
         val rd = ECPFooting().designCombinedFooting(
-            fcu = 25.0, fy = 360.0, axialLoad1 = 2400.0, axialLoad2 = 1600.0,
+            fcu = 25.0, fy = 360.0, axialLoad1 = 3360.0, axialLoad2 = 2240.0,
             distanceBetweenColumns = 3000.0, soilBearingCapacity = 200.0, footingDepth = 800.0,
             loadCombination = LoadCombination.DEAD_ONLY,
             columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0
@@ -94,7 +95,7 @@ class ECPCombinedRoutingHandCheckTest {
 
     @Test fun handCaseBHoggingTopSteel() {
         val rb = ECPFooting().designCombinedFooting(
-            fcu = 25.0, fy = 360.0, axialLoad1 = 1500.0, axialLoad2 = 1500.0,
+            fcu = 25.0, fy = 360.0, axialLoad1 = 2250.0, axialLoad2 = 2250.0,  // 1500/1500 service x 1.5
             distanceBetweenColumns = 4000.0, soilBearingCapacity = 200.0, footingDepth = 600.0,
             loadCombination = LoadCombination.DEAD_LIVE,
             columnWidth = 400.0, columnDepth = 400.0, col2Width = 400.0, col2Depth = 400.0

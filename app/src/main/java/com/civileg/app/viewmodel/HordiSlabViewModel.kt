@@ -124,6 +124,16 @@ class HordiSlabViewModel @Inject constructor(
                         detailCase, fcu, fy, ribWidth, ribSpacing, totalThickness, toppingThickness
                     )
                 }
+                // ONE input path for bar sizes: the joist review card's link and main diameters feed the engine too.
+                // When the card leaves one empty or zero, the interface default is used and the result says so.
+                val cardLink = detailCase.detailing?.linkDiameterMm?.takeIf { it.isFinite() && it > 0.0 }
+                val cardMain = detailCase.detailing?.mainBarDiameterMm?.takeIf { it > 0 }?.toDouble()
+                val linkDia = cardLink ?: HordiSlabDesign.DEFAULT_LINK_DIA_MM
+                val mainDia = cardMain ?: HordiSlabDesign.DEFAULT_MAIN_BAR_DIA_MM
+                val diaNote = "Bar sizes used by the calculation: link ${linkDia.toInt()} mm " +
+                    (if (cardLink != null) "(joist review input)" else "(default, no link diameter entered)") +
+                    ", main bar ${mainDia.toInt()} mm " +
+                    (if (cardMain != null) "(joist review input)" else "(default, no main bar diameter entered)")
                 val designer: HordiSlabDesign = CalculationFactory.getHordiSlabDesign(code)
                 val result = designer.designHordiSlab(
                     fcu = fcu,
@@ -137,11 +147,13 @@ class HordiSlabViewModel @Inject constructor(
                     designShear = designShear,
                     loadCombination = loadCombination,
                     coverMm = coverMm,
+                    linkDiaMm = linkDia,
+                    mainBarDiaMm = mainDia,
                     barBondClass = barBondClass,
                     supportCondition = supportCondition,
                     loadingApplicability = loadingApplicability
                 )
-                val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList())
+                val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList() + diaNote)
                 if (calculatedCase.complete(ticket, input, frozenResult)) _result.value = frozenResult
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -308,8 +320,8 @@ class HordiSlabViewModel @Inject constructor(
                     "Bar Diameter" to "${res.barDiameter} mm",
                     "Rib Pitch (not bar spacing)" to "${params.ribSpacing} mm",
                     "Min Thickness" to "${res.minThickness} mm",
-                    "Shear Capacity (concrete only)" to "${"%.1f".format(res.shearCapacity)} kN",
-                    "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
+                    "Shear Capacity (concrete only)" to (if (res.shearCapacity.isFinite()) "${"%.1f".format(res.shearCapacity)} kN" else "NOT ASSESSED"),
+                    "Utilization" to (if (res.shearCapacity.isFinite()) com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio) else "NOT ASSESSED"),
                     "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
                     "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
                     "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")

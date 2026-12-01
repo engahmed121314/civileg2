@@ -23,6 +23,21 @@ object ECP2020JoistRules {
         )
     }
 
+    /** §6-2-3 item 1, printed p.6-15 / PDF206: the rib spacing may be increased up to 1.50 m. */
+    fun waffleRibSpacingLimitMm(): Double = 1500.0
+
+    /** §6-2-3 item 3, printed p.6-16 / PDF207: rib width at least max(t/4, 100 mm), t = total slab thickness. */
+    fun waffleRibWidthLimitMm(totalDepthMm: Double): Double {
+        require(totalDepthMm.isFinite() && totalDepthMm > 0)
+        return max(100.0, totalDepthMm / 4.0)
+    }
+
+    /** §6-2-3 item 2, printed p.6-15 / PDF206: topping at least max(e/12, 50 mm), e = clear width between ribs. */
+    fun waffleToppingLimitMm(clearBlockMm: Double): Double {
+        require(clearBlockMm.isFinite() && clearBlockMm > 0)
+        return max(50.0, clearBlockMm / 12.0)
+    }
+
     /** §6-2-1-1-1(a), doc6-3 / PDF236, expressly referenced for
      * rib spans by §6-2-2-4, doc6-17 / PDF250. Total slab thickness,
      * not topping or effective depth. Simple span only in this workflow.
@@ -88,13 +103,21 @@ object ECP2020JoistRules {
         return max(demandAlternative, floorRatio * webWidth * depth)
     }
 
-    /** §4-2-2-1-6(د)(2), ECP 203-2025 printed p. 4-23 (PDF103; checked: depth <= max(250, 2.5 x flange, b/2), buried beams and hollow-block ribs). Geometric eligibility
-     * only for concrete-only design of buried beams and hollow-block ribs.
+    /** §4-2-2-1-6(د)(2), ECP 203-2025 printed p. 4-23 (PDF103, read at 300 dpi): concrete-only shear design per Eq (4-29) is
+     * allowed for buried beams and hollow-block slabs when the depth does not exceed 250 mm, 2.5 x the T-flange thickness,
+     * or half the stem width (عرض الجذع), whichever is larger. [stemWidthMm] is the web (stem) width of the rib, as printed.
+     * [toppingMm] = 0 means the flange thickness was not supplied, so that alternative drops out (stricter, never wider).
      * Passing this limit is not the shear demand check or full detailing.
      */
-    fun concreteOnlyGeometryEligible(depthMm: Double, toppingMm: Double, webWidthMm: Double): Boolean {
-        require(listOf(depthMm, toppingMm, webWidthMm).all { it.isFinite() && it > 0 })
-        return depthMm <= maxOf(250.0, 2.5 * toppingMm, webWidthMm / 2)
+    fun concreteOnlyDepthLimitMm(toppingMm: Double, stemWidthMm: Double): Double {
+        require(toppingMm.isFinite() && toppingMm >= 0)
+        require(stemWidthMm.isFinite() && stemWidthMm > 0)
+        return maxOf(250.0, 2.5 * toppingMm, stemWidthMm / 2.0)
+    }
+
+    fun concreteOnlyGeometryEligible(depthMm: Double, toppingMm: Double, stemWidthMm: Double): Boolean {
+        require(depthMm.isFinite() && depthMm > 0)
+        return depthMm <= concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
     }
 
     /** Table4-13, doc4-71 / PDF201: general elements, including ribs,

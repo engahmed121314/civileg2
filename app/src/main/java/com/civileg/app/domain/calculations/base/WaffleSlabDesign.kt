@@ -37,7 +37,9 @@ interface WaffleSlabDesign {
         totalLoad: Double,
         loadCombination: LoadCombination,
         /** Clear cover to longitudinal steel. Legacy direct callers used 20 cover + 8 nominal link allowance. */
-        clearCover: Double = 28.0
+        clearCover: Double = 28.0,
+        /** Topping thickness, mm. Feeds the concrete-only shear eligibility of the code's rib clauses; 0 = not supplied. */
+        toppingThickness: Double = 0.0
     ): RibDesignResult
 
     /**
@@ -131,7 +133,13 @@ interface WaffleSlabDesign {
         val isSafe: Boolean,
         val utilizationRatio: Double,
         val warnings: List<String> = emptyList(),
-        val codeNotes: List<String> = emptyList()
+        val codeNotes: List<String> = emptyList(),
+        /** Bars per row, bottom row first, as laid out in the rib (El-Leithy p.3-4). Empty when no layout was made. */
+        val rowsPerRow: List<Int> = emptyList(),
+        /** Effective depth to the steel centroid that the capacity and the required area were both evaluated at, mm. */
+        val ribEffectiveDepthMm: Double = 0.0,
+        /** Shear demand the rib was checked against, kN. NaN when rib shear is not assessed. */
+        val shearDemandKn: Double = Double.NaN
     )
 
     data class SolidHeadDesignResult(
@@ -166,6 +174,10 @@ interface WaffleSlabDesign {
         val liveLoad: Double = 3.0,        // kN/m2
         val deadLoad: Double = 3.0,        // kN/m2
         val clearCover: Double = 25.0,     // mm
+        /** How the entered panel dimension becomes the rib span used in the analysis. */
+        val spanBasis: SpanBasis = SpanBasis.CENTRE_TO_CENTRE,
+        /** Width of the support at each side, mm. Needed when [spanBasis] is CLEAR, for the effective span of 6-2-1-1-1(a). */
+        val supportWidthMm: Double = 0.0,
         val designCode: DesignCode = DesignCode.ECP,
         /** How the slab is carried. Must be chosen by the user: only ON_BEAMS has scoped internal-rib checks. */
         val supportCase: SupportCase = SupportCase.UNSPECIFIED
@@ -173,7 +185,22 @@ interface WaffleSlabDesign {
 
     enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }
 
+    /** Centre-to-centre as entered, or a clear span that is turned into the ECP 203-2025 6-2-1-1-1(a) effective span. */
+    enum class SpanBasis { CENTRE_TO_CENTRE, CLEAR }
+
     companion object {
+        /**
+         * Bars of one rib as a schedule line: count and diameter per rib, with the row arrangement when there is more than one row.
+         * A rib is not a bar at a spacing, so the rib spacing is never printed here.
+         */
+        fun ribBarText(rib: RibDesignResult): String {
+            val bars = rib.flexureReinforcement.bars
+            val dia = rib.flexureReinforcement.diameter
+            if (bars <= 0 || dia <= 0) return "no bars"
+            val split = if (rib.rowsPerRow.size > 1) " (" + rib.rowsPerRow.joinToString(" + ") + ")" else ""
+            return "$bars φ$dia per rib$split"
+        }
+
         /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
         fun notAssessed(reason: String): WaffleSlabResult =
             WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false)

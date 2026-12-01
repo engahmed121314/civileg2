@@ -14,7 +14,7 @@ object HordiVerdict {
 
     /** Warnings that mean "an input or condition is missing", never a failed check. */
     fun isMissingInputWarning(w: String) =
-        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed") ||
+        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed") || w.startsWith("Shear capacity NOT ASSESSED") ||
             w.startsWith("ASSUMED INPUT") || w.contains("NOT MET with the assumed 50 mm topping")
 
     /**

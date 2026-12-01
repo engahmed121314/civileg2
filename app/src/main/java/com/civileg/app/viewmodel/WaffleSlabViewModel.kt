@@ -66,7 +66,9 @@ class WaffleSlabViewModel @Inject constructor(
         deadLoad: Double,         // kN/m2
         clearCover: Double,       // mm
         designCode: String = "ECP",
-        supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED
+        supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED,
+        spanBasis: WaffleSlabDesign.SpanBasis = WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE,
+        supportWidthMm: Double = 0.0
     ) {
         clearResult()
         viewModelScope.launch {
@@ -84,6 +86,7 @@ class WaffleSlabViewModel @Inject constructor(
                 InputGuard.nonNegative("liveLoad", liveLoad)
                 InputGuard.nonNegative("deadLoad", deadLoad)
                 InputGuard.positive("clearCover", clearCover)
+                InputGuard.nonNegative("supportWidthMm", supportWidthMm)
 
                 val code = DesignCode.valueOf(designCode)
                 val input = WaffleSlabDesign.WaffleSlabInput(
@@ -101,6 +104,8 @@ class WaffleSlabViewModel @Inject constructor(
                     liveLoad = liveLoad,
                     deadLoad = deadLoad,
                     clearCover = clearCover,
+                    spanBasis = spanBasis,
+                    supportWidthMm = supportWidthMm,
                     designCode = code,
                     supportCase = supportCase
                 )
@@ -165,17 +170,28 @@ class WaffleSlabViewModel @Inject constructor(
                     "Superimposed Dead Load" to "${input.deadLoad} kN/m²",
                     "Live Load" to "${input.liveLoad} kN/m²",
                     "Clear Cover" to "${input.clearCover} mm",
-                    "Design Code" to if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName
+                    "Design Code" to if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName,
+                    // The rib span drives every moment and shear on the page, so the basis is printed with the inputs.
+                    "Span basis" to if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) "centre-to-centre, as entered" else "clear, effective span per ECP 203-2025 6-2-1-1-1(a)",
+                    "Support width each side" to "${input.supportWidthMm} mm"
                 )
 
                 val resultsMap = mutableMapOf("Status" to res.verdict)
                 res.ribDesign?.let { rib ->
-                    resultsMap["Internal rib X, calculated flexure only"] = rib.flexureReinforcement.barString
-                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
+                    resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
+                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not assessed)"
+                    resultsMap["Rib X As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
+                    resultsMap["Rib X effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
+                    resultsMap["Rib X shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not assessed"
+                    resultsMap["Rib X concrete shear capacity Vc, kN"] = if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "%.1f".format(rib.shearReinforcement.concreteShearCapacity) else "not assessed"
                 }
                 res.ribDesignY?.let { rib ->
-                    resultsMap["Internal rib Y, calculated flexure only"] = rib.flexureReinforcement.barString
-                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
+                    resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
+                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not assessed)"
+                    resultsMap["Rib Y As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
+                    resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
+                    resultsMap["Rib Y shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not assessed"
+                    resultsMap["Rib Y concrete shear capacity Vc, kN"] = if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "%.1f".format(rib.shearReinforcement.concreteShearCapacity) else "not assessed"
                 }
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }
