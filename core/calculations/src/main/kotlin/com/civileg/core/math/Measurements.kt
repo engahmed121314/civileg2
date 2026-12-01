@@ -1,6 +1,7 @@
 package com.civileg.core.math
 
 import com.civileg.core.math.SafeMath.requirePositive
+import com.civileg.core.text.format
 
 /**
  * قياس الطول مع النوع الآمن للوحدة.

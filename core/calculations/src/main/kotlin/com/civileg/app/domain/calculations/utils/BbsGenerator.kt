@@ -10,6 +10,7 @@ import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 data class BbsEntry(
     val memberMark: String,
@@ -541,7 +542,7 @@ object BbsGenerator {
             entries.add(
                 BbsEntry(
                     memberMark = mark,
-                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
+                    barMark = String.format("%02d", barMark++),
                     diameter = dia, shapeCode = 0, count = count,
                     lengthA = barLengthMm,
                     totalLengthPerBar = barLength,
@@ -872,7 +873,7 @@ object BbsGenerator {
             entries.add(
                 BbsEntry(
                     memberMark = mark,
-                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
+                    barMark = String.format("%02d", barMark++),
                     diameter = dia, shapeCode = 0, count = count,
                     lengthA = barLengthMm,
                     totalLengthPerBar = total,
@@ -894,7 +895,7 @@ object BbsGenerator {
             entries.add(
                 BbsEntry(
                     memberMark = mark,
-                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
+                    barMark = String.format("%02d", barMark++),
                     diameter = dia, shapeCode = 0, count = count,
                     lengthA = straight, lengthB = hook,
                     totalLengthPerBar = total,
@@ -941,7 +942,7 @@ object BbsGenerator {
         val totalBought = stocksCount * stockLength
         val efficiency = (totalUsed / totalBought) * 100.0
 
-        return "Optimization Results: Use $stocksCount stock bars (12m). Site Efficiency: ${String.format(java.util.Locale.US, "%.1f", efficiency)}% (Waste: ${String.format(java.util.Locale.US, "%.1f", 100 - efficiency)}%)"
+        return "Optimization Results: Use $stocksCount stock bars (12m). Site Efficiency: ${String.format("%.1f", efficiency)}% (Waste: ${String.format("%.1f", 100 - efficiency)}%)"
     }
 
     /**

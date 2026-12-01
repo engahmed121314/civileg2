@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.exp
 import kotlin.math.max
+import com.civileg.core.text.format
 
 /**
  * مدخلات تحليل مجموعة الخوازيق.

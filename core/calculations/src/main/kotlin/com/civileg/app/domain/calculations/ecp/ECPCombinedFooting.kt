@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CombinedTopBar
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Combined Footing Design per ECP 203

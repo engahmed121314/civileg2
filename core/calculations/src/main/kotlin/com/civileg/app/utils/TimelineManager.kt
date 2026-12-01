@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
 import kotlin.math.ceil
+import com.civileg.core.text.format
 
 /**
  * Timeline Management System

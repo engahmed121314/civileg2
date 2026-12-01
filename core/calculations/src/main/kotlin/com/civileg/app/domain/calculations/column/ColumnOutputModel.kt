@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.column
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.ColumnResult
 import com.civileg.app.domain.entities.DesignCode
 import java.util.Locale
+import com.civileg.core.text.format
 
 /**
  * Cover used by the column engine for its tie perimeter and bar positions, and shown by every
@@ -52,7 +53,7 @@ data class ColumnOutputModel(
     val bbsStatusText: String
 ) {
     companion object {
-        private fun f(fmt: String, v: Double) = String.format(Locale.US, fmt, v)
+        private fun f(fmt: String, v: Double) = String.format(fmt, v)
 
         fun from(r: ColumnResult): ColumnOutputModel = ColumnOutputModel(
             status = ColumnStatus.of(r),

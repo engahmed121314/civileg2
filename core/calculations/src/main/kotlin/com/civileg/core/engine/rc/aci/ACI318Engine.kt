@@ -9,6 +9,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * محرك الحسابات الخرسانية للكود الأمريكي ACI 318M-19.
@@ -119,7 +120,6 @@ object ACI318Engine {
                 muMax = 0.85 * fc / fy,
                 codeReference = "ACI 318M-19 Cl. 22.2.2",
                 message = String.format(
-                    Locale.US,
                     "Section is grossly over-reinforced for Mu = %.1f kN.m in section %dx%d mm. Compression steel or enlarged section required.",
                     input.muKnM, b.toInt(), d.toInt()
                 )
@@ -148,7 +148,6 @@ object ACI318Engine {
                 muMax = 0.005,
                 codeReference = "ACI 318M-19 Cl. 9.3.3.1",
                 message = String.format(
-                    Locale.US,
                     "Section violates ACI ductility requirements: tension strain εt = %.5f < yield strain εy = %.5f. Section is compression-controlled and over-reinforced.",
                     epsilonT, epsilonY
                 )
@@ -176,7 +175,6 @@ object ACI318Engine {
                 minAllowedSpacingMm = minAllowedSpacing,
                 codeReference = "ACI 318M-19 Cl. 25.2.1",
                 message = String.format(
-                    Locale.US,
                     "Rebar clear spacing (%.1f mm) is less than ACI minimum (%.1f mm) for %dØ%.0f bars.",
                     clearSpacing, minAllowedSpacing, numberOfBars, input.barDiameterMm
                 )
@@ -260,7 +258,6 @@ object ACI318Engine {
                 quMaxMpa = (phi * vnMaxN) / (bw * d),
                 codeReference = "ACI 318M-19 Cl. 22.5.1.2",
                 message = String.format(
-                    Locale.US,
                     "Factored shear Vu = %.1f kN exceeds maximum permissible shear capacity φVn,max = %.1f kN for section %dx%d mm. Section enlargement required.",
                     input.vuKn, phiVnMaxKn, bw.toInt(), d.toInt()
                 )

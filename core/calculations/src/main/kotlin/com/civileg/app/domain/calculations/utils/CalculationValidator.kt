@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
+import com.civileg.core.text.format
 
 /**
  * Utility class to validate the consistency and correctness of engineering calculations.
@@ -108,7 +109,7 @@ object CalculationValidator {
             // 2*R + G = 600-640mm rule
             val sum = 2 * result.riser + result.tread
             if (sum < 550 || sum > 700) {
-                warnings.add("Logic Warning: 2R+G = ${String.format(java.util.Locale.US, "%.0f", sum)}mm is outside the typical comfort range (550-700mm).")
+                warnings.add("Logic Warning: 2R+G = ${String.format("%.0f", sum)}mm is outside the typical comfort range (550-700mm).")
             }
         }
 
@@ -163,8 +164,8 @@ object CalculationValidator {
         val wallSection = result.wallThickness * 1000.0 // mm² per meter (b=1000mm)
         if (wallSection > 0) {
             val rho = (wallReinfArea / wallSection) * 100.0
-            if (rho < 0.1) warnings.add("Logic Warning: Wall reinforcement ratio (${String.format(java.util.Locale.US, "%.2f", rho)}%) is below 0.1%. Ensure minimum shrinkage/temp reinforcement.")
-            if (rho > 4.0) warnings.add("Logic Warning: Wall reinforcement ratio (${String.format(java.util.Locale.US, "%.2f", rho)}%) exceeds 4%. Congestion risk.")
+            if (rho < 0.1) warnings.add("Logic Warning: Wall reinforcement ratio (${String.format("%.2f", rho)}%) is below 0.1%. Ensure minimum shrinkage/temp reinforcement.")
+            if (rho > 4.0) warnings.add("Logic Warning: Wall reinforcement ratio (${String.format("%.2f", rho)}%) exceeds 4%. Congestion risk.")
         }
 
         // 5. Water-tightness: minimum wall thickness
@@ -207,17 +208,17 @@ object CalculationValidator {
 
         // 3. Overturning stability (FS > 1.5)
         if (result.factorOfSafetyOverturning < 1.5) {
-            if (result.isSafe) errors.add("CRITICAL: Wall fails overturning check (FS=${String.format(java.util.Locale.US, "%.2f", result.factorOfSafetyOverturning)} < 1.5)")
+            if (result.isSafe) errors.add("CRITICAL: Wall fails overturning check (FS=${String.format("%.2f", result.factorOfSafetyOverturning)} < 1.5)")
         }
 
         // 4. Sliding stability (FS > 1.5)
         if (result.factorOfSafetySliding < 1.5) {
-            if (result.isSafe) errors.add("CRITICAL: Wall fails sliding check (FS=${String.format(java.util.Locale.US, "%.2f", result.factorOfSafetySliding)} < 1.5)")
+            if (result.isSafe) errors.add("CRITICAL: Wall fails sliding check (FS=${String.format("%.2f", result.factorOfSafetySliding)} < 1.5)")
         }
 
         // 5. Bearing pressure within allowable
         if (result.bearingFS < 2.5) {
-            warnings.add("Logic: Bearing safety factor (${String.format(java.util.Locale.US, "%.2f", result.bearingFS)}) is below standard 2.5-3.0 range.")
+            warnings.add("Logic: Bearing safety factor (${String.format("%.2f", result.bearingFS)}) is below standard 2.5-3.0 range.")
         }
         if (result.maxBearingPressure > 0 && result.bearingFS > 0) {
             val allowablePressure = result.maxBearingPressure * result.bearingFS

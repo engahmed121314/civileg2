@@ -2,6 +2,7 @@ package com.civileg.app.domain.usecases
 
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Rebar inventory analysis with optimized cutting algorithm.

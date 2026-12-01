@@ -8,6 +8,7 @@ import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * تصميم البلاطة الهوردي (أعصاب اتجاه واحد) حسب SBC 304-CR-2018 — تطبيق مستقل وليس fallback لـ ACI

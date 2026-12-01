@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.log10
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * مدخلات تحليل الترخيم.

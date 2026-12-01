@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.SlabDesignResult
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * Solid slab strength design for the SBC and ACI paths of the solid slab page.
@@ -56,7 +57,7 @@ object SbcSolidSlab {
         if (!confirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (7.3.1.1: no partitions or other construction likely to be damaged by large deflections)")
         if (!oneWay) return Exemption(false, 0.0, 0.0, "", "two-way slab: Table 8.3.1.2 needs the beam stiffness (alpha_fm) and 8.3.2 a calculated deflection; neither is implemented")
         val hMin = hMinOneWaySimple(spanMm, fy)
-        return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means 8.3.2/24.2 deflection must be calculated, not a failure")
+        return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(h)} mm vs ${"%.1f".format(hMin)} mm; below the limit means 8.3.2/24.2 deflection must be calculated, not a failure")
     }
 
     /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 p.174 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
@@ -106,7 +107,7 @@ object SbcSolidSlab {
 
     private fun finish(asCalc: Double, aMin: Double, d: Double, epsT: Double, phi: Double): Flexure {
         val ok = epsT >= EPS_T_MIN
-        return Flexure(max(asCalc, aMin), d, epsT, phi, ok, if (ok) "" else "net tensile strain ${"%.4f".format(java.util.Locale.US, epsT)} < 0.004 (7.3.3.1): increase thickness")
+        return Flexure(max(asCalc, aMin), d, epsT, phi, ok, if (ok) "" else "net tensile strain ${"%.4f".format(epsT)} < 0.004 (7.3.3.1): increase thickness")
     }
 
     /**
@@ -119,11 +120,11 @@ object SbcSolidSlab {
         val shearOk = vuKn <= cap + 1e-9
         val warnings = mutableListOf<String>()
         if (!f.ok) warnings.add("$label: ${f.note}")
-        if (!shearOk) warnings.add("$label: Vu ${"%.1f".format(java.util.Locale.US, vuKn)} kN/m exceeds phi Vc ${"%.1f".format(java.util.Locale.US, cap)} kN/m (22.5.6.1 with Nu = 0, Table 21.2.1)")
+        if (!shearOk) warnings.add("$label: Vu ${"%.1f".format(vuKn)} kN/m exceeds phi Vc ${"%.1f".format(cap)} kN/m (22.5.6.1 with Nu = 0, Table 21.2.1)")
         val req = if (f.asReq.isNaN()) 0.0 else f.asReq
         val notes = listOf(
-            "$label: d = h - cover - db/2 = ${"%.1f".format(java.util.Locale.US, f.d)} mm (cover $cover mm, Table 20.6.1.3.1, slab not exposed to weather)",
-            "$label: phi = ${"%.3f".format(java.util.Locale.US, f.phi)} (Table 21.2.2), net tensile strain ${"%.4f".format(java.util.Locale.US, f.epsT)}; As,min ${"%.0f".format(java.util.Locale.US, asMin(fy, h))} mm2/m (Table 7.6.1.1)"
+            "$label: d = h - cover - db/2 = ${"%.1f".format(f.d)} mm (cover $cover mm, Table 20.6.1.3.1, slab not exposed to weather)",
+            "$label: phi = ${"%.3f".format(f.phi)} (Table 21.2.2), net tensile strain ${"%.4f".format(f.epsT)}; As,min ${"%.0f".format(asMin(fy, h))} mm2/m (Table 7.6.1.1)"
         )
         return SlabDesignResult(
             requiredReinforcement = req,

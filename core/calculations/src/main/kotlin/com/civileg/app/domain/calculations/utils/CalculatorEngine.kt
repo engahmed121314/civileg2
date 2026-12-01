@@ -34,6 +34,7 @@ import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * The Professional Bridge Engine.
@@ -197,7 +198,7 @@ class CalculatorEngine {
     ) {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
-            if (axialAssessed) "%.1f kN".format(java.util.Locale.US, axialCapacity)
+            if (axialAssessed) "%.1f kN".format(axialCapacity)
             else "Not assessed (outside ECP 203-2020 Eq. 4-12-a domain)"
         /** The only value screens, exports, drawings and saved records may call "safe". */
         val confirmedSafe: Boolean get() = isSafe && assessmentComplete
@@ -2620,7 +2621,7 @@ class CalculatorEngine {
                 ),
                 CalculationStep(
                     stepNumber = 3, title = "Design Moment",
-                    formula = "Mu = wu*L^2*coefficient; coefficient = " + "%.4f".format(java.util.Locale.US,result.maxMoment/(result.horizontalLoad*span*span)),
+                    formula = "Mu = wu*L^2*coefficient; coefficient = " + "%.4f".format(result.maxMoment/(result.horizontalLoad*span*span)),
                     formulaWithValues = "Mu = ${"%.1f".format(result.maxMoment)} kN·m/m",
                     result = "${"%.1f".format(result.maxMoment)}", unit = "kN·m/m",
                     codeReference = ref
@@ -2628,7 +2629,7 @@ class CalculatorEngine {
                 CalculationStep(
                     stepNumber = 4, title = "Main Steel",
                     formula = if(code == DesignCode.ECP) "K = Mu/(fcu*b*d^2); As,req = Mu/((fy/1.15)*z), with minimum" else "Rn = Mu/(0.9*b*d^2); As,req = rho*b*d, with minimum",
-                    formulaWithValues = "As,provided = ${"%.0f".format(java.util.Locale.US,result.mainRebarArea)} mm2/m; dia ${mainBar.diameter} mm at ${"%.0f".format(java.util.Locale.US,mainBar.spacing)} mm",
+                    formulaWithValues = "As,provided = ${"%.0f".format(result.mainRebarArea)} mm2/m; dia ${mainBar.diameter} mm at ${"%.0f".format(mainBar.spacing)} mm",
                     result = mainBar.barString, unit = "",
                     codeReference = ref,
                     // The step reflects the flexure strength row only. The overall result is not a pass while any row is
@@ -2643,7 +2644,7 @@ class CalculatorEngine {
                 CalculationStep(
                     stepNumber = 5, title = "Distribution Steel",
                     formula = if(code == DesignCode.ECP) "As,dist = max(0.20*As,main; 4 bars/m floor, spacing <= 250 mm)" else "As,dist = max(0.20*As,main; 0.0018*b*h)",
-                    formulaWithValues = "As,dist,provided = ${"%.0f".format(java.util.Locale.US,result.distributionRebarArea)} mm2/m; dia ${distBar.diameter} mm at ${"%.0f".format(java.util.Locale.US,distBar.spacing)} mm",
+                    formulaWithValues = "As,dist,provided = ${"%.0f".format(result.distributionRebarArea)} mm2/m; dia ${distBar.diameter} mm at ${"%.0f".format(distBar.spacing)} mm",
                     result = distBar.barString, unit = "",
                     codeReference = ref
                 ),

@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * تصميم متقدم للأعمدة حسب الكود السعودي SBC 304

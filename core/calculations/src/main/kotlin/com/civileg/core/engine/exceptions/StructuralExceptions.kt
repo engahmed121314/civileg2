@@ -1,5 +1,7 @@
 package com.civileg.core.engine.exceptions
 
+import com.civileg.core.text.format
+
 /**
  * Base class for all structural engineering constraint violations.
  */

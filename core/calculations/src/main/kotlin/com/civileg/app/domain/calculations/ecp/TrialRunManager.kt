@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.calculations.utils.ComprehensiveCostManager
 import com.civileg.app.utils.TimelineManager
 import com.civileg.app.utils.RatioManager
+import com.civileg.core.text.format
 
 /**
  * محرك التشغيل التجريبي لضمان تكامل جميع الأجزاء (Integration Run)

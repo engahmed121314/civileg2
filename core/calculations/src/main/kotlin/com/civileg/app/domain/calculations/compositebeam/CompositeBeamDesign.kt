@@ -5,6 +5,7 @@ import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 enum class CompositeDesignCode(val code: String, val label: String) {
     ECP("ECP 203", "Egyptian Code ECP 203"),

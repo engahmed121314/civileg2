@@ -1,0 +1,305 @@
+  BE rebar: %dΦ%d @ %d mm
+  BE: %dΦ%d @ %d mm
+  أقصى ضغط تحمل           = %.2f MPa
+  أقل ضغط تحمل            = %.2f MPa
+  الحالة: %s
+  الشد المطلوب لكل برغي    = %.1f kN
+  الطول الفعال للتحمل      = %.0f mm
+  القص المطلوب لكل برغي    = %.1f kN
+  المسافة من الحافة         = %.0f mm
+  سعة الخرسانة            = %.2f MPa
+  سعة الشد لكل برغي        = %.1f kN
+  سعة القص لكل برغي        = %.1f kN
+  سماكة اللوح tp           = %.0f mm
+  سماكة المونة              = %.0f mm
+  طول التثبيت              = %.0f mm
+  طول الجيب                = %.0f mm
+  طول اللوح L              = %.0f mm
+  عدد البراغي              = %d
+  عرض الجيب                = %.0f mm
+  عرض اللوح B              = %.0f mm
+  عمق الجيب                = %.0f mm
+  قطر البرغي               = %.0f mm (%s)
+  معامل الاستغلال          = %.2f
+  معامل الاستغلال الكلي     = %.2f
+  مقاومة المونة المتاحة     = %.0f MPa
+  مقاومة المونة المطلوبة    = %.0f MPa
+  يوجد شد في أحد الجوانب  = %s
+%.0e
+%.0f
+%.0f mm
+%.1f
+%.1f kN
+%.1f mm
+%.1fmm ties @ %.0fmm c/c
+%.2e
+%.2f
+%.2f kN
+%.2f m
+%.3f
+%.4f
+%.4f %s
+%.5f
+%.6f
+%02d
+%dØ%d @ %dmm (each way)
+%dØ%d, Ties Ø%d @ %.0fmm
+%s: %d dia %d @ %dmm
+%s: As_req=%.0f, As_prov=%.0f mm2, phi%d@%d mm
+%s: As_req=%.0f, As_prov=%.0f mm2, phi%d@%dmm
+%s: Compression failure — increase depth or strength
+3.5 × %.0f mm
+ACI 10.6.1.1: Reinforcement ratio = %.2f%%
+ACI 10.6.2: Compression controls (Pu/φAg = %.1f > 0.1fc' = %.1f)
+ACI 20.6.1: Clear cover = %.0fmm
+ACI 21.2.1: φ = %.2f (%s column)
+ACI 22.10.3 (Hsu): (Mx/Mnx)^%.2f + (My/Mny)^%.2f = %.3f ≤ 1.0
+ACI 22.10.3.2: 1/Pn = 1/Pnx + 1/Pny - 1/Po, Pn=%.0fkN
+ACI 22.4.2.1: Moment magnification δx=%.2f, δy=%.2f
+ACI 22.5.5.1: Vu=%.1f > φVc=%.1f kN - increase rib width
+ACI 22.5.5.1: Vu=%.1f > φVc=%.1f kN/m - increase thickness
+ACI 22.5.5.1: Vu=%.1f kN/m > φVc=%.1f kN/m
+ACI 22.6.5.2: vc=%.2f MPa (interior), φ=%.2f
+ACI 22.6.5: vu=%.3f > φvc=%.3f MPa - punching failure!
+ACI 22.6: Critical perimeter bo=%.0fmm at d/2=%.0fmm
+ACI 24.2.2: δ_LT=%.1fmm > L/180=%.1fmm - increase thickness
+ACI 24.2: δi=%.2fmm, δLT=%.2fmm, δ_allow=%.2fmm
+ACI 25.7.2.3: Tighter spacing may be needed near joints (so/2 ≤ %.0fmm)
+ACI 25.7.6: Spiral ρs=%.4f, pitch=%.0fmm, dia=%.0fmm
+ACI 318 Table 7.3.1.1 minimum thickness (adjusted for fy=%.0f)
+ACI 318-22.4: Slenderness ratio λ=%.1f > %.0f
+ACI 318: fcu=%.0f MPa → fc'=0.8×fcu=%.0f MPa
+ACI 318M-14: %dØ%d @ %dmm
+ACI 7.6.5: Clear spacing %.0fmm > 750mm maximum
+ACI 7.6.5: Rib width %.0fmm < 100mm minimum
+ACI 7.6.5: bw=%.0fmm (≥100), clear=%.0fmm (≤750)
+ACI 7.6.6: Topping %.0fmm < 50mm minimum
+ACI 7.6.6: Topping %.0fmm ≥ 50mm ✓
+ACI 8.10.3: Drop extends %.2fm (req ≥ L/6=%.2fm) ✓%s
+ACI 8.10.3: Drop size %.2fm < L/6=%.2fm
+ACI 8.10.3: Drop thick=%.0fmm (req ≥ h/4=%.0fmm) ✓%s
+ACI 8.10.3: Drop thickness %.0fmm < h/4=%.0fmm
+ACI Table 8.3.1.1: Min thickness OK (%.0f ≥ %.0f mm)
+ACI Table 8.3.1.1: Min thickness OK (%.0f ≥ %.0f)
+ACI Table 8.3.1.1: h=%.0f < h_min=%.0f mm (L/8)
+ACI Table 8.3.1.1: h=%.0f < h_min=%.0f mm (ln/30)
+ACI Table 8.3.1.1: h_total=%.0f < h_min=%.0f mm
+ACI: Strut angle %.1f° < 40° - increase thickness
+ACI: q_max=%.1f kPa > SBC=%.1f kPa
+ASCE 7 Response Spectrum [ag=%.2f, I=%.1f, %s]
+ASCE 7 Response Spectrum [default SDS=%.2f, SD1=%.2f]
+Ag=%.0f mm², Zx=%.0f mm³, Sx=%.0f mm³
+As_req = %.0f mm²/m, As_prov = %.0f mm²/m
+As_req = %.1f mm²/m
+Average pressure: %.1f kPa
+B=%.0fxL=%.0f mm, d=%.0f mm
+Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict
+Base: %dØ%d @ %dmm (each way)
+Bot X: %s, Y: %s
+Bottom: %s
+Bottom: %s, Top: %s, Transverse: %s
+Boundary element: %s
+Boundary element: %s (ACI 18.10.6)
+Bresler's reciprocal approximation (ECP 203 Sec 4.2.6), α=%.2f
+Bresler: %s, Contour: %s
+CS: M-=%.2f, M+=%.2f kN.m/m
+Cantilever span: %.2f m, h = %.0f mm
+Cm = %.2f, Pu/Pc = %.3f
+Column strip: 2×%.2f=%.2f m, Middle strip: 2×%.2f=%.2f m
+Column strip: M-=%.1f kN.m, M+=%.1f kN.m
+Cover=%.0f mm (%s), d=%.0f mm
+Critical: M=%.2f kN.m/m → Rn=%.2f, ρ=%.5f
+DL = %.2f x %.3f + %.2f = %.2f kN/m2; wu = %.1f x %.2f + %.1f x %.2f = %.2f kN/m2
+Deflection: δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=L/180=%.1fmm
+Distribution: %d dia %d @ %dmm
+Distribution: %d Ø%d @ %dmm
+Distribution: %dØ%d @ %dmm
+ECP 201-2012 elastic spectrum [ag=%.3f, I=%.1f, %s]
+ECP 201-2012 elastic spectrum [default ag=0.15, I=%.1f, %s]
+EI = %.2e N.mm²
+Ec = 4400√fcu = %.0f MPa
+Economical: Φ%.0f @ %.0fmm → As=%.0f mm²/m
+Effective column size (drop): %.0f × %.0f mm
+Eq: %s (Pu/φPn=%.2f)
+Flange width = %.0f mm
+Flange: %.0f × %.0f mm, effective bw = %.0f mm
+Fluid load factor: %.1f
+Hoop: %dØ%d @ %dmm
+Hoop: %dØ%d@%dmm, Vert: %dØ%d@%dmm
+Horizontal steel minimum: fyv = %.0f MPa is not a grade in 6-5-2-2-2 (240 or >= 350); layout ratio is not code-verified
+Horizontal: %dØ%d @ %dmm
+Horizontal: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)
+Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)
+Hot climate factor ×%.2f applied to long-term deflection
+Ig = %.2e mm⁴, Is = %.2e mm⁴
+Increase thickness to %.0f mm per SBC 304 Table 8.3.1.1
+Increase total thickness to ≥ %.0f mm
+K = %.3f, z = %.0f mm
+K=%.3f > K_bal=%.3f
+K=%.3f > K_bal=%.3f - زِد العمق الفعال
+K=%.3f > K_bal=%.3f - زِد سماكة البلاطة الهوردية
+K=%.3f > K_bal=%.3f - زِد سمك البلاطة المسبقة
+K=%.3f > Kmax=%.3f (ECP 203-2025 Table 4-1) - compression steel needed, increase slab thickness
+L=%.0f mm, B=%.0f mm, t=%.0f mm, d=%.0f mm
+Layout: %dx%d piles, Spacing: %.0fmm
+Layout: %s (%d piles)
+Lb=%.0fmm, Lp=%.0fmm, Lb%s Lp
+Ld = %.0f mm, Available = %.0f mm
+Load/pile: %.0f kN
+Long dir: %s
+Long: M+=%.1f, M-=%.1f kN.m/m
+Lw = %.0f mm, bw = %.0f mm, Hw = %.0f mm (%d stories)
+M+ = qL2/10 = %.1f kN.m/m
+M- (support) = %.1f kN.m/m, M+ (mid) = %.1f kN.m/m
+M- = 0.65×Mo = %.1f kN.m, M+ = 0.35×Mo = %.1f kN.m
+M- = qL2/12 = %.1f kN.m/m
+M0X = %.2f x %.2f x %.3f^2 / 8 = %.1f kN.m; M0Y = %.1f kN.m (8.10.3.2)
+M0X = (%.2f x %.2f / 8)(%.2f - 2x%.2f/3)^2 = %.1f kN.m (Eq 6-18)
+M0Y = (%.2f x %.2f / 8)(%.2f - 2x%.2f/3)^2 = %.1f kN.m (Eq 6-18)
+MS: M-=%.2f, M+=%.2f kN.m/m
+Main: %s
+Middle strip: M-=%.1f kN.m, M+=%.1f kN.m
+Min h = %.0f mm per SBC 304 Table 8.3.1.1
+Mo = wu×l2×ln²/8 = %.1f kN.m
+Mo = wu×lx²×ly/8 = %.1f kN.m
+Mo=%.1f kN.m → M-=%.1f, M+=%.1f
+Mu = %.1f kN.m per rib (w=%.1f kN/m, L=%.1f m)
+Mu = %.1f kN.m, K = %.3f
+Mu = %.1f kN.m/rib, K = %.3f
+Mu = wu×L²/2 = %.1f × %.2f² / 2 = %.1f kN.m/m
+Mu/rib = %.1f kN.m, Rn=%.2f MPa
+Mu_x=%.1f, Mu_y=%.1f kN.m
+NA in %s: As_req = %.0f mm² per rib
+Neg (d=%.0f): Rn=%.2f, As=%.1f mm²/m
+Neutral axis c = %.1f mm at Pu = %.0f kN, a = 0.8c = %.1f mm, Mn = %.1f kN.m (Mu = %.1f kN.m)
+Neutral axis c = %.1f mm, a = β1×c = %.1f mm
+One-way shear Vu=%.1f kN vs Vc=%.1f kN
+One-way shear capacity: %.2f MPa
+P/(φPn)=%.2f, ΣM/(φMn)=%.2f, Interaction=%.2f
+Panel: %.1f × %.1f m, ly/lx=%.2f
+Pc = π²×EI/(KL)² = %.1f kN
+Pile reinforcement (ACI 10.6): %s
+Pos (d=%.0f): Rn=%.2f, As=%.1f mm²/m
+Resultant from Col-1: %.0f mm
+Rib reinforcement: %d×Φ%.0f mm
+Rib steel: %dΦ%.0f → As=%.1f mm²
+Rib: %.0f×%.0f mm, spacing: %.0f mm c/c
+Ribs: %.0fmm c/c, Load/rib: %.1f kN/m
+Rn = Mu/(φbd²) = %.2f MPa
+SBC 301 Eq 11-5 to 11-8, SDS=%.3f g, SD1=%.3f g
+SBC 304 Table 8.3.1.1: min h = %.0f mm
+SBC 304 minimum thickness (adjusted for fy=%.0f)
+SBC 304 §18.10 (Deep Beam): δi=%.1fmm, δLT=%.1fmm
+SBC 304 §21: Unknown seismic zone '%s' — defaulting to Zone A
+SBC 304 §8.12.1: Rib spacing %.0f mm > maximum %.0f mm
+SBC 304 §8.12.1: Rib width %.0f mm < minimum %.0f mm
+SBC 304 §8.12.2: Rib depth/h (%.1f) > 3.5 — design as beam
+SBC 304 §8.7 (with hot climate factor ×%.2f)
+SBC 304 §9.5: δi=%.2fmm, δLT=%.2fmm (ξ=%.1f), δ_allow=%.2fmm
+SBC 304-4.2.2: ρ=%.4f > ρ_max=%.4f — section may be over-reinforced
+SBC 304/ACI 318: %dØ%d @ %dmm
+SBC 304: Section 6.2.5/6.2.6 — نسبة النحافة λ = %.1f > %.0f
+SBC 304: f'c=%.1f MPa (0.8×fcu)
+SBC: Rn=%.3f exceeds max - increase depth
+SBC: Strut angle %.1f° < 40° - increase thickness
+SBC: q_max=%.1f kPa > SBC=%.1f kPa
+SBC: قص الاختراق %.2f > %.2f MPa - زِد السمك
+Safest:    Φ%.0f @ %.0fmm → As=%.0f mm²/m
+Seismic Zone: %s
+Shear coeff=%.2f (SBC 304-4.3.2), joist factor=%.2f
+Shear: Vu=%.1f kN, φVc=%.1f kN (bw=%.0f, d=%.0f)
+Shear: Vu=%.1f, φVc=%.1f kN/m → %s
+Short dir: %s
+Short: M+=%.1f, M-=%.1f kN.m/m
+Spacing: %.0f mm (3x pile dia)
+Span=%.2f m, Rib spacing=%.0f mm c/c, bw=%.0f mm
+Spiral: %dØ%d + Spiral Ø%d @ %.0fmm
+Strut angle: %.1f deg (min 40)
+Strut angle: %.1f° (min 40°)
+Strut angle: %.1f°, Load/pile: %.0f kN
+T_max = γw×H×R × %.1f = %.1f kN/m
+Top X: %s, Y: %s
+Topping steel: Φ%.0f @ %.0fmm (ACI 7.6.1.1)
+Topping: %.0f mm, Block: %.0f×%.0f mm
+Topping: h=%.0fmm, Mu=%.2f kN.m/m, As=%.1f mm²/m
+Total depth at column: %.0f mm (slab %.0f + drop %.0f)
+Total h=%.0f mm, Block h=%.0f mm
+Total: %.0f + %.0f = %.0f mm
+V = Cs W = %.4f x %.1f kN,  Cs = %s
+V: %dØ%d@%dmm, H: %dØ%d@%dmm
+Vc=%.1f kN/m
+Vertical steel minimum: fy = %.0f MPa is not a grade in Table 6-14 (240 or >= 350); layout ratio is not code-verified
+Vertical: %dØ%d @ %dmm
+Vertical: %dΦ%d @ %d mm (As = %.0f, req = %.0f mm²)
+Vertical: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)
+Vu = wu×L = %.1f × %.2f = %.1f kN/m
+\\U+%04X
+beff=%.0f mm (SBC 304-8.4.5), bw=%.0f mm
+bo = 2(c1+d)+2(c2+d) = 2(%.0f+%.0f)+2(%.0f+%.0f) = %.0f mm
+d=%.0f mm, As_req=%.1f mm², As_prov=%.1f mm² (%dΦ%.0f)
+f'c = %.1f MPa (entered value; the legacy 0.8 fcu conversion is not used by the shear row)
+f'c=%.0f MPa (0.8×fcu), φ_flex=%.2f
+fc' = 0.8 × fcu = %.0f MPa (cylinder strength)
+fc'=%.0f MPa, d=%.0f mm
+fc'=%.0f MPa, d=%.0f mm, Rn=%.2f
+fc'=%.0f MPa, h=%.0f mm, L=%.2f m
+fcu=%.0f MPa → fc'=%.1f MPa (SBC conversion)
+fcu=%.0f MPa → fc'=%.1f MPa (SBC: 0.8×fcu)
+fcu=%.0f MPa → fcd=%.1f MPa, fsd=%.1f MPa
+h_slab=%.0f, h_drop=%.0f, h_total=%.0f mm
+ln=%.2f m, l2=%.2f m, c=%.2f m, h=%.0f mm
+ly/lx=%.2f, q=%.1f kN/m²
+q_avg=%.1f, q_max=%.1f, q_min=%.1f kPa
+qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1 p.4-25, Eq 4-29 p.4-19)
+rho=%.4f, rho_min=%.4f
+vc1=%.3f, vc2=%.3f, vc3=%.3f → vc=%.3f MPa
+vu=%.3f MPa, φ×vc=%.3f MPa
+wu = 1.2D + 1.6L = %.1f kN/m²
+ΣPu/ΣPc ≈ %.3f, δs = %.3f
+α(Hsu) = %.2f, Contour factor = %.3f\n
+β=%.1f, αs=%.0f (interior column)
+β₁ = %.3f (ACI 22.2.2.4.1)
+β₁=%.3f (ACI 22.2.2.4.1 - strain verification)
+γc=%.2f, γs=%.2f (SBC 304-4.2.2)
+δ = %.3f (max 2.5), M_design = %.1f kN.m
+δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=%.1fmm
+δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=L/180=%.1fmm
+δ_i=%.1fmm, δ_LT=%.1fmm, δ_allow=L/240=%.1fmm
+δ_i=%.2fmm, δ_LT=%.2fmm, δ_allow=%.1fmm, Ie/Ig=%.3f
+ρ=%.4f, As,min=%.0f mm²/m (Table 7.6.1.1), Rn=%.2f
+ρ=%.4f, ρ_min=%.4f
+ρ=%.5f, ρ_min=%.5f, As_rib=%.1f mm²
+ρ=%.5f, ρ_min=%.5f, ρ_final=%.5f
+φMn = %.1f kN.m (Mu = %.1f kN.m)
+φPn = %.1f kN (Pu = %.1f kN)
+φVc = %.1f kN, φVs = %.1f kN, φVn = %.1f kN
+φ_flexure=%.1f, φ_shear=%.1f (ACI 21.2.1)
+الحل العددي غير مستقر (متبقٍ نسبي = %.2e) - المنشأ قريب من الميكانيزم / Ill-conditioned system (rel. residual = %.2e)
+الطول الفعال KL = %.0f mm (%.2f m)
+القدرة المحورية (مع α=%.2f) = %.1f kN
+المساحة الكلية Ag = %.0f mm², مساحة اللب Ac = %.0f mm²
+تباعد الكانات الحلزونية s = %.0f mm
+حد العمود القصير λ_lim = %.0f (%s)
+ضغط التربة الأقصى %.1f kPa يتجاوز قدرة التربة %.1f kPa
+طريقة كفاف الحمل (SBC 304/ACI 318 H1.2): α = %.2f
+طول التماسك المطلوب %.0f مم يتجاوز المتاح - استخدم هوك أو تعشيقة
+قص الاختراق %.2f MPa > %.2f MPa - زِد السمك أو أضف رأس عمود
+قص الاختراق %.2f MPa > %.2f MPa - زِد سمك القاعدة
+قص الخرسانة %.2f kN/m يتجاوز القدرة %.2f kN/m
+قطر الحلزون = %.0f mm, التباعد = %.0f mm (أقصى = %.0f mm)
+معادلة التفاعل = %.2f > 1.0 - زِد المقطع
+معامل التخفيض α_spiral = %.2f (بدل 0.80 للأعمدة العادية)
+معامل الطول الفعال K = %.2f (max of top=%.2f, bottom=%.2f)
+نسبة التسليح %.1f%% تتجاوز الحد الأقصى
+نسبة التسليح الحلزوني المطلوبة ρs = %.4f
+نسبة النحافة λ = %.1f, العمود %s
+نسبة النحافة λ = KL/r = %.1f
+نصف القطر الدوراني r = %.1f mm
+⚠️ Pu/Pc = %.3f ≥ 1.0 → عدم استقرار! يجب زيادة المقطع.
+⚠️ ΣPu/ΣPc = %.3f ≥ 0.6 → الإطار حساس جداً للجانبية!
+⚠️ التباعد المطلوب للحلزون (%.0f mm) يزيد عن الحد الأقصى (%.0f mm)
+⚠️ العزم مكبّر بمعامل δ = %.2f > 1.05 — يُنصح بزيادة المقطع
+⚠️ المسافة الخالية بين الحلزونات = %.0f mm < 25 mm — تقليل تباعد الحلزون
+⚠️ عمود حلزوني نحيف! λ = %.1f > 50 — يجب مراعاة تأثيرات الدرجة الثانية
+⚠️ نسبة النحافة عالية جداً (λ=%.1f > 100) — يُنصح بإعادة النظر في تصميم النظام الإنشائي
+❌ فشل قص الاختراق! vu=%.2f > φvc=%.2f MPa

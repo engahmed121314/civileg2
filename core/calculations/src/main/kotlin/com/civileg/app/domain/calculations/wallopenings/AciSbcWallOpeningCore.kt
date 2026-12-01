@@ -8,6 +8,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * Shared ACI 318M-14 / SBC 304-CR-2018 engine for a wall opening lintel.

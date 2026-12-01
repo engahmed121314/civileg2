@@ -5,6 +5,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
+import com.civileg.core.text.format
 
 /**
  * كود تصميم الكمرات العميقة.

@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.ecp.EcpColumnRules
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Comprehensive Column Design Engine - ECP 203 / ACI 318 / SBC 304

@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * تنفيذ الكود السعودي SBC 304 للكمرات — مستقل بالكامل عن ACI

@@ -1,6 +1,7 @@
 package com.civileg.core.engineering
 
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * محرك تصميم القواعد الشريطية (Strap / Cantilever Footing) — Unified Engine

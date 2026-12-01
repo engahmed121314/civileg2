@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 class ECPBeam : BeamDesign {
     

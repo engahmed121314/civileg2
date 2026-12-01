@@ -1,6 +1,7 @@
 package com.civileg.app.domain.drawing
 
 import kotlin.math.roundToInt
+import com.civileg.core.text.format
 
 object DxfRenderer {
     private const val DXF_EOL = "\n"

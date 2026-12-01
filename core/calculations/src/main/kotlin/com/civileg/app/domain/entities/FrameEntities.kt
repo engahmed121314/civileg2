@@ -3,6 +3,7 @@ package com.civileg.app.domain.entities
 import com.civileg.core.locale.LocaleProvider
 
 import kotlin.math.*
+import com.civileg.core.text.format
 
 // ============================================================================
 // Frame Geometry Entities
@@ -132,7 +133,7 @@ data class Dimension(
         val dx = p2.x - p1.x
         val dy = p2.y - p1.y
         val length = sqrt(dx * dx + dy * dy)
-        return String.format(java.util.Locale.ROOT, "%.2f m", length)
+        return String.format("%.2f m", length)
     }
 }
 

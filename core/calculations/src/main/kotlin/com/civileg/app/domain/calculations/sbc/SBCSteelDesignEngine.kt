@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * محرك تصميم المنشآت المعدنية حسب SBC 306 (الكود السعودي للمنشآت المعدنية)

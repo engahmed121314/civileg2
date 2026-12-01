@@ -6,6 +6,7 @@ import com.civileg.app.domain.SoilType
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Pile foundation design engine per Egyptian Code ECP 203.
@@ -190,11 +191,11 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
         codeNotes.add(
-            "Utilisation " + String.format(java.util.Locale.US, "%.3f", utilizationRatio) +
+            "Utilisation " + String.format("%.3f", utilizationRatio) +
                 " (demand/capacity, one pile): governing check " + governingCheck +
-                "; design axial " + String.format(java.util.Locale.US, "%.1f", axialDemandPerPile) + " kN = load " +
-                String.format(java.util.Locale.US, "%.1f", loadPerPile) + " + dragload " +
-                String.format(java.util.Locale.US, "%.1f", negFriction) + " kN per pile"
+                "; design axial " + String.format("%.1f", axialDemandPerPile) + " kN = load " +
+                String.format("%.1f", loadPerPile) + " + dragload " +
+                String.format("%.1f", negFriction) + " kN per pile"
         )
         codeNotes.add("Pile: ${input.pileType.displayName}, Ø${input.pileDiameter.toInt()}mm x ${input.pileLength}m")
         codeNotes.add("Soil: ${input.soilType.displayName}, FS=${input.effectiveSafetyFactor} (${input.loadCase})")

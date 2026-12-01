@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import com.civileg.app.domain.entities.ShearCheckResult
 import kotlin.math.*
+import com.civileg.core.text.format
 
 class ACIFooting : FootingDesign {
     

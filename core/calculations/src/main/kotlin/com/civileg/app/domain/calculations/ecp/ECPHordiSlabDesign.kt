@@ -13,6 +13,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.PI
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * ECP 203-2025 Hordi/Ribbed/Joist slab rib estimate (supplied primary scan).

@@ -9,6 +9,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * محرك الحسابات الخرسانية للكود المصري لتصميم وتنفيذ المنشآت الخرسانية ECP 203.
@@ -92,7 +93,6 @@ object ECP203Engine {
                 muMax = ruMax,
                 codeReference = "ECP 203 Cl. 4-2-1-2",
                 message = String.format(
-                    Locale.US,
                     "Beam section is over-reinforced (Ru=%.4f > Ru_max=%.4f). Enlarge cross-section (%dx%d mm) or design as doubly-reinforced section.",
                     ru, ruMax, b.toInt(), d.toInt()
                 )
@@ -130,7 +130,6 @@ object ECP203Engine {
                 minAllowedSpacingMm = minAllowedSpacing,
                 codeReference = "ECP 203 Cl. 4-2-5-1",
                 message = String.format(
-                    Locale.US,
                     "Rebar spacing too small (%.1f mm < %.1f mm required) for %dØ%.0f bars in width %.0f mm. Arrange in multiple layers.",
                     clearSpacing, minAllowedSpacing, numberOfBars, input.barDiameterMm, b
                 )
@@ -195,7 +194,6 @@ object ECP203Engine {
                 quMaxMpa = quMaxMpa,
                 codeReference = "ECP 203 Cl. 4-2-3-2",
                 message = String.format(
-                    Locale.US,
                     "Nominal shear stress qu = %.2f MPa exceeds maximum limit qu_max = %.2f MPa for section %dx%d mm (fcu=%.1f MPa). Web crushing hazard, increase cross-section.",
                     quMpa, quMaxMpa, b.toInt(), d.toInt(), fcu
                 )

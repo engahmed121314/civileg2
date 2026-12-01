@@ -1,6 +1,7 @@
 package com.civileg.app.domain.modelcheck
 
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Model-Check Engine (§9) — Validates ETABS/SAFE analysis results against SBC 301 & ACI 318-19.

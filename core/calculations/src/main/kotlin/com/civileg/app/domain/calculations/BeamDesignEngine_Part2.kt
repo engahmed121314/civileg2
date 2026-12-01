@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.beam.RcDevelopmentLength
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Part 2 of BeamDesignEngine - Shear, Torsion, Deflection, Crack Width, Development Length

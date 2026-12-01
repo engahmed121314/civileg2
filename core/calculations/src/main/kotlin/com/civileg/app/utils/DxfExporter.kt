@@ -2,6 +2,7 @@ package com.civileg.app.utils
 
 import java.util.Locale
 import com.civileg.app.domain.calculations.utils.BbsEntry
+import com.civileg.core.text.format
 
 /**
  * DxfExporter — standards-compliant AC1027 (AutoCAD 2007+) DXF writer.
@@ -78,7 +79,7 @@ class DxfExporter {
 
         private fun fmt(value: Double): String {
             if (!value.isFinite()) return "0.0"
-            return String.format(Locale.US, "%.4f", value)
+            return String.format("%.4f", value)
                 .trimEnd('0')
                 .trimEnd('.')
                 .ifEmpty { "0.0" }
@@ -515,8 +516,8 @@ class DxfExporter {
                 "${entry.diameter}",
                 "Code ${entry.shapeCode}",
                 "${entry.count}",
-                String.format(Locale.US, "%.0f", entry.totalLengthPerBar),
-                String.format(Locale.US, "%.2f", entry.totalWeightKg)
+                String.format("%.0f", entry.totalLengthPerBar),
+                String.format("%.2f", entry.totalWeightKg)
             )
             cells.forEachIndexed { i, cell ->
                 addText(colX[i] + 30.0, y + 60.0, cell, 130.0, "0_BBS_TABLE")
@@ -549,7 +550,7 @@ class DxfExporter {
         addText(
             x + 50.0,
             y - rowHeight * 0.3,
-            "TOTAL STEEL WEIGHT = ${String.format(Locale.US, "%.2f", totalWeight)} kg",
+            "TOTAL STEEL WEIGHT = ${String.format("%.2f", totalWeight)} kg",
             180.0,
             "0_BBS_TABLE"
         )

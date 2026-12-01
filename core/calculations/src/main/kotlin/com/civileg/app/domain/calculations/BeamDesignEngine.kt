@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Comprehensive Beam Design Engine

@@ -1,6 +1,7 @@
 package com.civileg.core.engine.steel
 
 import com.civileg.core.engine.exceptions.StructuralEngineeringException
+import com.civileg.core.text.format
 
 /**
  * استثناء أساسي لأخطاء التصميم المعدني.

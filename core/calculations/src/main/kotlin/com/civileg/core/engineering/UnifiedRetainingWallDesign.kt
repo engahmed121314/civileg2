@@ -10,6 +10,7 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.math.tan
+import com.civileg.core.text.format
 
 /**
  * Unified cantilever earth-retaining wall design.

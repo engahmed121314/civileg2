@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * @param coverMm clear cover to the outer bar layer, mm. Default 20 = ECP 203-2025 Table 4-13 (printed p.4-72), slab, exposure class 1.

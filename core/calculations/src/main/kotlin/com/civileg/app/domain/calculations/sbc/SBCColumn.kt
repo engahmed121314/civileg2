@@ -7,6 +7,7 @@ import com.civileg.app.domain.entities.ColumnShearDesignResult
 import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
+import com.civileg.core.text.format
 
 class SBCColumn : ColumnDesign {
     

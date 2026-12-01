@@ -4,6 +4,7 @@ import com.civileg.core.output.dxf.DxfEngine
 import com.civileg.core.output.pdf.PdfReportEngine
 import com.civileg.core.sanity.EngineeringSanityEngine
 import com.civileg.core.sanity.SanityReport
+import com.civileg.core.text.format
 
 /**
  * StructuralReportExporter — Pure Kotlin unified facade for exporting PDF calculation sheets

@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.CodeReference
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * تصميم القواعد المعدنية للمنشآت الحديدية

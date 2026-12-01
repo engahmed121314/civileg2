@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * تصميم خزانات المياه حسب ACI 318 (كما هو مطبوع في SBC 304-CR-18)
@@ -411,7 +412,7 @@ class ACITank : TankDesign {
         val vc_punch = 0.33 * sqrt(fcPrime)  // MPa
         val punchingCap = PHI_SHEAR * vc_punch * (b0 * 1000.0) * d / 1000.0 // b0 m -> mm
         val punchingLoad = totalPressure * L * B * 0.5
-        codeNotes.add(String.format(java.util.Locale.US, "Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict", punchingLoad, punchingCap))
+        codeNotes.add(String.format("Base punching shear: NOT ASSESSED (surrogate only; applicability, load model and critical perimeter unverified). Computed load=%.2f kN, capacity=%.2f kN, not a pass/fail verdict", punchingLoad, punchingCap))
 
         codeNotes.add(String.format("Base: %dØ%d @ %dmm (each way)", 
             barsPerMeter, barDiameter.toInt(), spacing.toInt()))

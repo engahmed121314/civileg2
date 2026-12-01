@@ -14,6 +14,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.ShearReinforcementResult
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * ECP 203 Waffle Slab Design Implementation

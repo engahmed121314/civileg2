@@ -4,6 +4,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.beam.BeamBarLayout
 import com.civileg.app.domain.calculations.beam.BeamRowFit
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * Doubly Reinforced Beam Design per ACI 318

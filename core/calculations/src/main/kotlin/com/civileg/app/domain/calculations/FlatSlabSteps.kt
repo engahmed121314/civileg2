@@ -4,6 +4,7 @@ import com.civileg.app.domain.RebarResult
 import com.civileg.app.domain.entities.CalculationStep
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.StepStatus
+import com.civileg.core.text.format
 
 /**
  * Shared flat-slab trace so ECP, ACI and SBC publish the same auditable step list

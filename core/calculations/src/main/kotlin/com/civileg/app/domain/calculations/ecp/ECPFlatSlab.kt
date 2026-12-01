@@ -12,6 +12,7 @@ import com.civileg.app.domain.calculations.base.FlatSlabDesign.PunchingShearResu
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.ReinforcementDesign
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * ECP 203-2025 Flat Slab Design (empirical method, 6-2-5-5)

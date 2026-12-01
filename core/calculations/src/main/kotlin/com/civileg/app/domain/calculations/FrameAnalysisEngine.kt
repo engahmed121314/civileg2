@@ -6,6 +6,7 @@ import com.civileg.app.domain.modeler.FrameValidationCode
 import com.civileg.app.utils.SteelTables
 import java.util.TreeSet
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * محرك تحليل الهياكل الإنشائية بطريقة مصفوفة الجساءة (Direct Stiffness Method)

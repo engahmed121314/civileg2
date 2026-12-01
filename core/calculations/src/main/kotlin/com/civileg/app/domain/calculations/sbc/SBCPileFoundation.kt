@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.SoilType
 import com.civileg.app.domain.calculations.base.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * SBC 304 Pile Foundation Design Implementation
@@ -220,8 +221,7 @@ class SBCPileFoundation : PileFoundationDesign {
             "Pile axial %.0f kN per pile (load %.0f + dragload %.0f) > allowable %.0f kN per pile",
             axialDemandPerPile, loadPerPile, negSkinFriction, allowablePerPile
         ))
-        codeNotes.add(String.format(java.util.Locale.US,
-            "Utilisation %.3f (demand/capacity, one pile): governing check %s; design axial %.1f kN = load %.1f + dragload %.1f kN per pile",
+        codeNotes.add(String.format("Utilisation %.3f (demand/capacity, one pile): governing check %s; design axial %.1f kN = load %.1f + dragload %.1f kN per pile",
             maxUtil, governingCheck, axialDemandPerPile, loadPerPile, negSkinFriction))
 
         return PileDesignResult(

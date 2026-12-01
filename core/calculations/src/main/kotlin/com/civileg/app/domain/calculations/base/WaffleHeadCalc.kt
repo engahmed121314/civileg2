@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.base
 import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * Punching shear at the solid head of a waffle slab (interior column).

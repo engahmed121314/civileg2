@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
+import com.civileg.core.text.format
 
 // =====================================================================
 // AISC 360-16 LRFD Steel Design Engine — محرك تصميم المنشآت المعدنية

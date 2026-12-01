@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import com.civileg.app.domain.calculations.base.SeismicBaseShearResult
 import com.civileg.app.domain.calculations.base.SeismicForceDistribution
 import com.civileg.app.domain.calculations.base.SpectrumValue
+import com.civileg.core.text.format
 
 /** Maps the SBC 301-CR-2018 ELF result onto the result types the seismic screen, drawing and PDF already use. No values are added here. */
 object SbcSeismic301Adapter {

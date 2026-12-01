@@ -7,6 +7,7 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * Rib of a waffle slab, one rib strip, same steps for ECP, SBC and ACI.

@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.core.text.format
+
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
  * ECP 203-2020 Table 4-10 (doc page 4-64) and SBC 304-CR-2018 Table 9.3.1.1.

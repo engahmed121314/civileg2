@@ -7,6 +7,7 @@ import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * تصميم متقدم للكمرات بجميع أنواعها حسب الكود السعودي SBC 304

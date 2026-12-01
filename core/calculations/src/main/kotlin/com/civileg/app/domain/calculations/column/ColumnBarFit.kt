@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import com.civileg.core.text.format
 
 /**
  * Relationship between bar diameter and bar count for a column section, per selected code.

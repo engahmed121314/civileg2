@@ -5,6 +5,7 @@ import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * SBC 304 Shear Wall Design Implementation

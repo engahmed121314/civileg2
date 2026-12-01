@@ -1,5 +1,7 @@
 package com.civileg.app.domain
 
+import com.civileg.core.text.format
+
 /**
  * Pile foundation design input parameters.
  * Supports driven, bored, CFA, and micropile types
@@ -162,13 +164,13 @@ fun pileSpacingWarnings(input: PileInput): List<String> {
     if (input.spacing < minFactor) {
         out.add(
             "Pile spacing %.1f d (%.0f mm) is below the minimum %.1f d (El-Leithy Deep Foundations p.91: 3d friction pile, 2d on rock)"
-                .format(java.util.Locale.US, input.spacing, s, minFactor)
+                .format(input.spacing, s, minFactor)
         )
     }
     if (input.spacing > 6.0) {
         out.add(
             "Pile spacing %.1f d (%.0f mm) is above the maximum 6 d (El-Leithy Deep Foundations p.91)"
-                .format(java.util.Locale.US, input.spacing, s)
+                .format(input.spacing, s)
         )
     }
     return out

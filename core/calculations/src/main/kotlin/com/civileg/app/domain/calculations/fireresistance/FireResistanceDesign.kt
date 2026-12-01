@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.fireresistance
 
 import kotlin.math.log10
 import kotlin.math.min
+import com.civileg.core.text.format
 
 enum class FireCode(val label: String) {
     ECP("ECP 203"),

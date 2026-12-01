@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.sbc
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import com.civileg.core.text.format
 
 /**
  * Equivalent lateral force procedure for buildings, SBC 301-CR-2018 (the Saudi Loading Code, 2018 edition, chapters 11 and 12).

@@ -1,6 +1,7 @@
 package com.civileg.core.sanity
 
 import kotlin.math.abs
+import com.civileg.core.text.format
 
 /**
  * Engineering sanity checker — validates calculation results for physical plausibility.

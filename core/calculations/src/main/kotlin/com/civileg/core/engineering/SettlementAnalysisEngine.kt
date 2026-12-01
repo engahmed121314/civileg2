@@ -1,6 +1,7 @@
 package com.civileg.core.engineering
 
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * محرك تحليل هبوط التربة (Soil Settlement Analysis)

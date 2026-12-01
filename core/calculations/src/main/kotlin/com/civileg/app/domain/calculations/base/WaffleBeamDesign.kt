@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResul
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import com.civileg.core.text.format
 
 /**
  * Waffle slab carried on beams (El-Leithy "Hollow Blocks & Waffle Slabs" p.306 case 1: designed as a two-way hollow-block slab without blocks,

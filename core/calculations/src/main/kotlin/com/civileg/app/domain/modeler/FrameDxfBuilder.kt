@@ -16,6 +16,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import com.civileg.core.text.format
 
 object FrameDxfBuilder {
 
@@ -655,7 +656,7 @@ private const val MM = 1000.0
         return candidates.firstOrNull { maxSpan / it <= 300.0 } ?: 100.0
     }
 
-    private fun fmt(value: Double): String = String.format(Locale.US, "%.2f", value)
+    private fun fmt(value: Double): String = String.format("%.2f", value)
 
     private class DxfWriter {
         private val builder = StringBuilder()
@@ -680,7 +681,7 @@ private const val MM = 1000.0
 
         fun pair(code: Int, value: Double) {
             builder.append(code).append('\n')
-                .append(String.format(Locale.US, "%.3f", value))
+                .append(String.format("%.3f", value))
                 .append('\n')
         }
 

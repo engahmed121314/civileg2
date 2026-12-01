@@ -8,6 +8,7 @@ import com.civileg.app.domain.entities.BuildingModel
 import com.civileg.app.domain.entities.BuildingNode
 import kotlin.math.abs
 import kotlin.math.hypot
+import com.civileg.core.text.format
 
 /** Unfactored (service) load take-down of one column or footing. All values in kN. */
 data class BuildingElementLoad(val id: String, val dead: Double, val live: Double) {

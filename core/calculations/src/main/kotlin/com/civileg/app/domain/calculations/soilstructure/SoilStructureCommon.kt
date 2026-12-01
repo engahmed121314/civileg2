@@ -5,6 +5,7 @@ import com.civileg.app.domain.calculations.base.SoilStructureInteraction
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.tan
+import com.civileg.core.text.format
 
 /**
  * Shared statics for the soil-structure page (all three codes).

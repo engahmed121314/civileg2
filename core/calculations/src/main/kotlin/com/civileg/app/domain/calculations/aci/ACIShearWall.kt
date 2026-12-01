@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import com.civileg.app.domain.calculations.sbc.SBCShearWall
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * ACI 318 Shear Wall Design Implementation

@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
+import com.civileg.core.text.format
 
 /**
  * ECP 203 / ECP 201-2020 Shear Wall Design Implementation

@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.beam
 
 import kotlin.math.PI
 import kotlin.math.floor
+import com.civileg.core.text.format
 
 /**
  * Where the bars of one beam or rib face go: how many per row, how many rows, and where the steel centroid ends up.

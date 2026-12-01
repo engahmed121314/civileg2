@@ -2,6 +2,7 @@ package com.civileg.core.engineering
 
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
+import com.civileg.core.text.format
 
 // Minimal standalone implementation that preserves original intent
 // and adds incremental expansion: groundWaterDepthMm, freeboardMm + soilCoverWeight + FoS empty/full

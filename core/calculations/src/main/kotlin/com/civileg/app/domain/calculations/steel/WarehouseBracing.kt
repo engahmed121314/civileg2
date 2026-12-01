@@ -10,6 +10,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.civileg.core.text.format
 
 /**
  * X-bracing of the side walls: geometry, quantities and the tension-only brace force from an
@@ -132,5 +133,5 @@ object WarehouseBracing {
         return sqrt(iMin / area)
     }
 
-    private fun f(v: Double, d: Int = 2) = String.format(java.util.Locale.US, "%.${d}f", v)
+    private fun f(v: Double, d: Int = 2) = String.format("%.${d}f", v)
 }
