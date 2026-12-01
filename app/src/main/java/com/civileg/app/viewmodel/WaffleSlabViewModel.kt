@@ -229,7 +229,6 @@ class WaffleSlabViewModel @Inject constructor(
                         res, input.lx / 1000.0, input.ly / 1000.0, "WS1"
                     ),
                     drawingBitmap = null,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

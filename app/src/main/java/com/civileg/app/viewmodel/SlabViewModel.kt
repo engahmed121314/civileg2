@@ -172,7 +172,7 @@ class SlabViewModel @Inject constructor(
                 "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13 p.4-72, slab, exposure class ${res.exposureClass}), chosen on the page"
             else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
-                title = "SLAB ${inputs.type.displayName}",
+                title = "SLAB ${inputs.type.displayNameEn}",
                 // The calc designs the SHORT span as the main direction whatever order the user typed the spans in.
                 lxMm = minOf(inputs.lx, inputs.ly) * 1000.0,
                 lyMm = maxOf(inputs.lx, inputs.ly) * 1000.0,
@@ -202,7 +202,7 @@ class SlabViewModel @Inject constructor(
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(
-            title = "SLAB ${inputs.type.displayName}",
+            title = "SLAB ${inputs.type.displayNameEn}",
             spanMm = inputs.lx * 1000.0,
             thicknessMm = res.thickness.toDouble(),
             coverMm = 25.0,
@@ -269,7 +269,7 @@ class SlabViewModel @Inject constructor(
                     else -> "ECP 203"
                 }
                 val inputsMap = mapOf(
-                    "Slab Type" to inputs.type.displayName,
+                    "Slab Type" to inputs.type.displayNameEn,
                     "Design Code" to codeName,
                     "Short Span Lx" to "${inputs.lx} m",
                     "Long Span Ly" to "${inputs.ly} m",
@@ -306,10 +306,10 @@ class SlabViewModel @Inject constructor(
                 }
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? - ${inputs.type.displayName}",
-                    titleEn = "Slab Design Report - ${inputs.type.displayName}",
+                    titleAr = "تقرير تصميم البلاطة - ${inputs.type.displayNameAr}",
+                    titleEn = "Slab Design Report - ${inputs.type.displayNameEn}",
                     subtitle = "Code: $codeName    Lx=${inputs.lx}m, Ly=${inputs.ly}m",
-                    designType = inputs.type.displayName,
+                    designType = inputs.type.displayNameEn,
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
@@ -321,7 +321,6 @@ class SlabViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

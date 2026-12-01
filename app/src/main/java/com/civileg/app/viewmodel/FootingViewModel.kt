@@ -321,7 +321,6 @@ class FootingViewModel @Inject constructor(
                     bbsEntries = emptyList(), // bar bending schedule NOT ISSUED, see the results table
                     boqRows = BoqEstimator.footingRows(res, "F1", solved.excavationDepthM, solved.workingSpaceM, solved.blindingThicknessM),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

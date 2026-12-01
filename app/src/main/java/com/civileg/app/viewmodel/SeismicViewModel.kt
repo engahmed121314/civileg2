@@ -236,7 +236,6 @@ class SeismicViewModel @Inject constructor(
                     isSafe = SeismicExportStatus.isSafe(res),
                     assessmentPending = SeismicExportStatus.assessmentPending(res),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

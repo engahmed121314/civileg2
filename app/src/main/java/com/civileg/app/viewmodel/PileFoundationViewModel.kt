@@ -336,7 +336,6 @@ class PileFoundationViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.pileRows(res, "PG1", excavationDepthM, workingSpaceM, blindingThicknessM),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

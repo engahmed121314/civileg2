@@ -308,7 +308,6 @@ class StairViewModel @Inject constructor(
                         bbsEntries = BbsGenerator.generateStairBbs("ST1", currentResult, currentResult.stairWidthMm),
                         boqRows = BoqEstimator.stairRows(currentResult, currentResult.stairWidthMm / 1000.0, "ST1"),
                         drawingBitmap = drawingBitmap,
-                        drawing = buildDxfDrawing(),
                         outputPath = file.absolutePath
                     ).pdfFile
                     generated

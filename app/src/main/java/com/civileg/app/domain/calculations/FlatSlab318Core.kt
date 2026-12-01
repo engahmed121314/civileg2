@@ -196,7 +196,7 @@ internal class FlatSlab318Core(
         if (!studsAllowed) return fail
         // Headed studs: Table 22.6.6.1 (c) vc <= 0.25 sqrt(f'c) at the 22.6.4.1 section; Table 22.6.6.2 vu <= 0.66 sqrt(f'c)
         // (applied here to both sections: the table as printed names the 22.6.4.2 section only, this reading is conservative).
-        if (bestStress > 0.66 * rf) { notes.add("vu exceeds 0.66 sqrt(f'c) (Table 22.6.6.2): studs cannot be used, increase slab thickness or column size"); return fail }
+        if (bestStress > 0.66 * rf) { notes.add(fsT("vu أكبر من 0.66 sqrt(f'c) (Table 22.6.6.2): لا يمكن استخدام مسامير القص، زِد سماكة البلاطة أو أبعاد العمود", "vu exceeds 0.66 sqrt(f'c) (Table 22.6.6.2): studs cannot be used, increase slab thickness or column size")); return fail }
         val vcStud = min(vc, 0.25 * rf)
         val s = floor((if (bestStress <= PHI_SHEAR * 0.5 * rf) 0.75 * d else 0.5 * d) / 5.0) * 5.0   // Table 8.7.7.1.2
         val vsReq = max(bestStress / PHI_SHEAR - vcStud, 0.0)
@@ -209,7 +209,7 @@ internal class FlatSlab318Core(
             val minOk = av / s >= 0.17 * rf * s1.bo / fyt                                          // 22.6.8.3
             if (vs >= vsReq && minOk) { dia = cand; vsProv = vs; break }
         }
-        if (dia == 0.0) { notes.add("no stud size 10-22 mm satisfies 22.6.8.2 / 22.6.8.3"); return fail }
+        if (dia == 0.0) { notes.add(fsT("لا يوجد قطر مسمار بين 10 و22 مم يحقق 22.6.8.2 / 22.6.8.3", "no stud size 10-22 mm satisfies 22.6.8.2 / 22.6.8.3")); return fail }
         // Outer section d/2 beyond the outermost line (22.6.4.2): concrete only, vc <= 0.17 sqrt(f'c) (Table 22.6.6.1 d)
         var lines = 0
         for (k in 1..MAX_STUD_LINES) {
@@ -221,11 +221,11 @@ internal class FlatSlab318Core(
             val vcOut = min(vcTable(fc, c1, c2, so.bo, d, type), 0.17 * rf)
             if (st <= PHI_SHEAR * vcOut && st <= 0.66 * rf) { lines = k; break }
         }
-        if (lines == 0) { notes.add("outer section (22.6.4.2) not satisfied within $MAX_STUD_LINES stud lines"); return fail }
+        if (lines == 0) { notes.add(fsT("المقطع الخارجي (22.6.4.2) غير محقق ضمن $MAX_STUD_LINES خطوط من المسامير", "outer section (22.6.4.2) not satisfied within $MAX_STUD_LINES stud lines")); return fail }
         val phiVn = min(PHI_SHEAR * (vcStud + vsProv), PHI_SHEAR * 0.66 * rf)
         val cap = phiVn * bod
         val ok = bestStress <= phiVn + 1e-9
-        notes.add("studs phi${dia.toInt()} x $nLine per line @ ${s.toInt()} mm, $lines lines; vs = ${"%.3f".format(vsProv)} MPa, vc(studs) = ${"%.3f".format(vcStud)} MPa")
+        notes.add(fsT("مسامير phi${dia.toInt()} × $nLine في الخط @ ${s.toInt()} mm، $lines خطوط؛ vs = ${"%.3f".format(vsProv)} MPa, vc(studs) = ${"%.3f".format(vcStud)} MPa", "studs phi${dia.toInt()} x $nLine per line @ ${s.toInt()} mm, $lines lines; vs = ${"%.3f".format(vsProv)} MPa, vc(studs) = ${"%.3f".format(vcStud)} MPa"))
         return PunchDetail(PunchingShearResult(veq, phiVc * bod, s1.bo, d, ok, util, true, dia, s, lines, cap), bestStress, phiVc, bestAxis, notes)
     }
 
@@ -330,9 +330,9 @@ internal class FlatSlab318Core(
         val des = f.design
         if (!f.ok) {
             bad.add(label)
-            warnings.add(String.format("%s: tension strain %.4f < 0.004 (8.3.3.1) or section too small for the moment: increase thickness", label, f.epsT))
+            warnings.add(String.format(fsT("%s: انفعال الشد %.4f < 0.004 (8.3.3.1) أو المقطع صغير على العزم: زِد السماكة", "%s: tension strain %.4f < 0.004 (8.3.3.1) or section too small for the moment: increase thickness"), label, f.epsT))
         }
-        if (des.isMinSteel) notes.add(String.format("%s: min. steel governs (Table 8.6.1.1, As,min=%.0f mm2), phi%d@%d mm", label, des.asProvided, des.barDia.toInt(), des.barSpacing.toInt()))
+        if (des.isMinSteel) notes.add(String.format(fsT("%s: الحد الأدنى للتسليح هو الحاكم (Table 8.6.1.1, As,min=%.0f mm2)، phi%d@%d mm", "%s: min. steel governs (Table 8.6.1.1, As,min=%.0f mm2), phi%d@%d mm"), label, des.asProvided, des.barDia.toInt(), des.barSpacing.toInt()))
         else notes.add(String.format("%s: As_req=%.0f, As_prov=%.0f mm2, phi%d@%d mm", label, des.asRequired, des.asProvided, des.barDia.toInt(), des.barSpacing.toInt()))
         val req = max(des.asRequired, 0.0)
         return RebarResult(des.barsCount, des.barDia.toInt(), des.barSpacing.toInt(), des.asProvided, req, if (req > 0) des.asProvided / req else 1.0)
@@ -411,9 +411,9 @@ internal class FlatSlab318Core(
         val codeNotes = mutableListOf<String>()
         val safetyChecks = mutableListOf<SafetyCheckItem>()
         codeNotes.add(codeRef)
-        codeNotes.add("Method: ${input.designMethod.displayName}")
+        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
         codeNotes.add(loadNote)
-        codeNotes.add("f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (cylinder strength entered directly); phi flexure = $PHI_FLEX (Table 21.2.1), phi shear = $PHI_SHEAR (Table 21.2.1 b)")
+        codeNotes.add(fsT("f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (مقاومة الأسطوانة تُدخَل مباشرة)؛ phi للانحناء = $PHI_FLEX (Table 21.2.1)، phi للقص = $PHI_SHEAR (Table 21.2.1 b)", "f'c = ${"%.1f".format(fcPrime(input.fcu))} MPa (cylinder strength entered directly); phi flexure = $PHI_FLEX (Table 21.2.1), phi shear = $PHI_SHEAR (Table 21.2.1 b)"))
 
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
@@ -426,12 +426,12 @@ internal class FlatSlab318Core(
                 punchingReinforcement = null, dropRequired = false, dropThickness = 0.0,
                 deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
                 concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
-                warnings = listOf("Invalid spans: column wider than span"), codeNotes = emptyList(), safetyChecks = emptyList()
+                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans: column wider than span")), codeNotes = emptyList(), safetyChecks = emptyList()
             )
         }
         val h = input.slabThickness
         val fc = fcPrime(input.fcu)
-        if (input.fy < 240 || input.fy > 550) warnings.add("fy should be within 240-550 MPa (Table 20.2.2.4a)")
+        if (input.fy < 240 || input.fy > 550) warnings.add(fsT("يجب أن تكون fy بين 240 و550 MPa (Table 20.2.2.4a)", "fy should be within 240-550 MPa (Table 20.2.2.4a)"))
 
         // ── loads ─────────────────────────────────────────────
         val dead = unitWeight * h / 1000.0 + input.floorFinish
@@ -443,20 +443,20 @@ internal class FlatSlab318Core(
         val lxM = input.lx / 1000.0; val lyM = input.ly / 1000.0
         val lnX = clearSpan(input.lx, input.columnWidth); val lnY = clearSpan(input.ly, input.columnDepth)
         val lMin = min(input.lx, input.ly); val lMax = max(input.lx, input.ly)
-        codeNotes.add(String.format("Clear spans (8.10.3.2.1, >= 0.65 l1): lnX = %.0f mm, lnY = %.0f mm", lnX, lnY))
+        codeNotes.add(String.format(fsT("البحور الصافية (8.10.3.2.1, >= 0.65 l1): lnX = %.0f mm, lnY = %.0f mm", "Clear spans (8.10.3.2.1, >= 0.65 l1): lnX = %.0f mm, lnY = %.0f mm"), lnX, lnY))
         var applicable = true
         val reasons = mutableListOf<String>()
-        if (lMax / lMin > 2.0) { applicable = false; reasons.add("panel ratio > 2"); warnings.add(String.format("DDM not applicable: panel ratio %.2f > 2 (8.10.2.3)", lMax / lMin)) }
-        if (input.liveLoad > 2.0 * dead) { applicable = false; reasons.add("live load > 2 x dead load"); warnings.add("DDM not applicable: unfactored live load > 2 x dead load (8.10.2.6)") }
-        codeNotes.add("DDM also needs >= 3 continuous spans per direction, successive spans within 1/3 of the longer, column offset <= 10 % (8.10.2.1, 8.10.2.2, 8.10.2.4): not inputs, assumed")
-        if (input.designMethod == DesignMethod.EFM) warnings.add("Equivalent frame method (8.11) is not implemented: results use the direct design method (8.10).")
-        if (input.panelType == PanelType.EDGE) codeNotes.add("Edge panel: orientation is not an input, so the larger of end-span and interior-span shares is used per location (envelope); no edge beam (Table 8.10.4.2 column 'without edge beam')")
-        if (input.panelType != PanelType.INTERIOR) codeNotes.add("Exterior panel: Mo uses the full transverse width l2 (conservative; 8.10.3.2.3 allows the edge-to-centerline distance for the span parallel to the edge)")
+        if (lMax / lMin > 2.0) { applicable = false; reasons.add(fsT("نسبة أبعاد اللوح > 2", "panel ratio > 2")); warnings.add(String.format(fsT("طريقة التصميم المباشر (DDM) غير قابلة للتطبيق: نسبة أبعاد اللوح %.2f > 2 (8.10.2.3)", "DDM not applicable: panel ratio %.2f > 2 (8.10.2.3)"), lMax / lMin)) }
+        if (input.liveLoad > 2.0 * dead) { applicable = false; reasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load")); warnings.add(fsT("DDM غير قابلة للتطبيق: الحمل الحي غير المعامَل > 2 × الحمل الميت (8.10.2.6)", "DDM not applicable: unfactored live load > 2 x dead load (8.10.2.6)")) }
+        codeNotes.add(fsT("تتطلب DDM أيضًا ٣ بحور متصلة على الأقل في كل اتجاه، وبحورًا متتالية لا تزيد عن 1/3 الأطول، وإزاحة أعمدة <= 10 % (8.10.2.1, 8.10.2.2, 8.10.2.4): ليست مدخلات، وتُفترض محققة", "DDM also needs >= 3 continuous spans per direction, successive spans within 1/3 of the longer, column offset <= 10 % (8.10.2.1, 8.10.2.2, 8.10.2.4): not inputs, assumed"))
+        if (input.designMethod == DesignMethod.EFM) warnings.add(fsT("طريقة الإطار المكافئ (8.11) غير مُنفَّذة: النتائج بطريقة التصميم المباشر (8.10).", "Equivalent frame method (8.11) is not implemented: results use the direct design method (8.10)."))
+        if (input.panelType == PanelType.EDGE) codeNotes.add(fsT("لوح طرفي: اتجاه اللوح ليس مدخلًا، لذلك تؤخذ الحصة الأكبر بين البحر الطرفي والبحر الداخلي عند كل موضع (غلاف)؛ بلا كمرة حافة (Table 8.10.4.2 العمود 'without edge beam')", "Edge panel: orientation is not an input, so the larger of end-span and interior-span shares is used per location (envelope); no edge beam (Table 8.10.4.2 column 'without edge beam')"))
+        if (input.panelType != PanelType.INTERIOR) codeNotes.add(fsT("لوح خارجي: تستخدم Mo العرض العرضي الكامل l2 (متحفظ؛ البند 8.10.3.2.3 يسمح بالمسافة من الحافة إلى محور اللوح للبحر الموازي للحافة)", "Exterior panel: Mo uses the full transverse width l2 (conservative; 8.10.3.2.3 allows the edge-to-centerline distance for the span parallel to the edge)"))
 
         // ── drop panel, depths ───────────────────────────────
         val dropOk = input.dropThickness > 0 && input.dropSizeX >= input.lx / 3.0 && input.dropSizeY >= input.ly / 3.0 &&
             input.dropThickness >= h / 4.0
-        if (input.dropThickness > 0 && !dropOk) warnings.add("Drop panel does not meet 8.2.4: projection >= h/4 and extent >= L/6 each side of the support centerline (or extent not given). The drop is ignored.")
+        if (input.dropThickness > 0 && !dropOk) warnings.add(fsT("لوحة السقوط (drop) لا تحقق 8.2.4: البروز >= h/4 والامتداد >= L/6 على كل جانب من محور الركيزة (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط.", "Drop panel does not meet 8.2.4: projection >= h/4 and extent >= L/6 each side of the support centerline (or extent not given). The drop is ignored."))
         val dSlab = h - input.clearCover - ASSUMED_BAR_DIA / 2.0
         // 8.5.2.2: drop thickness counted in Mn is limited to 1/4 of the distance from the drop edge to the column face
         val dropEffX = if (dropOk) min(input.dropThickness, (input.dropSizeX - input.columnWidth) / 2.0 / 4.0) else 0.0
@@ -464,25 +464,25 @@ internal class FlatSlab318Core(
         val dNegX = dSlab + max(dropEffX, 0.0)
         val dNegY = dSlab + max(dropEffY, 0.0) - ASSUMED_BAR_DIA
         val dPosX = dSlab; val dPosY = dSlab - ASSUMED_BAR_DIA
-        codeNotes.add(String.format("d (positive X) = %.0f mm, d (negative column strip X) = %.0f mm (drop counted <= 1/4 edge distance, 8.5.2.2); Y bars one layer deeper", dPosX, dNegX))
+        codeNotes.add(String.format(fsT("d (الموجب في X) = %.0f mm، d (السالب لشريط العمود في X) = %.0f mm (تُحسب لوحة السقوط حتى 1/4 مسافة الحافة، 8.5.2.2)؛ حديد Y بطبقة أعمق", "d (positive X) = %.0f mm, d (negative column strip X) = %.0f mm (drop counted <= 1/4 edge distance, 8.5.2.2); Y bars one layer deeper"), dPosX, dNegX))
 
         // ── DDM moments ───────────────────────────────────────
         val sh = shares(input.panelType)
         val m0X = staticMoment(wu, lnX / 1000.0, lyM)
         val m0Y = staticMoment(wu, lnY / 1000.0, lxM)
         codeNotes.add(String.format("M0X = %.2f x %.2f x %.3f^2 / 8 = %.1f kN.m; M0Y = %.1f kN.m (8.10.3.2)", wu, lyM, lnX / 1000.0, m0X, m0Y))
-        codeNotes.add(String.format("Shares of M0: col strip -ext %.3f, +%.3f, -int %.3f; mid strip -ext %.3f, +%.3f, -int %.3f (8.10.4.1, Table 8.10.4.2, Tables 8.10.5.1/2/5)",
+        codeNotes.add(String.format(fsT("حصص M0: شريط العمود سالب خارجي %.3f، موجب %.3f، سالب داخلي %.3f؛ الشريط الأوسط سالب خارجي %.3f، موجب %.3f، سالب داخلي %.3f (8.10.4.1, Table 8.10.4.2, Tables 8.10.5.1/2/5)", "Shares of M0: col strip -ext %.3f, +%.3f, -int %.3f; mid strip -ext %.3f, +%.3f, -int %.3f (8.10.4.1, Table 8.10.4.2, Tables 8.10.5.1/2/5)"),
             sh.colNegExt, sh.colPos, sh.colNegInt, sh.midNegExt, sh.midPos, sh.midNegInt))
         val colW = lMin / 2.0                                              // 8.4.1.5: 0.25 min(l1,l2) each side
         val midWX = input.ly - colW; val midWY = input.lx - colW
-        codeNotes.add(String.format("Column strip = %.0f mm (8.4.1.5); middle strip X-span = %.0f mm, Y-span = %.0f mm", colW, midWX, midWY))
-        if (dropOk) codeNotes.add("Column strip width is not changed by the drop panel")
+        codeNotes.add(String.format(fsT("شريط العمود = %.0f mm (8.4.1.5)؛ الشريط الأوسط في اتجاه X = %.0f mm، في اتجاه Y = %.0f mm", "Column strip = %.0f mm (8.4.1.5); middle strip X-span = %.0f mm, Y-span = %.0f mm"), colW, midWX, midWY))
+        if (dropOk) codeNotes.add(fsT("عرض شريط العمود لا يتغير بوجود لوحة السقوط", "Column strip width is not changed by the drop panel"))
 
         val overReinf = mutableListOf<String>()
         fun strips(m0: Double, dp: Double, dn: Double, midW: Double, tag: String): Dir {
             val cNE = m0 * sh.colNegExt; val cP = m0 * sh.colPos; val cNI = m0 * sh.colNegInt
             val mNE = m0 * sh.midNegExt; val mP = m0 * sh.midPos; val mNI = m0 * sh.midNegInt
-            codeNotes.add(String.format("%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m", tag, cNE, cP, cNI, mNE, mP, mNI))
+            codeNotes.add(String.format(fsT("%s شريط العمود: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f؛ الشريط الأوسط: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f kN.m", "%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m"), tag, cNE, cP, cNI, mNE, mP, mNI))
             val dm = dp
             return Dir(cNE, cP, cNI, mNE, mP, mNI,
                 rebarFrom(flexure(max(cNE, cNI), input.fcu, input.fy, dn, colW, h), "Col-Top-$tag", codeNotes, overReinf, warnings),
@@ -508,8 +508,8 @@ internal class FlatSlab318Core(
             PanelType.EDGE -> Pair(0.3 * m0X, intMy)                      // axis 0: edge perpendicular to the X span
             PanelType.CORNER -> Pair(0.3 * m0X, 0.3 * m0Y)
         }
-        codeNotes.add(String.format("Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; Msc X = %.1f, Y = %.1f kN.m (8.10.7.2 / 8.10.7.3); gamma_v = 1 - gamma_f (8.4.2.3.2, 8.4.4.2.2)", wu, lxM, lyM, share, q, mscX, mscY))
-        codeNotes.add("Punching stress is an upper bound: moment-transfer terms are added in absolute value at the section corners, with the eccentricity Vu x g of the section centroid. Reaction = tributary area x wu (a first interior column in a 3-span frame may carry more; not in the supplied text)")
+        codeNotes.add(String.format(fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ Msc X = %.1f, Y = %.1f kN.m (8.10.7.2 / 8.10.7.3)؛ gamma_v = 1 - gamma_f (8.4.2.3.2, 8.4.4.2.2)", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; Msc X = %.1f, Y = %.1f kN.m (8.10.7.2 / 8.10.7.3); gamma_v = 1 - gamma_f (8.4.2.3.2, 8.4.4.2.2)"), wu, lxM, lyM, share, q, mscX, mscY))
+        codeNotes.add(fsT("إجهاد الثقب قيمة عليا: تُجمع حدود نقل العزم بالقيمة المطلقة عند أركان المقطع، مع اللامركزية Vu x g لمركز المقطع. رد الفعل = المساحة المحمّلة × wu (قد يتحمل أول عمود داخلي في إطار من ٣ بحور أكثر من ذلك؛ غير وارد في النص المتاح)", "Punching stress is an upper bound: moment-transfer terms are added in absolute value at the section corners, with the eccentricity Vu x g of the section centroid. Reaction = tributary area x wu (a first interior column in a 3-span frame may carry more; not in the supplied text)"))
         val pd = punch(q, mscX, mscY, input.columnWidth, input.columnDepth, dPunch, input.fcu, input.fy, input.panelType, true)
         val punchRes = pd.result
         val punchAssessed = input.panelType == PanelType.INTERIOR
@@ -521,16 +521,16 @@ internal class FlatSlab318Core(
         val punchCertainFail = !punchAssessed && gravityStress > 0.66 * min(sqrt(fc), 8.3)
         if (punchAssessed) {
             if (studsDesigned) {
-                safetyChecks.add(SafetyCheckItem("Punching, concrete only (Table 22.6.5.2): studs required", punchRes.vu, punchRes.vc, "kN", true))
+                // The concrete-only comparison (Vu > phi Vc, Table 22.6.5.2) is not a row: a row would read PASS or FAIL for a stage the studs rescue. It stays in the punching note and in Vu/Vc of the result.
                 safetyChecks.add(SafetyCheckItem("Punching shear with studs (22.6.6, 22.6.8)", punchRes.vu, punchRes.vsProvided, "kN", punchRes.isSafe))
             } else {
                 safetyChecks.add(SafetyCheckItem("Punching Shear", punchRes.vu, punchRes.vc, "kN", punchRes.isSafe))
             }
-            pd.notes.forEach { codeNotes.add("Punching: $it") }
+            pd.notes.forEach { codeNotes.add(fsT("الثقب: $it", "Punching: $it")) }
         } else {
-            codeNotes.add(String.format("Punching at an edge/corner column: NOT ASSESSED. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa.",
+            codeNotes.add(String.format(fsT("الثقب عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم). اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح (0.3 Mo بالقيمة المطلقة، مع Vu x g). للمعلومة فقط: Vu(equivalent)=%.1f kN مقابل phi Vc(concrete only)=%.1f kN، bo=%.0f mm، d=%.0f mm. إجهاد الأحمال الثقالية فقط %.2f MPa مقابل 0.66 sqrt(f'c) = %.2f MPa.", "Punching at an edge/corner column: NOT ASSESSED. The moment-transfer sign convention is not fixed in the supplied SBC 304 text (0.3 Mo taken in absolute value, plus Vu x g). Information only: Vu(equivalent)=%.1f kN vs phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm. Gravity-only stress %.2f MPa vs 0.66 sqrt(f'c) = %.2f MPa."),
                 punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, gravityStress, 0.66 * min(sqrt(fc), 8.3)))
-            if (punchCertainFail) warnings.add("Punching shear FAILED at the edge/corner column: gravity shear alone exceeds 0.66 sqrt(f'c) (Table 22.6.6.2)")
+            if (punchCertainFail) warnings.add(fsT("فشل القص الثاقب عند العمود الطرفي/الركني: قص الأحمال الثقالية وحده يتجاوز 0.66 sqrt(f'c) (Table 22.6.6.2)", "Punching shear FAILED at the edge/corner column: gravity shear alone exceeds 0.66 sqrt(f'c) (Table 22.6.6.2)"))
         }
         var outerOk = true
         var outerAssessed = true
@@ -542,27 +542,27 @@ internal class FlatSlab318Core(
             if (punchAssessed) {
                 outerOk = od.result.isSafe
                 safetyChecks.add(SafetyCheckItem("Punching outside drop panel", od.result.vu, od.result.vc, "kN", outerOk))
-                codeNotes.add(String.format("Punching outside drop (22.6.4.1 b, section d/2 from the drop edge): Vu=%.1f kN (Q less load inside), phi Vc=%.1f kN, bo=%.0f mm, d=%.0f mm -> %s",
-                    od.result.vu, od.result.vc, od.result.bo, od.result.d, if (outerOk) "OK" else "FAIL (studs are not provided outside the drop)"))
-                if (!outerOk) warnings.add("Punching shear FAILED outside the drop panel (22.6.4.1 b): enlarge the drop or thicken the slab")
+                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط (22.6.4.1 b، مقطع على d/2 من حافة اللوحة): Vu=%.1f kN (Q ناقص الحمل داخل المقطع)، phi Vc=%.1f kN، bo=%.0f mm، d=%.0f mm -> %s", "Punching outside drop (22.6.4.1 b, section d/2 from the drop edge): Vu=%.1f kN (Q less load inside), phi Vc=%.1f kN, bo=%.0f mm, d=%.0f mm -> %s"),
+                    od.result.vu, od.result.vc, od.result.bo, od.result.d, if (outerOk) "OK" else fsT("FAIL (لا تُوفَّر مسامير القص خارج لوحة السقوط)", "FAIL (studs are not provided outside the drop)")))
+                if (!outerOk) warnings.add(fsT("فشل القص الثاقب خارج لوحة السقوط (22.6.4.1 b): كبّر لوحة السقوط أو زِد سماكة البلاطة", "Punching shear FAILED outside the drop panel (22.6.4.1 b): enlarge the drop or thicken the slab"))
             } else {
                 outerAssessed = false
-                codeNotes.add(String.format("Punching outside the drop at an edge/corner column: NOT ASSESSED (same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm.",
+                codeNotes.add(String.format(fsT("الثقب خارج لوحة السقوط عند عمود طرفي/ركني: NOT ASSESSED (غير مُقيَّم) للسبب نفسه (نقل العزم)؛ وتُؤخذ لوحة السقوط متطابقة مع حافة البلاطة. للمعلومة فقط: Vu=%.1f kN، phi Vc=%.1f kN، bo=%.0f mm.", "Punching outside the drop at an edge/corner column: NOT ASSESSED (same moment-transfer reason; the drop is also taken flush with the slab edge). Information only: Vu=%.1f kN, phi Vc=%.1f kN, bo=%.0f mm."),
                     od.result.vu, od.result.vc, od.result.bo))
             }
         }
-        if (punchAssessed && !punchRes.isSafe) warnings.add("Punching shear FAILED (22.6): increase thickness or column size, add a drop panel (re-check its outer section) or revise reinforcement")
-        if (punchAssessed) codeNotes.add(String.format("Punching: Vu(equivalent, incl. moment transfer)=%.1f kN, phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%",
+        if (punchAssessed && !punchRes.isSafe) warnings.add(fsT("فشل القص الثاقب (22.6): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط (وأعد فحص مقطعها الخارجي)، أو عدّل التسليح", "Punching shear FAILED (22.6): increase thickness or column size, add a drop panel (re-check its outer section) or revise reinforcement"))
+        if (punchAssessed) codeNotes.add(String.format(fsT("الثقب: Vu(equivalent, incl. moment transfer)=%.1f kN، phi Vc(concrete only)=%.1f kN، bo=%.0f mm، d=%.0f mm، U(governing)=%.0f%%", "Punching: Vu(equivalent, incl. moment transfer)=%.1f kN, phi Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%"),
             punchRes.vu, punchRes.vc, punchRes.bo, punchRes.d, punchUtil * 100))
-        codeNotes.add("Conservative choices, kept on purpose: the 0.66 sqrt(f'c) cap is applied at both stud sections (Table 22.6.6.2 as printed names 22.6.4.2 only); exterior-panel Mo uses the full l2 (8.10.3.2.3 would allow the edge-to-centerline distance); interior reaction = tributary area x wu.")
+        codeNotes.add(fsT("اختيارات متحفظة مقصودة: يُطبَّق الحد 0.66 sqrt(f'c) على مقطعي المسامير معًا (Table 22.6.6.2 كما هو مطبوع يذكر 22.6.4.2 فقط)؛ تستخدم Mo في اللوح الخارجي العرض الكامل l2 (البند 8.10.3.2.3 يسمح بالمسافة من الحافة إلى المحور)؛ رد فعل العمود الداخلي = المساحة المحمّلة × wu.", "Conservative choices, kept on purpose: the 0.66 sqrt(f'c) cap is applied at both stud sections (Table 22.6.6.2 as printed names 22.6.4.2 only); exterior-panel Mo uses the full l2 (8.10.3.2.3 would allow the edge-to-centerline distance); interior reaction = tributary area x wu."))
 
         // ── minimum thickness ────────────────────────────────
         val exterior = input.panelType != PanelType.INTERIOR
         val minThk = minThickness(max(lnX, lnY), dropOk, input.fy, exterior)
         val minThkOk = h >= minThk
         safetyChecks.add(SafetyCheckItem("Min. Thickness", h, minThk, "mm", minThkOk))
-        if (!minThkOk) warnings.add("Slab thickness below the Table 8.3.1.1 / 8.3.1.1 minimum (unless the calculated deflection limits of 8.3.2 are met)")
-        codeNotes.add(String.format("Min thickness (Table 8.3.1.1, fy interpolated) = ln/%.1f = %.0f mm, floor %.0f mm (8.3.1.1), provided %.0f mm -> %s",
+        if (!minThkOk) warnings.add(fsT("سماكة البلاطة أقل من الحد الأدنى في Table 8.3.1.1 / 8.3.1.1 (ما لم تتحقق حدود الترخيم المحسوبة في 8.3.2)", "Slab thickness below the Table 8.3.1.1 / 8.3.1.1 minimum (unless the calculated deflection limits of 8.3.2 are met)"))
+        codeNotes.add(String.format(fsT("أدنى سماكة (Table 8.3.1.1، مع استيفاء fy) = ln/%.1f = %.0f mm، والحد الأدنى %.0f mm (8.3.1.1)، المستخدمة %.0f mm -> %s", "Min thickness (Table 8.3.1.1, fy interpolated) = ln/%.1f = %.0f mm, floor %.0f mm (8.3.1.1), provided %.0f mm -> %s"),
             minThicknessDivisor(input.fy, exterior, dropOk), minThk, if (dropOk) 100.0 else 125.0, h, if (minThkOk) "OK" else "FAIL"))
 
         val dropRequired = punchAssessed && !punchRes.isSafe && !punchRes.needsReinforcement
@@ -574,7 +574,7 @@ internal class FlatSlab318Core(
         val asX = dirX.colTop.providedArea + dirX.colBot.providedArea + dirX.midTop.providedArea + dirX.midBot.providedArea
         val asY = dirY.colTop.providedArea + dirY.colBot.providedArea + dirY.midTop.providedArea + dirY.midBot.providedArea
         val steelWeight = (asX * input.lx + asY * input.ly) / 1e9 * STEEL_UNIT_WEIGHT
-        codeNotes.add(String.format("Concrete volume = %.3f m3/panel; steel (upper bound) = %.1f kg/panel", concreteVolume, steelWeight))
+        codeNotes.add(String.format(fsT("حجم الخرسانة = %.3f m3/لوح؛ الحديد (قيمة عليا) = %.1f kg/لوح", "Concrete volume = %.3f m3/panel; steel (upper bound) = %.1f kg/panel"), concreteVolume, steelWeight))
 
         // ── flexure checks ───────────────────────────────────
         val groups = listOf(
@@ -588,7 +588,7 @@ internal class FlatSlab318Core(
             safetyChecks.add(SafetyCheckItem(label, r.requiredArea, r.providedArea, "mm2", r.providedArea >= r.requiredArea))
         }
         val flexOk = groups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
-        if (!flexOk) warnings.add("Flexure not satisfied in one or more strips (reinforcement insufficient or tension strain < 0.004: increase thickness)")
+        if (!flexOk) warnings.add(fsT("الانحناء غير محقق في شريط أو أكثر (التسليح غير كافٍ أو انفعال الشد < 0.004: زِد السماكة)", "Flexure not satisfied in one or more strips (reinforcement insufficient or tension strain < 0.004: increase thickness)"))
 
         // ── deflection estimate ──────────────────────────────
         val dx = deflection("X", input.lx, input.ly, lnX / 1000.0, h, input.fcu, dead, input.liveLoad, sh, dirX, dPosX, dSlab)
@@ -596,18 +596,18 @@ internal class FlatSlab318Core(
         val defl = if (dx.live / dx.limit >= dy.live / dy.limit) dx else dy
         val deflOk = defl.live <= defl.limit
         safetyChecks.add(SafetyCheckItem("Live deflection (estimate, Table 24.2.2)", defl.live, defl.limit, "mm", deflOk))
-        codeNotes.add(String.format("Deflection ESTIMATE (%s span governs; strip of the full panel width, Ec=4700 sqrt(f'c), Ie Eq 24.2.3.5a with Mcr 24.2.3.5b, Ie averaged over positive and negative sections 24.2.3.6): d(D)=%.2f, d(D+L)=%.2f mm, live=%.2f mm vs l/360=%.2f mm. Sustained-load total d(D+L)+lambda d(D) = %.2f mm with lambda=%.1f (24.2.4.1.1, xi=2.0, rho'=0), for information.",
+        codeNotes.add(String.format(fsT("تقدير الترخيم (البحر %s هو الحاكم؛ شريط بعرض اللوح كاملًا، Ec=4700 sqrt(f'c)، Ie المعادلة 24.2.3.5a مع Mcr 24.2.3.5b، ومتوسط Ie للمقطعين الموجب والسالب 24.2.3.6): d(D)=%.2f, d(D+L)=%.2f mm، الحي=%.2f mm مقابل l/360=%.2f mm. الكلي مع الأحمال المستمرة d(D+L)+lambda d(D) = %.2f mm مع lambda=%.1f (24.2.4.1.1, xi=2.0, rho'=0)، للمعلومة.", "Deflection ESTIMATE (%s span governs; strip of the full panel width, Ec=4700 sqrt(f'c), Ie Eq 24.2.3.5a with Mcr 24.2.3.5b, Ie averaged over positive and negative sections 24.2.3.6): d(D)=%.2f, d(D+L)=%.2f mm, live=%.2f mm vs l/360=%.2f mm. Sustained-load total d(D+L)+lambda d(D) = %.2f mm with lambda=%.1f (24.2.4.1.1, xi=2.0, rho'=0), for information."),
             defl.dir, defl.dD, defl.dDL, defl.live, defl.limit, defl.total, defl.lambda))
-        codeNotes.add("Deflection is an estimate: 24.2.3.3 requires panel size, shape and edge restraint to be considered and the text gives no flat-slab analysis; the panel is treated as a strip with DDM service moments. The l/480 and l/240 limits of Table 24.2.2 need nonstructural-element data and are not checked.")
-        if (!deflOk) warnings.add("Live-load deflection estimate exceeds l/360 (Table 24.2.2): increase thickness")
+        codeNotes.add(fsT("الترخيم تقدير: يتطلب 24.2.3.3 مراعاة حجم اللوح وشكله وتقييد الحواف، والنص لا يقدم تحليلًا للبلاطات المسطحة؛ لذلك يُعامل اللوح كشريط بعزوم الخدمة من DDM. حدا l/480 وl/240 في Table 24.2.2 يحتاجان بيانات العناصر غير الإنشائية ولم يُفحصا.", "Deflection is an estimate: 24.2.3.3 requires panel size, shape and edge restraint to be considered and the text gives no flat-slab analysis; the panel is treated as a strip with DDM service moments. The l/480 and l/240 limits of Table 24.2.2 need nonstructural-element data and are not checked."))
+        if (!deflOk) warnings.add(fsT("تقدير ترخيم الحمل الحي يتجاوز l/360 (Table 24.2.2): زِد السماكة", "Live-load deflection estimate exceeds l/360 (Table 24.2.2): increase thickness"))
 
         val maxUtil = max(max(defl.live / defl.limit, if (punchAssessed) punchUtil else 0.0), max(flexUtil, if (minThk > 0) minThk / h else 0.0))
         val knownFail = (punchAssessed && !punchRes.isSafe) || punchCertainFail || !outerOk || !minThkOk || (applicable && (!flexOk || !deflOk))
         val overallSafe = !knownFail && applicable && punchAssessed
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add("the direct design method (8.10.2) does not apply (" + reasons.joinToString(", ") + "), so strip moments, flexure and deflection are not computed")
-        if (!punchAssessed) naParts.add("punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text")
-        val notAssessed = if (!knownFail && naParts.isNotEmpty()) "Not assessed: " + naParts.joinToString("; ") else null
+        if (!applicable) naParts.add(fsT("طريقة التصميم المباشر (8.10.2) غير قابلة للتطبيق (", "the direct design method (8.10.2) does not apply (") + reasons.joinToString(", ") + fsT("), لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "), so strip moments, flexure and deflection are not computed"))
+        if (!punchAssessed) naParts.add(fsT("الثقب عند عمود طرفي/ركني غير مُقيَّم: اصطلاح إشارة نقل العزم غير محدد في نص SBC 304 المتاح", "punching at an edge/corner column is not assessed: the moment-transfer sign convention is not fixed in the supplied SBC 304 text"))
+        val notAssessed = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم (Not assessed): ", "Not assessed: ") + naParts.joinToString("; ") else null
 
         val punchingReinf = if (punchAssessed && punchRes.needsReinforcement && punchRes.studDia > 0) {
             val n = ceil(punchRes.bo / (2.0 * punchRes.d)).toInt()

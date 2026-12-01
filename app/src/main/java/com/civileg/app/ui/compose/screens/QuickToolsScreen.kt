@@ -35,17 +35,17 @@ import com.civileg.app.utils.QuickToolsEngine
 @Composable
 fun QuickToolsScreen(onNavigateBack: () -> Unit = {}) {
     val tabTitles = listOf(
-        "Rebar Weight",
-        "Rebar Sub",
-        "Dev. Length",
-        "Concrete Batch",
-        "Pre-Dimension",
-        "Slope/Level",
-        "Masonry",
-        "Formwork",
-        "Unit Conv.",
-        "Earthwork",
-        "Plaster/Paint"
+        stringResource(R.string.qt_tab_0),
+        stringResource(R.string.qt_tab_1),
+        stringResource(R.string.qt_tab_2),
+        stringResource(R.string.qt_tab_3),
+        stringResource(R.string.qt_tab_4),
+        stringResource(R.string.qt_tab_5),
+        stringResource(R.string.qt_tab_6),
+        stringResource(R.string.qt_tab_7),
+        stringResource(R.string.qt_tab_8),
+        stringResource(R.string.qt_tab_9),
+        stringResource(R.string.qt_tab_10)
     )
     var selectedTab by remember { mutableStateOf(0) }
 

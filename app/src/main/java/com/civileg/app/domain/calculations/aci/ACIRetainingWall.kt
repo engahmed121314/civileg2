@@ -137,7 +137,7 @@ class ACIRetainingWall : RetainingWallDesign {
                 "FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value)"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
-            WallSafetyCheck("Stem Flexure", AsProv >= As * 0.95, AsProv, As,
+            WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
                 "\u03C1=${"%.4f".format(rhoFinal)} (min=${rhoMin})"),
             WallSafetyCheck("Shear", shearOk, qu, phiVc / (b * d),
                 "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2")

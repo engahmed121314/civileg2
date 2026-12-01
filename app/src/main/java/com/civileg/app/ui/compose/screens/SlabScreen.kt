@@ -761,7 +761,7 @@ fun SlabScreen(
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalSlabDrawing(
-                                        slabType = sol.type.displayName,
+                                        slabType = sol.type.displayNameEn,
                                         slabThickness = res.thickness.toDouble(),
                                         spanX = sol.lx,
                                         spanY = sol.ly,
@@ -852,7 +852,7 @@ fun SlabScreen(
                 val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
                 if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                 else ProfessionalSlabDrawing(
-                                slabType = sol.type.displayName,
+                                slabType = sol.type.displayNameEn,
                                 slabThickness = res.thickness.toDouble(),
                                 spanX = sol.lx,
                                 spanY = sol.ly,

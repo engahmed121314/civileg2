@@ -182,7 +182,11 @@ class FlatSlabViewModel @Inject constructor(
                     "DL (finish)" to "${input.floorFinish} kN/m²",
                     "LL" to "${input.liveLoad} kN/m²",
                     "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
-                    "Design Code" to (if (lastCode == DesignCode.ACI) "ACI 318-14 evaluated from SBC 304-CR-18 text" else lastCode.version)   // the app names the code family; no edition is claimed beyond what each cited check states
+                    "Design Code" to when (lastCode) {
+                        DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
+                        DesignCode.SBC -> "SBC 304-CR-18 (clause numbers as ACI 318-14)"
+                        else -> "ECP 203-2025"
+                    }   // the app names the code family; no edition is claimed beyond what each cited check states
                 )
 
                 val resultsMap = mapOf(
@@ -193,7 +197,7 @@ class FlatSlabViewModel @Inject constructor(
                     "Col Top Rebar" to res.columnStripTopRebar.barString,
                     "Col Bot Rebar" to res.columnStripBotRebar.barString,
                     "Punching Vu" to "${"%.1f".format(res.punchingShearVu)} kN",
-                    "Punching Vc" to "${"%.1f".format(res.punchingShearVc)} kN",
+                    "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
                     "Steel Wt" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
@@ -202,7 +206,7 @@ class FlatSlabViewModel @Inject constructor(
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
-                        name = it.name, calculated = it.calculated, limit = it.limit,
+                        name = com.civileg.app.ui.compose.components.localizedCheckNameText(context, it.name), calculated = it.calculated, limit = it.limit,
                         unit = it.unit, passed = it.passed
                     )
                 }
@@ -241,7 +245,6 @@ class FlatSlabViewModel @Inject constructor(
                         res, input.lx / 1000.0, input.ly / 1000.0, "FS1"
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
                 pendingDrawingBitmap = null  // consume after use

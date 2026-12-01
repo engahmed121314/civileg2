@@ -2745,6 +2745,10 @@
     <string name="stp_vert_r" formatted="false">Vertical Reinforcement</string>
     <string name="stp_horiz_r" formatted="false">Horizontal Reinforcement</string>
     <string name="stp_fs_title" formatted="false">Flat Slab Calculation Steps</string>
+    <string name="stp_fs_need_reinf" formatted="false">Shear reinforcement / drop required</string>
+    <string name="stp_fs_ok_reinf" formatted="false">OK with punching shear reinforcement (Vu > Vc without it)</string>
+    <string name="stp_fs_exceeds" formatted="false">Exceeds limit</string>
+    <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
     <string name="slab_boq_title">Slab Bill of Quantities</string>
@@ -3152,6 +3156,35 @@
     <string name="fs_view_sec_b">Sec B-B</string>
     <string name="fs_view_bbs">BBS Table</string>
     <string name="fs_panel_plan_subtitle">Flat Slab Panel Plan</string>
+    <string name="chk_fs_punch_studs_318">Punching shear with studs (22.6.6, 22.6.8)</string>
+    <string name="chk_fs_punch_outer">Punching outside drop panel</string>
+    <string name="chk_fs_min_thk">Min. Thickness</string>
+    <string name="chk_fs_cs_top_x">Col-strip top (X)</string>
+    <string name="chk_fs_cs_bot_x">Col-strip bottom (X)</string>
+    <string name="chk_fs_ms_top_x">Mid-strip top (X)</string>
+    <string name="chk_fs_ms_bot_x">Mid-strip bottom (X)</string>
+    <string name="chk_fs_cs_top_y">Col-strip top (Y)</string>
+    <string name="chk_fs_cs_bot_y">Col-strip bottom (Y)</string>
+    <string name="chk_fs_ms_top_y">Mid-strip top (Y)</string>
+    <string name="chk_fs_ms_bot_y">Mid-strip bottom (Y)</string>
+    <string name="chk_fs_live_defl_318">Live deflection (estimate, Table 24.2.2)</string>
+    <string name="chk_fs_punch_studs_ecp">Punching shear with studs (Eq 4-47)</string>
+    <string name="chk_fs_defl_est">Deflection (estimate)</string>
+    <string name="chk_fs_live_defl_est">Live deflection (estimate)</string>
+    <string name="fs_vu">Vu</string>
+    <string name="fs_vc">Vc</string>
+    <string name="fs_required">Required</string>
+    <string name="fs_recommended">Recommended</string>
+    <string name="fs_yes">Yes</string>
+    <string name="fs_no">No</string>
+    <string name="fs_shear_studs">Shear Studs</string>
+    <string name="fs_studs_count">%1$d studs</string>
+    <string name="fs_calc_steps_title">Flat Slab Calculation Steps</string>
+    <string name="fs_bbs_title">Flat Slab Bar Bending Schedule</string>
+    <string name="fs_boq_title">Flat Slab Bill of Quantities</string>
+    <string name="fs_design_calcs_title">Design Calculations</string>
+    <string name="fs_calculating">Calculating...</string>
+    <string name="fs_bbs_not_issued">Bar bending schedule and steel quantity NOT ISSUED: %1$s</string>
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
     <string name="pile_boq_title">Pile Bill of Quantities</string>
@@ -3160,6 +3193,17 @@
     <string name="pile_dragload">Dragload per pile (negative skin friction)</string>
     <string name="pile_design_axial">Design axial per pile (load + dragload)</string>
     <string name="pile_calculating">Calculating...</string>
+    <string name="qt_tab_0">Rebar Weight</string>
+    <string name="qt_tab_1">Rebar Sub</string>
+    <string name="qt_tab_2">Dev. Length</string>
+    <string name="qt_tab_3">Concrete Batch</string>
+    <string name="qt_tab_4">Pre-Dimension</string>
+    <string name="qt_tab_5">Slope/Level</string>
+    <string name="qt_tab_6">Masonry</string>
+    <string name="qt_tab_7">Formwork</string>
+    <string name="qt_tab_8">Unit Conv.</string>
+    <string name="qt_tab_9">Earthwork</string>
+    <string name="qt_tab_10">Plaster/Paint</string>
     <string name="slab_dwg_detail">SLAB DETAIL</string>
     <string name="slab_dwg_unsafe">UNSAFE</string>
     <string name="slab_dwg_incomplete">INCOMPLETE</string>

@@ -831,7 +831,7 @@ object ProfessionalEnglishPdfReporter {
             font, 8f, SECONDARY)).setTextAlignment(TextAlignment.CENTER))
         document.add(Paragraph().add(
             text("This report is for reference only and must be reviewed by a qualified engineer before construction.",
-            font, 7f, LIGHT_GRAY)).setTextAlignment(TextAlignment.CENTER))
+            font, 7.5f, SECONDARY)).setTextAlignment(TextAlignment.CENTER))
     }
 
     private fun addPhotoGallery(document: Document, photos: List<Bitmap>, title: String = "Site Inspection Photographs") {

@@ -3772,6 +3772,7 @@ object PdfDrawingGenerator {
         phi: Double,
         qUlt: Double,
         qAllow: Double,
+        qMin: Double = Double.NaN,
         gwt: Double,
         isSafe: Boolean
     ): Bitmap {
@@ -3782,12 +3783,23 @@ object PdfDrawingGenerator {
         val labelP = textPaint(Color.WHITE, 13f, false)
 
         // View 1: Foundation Plan View (Top Left)
+        // Same convention as the in-app sheet (ProfessionalSoilStructureDrawing): L horizontal, B vertical,
+        // rectangle scaled to the real L:B proportions inside the 320px box, column block centred.
         val pL = 60f; val pT = 60f; val pW = 320f; val pH = 320f
-        canvas.drawRect(pL, pT, pL + pW, pT + pH, fillPaint(CONCRETE))
-        canvas.drawRect(pL, pT, pL + pW, pT + pH, outlineP)
-        canvas.drawRect(pL + 100f, pT + 100f, pL + 220f, pT + 220f, fillPaint(CONCRETE_SIDE))
-        canvas.drawHDim(pL, pL + pW, pT + pH + 20f, "B = ${"%.2f".format(width)} m")
-        canvas.drawVDim(pL - 20f, pT, pT + pH, "L = ${"%.2f".format(length)} m")
+        val safeL = if (length > 0.0) length else 1.0
+        val safeB = if (width > 0.0) width else 1.0
+        val planScale = pW / maxOf(safeL, safeB).toFloat()
+        val drawL = (safeL * planScale).toFloat()
+        val drawB = (safeB * planScale).toFloat()
+        val planX = pL + (pW - drawL) / 2f
+        val planY = pT + (pH - drawB) / 2f
+        canvas.drawRect(planX, planY, planX + drawL, planY + drawB, fillPaint(CONCRETE))
+        canvas.drawRect(planX, planY, planX + drawL, planY + drawB, outlineP)
+        val colW = minOf(120f, drawL * 0.4f); val colH = minOf(120f, drawB * 0.4f)
+        canvas.drawRect(planX + (drawL - colW) / 2f, planY + (drawB - colH) / 2f,
+            planX + (drawL + colW) / 2f, planY + (drawB + colH) / 2f, fillPaint(CONCRETE_SIDE))
+        canvas.drawHDim(planX, planX + drawL, pT + pH + 20f, "L = ${"%.2f".format(length)} m")
+        canvas.drawVDim(pL - 20f, planY, planY + drawB, "B = ${"%.2f".format(width)} m")
         canvas.drawText("View 1: Foundation Plan", pL, pT - 20f, titleP)
 
         // View 2: Soil Profile & Water Table (Top Right)
@@ -3812,20 +3824,38 @@ object PdfDrawingGenerator {
         val qL = 60f; val qT = 460f; val qW = 700f; val qH = 260f
         canvas.drawRect(qL, qT, qL + qW, qT + qH, fillPaint(BG_COLOR))
         canvas.drawRect(qL, qT, qL + qW, qT + qH, outlineP)
-        // Trapezoid Pressure
+        canvas.drawText("View 3: Contact Pressure & Capacity", qL, qT - 15f, titleP)
+        // Scaled pressure diagram: heights are proportional to the pressures. q_allow is the
+        // reference line at 100px above the baseline; q_max/q_min scale against it. The engine
+        // reports a maximum contact pressure, not an ultimate capacity: labels read q_max/q_min.
+        // q_min < 0 (uplift) dips below the baseline - drawn as computed, never clamped.
+        val baseY = qT + 200f
+        val diagL = qL + 100f; val diagR = qL + 600f
+        canvas.drawLine(diagL - 20f, baseY, diagR + 20f, baseY, createPaint(Color.WHITE, 2f))
+        val hasAllow = !qAllow.isNaN() && qAllow > 0.0
+        val pxPerKpa = if (hasAllow) (100f / qAllow).toFloat() else (100f / maxOf(qUlt, 1.0)).toFloat()
+        val qMinVal = if (qMin.isNaN()) qUlt else qMin
+        if (hasAllow) {
+            val allowY = baseY - 100f
+            val dashP = createPaint(Color.YELLOW, 2f)
+            dashP.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 8f), 0f)
+            canvas.drawLine(diagL - 20f, allowY, diagR + 20f, allowY, dashP)
+        }
+        val yMax = baseY - (qUlt * pxPerKpa).toFloat()
+        val yMin = baseY - (qMinVal * pxPerKpa).toFloat()
         val qPath = Path().apply {
-            moveTo(qL + 100f, qT + 60f)
-            lineTo(qL + 600f, qT + 60f)
-            lineTo(qL + 600f, qT + 180f)
-            lineTo(qL + 100f, qT + 180f)
+            moveTo(diagL, baseY)
+            lineTo(diagR, baseY)
+            lineTo(diagR, yMax)
+            lineTo(diagL, yMin)
             close()
         }
         canvas.drawPath(qPath, fillPaint(Color.argb(120, 74, 144, 217)))
         canvas.drawPath(qPath, createPaint(REBAR_BLUE, 2.5f))
-        canvas.drawText("View 3: Contact Pressure & Capacity", qL, qT - 15f, titleP)
-        // The engine reports a maximum contact pressure, not an ultimate capacity: label it q_max.
-        canvas.drawText("q_max = ${"%.1f".format(qUlt)} kN/m²", qL + 120f, qT + 100f, labelP)
-        canvas.drawText("q_allow = ${"%.1f".format(qAllow)} kN/m²", qL + 120f, qT + 140f, labelP)
+        canvas.drawText("q_max = ${"%.1f".format(qUlt)} kN/m²", diagR + 10f, yMax + 5f, labelP)
+        if (!qMin.isNaN()) canvas.drawText("q_min = ${"%.1f".format(qMinVal)} kN/m²", qL + 10f, yMin + 5f, labelP)
+        if (hasAllow) canvas.drawText("q_allow = ${"%.1f".format(qAllow)} kN/m²", diagR + 10f, baseY - 100f - 6f, labelP)
+        else canvas.drawText("q_allow not entered", diagR + 10f, baseY - 100f, labelP)
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Soil Bearing Detail")
         return bitmap

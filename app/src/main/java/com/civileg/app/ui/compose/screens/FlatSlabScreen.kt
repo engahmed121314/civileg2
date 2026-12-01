@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
+import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
@@ -374,7 +375,7 @@ item {
 
                     // Calculation Steps
                     if (res.calculationSteps.isNotEmpty()) {
-                        item { CalculationStepsCard(res.calculationSteps, title = "Flat Slab Calculation Steps") }
+                        item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.fs_calc_steps_title)) }
 
                         val bbsEntries = runCatching {
                             BbsGenerator.generateFlatSlabBbs(
@@ -389,11 +390,11 @@ item {
                             )
                         }.getOrDefault(emptyList())
                         if (designCode != "ECP") item {
-                            AppText("Bar bending schedule and steel quantity NOT ISSUED: " + BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; "),
+                            AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
                                 fontSize = 12.sp, color = Color(0xFFF57C00))
                         }
                         if (bbsEntries.isNotEmpty()) {
-                            item { BbsTableCard(bbsEntries, title = "Flat Slab Bar Bending Schedule") }
+                            item { BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title)) }
                             item {
                                 val withheld = BbsGenerator.flatSlabBbsWithheld(
                                     hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true)
@@ -411,7 +412,7 @@ item {
                             )
                         }.getOrDefault(emptyList())
                         if (boqRows.isNotEmpty()) {
-                            item { BoqTableCard(boqRows, title = "Flat Slab Bill of Quantities") }
+                            item { BoqTableCard(boqRows, title = stringResource(R.string.fs_boq_title)) }
                         }
                     }
 
@@ -465,10 +466,10 @@ item {
                         ResultDataCard(
                             stringResource(R.string.fs_punching_shear),
                             listOf(
-                                "Vu" to String.format("%.1f kN", res.punchingShearVu),
-                                "Vc" to String.format("%.1f kN", res.punchingShearVc),
+                                stringResource(R.string.fs_vu) to String.format("%.1f kN", res.punchingShearVu),
+                                stringResource(R.string.fs_vc) to String.format("%.1f kN", res.punchingShearVc),
                                 stringResource(R.string.fs_perimeter) to String.format("%.0f mm", res.punchingPerimeter),
-                                stringResource(R.string.status) to if (res.punchingShearOk) "PASS ✓" else "FAIL ✗"
+                                stringResource(R.string.status) to if (res.punchingShearOk) stringResource(R.string.pass) + " ✓" else stringResource(R.string.fail) + " ✗"
                             ),
                             icon = Icons.Default.Shield,
                             accentColor = if (res.punchingShearOk) Color(0xFF2E7D32) else Color(0xFFE53935)
@@ -481,10 +482,10 @@ item {
                             ResultDataCard(
                                 stringResource(R.string.fs_shear_reinf),
                                 listOf(
-                                    stringResource(R.string.type) to "Shear Studs",
+                                    stringResource(R.string.type) to stringResource(R.string.fs_shear_studs),
                                     stringResource(R.string.rebar_dia_label) to "φ${pr.diameter} mm",
                                     stringResource(R.string.rebar_bar_spacing_label) to "@${pr.spacing} mm",
-                                    stringResource(R.string.total) to "${pr.bars} studs"
+                                    stringResource(R.string.total) to stringResource(R.string.fs_studs_count, pr.bars)
                                 ),
                                 icon = Icons.Default.Build, accentColor = Color(0xFFF57C00)
                             )
@@ -498,7 +499,7 @@ item {
                             if (res.deflectionAssessed) listOf(
                                 stringResource(R.string.fs_long_term_delta) to String.format("%.2f mm", res.deflection),
                                 stringResource(R.string.pile_allowable_set) to String.format("%.2f mm", res.allowableDeflection),
-                                stringResource(R.string.status) to if (res.deflectionOk) "PASS ✓" else "FAIL ✗"
+                                stringResource(R.string.status) to if (res.deflectionOk) stringResource(R.string.pass) + " ✓" else stringResource(R.string.fail) + " ✗"
                             ) else emptyList(),
                             icon = Icons.Default.Straighten,
                             accentColor = if (!res.deflectionAssessed) Color(0xFFF57C00) else if (res.deflectionOk) Color(0xFF2E7D32) else Color(0xFFE53935)
@@ -510,8 +511,8 @@ item {
                         ResultDataCard(
                             stringResource(R.string.fs_drop_panel),
                             listOf(
-                                "Required" to if (res.dropRequired) "Yes" else "No",
-                                "Recommended" to String.format("%.0f mm", res.dropThickness)
+                                stringResource(R.string.fs_required) to if (res.dropRequired) stringResource(R.string.fs_yes) else stringResource(R.string.fs_no),
+                                stringResource(R.string.fs_recommended) to String.format("%.0f mm", res.dropThickness)
                             ),
                             icon = Icons.Default.Dashboard,
                             accentColor = if (res.dropRequired) Color(0xFFF57C00) else Color(0xFF2E7D32)
@@ -533,7 +534,7 @@ item {
                     // Safety Checks
                     item {
                         SafetyCheckList(res.safetyChecks.map {
-                            Triple(it.name, String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed)
+                            Triple(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed)
                         })
                     }
 
@@ -627,7 +628,7 @@ item {
 
                     // Code Notes
                     if (res.codeNotes.isNotEmpty()) {
-                        item { FormulaCard(res.codeNotes, title = "Design Calculations") }
+                        item { FormulaCard(res.codeNotes, title = stringResource(R.string.fs_design_calcs_title)) }
                     }
 
                     // Export
@@ -669,7 +670,7 @@ item {
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.fs_calculating), fontSize = 14.sp, color = Color.Gray)
                     }
                 }
             }
