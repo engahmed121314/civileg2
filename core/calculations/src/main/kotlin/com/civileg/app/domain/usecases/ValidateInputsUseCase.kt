@@ -1,12 +1,11 @@
 package com.civileg.app.domain.usecases
 
-import javax.inject.Inject
 
 /**
  * Centralized input validation for structural design calculations.
  * Each method returns null if valid, or an error message string if invalid.
  */
-class ValidateInputsUseCase @Inject constructor() {
+class ValidateInputsUseCase {
 
     fun validatePositiveValue(value: Double, fieldName: String): String? {
         return if (value > 0) null else "$fieldName must be positive"

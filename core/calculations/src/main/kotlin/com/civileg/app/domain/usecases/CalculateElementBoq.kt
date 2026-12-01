@@ -2,7 +2,6 @@ package com.civileg.app.domain.usecases
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.*
-import javax.inject.Inject
 import kotlin.math.PI
 
 /**
@@ -18,7 +17,7 @@ import kotlin.math.PI
  *
  * أبعاد الإدخال بالملليمتر باستثناء الأطوال (البحور) بالمتر.
  */
-class CalculateElementBoq @Inject constructor() {
+class CalculateElementBoq {
 
     // ==============================================================
     // العمود

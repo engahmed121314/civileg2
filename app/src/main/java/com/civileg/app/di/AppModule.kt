@@ -6,6 +6,7 @@ import com.civileg.app.data.local.PreferencesManager
 import com.civileg.app.db.*
 import com.civileg.app.data.repository.ProjectRepositoryImpl
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.usecases.CalculateElementBoq
 import com.civileg.app.domain.repository.ProjectRepository
 import dagger.Module
 import dagger.Provides
@@ -100,4 +101,8 @@ object AppModule {
     @Provides
     @Singleton
     fun provideCalculatorEngine(): CalculatorEngine = CalculatorEngine()
+
+    // Was constructor-injected (@Inject constructor()); now a plain class in :core:calculations.
+    @Provides
+    fun provideCalculateElementBoq(): CalculateElementBoq = CalculateElementBoq()
 }
