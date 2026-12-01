@@ -184,7 +184,7 @@ class SlabViewModel @Inject constructor(
                 secSpacingMm = res.reinforcementSecondary.spacing,
                 fyMpa = inputs.fy,
                 fcuMpa = inputs.fcu,
-                fcCylMpa = if (res.code == DesignCode.ECP) 0.8 * inputs.fcu else inputs.fcu,
+                fcCylMpa = if (res.code == DesignCode.ECP) 0.0 else inputs.fcu,   // ECP: no cube-to-cylinder factor, so no lap lengths
                 // A result reloaded from an older save has no top mesh field (Gson leaves it null), hence the nullable view.
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
@@ -192,7 +192,8 @@ class SlabViewModel @Inject constructor(
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
-                    "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215",
+                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; lap splices are not computed (a bar longer than the 12 m stock length (assumed) is shown without laps)"
+                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215",
                     // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"

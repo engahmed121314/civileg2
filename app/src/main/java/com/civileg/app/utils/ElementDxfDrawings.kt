@@ -603,8 +603,8 @@ object ElementDxfDrawings {
         secSpacingMm: Double,
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
-        /** Cylinder strength f'c used for lap lengths: 0.8 fcu on ECP (assumption), the entered f'c on SBC. */
-        fcCylMpa: Double = 0.8 * fcuMpa,
+        /** Cylinder strength f'c entered on SBC/ACI, used for lap lengths. 0.0 (ECP) = no lap lengths computed: no cube-to-cylinder factor is applied. */
+        fcCylMpa: Double = 0.0,
         topDiaMm: Double = 0.0,
         topSpacingMm: Double = 0.0,
         sbcMinSteelNote: Boolean = true,
