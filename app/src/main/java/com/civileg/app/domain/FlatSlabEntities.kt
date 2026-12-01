@@ -92,5 +92,8 @@ data class SafetyCheckItem(
     val calculated: Double,
     val limit: Double,
     val unit: String,
-    val passed: Boolean
+    val passed: Boolean,
+    /** true = informational comparison row, not a code verdict: it must never count as PASS or FAIL
+     *  in any banner, tally or status line. Keep passed=false on such rows so nothing reads them as a pass. */
+    val informational: Boolean = false
 )
