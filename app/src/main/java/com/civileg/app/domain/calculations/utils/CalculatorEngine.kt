@@ -3084,6 +3084,16 @@ class CalculatorEngine @Inject constructor(
                 result = if (res.maxBearingPressure <= 200.0) "OK" else "Exceeds 200 kPa", unit = "kPa",
                 codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+            ),
+            // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7). The development length of those bars
+            // into the base (ECP Eq 4-66 / Table 4-9) is not computed on this page, so it is stated as not assessed instead of implied by the schedule.
+            CalculationStep(
+                stepNumber = 7, title = "Stem Bar Anchorage Into Base",
+                formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
+                formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
+                result = "NOT ASSESSED", unit = "",
+                codeReference = if (code == DesignCode.ECP) "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9 (pp.4-50 to 4-53)" else ref,
+                status = StepStatus.WARNING
             )
         )
 

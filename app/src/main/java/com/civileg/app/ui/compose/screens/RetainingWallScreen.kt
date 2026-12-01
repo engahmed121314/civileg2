@@ -244,6 +244,17 @@ fun RetainingWallScreen(
             result?.let { res ->
                 item { Spacer(modifier = Modifier.height(24.dp)) }
 
+                // One steel total on the page: the bar schedule (whole wall), the same number the BOQ table and the PDF print. res.steelWeight is only
+                // the per-metre stem-main-bar estimate, shown with its own label when no schedule can be built.
+                val bbsEntries = runCatching {
+                    BbsGenerator.generateRetainingWallBbs(
+                        mark = "RW1",
+                        result = res,
+                        wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
+                    )
+                }.getOrDefault(emptyList())
+                val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
+
                 val ecoColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
                     res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
@@ -316,7 +327,8 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
                             ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(stringResource(R.string.lbl_steel_weight), "${"%.1f".format(res.steelWeight)} kg")
+                            if (scheduleSteelKg != null) ResultRow(stringResource(R.string.rw_steel_schedule), "${"%.2f".format(scheduleSteelKg)} kg")
+                            else ResultRow(stringResource(R.string.rw_steel_per_m), "${"%.1f".format(res.steelWeight)} kg")
                             ResultRow(stringResource(R.string.lbl_cost), "${"%.2f".format(res.cost)}")
                         }
                     }
@@ -326,13 +338,6 @@ fun RetainingWallScreen(
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.rw_steps_title)) }
                 }
 
-                val bbsEntries = runCatching {
-                    BbsGenerator.generateRetainingWallBbs(
-                        mark = "RW1",
-                        result = res,
-                        wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
-                    )
-                }.getOrDefault(emptyList())
                 if (bbsEntries.isNotEmpty()) {
                     item { BbsTableCard(bbsEntries, title = "Retaining Wall Bar Bending Schedule") }
                 }
@@ -343,7 +348,7 @@ fun RetainingWallScreen(
                         res, wallLengthM, "RW1",
                         viewModel.excavationDepthM, viewModel.backfillWidthM,
                         waterproofingAreaM2 = res.height * wallLengthM,
-                        scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
+                        scheduleSteelKg = scheduleSteelKg
                     )
                 }.getOrDefault(emptyList())
                 if (boqRows.isNotEmpty()) {

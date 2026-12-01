@@ -432,12 +432,12 @@ class BbsGeneratorTest {
         val vertical = entries.first { it.barMark == "01" }
         // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
         assertEquals(134, vertical.count)
-        // 4000 + 40d anchorage + 12d top hook
-        assertEquals((4000.0 + 40 * 16 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
+        // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7, p.4-52)
+        assertEquals((4000.0 - 100.0 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
         val transverse = entries.first { it.barMark == "03" }
         // ((10000 - 100) / 200) + 1 = 50
         assertEquals(50, transverse.count)
-        assertEquals((2500.0 - 100.0 + 2 * 40 * 16).toInt(), transverse.totalLengthPerBar.toInt())
+        assertEquals((2500.0 - 100.0).toInt(), transverse.totalLengthPerBar.toInt())   // straight, base width - 2 cover
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
