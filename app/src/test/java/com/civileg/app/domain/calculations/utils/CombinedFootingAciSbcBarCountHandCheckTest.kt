@@ -34,8 +34,8 @@ import org.junit.Test
  * SCREEN COUNTS AND WEIGHT (CalculatorEngine.calculateFooting, COMBINED): bottom 17 phi14 x 4.30 m, transverse = the GOVERNING designed strip (col 1, largest provided,
  *   phi16 @ 125) over the full length: max(5, ceil((4300-100)/125)) = 34 phi16 x 2.10 m,
  *   top 19 phi14 x (4300 - 2 x 75 = 4150 + hook 12 x 14 = 168) = 4.318 m (CombinedTopBar: El-Leithy p.138/139/163; hook ECP 203-2025 Table 4-7 p.4-52, fits: 168 <= 600 - 150).
- *   weights at 7850 kg/m3, A(phi14) = 153.94 mm2: bottom 17 x 4.30 = 73.1 m -> 88.34 kg; transverse 34 x 2.10 = 71.4 m x A(phi16) 201.06 mm2 -> 112.69 kg; top 19 x 4.318 = 82.04 m -> 99.14 kg.
- *   total 88.34 + 112.69 + 99.14 = 300.17 kg (delta9 had 273.76 with phi14 transverse, which under-reinforced the col 1 strip: 1231 provided vs 1568 required).
+ *   weights at 7850 kg/m3, A(phi14) = 153.94 mm2: bottom 17 x 4.15 (L - 2 cover) = 70.55 m -> 85.25 kg; transverse 34 x 1.95 (B - 2 cover) = 66.3 m x A(phi16) 201.06 mm2 -> 104.64 kg; top 19 x 4.318 = 82.04 m -> 99.14 kg.
+ *   total 85.25 + 104.64 + 99.14 = 289.04 kg (300.17 with full L and B, 273.76 before delta10 with phi14 transverse, which under-reinforced the col 1 strip: 1231 provided vs 1568 required).
  *
  * NOT SOURCED (stated, not filled in): (a) the whole-width counts (ceil(width/spacing), 34 transverse bars at the bottom spacing) are the app's own derivation;
  * (b) the governing strip applied over the full length is a conservative layout choice, no strip zoning is drawn (the layout of bars outside the strips is not in the references used);
@@ -83,7 +83,7 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
         assertEquals(4150.0, s.topBarLength, 1e-6)
         assertEquals(168.0, s.topBarHookLength, 1e-6)
         assertTrue(s.topLengthSource.contains("El-Leithy"))
-        assertEquals(300.17, s.steelWeight, 1.0)
+        assertEquals(289.04, s.steelWeight, 1.0)
     }
 
     @Test fun aciEngineBarSelection() = checkEngine(DesignCode.ACI)

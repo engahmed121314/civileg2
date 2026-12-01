@@ -2189,11 +2189,14 @@ class CalculatorEngine @Inject constructor(
             val topMat = combinedRes.topReinforcement
             val topCount = topMat?.let { acrossWidth(it) } ?: 0
             val barAreaSingle = PI / 4.0 * barDia * barDia
-            val totalLengthX = numBarsX * lengthM
-            val totalLengthY = numBarsY * widthM
+            // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
+            // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
+            val coverPlaced = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER else footingEngine.getMinCover()
+            val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
+            val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
             // Top mat: cover to cover + one hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52).
             val topDiaMm = topMat?.barDiameter ?: 0.0
-            val coverTopMm = footingEngine.getMinCover()
+            val coverTopMm = coverPlaced
             val topStraightMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverTopMm) else 0.0
             val topHookMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, combinedRes.requiredThickness, coverTopMm) else 0.0
             val totalLengthTop = topCount * (topStraightMm + topHookMm) / 1000.0
@@ -2231,7 +2234,7 @@ class CalculatorEngine @Inject constructor(
                 topBarHookLength = topHookMm,
                 topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
                 topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
-                coverMm = footingEngine.getMinCover(),
+                coverMm = coverPlaced,
                 assessmentIncomplete = combinedRes.assessmentIncomplete
             )
         }

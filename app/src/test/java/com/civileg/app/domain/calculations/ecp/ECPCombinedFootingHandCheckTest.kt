@@ -63,13 +63,15 @@ class ECPCombinedFootingHandCheckTest {
     }
 
     @Test fun steelWeightInKg() {
-        // Bottom 20 Phi14 x 5.70 m + transverse 49 Phi14 x 2.30 m = 3078.8e-6*5.70*7850 + 7543.0e-6*2.30*7850 = 137.8 + 136.2 = 274.0 kg.
+        // One bar length for weight, sheet and BBS: the bar as placed, L - 2 cover and B - 2 cover, straight (no 9d hooks; El-Leithy draws no hook on these bars).
+        // Bottom 20 Phi14 x 5.55 m + transverse 49 Phi14 x 2.15 m = 3078.8e-6*5.55*7850 + 7543.0e-6*2.15*7850 = 134.1 + 127.3 = 261.4 kg
+        // (before: 5.70 m and 2.30 m full size, 274.0 kg).
         // Top mat 22 Phi22 (8362.9 mm2, selectFootingBars for As 8240) cover to cover + one 12 phi hook (CombinedTopBar):
-        // L = 5700 - 2*75 = 5550 mm, hook 12*22 = 264 mm, 22 x 5.814 m = 127.9 m x 380.13e-6 x 7850 = 381.7 kg. Total 274.0 + 381.7 = 655.6 kg.
+        // L = 5700 - 2*75 = 5550 mm, hook 12*22 = 264 mm, 22 x 5.814 m = 127.9 m x 380.13e-6 x 7850 = 381.7 kg. Total 261.4 + 381.7 = 643.1 kg.
         assertEquals(5550.0, r.topBarLength, 1e-6)
         assertEquals(264.0, r.topBarHookLength, 1e-6)
         assertTrue(r.topLengthSource.contains("El-Leithy"))
-        assertEquals(655.6, r.steelWeight, 1.0)
+        assertEquals(643.1, r.steelWeight, 1.0)
     }
 
     @Test fun rigidFootingConditionIsGatedNotHidden() {

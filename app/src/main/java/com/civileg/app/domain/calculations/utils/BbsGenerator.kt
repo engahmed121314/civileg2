@@ -842,7 +842,7 @@ object BbsGenerator {
      * Generates a Bar Bending Schedule for a combined footing from its bar
      * designation strings (for example `8O16`).
      *
-     * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bars carry 9d end hooks.
+     * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bottom and transverse bars are straight, L or B minus 2 cover (no hooks).
      * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (El-Leithy
      * Shallow Foundations p.138/139/163, ECP 203-2025 Table 4-7 p.4-52). lengthA = straight length, lengthB = hook tail.
      */
@@ -866,7 +866,7 @@ object BbsGenerator {
             val count = match.groupValues[1].toIntOrNull() ?: return
             val dia = match.groupValues[2].toIntOrNull() ?: return
             if (count <= 0 || dia <= 0 || barLengthMm <= 0.0) return
-            val total = barLengthMm + 2 * 9 * dia
+            val total = barLengthMm  // straight bar as placed (L or B minus 2 cover); no hook: El-Leithy draws these bars without one
             entries.add(
                 BbsEntry(
                     memberMark = mark,
@@ -879,7 +879,7 @@ object BbsGenerator {
             )
         }
 
-        addRow(result.longBottomBars, lengthMm - 2 * coverMm)
+        addRow(result.longBottomBars, CombinedTopBar.straightMm(lengthMm, coverMm))
         run {
             val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(result.longTopBars) ?: return@run
             val count = match.groupValues[1].toIntOrNull() ?: return@run
@@ -900,7 +900,7 @@ object BbsGenerator {
                 )
             )
         }
-        addRow(result.transBottomBars, widthMm - 2 * coverMm)
+        addRow(result.transBottomBars, CombinedTopBar.straightMm(widthMm, coverMm))
         return entries
     }
 

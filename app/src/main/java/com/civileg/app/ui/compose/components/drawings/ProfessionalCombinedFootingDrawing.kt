@@ -410,8 +410,8 @@ fun ProfessionalCombinedFootingDrawing(
             val topHookMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(longTopDia, footingThickness, cover)
             val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() else ""
             val rows = buildList {
-                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), (lenMm - 2.0 * cover).toInt().toString()))
-                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), (widMm - 2.0 * cover).toInt().toString()))
+                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover).toInt().toString()))
+                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widMm, cover).toInt().toString()))
                 if (longTopCount > 0) {
                     add(listOf("\u2462", "Long.top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
                 }
