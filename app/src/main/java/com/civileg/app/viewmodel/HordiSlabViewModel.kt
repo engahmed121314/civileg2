@@ -337,13 +337,13 @@ class HordiSlabViewModel @Inject constructor(
                 val partialPanelBottom = panelBottomTakeoffFor(params)
                 val mainBodySchedule = scheduleFor(snapshot)
                 val reviewInputRows = mapOf(
-                    "Actual Rib Count" to (params.detailCase.actualRibCount?.toString() ?: "Missing"),
-                    "Effective Flange Width" to (params.detailCase.effectiveFlangeWidthMm?.let { "$it mm, explicit input, code-width validation pending" } ?: "Missing"),
-                    "Left Support Input" to (params.detailCase.leftSupport?.toString() ?: "Missing"),
-                    "Right Support Input" to (params.detailCase.rightSupport?.toString() ?: "Missing"),
-                    "Load Decomposition Input" to (params.detailCase.loadBasis?.toString() ?: "Missing"),
-                    "Serviceability Input" to (params.detailCase.serviceability?.toString() ?: "Missing"),
-                    "Detailing Input" to (params.detailCase.detailing?.toString() ?: "Missing"),
+                    "Actual Rib Count" to (params.detailCase.actualRibCount?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Actual panel rib count")),
+                    "Effective Flange Width" to (params.detailCase.effectiveFlangeWidthMm?.let { "$it mm, explicit input, code-width validation pending" } ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Effective flange width and its code basis")),
+                    "Left Support Input" to (params.detailCase.leftSupport?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Left support condition, material, width, moment and anchorage space")),
+                    "Right Support Input" to (params.detailCase.rightSupport?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Right support condition, material, width, moment and anchorage space")),
+                    "Load Decomposition Input" to (params.detailCase.loadBasis?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Dead/live load decomposition and ultimate/service demand")),
+                    "Serviceability Input" to (params.detailCase.serviceability?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Exposure, sustained loading, duration and partition sensitivity")),
+                    "Detailing Input" to (params.detailCase.detailing?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Actual cover, link/main bars, aggregate, stock length, seismic and solid zones")),
                     "Quantity Basis" to if (partialPanelBottom?.schedule != null)
                         "PARTIAL PANEL bottom straight bars with full straight development; concrete separately per periodic 1 m width, NOT same basis"
                         else "If issued: straight bodies over clear span for ONE RIB, no anchorage; concrete separately per periodic 1 m width",

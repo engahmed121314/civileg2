@@ -45,5 +45,8 @@ object HordiMissingInputClauses {
         return if (hit == null) "$item [$NONE]" else "$item [${hit.second}]"
     }
 
+    /** Summary-row value for an input that is missing: "Missing [clause or pointer]". */
+    fun missingRow(item: String): String = "Missing" + annotate(item).removePrefix(item)
+
     fun annotateAll(items: List<String>): String = items.joinToString("; ") { annotate(it) }
 }
