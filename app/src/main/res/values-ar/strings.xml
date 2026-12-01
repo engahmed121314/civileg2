@@ -3196,6 +3196,17 @@
     <string name="pile_dragload">الحمل الإضافي على الخازوق (احتكاك سالب)</string>
     <string name="pile_design_axial">الحمل المحوري التصميمي للخازوق (الحمل + الحمل الإضافي)</string>
     <string name="pile_calculating">جارٍ الحساب...</string>
+    <string name="qt_tab_0">وزن الحديد</string>
+    <string name="qt_tab_1">استبدال الحديد</string>
+    <string name="qt_tab_2">طول التماسك</string>
+    <string name="qt_tab_3">خلطة الخرسانة</string>
+    <string name="qt_tab_4">الأبعاد المبدئية</string>
+    <string name="qt_tab_5">الميل والمناسيب</string>
+    <string name="qt_tab_6">المباني</string>
+    <string name="qt_tab_7">الشدات</string>
+    <string name="qt_tab_8">محول الوحدات</string>
+    <string name="qt_tab_9">الحفر والردم</string>
+    <string name="qt_tab_10">المحارة والدهان</string>
     <string name="slab_dwg_detail">SLAB DETAIL</string>
     <string name="slab_dwg_unsafe">UNSAFE</string>
     <string name="slab_dwg_incomplete">INCOMPLETE</string>

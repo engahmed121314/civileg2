@@ -3193,6 +3193,17 @@
     <string name="pile_dragload">Dragload per pile (negative skin friction)</string>
     <string name="pile_design_axial">Design axial per pile (load + dragload)</string>
     <string name="pile_calculating">Calculating...</string>
+    <string name="qt_tab_0">Rebar Weight</string>
+    <string name="qt_tab_1">Rebar Sub</string>
+    <string name="qt_tab_2">Dev. Length</string>
+    <string name="qt_tab_3">Concrete Batch</string>
+    <string name="qt_tab_4">Pre-Dimension</string>
+    <string name="qt_tab_5">Slope/Level</string>
+    <string name="qt_tab_6">Masonry</string>
+    <string name="qt_tab_7">Formwork</string>
+    <string name="qt_tab_8">Unit Conv.</string>
+    <string name="qt_tab_9">Earthwork</string>
+    <string name="qt_tab_10">Plaster/Paint</string>
     <string name="slab_dwg_detail">SLAB DETAIL</string>
     <string name="slab_dwg_unsafe">UNSAFE</string>
     <string name="slab_dwg_incomplete">INCOMPLETE</string>
