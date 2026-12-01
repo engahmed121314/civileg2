@@ -333,6 +333,12 @@ private fun DrawScope.drawSoilStructureElevation(
     drawHatchPattern(left, stratum1Bot, width, stratum2Bot - stratum1Bot,
         cfg.hatchSpacing * 1.2f, -45f, soilClayColor.copy(alpha = 0.35f))
 
+    // The strata fills are generic graphics with no borehole behind them: mark them schematic.
+    drawTextAnnotated("Strata (schematic)", left + 8f, (footBotY + stratum1Bot) / 2f,
+        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f)
+    drawTextAnnotated("Strata (schematic)", left + 8f, (stratum1Bot + stratum2Bot) / 2f,
+        textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f)
+
     // ── Foundation Slab ───────────────────────────────────────────────────
     drawRect(color = concreteFill, topLeft = Offset(footX, footY), size = Size(drawL, drawT))
     drawHatchPattern(footX, footY, drawL, drawT, cfg.hatchSpacing, 45f, concreteStroke.copy(alpha = 0.5f))
