@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.ecp
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.fsT
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.flatSlabCalculationSteps
 import com.civileg.app.domain.calculations.base.FlatSlabDesign
@@ -120,13 +121,13 @@ class ECPFlatSlab : FlatSlabDesign {
         val safetyChecks = mutableListOf<SafetyCheckItem>()
 
         codeNotes.add(CodeReference.ECP.SLAB_TWO_WAY)
-        codeNotes.add("ECP 203-2025 §6-5: Flat Slab Design")
-        codeNotes.add("Method: ${input.designMethod.displayName}")
+        codeNotes.add(fsT("ECP 203-2025 §6-5: تصميم البلاطة المسطحة", "ECP 203-2025 §6-5: Flat Slab Design"))
+        codeNotes.add(fsT("الطريقة: ${input.designMethod.displayName}", "Method: ${input.designMethod.displayName}"))
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
         // ── 1. Material checks ─────────────────────────────────────
-        if (input.fcu < 20) warnings.add("ECP 203: fcu ≥ 20 MPa recommended for flat slabs")
-        if (input.fy < 240 || input.fy > 500) warnings.add("ECP 203: fy should be 240–500 MPa")
+        if (input.fcu < 20) warnings.add(fsT("ECP 203: يُوصى بأن تكون fcu ≥ 20 MPa للبلاطات المسطحة", "ECP 203: fcu ≥ 20 MPa recommended for flat slabs"))
+        if (input.fy < 240 || input.fy > 500) warnings.add(fsT("ECP 203: يجب أن تكون fy بين 240 و500 MPa", "ECP 203: fy should be 240–500 MPa"))
         if (input.lx <= input.columnWidth || input.ly <= input.columnDepth) {
             return FlatSlabResult(
                 isSafe = false, utilizationRatio = 2.0,
@@ -145,7 +146,7 @@ class ECPFlatSlab : FlatSlabDesign {
                 dropRequired = false, dropThickness = 0.0,
                 deflectionOk = false, deflection = 0.0, allowableDeflection = 0.0,
                 concreteVolumePerPanel = 0.0, steelWeightPerPanel = 0.0,
-                warnings = listOf("Invalid spans — column wider than span"),
+                warnings = listOf(fsT("بحور غير صالحة: عرض العمود أكبر من البحر", "Invalid spans — column wider than span")),
                 codeNotes = emptyList(), safetyChecks = emptyList()
             )
         }
@@ -176,28 +177,28 @@ class ECPFlatSlab : FlatSlabDesign {
         val lnY = input.ly - input.columnDepth   // mm
         val lMin = min(input.lx, input.ly)
         val lMax = max(input.lx, input.ly)
-        codeNotes.add(String.format("Clear spans: lnX = %.0f mm, lnY = %.0f mm", lnX, lnY))
+        codeNotes.add(String.format(fsT("البحور الصافية: lnX = %.0f mm, lnY = %.0f mm", "Clear spans: lnX = %.0f mm, lnY = %.0f mm"), lnX, lnY))
 
         var applicable = true
         val notApplicableReasons = mutableListOf<String>()
         if (lMax / lMin > 1.3) {
             applicable = false
-            notApplicableReasons.add("aspect ratio > 1.3")
+            notApplicableReasons.add(fsT("نسبة الأبعاد > 1.3", "aspect ratio > 1.3"))
             warnings.add(String.format(
-                "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, p.6-24). Moments are not computed by this method.",
+                fsT("الطريقة التجريبية غير قابلة للتطبيق: نسبة الأبعاد %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, p.6-24). لا تُحسب العزوم بهذه الطريقة.", "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, p.6-24). Moments are not computed by this method."),
                 lMax / lMin))
         }
         if (input.liveLoad > 2.0 * totalDeadLoad) {
             applicable = false
-            notApplicableReasons.add("live load > 2 x dead load")
-            warnings.add("Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a, p.6-24).")
+            notApplicableReasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load"))
+            warnings.add(fsT("الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (6-2-5-5-a, p.6-24).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a, p.6-24)."))
         }
-        codeNotes.add("Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user")
+        codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (6-2-5-5-a)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
         if (input.designMethod == DesignMethod.EFM) {
-            warnings.add("Equivalent-frame method (Table 6-4) is not implemented: results use the empirical method (6-2-5-5).")
+            warnings.add(fsT("طريقة الإطار المكافئ (Table 6-4) غير مُنفَّذة: النتائج بالطريقة التجريبية (6-2-5-5).", "Equivalent-frame method (Table 6-4) is not implemented: results use the empirical method (6-2-5-5)."))
         }
         if (input.panelType == PanelType.EDGE) {
-            codeNotes.add("Edge panel: orientation is not an input, so the larger of exterior-bay and interior-bay Table 6-5 shares is used per location (envelope); no edge beam assumed (type a)")
+            codeNotes.add(fsT("لوح طرفي: اتجاه اللوح ليس مدخلًا، لذلك تؤخذ الحصة الأكبر من Table 6-5 بين البحر الخارجي والبحر الداخلي عند كل موضع (غلاف)؛ بلا كمرة حافة (النوع a)", "Edge panel: orientation is not an input, so the larger of exterior-bay and interior-bay Table 6-5 shares is used per location (envelope); no edge beam assumed (type a)"))
         }
         // Minimum column dimension, 6-2-5-2-b (p.6-18)
         val hStoryMm = input.storyHeight * 1000.0
@@ -205,7 +206,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val minColY = max(max(input.ly / 20.0, hStoryMm / 15.0), 300.0)
         if (input.columnWidth < minColX || input.columnDepth < minColY) {
             warnings.add(String.format(
-                "Column below ECP 203-2025 6-2-5-2-b minimum (max of L/20, H/15, 300 mm): need %.0f x %.0f mm, have %.0f x %.0f mm",
+                fsT("العمود أصغر من الحد الأدنى في ECP 203-2025 6-2-5-2-b (الأكبر من L/20 وH/15 و300 mm): المطلوب %.0f x %.0f mm، والموجود %.0f x %.0f mm", "Column below ECP 203-2025 6-2-5-2-b minimum (max of L/20, H/15, 300 mm): need %.0f x %.0f mm, have %.0f x %.0f mm"),
                 minColX, minColY, input.columnWidth, input.columnDepth))
         }
 
@@ -215,11 +216,11 @@ class ECPFlatSlab : FlatSlabDesign {
             input.dropThickness >= input.slabThickness / 4.0 &&
             input.dropSizeX <= lMin / 2.0 + 1e-6 && input.dropSizeY <= lMin / 2.0 + 1e-6
         if (input.dropThickness > 0 && !dropOk) {
-            warnings.add("Drop panel does not meet 6-2-5-2-d (p.6-18): thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span (or extent not given). Drop is ignored for flexure.")
+            warnings.add(fsT("لوحة السقوط (drop) لا تحقق 6-2-5-2-d (p.6-18): السماكة أسفل البلاطة >= t/4، والامتداد >= L/6 على كل جانب و<= L/4 من البحر الأصغر (أو الامتداد غير مُدخَل). تُهمَل لوحة السقوط في الانحناء.", "Drop panel does not meet 6-2-5-2-d (p.6-18): thickness below slab >= t/4, extent >= L/6 each side and <= L/4 of the smaller span (or extent not given). Drop is ignored for flexure."))
         }
         val dNeg = if (dropOk) dSlab + input.dropThickness else dSlab
         val dPos = dSlab
-        codeNotes.add(String.format("d (positive) = %.0f mm, d (negative column strip) = %.0f mm", dPos, dNeg))
+        codeNotes.add(String.format(fsT("d (الموجب) = %.0f mm، d (السالب لشريط العمود) = %.0f mm", "d (positive) = %.0f mm, d (negative column strip) = %.0f mm"), dPos, dNeg))
 
         // ── 6. Total moments, Eq 6-18 ─────────────────────────────
         val m0X = totalMomentEq618(wu, lxM, lyM, input.columnWidth / 1000.0)
@@ -228,21 +229,21 @@ class ECPFlatSlab : FlatSlabDesign {
         codeNotes.add(String.format("M0Y = (%.2f x %.2f / 8)(%.2f - 2x%.2f/3)^2 = %.1f kN.m (Eq 6-18)", wu, lxM, lyM, input.columnDepth / 1000.0, m0Y))
         val t65 = table65For(input.panelType)
         codeNotes.add(String.format(
-            "Table 6-5 shares of M0: col strip -ext %.2f, +%.2f, -int %.2f; mid strip -ext %.2f, +%.2f, -int %.2f",
+            fsT("حصص M0 من Table 6-5: شريط العمود سالب خارجي %.2f، موجب %.2f، سالب داخلي %.2f؛ الشريط الأوسط سالب خارجي %.2f، موجب %.2f، سالب داخلي %.2f", "Table 6-5 shares of M0: col strip -ext %.2f, +%.2f, -int %.2f; mid strip -ext %.2f, +%.2f, -int %.2f"),
             t65.colNegExt, t65.colPos, t65.colNegInt, t65.midNegExt, t65.midPos, t65.midNegInt))
 
         // ── 7. Strip widths: column strip = Lmin/4 each side (Fig 6-7) ───
         val colStripWidth = lMin / 2.0
         val midStripWidthX = input.ly - colStripWidth   // strips for the X-direction span, width measured along Y
         val midStripWidthY = input.lx - colStripWidth
-        codeNotes.add(String.format("Column strip = %.0f mm; middle strip X-dir = %.0f mm, Y-dir = %.0f mm (Fig 6-7)", colStripWidth, midStripWidthX, midStripWidthY))
-        if (dropOk) codeNotes.add("With a drop panel the column strip equals the drop width (6-2-5-3): not applied, Lmin/2 used")
+        codeNotes.add(String.format(fsT("شريط العمود = %.0f mm؛ الشريط الأوسط في اتجاه X = %.0f mm، في اتجاه Y = %.0f mm (Fig 6-7)", "Column strip = %.0f mm; middle strip X-dir = %.0f mm, Y-dir = %.0f mm (Fig 6-7)"), colStripWidth, midStripWidthX, midStripWidthY))
+        if (dropOk) codeNotes.add(fsT("مع لوحة السقوط يساوي شريط العمود عرض اللوحة (6-2-5-3): لم يُطبَّق، واستُخدم Lmin/2", "With a drop panel the column strip equals the drop width (6-2-5-3): not applied, Lmin/2 used"))
 
         val overReinf = mutableListOf<String>()
         fun strips(m0: Double, dp: Double, dn: Double, midW: Double, tag: String): DirResult {
             val cNE = m0 * t65.colNegExt; val cP = m0 * t65.colPos; val cNI = m0 * t65.colNegInt
             val mNE = m0 * t65.midNegExt; val mP = m0 * t65.midPos; val mNI = m0 * t65.midNegInt
-            codeNotes.add(String.format("%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m", tag, cNE, cP, cNI, mNE, mP, mNI))
+            codeNotes.add(String.format(fsT("%s شريط العمود: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f؛ الشريط الأوسط: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f kN.m", "%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m"), tag, cNE, cP, cNI, mNE, mP, mNI))
             val h = input.slabThickness
             return DirResult(
                 cNE, cP, cNI, mNE, mP, mNI,
@@ -269,7 +270,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val betaM = betaEq625(input.panelType)
         val Vu = q * betaM
         codeNotes.add(String.format(
-            "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN",
+            fsT("حمل العمود Q = %.2f x %.2f x %.2f x %.2f = %.1f kN؛ beta = %.2f (Eq 6-25)؛ Vu = Q x beta = %.1f kN", "Column load Q = %.2f x %.2f x %.2f x %.2f = %.1f kN; beta = %.2f (Eq 6-25); Vu = Q x beta = %.1f kN"),
             wu, lxM, lyM, share, q, betaM, Vu))
         val punchingResult = punchingCheck(
             vu = Vu, fcu = input.fcu, fy = input.fy,
@@ -283,7 +284,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (studsDesigned) {
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
-            codeNotes.add("Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED")
+            codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
         }
@@ -302,18 +303,18 @@ class ECPFlatSlab : FlatSlabDesign {
             outerOk = outer.isSafe && !outer.needsReinforcement
             safetyChecks.add(SafetyCheckItem("Punching outside drop panel", outer.vu, outer.vc, "kN", outerOk))
             codeNotes.add(String.format(
-                "Punching outside drop: Vu=%.1f kN (Q less load inside the d/2 perimeter, x beta), Vc=%.1f kN, bo=%.0f mm, d=%.0f mm -> %s",
-                outer.vu, outer.vc, outer.bo, outer.d, if (outerOk) "OK" else "FAIL (slab thickness or drop size must increase; studs not provided outside the drop)"))
-            if (!outerOk) warnings.add("Punching shear FAILED outside the drop panel (second critical section, ECP 203-2025 4-2-2-3): enlarge the drop or thicken the slab")
+                fsT("الثقب خارج لوحة السقوط: Vu=%.1f kN (Q ناقص الحمل داخل محيط d/2، x beta)، Vc=%.1f kN، bo=%.0f mm، d=%.0f mm -> %s", "Punching outside drop: Vu=%.1f kN (Q less load inside the d/2 perimeter, x beta), Vc=%.1f kN, bo=%.0f mm, d=%.0f mm -> %s"),
+                outer.vu, outer.vc, outer.bo, outer.d, if (outerOk) "OK" else fsT("FAIL (يجب زيادة سماكة البلاطة أو أبعاد لوحة السقوط؛ لا تُوفَّر مسامير القص خارج لوحة السقوط)", "FAIL (slab thickness or drop size must increase; studs not provided outside the drop)")))
+            if (!outerOk) warnings.add(fsT("فشل القص الثاقب خارج لوحة السقوط (المقطع الحرج الثاني، ECP 203-2025 4-2-2-3): كبّر لوحة السقوط أو زِد سماكة البلاطة", "Punching shear FAILED outside the drop panel (second critical section, ECP 203-2025 4-2-2-3): enlarge the drop or thicken the slab"))
         }
         if (!punchingResult.isSafe) {
-            warnings.add("Punching shear FAILED (ECP 203-2025 4-2-2-3): increase thickness or column size, add a drop panel (re-check its outer section), or revise reinforcement")
+            warnings.add(fsT("فشل القص الثاقب (ECP 203-2025 4-2-2-3): زِد السماكة أو أبعاد العمود، أو أضف لوحة سقوط (وأعد فحص مقطعها الخارجي)، أو عدّل التسليح", "Punching shear FAILED (ECP 203-2025 4-2-2-3): increase thickness or column size, add a drop panel (re-check its outer section), or revise reinforcement"))
         }
         codeNotes.add(String.format(
-            "Punching: Vu=%.1f kN, Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%",
+            fsT("الثقب: Vu=%.1f kN، Vc(concrete only)=%.1f kN، bo=%.0f mm، d=%.0f mm، U(governing)=%.0f%%", "Punching: Vu=%.1f kN, Vc(concrete only)=%.1f kN, bo=%.0f mm, d=%.0f mm, U(governing)=%.0f%%"),
             punchingResult.vu, punchingResult.vc, punchingResult.bo, punchingResult.d, punchUtil * 100))
         if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
-            codeNotes.add(String.format("Shear studs (Eq 4-47, fy<=350): phi%d @ %.0f mm, %d lines, total capacity %.0f kN",
+            codeNotes.add(String.format(fsT("مسامير القص (Eq 4-47, fy<=350): phi%d @ %.0f mm، %d خطوط، السعة الكلية %.0f kN", "Shear studs (Eq 4-47, fy<=350): phi%d @ %.0f mm, %d lines, total capacity %.0f kN"),
                 punchingResult.studDia.toInt(), punchingResult.studSpacing, punchingResult.studRows, punchingResult.vsProvided))
         }
 
@@ -322,10 +323,10 @@ class ECPFlatSlab : FlatSlabDesign {
         val minThk = getMinimumThickness(lnX, lnY, dropOk, input.fcu, input.fy, exteriorPanel)
         val minThkOk = input.slabThickness >= minThk
         safetyChecks.add(SafetyCheckItem("Min. Thickness", input.slabThickness, minThk, "mm", minThkOk))
-        if (!minThkOk) warnings.add("Slab thickness below ECP 203-2025 Table 6-3 minimum")
+        if (!minThkOk) warnings.add(fsT("سماكة البلاطة أقل من الحد الأدنى في ECP 203-2025 Table 6-3", "Slab thickness below ECP 203-2025 Table 6-3 minimum"))
         val divisor = table63Divisor(input.fy, exteriorPanel, dropOk)
         codeNotes.add(String.format(
-            "Min thickness (Table 6-3 p.6-18) = Ln/%.0f = %.0f/%.0f = %.0f mm, provided %.0f mm -> %s (fy row %.0f used; no interpolation)",
+            fsT("أدنى سماكة (Table 6-3 p.6-18) = Ln/%.0f = %.0f/%.0f = %.0f mm، المستخدمة %.0f mm -> %s (صف fy %.0f المستخدم؛ بلا استيفاء)", "Min thickness (Table 6-3 p.6-18) = Ln/%.0f = %.0f/%.0f = %.0f mm, provided %.0f mm -> %s (fy row %.0f used; no interpolation)"),
             divisor, max(lnX, lnY), divisor, minThk, input.slabThickness, if (minThkOk) "OK" else "FAIL",
             TABLE_6_3.lastOrNull { it.first <= input.fy }?.first ?: TABLE_6_3.first().first))
 
@@ -333,7 +334,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val dropRequired = !punchingResult.isSafe && !punchingResult.needsReinforcement
         val recommendedDropThickness = if (dropRequired) max(input.slabThickness / 4.0, 50.0) else input.dropThickness
         if (input.dropThickness > 0) {
-            codeNotes.add(String.format("Drop panel: thickness below slab %.0f mm (min t/4 = %.0f mm, 6-2-5-2-d)", input.dropThickness, input.slabThickness / 4.0))
+            codeNotes.add(String.format(fsT("لوحة السقوط: السماكة أسفل البلاطة %.0f mm (الحد الأدنى t/4 = %.0f mm، 6-2-5-2-d)", "Drop panel: thickness below slab %.0f mm (min t/4 = %.0f mm, 6-2-5-2-d)"), input.dropThickness, input.slabThickness / 4.0))
         }
 
         // ── 12. Quantities (upper-bound estimate: no curtailment, laps or hooks) ──
@@ -347,7 +348,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val asY = dirY.colTop.providedArea + dirY.colBot.providedArea + dirY.midTop.providedArea + dirY.midBot.providedArea
         // mm2 x mm = mm3; 1e9 mm3 per m3
         val steelWeight = (asX * input.lx + asY * input.ly) / 1e9 * STEEL_UNIT_WEIGHT
-        codeNotes.add(String.format("Concrete volume = %.3f m3/panel; steel (upper bound) = %.1f kg/panel", concreteVolume, steelWeight))
+        codeNotes.add(String.format(fsT("حجم الخرسانة = %.3f m3/لوح؛ الحديد (قيمة عليا) = %.1f kg/لوح", "Concrete volume = %.3f m3/panel; steel (upper bound) = %.1f kg/panel"), concreteVolume, steelWeight))
 
         // ── 13. Flexure checks, both directions ───────────────────
         val flexGroups = listOf(
@@ -363,7 +364,7 @@ class ECPFlatSlab : FlatSlabDesign {
             safetyChecks.add(SafetyCheckItem(label, r.requiredArea, r.providedArea, "mm2", r.providedArea >= r.requiredArea))
         }
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
-        if (!flexureOk) warnings.add("Flexure not satisfied in one or more strips (reinforcement insufficient or K > Kmax: increase thickness)")
+        if (!flexureOk) warnings.add(fsT("الانحناء غير محقق في شريط أو أكثر (التسليح غير كافٍ أو K > Kmax: زِد السماكة)", "Flexure not satisfied in one or more strips (reinforcement insufficient or K > Kmax: increase thickness)"))
 
         // ── 13b. Deflection estimate (ECP 203-2025 4-3-1, labelled estimate) ──
         val defl = estimateDeflection(input, wu, totalDeadLoad, m0X, m0Y, t65, dirX, dirY, dPos, dPos - ASSUMED_BAR_DIA, dSlab, dSlab - ASSUMED_BAR_DIA)
@@ -371,10 +372,10 @@ class ECPFlatSlab : FlatSlabDesign {
         safetyChecks.add(SafetyCheckItem("Deflection (estimate)", defl.total, defl.limitTotal, "mm", defl.total <= defl.limitTotal))
         safetyChecks.add(SafetyCheckItem("Live deflection (estimate)", defl.live, defl.limitLive, "mm", defl.live <= defl.limitLive))
         codeNotes.add(String.format(
-            "Deflection ESTIMATE (%s-direction governs, strip of width %.0f mm; Ec=4400sqrt(fcu), Ie Eq 4-70 / 4-72, Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0), total=d(D+L)+alpha*d(D)=%.2f mm vs L/250=%.2f mm (Eq 4-74); live=%.2f mm vs L/360=%.2f mm (Eq 4-76)",
+            fsT("تقدير الترخيم (الاتجاه %s هو الحاكم، شريط بعرض %.0f mm؛ Ec=4400sqrt(fcu)، Ie Eq 4-70 / 4-72، Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0)، الكلي=d(D+L)+alpha*d(D)=%.2f mm مقابل L/250=%.2f mm (Eq 4-74)؛ الحي=%.2f mm مقابل L/360=%.2f mm (Eq 4-76)", "Deflection ESTIMATE (%s-direction governs, strip of width %.0f mm; Ec=4400sqrt(fcu), Ie Eq 4-70 / 4-72, Mcr Eq 4-71): d(D)=%.2f, d(D+L)=%.2f mm, alpha=%.2f (Eq 4-73, xi=2.0, mu'=0), total=d(D+L)+alpha*d(D)=%.2f mm vs L/250=%.2f mm (Eq 4-74); live=%.2f mm vs L/360=%.2f mm (Eq 4-76)"),
             defl.dir, defl.width, defl.dD, defl.dDL, defl.alpha, defl.total, defl.limitTotal, defl.live, defl.limitLive))
-        codeNotes.add("Deflection is an estimate: ECP 203-2025 gives Ie, long-term and limit equations but no flat-slab analysis method; the panel is treated as a strip with the Table 6-5 service moments and the provided steel. Incremental limits (Eq 4-78/4-79) need partition data and are not checked.")
-        if (!deflOk) warnings.add("Deflection estimate exceeds the ECP 203-2025 limit (Eq 4-74 / 4-76): increase thickness")
+        codeNotes.add(fsT("الترخيم تقدير: يقدم ECP 203-2025 معادلات Ie والأحمال المستمرة والحدود لكنه لا يقدم طريقة تحليل للبلاطات المسطحة؛ لذلك يُعامل اللوح كشريط بعزوم الخدمة من Table 6-5 والحديد الموفَّر. الحدود التزايدية (Eq 4-78/4-79) تحتاج بيانات القواطع ولم تُفحص.", "Deflection is an estimate: ECP 203-2025 gives Ie, long-term and limit equations but no flat-slab analysis method; the panel is treated as a strip with the Table 6-5 service moments and the provided steel. Incremental limits (Eq 4-78/4-79) need partition data and are not checked."))
+        if (!deflOk) warnings.add(fsT("تقدير الترخيم يتجاوز حد ECP 203-2025 (Eq 4-74 / 4-76): زِد السماكة", "Deflection estimate exceeds the ECP 203-2025 limit (Eq 4-74 / 4-76): increase thickness"))
 
         val maxUtil = maxOf(defl.total / defl.limitTotal, punchUtil, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
         // Failures that do not depend on the empirical method (punching, minimum thickness) are always known failures.
@@ -384,9 +385,9 @@ class ECPFlatSlab : FlatSlabDesign {
         val item3bOpen = studsDesigned
         val overallSafe = !knownFail && applicable && !item3bOpen
         val naParts = mutableListOf<String>()
-        if (!applicable) naParts.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasons.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
-        if (item3bOpen) naParts.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
-        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) "Not assessed: " + naParts.joinToString("; ") else null
+        if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
+        if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14) غير مُقيَّم (item 3-b)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
+        val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم (Not assessed): ", "Not assessed: ") + naParts.joinToString("; ") else null
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4
@@ -715,11 +716,11 @@ class ECPFlatSlab : FlatSlabDesign {
         val k = moment * 1e6 / (fcu * stripWidth * effectiveDepth * effectiveDepth)
         if (k > kMaxVal) {
             overReinf.add(label)
-            warnings.add(String.format("%s: K=%.3f > Kmax=%.3f (Table 4-1, p.4-6): compression steel needed, increase thickness", label, k, kMaxVal))
+            warnings.add(String.format(fsT("%s: K=%.3f > Kmax=%.3f (Table 4-1, p.4-6): يلزم حديد ضغط، زِد السماكة", "%s: K=%.3f > Kmax=%.3f (Table 4-1, p.4-6): compression steel needed, increase thickness"), label, k, kMaxVal))
         }
         val design = designReinforcementH(moment, fcu, fy, effectiveDepth, stripWidth, totalDepth)
         if (design.isMinSteel) {
-            codeNotes.add(String.format("%s: min. steel governs (As,min=%.0f mm2), phi%d@%dmm", label, design.asProvided, design.barDia.toInt(), design.barSpacing.toInt()))
+            codeNotes.add(String.format(fsT("%s: الحد الأدنى للتسليح هو الحاكم (As,min=%.0f mm2)، phi%d@%dmm", "%s: min. steel governs (As,min=%.0f mm2), phi%d@%dmm"), label, design.asProvided, design.barDia.toInt(), design.barSpacing.toInt()))
         } else {
             codeNotes.add(String.format("%s: As_req=%.0f, As_prov=%.0f mm2, phi%d@%dmm", label, design.asRequired, design.asProvided, design.barDia.toInt(), design.barSpacing.toInt()))
         }

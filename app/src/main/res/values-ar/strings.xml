@@ -2748,6 +2748,10 @@
     <string name="stp_vert_r" formatted="false">التسليح الرأسي</string>
     <string name="stp_horiz_r" formatted="false">التسليح الأفقي</string>
     <string name="stp_fs_title" formatted="false">خطوات حساب البلاطة المسطحة</string>
+    <string name="stp_fs_need_reinf" formatted="false">يلزم تسليح قص / لوحة سقوط</string>
+    <string name="stp_fs_ok_reinf" formatted="false">مقبول مع تسليح القص الثاقب (Vu > Vc بدونه)</string>
+    <string name="stp_fs_exceeds" formatted="false">يتجاوز الحد</string>
+    <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
     <string name="slab_boq_title">حصر كميات البلاطة</string>
@@ -3155,6 +3159,23 @@
     <string name="fs_view_sec_b">قطاع B-B</string>
     <string name="fs_view_bbs">جدول الحديد</string>
     <string name="fs_panel_plan_subtitle">مسقط لوحة البلاطة المسطحة</string>
+    <string name="chk_fs_punch_conc_318">القص الثاقب، الخرسانة فقط (Table 22.6.5.2): يلزم مسامير قص</string>
+    <string name="chk_fs_punch_studs_318">القص الثاقب مع مسامير القص (22.6.6, 22.6.8)</string>
+    <string name="chk_fs_punch_outer">القص الثاقب خارج لوحة السقوط</string>
+    <string name="chk_fs_min_thk">أدنى سماكة</string>
+    <string name="chk_fs_cs_top_x">شريط العمود، علوي (X)</string>
+    <string name="chk_fs_cs_bot_x">شريط العمود، سفلي (X)</string>
+    <string name="chk_fs_ms_top_x">الشريط الأوسط، علوي (X)</string>
+    <string name="chk_fs_ms_bot_x">الشريط الأوسط، سفلي (X)</string>
+    <string name="chk_fs_cs_top_y">شريط العمود، علوي (Y)</string>
+    <string name="chk_fs_cs_bot_y">شريط العمود، سفلي (Y)</string>
+    <string name="chk_fs_ms_top_y">الشريط الأوسط، علوي (Y)</string>
+    <string name="chk_fs_ms_bot_y">الشريط الأوسط، سفلي (Y)</string>
+    <string name="chk_fs_live_defl_318">ترخيم الحمل الحي (تقدير، Table 24.2.2)</string>
+    <string name="chk_fs_punch_conc_ecp">القص الثاقب، الخرسانة فقط (Eq 4-46): يلزم مسامير قص</string>
+    <string name="chk_fs_punch_studs_ecp">القص الثاقب مع مسامير القص (Eq 4-47)</string>
+    <string name="chk_fs_defl_est">الترخيم (تقدير)</string>
+    <string name="chk_fs_live_defl_est">ترخيم الحمل الحي (تقدير)</string>
     <string name="fs_vu">Vu (قوة القص المؤثرة)</string>
     <string name="fs_vc">Vc (مقاومة القص)</string>
     <string name="fs_required">مطلوب</string>
