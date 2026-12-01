@@ -91,7 +91,9 @@ object ElementDxfDrawings {
         fyMpa: Double = 0.0,
         fcuMpa: Double = 0.0,
         part: BeamSheetPart = BeamSheetPart.ALL,
-        sectionCut: BeamSectionCut = BeamSectionCut.A
+        sectionCut: BeamSectionCut = BeamSectionCut.A,
+        /** The selected support case: draws the support symbols under the elevation (the on-screen Compose drawing shows the same set). */
+        supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.HINGED_HINGED
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
@@ -128,6 +130,26 @@ object ElementDxfDrawings {
         ex.addText(zone * 0.25, elevY - 200.0, "@ ${fmt(sSup)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
         ex.addText(spanMm * 0.45, elevY - 200.0, "@ ${fmt(sMid)}", maxOf(r * 0.7, spanMm / 110.0), "TEXT")
         ex.addDimensionH(0.0, spanMm, elevY - 420.0, fmt(spanMm), offset = 100.0)
+        // Supports of the selected case, under the elevation ends (the Compose drawing on the page draws
+        // the same set): pin + roller for the hinged cases, a fixed wall at each fixed end, the wall on
+        // the left end only for a cantilever (the rule the old DXF exporter followed, 6bdfdcc8).
+        val sup = maxOf(r, spanMm / 60.0)
+        when (supportType) {
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.CANTILEVER ->
+                beamFixedWall(ex, 0.0, elevY, depthMm, sup, left = true)
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.FIXED_FIXED -> {
+                beamFixedWall(ex, 0.0, elevY, depthMm, sup, left = true)
+                beamFixedWall(ex, spanMm, elevY, depthMm, sup, left = false)
+            }
+            com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.FIXED_HINGED -> {
+                beamFixedWall(ex, 0.0, elevY, depthMm, sup, left = true)
+                beamRollerSupport(ex, spanMm, elevY, sup)
+            }
+            else -> { // HINGED_HINGED, ROLLER_HINGED
+                beamPinSupport(ex, 0.0, elevY, sup)
+                beamRollerSupport(ex, spanMm, elevY, sup)
+            }
+        }
         callout(ex, "1", spanMm * 0.30, yb - r * 2.6 + 0.0, spanMm * 0.30, yb, r)
         if (topCount > 0 && topDiaMm > 0.0) {
             val yt = elevY + depthMm - inset - topDiaMm / 2.0
@@ -1981,6 +2003,48 @@ object ElementDxfDrawings {
         addLine2D(x + w, y, x + w, y + h, layer)
         addLine2D(x + w, y + h, x, y + h, layer)
         addLine2D(x, y + h, x, y, layer)
+    }
+
+    // Beam support symbols on the BEAMS layer; s is the symbol unit (scaled with the sheet).
+
+    /** Ground line with tick hatching under a beam support. */
+    private fun beamGroundLine(ex: DxfExporter, x: Double, y: Double, s: Double) {
+        ex.addLine2D(x - 1.6 * s, y, x + 1.6 * s, y, "BEAMS")
+        for (i in 0..4) {
+            val hx = x - 1.6 * s + i * (3.2 * s / 4.0)
+            ex.addLine2D(hx, y, hx - 0.25 * s, y - 0.2 * s, "BEAMS")
+        }
+    }
+
+    /** Pin support under the beam end at (x, beamBottomY): triangle, one circle, ground line. */
+    private fun beamPinSupport(ex: DxfExporter, x: Double, beamBottomY: Double, s: Double) {
+        ex.addPolyline(listOf(x to beamBottomY, x - 0.7 * s to beamBottomY - s, x + 0.7 * s to beamBottomY - s), "BEAMS", closed = true)
+        ex.addCircle(x, beamBottomY - 1.28 * s, 0.2 * s, "BEAMS")
+        beamGroundLine(ex, x, beamBottomY - 1.75 * s, s)
+    }
+
+    /** Roller support under the beam end at (x, beamBottomY): triangle, two circles, ground line. */
+    private fun beamRollerSupport(ex: DxfExporter, x: Double, beamBottomY: Double, s: Double) {
+        ex.addPolyline(listOf(x to beamBottomY, x - 0.7 * s to beamBottomY - s, x + 0.7 * s to beamBottomY - s), "BEAMS", closed = true)
+        ex.addCircle(x - 0.35 * s, beamBottomY - 1.2 * s, 0.2 * s, "BEAMS")
+        ex.addCircle(x + 0.35 * s, beamBottomY - 1.2 * s, 0.2 * s, "BEAMS")
+        beamGroundLine(ex, x, beamBottomY - 1.75 * s, s)
+    }
+
+    /** Fixed (wall) support at a beam end: a wall strip outside the end face with hatch on its outer side. */
+    private fun beamFixedWall(ex: DxfExporter, x: Double, beamBottomY: Double, depthMm: Double, s: Double, left: Boolean) {
+        val wt = 0.32 * s
+        val yBot = beamBottomY - 0.15 * depthMm
+        val h = depthMm * 1.3
+        val wx = if (left) x - wt else x
+        ex.rect(wx, yBot, wt, h, "BEAMS")
+        ex.addLine2D(x, yBot, x, yBot + h, "BEAMS")
+        val steps = 7
+        for (i in 0..steps) {
+            val hy = yBot + i * h / steps
+            if (left) ex.addLine2D(wx - 0.5 * s, hy + 0.18 * s, wx, hy, "BEAMS")
+            else ex.addLine2D(wx + wt, hy, wx + wt + 0.5 * s, hy + 0.18 * s, "BEAMS")
+        }
     }
 
     private fun DxfExporter.stirrupRect(x: Double, y: Double, w: Double, h: Double) {

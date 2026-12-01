@@ -212,6 +212,7 @@ class BeamViewModel @Inject constructor(
             fcuMpa = lastFcu,
             part = part,
             sectionCut = sectionCut,
+            supportType = res.supportType,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
