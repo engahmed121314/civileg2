@@ -18,8 +18,9 @@ class ECPCombinedTopMatMappingTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     @Test fun facadeCarriesTheTopMatSteel() {
+        // Factored interface loads (the convention of this path): 1500/1800 kN = 1000/1200 service x 1.5.
         val r = ECPFooting().designCombinedFooting(
-            25.0, 360.0, 1000.0, 1200.0, 4000.0, 200.0, 500.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
+            25.0, 360.0, 1500.0, 1800.0, 4000.0, 200.0, 500.0, LoadCombination.DEAD_LIVE, 400.0, 500.0, 400.0, 500.0
         )
         val top = r.topReinforcement
         assertTrue(top != null)
