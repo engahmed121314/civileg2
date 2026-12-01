@@ -334,6 +334,8 @@ class CalculatorEngine @Inject constructor(
         /** Top mesh required for t > 160 mm (ECP 203-2025 6-2-1-2-3 item 9, p.6-7): provided bar, spacing 0 = none. */
         val topMeshBar: ReinforcementBar = ReinforcementBar(),
         val topMeshRequired: Double = 0.0,
+        /** SBC/ACI two-way: the long direction carries no designed moment and As,min governs (Table 8.6.1.1). False for every one-way slab and for ECP, so the page never says "As,min governs" where it is not true. */
+        val longAsMinGoverns: Boolean = false,
         /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
@@ -2054,7 +2056,7 @@ class CalculatorEngine @Inject constructor(
                 CalculationStep(
                     stepNumber = 2, title = "Design Moment",
                     formula = if (sbcAci && isTwoWay) "Mx = wu·lx²/8 (short strips carry the full load, SBC 8.2.1; long direction As,min)" else if (isTwoWay) "M = α·wu·L² (coefficient method)" else "M = wu·L²/8",
-                    formulaWithValues = if (muY <= 0.0) "Mx = ${"%.2f".format(muX)} kN·m/m, long direction: As,min governs (no moment is designed)" else "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
+                    formulaWithValues = if (sbcAci && isTwoWay) "Mx = ${"%.2f".format(muX)} kN·m/m, long direction: As,min governs (no moment is designed)" else "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
                     result = "Mx = ${"%.2f".format(muX)} kN·m/m", unit = "kN·m/m",
                     codeReference = ref
                 ),
@@ -2121,6 +2123,7 @@ class CalculatorEngine @Inject constructor(
                 exposureClass = if (isEcp) exposureClass else 0,
                 topMeshBar = topMeshBar,
                 topMeshRequired = topMeshReq,
+                longAsMinGoverns = sbcAci && isTwoWay,
                 deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                 calculationSteps = steps
             )

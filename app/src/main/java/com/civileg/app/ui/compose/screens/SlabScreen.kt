@@ -316,8 +316,8 @@ fun SlabScreen(
                                 }
                             }
                         }
-                        if (selectedCode == DesignCode.ECP) {
-                            AppText(stringResource(R.string.slab_deflection_condition_note), fontSize = 12.sp)
+                        run {  // all codes: the user answer feeds the ECP 4-3-1-3-1 and the SBC/ACI 7.3.1.1 deflection exemptions
+                            AppText(stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc), fontSize = 12.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = !deflectionConditionsConfirmed,
@@ -1056,7 +1056,7 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem(stringResource(R.string.slab_moment_my), if (res.momentY <= 0.0) stringResource(R.string.slab_asmin_governs) else "${"%.1f".format(java.util.Locale.US, res.momentY)} kN.m")
+                ResultItem(stringResource(R.string.slab_moment_my), if (res.longAsMinGoverns) stringResource(R.string.slab_asmin_governs) else if (res.momentY <= 0.0) "\u2014" else "${"%.1f".format(java.util.Locale.US, res.momentY)} kN.m")
                 ResultItem(stringResource(R.string.slab_punching_label), if (res.punchingSafe) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
             }
 
@@ -1065,7 +1065,8 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                 ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
             }
 
-            ResultItem(stringResource(R.string.slab_cost_label), "${"%.2f".format(java.util.Locale.US, res.cost)}")
+            // The engine cost uses unit rates (120 per m3 concrete, 1.5 per kg steel) that have no source: no invented number is shown.
+            ResultItem(stringResource(R.string.slab_cost_label), stringResource(R.string.slab_cost_not_issued))
 
             if (res.trimmerReinforcement.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
