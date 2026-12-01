@@ -36,4 +36,10 @@ class HordiUtilizationDisplayTest {
     @Test fun `no marker shows the engine ratio`() {
         assertEquals(0.72, HordiUtilizationDisplay.displayRatio(r(0.72, 244.8, 339.3, 20.67, false))!!, 1e-9)
     }
+    @Test fun `marker check name is carried and blank is dropped`() {
+        val named = r(2.0, 244.8, 339.3, 20.67, true, marker = true).copy(utilizationMarkerCheck = "ductility c/d 0.420 > 0.42, ECP 203-2025 Table 4-1 p. 4-6")
+        assertEquals("ductility c/d 0.420 > 0.42, ECP 203-2025 Table 4-1 p. 4-6", HordiUtilizationDisplay.markerCheckName(named))
+        assertNull(HordiUtilizationDisplay.markerCheckName(named.copy(utilizationMarkerCheck = " ")))
+        assertNull(HordiUtilizationDisplay.markerCheckName(named.copy(utilizationMarkerCheck = null)))
+    }
 }

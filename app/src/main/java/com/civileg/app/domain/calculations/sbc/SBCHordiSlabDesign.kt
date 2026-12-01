@@ -243,7 +243,8 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
             assessedFailure = !(ribLayoutOk && discriminant > 0 && isShearSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
-            utilizationIsFailureMarker = !(RnBal > 0) // the 2.0 fallback, no measured ratio
+            utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio
+            utilizationMarkerCheck = if (!(RnBal > 0)) "balanced-section strength ratio not formed (SBC 304-CR-2018 balanced reinforcement, input outside the computed range)" else null
         )
     }
 }

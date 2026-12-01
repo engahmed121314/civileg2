@@ -3132,6 +3132,7 @@
     <string name="hordi_val_deflection_not_computed">not computed (no sourced deflection check)</string>
     <string name="hordi_val_not_assessed">NOT ASSESSED</string>
     <string name="hordi_val_util_check_failed">n/a (a check failed)</string>
+    <string name="hordi_val_util_not_assessed">NOT ASSESSED (shear capacity has no sourced formula for the selected code)</string>
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>

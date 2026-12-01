@@ -157,7 +157,10 @@ data class SlabDesignResult(
     val utilizationIsFailureMarker: Boolean = false,
     /** With utilizationIsFailureMarker: the real max(shear, steel-area) ratio when the engine could
      * form one (a genuine overload still reads as its percentage), else null. NULL elsewhere. */
-    val utilizationMeasuredRatio: Double? = null
+    val utilizationMeasuredRatio: Double? = null,
+    /** With utilizationIsFailureMarker: the failed check by name with its clause or reference, so the
+     * n/a display is never anonymous. NULL when no marker or the engine could not name one. */
+    val utilizationMarkerCheck: String? = null
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components

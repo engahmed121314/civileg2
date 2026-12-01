@@ -109,9 +109,11 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val blockK = 0.67 * fc * ribWidth // 0.67·(fcu/γc)·b  [N/mm]
         val disc = blockK * d * blockK * d - 2.0 * blockK * Mu
         var flexureSafe = true
+        var flexureFailedCheck: String? = null // first failed flexure/layout check, named with its clause for the utilisation display
         val asCalc: Double
         if (disc < 0.0) {
             flexureSafe = false
+            flexureFailedCheck = "flexure, applied moment exceeds the web resistance, ECP 203-2025 Eq. 4-1/4-2"
             asCalc = Double.POSITIVE_INFINITY
             warnings.add("Flexure inadequate: applied Mu exceeds the singly reinforced web resistance per Eq. 4-1/4-2 — enlarge rib")
         } else {
@@ -143,6 +145,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
+                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxOverD, ECP 203-2025 Table 4-1 p. 4-6"
                 warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2025 Table 4-1, p. 4-6) — enlarge rib")
             }
         }
@@ -167,6 +170,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
+                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD, ECP 203-2025 Table 4-1 p. 4-6"
                 warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2025 Table 4-1, p. 4-6) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
@@ -179,6 +183,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Rib bar layout: ${lay.sentence}")
             if (!lay.ok) {
                 flexureSafe = false
+                flexureFailedCheck = "bar layout, ${lay.problem ?: "bars do not fit the rib"}${if (lay.problem?.contains("El-Leithy") == true) "" else " (El-Leithy Details of Reinforcement for Beams p.3)"}"
                 warnings.add(lay.problem ?: "Bars do not fit the rib")
             } else if (lay.rows.size > 1) {
                 val dRows = d - (lay.centroidMm - lay.rowCentroidMm[0])
@@ -187,6 +192,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
                 codeNotes.add("Effective depth reduced from ${String.format("%.0f", d)} to ${String.format("%.0f", dRows)} mm (${lay.rows.size} rows); flexural resistance with it ${String.format("%.1f", mCap / 1e6)} kN.m per rib against ${String.format("%.1f", designMoment)} kN.m")
                 if (mCap < Mu - 1e-6) {
                     flexureSafe = false
+                    flexureFailedCheck = "multi-row flexure, d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m (El-Leithy Details of Reinforcement for Beams p.3-4)"
                     warnings.add("With ${lay.rows.size} rows d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m — enlarge the rib or use larger bars")
                 }
             }
@@ -251,6 +257,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
             // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
             utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,
+            utilizationMarkerCheck = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) flexureFailedCheck else null,
             utilizationMeasuredRatio = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) maxOf(shearUtilization, areaUtilization) else null
         )
     }

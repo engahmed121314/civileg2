@@ -3135,6 +3135,7 @@
     <string name="hordi_val_deflection_not_computed">لم يُحسب (لا يوجد فحص ترخيم موثق المصدر)</string>
     <string name="hordi_val_not_assessed">غير مُقيَّم / NOT ASSESSED</string>
     <string name="hordi_val_util_check_failed">غير متاح (فحص غير مستوفى)</string>
+    <string name="hordi_val_util_not_assessed">غير مُقيَّم (لا توجد معادلة مصدرية لقدرة القص في الكود المختار)</string>
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>

@@ -268,7 +268,8 @@ class SBCJoistSlab : HordiSlabDesign {
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
             assessedFailure = !(isGeometrySafe && isShearSafe && rho <= rhoMax) || (serv.evaluated && !serv.safe),
-            utilizationIsFailureMarker = !(Vc > 0) // the 2.0 fallback, no measured ratio
+            utilizationIsFailureMarker = !(Vc > 0), // the 2.0 fallback, no measured ratio
+            utilizationMarkerCheck = if (!(Vc > 0)) "shear capacity not assessed (no sourced SBC 304-CR-2018 shear formula)" else null
         )
     }
 
