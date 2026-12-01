@@ -39,7 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
  * Philosophy: Blends naturally with app content, small and non-intrusive.
  * Only shown between major sections (never at top/bottom of screen).
  *
- * Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com
+ * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
 @Composable
 fun AdBannerSection(

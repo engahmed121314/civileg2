@@ -10,7 +10,7 @@ import java.util.Locale
 
 /**
  * App Integrity Checker — prevents tampering, repackaging, and unauthorized modifications.
- * Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com
+ * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
 object AppIntegrityChecker {
 

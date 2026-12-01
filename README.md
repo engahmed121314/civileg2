@@ -326,7 +326,6 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 | 👤 **Developer** | Eng. Ahmed Magdy |
 | 🌐 **GitHub** | [github.com/engahmed121314/civileg2](https://github.com/engahmed121314/civileg2) |
 | 📧 **Email** | [engahmed121314@gmail.com](mailto:engahmed121314@gmail.com) |
-| 📱 **Phone** | +20 101 262 8353 |
 | 🐛 **Issues** | [GitHub Issues](https://github.com/engahmed121314/civileg2/issues) |
 | 🔒 **Security** | [Security Policy](SECURITY.md) |
 | 💚 **Sponsor** | [GitHub Sponsors](https://github.com/sponsors/engahmed121314) — available after the maintainer activates a Sponsors profile |
@@ -571,7 +570,6 @@ powershell -File tools\emulator\Test-App.ps1
 | 👤 **المطور** | المهندس أحمد مجدي |
 | 🌐 **جيت هب** | [github.com/engahmed121314/civileg2](https://github.com/engahmed121314/civileg2) |
 | 📧 **البريد الإلكتروني** | [engahmed121314@gmail.com](mailto:engahmed121314@gmail.com) |
-| 📱 **الهاتف** | 01012628353+ |
 | 🐛 **المشاكل** | [GitHub Issues](https://github.com/engahmed121314/civileg2/issues) |
 | 🔒 **الأمان** | [سياسة الأمان](SECURITY.md) |
 | 💚 **الدعم** | [GitHub Sponsors](https://github.com/sponsors/engahmed121314) — يظهر الدعم بعد تفعيل وقبول ملف المطور |
