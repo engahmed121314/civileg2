@@ -135,7 +135,9 @@ interface WaffleSlabDesign {
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /** Bars per row, bottom row first, as laid out in the rib (El-Leithy p.3-4). Empty when no layout was made. */
-        val rowsPerRow: List<Int> = emptyList()
+        val rowsPerRow: List<Int> = emptyList(),
+        /** Effective depth to the steel centroid that the capacity and the required area were both evaluated at, mm. */
+        val ribEffectiveDepthMm: Double = 0.0
     )
 
     data class SolidHeadDesignResult(

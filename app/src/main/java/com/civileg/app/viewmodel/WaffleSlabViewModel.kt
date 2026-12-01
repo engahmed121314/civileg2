@@ -172,10 +172,14 @@ class WaffleSlabViewModel @Inject constructor(
                 res.ribDesign?.let { rib ->
                     resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
                     resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
+                    resultsMap["Rib X As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
+                    resultsMap["Rib X effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                 }
                 res.ribDesignY?.let { rib ->
                     resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
                     resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
+                    resultsMap["Rib Y As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
+                    resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
                 }
                 if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
                 res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }

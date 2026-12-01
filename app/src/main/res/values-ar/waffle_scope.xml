@@ -13,6 +13,7 @@
     <string name="wfs_shear">قص العصب، خرسانة فقط</string>
     <string name="wfs_shear_not_assessed">غير مقيم: القص بالخرسانة فقط غير مسموح عند هذا العمق، يلزم تسليح قص للعصب</string>
     <string name="wfs_as">مساحة الحديد المتاح / المطلوب</string>
+    <string name="wfs_d">العمق الفعال d</string>
     <string name="wfs_check">فحص العصب</string>
     <string name="wfs_spacing">المسافة بين محاور الأعصاب (مم)</string>
     <string name="wfs_width">عرض العصب (مم)</string>

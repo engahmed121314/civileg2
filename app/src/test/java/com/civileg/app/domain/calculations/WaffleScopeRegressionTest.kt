@@ -115,6 +115,16 @@ class WaffleScopeRegressionTest {
         assertEquals("3 φ12 per rib", WaffleSlabDesign.ribBarText(r.ribDesignY!!))
     }
 
+    @Test fun `required steel belongs to the depth the bars and capacity use`() {
+        // X rib: 4 dia 12 in 2 + 2 rows, centroid 49.5 mm, d = 250.5 mm. At that d the requirement is 447.4 mm2,
+        // not the 405 mm2 that a single-row d of 269 mm would give. Y rib is one row, so d stays 269 and 247 mm2.
+        val r = engine.design(beam)
+        assertEquals(250.5, r.ribDesign!!.ribEffectiveDepthMm, 1e-9)
+        assertEquals(447.4, r.ribDesign!!.flexureReinforcement.requiredArea, 0.5)
+        assertEquals(269.0, r.ribDesignY!!.ribEffectiveDepthMm, 1e-9)
+        assertEquals(247.0, r.ribDesignY!!.flexureReinforcement.requiredArea, 0.5)
+    }
+
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
         // ECP 203-2025 4-2-2-1-6(د)(2) p.4-23: limit = max(250, 2.5 ts, larger part/2) = max(250, 125, 300) = 300 mm.
         val inside = engine.design(beam)

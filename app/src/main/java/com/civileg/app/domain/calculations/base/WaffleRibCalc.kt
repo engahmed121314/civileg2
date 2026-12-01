@@ -97,7 +97,8 @@ object WaffleRibCalc {
         val dia = c.dia.toInt()
         val area = PI * dia * dia / 4.0
         val provided = c.n * area
-        val calcAtD = reqAs(ribHeight - coverMm - linkMm - dia / 2.0)
+        // The requirement belongs to the section that is designed: same effective depth as the layout and the capacity.
+        val calcAtD = reqAs(c.dUsed)
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
         var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
@@ -147,7 +148,7 @@ object WaffleRibCalc {
             providedArea = provided, requiredArea = if (calcAtD.isFinite()) calcAtD else Double.POSITIVE_INFINITY,
             ratio = provided / (ribWidth * c.dUsed)
         )
-        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe || sh.utilizationRatio.isNaN()) combinedUtil else maxOf(combinedUtil, 1.0001), warnings.toList(), codeNotes.toList(), c.layout.rows)
+        return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, if (safe || sh.utilizationRatio.isNaN()) combinedUtil else maxOf(combinedUtil, 1.0001), warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed)
     }
 
     private fun f(x: Double) = String.format("%.2f", x)

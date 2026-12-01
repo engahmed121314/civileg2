@@ -13,6 +13,7 @@
     <string name="wfs_shear">Rib shear, concrete only</string>
     <string name="wfs_shear_not_assessed">NOT ASSESSED: concrete-only shear not permitted at this depth, rib links required</string>
     <string name="wfs_as">As provided / required</string>
+    <string name="wfs_d">Effective depth d</string>
     <string name="wfs_check">Rib check</string>
     <string name="wfs_spacing">Rib spacing (mm)</string>
     <string name="wfs_width">Rib width (mm)</string>
