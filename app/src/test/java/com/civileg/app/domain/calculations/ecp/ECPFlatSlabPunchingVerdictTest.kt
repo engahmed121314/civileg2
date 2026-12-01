@@ -40,11 +40,13 @@ class ECPFlatSlabPunchingVerdictTest {
         val r = engine.design(FlatSlabInput())
         assertTrue(r.safetyChecks.none { it.name == "Punching outside drop panel" })
         assertTrue(r.safetyChecks.none { it.name == "Punching Shear" })
-        // Concrete only: Vu 846.1 > Vc 766.3 (fails alone). It is not a PASS row; the values stay in the result and the punching note,
-        // and the verdict row is the with-studs one below.
-        assertEquals(846.1, r.punchingShearVu, 846.1 * 0.01)
-        assertEquals(766.3, r.punchingShearVc, 766.3 * 0.01)
-        assertTrue(r.safetyChecks.none { it.name.startsWith("Punching, concrete only") })
+        // Concrete only: Vu 846.1 > Vc 766.3 (fails alone). The comparison is an informational row (never a verdict);
+        // the verdict row is the with-studs one below.
+        val conc = check(r, "Punching, concrete only (Eq 4-46): studs required")
+        assertEquals(846.1, conc.calculated, 846.1 * 0.01)
+        assertEquals(766.3, conc.limit, 766.3 * 0.01)
+        assertFalse(conc.passed)
+        assertTrue(conc.informational)
         // with studs (Eq 4-47): qsup = 1206 x 350 / (105 x 2476 x 1.15) = 1.412; min(0.537 + 1.412, 2.012) x 2476 x 219 = 1057 kN
         val c = check(r, "Punching shear with studs (Eq 4-47)")
         assertEquals(846.1, c.calculated, 846.1 * 0.01)

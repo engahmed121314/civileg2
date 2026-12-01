@@ -3159,6 +3159,7 @@
     <string name="fs_view_sec_b">Sec B-B</string>
     <string name="fs_view_bbs">BBS Table</string>
     <string name="fs_panel_plan_subtitle">Flat Slab Panel Plan</string>
+    <string name="chk_fs_punch_conc_318">Punching, concrete only (Table 22.6.5.2): studs required</string>
     <string name="chk_fs_punch_studs_318">Punching shear with studs (22.6.6, 22.6.8)</string>
     <string name="chk_fs_punch_outer">Punching outside drop panel</string>
     <string name="chk_fs_min_thk">Min. Thickness</string>
@@ -3171,6 +3172,7 @@
     <string name="chk_fs_ms_top_y">Mid-strip top (Y)</string>
     <string name="chk_fs_ms_bot_y">Mid-strip bottom (Y)</string>
     <string name="chk_fs_live_defl_318">Live deflection (estimate, Table 24.2.2)</string>
+    <string name="chk_fs_punch_conc_ecp">Punching, concrete only (Eq 4-46): studs required</string>
     <string name="chk_fs_punch_studs_ecp">Punching shear with studs (Eq 4-47)</string>
     <string name="chk_fs_defl_est">Deflection (estimate)</string>
     <string name="chk_fs_live_defl_est">Live deflection (estimate)</string>
