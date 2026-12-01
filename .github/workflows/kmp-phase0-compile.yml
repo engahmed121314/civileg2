@@ -1,0 +1,51 @@
+name: KMP phase 0 compile and core tests (standalone)
+
+# Runs only for the phase-0 engine-module review branch or by hand.
+# Compiles the app against the pure-Kotlin :core:calculations and runs the core tests.
+# No secrets, no signing. Android workflows are untouched.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "review/kmp-phase0-engine-module" ]
+    paths:
+      - "core/**"
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/kmp-phase0-compile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-core-tests:
+    name: :app compile + :core:calculations tests (JDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile app and run core tests (keep going to list every error)
+        run: ./gradlew :app:compileFreeDebugKotlin :core:calculations:test --continue --no-daemon --console=plain 2>&1 | tee /tmp/kmp-build.log; exit ${PIPESTATUS[0]}
+      - name: Compile error list
+        if: always()
+        run: |
+          echo "=== KMP-ERRORS (lines starting with e:) ==="
+          grep -a '^e: ' /tmp/kmp-build.log | sort -u || true
+          echo "=== END KMP-ERRORS ==="
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          t=f=e=s=0
+          for p in glob.glob('core/calculations/build/test-results/**/*.xml', recursive=True):
+              r=E.parse(p).getroot()
+              t+=int(r.get('tests',0)); f+=int(r.get('failures',0)); e+=int(r.get('errors',0)); s+=int(r.get('skipped',0))
+          print(f"KMP-TESTSUMMARY {t} tests, {f} failures, {e} errors, {s} skipped")
+          PY
