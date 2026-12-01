@@ -31,7 +31,9 @@ data class JoistDetailDraft(
                 values["partitionTime"]?.takeIf { it.isNotBlank() }?.let { it.toDoubleOrNull() ?: Double.NaN }, sensitivePartitions),
             detailing = seismicRequired?.let { JoistDetailCase.Detailing(coverMm, number("linkDiameter"), number("aggregate"),
                 integer("mainDiameter"), integer("barCount"), number("stockLength"), it,
-                number("leftSolid"), number("rightSolid")) }
+                number("leftSolid"), number("rightSolid")) },
+            enteredLinkDiameterMm = values["linkDiameter"]?.toDoubleOrNull(),
+            enteredMainBarDiameterMm = values["mainDiameter"]?.toIntOrNull()
         )
     }
 }

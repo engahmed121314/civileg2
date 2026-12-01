@@ -125,9 +125,13 @@ class HordiSlabViewModel @Inject constructor(
                     )
                 }
                 // ONE input path for bar sizes: the joist review card's link and main diameters feed the engine too.
+                // Entered diameters apply even while the seismic choice (and with it the detailing review block)
+                // is unanswered; the detailing block's own copy is the fallback for cases built without it.
                 // When the card leaves one empty or zero, the interface default is used and the result says so.
-                val cardLink = detailCase.detailing?.linkDiameterMm?.takeIf { it.isFinite() && it > 0.0 }
-                val cardMain = detailCase.detailing?.mainBarDiameterMm?.takeIf { it > 0 }?.toDouble()
+                val cardLink = detailCase.enteredLinkDiameterMm?.takeIf { it.isFinite() && it > 0.0 }
+                    ?: detailCase.detailing?.linkDiameterMm?.takeIf { it.isFinite() && it > 0.0 }
+                val cardMain = detailCase.enteredMainBarDiameterMm?.takeIf { it > 0 }?.toDouble()
+                    ?: detailCase.detailing?.mainBarDiameterMm?.takeIf { it > 0 }?.toDouble()
                 val linkDia = cardLink ?: HordiSlabDesign.DEFAULT_LINK_DIA_MM
                 val mainDia = cardMain ?: HordiSlabDesign.DEFAULT_MAIN_BAR_DIA_MM
                 val diaNote = "Bar sizes used by the calculation: link ${linkDia.toInt()} mm " +

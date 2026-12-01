@@ -13,7 +13,13 @@ data class JoistDetailCase(
     val rightSupport: Support? = null,
     val loadBasis: LoadBasis? = null,
     val serviceability: Serviceability? = null,
-    val detailing: Detailing? = null
+    val detailing: Detailing? = null,
+    /** Bar sizes typed into the review card, carried independently of the
+     * seismic-gated detailing block: they are engine inputs (effective depth,
+     * bar adoption) even while the detailing review stays incomplete.
+     */
+    val enteredLinkDiameterMm: Double? = null,
+    val enteredMainBarDiameterMm: Int? = null
 ) {
     enum class Restraint { SIMPLE, CONTINUOUS, FIXED, FREE }
     enum class SupportMaterial { CONCRETE, MASONRY, OTHER }
