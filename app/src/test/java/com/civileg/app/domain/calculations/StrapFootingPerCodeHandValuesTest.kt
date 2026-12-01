@@ -19,8 +19,10 @@ import org.junit.Test
  *  ACI (engine legacy: 0.33*sqrt(fcu), no phi, full perimeter): d = 225 holds (928 >= 709 kN); h = 300 (floor 300).
  *  SBC (Table 22.6.5.2, f'c = 20, phi 0.75, alpha_s 30 edge): h = 425.
  * Footing 2: all three give the 300 mm floor.
- * Bars on footing 1 (phi 16): ECP K = 151.26e6/(25*1000*300^2) = 0.0672, z = 275.4, As = 151.26e6/(360/1.15*275.4) = 1754.5 mm2/m x 2.55 m = 4474 mm2 -> 23 bars;
- *  ACI 2268.7 mm2/m -> 26 bars; SBC 1392.5 mm2/m -> 18 bars. Footing 2 (1.40 m): minimum steel governs, 8 bars in all three
+ * Bars on footing 1 (phi 16): ECP K = 151.26e6/(25*1000*300^2) = 0.0672, z = 275.4, As = 151.26e6/(360/1.15*275.4) = 1754.5 mm2/m x 2.55 m = 4474 mm2 -> 23 bars (110.9 mm);
+ *  ACI 2268.7 mm2/m x 2.55 m = 5785 mm2 -> 29 bars, which is 87.9 mm centre spacing, BELOW the 100 mm minimum: the selection keeps the 29 bars it
+ *  needs and reports the spacing instead of dropping to the 26 bars that fit (26 x 201 = 5228 mm2 was 557 mm2 short of its own requirement);
+ *  SBC 1392.5 mm2/m -> 18 bars (141.7 mm). Footing 2 (1.40 m): minimum steel governs, 8 bars in all three
  *  (ECP 565.49 mm2/m = 5 phi 12 per metre, ACI 450, SBC 600).
  * The ACI lane keeps the legacy hooks (no phi, f'c = fcu) because no ACI source for them has been verified; this test pins today's values, not a verdict on them.
  */
@@ -44,7 +46,7 @@ class StrapFootingPerCodeHandValuesTest {
         val r = ACIStrapFooting().design(inputs)
         assertEquals(300.0, r.footing1.thickness, 1e-9)
         assertEquals(300.0, r.footing2.thickness, 1e-9)
-        assertEquals(26, r.footing1.reinforcement.numberOfBars)
+        assertEquals(29, r.footing1.reinforcement.numberOfBars)  // was 26: the count the minimum spacing allowed, 557 mm2 short of the requirement
         assertEquals(8, r.footing2.reinforcement.numberOfBars)
     }
 
