@@ -158,7 +158,7 @@ fun WindLoadScreen(
                         FilterChip(
                             selected = selectedTerrain == tc,
                             onClick = { viewModel.onTerrainSelected(tc) },
-                            label = { AppText(tc.label, fontSize = 11.sp) }
+                            label = { AppText(windTerrainLabel(tc), fontSize = 11.sp) }
                         )
                     }
                 }
@@ -176,7 +176,7 @@ fun WindLoadScreen(
                         FilterChip(
                             selected = selectedShape == bs,
                             onClick = { viewModel.onShapeSelected(bs) },
-                            label = { AppText(bs.label, fontSize = 11.sp) }
+                            label = { AppText(windShapeLabel(bs), fontSize = 11.sp) }
                         )
                     }
                 }
@@ -230,7 +230,7 @@ fun WindLoadScreen(
                         FilterChip(
                             selected = selectedRoofType == rt,
                             onClick = { viewModel.onRoofTypeSelected(rt); roofSlope = viewModel.roofSlope.value ?: "0.0" },
-                            label = { AppText(rt.label, fontSize = 11.sp) }
+                            label = { AppText(windRoofLabel(rt), fontSize = 11.sp) }
                         )
                     }
                 }
@@ -330,7 +330,7 @@ private fun PresetRow(onPreset: (WindPreset) -> Unit) {
             WindPreset.entries.forEach { preset ->
                 SuggestionChip(
                     onClick = { onPreset(preset) },
-                    label = { AppText(preset.label, fontSize = 11.sp) },
+                    label = { AppText(windPresetLabel(preset), fontSize = 11.sp) },
                     icon = { Icon(Icons.Default.Apartment, contentDescription = null, modifier = Modifier.size(14.dp)) }
                 )
             }
@@ -665,3 +665,41 @@ private fun DrawScope.drawWindArrow(
         strokeWidth = strokeWidth
     )
 }
+
+@Composable
+private fun windTerrainLabel(tc: TerrainCategory): String = stringResource(
+    when (tc) {
+        TerrainCategory.SEA_COAST -> R.string.wind_terrain_sea_coast
+        TerrainCategory.OPEN_TERRAIN -> R.string.wind_terrain_open
+        TerrainCategory.SUBURBAN -> R.string.wind_terrain_suburban
+        TerrainCategory.URBAN -> R.string.wind_terrain_urban
+    }
+)
+
+@Composable
+private fun windShapeLabel(bs: BuildingShape): String = stringResource(
+    when (bs) {
+        BuildingShape.RECTANGULAR -> R.string.wind_shape_rect
+        BuildingShape.CIRCULAR -> R.string.wind_shape_circ
+        BuildingShape.L_SHAPED -> R.string.wind_shape_l
+    }
+)
+
+@Composable
+private fun windRoofLabel(rt: RoofType): String = stringResource(
+    when (rt) {
+        RoofType.FLAT -> R.string.wind_roof_flat
+        RoofType.GABLED -> R.string.wind_roof_gabled
+        RoofType.HIP -> R.string.wind_roof_hip
+    }
+)
+
+@Composable
+private fun windPresetLabel(preset: WindPreset): String = stringResource(
+    when (preset) {
+        WindPreset.LOW_RISE_RESIDENTIAL -> R.string.wind_preset_lowrise
+        WindPreset.HIGH_RISE_OFFICE -> R.string.wind_preset_highrise
+        WindPreset.WAREHOUSE -> R.string.wind_preset_warehouse
+        WindPreset.COASTAL_TOWER -> R.string.wind_preset_coastal
+    }
+)

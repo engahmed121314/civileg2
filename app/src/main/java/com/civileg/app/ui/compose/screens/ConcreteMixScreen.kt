@@ -210,7 +210,7 @@ fun ConcreteMixScreen(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 AppText(
-                    text = "Min cement: ${selectedExposure.minCement.toInt()} kg/m³  •  Max w/c: ${selectedExposure.maxWCRatio}  •  Min cover: ${selectedExposure.minCover.toInt()} mm",
+                    text = stringResource(R.string.cm_exposure_limits, "${selectedExposure.minCement.toInt()}", "${selectedExposure.maxWCRatio}", "${selectedExposure.minCover.toInt()}"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
