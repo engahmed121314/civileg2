@@ -73,3 +73,15 @@ fun localizedCheckName(name: String): String {
     val head = stringResource(base)
     return if (parts.size == 2) "$head - ${parts[1]}" else head
 }
+
+/**
+ * Same names for non-composable callers (the PDF report). Arabic build: the Arabic string, read with an Arabic configuration so it does not
+ * depend on which context the caller holds. English build, or a name that is not listed: the engine name unchanged.
+ */
+fun localizedCheckNameText(context: android.content.Context, name: String): String {
+    if (!com.civileg.app.utils.LocaleHelper.isArabic()) return name
+    val res = checkNameResources[name] ?: return name
+    val cfg = android.content.res.Configuration(context.resources.configuration)
+    cfg.setLocale(java.util.Locale("ar"))
+    return context.createConfigurationContext(cfg).getString(res)
+}

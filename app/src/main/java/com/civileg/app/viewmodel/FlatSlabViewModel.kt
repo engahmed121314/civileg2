@@ -202,7 +202,7 @@ class FlatSlabViewModel @Inject constructor(
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
-                        name = it.name, calculated = it.calculated, limit = it.limit,
+                        name = com.civileg.app.ui.compose.components.localizedCheckNameText(context, it.name), calculated = it.calculated, limit = it.limit,
                         unit = it.unit, passed = it.passed
                     )
                 }
