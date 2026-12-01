@@ -5,7 +5,6 @@ import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
 import kotlin.math.pow
 import kotlin.math.sqrt
 

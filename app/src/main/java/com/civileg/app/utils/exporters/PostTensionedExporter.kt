@@ -7,7 +7,7 @@ import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BbsRow
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
+import com.civileg.app.domain.calculations.utils.BoqRow
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.CalculationStep
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportConfig
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportType

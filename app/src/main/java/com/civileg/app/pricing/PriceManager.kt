@@ -25,10 +25,6 @@ enum class MaterialCategory {
     FINISHING, ELECTRICAL, PLUMBING, LABOR, EQUIPMENT, OTHER
 }
 
-enum class Currency {
-    EGP, USD, SAR, AED, KWD, QAR, OMR, BHD
-}
-
 object PriceManager {
     private const val PREFS_NAME = "price_prefs"
     private const val KEY_PRICES = "material_prices"

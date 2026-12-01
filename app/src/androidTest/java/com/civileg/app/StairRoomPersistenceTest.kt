@@ -28,7 +28,7 @@ class StairRoomPersistenceTest {
         var db = open()
         try {
             val projectId = db.projectDao().insertProject(Project(name = "Stair persistence diagnostic"))
-            val result = CalculatorEngine(SettingsManager(context)).designStaircase(
+            val result = CalculatorEngine().designStaircase(
                 CalculatorEngine.StairType.SINGLE_FLIGHT,4.0,150.0,300.0,5.0,4.0,25.0,360.0,12,
                 DesignCode.ECP,1400.0,StairSupportCondition.SIMPLY_SUPPORTED)
             assertNotNull(result.quantityReview)

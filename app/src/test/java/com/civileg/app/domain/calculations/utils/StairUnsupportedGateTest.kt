@@ -11,7 +11,7 @@ import org.junit.Test
 /** Unsupported stair cases must never be offered as a usable design by any consumer. */
 class StairUnsupportedGateTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     private fun design(type: CalculatorEngine.StairType) = engine.designStaircase(
         type = type, span = 4.0, riser = 150.0, tread = 300.0,
@@ -45,7 +45,7 @@ class StairUnsupportedGateTest {
 
 /** Consumers that run after a cantilever result exists must not throw (they run during composition). */
 class StairUnsupportedConsumersTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     @Test
     fun `cantilever result can be validated and summarised without throwing`() {

@@ -1,9 +1,7 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
-import kotlinx.parcelize.RawValue
-import com.civileg.app.utils.LocaleHelper
+import com.civileg.core.locale.LocaleProvider
+
 import kotlin.math.*
 
 // ============================================================================
@@ -17,19 +15,17 @@ import kotlin.math.*
  * @param y الإحداثي الرأسي (متر)
  * @param support نوع الارتكاز (إن وجد)
  */
-@Parcelize
 data class FrameNode(
     val id: Int,
     val x: Double,
     val y: Double,
     val support: SupportType = SupportType.Free
-) : Parcelable
+)
 
 /**
  * أنواع الارتكازات
  */
-@Parcelize
-enum class SupportType(val displayNameAr: String, val displayNameEn: String) : Parcelable {
+enum class SupportType(val displayNameAr: String, val displayNameEn: String) {
     Free("حر", "Free"),
     Pin("مفصلي", "Pin/Fixed Hinge"),
     Roller("بكرة", "Roller"),
@@ -37,7 +33,7 @@ enum class SupportType(val displayNameAr: String, val displayNameEn: String) : P
     VerticalRoller("بكرة رأسية", "Vertical Roller");
 
     /** Locale-aware display name */
-    val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+    val displayName: String get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
 
     fun isRestrained(dx: Boolean, dy: Boolean, rz: Boolean): Boolean = when (this) {
         Free -> false
@@ -67,19 +63,18 @@ enum class SupportType(val displayNameAr: String, val displayNameEn: String) : P
  * @param sectionProps خصائص المقطع (حسب نوع المادة)
  * @param name اسم اختياري للعضو
  */
-@Parcelize
 data class FrameMember(
     val id: Int,
     val nodeI: Int,
     val nodeJ: Int,
     val materialType: FrameMaterialType = FrameMaterialType.Concrete,
     val memberType: FrameMemberType = FrameMemberType.Beam,
-    val concreteSection: @RawValue ConcreteSectionProps? = null,
+    val concreteSection: ConcreteSectionProps? = null,
     val steelSectionName: String? = null,
     val name: String = "",
     val releaseI: Boolean = false,
     val releaseJ: Boolean = false
-) : Parcelable {
+) {
     /** طول العضو (يُحسب من الإحداثيات) */
     fun getLength(nodes: List<FrameNode>): Double {
         val ni = nodes.find { it.id == nodeI } ?: return 0.0
@@ -119,7 +114,6 @@ data class FrameMember(
  * @param dimensionType نوع البعد (محاذٍ للعضو، أفقي، رأسي)
  * @param textOverride نص مخصص (اختياري) - إذا فارغ يُحسب تلقائيًا
  */
-@Parcelize
 data class Dimension(
     val id: Int,
     val point1Id: Int,
@@ -127,7 +121,7 @@ data class Dimension(
     val offsetDistance: Double = 0.5, // متر
     val dimensionType: DimensionType = DimensionType.Aligned,
     val textOverride: String = ""
-) : Parcelable {
+) {
 
     /** نص البعد للعرض */
     fun getDisplayText(nodes: List<FrameNode>): String {
@@ -142,46 +136,42 @@ data class Dimension(
     }
 }
 
-@Parcelize
-enum class DimensionType(val displayNameAr: String, val displayNameEn: String) : Parcelable {
+enum class DimensionType(val displayNameAr: String, val displayNameEn: String) {
     Aligned("محاذٍ", "Aligned"),
     Horizontal("أفقي", "Horizontal"),
     Vertical("رأسي", "Vertical");
 
     /** Locale-aware display name */
-    val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+    val displayName: String get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
 }
 
-@Parcelize
-enum class FrameMaterialType(val displayNameAr: String, val displayNameEn: String) : Parcelable {
+enum class FrameMaterialType(val displayNameAr: String, val displayNameEn: String) {
     Concrete("خرسانة", "Concrete"),
     Steel("حديد", "Steel");
 
     /** Locale-aware display name */
-    val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+    val displayName: String get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
 }
 
-@Parcelize
-enum class FrameMemberType(val displayNameAr: String, val displayNameEn: String) : Parcelable {
+enum class FrameMemberType(val displayNameAr: String, val displayNameEn: String) {
     Beam("كمر", "Beam"),
     Column("عمود", "Column"),
     Brace("كمرية", "Brace");
 
     /** Locale-aware display name */
-    val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+    val displayName: String get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
 }
 
 /**
  * خصائص المقطع الخرساني
  */
-@Parcelize
 data class ConcreteSectionProps(
     val width: Double,         // mm - عرض المقطع (b)
     val depth: Double,         // mm - عمق المقطع (h)
     val fcu: Double = 25.0,    // MPa - مقاومة الضغط للخرسانة
     val fy: Double = 400.0,    // MPa - مقاومة التسليح
     val cover: Double = 50.0   // mm - غطاء الخرسانة
-) : Parcelable {
+) {
     val effectiveDepth: Double get() = depth - cover - 10.0 // تقريباً (خصم الغطاء + نصف قطر السيخ)
     val area: Double get() = width * depth                    // mm²
     val inertia: Double get() = width * depth.pow(3) / 12.0   // mm⁴ (عزم القصور الذاتي)
@@ -194,29 +184,26 @@ data class ConcreteSectionProps(
 /**
  * حمولة على عقدة
  */
-@Parcelize
 data class NodalLoad(
     val nodeId: Int,
     val fx: Double = 0.0,      // kN - قوة أفقية
     val fy: Double = 0.0,      // kN - قوة رأسية (موجب لأعلى)
     val mz: Double = 0.0,      // kN.m - عزم دوران
     val loadCase: String = "DL" // DL, LL, WL
-) : Parcelable
+)
 
 /**
  * حمولة على عضو
  */
-@Parcelize
 data class MemberLoad(
     val memberId: Int,
     val loadType: MemberLoadType = MemberLoadType.UDL,
     val value: Double = 0.0,     // kN/m أو kN حسب النوع
     val position: Double = 0.0,  // موقع الحمولة من بداية العضو (متر) — ولنوع Trapezoidal: طول الارتفاع من كل طرف (0 < position ≤ L/2)
     val loadCase: String = "DL"  // DL, LL, WL
-) : Parcelable
+)
 
-@Parcelize
-enum class MemberLoadType(val displayNameAr: String, val displayNameEn: String) : Parcelable {
+enum class MemberLoadType(val displayNameAr: String, val displayNameEn: String) {
     UDL("توزيع منتظم", "Uniform Distributed Load"),
     PointLoad("حمولة مركزة", "Point Load"),
     Moment("عزم", "Applied Moment"),
@@ -237,7 +224,7 @@ enum class MemberLoadType(val displayNameAr: String, val displayNameEn: String) 
     Trapezoidal("شبه منحرف (بلاطة)", "Trapezoidal (two-way slab)");
 
     /** Locale-aware display name */
-    val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+    val displayName: String get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
 }
 
 // ============================================================================
@@ -247,7 +234,6 @@ enum class MemberLoadType(val displayNameAr: String, val displayNameEn: String) 
 /**
  * نتيجة تحليل العقدة (إزاحات + ردود الأفعال)
  */
-@Parcelize
 data class NodeResult(
     val nodeId: Int,
     val dx: Double = 0.0,        // m - الإزاحة الأفقية
@@ -256,12 +242,11 @@ data class NodeResult(
     val reactionFx: Double = 0.0, // kN - رد فعل أفقي
     val reactionFy: Double = 0.0, // kN - رد فعل رأسي
     val reactionMz: Double = 0.0  // kN.m - رد فعل عزم
-) : Parcelable
+)
 
 /**
  * نتيجة تحليل العضو (قوى داخلية عند النهايات)
  */
-@Parcelize
 data class MemberEndForces(
     val memberId: Int,
     // قوى عند بداية العضو (Node I)
@@ -272,7 +257,7 @@ data class MemberEndForces(
     val fj_x: Double = 0.0,     // kN - محورية عند J
     val fj_y: Double = 0.0,     // kN - قص عند J
     val mj_z: Double = 0.0      // kN.m - عزم عند J
-) : Parcelable {
+) {
     val maxMoment: Double get() = maxOf(kotlin.math.abs(mi_z), kotlin.math.abs(mj_z))
     val maxShear: Double get() = maxOf(kotlin.math.abs(fi_y), kotlin.math.abs(fj_y))
     val axialForce: Double get() = kotlin.math.abs(fi_x)
@@ -281,16 +266,14 @@ data class MemberEndForces(
 /**
  * نقطة على مخطط القوى الداخلية (للرسم)
  */
-@Parcelize
 data class DiagramPoint(
     val x: Double,   // الموقع على العضو (من 0 إلى L)
     val value: Double // قيمة القوة (عزم/قص/محوري)
-) : Parcelable
+)
 
 /**
  * مخطط القوى الداخلية لعضو واحد
  */
-@Parcelize
 data class MemberDiagram(
     val memberId: Int,
     val momentDiagram: List<DiagramPoint> = emptyList(),     // kN.m
@@ -299,12 +282,11 @@ data class MemberDiagram(
     val maxMoment: Double = 0.0,
     val maxShear: Double = 0.0,
     val maxAxial: Double = 0.0
-) : Parcelable
+)
 
 /**
  * نتيجة التصميم لعضو خرساني
  */
-@Parcelize
 data class ConcreteMemberDesignResult(
     val memberId: Int,
     val memberName: String,
@@ -331,12 +313,11 @@ data class ConcreteMemberDesignResult(
     val isSafe: Boolean = true,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
-) : Parcelable
+)
 
 /**
  * نتيجة التصميم لعضو معدني
  */
-@Parcelize
 data class SteelMemberDesignResult(
     val memberId: Int,
     val memberName: String,
@@ -360,12 +341,11 @@ data class SteelMemberDesignResult(
     val isSafe: Boolean = true,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
-) : Parcelable
+)
 
 /**
  * نتيجة التحليل الكاملة
  */
-@Parcelize
 data class FrameAnalysisResult(
     val nodeResults: List<NodeResult> = emptyList(),
     val memberEndForces: List<MemberEndForces> = emptyList(),
@@ -382,7 +362,7 @@ data class FrameAnalysisResult(
     val equilibriumMz: Double = 0.0,
     // ── المرحلة الثانية (C9): مغلف القوى عبر توافيق الأحمال ──
     val loadEnvelopes: List<MemberForceEnvelope> = emptyList()
-) : Parcelable {
+) {
     val hasResults: Boolean get() = isSolved && errorMessage == null
 }
 
@@ -391,7 +371,6 @@ data class FrameAnalysisResult(
  * القيم signed: maxMoment أقصى عزم موجب (ساغنج)، minMoment أدنى عزم سالب (هوجنج)،
  * maxAxial شد (+) و minAxial ضغط (−).
  */
-@Parcelize
 data class MemberForceEnvelope(
     val memberId: Int,
     val maxMoment: Double,          // kN.m — أقصى عزم (موجب/ساغنج)
@@ -401,12 +380,11 @@ data class MemberForceEnvelope(
     val maxAxial: Double,           // kN — شد (+)
     val minAxial: Double,           // kN — ضغط (−)
     val governingCombination: String // اسم التوفيق الحاكم (أقصى |عزم|)
-) : Parcelable
+)
 
 /**
  * إعدادات التحليل
  */
-@Parcelize
 data class FrameAnalysisSettings(
     val designCode: DesignCode = DesignCode.ECP,
     val steelFy: Double = 355.0,      // MPa - إجهاد الخضوع للحديد
@@ -418,7 +396,7 @@ data class FrameAnalysisSettings(
     val loadCombinations: List<LoadCombinationFrame> = defaultLoadCombinations(DesignCode.ECP),
     // C10: تضمين الوزن الذاتي للأعضاء كحمولة موزعة (خرسانة γ=25 kN/m³، حديد من weight kg/m × g)
     val includeSelfWeight: Boolean = false
-) : Parcelable {
+) {
     companion object {
         /**
          * Code-appropriate ULS gravity/wind combinations (DL/LL/WL schema).
@@ -457,10 +435,9 @@ data class FrameAnalysisSettings(
     }
 }
 
-@Parcelize
 data class LoadCombinationFrame(
     val name: String,
     val dlFactor: Double,
     val llFactor: Double,
     val wlFactor: Double
-) : Parcelable
+)

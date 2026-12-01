@@ -17,7 +17,7 @@ import org.junit.Test
  */
 class CalculatorEngineInputGuardTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     // ─── calculateStrapFooting ───────────────────────────────────────────
 

@@ -1,5 +1,7 @@
 package com.civileg.app.utils.exporters
 
+import com.civileg.app.domain.calculations.utils.BoqRow
+
 import com.civileg.app.domain.entities.DesignCode
 
 import android.content.Context
@@ -84,13 +86,6 @@ object ProfessionalEnglishPdfReporter {
         val count: Int,
         val totalLengthMm: Double,
         val weightKg: Double
-    )
-
-    data class BoqRow(
-        val item: String,
-        val description: String,
-        val unit: String,
-        val quantity: Double
     )
 
     data class CalculationStep(

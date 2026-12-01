@@ -18,7 +18,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
  */
 class SteelWarehouseInputGuardTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     private fun valid(over: (SteelWarehouseInputs) -> SteelWarehouseInputs = { it }) = over(
         SteelWarehouseInputs(

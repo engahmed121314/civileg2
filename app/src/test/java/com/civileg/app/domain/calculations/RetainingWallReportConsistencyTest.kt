@@ -30,7 +30,7 @@ import kotlin.math.tan
  */
 class RetainingWallReportConsistencyTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     private fun ecpReportCase() = engine.designRetainingWall(
         height = 4.0, soilDensity = 18.0, frictionAngle = 30.0, surcharge = 10.0,

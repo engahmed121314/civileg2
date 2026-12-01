@@ -1,8 +1,6 @@
 package com.civileg.app.domain.calculations.base
 
-import android.os.Parcelable
 import com.civileg.app.domain.entities.ReinforcementResult
-import kotlinx.parcelize.Parcelize
 
 interface TankDesign {
     fun calculateTank(
@@ -23,7 +21,6 @@ enum class TankType {
     RECTANGULAR, CIRCULAR
 }
 
-@Parcelize
 data class TankResult(
     val wallThickness: Double,
     val baseThickness: Double,
@@ -45,14 +42,13 @@ data class TankResult(
     val warnings: List<String> = emptyList(),
     /** Cover the engine used (mm); 0 = not recorded. */
     val coverMm: Double = 0.0
-) : Parcelable {
+) {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }
     /** False when any part of the tank is outside the sourced scope. [isSafe] alone does not say the tank is fully assessed. */
     val assessmentComplete: Boolean get() = safetyChecks.none { it.notAssessed }
 }
 
-@Parcelize
 data class TankSafetyCheck(
     val name: String,
     val value: Double,
@@ -62,4 +58,4 @@ data class TankSafetyCheck(
     val description: String = "",
     /** True when the check could not be assessed from a sourced method (outside scope). It is neither a pass nor a strength failure. */
     val notAssessed: Boolean = false
-) : Parcelable
+)

@@ -1,10 +1,6 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
-import kotlinx.parcelize.RawValue
 
-@Parcelize
 data class SteelWarehouseInputs(
     val span: Double,              // m
     val length: Double,            // m
@@ -48,9 +44,8 @@ data class SteelWarehouseInputs(
     val braceFyMpa: Double? = null,
     val braceFuMpa: Double? = null,
     val braceNetAreaMm2: Double? = null
-) : Parcelable
+)
 
-@Parcelize
 data class SteelWarehouseAnalysisResult(
     val mainFrame: MainFrameResult,
     val secondaryMembers: SecondaryMembersResult,
@@ -71,24 +66,22 @@ data class SteelWarehouseAnalysisResult(
     // Mezzanine Result
     val mezzanineArea: Double = 0.0,
     val mezzanineSteelWeight: Double = 0.0,
-    val calculationTrace: @RawValue List<String> = emptyList(),
+    val calculationTrace: List<String> = emptyList(),
     val footingPreliminary: FootingPlanPreliminary? = null,
     val bracing: BracingPreliminary? = null,
     /** Everything this result does NOT design or check. A pass is never a complete structural design while this is non-empty. */
     val notDesigned: List<String> = emptyList(),
     /** Which members the totalWeight / weightPerM2 / claddingless figures cover. PARTIAL: never a complete-project total. */
     val weightBasis: String = ""
-) : Parcelable
+)
 
-@Parcelize
 data class LoadDiagramData(
     val verticalLoads: List<Pair<Double, Double>>, // Position (x), Load Value (kN/m)
     val horizontalLoads: List<Pair<Double, Double>>, // Height (y), Load Value (kN/m)
     val momentDiagram: List<Pair<Double, Double>>,
     val shearDiagram: List<Pair<Double, Double>>
-) : Parcelable
+)
 
-@Parcelize
 data class MainFrameResult(
     /** Null when the user entered no column section: no default is assumed, the column is not designed. */
     val columnSection: SteelSectionType?,
@@ -105,32 +98,29 @@ data class MainFrameResult(
     val floorBeamSection: SteelSectionType? = null,
     val floorBeamMaxMoment: Double = 0.0,
     val floorBeamIsSafe: Boolean = true
-) : Parcelable
+)
 
-@Parcelize
 data class SecondaryMembersResult(
     /** Entered sections only (null = none entered, not designed). An entered section is not a checked design. */
     val purlinSection: SteelSectionType?,
     val bracingSection: SteelSectionType?,
     /** Geometry only: purlin lines from the purlin spacing input, times bays. */
     val purlinCount: Int
-) : Parcelable
+)
 
-@Parcelize
 data class SteelConnectionDetail(
     val name: String,
     val type: ConnectionType,
     val capacity: Double,
     val demand: Double,
     val isSafe: Boolean
-) : Parcelable
+)
 
 /**
  * Preliminary column footing PLAN size from vertical gravity service load only.
  * Wind uplift, horizontal thrust, overturning, sliding, punching/flexure, thickness and
  * reinforcement are NOT ASSESSED. Null soil bearing => issued=false with a reason.
  */
-@Parcelize
 data class FootingPlanPreliminary(
     val issued: Boolean,
     val reason: String? = null,
@@ -138,9 +128,8 @@ data class FootingPlanPreliminary(
     val allowableBearingKnM2: Double = 0.0,     // kN/m2, user input
     val requiredAreaM2: Double = 0.0,
     val squareSideMm: Double = 0.0              // rounded up to 50 mm
-) : Parcelable
+)
 
-@Parcelize
 data class BracingPreliminary(
     val issued: Boolean,
     val reason: String? = null,
@@ -167,4 +156,4 @@ data class BracingPreliminary(
     /** ECP 205 LRFD 2008 Table 2.3 slenderness limit result (ECP selection only), else null. */
     val slendernessCheck: String? = null,
     val lines: List<String> = emptyList()
-) : Parcelable
+)

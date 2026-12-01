@@ -19,7 +19,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
  */
 class SteelConnectionToolTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
     private val boltDia = 20.0
     private val boltGrade = BoltGrade.GRADE_8_8
 

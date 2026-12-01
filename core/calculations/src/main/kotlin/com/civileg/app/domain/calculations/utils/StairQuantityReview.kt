@@ -1,20 +1,16 @@
 package com.civileg.app.domain.calculations.utils
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
 /** Net flight steel only. These are not cutting lengths or a fabrication BBS. */
-@Parcelize
 data class StairNetBarSet(
     val diameterMm: Int,
     val count: Int,
     val netFlightLengthMm: Double,
     val totalNetWeightKg: Double
-) : Parcelable
+)
 
-@Parcelize
 data class StairQuantityReview(
     val main: StairNetBarSet,
     val distribution: StairNetBarSet,
@@ -27,7 +23,7 @@ data class StairQuantityReview(
         "Support anchorage, bends, laps, top steel and landing steel are not quantified",
         "Bar count closes both covered edge lines with actual spacing no greater than the design spacing"
     )
-) : Parcelable
+)
 
 object StairQuantityReviewer {
     fun review(widthMm: Double, runMm: Double, riseMm: Double, coverMm: Double,

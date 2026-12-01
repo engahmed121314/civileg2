@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.civileg.app.data.local.PreferencesManager
 import com.civileg.app.db.*
 import com.civileg.app.data.repository.ProjectRepositoryImpl
+import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.repository.ProjectRepository
 import dagger.Module
 import dagger.Provides
@@ -95,4 +96,8 @@ object AppModule {
         return ProjectRepositoryImpl(projectDao, preferencesManager)
     }
 
+    // CalculatorEngine lives in the pure :core:calculations module and has no Hilt annotations.
+    @Provides
+    @Singleton
+    fun provideCalculatorEngine(): CalculatorEngine = CalculatorEngine()
 }

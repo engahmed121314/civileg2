@@ -25,5 +25,7 @@ kotlin {
 }
 
 dependencies {
+    // Flow in domain/repository/ProjectRepository (pure Kotlin, multiplatform).
+    api(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }

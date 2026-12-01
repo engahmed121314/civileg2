@@ -15,7 +15,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
  */
 class SteelMemberCodeDivergenceTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     private val section = SteelSectionType.ISection(
         h = 300.0, bf = 150.0, tf = 10.7, tw = 7.1,

@@ -7,7 +7,7 @@ import io.mockk.mockk
 
 class BeamShearUnitContractTest {
     @Test fun `wrapper shear capacity uses square millimetres per millimetre and exact link text`() {
-        val engine=CalculatorEngine(mockk(relaxed = true))
+        val engine=CalculatorEngine()
         for(code in DesignCode.entries) {
             val r=engine.designBeam(250.0,600.0,5.0,25.0,400.0,15.0,10.0,16,code)
             val d=600.0-(if(code==DesignCode.SBC) 50.0 else 40.0)-r.stirrups.diameter-maxOf(16,r.reinforcementTop.diameter,r.reinforcementBottom.diameter)/2.0

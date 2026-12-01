@@ -1,8 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
-import android.content.Context
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
-import com.civileg.app.pricing.PriceManager
 import com.civileg.app.pricing.Currency
 
 /**
@@ -63,53 +61,6 @@ object ComprehensiveCostManager {
         val concreteVolumeM3: Double,
         val steelWeightKg: Double
     )
-
-    // ════════════════════════════════════════════════════════════════════════════
-    // Variable Pricing — بناء الأسعار ديناميكياً من PriceManager
-    // ════════════════════════════════════════════════════════════════════════════
-
-    /**
-     * يبني [MaterialPrices] من [PriceManager] بناءً على الأسعار المحفوظة في SharedPreferences
-     * (أو المحدثة من الإنترنت). إذا لم يوجد سعر محفوظ يُستخدم افتراضي (fallback).
-     *
-     * هذه الدالة هي مدخلة "التسعير المالي المتغير" — الأسعار لا تُركّب في الكود بل تُقرأ من
-     * إعدادات المستخدم ويمكن تحديثها anytime عبر PriceManager.updatePrice / updatePricesFromInternet.
-     */
-    fun materialPricesFromContext(context: Context): MaterialPrices {
-        val pm = PriceManager
-
-        // سعر الحديد للطن (EGP/ton) — المعرّف steel_16 كمرجع قياسي
-        val steelPricePerTon = pm.getMaterialPrice(context, "steel_16")?.price ?: 28000.0
-
-        // سعر الخرسانة للمتر المكعب (EGP/m3) — C25 كافتراضي
-        val concretePricePerM3 = pm.getMaterialPrice(context, "conc_c25")?.price ?: 1200.0
-
-        // سعر الرمل للمتر المكعب (EGP/m3)
-        val sandPricePerM3 = pm.getMaterialPrice(context, "sand")?.price ?: 250.0
-
-        // سعر السن/الزلط للمتر المكعب (EGP/m3)
-        val gravelPricePerM3 = pm.getMaterialPrice(context, "agg_20")?.price ?: 350.0
-
-        // سعر الأسمنت للطن → تحويل إلى كيس 50 كجم
-        val cementPricePerTon = pm.getMaterialPrice(context, "cement_ordinary")?.price ?: 2200.0
-        val cementPricePerBag = cementPricePerTon * 0.05 // 50 kg = 0.05 ton
-
-        // سعر الشدات الخشبية للمتر المربع (EGP/m2)
-        val formworkPricePerM2 = pm.getMaterialPrice(context, "formwork_wood")?.price ?: 280.0
-
-        // تكلفة العمل للمتر المكعب (EGP/m3) — fallback إذا لم يوجد سعر عمل منفصل
-        val laborCostPerM3 = pm.getMaterialPrice(context, "labor_concrete")?.price ?: 300.0
-
-        return MaterialPrices(
-            steelPricePerTon = steelPricePerTon,
-            concretePricePerM3 = concretePricePerM3,
-            sandPricePerM3 = sandPricePerM3,
-            gravelPricePerM3 = gravelPricePerM3,
-            cementPricePerBag = cementPricePerBag,
-            laborCostPerM3 = laborCostPerM3,
-            formworkPricePerM2 = formworkPricePerM2
-        )
-    }
 
     private fun item(name: String, unit: String, qty: Double, unitPrice: Double): BOQItem =
         BOQItem(name, unit, qty, unitPrice)

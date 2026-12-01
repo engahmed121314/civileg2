@@ -9,7 +9,7 @@ import org.junit.Test
 
 /** Plumbing of the ECP solid-slab verdict, cover, exposure class and top mesh. Hand values: ECP 203-2025 Table 4-13 p.4-72, 4-3-2-4 p.4-72, Eq 4-82 p.4-66, 6-2-1-2-3 item 9 p.6-7. */
 class ECPSolidSlabVerdictTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     private fun solve(t: Double, exposure: Int = 1, confirmed: Boolean, fcu: Double = 25.0) = engine.designSlab(
         lx = 4.0, ly = 5.0, deadLoad = 2.5, liveLoad = 3.0, fcu = fcu, fy = 400.0, ts = t, preferredDiameter = 12,

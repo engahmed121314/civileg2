@@ -15,7 +15,7 @@ import org.junit.Test
  * Mu,neg = 940.3 kN.m (ECPCombinedFootingHandCheckTest), As,top = 8240 mm2 = 82.40 cm2.
  */
 class ECPCombinedTopMatMappingTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     @Test fun facadeCarriesTheTopMatSteel() {
         // Factored interface loads (the convention of this path): 1500/1800 kN = 1000/1200 service x 1.5.

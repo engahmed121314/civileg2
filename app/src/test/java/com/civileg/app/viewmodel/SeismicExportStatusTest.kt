@@ -47,7 +47,7 @@ class SeismicExportStatusTest {
     }
 
     @Test fun nonEcpLiveCalculationIsWithheld() {
-        val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
+        val engine = CalculatorEngine()
         val input = CalculatorEngine.SeismicInput(0.2, 1.0, "C", 15.0, 5000.0, "Frames", 5.0)
         for (code in listOf(DesignCode.ACI, DesignCode.SBC)) {
             try { engine.calculateSeismicLoads(input, code); fail("$code must be withheld") }

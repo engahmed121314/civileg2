@@ -12,7 +12,7 @@ import org.junit.Test
  * They are consistency checks against the engine, not independent hand calculations.
  */
 class PlanQuantitiesTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
     private val q = PlanQuantities(engine)
     private val col = ColumnTypeDef("CT1", "CT1", 300.0, 600.0, 1200.0, 30.0, 400.0, DesignCode.ECP)
 

@@ -119,7 +119,7 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun floorSupportConfirmationFlowsThroughTheEngine() {
-        val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
+        val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine()
         val un = eng.designTank(EngTankType.RECTANGULAR_ELEVATED, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
         assertFalse(un.floorSupportConfirmed)
         assertTrue(un.safetyChecks.first { it.name == "Floor Support Confirmation" }.notAssessed)
@@ -138,7 +138,7 @@ class ECPTankHandCheckTest {
     }
 
     @Test fun engineVerdictLabels() {
-        val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
+        val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine()
         val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
         assertEquals("NOT ASSESSED", ground.safetyCheck)
         assertFalse(ground.codeAcceptanceComplete)

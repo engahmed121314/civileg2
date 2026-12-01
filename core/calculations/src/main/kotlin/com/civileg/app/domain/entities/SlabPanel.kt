@@ -1,22 +1,20 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import com.civileg.app.utils.LocaleHelper
-import kotlinx.parcelize.Parcelize
+import com.civileg.core.locale.LocaleProvider
+
 import kotlin.math.atan2
 
 enum class SlabDistribution(val displayNameAr: String, val displayNameEn: String) {
     OneWay("اتجاه واحد", "One-way"),
     TwoWay("اتجاهين", "Two-way");
 
-    val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+    val displayName: String get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
 }
 
 /**
  * A rectangular slab panel bounded by four joints in counter-clockwise order.
  * The panel load is distributed to the surrounding members at solve time.
  */
-@Parcelize
 data class SlabPanel(
     val id: Int,
     val nodeIds: List<Int>,
@@ -24,7 +22,7 @@ data class SlabPanel(
     val loadKNm2: Double = 0.0,
     val loadCase: String = "DL",
     val distribution: SlabDistribution = SlabDistribution.TwoWay
-) : Parcelable
+)
 
 /**
  * Orders four selected joint IDs into a simple polygon (angular order around the centroid).

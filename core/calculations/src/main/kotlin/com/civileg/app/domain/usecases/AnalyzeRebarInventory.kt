@@ -1,7 +1,6 @@
 package com.civileg.app.domain.usecases
 
 import com.civileg.app.domain.entities.*
-import javax.inject.Inject
 import kotlin.math.*
 
 /**
@@ -15,7 +14,7 @@ import kotlin.math.*
  * - Post-optimization with multi-piece swaps (not just smallest-piece)
  * - Grouped leftover usage in optimizeWithLeftovers
  */
-class AnalyzeRebarInventory @Inject constructor() {
+class AnalyzeRebarInventory {
 
     companion object {
         const val KERF_MM = 3.0

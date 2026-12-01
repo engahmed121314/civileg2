@@ -187,7 +187,7 @@ class EngineeringDetailExpansionTest {
 
     // ─── Beam / column traceability ──────────────────────────────────────
 
-    private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     @Test
     fun `beam result exposes calculation steps, warnings and code notes`() {

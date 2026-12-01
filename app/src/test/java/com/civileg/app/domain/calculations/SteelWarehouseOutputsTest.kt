@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SteelWarehouseOutputsTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
     private val col = SteelSectionType.ISection(h = 300.0, bf = 300.0, tf = 14.0, tw = 8.5, grade = SteelGrade.ST37, customName = "COL")
     private val raf = SteelSectionType.ISection(h = 330.0, bf = 160.0, tf = 11.5, tw = 7.5, grade = SteelGrade.ST37, customName = "RAF")
 
@@ -39,7 +39,7 @@ class SteelWarehouseOutputsTest {
 }
 
 class SteelWarehouseFootingTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
     private fun inp(q: Double?) = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 7.0,
         baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5, allowableSoilBearingKnM2 = q)
 
@@ -62,7 +62,7 @@ class SteelWarehouseFootingTest {
 }
 
 class SteelWarehouseBracingTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
     private fun inp(h: Double?, bays: List<Int>? = null) = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0,
         ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5, bracedBays = bays, bracingLateralLoadKn = h,
         overrideBraceSection = SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160"))
@@ -130,7 +130,7 @@ class SteelWarehouseBracingTest {
 }
 
 class SteelWarehouseHonestStateTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
     private fun base() = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5)
 
     @Test fun noDefaultColumnPurlinOrBraceSection() {
@@ -158,7 +158,7 @@ class SteelWarehouseHonestStateTest {
 }
 
 class SteelWarehouseBraceIssueTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
     private val c160 = SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160")
     private fun inp(code: DesignCode, h: Double?, fy: Double?, fu: Double?, ae: Double?) = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0,
         ridgeHeight = 7.0, baySpacing = 6.0, code = code, overrideBraceSection = c160, bracingLateralLoadKn = h, braceFyMpa = fy, braceFuMpa = fu, braceNetAreaMm2 = ae)
@@ -198,7 +198,7 @@ class SteelWarehouseAngleBraceTest {
     }
 
     @Test fun angleBraceSlendernessUsesPrincipalAxis() {
-        val engine = CalculatorEngine(mockk(relaxed = true))
+        val engine = CalculatorEngine()
         val l = SteelSectionType.LSection(legA = 100.0, legB = 100.0, thickness = 10.0, grade = SteelGrade.ST37, customName = "L 100x100x10")
         val b = engine.designSteelWarehouse(SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 7.0, baySpacing = 6.0,
             code = DesignCode.ECP, overrideBraceSection = l)).bracing!!

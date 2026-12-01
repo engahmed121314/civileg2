@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class StaleResultViewModelTest {
 
-    private fun engine() = spyk(CalculatorEngine(mockk(relaxed = true)))
+    private fun engine() = spyk(CalculatorEngine())
     private val repo = mockk<DesignRepository>(relaxed = true)
 
     @Test

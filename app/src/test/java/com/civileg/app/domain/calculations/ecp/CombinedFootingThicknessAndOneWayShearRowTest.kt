@@ -20,7 +20,7 @@ import org.junit.Test
  * So the failing check the page used to hide behind an unsafe verdict is the one a 100 mm thickening answers.
  */
 class CombinedFootingThicknessAndOneWayShearRowTest {
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     private fun design(combinedThickness: Double? = null) = engine.calculateFooting(
         CalculatorEngine.FootingType.COMBINED, 1500.0, 25.0, 360.0, 200.0, 400.0, 500.0, DesignCode.ECP,

@@ -38,6 +38,8 @@ class CivilEGApplication : Application() {
         // Initialize LocaleHelper with app context so enum displayName properties
         // can query the current language without needing a Context parameter.
         LocaleHelper.initApplicationContext(this)
+        // The pure engine module asks this provider for the UI language (was LocaleHelper.isArabic()).
+        com.civileg.core.locale.LocaleProvider.register { LocaleHelper.isArabic() }
 
         // AdMob (UMP consent + SDK init) is started from SplashActivity via AdManager.
 

@@ -244,7 +244,7 @@ class ExportManager(private val context: Context) {
         drawing: DxfDrawable? = null,
         calculationSteps: List<DomainCalculationStep> = emptyList(),
         bbsEntries: List<BbsEntry> = emptyList(),
-        boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
+        boqRows: List<com.civileg.app.domain.calculations.utils.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,

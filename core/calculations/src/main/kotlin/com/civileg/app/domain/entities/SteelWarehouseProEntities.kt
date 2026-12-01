@@ -1,9 +1,6 @@
 package com.civileg.app.domain.entities
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 
-@Parcelize
 data class BOMItem(
     val description: String,
     val category: String,
@@ -12,9 +9,8 @@ data class BOMItem(
     val weightKg: Double,
     /** null = NOT ISSUED (no verified unit rate). Never 0.0. */
     val totalCost: Double?
-) : Parcelable
+)
 
-@Parcelize
 data class SteelWarehouseProResult(
     val codeName: String,
     val tributaryAreaM2: Double,
@@ -32,4 +28,4 @@ data class SteelWarehouseProResult(
     val billOfMaterials: List<BOMItem> = emptyList(),
     /** null = NOT ISSUED (no verified unit rate). Duration and safety score were invented values and are removed. */
     val totalCost: Double? = null
-) : Parcelable
+)

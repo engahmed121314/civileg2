@@ -19,7 +19,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
  */
 class SolidSlabCodeDivergenceTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     /** ECP, ACI (from SBC 304 text, labelled) and SBC. */
     private val designCodes = listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)

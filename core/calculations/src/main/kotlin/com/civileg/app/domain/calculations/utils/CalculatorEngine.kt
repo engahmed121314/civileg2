@@ -1,9 +1,8 @@
 package com.civileg.app.domain.calculations.utils
 
-import com.civileg.app.utils.LocaleHelper
-import com.civileg.app.utils.SettingsManager
+import com.civileg.core.locale.LocaleProvider
+
 import com.civileg.app.utils.SteelTables
-import android.os.Parcelable
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.aci.AISCSteelDesignEngine
@@ -34,20 +33,13 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.calculations.base.FootingDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.core.engineering.StrapFootingDesignEngine
-import kotlinx.parcelize.Parcelize
-import kotlinx.parcelize.RawValue
-import javax.inject.Inject
-import javax.inject.Singleton
 import kotlin.math.*
 
 /**
  * The Professional Bridge Engine.
  * Acts as the primary interface between the UI layer and the deep structural calculation logic.
  */
-@Singleton
-class CalculatorEngine @Inject constructor(
-    private val settingsManager: SettingsManager
-) {
+class CalculatorEngine {
 
     enum class SupportType(val displayNameAr: String, val displayNameEn: String) {
         HINGED_HINGED("مفصلي - مفصلي", "Hinged-Hinged"),
@@ -57,7 +49,7 @@ class CalculatorEngine @Inject constructor(
         CANTILEVER("كابولي", "Cantilever");
 
         val displayName: String
-            get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+            get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
             
         fun toDomain(): SupportCondition = when(this) {
             CANTILEVER -> SupportCondition.CANTILEVER
@@ -73,7 +65,7 @@ class CalculatorEngine @Inject constructor(
         WAFFLE("بلاطة وافل", "Waffle Slab");
 
         val displayName: String
-            get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+            get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
     }
 
     enum class StairType(val displayNameAr: String, val displayNameEn: String) {
@@ -84,7 +76,7 @@ class CalculatorEngine @Inject constructor(
         SPIRAL("درج حلزوني", "Spiral Stairs");
 
         val displayName: String
-            get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+            get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
 
         fun toDomain(): com.civileg.app.domain.calculations.base.StairType = when(this) {
             SINGLE_FLIGHT -> com.civileg.app.domain.calculations.base.StairType.STRAIGHT
@@ -104,10 +96,9 @@ class CalculatorEngine @Inject constructor(
         CIRCULAR_UNDERGROUND("دائري - تحت الأرض", "Circular Underground");
 
         val displayName: String
-            get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+            get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
     }
 
-    @Parcelize
     data class ReinforcementBar(
         val numBars: Int = 0,
         val diameter: Int = 12,
@@ -117,12 +108,11 @@ class CalculatorEngine @Inject constructor(
         val weightKg: Double = 0.0,
         val barLength: Double = 0.0,
         val shapeCode: Int = 0
-    ) : Parcelable {
+    ) {
         val barString: String get() = if (numBars > 0) "${numBars}Ø${diameter}" else if (spacing > 0) "${(1000/spacing).toInt()}Ø${diameter}/m'" else description
         val area: Double get() = if (numBars > 0) numBars * PI * (diameter.toDouble() / 2.0).pow(2.0) else if (spacing > 0) (1000.0/spacing) * PI * (diameter.toDouble() / 2.0).pow(2.0) else 0.0
     }
 
-    @Parcelize
     data class StirrupReinforcement(
         val diameter: Int = 8,
         val spacing: Double = 200.0,
@@ -133,29 +123,24 @@ class CalculatorEngine @Inject constructor(
         val condensationZoneLength: Double = 0.0,
         val spacingAtSupport: Double = 0.0,
         val spacingAtMidspan: Double = 0.0
-    ) : Parcelable {
+    ) {
         val area: Double get() = numLegs * PI * (diameter.toDouble() / 2.0).pow(2.0)
     }
 
-    @Parcelize
-    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false) : Parcelable
+    data class DesignSafetyCheck(val name: String, val value: Double, val limit: Double, val unit: String, val isSafe: Boolean, val notAssessed: Boolean = false)
 
-    @Parcelize
-    data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD") : Parcelable
+    data class BOQSummary(val concreteM3: Double, val steelKg: Double, val totalCost: Double, val currency: String = "USD")
 
-    @Parcelize
-    data class ReinforcementDetail(val type: String, val description: String, val weightKg: Double) : Parcelable
+    data class ReinforcementDetail(val type: String, val description: String, val weightKg: Double)
 
-    @Parcelize
     data class DesignReport(
         val elementTitle: String,
         val dimensions: String,
         val boq: BOQSummary,
         val reinforcement: List<ReinforcementDetail>,
         val safetyChecks: List<DesignSafetyCheck>
-    ) : Parcelable
+    )
 
-    @Parcelize
     data class BeamResult(
         val width: Double = 0.0, val depth: Double = 0.0, val mu: Double = 0.0, val vu: Double = 0.0,
         val reinforcementBottom: ReinforcementBar = ReinforcementBar(), val reinforcementTop: ReinforcementBar = ReinforcementBar(),
@@ -168,16 +153,15 @@ class CalculatorEngine @Inject constructor(
         val momentCapacity: Double = 0.0, val shearCapacity: Double = 0.0, val steelRatio: Double = 0.0,
         val deflection: Double = 0.0, val allowableDeflection: Double = 0.0,
         val utilizationRatio: Double = 0.0,
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         val steelWasteTons: Double = 0.0,
         val neutralAxisDepth: Double = 0.0,
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
-        val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
+        val shearCodeReview: BeamShearCodeReview.Review? = null,
         val codeAcceptanceComplete: Boolean = false
-    ) : Parcelable
+    )
 
-    @Parcelize
     data class ColumnResult(
         val width: Double = 0.0, val depth: Double = 0.0, val pu: Double = 0.0,
         val mx: Double = 0.0, val my: Double = 0.0,
@@ -199,7 +183,7 @@ class CalculatorEngine @Inject constructor(
         val utilizationRatio: Double = 0.0,
         val isDuctile: Boolean = true,
         val confinementLength: Double = 0.0,
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
@@ -210,7 +194,7 @@ class CalculatorEngine @Inject constructor(
         val axialAssessed: Boolean = true,
         /** As required by the engine for the applied loads (mm2), before bar selection. */
         val astRequiredMm2: Double = 0.0
-    ) : Parcelable {
+    ) {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
             if (axialAssessed) "%.1f kN".format(java.util.Locale.US, axialCapacity)
@@ -230,10 +214,9 @@ class CalculatorEngine @Inject constructor(
         PILE_CAP("هامة خوازيق", "Pile Cap");
 
         val displayName: String
-            get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+            get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn
     }
 
-    @Parcelize
     data class FootingResult(
         val type: FootingType,
         val width: Double, val length: Double, val thickness: Double,
@@ -258,16 +241,15 @@ class CalculatorEngine @Inject constructor(
         val topLengthSource: String = "",
         val topBarDiameter: Int = 16,
         val reinforcementTopY: Int = 0,
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         /** Minimum cover (mm) the engine used for the effective depth; drawings must show the same value. */
         val coverMm: Double = 70.0,
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
         val serviceLoadKn: Double? = null,
         /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
         val assessmentIncomplete: List<String> = emptyList()
-    ) : Parcelable
+    )
 
-    @Parcelize
     data class StrapFootingResult(
         val footing1: FootingResult,
         val footing2: FootingResult,
@@ -281,7 +263,7 @@ class CalculatorEngine @Inject constructor(
         val steelWeight: Double,
         val utilizationRatio: Double,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
         val coverMm: Double = 0.0,
         val stirrupDiaMm: Double = 0.0,
@@ -289,9 +271,8 @@ class CalculatorEngine @Inject constructor(
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
         val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
         val distanceMm: Double = 0.0
-    ) : Parcelable
+    )
 
-    @Parcelize
     data class SlabResult(
         val type: SlabType = SlabType.SOLID, val thickness: Double = 0.0,
         val reinforcementMain: ReinforcementBar = ReinforcementBar(), val reinforcementSecondary: ReinforcementBar = ReinforcementBar(),
@@ -314,7 +295,7 @@ class CalculatorEngine @Inject constructor(
         val dropPanelWidth: Double = 0.0,
         val dropPanelThick: Double = 0.0,
         val punchingStressAtDrop: Double = 0.0,
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /** Machine-readable material qualification carried through the generic
@@ -342,7 +323,7 @@ class CalculatorEngine @Inject constructor(
         val deflectionConditionsConfirmed: Boolean = false,
         /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
         val assessedFailure: Boolean? = null
-    ) : Parcelable {
+    ) {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
          * components and legacy payloads can never carry it. FALSE for all
@@ -366,7 +347,6 @@ class CalculatorEngine @Inject constructor(
     /** FAIL = a computed check fails (outranks everything); INCOMPLETE = every computed check passes but a required check is not assessed; COMPLETE = all required checks done and passing. */
     enum class SlabAssessment { COMPLETE, INCOMPLETE, FAIL }
 
-    @Parcelize
     data class StairResult(
         val type: StairType, val thickness: Double,
         val reinforcement: ReinforcementBar, val distributionReinforcement: ReinforcementBar,
@@ -382,7 +362,7 @@ class CalculatorEngine @Inject constructor(
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
         val suggestions: List<String> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         val stairWidthMm: Double = 1200.0,
         val supportCondition: StairSupportCondition = StairSupportCondition.UNSPECIFIED,
         val landingLengthMm: Double? = null,
@@ -401,9 +381,8 @@ class CalculatorEngine @Inject constructor(
         /** Measured flexure-row ratio (unclamped) or null; utilizationRatio below is a clamped legacy scalar and is not engineering data. */
         val flexureRatio: Double? = null,
         val flexureRatioBasis: String = ""
-    ) : Parcelable
+    )
 
-    @Parcelize
     data class TankResult(
         val type: TankType, val length: Double, val width: Double, val height: Double,
         val wallThickness: Double, val baseThickness: Double,
@@ -417,7 +396,7 @@ class CalculatorEngine @Inject constructor(
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
         val suggestions: List<String> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         /** Cover used by the tank engines (mm); 0 = not recorded. */
         val coverMm: Double = 0.0,
         /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
@@ -427,7 +406,7 @@ class CalculatorEngine @Inject constructor(
         val codeAcceptanceComplete: Boolean = true,
         /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
         val floorSupportConfirmed: Boolean = false
-    ) : Parcelable {
+    ) {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
@@ -436,7 +415,6 @@ class CalculatorEngine @Inject constructor(
         val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
         }
 
-    @Parcelize
     data class RetainingWallResult(
         val height: Double, val stemThickness: Double, val baseWidth: Double,
         val stemTopThicknessMm: Double = 0.0, val baseThicknessMm: Double = 0.0,
@@ -458,16 +436,15 @@ class CalculatorEngine @Inject constructor(
         val minBearingPressure: Double = 0.0,
         val bearingFS: Double = 0.0,
         val suggestions: List<String> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        val calculationSteps: List<CalculationStep> = emptyList(),
         // Geometry and bars the drawing needs, taken from the same values the engine designed with (mm). 0 / null = not recorded.
         val coverMm: Double = 0.0,
         val heelReinforcement: ReinforcementBar? = null,
         val stemDistribution: ReinforcementBar? = null
-    ) : Parcelable
+    )
 
     // SteelMemberResult moved to SteelEntities.kt
 
-    @Parcelize
     data class SteelWarehouseResult(
         val span: Double, 
         val length: Double,
@@ -485,15 +462,13 @@ class CalculatorEngine @Inject constructor(
         val steelWeight: Double = 0.0, 
         val cost: Double = 0.0,
         val code: DesignCode = DesignCode.ECP
-    ) : Parcelable
+    )
 
-    @Parcelize
     data class SeismicInput(
         val zone: Double, val importance: Double, val soilType: String,
         val height: Double, val totalWeight: Double, val systemType: String = "Frames", val reductionFactor: Double = 5.0
-    ) : Parcelable
+    )
 
-    @Parcelize
     data class SeismicResult(
         val baseShear: Double, val storyDrift: Double,
         val timePeriod: Double = 0.0, val spectralAcceleration: Double = 0.0,
@@ -506,7 +481,7 @@ class CalculatorEngine @Inject constructor(
         val reductionFactor: Double = 5.0,
         val totalWeight: Double = 0.0,
         val height: Double = 0.0
-    ) : Parcelable
+    )
 
     // --- Steel Dictionary & Design ---
 
@@ -3438,7 +3413,7 @@ class CalculatorEngine @Inject constructor(
         return engine.design(input)
     }
 
-    private fun t(ar: String, en: String): String = if (LocaleHelper.isArabic()) ar else en
+    private fun t(ar: String, en: String): String = if (LocaleProvider.isArabic()) ar else en
 }
 
 /** Localized Arabic label for a design code (UI presentation). */
@@ -3459,4 +3434,4 @@ val DesignCode.displayNameEn: String
 
 /** Locale-aware label for a design code, matching the previous nested-enum text. */
 val DesignCode.localizedName: String
-    get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+    get() = if (LocaleProvider.isArabic()) displayNameAr else displayNameEn

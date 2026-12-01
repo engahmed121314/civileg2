@@ -1,9 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.InputGuard
-import android.os.Parcelable
 import com.civileg.app.domain.entities.*
-import kotlinx.parcelize.Parcelize
 import kotlin.math.*
 
 /**
@@ -101,8 +99,7 @@ class SBCSteelDesignEngine {
     /**
      * تصنيف المقطع حسب SBC 306 Table B4.1 (يتبع AISC 360-16 B4)
      */
-    @Parcelize
-    enum class SectionClassification(val displayNameAr: String, val codeRef: String) : Parcelable {
+    enum class SectionClassification(val displayNameAr: String, val codeRef: String) {
         COMPACT("مدمج", "SBC 306 Table B4.1a / AISC 360-B4.1"),
         NONCOMPACT("غير مدمج", "SBC 306 Table B4.1b / AISC 360-B4.1"),
         SLENDER("نحيف", "SBC 306 Table B4.1c / AISC 360-B4.1")
@@ -111,7 +108,6 @@ class SBCSteelDesignEngine {
     /**
      * نتيجة تصميم الكمرة حسب SBC 306
      */
-    @Parcelize
     data class SteelFlexuralResult(
         val phiMn: Double,               // kN.m - قدرة الانحناء التصميمية
         val Mn_nominal: Double,          // kN.m - قدرة الانحناء الإسمية
@@ -128,12 +124,11 @@ class SBCSteelDesignEngine {
         val isSafe: Boolean,
         val warnings: List<String>,
         val codeNotes: List<String>
-    ) : Parcelable
+    )
 
     /**
      * نتيجة فحص الالتواء البعرضي (Lateral-Torsional Buckling)
      */
-    @Parcelize
     data class LTBCheckResult(
         val Lb: Double,                  // mm - طول الدعم البعرضي
         val Lp: Double,                  // mm - الحد الأدنى لطول الدعم البعرضي (المنطقة البلاستيكية)
@@ -142,12 +137,11 @@ class SBCSteelDesignEngine {
         val phiMn_lt: Double,            // kN.m - القدرة التصميمية
         val isGoverning: Boolean,        // هل الالتواء البعرضي هو الحاكم
         val ratio: Double
-    ) : Parcelable
+    )
 
     /**
      * نتيجة تصميم العمود حسب SBC 306
      */
-    @Parcelize
     data class SteelCompressionResult(
         val phiPn: Double,               // kN - قدرة الضغط التصميمية
         val Pn: Double,                  // kN - قدرة الضغط الإسمية
@@ -160,12 +154,11 @@ class SBCSteelDesignEngine {
         val isSafe: Boolean,
         val warnings: List<String>,
         val codeNotes: List<String>
-    ) : Parcelable
+    )
 
     /**
      * نتيجة فحص التحميل المركب (Axial + Flexure) حسب SBC 306 / AISC H1
      */
-    @Parcelize
     data class CombinedLoadingResult(
         val interactionRatio: Double,    // نسبة التفاعل (يجب ≤ 1.0)
         val pr: Double,                  // Pu / φPn
@@ -178,12 +171,11 @@ class SBCSteelDesignEngine {
         val isSafe: Boolean,
         val warnings: List<String>,
         val codeNotes: List<String>
-    ) : Parcelable
+    )
 
     /**
      * نتيجة تصميم الكوبري حسب SBC 306
      */
-    @Parcelize
     data class SteelBracingResult(
         val phiPn: Double,               // kN - قدرة الضغط/الشد التصميمية
         val Pn: Double,                  // kN - القدرة الإسمية
@@ -193,12 +185,11 @@ class SBCSteelDesignEngine {
         val isSafe: Boolean,
         val warnings: List<String>,
         val codeNotes: List<String>
-    ) : Parcelable
+    )
 
     /**
      * توافقات التحميل حسب SBC 306
      */
-    @Parcelize
     data class SBCLoadCombination(
         val name: String,                // اسم التوافقة
         val factorD: Double,             // معامل الحمل الميت
@@ -207,12 +198,11 @@ class SBCSteelDesignEngine {
         val factorE: Double,             // معامل الزلازل
         val Pu: Double,                  // kN - المحور الناتج
         val Mu: Double                   // kN.m - العزم الناتج (تقريبي)
-    ) : Parcelable
+    )
 
     /**
      * نتيجة تصميم القاعدة المعدنية حسب SBC 306
      */
-    @Parcelize
     data class BasePlateResult(
         val plateWidth: Double,          // mm - عرض اللوح (B)
         val plateLength: Double,         // mm - طول اللوح (L)
@@ -223,13 +213,12 @@ class SBCSteelDesignEngine {
         val isSafe: Boolean,
         val warnings: List<String>,
         val codeNotes: List<String>
-    ) : Parcelable
+    )
 
     /**
      * أنواع البيئة حسب SBC 306
      */
-    @Parcelize
-    enum class SBSEnvironment(val displayNameAr: String, val description: String) : Parcelable {
+    enum class SBSEnvironment(val displayNameAr: String, val description: String) {
         NORMAL("عادي", "بيئة عادية بدون تأثيرات خاصة"),
         COASTAL("ساحلي", "مناطق ساحلية مع رطوبة عالية وملوحة"),
         INDUSTRIAL("صناعي", "مناطق صناعية مع أبخرة كيميائية"),
@@ -239,13 +228,12 @@ class SBCSteelDesignEngine {
     /**
      * نتيجة فحص الحماية من التآكل حسب SBC 306
      */
-    @Parcelize
     data class CorrosionCheckResult(
         val requiredProtection: String,  // الحماية المطلوبة
         val isAdequate: Boolean,         // هل الحماية الحالية كافية؟
         val recommendedCoating: String,  // الطلاء الموصى به
         val notes: List<String>          // ملاحظات
-    ) : Parcelable
+    )
 
     // =====================================================================
     // 1. تصميم الكمرات - SBC 306 Chapter F (يتبع AISC 360-16)

@@ -20,7 +20,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine
  */
 class RetainingWallCodeDivergenceTest {
 
-    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val engine = CalculatorEngine()
 
     /** 3.0 m wall, no surcharge: minimum-steel governs everywhere → 3-way bar divergence. */
     private fun shortWall(code: DesignCode, diameter: Int = 16) = engine.designRetainingWall(

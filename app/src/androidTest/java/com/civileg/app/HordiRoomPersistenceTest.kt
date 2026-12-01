@@ -25,7 +25,7 @@ class HordiRoomPersistenceTest {
   var db=open()
   try {
    val projectId=db.projectDao().insertProject(Project(name="Hordi persistence diagnostic"))
-   val r=CalculatorEngine(SettingsManager(ctx)).designSlab(4.0,5.0,5.0,3.0,30.0,400.0,250.0,12,
+   val r=CalculatorEngine().designSlab(4.0,5.0,5.0,3.0,30.0,400.0,250.0,12,
     DesignCode.ECP,CalculatorEngine.SlabType.HOLLOW_BLOCK,ribWidth=160.0,ribSpacing=500.0)
    assertFalse(r.isSafe);assertFalse(r.bondClassAssessed)
    assertTrue(r.warnings.any{it.contains("UNKNOWN")})

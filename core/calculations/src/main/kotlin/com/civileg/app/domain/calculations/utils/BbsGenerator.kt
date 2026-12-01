@@ -1,7 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.calculations.fsT
-import android.os.Parcelable
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.RebarResult
@@ -10,10 +9,8 @@ import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
-import kotlinx.parcelize.Parcelize
 import kotlin.math.*
 
-@Parcelize
 data class BbsEntry(
     val memberMark: String,
     val barMark: String,
@@ -25,7 +22,7 @@ data class BbsEntry(
     val lengthC: Double = 0.0,
     val totalLengthPerBar: Double,
     val totalWeightKg: Double
-) : Parcelable
+)
 
 object BbsGenerator {
 

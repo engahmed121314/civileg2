@@ -1,11 +1,12 @@
 package com.civileg.app.domain.modeler
 
+import com.civileg.core.locale.LocaleProvider
+
 import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameNode
 import com.civileg.app.domain.entities.MemberLoad
 import com.civileg.app.domain.entities.NodalLoad
 import com.civileg.app.domain.entities.SlabPanel
-import com.civileg.app.utils.LocaleHelper
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -34,7 +35,7 @@ data class FrameValidationIssue(
     val nodeIds: List<Int> = emptyList(),
     val memberIds: List<Int> = emptyList()
 ) {
-    val message: String get() = if (LocaleHelper.isArabic()) messageAr else messageEn
+    val message: String get() = if (LocaleProvider.isArabic()) messageAr else messageEn
 }
 
 object FrameModelValidator {

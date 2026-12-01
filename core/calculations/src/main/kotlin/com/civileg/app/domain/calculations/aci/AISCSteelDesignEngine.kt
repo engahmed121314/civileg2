@@ -1,12 +1,9 @@
 package com.civileg.app.domain.calculations.aci
 
-import android.os.Parcelable
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.entities.*
-import kotlinx.parcelize.Parcelize
-import kotlinx.parcelize.RawValue
 import kotlin.math.*
 
 // =====================================================================
@@ -16,10 +13,8 @@ import kotlin.math.*
 
 // ======================== RESULT DATA CLASSES ========================
 
-@Parcelize
-enum class ElementClassification : Parcelable { COMPACT, NONCOMPACT, SLENDER }
+enum class ElementClassification { COMPACT, NONCOMPACT, SLENDER }
 
-@Parcelize
 data class SectionClassification(
     val flangeStatus: ElementClassification,
     val webStatus: ElementClassification,
@@ -28,9 +23,8 @@ data class SectionClassification(
     val webSlenderness: Double,
     val flangeCompactLimit: Double,
     val flangeSlenderLimit: Double
-) : Parcelable
+)
 
-@Parcelize
 data class SteelTensionResult(
     val grossYielding: Double,
     val netRupture: Double,
@@ -41,9 +35,8 @@ data class SteelTensionResult(
     val governingCase: String,
     val warnings: List<String>,
     val codeNotes: List<String>
-) : Parcelable
+)
 
-@Parcelize
 data class SteelCompressionResult(
     val Fcr: Double,
     val Pn: Double,
@@ -54,9 +47,8 @@ data class SteelCompressionResult(
     val isSafe: Boolean,
     val warnings: List<String>,
     val codeNotes: List<String>
-) : Parcelable
+)
 
-@Parcelize
 data class SteelFlexuralResult(
     val momentCapacityX: Double,
     val momentCapacityY: Double,
@@ -68,10 +60,9 @@ data class SteelFlexuralResult(
     val governingCheck: String,
     val warnings: List<String>,
     val codeNotes: List<String>,
-    val calculationTrace: @RawValue List<String> = emptyList()
-) : Parcelable
+    val calculationTrace: List<String> = emptyList()
+)
 
-@Parcelize
 data class CombinedLoadingResult(
     val interactionRatio: Double,
     val axialRatio: Double,
@@ -81,9 +72,8 @@ data class CombinedLoadingResult(
     val isSafe: Boolean,
     val warnings: List<String>,
     val codeNotes: List<String>
-) : Parcelable
+)
 
-@Parcelize
 data class SteelBracingResult(
     val compressionCapacity: Double,
     val slendernessRatio: Double,
@@ -91,9 +81,8 @@ data class SteelBracingResult(
     val connectionAdequate: Boolean,
     val warnings: List<String>,
     val codeNotes: List<String>
-) : Parcelable
+)
 
-@Parcelize
 data class CompositeBeamResult(
     val compositeMomentCapacity: Double,
     val studsRequired: Int,
@@ -102,7 +91,7 @@ data class CompositeBeamResult(
     val isSafe: Boolean,
     val warnings: List<String>,
     val codeNotes: List<String>
-) : Parcelable
+)
 
 // ======================== MAIN ENGINE CLASS ==========================
 
