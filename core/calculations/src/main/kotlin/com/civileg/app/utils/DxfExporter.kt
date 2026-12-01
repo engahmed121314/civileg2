@@ -1,6 +1,7 @@
 package com.civileg.app.utils
 
-import java.util.Locale
+import com.civileg.core.time.Clock
+
 import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.core.text.format
 
@@ -132,9 +133,9 @@ class DxfExporter {
         boundsInitialized = false
     }
 
-    private fun nextHandle(): String = (handleCounter++).toString(16).uppercase(Locale.US)
+    private fun nextHandle(): String = (handleCounter++).toString(16).uppercase()
 
-    private fun nextLayerHandle(): String = (layerHandleCounter++).toString(16).uppercase(Locale.US)
+    private fun nextLayerHandle(): String = (layerHandleCounter++).toString(16).uppercase()
 
     private fun updateBounds(x: Double, y: Double, z: Double = 0.0) {
         if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return
@@ -304,7 +305,7 @@ class DxfExporter {
         entities.append("100\nAcDbHatch\n")
         entities.append("10\n0\n20\n0\n30\n0\n")
         entities.append("210\n0\n220\n0\n230\n1\n")
-        entities.append("2\n").append(if (solid) "SOLID" else ascii(pattern).uppercase(Locale.US)).append('\n')
+        entities.append("2\n").append(if (solid) "SOLID" else ascii(pattern).uppercase()).append('\n')
         entities.append("70\n").append(if (solid) "1" else "0").append('\n')
         entities.append("71\n0\n")
         entities.append("91\n1\n")
@@ -373,7 +374,7 @@ class DxfExporter {
         subtitle: String = "",
         scaleText: String = "AS SHOWN",
         project: String = "CIVIL EG",
-        date: String = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()),
+        date: String = Clock.todayIso(),
         extraBottom: Double = 0.0
     ) {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
@@ -572,7 +573,7 @@ class DxfExporter {
         val tables = buildTables()
         val blocks = buildBlocks()
         val objects = buildObjects()
-        val handSeed = (handleCounter + 0x20).toString(16).uppercase(Locale.US)
+        val handSeed = (handleCounter + 0x20).toString(16).uppercase()
 
         return buildString(entities.length + tables.length + 4096) {
             append(buildHeader(handSeed, extMinX, extMinY, extMaxX, extMaxY))

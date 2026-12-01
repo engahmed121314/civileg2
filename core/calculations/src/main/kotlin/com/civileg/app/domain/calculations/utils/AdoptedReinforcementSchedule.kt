@@ -48,7 +48,7 @@ data class AdoptedBarGroup(
 class AdoptedReinforcementSchedule(val code: String, groups: List<AdoptedBarGroup>) {
     // Defensive snapshot: later changes to a caller's MutableList must not
     // change code identity, quantities, duplicate marks or readiness.
-    val groups: List<AdoptedBarGroup> = java.util.Collections.unmodifiableList(groups.toList())
+    val groups: List<AdoptedBarGroup> = groups.toList()
     init {
         require(code.isNotBlank())
         require(groups.all { it.code == code })

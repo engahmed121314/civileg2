@@ -59,7 +59,7 @@ class FormatParityTest {
             repeat(40) {
                 val args: Array<Any> = convs.map<String, Any> { c ->
                     when (c) {
-                        "f", "e", "E" -> (r.nextDouble() - 0.3) * Math.pow(10.0, r.nextInt(-5, 9).toDouble())
+                        "f", "e", "E" -> (r.nextDouble() - 0.3) * java.lang.Math.pow(10.0, r.nextInt(-5, 9).toDouble())
                         "d", "x", "X" -> r.nextInt(-1000, 100000)
                         else -> if (r.nextBoolean()) "txt${r.nextInt(100)}" else r.nextDouble() * 100
                     }
@@ -76,7 +76,7 @@ class FormatParityTest {
         val r = Random(7)
         var bad = 0
         repeat(300_000) {
-            val v = (r.nextDouble() - 0.5) * Math.pow(10.0, r.nextInt(-6, 12).toDouble())
+            val v = (r.nextDouble() - 0.5) * java.lang.Math.pow(10.0, r.nextInt(-6, 12).toDouble())
             val d = r.nextInt(0, 7)
             val spec = if (r.nextBoolean()) "%.${d}f" else "%,.${d}f"
             if (java(spec, v) != mine(spec, v)) bad++

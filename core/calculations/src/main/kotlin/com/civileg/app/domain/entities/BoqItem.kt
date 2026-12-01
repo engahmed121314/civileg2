@@ -1,5 +1,7 @@
 package com.civileg.app.domain.entities
 
+import com.civileg.core.time.Clock
+
 
 /**
  * عنصر في جدول الكميات والأسعار (Bill of Quantities)
@@ -32,7 +34,7 @@ data class BillOfQuantities(
     val designCode: DesignCode,
     val items: List<BoqItem>,
     val currency: String = "EGP",
-    val lastUpdated: Long = System.currentTimeMillis()
+    val lastUpdated: Long = Clock.currentTimeMillis()
 ) {
     
     // حسابات مجمعة

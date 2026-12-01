@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.deepbeam
 
+import com.civileg.core.text.Math
+
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.sin

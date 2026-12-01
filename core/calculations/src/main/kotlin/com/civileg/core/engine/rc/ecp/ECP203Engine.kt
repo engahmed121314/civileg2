@@ -3,7 +3,6 @@ package com.civileg.core.engine.rc.ecp
 import com.civileg.core.engine.exceptions.OverReinforcedException
 import com.civileg.core.engine.exceptions.RebarCongestionException
 import com.civileg.core.engine.exceptions.SectionUnsafeShearException
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.max

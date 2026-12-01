@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
-import java.io.Serializable
 
 /** Numeric vertical-link checks for the stated editions. These checks do not
  * establish seismic/torsion, hook anchorage, critical-section location or
@@ -10,9 +9,9 @@ import java.io.Serializable
  */
 object BeamShearCodeReview {
     data class Check(val name: String,val value: Double,val limit: Double,val unit: String,
-        val passed: Boolean,val clause: String,val redesign: String): Serializable
+        val passed: Boolean,val clause: String,val redesign: String)
     data class Review(val basis: String,val capacityKn: Double,val checks: List<Check>,
-        val unresolved: List<String>): Serializable {
+        val unresolved: List<String>) {
         val numericChecksPass: Boolean get()=checks.all { it.passed }
         val codeAcceptanceComplete: Boolean get()=numericChecksPass && unresolved.isEmpty()
     }

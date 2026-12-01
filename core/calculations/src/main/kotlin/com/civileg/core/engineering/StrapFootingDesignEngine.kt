@@ -1,5 +1,7 @@
 package com.civileg.core.engineering
 
+import com.civileg.core.text.Math
+
 import kotlin.math.*
 import com.civileg.core.text.format
 

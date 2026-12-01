@@ -2,7 +2,6 @@ package com.civileg.app.domain.calculations.column
 
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.ColumnResult
 import com.civileg.app.domain.entities.DesignCode
-import java.util.Locale
 import com.civileg.core.text.format
 
 /**

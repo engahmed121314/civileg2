@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.core.time.Clock
+
 import kotlin.math.ceil
 import com.civileg.core.text.format
 
@@ -130,7 +132,7 @@ object TimelineManager {
         formworkArea: Double
     ): List<Task> {
         val tasks = mutableListOf<Task>()
-        val taskIdPrefix = "BEAM_${System.currentTimeMillis()}"
+        val taskIdPrefix = "BEAM_${Clock.currentTimeMillis()}"
 
         // Task 1: Formwork
         val formworkDays = calculateTaskDuration(
@@ -233,7 +235,7 @@ object TimelineManager {
         columnHeight: Double
     ): List<Task> {
         val tasks = mutableListOf<Task>()
-        val taskIdPrefix = "COLUMN_${System.currentTimeMillis()}"
+        val taskIdPrefix = "COLUMN_${Clock.currentTimeMillis()}"
 
         // Formwork
         val formworkArea = columnCount * columnHeight // estimated as perimeter × height
@@ -318,7 +320,7 @@ object TimelineManager {
         concreteVolume: Double
     ): List<Task> {
         val tasks = mutableListOf<Task>()
-        val taskIdPrefix = "SLAB_${System.currentTimeMillis()}"
+        val taskIdPrefix = "SLAB_${Clock.currentTimeMillis()}"
 
         // Formwork
         val formworkDays = calculateTaskDuration(

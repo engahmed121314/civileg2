@@ -1,10 +1,13 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.core.time.Clock
+
+import com.civileg.core.text.Math
+
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.modeler.FrameModelValidator
 import com.civileg.app.domain.modeler.FrameValidationCode
 import com.civileg.app.utils.SteelTables
-import java.util.TreeSet
 import kotlin.math.*
 import com.civileg.core.text.format
 
@@ -126,7 +129,7 @@ object FrameAnalysisEngine {
         settings: FrameAnalysisSettings
     ): FrameAnalysisResult {
         // PERFORMANCE METRIC: Measure solver execution time
-        val startTimeNs = System.nanoTime()
+        val startTimeNs = Clock.nanoTime()
 
         // ── C10: الوزن الذاتي — أحمال UDL للأعضاء الأفقية + أحمال عقدية رأسية للمائلة ──
         val (swMemberLoads, swNodalLoads) = selfWeightLoads(members, nodes, settings)
@@ -387,7 +390,7 @@ object FrameAnalysisEngine {
                 )
             }
 
-            val durationMs = (System.nanoTime() - startTimeNs) / 1e6
+            val durationMs = (Clock.nanoTime() - startTimeNs) / 1e6
             println("Frame analysis solved in ${"%.2f".format(durationMs)} ms ($numNodes nodes, ${members.size} members, $totalDOF DOFs)")
 
             // ── C8: فحص الاتزان العام — ΣR + ΣF_applied = 0 (شاملة أحمال الأعضاء) ──
@@ -566,7 +569,7 @@ object FrameAnalysisEngine {
             nodes, members, nodalLoads, memberLoads, nodeResults
         )
 
-        val durationMs = (System.nanoTime() - startTimeNs) / 1e6
+        val durationMs = (Clock.nanoTime() - startTimeNs) / 1e6
         println("Frame analysis (fully restrained, C6) solved in ${"%.2f".format(durationMs)} ms")
 
         return FrameAnalysisResult(
@@ -1123,7 +1126,7 @@ object FrameAnalysisEngine {
         val L = member.getLength(nodes)
 
         // ── C7: بناء مجموعة مواقع العينات ──
-        val sampleSet = TreeSet<Double>()
+        val sampleSet = HashSet<Double>()
         sampleSet.add(0.0)
         sampleSet.add(L)
         // نقاط منتظمة (كثافة 21 نقطة)
@@ -1147,7 +1150,7 @@ object FrameAnalysisEngine {
         sampleSet.add(L / 4.0)
         sampleSet.add(L / 2.0)
         sampleSet.add(3.0 * L / 4.0)
-        val samples = sampleSet.toList()
+        val samples = sampleSet.sorted()
 
         val momentPoints = ArrayList<DiagramPoint>(samples.size)
         val shearPoints = ArrayList<DiagramPoint>(samples.size)

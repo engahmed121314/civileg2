@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.core.text.Math
+
 import com.civileg.app.domain.calculations.sbc.SbcLiveLoads301
 import com.civileg.app.domain.entities.BuildingColumn
 import com.civileg.app.domain.entities.BuildingColumnCategory

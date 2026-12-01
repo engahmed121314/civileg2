@@ -1,5 +1,7 @@
 package com.civileg.app.domain.drawing
 
+import com.civileg.core.text.Math
+
 import kotlin.math.cos
 import kotlin.math.sin
 

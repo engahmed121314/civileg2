@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.soilstructure
 
+import com.civileg.core.text.Math
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.SoilStructureInteraction
 import kotlin.math.abs

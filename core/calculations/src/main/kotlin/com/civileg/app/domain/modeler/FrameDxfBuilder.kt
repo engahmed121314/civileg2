@@ -8,7 +8,6 @@ import com.civileg.app.domain.entities.MemberLoadType
 import com.civileg.app.domain.entities.NodalLoad
 import com.civileg.app.domain.entities.SlabPanel
 import com.civileg.app.domain.entities.SupportType
-import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
@@ -613,7 +612,7 @@ private const val MM = 1000.0
         val palette = intArrayOf(1, 5, 4, 6, 3, 2)
         cases.forEachIndexed { index, loadCase ->
             val sanitized = transliterateToAscii(loadCase)
-            val base = "LOAD_" + sanitized.uppercase(Locale.US)
+            val base = "LOAD_" + sanitized.uppercase()
                 .replace(invalidLayerChars, "_")
                 .trim('_')
                 .take(20)
@@ -624,7 +623,7 @@ private const val MM = 1000.0
                 name = base.take(26) + "_" + suffix
                 suffix++
             }
-            val color = when (loadCase.uppercase(Locale.US)) {
+            val color = when (loadCase.uppercase()) {
                 "DL" -> 1
                 "LL" -> 5
                 "WL" -> 4
@@ -641,7 +640,7 @@ private const val MM = 1000.0
         layers[normalizeLoadCase(loadCase)]?.name ?: "LOAD_OTHER"
 
     private fun normalizeLoadCase(loadCase: String): String =
-        loadCase.trim().ifBlank { "OTHER" }.uppercase(Locale.US)
+        loadCase.trim().ifBlank { "OTHER" }.uppercase()
 
     private fun loadLabel(load: NodalLoad): String {
         val parts = buildList {
@@ -666,7 +665,7 @@ private const val MM = 1000.0
         var ownerHandle: String = "0"
 
         fun newHandle(): String {
-            val handle = Integer.toHexString(nextHandle).uppercase(Locale.US)
+            val handle = nextHandle.toUInt().toString(16).uppercase()
             nextHandle++
             return handle
         }

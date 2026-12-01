@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.core.time.Clock
+
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.pricing.Currency
 
@@ -476,7 +478,7 @@ object ComprehensiveCostManager {
         val projectLocation: String?,
         val designCode: String?,
         val preparedBy: String?,
-        val date: Long = System.currentTimeMillis()
+        val date: Long = Clock.currentTimeMillis()
     ) {
         /** false = grandTotal is a partial known subtotal (some structural cost lines are missing). */
         val isCostComplete: Boolean get() = structuralCost.isCostComplete

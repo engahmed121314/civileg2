@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.steel
 
+import com.civileg.core.text.Math
+
 import com.civileg.app.domain.entities.BracingPreliminary
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.SteelSectionType

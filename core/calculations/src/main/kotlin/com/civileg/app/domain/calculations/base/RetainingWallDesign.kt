@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.core.text.Math
+
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.PI
 import kotlin.math.pow

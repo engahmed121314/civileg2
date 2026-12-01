@@ -40,6 +40,10 @@ class CivilEGApplication : Application() {
         LocaleHelper.initApplicationContext(this)
         // The pure engine module asks this provider for the UI language (was LocaleHelper.isArabic()).
         com.civileg.core.locale.LocaleProvider.register { LocaleHelper.isArabic() }
+        // Engine date stamps keep using the device-local calendar date (core defaults to UTC).
+        com.civileg.core.time.Clock.todayIso = {
+            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        }
 
         // AdMob (UMP consent + SDK init) is started from SplashActivity via AdManager.
 

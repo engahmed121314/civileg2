@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.core.time.Clock
+
 /**
  * Ratio Management System
  * يدير النسب المختلفة المستخدمة في الحسابات (نسبة الهالك، النسب المصنعية، إلخ)
@@ -292,7 +294,7 @@ object RatioManager {
         val safetyFactors: DesignSafetyFactors,
         val coverAdjustment: CoverAdjustment,
         val curingAdjustment: CuringAdjustment,
-        val createdDate: Long = System.currentTimeMillis(),
+        val createdDate: Long = Clock.currentTimeMillis(),
         val isDefault: Boolean = false
     )
 

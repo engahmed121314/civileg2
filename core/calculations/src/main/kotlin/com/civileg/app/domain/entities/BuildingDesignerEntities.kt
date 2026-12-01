@@ -1,5 +1,7 @@
 package com.civileg.app.domain.entities
 
+import com.civileg.core.time.Clock
+
 enum class StructureType {
     REINFORCED_CONCRETE,
     STEEL_STRUCTURE
@@ -87,7 +89,7 @@ data class BuildingSteelMember(
 )
 
 data class BuildingModel(
-    val id: String = "BLD_${System.currentTimeMillis()}",
+    val id: String = "BLD_${Clock.currentTimeMillis()}",
     val name: String = "مشروع مبنى 2D",
     val structureType: StructureType = StructureType.REINFORCED_CONCRETE,
     val plotWidth: Double = 20.0,  // m
@@ -98,7 +100,7 @@ data class BuildingModel(
     val columns: List<BuildingColumn> = emptyList(),
     val slabs: List<BuildingSlab> = emptyList(),
     val steelMembers: List<BuildingSteelMember> = emptyList(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = Clock.currentTimeMillis()
 )
 
 data class BbsItem(

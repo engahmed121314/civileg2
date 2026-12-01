@@ -1,5 +1,7 @@
 package com.civileg.app.domain.entities
 
+import com.civileg.core.time.Clock
+
 import kotlin.math.abs
 
 /**
@@ -11,7 +13,7 @@ data class RebarInventory(
     val stirrupType: StirrupType = StirrupType.CLOSED,
     val wastePercentage: Double = 5.0,  // هالك افتراضي 5%
     val lapSpliceLength: Double = 50.0, // طول التراكب الافتراضي (قطر السيخ × 50)
-    val lastUpdated: Long = System.currentTimeMillis()
+    val lastUpdated: Long = Clock.currentTimeMillis()
 )
 
 data class RebarStock(

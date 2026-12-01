@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.core.text.Math
+
 import kotlin.math.pow
 
 object SteelTables {

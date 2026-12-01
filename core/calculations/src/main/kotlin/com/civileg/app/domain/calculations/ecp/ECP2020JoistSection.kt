@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.core.text.Math
+
 import kotlin.math.max
 
 /** Positive-moment, singly reinforced T-rib section check, ECP 203-2025.

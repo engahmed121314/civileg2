@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.core.text.Math
+
 import com.civileg.core.locale.LocaleProvider
 
 import com.civileg.app.utils.SteelTables

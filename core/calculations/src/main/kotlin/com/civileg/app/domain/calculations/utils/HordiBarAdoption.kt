@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.core.text.Math
+
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

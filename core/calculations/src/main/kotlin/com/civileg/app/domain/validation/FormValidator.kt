@@ -1,5 +1,7 @@
 package com.civileg.app.domain.validation
 
+import com.civileg.core.text.Math
+
 /**
  * Pure (Android-free) form validation used by every design page.
  *

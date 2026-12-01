@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.core.text.Math
+
 import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
 import kotlin.math.min
 import kotlin.math.sqrt
