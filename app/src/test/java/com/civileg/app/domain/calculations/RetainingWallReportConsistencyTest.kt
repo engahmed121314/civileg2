@@ -98,7 +98,8 @@ class RetainingWallReportConsistencyTest {
         assertFalse("no Greek capital phi (drops out of the PDF font)", step3.result.contains('\u03A6'))
         assertFalse(step3.formulaWithValues.contains('\u03A6'))
         assertTrue("prints the drawn bars", step3.result.contains("6\u00D816"))
-        assertTrue("states the required area", step3.formulaWithValues.contains("As,req = 1111"))
+        // As,min = 0.26*sqrt(25)/400 * 1000 * 342 = 1111.5 exactly; "%.0f" rounds half up, so the line prints 1112 (the safety row keeps 1111.5).
+        assertTrue("states the required area (1111.5 prints as 1112)", step3.formulaWithValues.contains("As,req = 1112"))
         assertTrue("states the provided area", step3.formulaWithValues.contains("provided"))
     }
 }
