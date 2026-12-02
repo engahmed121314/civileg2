@@ -14,7 +14,7 @@ import kotlin.math.tan
 /**
  * Unified cantilever earth-retaining wall design.
  *
- * ONE skeleton for ECP 203-2020 (K-method, γc/γs), ACI 318-19 (Rn–ρ, φ) and
+ * ONE skeleton for ECP 203-2025 (K-method, γc/γs), ACI 318-19 (Rn–ρ, φ) and
  * SBC 304-2018 (ACI 318 maths with Saudi FS and note text); golden-matched to
  * the legacy app ECPRetainingWall / ACIRetainingWall / SBCRetainingWall.
  *

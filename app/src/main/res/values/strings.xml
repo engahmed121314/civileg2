@@ -675,6 +675,7 @@
     <string name="pile_col_width">Col Width (mm)</string>
     <string name="pile_col_length">Col Length (mm)</string>
     <string name="pile_conc_cover">Cover (mm)</string>
+    <string name="pile_cover">Pile cover (mm)</string>
     <string name="pile_advanced_section">Advanced Parameters</string>
     <string name="pile_eccentricities">Eccentricities</string>
     <string name="pile_ex">ex (m)</string>

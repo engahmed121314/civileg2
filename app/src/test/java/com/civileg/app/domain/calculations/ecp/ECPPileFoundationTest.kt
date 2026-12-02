@@ -13,7 +13,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPPileFoundation — ECP 203-2020 pile foundation design engine.
+ * Unit tests for ECPPileFoundation — ECP 203-2025 pile foundation design engine.
  * Covers pile capacity, pile cap, settlement, group efficiency,
  * lateral capacity, negative skin friction, reinforcement,
  * InputGuard validation, and edge cases.
@@ -43,7 +43,9 @@ class ECPPileFoundationTest {
         cu: Double = 50.0,
         phi: Double = 30.0,
         gammaSoil: Double = 18.0,
-        safetyFactor: Double = 3.0
+        safetyFactor: Double = 3.0,
+        momentLoad: Double = 50.0,
+        pileConcreteCover: Double = 50.0
     ) = PileInput(
         pileType = pileType,
         pileDiameter = pileDiameter,
@@ -56,7 +58,9 @@ class ECPPileFoundationTest {
         cu = cu,
         phi = phi,
         gammaSoil = gammaSoil,
-        safetyFactor = safetyFactor
+        safetyFactor = safetyFactor,
+        momentLoad = momentLoad,
+        pileConcreteCover = pileConcreteCover
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -85,12 +89,6 @@ class ECPPileFoundationTest {
     }
 
     @Test
-    fun `designPile_settlementResultIsValid`() {
-        val result = pile.designPile(defaultInput())
-        assertTrue("Total settlement >= 0", result.settlementResult.totalSettlement >= 0)
-    }
-
-    @Test
     fun `designPile_capResultIsValid`() {
         val result = pile.designPile(defaultInput())
         assertTrue("Cap width > 0", result.capResult.capWidth > 0)
@@ -105,9 +103,17 @@ class ECPPileFoundationTest {
     }
 
     @Test
-    fun `designPile_lateralCapacityIsPositive`() {
-        val result = pile.designPile(defaultInput())
-        assertTrue("Lateral capacity > 0", result.lateralCapacity > 0)
+    fun `designPile_largerPileCover_requiresMoreSteel`() {
+        // Cover is now a user input (no code table applied). A larger cover shortens the
+        // lever arm d - d' = D - 2*cover - 30, so the same moment needs more steel.
+        // Hand calc (D=600, fcu=30, fy=400, Mu per pile = 2000/4*1.5 = 7.5e8 N.mm):
+        // cover 50 -> lever arm 470 mm, As_req = 930 mm2; cover 100 -> 370 mm, As_req = 2169 mm2.
+        val c50 = pile.designPile(defaultInput(momentLoad = 2000.0, pileConcreteCover = 50.0))
+        val c100 = pile.designPile(defaultInput(momentLoad = 2000.0, pileConcreteCover = 100.0))
+        assertTrue(
+            "Larger pile cover shortens the lever arm, so required steel increases",
+            c100.pileReinforcement.requiredLongitudinalArea > c50.pileReinforcement.requiredLongitudinalArea
+        )
     }
 
     @Test
@@ -200,22 +206,6 @@ class ECPPileFoundationTest {
     // 4. Settlement
     // ═══════════════════════════════════════════════════════════════
 
-    @Test
-    fun `calculateSettlement_validInputs_producesResult`() {
-        val result = pile.calculateSettlement(defaultInput())
-        assertTrue("Total settlement >= 0", result.totalSettlement >= 0)
-        assertTrue("Allowable settlement > 0", result.allowableSettlement > 0)
-    }
-
-    @Test
-    fun `calculateSettlement_shorterPile_lessSettlement`() {
-        val longPile = pile.calculateSettlement(defaultInput(pileLength = 20.0))
-        val shortPile = pile.calculateSettlement(defaultInput(pileLength = 8.0))
-        // Generally shorter pile may have less or more settlement depending on soil;
-        // we just verify both produce valid results
-        assertTrue("Both should produce valid results", longPile.totalSettlement >= 0 && shortPile.totalSettlement >= 0)
-    }
-
     // ═══════════════════════════════════════════════════════════════
     // 5. Group efficiency
     // ═══════════════════════════════════════════════════════════════
@@ -245,20 +235,6 @@ class ECPPileFoundationTest {
     // ═══════════════════════════════════════════════════════════════
     // 6. Lateral capacity
     // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    fun `calculateLateralCapacity_validInputs_producesResult`() {
-        val result = pile.calculateLateralCapacity(defaultInput())
-        assertTrue("Ultimate lateral capacity > 0", result.ultimateLateralCapacity > 0)
-        assertTrue("Allowable lateral capacity > 0", result.allowableLateralCapacity > 0)
-    }
-
-    @Test
-    fun `calculateLateralCapacity_largerDiameter_higherCapacity`() {
-        val small = pile.calculateLateralCapacity(defaultInput(pileDiameter = 450.0))
-        val large = pile.calculateLateralCapacity(defaultInput(pileDiameter = 900.0))
-        assertTrue("Larger diameter → higher lateral capacity", large.ultimateLateralCapacity > small.ultimateLateralCapacity)
-    }
 
     // ═══════════════════════════════════════════════════════════════
     // 7. Negative skin friction

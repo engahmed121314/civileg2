@@ -494,7 +494,7 @@ fun HordiSlabScreen(
                                     add("Cross-rib top steel rule" to "As top >= 0.5 x ACTUAL cross-rib bottom As. Cross-rib demand, bars and anchorage NOT designed or counted")
                                 }
                             }
-                            ResultDataCard("ECP 203-2020 partial case review", rows,
+                            ResultDataCard("ECP 203-2025 partial case review", rows,
                                 icon = Icons.Default.Warning, accentColor = Color(0xFFE53935))
                         }
                     }

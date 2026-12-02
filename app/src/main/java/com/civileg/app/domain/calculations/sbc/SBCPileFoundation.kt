@@ -88,14 +88,6 @@ class SBCPileFoundation : PileFoundationDesign {
             capacity.endBearingResistance, capacity.allowableCapacity, capacity.fs
         ))
 
-        // ── 2. Settlement ─────────────────────────────────────────
-        val settlement = calculateSettlement(input)
-        codeNotes.add(String.format(
-            "Settlement: immediate = %.1f mm, total = %.1f mm (allowable = %.0f mm) → %s",
-            settlement.immediateSettlement, settlement.totalSettlement,
-            settlement.allowableSettlement, if (settlement.isOk) "OK" else "FAIL"
-        ))
-
         // ── 3. Group efficiency ───────────────────────────────────
         val groupInput = PileGroupInput(
             numberOfPiles = input.numberOfPiles,
@@ -110,16 +102,6 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add(String.format(
             "Group efficiency η = %.2f, group capacity = %.0f kN (%s)",
             groupResult.efficiencyFactor, groupResult.groupCapacity, groupResult.pattern
-        ))
-
-        // ── 4. Lateral capacity ───────────────────────────────────
-        val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
-        val lateralOk = input.lateralLoad <= lateralResult.allowableLateralCapacity
-        codeNotes.add(String.format(
-            "Lateral: Hu = %.0f kN, Ha = %.0f kN, M_max = %.1f kN.m (Vu = %.0f kN) → %s",
-            lateralResult.ultimateLateralCapacity, lateralResult.allowableLateralCapacity,
-            lateralResult.maxBendingMoment, input.lateralLoad,
-            if (lateralOk) "OK" else "FAIL"
         ))
 
         // ── 5. Negative skin friction ─────────────────────────────
@@ -165,15 +147,11 @@ class SBCPileFoundation : PileFoundationDesign {
         // ── 8. Overall safety ─────────────────────────────────────
         val netCapacity = capacity.allowableCapacity - negSkinFriction
         val axialOk = netCapacity >= input.axialLoad
-        val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
-            input.lateralLoad / lateralResult.allowableLateralCapacity
-        } else 0.0
         val maxUtil = maxOf(
             if (netCapacity > 0) input.axialLoad / netCapacity else 2.0,
-            lateralUtilRatio,
             capacity.utilizationRatio
         )
-        val overallSafe = axialOk && lateralOk && settlement.isOk && pileReinf.isSafe
+        val overallSafe = axialOk && pileReinf.isSafe
 
         if (!axialOk) warnings.add(String.format(
             "Pile capacity %.0f kN < axial load %.0f kN", netCapacity, input.axialLoad
@@ -193,10 +171,7 @@ class SBCPileFoundation : PileFoundationDesign {
             columnLength = input.columnLength,
             capacityResult = capacity,
             groupResult = groupResult,
-            settlementResult = settlement,
             capResult = capResult,
-            lateralCapacity = lateralResult.allowableLateralCapacity,
-            lateralUtilizationRatio = lateralUtilRatio,
             negativeSkinFriction = negSkinFriction,
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
@@ -487,52 +462,6 @@ class SBCPileFoundation : PileFoundationDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // 4. SETTLEMENT (Meyerhof simplified)
-    // ══════════════════════════════════════════════════════════════
-
-    override fun calculateSettlement(input: PileInput): PileSettlementResult {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.notNull("input", input)
-        InputGuard.positive("input.pileDiameter", input.pileDiameter)
-        InputGuard.positive("input.pileLength", input.pileLength)
-        InputGuard.nonNegative("input.axialLoad", input.axialLoad)
-        InputGuard.notNull("input.soilType", input.soilType)
-
-        val Q = input.axialLoad          // kN
-        val D = input.pileDiameter / 1000.0  // m
-        val L = input.pileLength
-
-        // Modulus of compressibility based on soil type
-        val Es = when (input.soilType) {
-            SoilType.CLAY -> 15000.0 * input.cu / 100.0  // kPa (correlated with cu)
-            SoilType.SAND -> 20000.0 * max(1.0, (input.phi - 25.0) / 15.0)  // kPa
-            SoilType.ROCK -> 300000.0  // kPa
-            SoilType.MIXED -> 20000.0  // kPa (conservative)
-        }
-
-        // Meyerhof simplified: δ = Q / (Es × D) × correction factor
-        val immediateSettlement = if (Es > 0 && D > 0) {
-            Q / (Es * D) * 0.5 * 1000  // mm
-        } else 0.0
-
-        // Consolidation settlement for clay
-        val consolidationSettlement = if (input.soilType == SoilType.CLAY) {
-            immediateSettlement * 0.3  // empirical multiplier
-        } else 0.0
-
-        val totalSettlement = immediateSettlement + consolidationSettlement
-        val allowableSettlement = 25.0  // SBC 304 general limit
-
-        return PileSettlementResult(
-            immediateSettlement = immediateSettlement,
-            consolidationSettlement = consolidationSettlement,
-            totalSettlement = totalSettlement,
-            allowableSettlement = allowableSettlement,
-            isOk = totalSettlement <= allowableSettlement
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════
     // 5. GROUP EFFICIENCY (Converse-Labarre)
     // ══════════════════════════════════════════════════════════════
 
@@ -568,57 +497,6 @@ class SBCPileFoundation : PileFoundationDesign {
             spacing = s * 1000.0,  // mm
             numberOfPiles = n,
             pattern = pattern
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════
-    // 6. LATERAL CAPACITY (Broms method)
-    // ══════════════════════════════════════════════════════════════
-
-    override fun calculateLateralCapacity(input: PileInput): LateralLoadResult {
-        // ── InputGuard (ADR-010) — SBC 304 ──
-        InputGuard.notNull("input", input)
-        InputGuard.positive("input.pileDiameter", input.pileDiameter)
-        InputGuard.positive("input.pileLength", input.pileLength)
-        InputGuard.notNull("input.soilType", input.soilType)
-
-        val D = input.pileDiameter / 1000.0  // m
-        val L = input.pileLength             // m
-        val cu = input.cu                    // kPa
-        val gamma = input.gammaSoil          // kN/m³
-
-        // Broms method for cohesive soil (clay)
-        val HuClay = if (input.soilType == com.civileg.app.domain.SoilType.CLAY || input.soilType == com.civileg.app.domain.SoilType.MIXED) {
-            val momentCapacity = 2.0 * cu * D * D  // kN.m/m
-            val depthToFixity = 1.5 * D + sqrt(maxOf(0.0, (1.5 * D).pow(2) + 2.0 * momentCapacity / (9.0 * cu * D)))
-            9.0 * cu * D * (depthToFixity + 1.5 * D) / (depthToFixity + 1.5 * D + L).coerceAtLeast(1.0)
-        } else 0.0
-
-        // Broms method for cohesionless soil (sand)
-        val HuSand = if (input.soilType == com.civileg.app.domain.SoilType.SAND || input.soilType == com.civileg.app.domain.SoilType.MIXED) {
-            val phi = input.phi * PI / 180.0
-            val Kp = tan(PI / 4 + phi / 2).pow(2)
-            val depthToFixitySand = (1.5 * D * Kp).pow(0.5) * (L / D).pow(0.33)
-            1.5 * gamma * D * D * Kp * minOf(depthToFixitySand, L * 0.3)
-        } else 0.0
-
-        // Rock: very high lateral capacity
-        val HuRock = if (input.soilType == com.civileg.app.domain.SoilType.ROCK) {
-            3.0 * cu * D  // socket provides fixity
-        } else 0.0
-
-        val Hu = maxOf(HuClay, HuSand, HuRock)
-        val Ha = Hu / 2.0  // SBC: FS = 2.0 for lateral
-        val Mmax = Hu * D * 0.67  // approximate max moment at ~1.3D depth
-        val depthToFixity = min(1.5 * D, L * 0.3)
-        val deflectionHead = if (Hu > 0) Hu * D * D * D / (8.0 * 25000.0 * PI * (D / 2).pow(4)) * 1000 else 0.0
-
-        return LateralLoadResult(
-            ultimateLateralCapacity = Hu,
-            allowableLateralCapacity = Ha,
-            maxBendingMoment = Mmax,
-            depthToFixity = depthToFixity,
-            deflectionAtHead = min(deflectionHead, 25.0)  // cap at 25mm for display
         )
     }
 

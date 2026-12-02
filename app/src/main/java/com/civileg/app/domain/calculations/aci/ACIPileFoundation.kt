@@ -17,8 +17,7 @@ import kotlin.math.*
  *  - ACI 318 §22.6.5: Two-way (punching) shear
  *  - ACI 318 §5.3.1: Load combinations (1.4D, 1.2D+1.6L governing)
  *  - FHWA-NHI-16-009: Driven pile geotechnical methods (alpha/beta)
- *  - Meyerhof (1951, 1956): bearing capacity & settlement
- *  - Broms (1964): lateral load analysis
+ *  - Meyerhof (1951, 1956): bearing capacity
  *  - Converse-Labarre (1937): group efficiency
  *
  * Key ACI differences from ECP/SBC:
@@ -94,14 +93,6 @@ class ACIPileFoundation : PileFoundationDesign {
             capacity.endBearingResistance, capacity.allowableCapacity, capacity.fs
         ))
 
-        // ── 2. Settlement ─────────────────────────────────────────
-        val settlement = calculateSettlement(input)
-        codeNotes.add(String.format(
-            "Settlement: immediate = %.1f mm, total = %.1f mm (allowable = %.0f mm) → %s",
-            settlement.immediateSettlement, settlement.totalSettlement,
-            settlement.allowableSettlement, if (settlement.isOk) "OK" else "FAIL"
-        ))
-
         // ── 3. Group efficiency ───────────────────────────────────
         val groupInput = PileGroupInput(
             numberOfPiles = input.numberOfPiles,
@@ -116,16 +107,6 @@ class ACIPileFoundation : PileFoundationDesign {
         codeNotes.add(String.format(
             "Group efficiency η = %.2f (Converse-Labarre), group capacity = %.0f kN (%s)",
             groupResult.efficiencyFactor, groupResult.groupCapacity, groupResult.pattern
-        ))
-
-        // ── 4. Lateral capacity ───────────────────────────────────
-        val lateralResult = calculateLateralCapacity(input)
-        val lateralOk = input.lateralLoad <= lateralResult.allowableLateralCapacity
-        codeNotes.add(String.format(
-            "Lateral (Broms 1964): Hu = %.0f kN, Ha = %.0f kN, M_max = %.1f kN.m (Vu = %.0f kN) → %s",
-            lateralResult.ultimateLateralCapacity, lateralResult.allowableLateralCapacity,
-            lateralResult.maxBendingMoment, input.lateralLoad,
-            if (lateralOk) "OK" else "FAIL"
         ))
 
         // ── 5. Negative skin friction ─────────────────────────────
@@ -174,22 +155,17 @@ class ACIPileFoundation : PileFoundationDesign {
         // ── 8. Overall safety ─────────────────────────────────────
         val netCapacity = capacity.allowableCapacity - negSkinFriction
         val axialOk = netCapacity >= input.axialLoad
-        val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
-            input.lateralLoad / lateralResult.allowableLateralCapacity
-        } else 0.0
         val maxUtil = maxOf(
             if (netCapacity > 0) input.axialLoad / netCapacity else 2.0,
-            lateralUtilRatio,
             capacity.utilizationRatio
         )
         // ACI: cap shear + pile structural must also pass (louder than legacy)
-        val overallSafe = axialOk && lateralOk && settlement.isOk && pileReinf.isSafe &&
+        val overallSafe = axialOk && pileReinf.isSafe &&
             capResult.punchingShearOk && capResult.beamShearOk
 
         if (!axialOk) warnings.add(String.format(
             "Pile capacity %.0f kN < axial load %.0f kN", netCapacity, input.axialLoad
         ))
-        if (!settlement.isOk) warnings.add("Settlement exceeds allowable 25 mm")
 
         return PileDesignResult(
             pileType = input.pileType.displayName,
@@ -205,10 +181,7 @@ class ACIPileFoundation : PileFoundationDesign {
             columnLength = input.columnLength,
             capacityResult = capacity,
             groupResult = groupResult,
-            settlementResult = settlement,
             capResult = capResult,
-            lateralCapacity = lateralResult.allowableLateralCapacity,
-            lateralUtilizationRatio = lateralUtilRatio,
             negativeSkinFriction = negSkinFriction,
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
@@ -486,42 +459,6 @@ class ACIPileFoundation : PileFoundationDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
-    // 4. SETTLEMENT (Meyerhof simplified)
-    // ══════════════════════════════════════════════════════════════
-
-    override fun calculateSettlement(input: PileInput): PileSettlementResult {
-        val Q = input.axialLoad
-        val D = input.pileDiameter / 1000.0
-        val L = input.pileLength
-
-        val Es = when (input.soilType) {
-            SoilType.CLAY -> 15000.0 * input.cu / 100.0
-            SoilType.SAND -> 20000.0 * max(1.0, (input.phi - 25.0) / 15.0)
-            SoilType.ROCK -> 300000.0
-            SoilType.MIXED -> 20000.0
-        }
-
-        val immediateSettlement = if (Es > 0 && D > 0) {
-            Q / (Es * D) * 0.5 * 1000
-        } else 0.0
-
-        val consolidationSettlement = if (input.soilType == SoilType.CLAY) {
-            immediateSettlement * 0.3
-        } else 0.0
-
-        val totalSettlement = immediateSettlement + consolidationSettlement
-        val allowableSettlement = 25.0  // ACI 318 performance limit
-
-        return PileSettlementResult(
-            immediateSettlement = immediateSettlement,
-            consolidationSettlement = consolidationSettlement,
-            totalSettlement = totalSettlement,
-            allowableSettlement = allowableSettlement,
-            isOk = totalSettlement <= allowableSettlement
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════
     // 5. GROUP EFFICIENCY (Converse-Labarre)
     // ══════════════════════════════════════════════════════════════
 
@@ -553,48 +490,6 @@ class ACIPileFoundation : PileFoundationDesign {
             spacing = s * 1000.0,
             numberOfPiles = n,
             pattern = pattern
-        )
-    }
-
-    // ══════════════════════════════════════════════════════════════
-    // 6. LATERAL CAPACITY (Broms 1964)
-    // ══════════════════════════════════════════════════════════════
-
-    override fun calculateLateralCapacity(input: PileInput): LateralLoadResult {
-        val D = input.pileDiameter / 1000.0
-        val L = input.pileLength
-        val cu = input.cu
-        val gamma = input.gammaSoil
-
-        val HuClay = if (input.soilType == SoilType.CLAY || input.soilType == SoilType.MIXED) {
-            val momentCapacity = 2.0 * cu * D * D
-            val depthToFixity = 1.5 * D + sqrt(maxOf(0.0, (1.5 * D).pow(2) + 2.0 * momentCapacity / (9.0 * cu * D).coerceAtLeast(0.01)))
-            9.0 * cu * D * (depthToFixity + 1.5 * D) / (depthToFixity + 1.5 * D + L).coerceAtLeast(1.0)
-        } else 0.0
-
-        val HuSand = if (input.soilType == SoilType.SAND || input.soilType == SoilType.MIXED) {
-            val phi = input.phi * PI / 180.0
-            val Kp = tan(PI / 4 + phi / 2).pow(2)
-            val depthToFixitySand = (1.5 * D * Kp).pow(0.5) * (L / D.coerceAtLeast(0.01)).pow(0.33)
-            1.5 * gamma * D * D * Kp * minOf(depthToFixitySand, L * 0.3)
-        } else 0.0
-
-        val HuRock = if (input.soilType == SoilType.ROCK) {
-            3.0 * cu * D
-        } else 0.0
-
-        val Hu = maxOf(HuClay, HuSand, HuRock)
-        val Ha = Hu / 2.0  // ACI: FS = 2.0 for lateral (service)
-        val Mmax = Hu * D * 0.67
-        val depthToFixity = min(1.5 * D, L * 0.3)
-        val deflectionHead = if (Hu > 0) Hu * D * D * D / (8.0 * 25000.0 * PI * (D / 2).pow(4).coerceAtLeast(1e-9)) * 1000 else 0.0
-
-        return LateralLoadResult(
-            ultimateLateralCapacity = Hu,
-            allowableLateralCapacity = Ha,
-            maxBendingMoment = Mmax,
-            depthToFixity = depthToFixity,
-            deflectionAtHead = min(deflectionHead, 25.0)
         )
     }
 

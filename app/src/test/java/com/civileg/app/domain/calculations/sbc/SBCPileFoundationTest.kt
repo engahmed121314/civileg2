@@ -17,9 +17,7 @@ import org.junit.Test
  *  - designPile: full pile design happy path, validation
  *  - calculatePileCapacity: geotechnical capacity for clay, sand, rock
  *  - designPileCap: pile cap structural design
- *  - calculateSettlement: settlement estimation
  *  - checkGroupEfficiency: pile group efficiency
- *  - calculateLateralCapacity: Broms method
  *  - calculateNegativeSkinFriction: negative skin friction
  *  - designPileReinforcement: structural design
  *  - InputGuard validation
@@ -152,17 +150,6 @@ class SBCPileFoundationTest {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // 4. Settlement
-    // ══════════════════════════════════════════════════════════════════════
-
-    @Test
-    fun `settlement - typical inputs produce valid result`() {
-        val result = engine.calculateSettlement(typicalInput())
-        assertTrue("Total settlement should be non-negative", result.totalSettlement >= 0)
-        assertTrue("Allowable settlement should be positive", result.allowableSettlement > 0)
-    }
-
-    // ══════════════════════════════════════════════════════════════════════
     // 5. Group Efficiency
     // ══════════════════════════════════════════════════════════════════════
 
@@ -176,21 +163,6 @@ class SBCPileFoundationTest {
         assertTrue("Efficiency factor should be between 0 and 1",
             result.efficiencyFactor > 0 && result.efficiencyFactor <= 1.0)
         assertTrue("Group capacity should be positive", result.groupCapacity > 0)
-    }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // 6. Lateral Capacity
-    // ══════════════════════════════════════════════════════════════════════
-
-    @Test
-    fun `lateral capacity - typical inputs produce valid result`() {
-        val result = engine.calculateLateralCapacity(typicalInput())
-        assertTrue("Ultimate lateral capacity should be positive",
-            result.ultimateLateralCapacity > 0)
-        assertTrue("Allowable lateral capacity should be positive",
-            result.allowableLateralCapacity > 0)
-        assertTrue("Max bending moment should be non-negative",
-            result.maxBendingMoment >= 0)
     }
 
     // ══════════════════════════════════════════════════════════════════════

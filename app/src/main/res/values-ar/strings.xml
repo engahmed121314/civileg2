@@ -672,6 +672,7 @@
     <string name="pile_col_width">عرض العمود (مم)</string>
     <string name="pile_col_length">طول العمود (مم)</string>
     <string name="pile_conc_cover">الغطاء الخرساني (مم)</string>
+    <string name="pile_cover">غطاء الخازوق (مم)</string>
     <string name="pile_advanced_section">بارامترات متقدمة</string>
     <string name="pile_eccentricities">اللامركزية</string>
     <string name="pile_ex">ex (م)</string>

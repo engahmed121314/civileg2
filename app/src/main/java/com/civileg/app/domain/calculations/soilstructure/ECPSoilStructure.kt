@@ -6,7 +6,7 @@ import com.civileg.app.domain.entities.CodeReference
 import kotlin.math.sqrt
 
 /**
- * تفاعل المنشأ مع التربة حسب الكود المصري ECP 203-2020.
+ * تفاعل المنشأ مع التربة حسب الكود المصري ECP 203-2025.
  *
  * يحسب توزيع الضغوط تحت الأساس، الهبوط، ومعاملات الأمان ضد
  * الانقلاب والانزلاق وحمل التربة.
@@ -89,7 +89,7 @@ class ECPSoilStructure : SoilStructureInteraction {
             warnings.add("معامل الأمان ضد الاستقرار أقل من الحد المسموح حسب ECP.")
         }
 
-        codeNotes.add("ECP 203-2020: تفاعل المنشأ مع التربة — توزيع ضغوط under foundation")
+        codeNotes.add("ECP 203-2025: تفاعل المنشأ مع التربة — توزيع ضغوط under foundation")
         codeNotes.add("CodeReference.ECP.SOIL_BEARING")
         codeNotes.add("معامل الأمان الأدنى ضد الانقلاب: 2.0، ضد الانزلاق: 1.5، ضد التحمل: 3.0")
 

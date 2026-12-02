@@ -128,10 +128,10 @@ fun ProfessionalStairDrawing(
     InputGuard.positive("mainRebarDia", mainRebarDia)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: stair waist slab per ECP, load per ECP 201
+    // ECP 203-2025: stair waist slab per ECP, load per ECP 201
     // ACI 318-19:  Chapter 7 — one-way slabs (stair waist slab)
     // SBC 304-2018: adopts ACI provisions with SBC live load factors
-    val codeLabel = documentaryBasisLabel ?: designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = documentaryBasisLabel ?: designCode.version  // e.g. "ECP 203-2025", "ACI 318-19", "SBC 304-2018"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

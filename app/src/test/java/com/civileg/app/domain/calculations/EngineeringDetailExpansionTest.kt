@@ -573,7 +573,8 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `pile result exposes calculation steps`() {
         val r = engine.designPileFoundation(PileInput(), DesignCode.ECP)
-        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
+        // Settlement and lateral steps were deleted (no printed source); four sourced steps remain.
+        assertEquals("four traceable steps expected", 4, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("capacity step must exist", r.calculationSteps.any { it.title == "Single Pile Capacity" })
     }

@@ -128,6 +128,7 @@ fun PileFoundationScreen(
 
     // ── Pile cap / column ──
     var capCover by remember { mutableStateOf("75") }
+    var pileCover by remember { mutableStateOf("50") }
     var columnWidth by remember { mutableStateOf("400") }
     var columnLength by remember { mutableStateOf("400") }
 
@@ -453,6 +454,8 @@ fun PileFoundationScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             PileInputField(capCover, stringResource(R.string.pile_conc_cover), { capCover = it }, Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(8.dp))
+                            PileInputField(pileCover, stringResource(R.string.pile_cover), { pileCover = it }, Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -581,6 +584,7 @@ fun PileFoundationScreen(
                             eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
                             scourDepth = scourDepth.toDoubleOrNull() ?: 0.0,
                             capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
+                            pileConcreteCover = pileCover.toDoubleOrNull() ?: 0.0,
                             columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
                             columnLength = columnLength.toDoubleOrNull() ?: 400.0,
                             code = selectedCode
@@ -598,7 +602,6 @@ fun PileFoundationScreen(
                 val cap = res.capResult
                 val capacity = res.capacityResult
                 val group = res.groupResult
-                val settlement = res.settlementResult
                 val reinf = res.pileReinforcement
 
                 // ── Status Card ──
@@ -745,46 +748,14 @@ fun PileFoundationScreen(
                     }
                 }
 
-                // ── Settlement Card ──
-                item {
-                    ResultCard(
-                        title = stringResource(R.string.pile_settlement_card),
-                        icon = Icons.Default.Height
-                    ) {
-                        ResultRow(stringResource(R.string.pile_immediate_set), "${"%.2f".format(settlement.immediateSettlement)} mm")
-                        if (settlement.consolidationSettlement > 0.01) {
-                            ResultRow(stringResource(R.string.pile_consolidation), "${"%.2f".format(settlement.consolidationSettlement)} mm")
-                        }
-                        ResultRow(stringResource(R.string.pile_total_set), "${"%.2f".format(settlement.totalSettlement)} mm")
-                        ResultRow(stringResource(R.string.pile_allowable_set), "${"%.1f".format(settlement.allowableSettlement)} mm")
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            AppText(stringResource(R.string.pile_status))
-                            AppText(
-                                if (settlement.isOk) stringResource(R.string.pile_ok) else stringResource(R.string.pile_exceeds),
-                                fontWeight = FontWeight.Bold,
-                                color = if (settlement.isOk) Color(0xFF2E7D32) else Color(0xFFC62828)
-                            )
-                        }
-                    }
-                }
-
-                // ── Lateral Capacity Card ──
-                if (res.lateralCapacity > 0) {
+                // ── Negative Skin Friction ──
+                if (res.negativeSkinFriction > 0) {
                     item {
                         ResultCard(
-                            title = stringResource(R.string.pile_lateral_cap_card),
+                            title = stringResource(R.string.pile_neg_friction),
                             icon = Icons.Default.SwapHoriz
                         ) {
-                            ResultRow(stringResource(R.string.pile_allow_lateral), "${"%.1f".format(res.lateralCapacity)} kN")
-                            ResultRow(stringResource(R.string.pile_applied_lateral), "${"%.1f".format(res.lateralLoad / res.numberOfPiles)} kN/pile")
-                            ResultRow(stringResource(R.string.steel_util_ratio), "${"%.0f".format(res.lateralUtilizationRatio * 100)}%")
-                            if (res.negativeSkinFriction > 0) {
-                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                                ResultRow(stringResource(R.string.pile_neg_friction), "${"%.1f".format(res.negativeSkinFriction)} kN")
-                            }
+                            ResultRow(stringResource(R.string.pile_neg_friction), "${"%.1f".format(res.negativeSkinFriction)} kN")
                         }
                     }
                 }
