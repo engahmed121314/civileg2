@@ -40,8 +40,7 @@ jobs:
           ls -l app/build/outputs/apk/free/release/*.apk
           ls -l app/build/outputs/mapping/freeRelease/ || true
           mkdir -p launch-out
-          cp app/build/outputs/mapping/freeRelease/mapping.txt launch-out/ || true
-          cp app/build/outputs/mapping/freeRelease/usage.txt launch-out/ || true
+          # mapping.txt and usage.txt stay runner-local: the repo is public, so they are never uploaded.
       - name: Free memory before the emulator
         run: |
           ./gradlew --stop || true
