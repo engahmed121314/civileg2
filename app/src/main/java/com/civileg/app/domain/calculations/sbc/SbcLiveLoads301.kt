@@ -4,13 +4,8 @@ package com.civileg.app.domain.calculations.sbc
  * Minimum uniformly distributed live loads Lo from SBC 301-CR-2018 Table 4-1 (printed text).
  * Attic rows (footnote-dependent) are also not listed. Only occupancies whose value is a single uniform number are listed. Rows that depend on a footnote (garages for trucks and buses, helipads,
  * roofs for special purposes, balconies) are NOT listed: the app asks for a user value there.
-<<<<<<< HEAD
- * Section 4.3.2: where partitions can be erected or rearranged, a partition live load of at least 0.75 kN/m2 is added.
- * NOT ASSESSED: live load reduction (Section 4.7), concentrated loads, roof live load Lr reduction (4.8).
-=======
  * Section 4.3.2 (p.26): where partitions can be erected or rearranged, a partition live load of at least 0.75 kN/m2 is added.
  * Not calculated here: live load reduction (Section 4.7), concentrated loads, roof live load Lr reduction (4.8).
->>>>>>> origin/master
  */
 data class SbcLiveLoad(val id: String, val nameEn: String, val nameAr: String, val loKnM2: Double, val reductionNotPermitted: Boolean, val note: String = "")
 

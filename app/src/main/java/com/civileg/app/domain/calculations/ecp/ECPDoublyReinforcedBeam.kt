@@ -77,29 +77,8 @@ class ECPDoublyReinforcedBeam {
         return ECPBeam.kMax(fy)
     }
 
-<<<<<<< HEAD
     /** Same as [calculateKBal] (kept for callers; the strain-balance variant it replaced used a = 0.9c, not the code's 0.8c and Table 4-1). */
     fun calculateKBalStrainCompatibility(fcu: Double, fy: Double): Double = calculateKBal(fcu, fy)
-=======
-    /**
-     * Calculate K_balanced using strain compatibility method (alternative, more rigorous).
-     * ECP 203-2025 4-2-1-2-4-أ (printed pp.4-4, 4-5):
-     *   K_bal = (0.67/gamma_c) * (a/d) * (1 - a/(2d))
-     *   where a/d = beta * epsilon_cu / (epsilon_cu + fy/(Es * gamma_s))
-     *
-     * @return K_bal value
-     */
-    fun calculateKBalStrainCompatibility(fcu: Double, fy: Double): Double {
-        // ── InputGuard (ADR-010) — ECP 203 ──
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        val epsilonY = fy / (E_S * GAMMA_S)
-        val cOverD = EPSILON_CU / (EPSILON_CU + epsilonY)
-        val beta = 0.9  // Whitney stress block factor per ECP 203
-        val aOverD = beta * cOverD
-        return (0.67 / GAMMA_C) * aOverD * (1.0 - aOverD / 2.0)
-    }
->>>>>>> origin/master
 
     /**
      * Calculate R_balanced = K_bal * (1 - 0.5 * K_bal)

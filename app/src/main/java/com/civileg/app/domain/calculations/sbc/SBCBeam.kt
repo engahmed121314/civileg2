@@ -587,19 +587,15 @@ class SBCBeam : BeamDesign {
 
         // ── تسليح مضاعف ──
         val RnExcess = Rn - RnBal
-<<<<<<< HEAD
-        val leverArmExcess = d - (d_prime + dpShift)
-        val AsPrime = if (leverArmExcess > 0) {
-            RnExcess * b * d * d / (fy * leverArmExcess)
-=======
-        val leverArmExcess = d - d_prime
+        // d' includes dpShift (extra compression-bar rows), as in the stack
+        val dPr0 = d_prime + dpShift
+        val leverArmExcess = d - dPr0
         // Compression steel stress at the balanced neutral axis c = 0.003/(0.003+fy/Es) d (strain compatibility):
         // fs' = min(fy, 600 (c - d')/c) with Es = 200 GPa, and it displaces concrete: force As'(fs' - 0.85 f'c).
-        val fsPrime = if (neutralAxisDepth > 0) min(fy, 600.0 * (neutralAxisDepth - d_prime) / neutralAxisDepth) else 0.0
+        val fsPrime = if (neutralAxisDepth > 0) min(fy, 600.0 * (neutralAxisDepth - dPr0) / neutralAxisDepth).coerceAtLeast(0.0) else 0.0
         val compForcePerArea = fsPrime - 0.85 * fc
         val AsPrime = if (leverArmExcess > 0 && compForcePerArea > 0) {
             RnExcess * b * d * d / (compForcePerArea * leverArmExcess)
->>>>>>> origin/master
         } else 0.0
 
         // Compression steel that cannot reach half its design stress at the limiting neutral axis (d' too close to c) is not a design:
@@ -607,7 +603,7 @@ class SBCBeam : BeamDesign {
         run {
             val dPr = d_prime + dpShift
             val fsPr = if (neutralAxisDepth > 0) (200000.0 * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fy) else 0.0
-            if (AsPrime > 0 && fsPr < fy / 2.0) {
+            if ((AsPrime > 0 || compForcePerArea <= 0) && fsPr < fy / 2.0) {
                 notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
                 return DoublyReinforcedResult(
                     needsCompressionSteel = true,
@@ -640,18 +636,12 @@ class SBCBeam : BeamDesign {
         val compressionBarArea = if (AsPrime > 0) parseSBCBarArea(compressionBars) else 0.0
 
         val a1 = if (fc > 0) As1 * fy / (0.85 * fc * b) else 0.0
-<<<<<<< HEAD
-        // The compression bars balance part of the PROVIDED tension steel: As2 = As' fs'/fy. Only the rest (limited to As1) works with the concrete block.
-        // The old line used the whole tension area with the block AND the compression area with the couple (double count, utilization too low = false SAFE).
-        // fs' = min(fy, Es eps_cu (c - d')/c), c = a1/beta1 (strain compatibility; plain statics, not a printed-page citation: unverified).
-        val cBlock = a1 / beta1
-        val fsComp = if (cBlock > 0) (200000.0 * 0.003 * (cBlock - (leverArmExcess.let { d - it })) / cBlock).coerceIn(0.0, fy) else 0.0
-        val as2Eff = minOf(compressionBarArea * fsComp / fy, tensionBarArea)
+        // The compression bars carry the net force As'(fs' - 0.85 f'c) = As2 fy, the same force the design above used. Only the rest of the
+        // PROVIDED tension steel (limited to As1) works with the concrete block. Master's line used the whole tension area with the block
+        // AND the compression bars with the couple, which counts the compression force twice (utilization too low = false SAFE).
+        val as2Eff = minOf(compressionBarArea * compForcePerArea.coerceAtLeast(0.0) / fy, tensionBarArea)
         val as1Eff = minOf(tensionBarArea - as2Eff, As1)
         val Mn = as1Eff * fy * (d - a1 / 2) + as2Eff * fy * leverArmExcess
-=======
-        val Mn = tensionBarArea * fy * (d - a1 / 2) + compressionBarArea * compForcePerArea * leverArmExcess
->>>>>>> origin/master
         val capacity = PHI_FLEXURE * Mn / 1e6
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
 
