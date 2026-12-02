@@ -86,12 +86,8 @@ class SteelWarehouseBracingTest {
     @Test fun noEnteredLoadMeansNoForceIsComputed() {
         val b = engine.designSteelWarehouse(inp(null)).bracing!!
         assertNull(b.braceForceKn)
-<<<<<<< HEAD
-        assertTrue(b.lines.any { it.contains("not computed") })
-=======
         // audit-D sweep: the line no longer carries a not-assessed label; it says the force is not computed.
         assertTrue(b.lines.any { it.contains("Brace force: not computed") })
->>>>>>> origin/master
     }
 
     @Test fun userBracedBaysAndInvalidBays() {

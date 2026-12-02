@@ -43,13 +43,9 @@ class SteelMemberPdfStatusTest {
 
     @Test
     fun incompleteAssessmentNeverReadsAsAllClear() {
-<<<<<<< HEAD
-        assertTrue(steelMemberPdfStatus(member(isSafe = true, complete = false)).startsWith("PRELIMINARY"))
-=======
         val status = steelMemberPdfStatus(member(isSafe = true, complete = false))
         assertTrue(status.startsWith("PRELIMINARY"))
         assertTrue(!status.contains("PASSES") && !status.contains("SAFE"))
->>>>>>> origin/master
     }
 
     @Test

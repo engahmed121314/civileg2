@@ -27,11 +27,7 @@ import javax.inject.Inject
  */
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     !res.isSafe -> "CHECK FAILS"
-<<<<<<< HEAD
     !res.assessmentComplete -> "PRELIMINARY - a governing check is not computed for this section"
-=======
-    !res.assessmentComplete -> "PRELIMINARY - the governing checks listed in the report are not all complete for this section"
->>>>>>> origin/master
     else -> "CHECK PASSES (PRELIMINARY)"
 }
 
