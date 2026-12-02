@@ -244,7 +244,8 @@ object RaftFoundationEngine {
                 val bottom = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, d, mBot / bwM, dir)
                 val top = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, d, mTop / bwM, dir)
                 strips += StripResult(axis, k + 1, s0, bw, alpha, mBot, mTop, vMax, capKn, vMax <= capKn, bottom, top, d)
-                steelKg += (bottom.astProvided + top.astProvided) / 1e6 * bwM * totalM * 7850.0
+                val barLenM = (total - 2.0 * cover) / 1000.0
+                steelKg += (barCount(bottom, bw) * barAreaM2(bottom) + barCount(top, bw) * barAreaM2(top)) * barLenM * 7850.0
             }
         }
 
@@ -263,6 +264,15 @@ object RaftFoundationEngine {
             strips, punching, thicknessOk, minT, volume, steelKg, safe, notes
         )
     }
+
+    /** Number of bars of one layer across a band of [bandWidthMm]: the per-metre bar count scaled to the band, or from the spacing. */
+    fun barCount(r: ReinforcementResult, bandWidthMm: Double): Int = when {
+        r.numberOfBars > 0 -> kotlin.math.ceil(r.numberOfBars * bandWidthMm / 1000.0).toInt().coerceAtLeast(2)
+        r.spacing > 0.0 -> (kotlin.math.floor(bandWidthMm / r.spacing).toInt() + 1).coerceAtLeast(2)
+        else -> 0
+    }
+
+    private fun barAreaM2(r: ReinforcementResult): Double = Math.PI * r.barDiameter * r.barDiameter / 4.0 / 1e6
 
     /** Groups coordinates closer than [LINE_TOLERANCE_MM] into lines (mean of each group), sorted ascending. */
     internal fun groupLines(values: List<Double>): List<Double> {

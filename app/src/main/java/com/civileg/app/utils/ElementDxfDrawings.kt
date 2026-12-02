@@ -1252,6 +1252,9 @@ object ElementDxfDrawings {
     /** One strip band of a raft: tag, position across the raft, width and the bar texts printed on the plan. */
     data class RaftBand(val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottomText: String, val topText: String)
 
+    /** Section through one X strip: raft length along x, the strip's columns, and the bar texts of the calc. */
+    data class RaftSection(val tag: String, val columnX: List<Double>, val columnWidthMm: List<Double>, val bottomText: String, val topText: String)
+
     /** Raft plan: outline, columns with numbers, strip bands with the calc's bar texts, and a notes block. Every number comes from the calc result. */
     fun raftSheet(
         title: String,
@@ -1261,11 +1264,30 @@ object ElementDxfDrawings {
         coverMm: Double,
         columns: List<Triple<Double, Double, Pair<Double, Double>>>, // x, y, (width, depth)
         bands: List<RaftBand>,
-        notes: List<String>
+        notes: List<String>,
+        section: RaftSection? = null
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
         val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
-        ex.sheetFrame(widthMm, lengthMm)
+        val stub = 600.0
+        val secY = lengthMm + th * 6.0 + stub   // section sits above the plan
+        val sheetH = if (section != null) secY + thicknessMm + stub * 0.0 + th * 3.0 else lengthMm
+        ex.sheetFrame(widthMm, sheetH)
+        if (section != null) {
+            ex.addText(0.0, secY + thicknessMm + th * 1.5, "SECTION ${section.tag} (ALONG X)", th * 1.1, "TEXT")
+            ex.rect(0.0, secY, widthMm, thicknessMm, "FOOTINGS")
+            section.columnX.forEachIndexed { i, cx ->
+                val cw = section.columnWidthMm.getOrElse(i) { 400.0 }
+                ex.rect(cx - cw / 2.0, secY + thicknessMm, cw, stub, "COLUMNS")
+            }
+            val yb = secY + coverMm
+            val yt = secY + thicknessMm - coverMm
+            ex.hLine(coverMm, yb, widthMm - coverMm, "REBAR")
+            ex.hLine(coverMm, yt, widthMm - coverMm, "REBAR")
+            ex.addText(coverMm, yb + th * 0.5, "BOTTOM ${section.bottomText}", th * 0.8, "TEXT")
+            ex.addText(coverMm, yt - th * 1.3, "TOP ${section.topText}", th * 0.8, "TEXT")
+            ex.addDimensionV(secY, secY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+        }
         ex.rect(0.0, 0.0, widthMm, lengthMm, "FOOTINGS")
         ex.rect(coverMm, coverMm, widthMm - 2 * coverMm, lengthMm - 2 * coverMm, "REBAR")
         bands.forEach { b ->
@@ -1288,7 +1310,7 @@ object ElementDxfDrawings {
             ex.addText(cx + size.first / 2.0 + th * 0.3, cy - th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
         }
         dimensionOutline(ex, widthMm, lengthMm)
-        ex.notes(title, widthMm, lengthMm, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
     }
 
     /** Pile elevation: shaft outline, vertical bars and ties. */

@@ -3354,4 +3354,32 @@
     <string name="wind_preset_highrise">High-Rise Office</string>
     <string name="wind_preset_warehouse">Warehouse / Industrial</string>
     <string name="wind_preset_coastal">Coastal Tower</string>
+    <string name="raft_title">Raft Foundation</string>
+    <string name="raft_section_raft_soil">Raft and soil</string>
+    <string name="raft_width">Width B (mm, x)</string>
+    <string name="raft_length">Length L (mm, y)</string>
+    <string name="raft_thickness">Thickness (mm)</string>
+    <string name="raft_soil">Allowable soil (kPa)</string>
+    <string name="raft_cover_optional">Cover (optional)</string>
+    <string name="raft_columns_hint">Columns: coordinates from the bottom-left corner. Pu factored, Ps service load (kN)</string>
+    <string name="raft_remove">Remove</string>
+    <string name="raft_add_column">Add column</string>
+    <string name="raft_col_width">Col. width (x)</string>
+    <string name="raft_col_depth">Col. depth (y)</string>
+    <string name="raft_err_fields">Check the raft, soil and material fields: every one must be a number greater than zero</string>
+    <string name="raft_err_columns">Complete every column: coordinates, size, Pu and Ps</string>
+    <string name="raft_safe">Design is safe</string>
+    <string name="raft_unsafe">Design is not safe, see the checks</string>
+    <string name="raft_service_pressure">Service pressure (corners)</string>
+    <string name="raft_allow_net">Allowable net of self-weight</string>
+    <string name="raft_soil_bearing">Soil bearing</string>
+    <string name="raft_contact">Contact (q min >= 0)</string>
+    <string name="raft_min_thickness">Minimum thickness</string>
+    <string name="raft_concrete_volume">Concrete volume</string>
+    <string name="raft_steel_weight">Steel weight (estimate)</string>
+    <string name="raft_punching">Punching shear</string>
+    <string name="raft_strips">Strips (steel per metre width)</string>
+    <string name="raft_bottom_top">Bottom / top</string>
+    <string name="raft_oneway">One-way shear</string>
+    <string name="raft_fail">FAIL</string>
 </resources>

@@ -3357,4 +3357,32 @@
     <string name="wind_preset_highrise">مكاتب شاهقة</string>
     <string name="wind_preset_warehouse">مخازن / صناعي</string>
     <string name="wind_preset_coastal">برج ساحلي</string>
+    <string name="raft_title">لبشة</string>
+    <string name="raft_section_raft_soil">أبعاد اللبشة والتربة</string>
+    <string name="raft_width">العرض B (مم، اتجاه x)</string>
+    <string name="raft_length">الطول L (مم، اتجاه y)</string>
+    <string name="raft_thickness">السمك (مم)</string>
+    <string name="raft_soil">تحمل التربة (kPa)</string>
+    <string name="raft_cover_optional">الغطاء (اختياري)</string>
+    <string name="raft_columns_hint">الأعمدة: الإحداثيات من الركن السفلي الأيسر. Pu حمل مُعامَل، Ps حمل خدمة (kN)</string>
+    <string name="raft_remove">حذف</string>
+    <string name="raft_add_column">إضافة عمود</string>
+    <string name="raft_col_width">عرض العمود (x)</string>
+    <string name="raft_col_depth">عمق العمود (y)</string>
+    <string name="raft_err_fields">تأكد من إدخال أرقام أكبر من الصفر في حقول اللبشة والتربة والمواد</string>
+    <string name="raft_err_columns">أكمل بيانات كل عمود (الإحداثيات، الأبعاد، Pu و Ps)</string>
+    <string name="raft_safe">التصميم آمن</string>
+    <string name="raft_unsafe">التصميم غير آمن، راجع الفحوصات</string>
+    <string name="raft_service_pressure">ضغط التربة (الأركان، خدمة)</string>
+    <string name="raft_allow_net">المسموح بعد وزن اللبشة</string>
+    <string name="raft_soil_bearing">تحمل التربة</string>
+    <string name="raft_contact">التلامس مع التربة (q min >= 0)</string>
+    <string name="raft_min_thickness">السمك الأدنى</string>
+    <string name="raft_concrete_volume">حجم الخرسانة</string>
+    <string name="raft_steel_weight">وزن الحديد (تقدير)</string>
+    <string name="raft_punching">قص الاختراق</string>
+    <string name="raft_strips">الشرائح (تسليح لكل متر عرض)</string>
+    <string name="raft_bottom_top">سفلي / علوي</string>
+    <string name="raft_oneway">قص اتجاه واحد</string>
+    <string name="raft_fail">غير مطابق</string>
 </resources>

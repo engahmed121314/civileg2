@@ -80,6 +80,12 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     bottomText = barText(it.bottom), topText = barText(it.top)
                 )
             },
+            section = res.strips.firstOrNull { it.axis == RaftFoundationEngine.Axis.X }?.let { st ->
+                val inBand = inp.columns.filter { it.yMm >= st.bandStartMm && it.yMm <= st.bandStartMm + st.bandWidthMm }
+                ElementDxfDrawings.RaftSection(
+                    "X${st.index}", inBand.map { it.xMm }, inBand.map { it.widthMm }, barText(st.bottom), barText(st.top)
+                )
+            },
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X).",
@@ -132,7 +138,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     titleAr = "تقرير تصميم لبشة", titleEn = "Raft Foundation Design Report",
                     subtitle = "Code: $codeName", designType = "Raft Foundation",
                     inputs = inputs, results = results, safetyChecks = checks, isSafe = res.isSafe,
-                    drawingBitmap = drawingBitmap, outputPath = file.absolutePath
+                    drawingBitmap = drawingBitmap,
+                    bbsEntries = com.civileg.app.domain.calculations.utils.RaftTakeoff.bbs(inp, res),
+                    boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
+                    outputPath = file.absolutePath
                 ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {
