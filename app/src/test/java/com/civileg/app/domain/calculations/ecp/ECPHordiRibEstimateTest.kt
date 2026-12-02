@@ -68,7 +68,7 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `rib outside shallow exception cannot be qualified by concrete-only engine`() {
-        // t = 300 > max(250, 2.5·50, 75) = 250 → ECP 203-2025 §4-2-4-1-6-د-2 (printed p.4-23) not met
+        // t = 300 > max(250, 2.5·50, 75) = 250 → ECP 203-2025 §4-2-4-1-6-د-2 not met
         val r = design(t = 300.0, moment = 10.0)
         assertFalse(r.isSafe)
         assertTrue(r.warnings.any { it.contains("4-2-4-1-6") })
@@ -97,17 +97,8 @@ class ECPHordiRibEstimateTest {
         // blockK = 2550 and asCalc = 114.4 — distinct from the ECP 144.86 above.
         val r = design(moment = 10.0)
         assertEquals(144.86, r.requiredReinforcement, 0.5)
-<<<<<<< HEAD
         assertTrue(r.codeNotes.any { it.contains("ECP 203-2025") })
         assertTrue(r.codeNotes.any { it.startsWith("ECP 203-2025 limit-state rib estimate") }) // the engine note is no longer the hardcoded 2020 constant
-=======
-        // The ECP path cites ECP throughout (rib rules verified from the 2020 scan;
-        // the deemed-deflection gate cites ECP 203-2025 Table 4-10, printed p.4-65,
-        // refreshed in C-64) and never ACI phi factors.
-        assertTrue(r.codeNotes.any { it.contains("ECP 203-2020") })
-        assertTrue(r.codeNotes.any { it.contains("ECP 203-2025 Table 4-10") })
-        assertFalse(r.codeNotes.any { it.contains("ACI") })
->>>>>>> origin/master
     }
 
     @Test
@@ -200,11 +191,7 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `cantilever deemed limit uses the 8 base ratio`() {
-<<<<<<< HEAD
-        // cantilever: base 8; 2000/240 = 8.33 > 8/0.97143 = 8.24 -> fail
-        val r = design(t = 240.0, moment = 10.0, span = 2000.0,
-=======
-        // Eq. 4-81 (printed p.4-65) DIVIDES the Table 4-10 value by (0.40 + fy/700).
+        // Note ب of Table 4-10 DIVIDES the Table 4-10 value by (0.40 + fy/700).
         // fy = 400: factor = 0.40 + 0.571429 = 0.971429; cantilever limit = 8 / 0.971429 = 8.235.
         // t = 250, span 2000: 2000/250 = 8.0 <= 8.235 -> deemed-to-satisfy passes.
         val ok = design(moment = 10.0, span = 2000.0,
@@ -214,7 +201,6 @@ class ECPHordiRibEstimateTest {
         assertFalse(ok.warnings.any { it.contains("Table 4-10") })
         // t = 200, span 2000: 2000/200 = 10.0 > 8.235 -> fail (d = 161 still carries 10 kN·m and 5 kN)
         val r = design(t = 200.0, moment = 10.0, span = 2000.0,
->>>>>>> origin/master
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(r.serviceabilityAssessed)

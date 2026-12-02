@@ -14,12 +14,12 @@ import kotlin.math.sqrt
  * Golden vectors, boundary and input-guard coverage for [SBCJoistSlab].
  *
  * SBC 304-CR-18 is ACI 318-14 format (phi factors only, no gamma_c/gamma_s):
- *  - fc' = 0.8*fcu, fy direct; phi 0.9 flexure / 0.75 shear (Table 21.2.1, printed p.169)
- *  - Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1, printed p.174), joist factor 1.1 FLAT
- *    (9.8.1.5, printed p.71) — not the old invented spacing-gated interpolation
+ *  - fc' = 0.8*fcu, fy direct; phi 0.9 flexure / 0.75 shear (Table 21.2.1)
+ *  - Vc = 0.17*sqrt(fc')*bw*d (22.5.6.1), joist factor 1.1 FLAT
+ *    (9.8.1.5) — not the old invented spacing-gated interpolation
  *  - geometry: rib >= 100 mm, rib depth <= 3.5*width, clear spacing <= 750 mm,
- *    topping >= max(clear/12, 40 mm) (9.8.1.2-.4 / 9.8.2.1.1, printed p.71)
- *  - As,min per 9.6.1.2 (printed p.67); beff per Table 6.3.2.1 (printed p.34)
+ *    topping >= max(clear/12, 40 mm) (9.8.1.2-.4 / 9.8.2.1.1)
+ *  - As,min per 9.6.1.2; beff per Table 6.3.2.1
  *
  * This file previously characterized the pre-fix partial-factor engine
  * (gamma_c=1.5/gamma_s=1.15, 0.25 shear coefficient, metres/millimetre span
@@ -166,7 +166,7 @@ class SBCJoistSlabTest {
         assertFalse(unsafe.isSafe)
         assertTrue(unsafe.warnings.any { it.contains("Design shear") })
 
-        // SBC 304 9.8.1.5 (printed p.71): the 1.1 joist factor is FLAT — it does not
+        // SBC 304 9.8.1.5: the 1.1 joist factor is FLAT — it does not
         // depend on how close the ribs are. The old spacing-gated interpolation
         // (39.66 / 40.58 kN) had no code basis; both cases give 0.17*sqrt(24)*200*220/1000*0.75*1.1.
         val enhanced = design(ribWidth = 200.0, ribSpacing = 250.0, designMoment = 30.0, designShear = 10.0)
@@ -214,24 +214,15 @@ class SBCJoistSlabTest {
         val ecpResult = run(ecp, 600.0)
 
         // Per-code shear formats with their own hand-computed expectations:
-<<<<<<< HEAD
-        // SBC 0.25·√(fcu/γc)·bw·d·φ with d=220 (fixed cover20+halfBar10, non-live engine);
-        // ACI 0.17·√(0.8fcu)·bw·d with d=250−25−6=219 (caller cover+bar radius) and φ·1.1
-        // joist factor; ECP Eq.4-29 concrete-only 0.16·√(fcu/γc)·bw·d with NO φ factor
-        // and d=211 from interface defaults (cover25+link8+bar12/2).
-        assertEquals(0.25 * sqrt(30.0 / 1.5) * 150.0 * 220.0 / 1000.0 * 0.75, sbcResult.shearCapacity, 1e-9)
-        // ACI hordi path: shear is NOT ASSESSED (formula not sourced to the supplied SBC text), so no number is reported.
-        assertTrue(aciResult.shearCapacity.isNaN())
-        assertTrue(aciResult.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
-        assertFalse(aciResult.isSafe)
-=======
         // SBC 0.17*sqrt(0.8fcu)*bw*d * phi 0.75 * flat joist 1.1, d=220 (fixed cover20+halfBar10);
         // ACI same formula but d=250-25-6=219 (caller cover + bar radius);
         // ECP Eq 4-29 concrete-only 0.16*sqrt(fcu/γc)*bw*d with NO phi and d=211
         // from interface defaults (cover25+link8+bar12/2).
         assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 220.0 / 1000.0 * 0.75 * 1.1, sbcResult.shearCapacity, 1e-9)
-        assertEquals(0.17 * sqrt(30.0 * 0.8) * 150.0 * 219.0 / 1000.0 * 0.75 * 1.1, aciResult.shearCapacity, 1e-9)
->>>>>>> origin/master
+        // ACI hordi path: shear is NOT ASSESSED (formula not sourced to the supplied SBC text), so no number is reported.
+        assertTrue(aciResult.shearCapacity.isNaN())
+        assertTrue(aciResult.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
+        assertFalse(aciResult.isSafe)
         assertEquals(0.16 * sqrt(30.0 / 1.5) * 150.0 * 211.0 / 1000.0, ecpResult.shearCapacity, 1e-9)
 
         // Different flexural widths: ECP web-only estimate (no flange credit) cannot
@@ -254,12 +245,9 @@ class SBCJoistSlabTest {
         val ecpWide = run(ecp, 950.0)
         assertTrue(sbcWide.warnings.any { it.contains("9.8.1.4") })
         assertFalse(sbcWide.isSafe)
-<<<<<<< HEAD
         // ACI wide case: shear stays NOT ASSESSED, so isSafe is false regardless of the 750 mm clear spacing it accepts.
         assertTrue(aciWide.shearCapacity.isNaN())
         assertTrue(aciWide.warnings.any { it.startsWith("Shear capacity NOT ASSESSED") })
-=======
->>>>>>> origin/master
         assertFalse(aciWide.isSafe)
         assertFalse(ecpWide.isSafe)
         assertTrue(ecpWide.providedReinforcement < ecpWide.requiredReinforcement)
