@@ -186,6 +186,8 @@ class FootingViewModel @Inject constructor(
                 fcuMpa = solved?.fcu ?: 0.0,
                 code = if (solved?.code == DesignCode.ECP) "ECP" else "SBC",
                 column = solved?.column,
+                soilPressureKpa = res.soilPressure,
+                codeLabel = when (solved?.code) { DesignCode.ECP -> "ECP"; DesignCode.ACI -> "ACI"; DesignCode.SBC -> "SBC"; else -> res.code.name },
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",

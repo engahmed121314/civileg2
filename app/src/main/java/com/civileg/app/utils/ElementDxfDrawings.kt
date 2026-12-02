@@ -787,7 +787,11 @@ object ElementDxfDrawings {
         fcuMpa: Double = 0.0,
         code: String = "SBC",
         reviewNotes: List<String> = emptyList(),
-        column: ColumnStarterData? = null
+        column: ColumnStarterData? = null,
+        /** Uniform soil pressure from the calc, kPa; > 0 draws the pressure diagram under the section. 0 = not drawn. */
+        soilPressureKpa: Double = 0.0,
+        /** Selected design code as the user sees it (ECP, ACI, SBC); printed on the sheet. Blank = no line. */
+        codeLabel: String = ""
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0 && barDiaMm > 0 && barSpacingMm > 0)
         val r = (minOf(widthMm, lengthMm) / 14.0).coerceIn(50.0, 110.0)
@@ -856,6 +860,28 @@ object ElementDxfDrawings {
         ex.addText(0.0, thicknessMm + stub + 150.0, "SECTION A-A", r * 0.9, "TEXT")
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
         if (colW > 0.0) ex.rect((widthMm - colW) / 2.0, thicknessMm, colW, stub, "COLUMNS")
+        run {
+            // Blinding (PC) under the footing, soil hatch below it, then the pressure diagram from the calc (uniform).
+            val pcT = 100.0
+            val soilD = 600.0
+            val ext = 200.0
+            ex.rect(-ext, -pcT, widthMm + 2.0 * ext, pcT, "PC")
+            ex.addText(widthMm + ext + 50.0, -pcT, "PC ${fmt(pcT)} mm", r * 0.6, "TEXT")
+            ex.addHatch("EARTH", 40.0, listOf(Pair(-ext, -pcT - soilD), Pair(widthMm + ext, -pcT - soilD), Pair(widthMm + ext, -pcT), Pair(-ext, -pcT)), "SOIL")
+            if (soilPressureKpa > 0.0) {
+                val top = -pcT - soilD
+                val h = 450.0
+                ex.addPolyline(listOf(Pair(0.0, top), Pair(widthMm, top), Pair(widthMm, top - h), Pair(0.0, top - h)), "PRESSURE", true)
+                val n = 6
+                for (k in 0..n) {
+                    val x = widthMm * k / n
+                    ex.addLine2D(x, top - h, x, top, "PRESSURE")
+                    ex.addLine2D(x - 40.0, top - 90.0, x, top, "PRESSURE")
+                    ex.addLine2D(x + 40.0, top - 90.0, x, top, "PRESSURE")
+                }
+                ex.addText(0.0, top - h - r * 1.6, "SOIL PRESSURE q = ${fmt(soilPressureKpa)} kPa (UNIFORM, FROM THE CALC)", r * 0.7, "TEXT")
+            }
+        }
         val yb = coverMm + barDiaMm / 2.0
         ex.addLine2D(coverMm, yb, widthMm - coverMm, yb, "0_REBAR_BOTTOM")
         ex.addLine2D(coverMm, yb, coverMm, coverMm + hookLeg, "0_REBAR_BOTTOM")
@@ -1056,7 +1082,7 @@ object ElementDxfDrawings {
         }
         anchorNotes += if (tiesOk) "Column ties Ø${fmt(cdat.tieDiaMm)} @ ${fmt(cdat.tieSpacingMm)} mm continue through the footing depth down to the dowel foot (spacing from the column data)" else "Column ties in the footing: NOT DEFINED (no tie data entered). Not drawn."
         anchorNotes += if (cdat.heightDefined) "Column height Hc = ${fmt(cdat.columnHeightMm)} mm (stub on the sheet is drawn broken, not to scale)" else "Column height: NOT DEFINED"
-        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", reviewNotes + anchorNotes)
+        ex.notes(title, panelLeft + panelW, H, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)}", "", (if (codeLabel.isNotBlank()) listOf("DESIGN CODE: $codeLabel (clause numbers on this sheet are those cited in each note)") else emptyList()) + reviewNotes + anchorNotes)
     }
 
     /**
