@@ -34,8 +34,13 @@ class ShearWallSampleUiTest {
         k.open("home_shear_wall")
         case("A-ecp-base") {
             base("ECP"); k.shot("A-inputs"); design(); k.shot("A-result")
-            k.dump("A-result"); k.expect("A", "1.0417", "10@200", "1.1044", "NOT ASSESSED")
-            k.expect("A sections", "Flexural Design", "Shear Design", "Boundary", "Wall Drawing", "Quantities")
+            k.dump("A-result")
+            k.expect("A", "INCOMPLETE: not all checks could be run", "40Φ10 @ 200 mm (layout only, not a capacity result)",
+                "1.042", "1.104", "10Φ10 @ 200 mm", "12Φ16", "128 mm", "2413 mm²", "2400 mm²")
+            k.expect("A notes", "Vertical: 40Φ10 @ 200 mm c/c (As = 3142 mm², req = 3000 mm²)",
+                "Horizontal: 10Φ10 @ 200 mm c/c (As = 785 mm², req = 750 mm²)",
+                "Boundary element: Special Confined Boundary Element", "  BE rebar: 12Φ16 @ 128 mm")
+            k.expectAbsent("A", "PASS")
             k.export("A-ecp", k.R_("sw_export_pdf"))
             k.export("A-ecp-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
         }
@@ -44,14 +49,14 @@ class ShearWallSampleUiTest {
             k.dump("B-stale"); k.expect("B", "Inputs changed since this result")
             k.tapClickable(k.R_("sw_export_pdf")); rule.waitForIdle(); k.shot("B-export-blocked")
             k.dump("B-export-blocked"); k.expect("B export", "recalculate (drawing shows the last calculation)")
-            design(); k.shot("B-recalculated"); k.dump("B-recalculated"); k.expect("B recalc", "1.1719")
+            design(); k.shot("B-recalculated"); k.dump("B-recalculated"); k.expect("B recalc", "1.172", "1.355", "10Φ12 @ 200 mm")
             k.export("B-ecp-vu900", k.R_("sw_export_pdf"))
             k.export("B-ecp-vu900-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
         }
-        case("A2-vu1500") { k.setField("Shear Vu (kN)", "1500"); design(); k.shot("Vu1500"); k.dump("Vu1500"); k.expect("Vu1500", "1.9923") }
-        case("C-vu2000") { k.setField("Shear Vu (kN)", "2000"); design(); k.shot("C-fail"); k.dump("C-fail"); k.expect("C", "FAIL", "2.6042", "2.4597") }
-        case("D-pu1000") { k.setField("Shear Vu (kN)", "800"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("D-pu1000"); k.dump("D-pu1000"); k.expect("D", "1.1155") }
-        case("E-fcu40") { k.setField("Axial Pu (kN)", "5000"); k.setField("f'cu (MPa)", "40"); design(); k.shot("E-fcu40"); k.dump("E-fcu40"); k.expect("E", "2.840") }
+        case("A2-vu1500") { k.setField("Shear Vu (kN)", "1500"); design(); k.shot("Vu1500"); k.dump("Vu1500"); k.expect("Vu1500", "1.953", "1.992", "10Φ16 @ 200 mm", "Horizontal: 10Φ16 @ 200 mm c/c (As = 2011 mm², req = 1957 mm²)") }
+        case("C-vu2000") { k.setField("Shear Vu (kN)", "2000"); design(); k.shot("C-fail"); k.dump("C-fail"); k.expect("C", "FAIL: a check failed", "2.604", "2.460", "10Φ10 @ 200 mm") }
+        case("D-pu1000") { k.setField("Shear Vu (kN)", "800"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("D-pu1000"); k.dump("D-pu1000"); k.expect("D", "1.042", "1.116", "10Φ14 @ 200 mm", "Horizontal: 10Φ14 @ 200 mm c/c (As = 1539 mm², req = 1438 mm²)", "Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c") }
+        case("E-fcu40") { k.setField("Axial Pu (kN)", "5000"); k.setField("f'cu (MPa)", "40"); design(); k.shot("E-fcu40"); k.dump("E-fcu40"); k.expect("E", "1.042", "1.187", "10Φ10 @ 200 mm") }
         case("F-sbc") {
             base("SBC"); design(); k.shot("F-sbc-sigma"); k.dump("F-sbc-sigma"); k.expect("F sbc", "7.92", "REQUIRED")
             k.export("F-sbc", k.R_("sw_export_pdf"))
