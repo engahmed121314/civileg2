@@ -1063,11 +1063,12 @@ def reload_block():
     log.append(("rel_beam_calc", press_calc("rel-beam-calc"))); time.sleep(5)
     dump("rel-beam-pre"); shot("rel-beam-pre")
     saved_dlg = False
-    for _ in range(6):
-        if tap_text(["حفظ"], "rel-save-find"):
+    scroll_top(4)
+    for _ in range(10):
+        if tap_text(["حفظ"], "rel-save-find", exact=True):
             x = dump("rel-save-dialog")
             if "خزنة المشاريع" in x: saved_dlg = True; break
-        scroll_up(2)
+        scroll_up(1)
     log.append(("rel_save_dialog", saved_dlg)); shot("rel-save-dialog")
     if saved_dlg:
         log.append(("rel_pick_project", tap_radio("RelProj", "rel-radio")))
