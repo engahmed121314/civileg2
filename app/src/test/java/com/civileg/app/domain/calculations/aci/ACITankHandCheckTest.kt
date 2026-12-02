@@ -13,7 +13,7 @@ import org.junit.Test
  *   (before the phi fix the engine required 1364.6 AND under-provided 785.4 mm2/m via the spacing clamp:
  *    18x10mm@100. Both defects made the same wall unsafe-looking/unsafe in different runs.)
  *   bar pick: 12mm, n = 9, sp = 111mm -> provided 1018.9 >= 1015.0
- *   crack fs = 271.1 MPa > 240 -> row computed but NOT ASSESSED (ACI 350-era limit, no verified reference)
+ *   crack: fs = 271.1 MPa (unfactored M, 24.3.2.1) -> s,max = 267.4 mm (Table 24.3.2), s = 111 mm -> safe
  *   scope: ACI clauses verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks -> page never SAFE
  */
 class ACITankHandCheckTest {
@@ -25,11 +25,13 @@ class ACITankHandCheckTest {
         assertTrue(r.wallReinforcement.astProvided >= r.wallReinforcement.astRequired)
     }
 
-    @Test fun crackRowComputedButNotAssessed() {
-        val crack = r.safetyChecks.first { it.name == "Crack Control (fs)" }
-        assertEquals(271.14, crack.value, 0.1)
-        assertFalse(crack.isSafe)
-        assertTrue(crack.notAssessed)
+    @Test fun crackRowIsSpacingLimitTable24_3_2() {
+        val crack = r.safetyChecks.first { it.name == "Crack Control (spacing)" }
+        // fs = 70.10e6/(1018.9*0.875*290) = 271.1 MPa; sMax = min(380*(280/271.14) - 2.5*50, 300*(280/271.14)) = min(267.4, 309.8)
+        assertEquals(111.0, crack.value, 0.01)
+        assertEquals(267.4, crack.limit, 0.1)
+        assertTrue(crack.isSafe)
+        assertFalse(crack.notAssessed)
     }
 
     @Test fun wallShearTable22551() {

@@ -293,10 +293,14 @@ class ECPTank : TankDesign {
         // Crack control by service steel stress limit, ECP 203-2025 Tables 4-14/4-15 (printed 4-74), unfactored moment
         val fsService = maxMoment * 1e6 / (asProvided * des.lever)
         val fsAllowable = allowableServiceStress(barDiameter, fy)
-        val crackSafe = fsService <= fsAllowable
+        // Assessed only inside the stack's sourced scope: tabulated grade (fy 240/350/420) and wall height <= 3.0 m;
+        // outside it the row is shown but NOT ASSESSED (not a strength failure).
+        val crackAssessed = betaCrTabulated(fy) && max(H, hW) <= MAX_CANTILEVER_WALL_H + 1e-9
+        val crackSafe = fsService <= fsAllowable || !crackAssessed
         safetyChecks.add(TankSafetyCheck(
             "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-            crackSafe, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4"
+            fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4",
+            notAssessed = !crackAssessed
         ))
 
         val rho = asProvided / (b * wallThickness)

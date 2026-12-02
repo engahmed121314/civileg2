@@ -18,7 +18,7 @@ import org.junit.Test
  *     Vu = 9.81*3.5^2/2 * 1.4 = 84.12; rho_w = 1018.9/290000 = 0.003513; Vu*d/Mu = 84.12*0.29/98.14 = 0.2486
  *     (a) = (0.16sqrt24 + 17*0.003513*0.2486)*290 = 231.6; (b) = 244.6; (c) = 412.0 -> phiVc = 0.75*231.6 = 173.7 kN/m -> safe
  *     (the 0.17sqrt(f'c) form gave 181.14: printed in this edition only for members WITH axial load, Table 22.5.6.1)
- *   crack: fs = 70.10e6/(1018.9*0.875*290) = 271.1 MPa > 240 -> row computed but NOT ASSESSED (limit is practice, not a located clause)
+ *   crack: fs = 70.10e6/(1018.9*0.875*290) = 271.1 MPa; Table 24.3.2: s,max = min(380(280/fs)-2.5cc, 300(280/fs)) = 267.4 mm; s = 111 mm -> safe
  *   scope: SBC 304-CR-18 1.4.8 excludes tanks -> Code Scope row notAssessed, page never SAFE
  */
 class SBCTankHandCheckTest {
@@ -30,15 +30,17 @@ class SBCTankHandCheckTest {
         assertTrue(r.wallReinforcement.astProvided >= r.wallReinforcement.astRequired)
     }
 
-    @Test fun wallShearAndCrackRowNotAssessed() {
+    @Test fun wallShearAndCrackSpacingRows() {
         val shear = r.safetyChecks.first { it.name == "Wall Shear" }
         assertEquals(84.12, shear.value, 0.05)
         assertEquals(173.71, shear.limit, 0.05)
         assertTrue(shear.isSafe)
-        val crack = r.safetyChecks.first { it.name == "Crack Control (fs)" }
-        assertEquals(271.14, crack.value, 0.1)
-        assertFalse(crack.isSafe)
-        assertTrue(crack.notAssessed)
+        val crack = r.safetyChecks.first { it.name == "Crack Control (spacing)" }
+        // fs = 70.10e6/(1018.9*0.875*290) = 271.1 MPa; sMax = min(380*(280/271.14) - 2.5*50, 300*(280/271.14)) = min(267.4, 309.8)
+        assertEquals(111.0, crack.value, 0.01)
+        assertEquals(267.4, crack.limit, 0.1)
+        assertTrue(crack.isSafe)
+        assertFalse(crack.notAssessed)
     }
 
     @Test fun scopeRowForcesPageOffSafe() {
