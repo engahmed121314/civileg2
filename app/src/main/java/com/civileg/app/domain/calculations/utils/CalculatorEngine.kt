@@ -2621,7 +2621,7 @@ class CalculatorEngine @Inject constructor(
             )
             // Compatibility scalar is explicitly a partial net-flight quantity, never final steel.
             val steelWeight = quantityReview.netFlightSteelKg
-            val cost = concreteVolume * 120.0 + steelWeight * 1.5
+            val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
             val ref = when (code) {
                 DesignCode.ECP -> "Reference supplied: ECP 203-2025 (scanned); stair equation coverage incomplete"
@@ -3011,7 +3011,7 @@ class CalculatorEngine @Inject constructor(
 
         val concreteVolume = baseWidth * baseThick + (stemBaseThick + stemTopThick) / 2.0 * height
         val steelWeight = (stemProvided / 1e6) * height * 7850.0 * 2.0
-        val cost = concreteVolume * 120.0 + steelWeight * 1.5
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // Units were dropped ("") for every row, so the report printed "0.24 vs 0.98" with nothing to say what it was.
         fun checkUnit(name: String) = when (name) {

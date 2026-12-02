@@ -30,8 +30,6 @@ class SBCTank : TankDesign {
         private const val MIN_RHO_ENV = 0.0020
         private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304-CR-18 §5.3.7(a) printed p.30: F acting alone/with D takes factor 1.4 in Eq (5.3.1a)
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
-        private const val CONCRETE_COST_PER_M3 = 5000.0
-        private const val STEEL_COST_PER_TON = 55000.0
     }
 
     override fun calculateTank(
@@ -110,7 +108,7 @@ class SBCTank : TankDesign {
         val concreteVolume = wallArea + baseArea
         val steelWeightKgPerM3 = DEFAULT_STEEL_RATIO_KG_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3
-        val cost = concreteVolume * CONCRETE_COST_PER_M3 + (steelWeight / 1000.0) * STEEL_COST_PER_TON
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // 8. فحص الرفع
         var upliftFS = 0.0

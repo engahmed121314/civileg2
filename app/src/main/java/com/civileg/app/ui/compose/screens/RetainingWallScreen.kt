@@ -329,7 +329,6 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             if (scheduleSteelKg != null) ResultRow(stringResource(R.string.rw_steel_schedule), "${"%.2f".format(scheduleSteelKg)} kg")
                             else ResultRow(stringResource(R.string.rw_steel_per_m), "${"%.1f".format(res.steelWeight)} kg")
-                            ResultRow(stringResource(R.string.lbl_cost), "${"%.2f".format(res.cost)}")
                         }
                     }
                 }
