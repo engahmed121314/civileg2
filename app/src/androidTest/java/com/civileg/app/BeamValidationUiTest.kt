@@ -65,7 +65,15 @@ class BeamValidationUiTest {
   return sb.toString()
  }
  private fun reveal(m:SemanticsMatcher) {
-  rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m);rule.waitForIdle()
+  // The export ACTION_VIEW can transiently remove the compose hierarchy (viewer in front / recreate).
+  // Press Back only when no scrollable hierarchy is present, then retry the scroll until it lands.
+  rule.waitUntil(20000){
+   if(runCatching{rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()}.getOrDefault(emptyList()).isEmpty()){
+    runCatching{InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)}
+    false
+   }else runCatching{rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m);true}.getOrDefault(false)
+  }
+  rule.waitForIdle()
  }
  private fun hasScrollableRoot():Boolean =
   runCatching {rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)
