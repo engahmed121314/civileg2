@@ -85,6 +85,12 @@ fun FlatSlabScreen(
     var liveLoad by remember { mutableStateOf("3.0") }
     var floorFinish by remember { mutableStateOf("2.0") }
     var clearCover by remember { mutableStateOf("25") }
+    // Optional unit prices typed by the user. Empty = unpriced; there is no built-in rate.
+    var priceConcrete by remember { mutableStateOf("") }
+    var priceSteel by remember { mutableStateOf("") }
+    val pConc = priceConcrete.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+    val pSteel = priceSteel.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+    LaunchedEffect(pConc, pSteel) { viewModel.setUnitPrices(pConc, pSteel) }
     var showDropInputs by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
     LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
@@ -287,6 +293,13 @@ item {
                     )
                 }
 
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PremiumInputField(priceConcrete, stringResource(R.string.slab_price_concrete), { priceConcrete = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(priceSteel, stringResource(R.string.slab_price_steel), { priceSteel = it }, modifier = Modifier.weight(1f))
+                    }
+                }
+
                 // ── Calculate Button ──────────────────────────────────
                 item {
                     AppButton(
@@ -418,6 +431,17 @@ item {
                         }.getOrDefault(emptyList())
                         if (boqRows.isNotEmpty()) {
                             item { BoqTableCard(boqRows, title = stringResource(R.string.fs_boq_title)) }
+                            item {
+                                val kg = if (designCode == "ECP") com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(
+                                    res, (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    clearCover.toDoubleOrNull() ?: 25.0, columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0) else null
+                                val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, pConc, pSteel)
+                                AppText(
+                                    if (cost != null) stringResource(R.string.slab_cost_label) + ": " + String.format(java.util.Locale.US, "%,.2f", cost)
+                                    else stringResource(R.string.slab_cost_enter_prices),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                                )
+                            }
                         }
                     }
 
