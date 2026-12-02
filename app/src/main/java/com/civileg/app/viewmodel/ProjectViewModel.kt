@@ -84,7 +84,7 @@ class ProjectViewModel @Inject constructor(
         return designDao.getDesignsForProjectFlow(projectId).map { designs ->
             val totalConcrete = designs.sumOf { it.concreteVolume }
             // Excluded from steel: warehouse (PARTIAL), flat slab (withheld, legacy rows may carry the engine upper bound) and designs whose quantities are provisional.
-            val totalSteel = designs.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE && it.type != com.civileg.app.db.DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
+            val totalSteel = designs.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
             val flatSlabWithheld = designs.any { it.type == com.civileg.app.db.DesignType.FLAT_SLAB }
             val totalCost = designs.sumOf { it.pricedCost() }
             val breakdown = designs.groupBy { it.type.name }
@@ -114,7 +114,7 @@ class ProjectViewModel @Inject constructor(
                 val noVerdictTypes = setOf("CONCRETE_MIX", "SOIL_BEARING", "WIND_LOAD")
                 val verdictDesigns = designsList.filter { it.type.name !in noVerdictTypes }
                 val totalConcrete = designsList.sumOf { it.concreteVolume }
-                val totalSteel = designsList.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE && it.type != com.civileg.app.db.DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight } // warehouse PARTIAL, flat slab withheld, provisional quantities excluded
+                val totalSteel = designsList.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight } // warehouse PARTIAL, provisional quantities excluded
                 val flatSlabWithheld = designsList.any { it.type == com.civileg.app.db.DesignType.FLAT_SLAB }
                 val provisionalCount = designsList.count { it.quantitiesProvisional() }
                 val failedCount = verdictDesigns.count { !it.isSafe && it.assessment() != com.civileg.app.db.DesignAssessment.INCOMPLETE }

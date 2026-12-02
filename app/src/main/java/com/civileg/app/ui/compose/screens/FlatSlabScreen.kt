@@ -384,6 +384,7 @@ item {
                                 result = res,
                                 lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
                                 lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                coverMm = clearCover.toDoubleOrNull() ?: 25.0,
                                 columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
                                 columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
                                 hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
@@ -409,7 +410,10 @@ item {
                                 res,
                                 lx.toDoubleOrNull() ?: 6.0,
                                 ly.toDoubleOrNull() ?: 7.5,
-                                "FS1"
+                                "FS1",
+                                if (designCode == "ECP") com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(
+                                    res, (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    clearCover.toDoubleOrNull() ?: 25.0, columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0) else null
                             )
                         }.getOrDefault(emptyList())
                         if (boqRows.isNotEmpty()) {
