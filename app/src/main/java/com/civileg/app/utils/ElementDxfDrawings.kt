@@ -855,6 +855,8 @@ object ElementDxfDrawings {
         // Section A-A (through the width)
         ex.addText(0.0, thicknessMm + stub + 150.0, "SECTION A-A", r * 0.9, "TEXT")
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
+        // Soil under the section: a hatched band wider than the footing, the same the on-screen drawing shows.
+        hatchBand(ex, -0.5 * r, -0.6 * r, widthMm + r, 0.6 * r, 0.25 * r, "FOOTINGS")
         if (colW > 0.0) ex.rect((widthMm - colW) / 2.0, thicknessMm, colW, stub, "COLUMNS")
         val yb = coverMm + barDiaMm / 2.0
         ex.addLine2D(coverMm, yb, widthMm - coverMm, yb, "0_REBAR_BOTTOM")
@@ -1989,6 +1991,28 @@ object ElementDxfDrawings {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Overall width/height dimensions placed below and to the left of the element. */
+    /** Diagonal hatch (top-left to bottom-right) clipped to a rectangle, for the soil band under a footing section. */
+    private fun hatchBand(ex: DxfExporter, x: Double, y: Double, w: Double, h: Double, spacing: Double, layer: String) {
+        ex.rect(x, y, w, h, layer)
+        val sp = spacing.coerceAtLeast(1.0)
+        var c = x + y
+        val cMax = x + w + y + h
+        while (c <= cMax) {
+            // Line x + yy = c clipped to the rect: collect the edge intersections that fall inside.
+            val pts = ArrayList<Pair<Double, Double>>(4)
+            val yAtLeft = c - x
+            if (yAtLeft in y..(y + h)) pts += x to yAtLeft
+            val yAtRight = c - (x + w)
+            if (yAtRight in y..(y + h)) pts += (x + w) to yAtRight
+            val xAtBottom = c - y
+            if (xAtBottom in x..(x + w)) pts += xAtBottom to y
+            val xAtTop = c - (y + h)
+            if (xAtTop in x..(x + w)) pts += xAtTop to (y + h)
+            if (pts.size >= 2) ex.addLine2D(pts[0].first, pts[0].second, pts[1].first, pts[1].second, layer)
+            c += sp
+        }
+    }
+
     private fun dimensionOutline(ex: DxfExporter, widthMm: Double, heightMm: Double, x0: Double = 0.0) {
         val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
         ex.addDimensionH(x0, x0 + widthMm, -dim, fmt(widthMm), offset = dim)
