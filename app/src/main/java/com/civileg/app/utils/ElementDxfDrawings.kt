@@ -1264,10 +1264,26 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double
     ): DxfDrawable = DxfDrawable { ex ->
+        val topY = drawPileElevationBody(ex, lengthMm, diameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
+        ex.sheetFrame(lengthMm, diameterMm)
+        val th = (lengthMm / 95.0).coerceIn(20.0, 150.0)
+        ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", emptyList())
+    }
+
+    /** Pile elevation (lying down) with the x4 cross-section above it. Returns the top y of the section circle. */
+    private fun drawPileElevationBody(
+        ex: DxfExporter,
+        lengthMm: Double,
+        diameterMm: Double,
+        coverMm: Double,
+        mainBarDiaMm: Double,
+        mainBarCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double
+    ): Double {
         // Elevation is drawn lying down (length along x) so the sheet is wide and the text stays readable; the x4 section sits above it.
         val L = lengthMm
         val D = diameterMm
-        ex.sheetFrame(L, D)
         ex.rect(0.0, 0.0, L, D, "FOOTINGS")
         val r = D / 2.0 - coverMm - tieDiaMm - mainBarDiaMm / 2.0
         val cy = D / 2.0
@@ -1294,7 +1310,80 @@ object ElementDxfDrawings {
         ex.addText(tx, sy, "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)}", th * 1.1, "TEXT")
         ex.addText(tx, sy - th * 2.0, "COVER ${fmt(coverMm)} mm TO TIES", th * 1.1, "TEXT")
         dimensionOutline(ex, L, D)
-        ex.notes(title, L, sy + sd / 2.0 + th * 3.0, "Ø${fmt(D)} x ${fmt(L)} mm", "", emptyList())
+        return sy + sd / 2.0
+    }
+
+    /**
+     * Pile cap sheet: the cap plan the on-screen drawing shows (cap outline, the pile grid at the
+     * calc pattern, column outline, cap dimensions and pile spacing) over the pile elevation.
+     * Cap reinforcement summary is the calc's own flexural reinforcement.
+     */
+    fun pileCapSheet(
+        title: String,
+        capWidthMm: Double,
+        capLengthMm: Double,
+        capThicknessMm: Double,
+        pileDiameterMm: Double,
+        pattern: String,
+        numberOfPiles: Int,
+        pileSpacingMm: Double,
+        columnWidthMm: Double,
+        columnLengthMm: Double,
+        capBars: Int,
+        capBarDiaMm: Double,
+        capBarSpacingMm: Double,
+        pileLengthMm: Double,
+        coverMm: Double,
+        mainBarDiaMm: Double,
+        mainBarCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double
+    ): DxfDrawable = DxfDrawable { ex ->
+        // Same pattern parse as the on-screen drawing.
+        val parts = pattern.lowercase().split("x")
+        val (nCols, nRows) = try {
+            if (parts.size == 2) Pair(parts[0].trim().toInt().coerceAtLeast(1), parts[1].trim().toInt().coerceAtLeast(1))
+            else when {
+                numberOfPiles <= 1 -> Pair(1, 1)
+                numberOfPiles <= 4 -> Pair(2, 2)
+                numberOfPiles <= 6 -> Pair(3, 2)
+                numberOfPiles <= 9 -> Pair(3, 3)
+                else -> Pair(4, 4)
+            }
+        } catch (_: Exception) { Pair(2, 2) }
+        val th = (pileLengthMm / 95.0).coerceIn(20.0, 150.0)
+        val elevTop = drawPileElevationBody(ex, pileLengthMm, pileDiameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
+        val planY = elevTop + th * 8.0
+        // Cap plan: outline, pile circles with cross marks on the grid, column outline, dimensions.
+        ex.addText(0.0, planY + capWidthMm + th * 6.5, "CAP PLAN", th * 1.1, "TEXT")
+        ex.rect(0.0, planY, capLengthMm, capWidthMm, "FOOTINGS")
+        for (r in 0 until nRows) {
+            for (c in 0 until nCols) {
+                val px = if (nCols > 1) capLengthMm * (c + 0.5) / nCols else capLengthMm / 2.0
+                val py = planY + (if (nRows > 1) capWidthMm * (r + 0.5) / nRows else capWidthMm / 2.0)
+                ex.addCircle(px, py, pileDiameterMm / 2.0, "FOOTINGS")
+                val cd = pileDiameterMm * 0.3
+                ex.addLine2D(px - cd, py - cd, px + cd, py + cd, "FOOTINGS")
+                ex.addLine2D(px - cd, py + cd, px + cd, py - cd, "FOOTINGS")
+            }
+        }
+        ex.rect((capLengthMm - columnLengthMm) / 2.0, planY + (capWidthMm - columnWidthMm) / 2.0, columnLengthMm, columnWidthMm, "COLUMNS")
+        ex.addDimensionH(0.0, capLengthMm, planY + capWidthMm + th * 2.0, fmt(capLengthMm), offset = th * 2.0)
+        ex.addDimensionV(planY, planY + capWidthMm, -th * 1.5, fmt(capWidthMm), offset = th * 2.0)
+        if (nCols > 1 && pileSpacingMm > 0.0) {
+            val p1 = capLengthMm * 0.5 / nCols
+            val p2 = capLengthMm * 1.5 / nCols
+            ex.addDimensionH(p1, p2, planY - th * 3.0, fmt(pileSpacingMm), offset = th * 2.0)
+        }
+        val sheetW = maxOf(pileLengthMm, capLengthMm)
+        ex.notes(
+            title,
+            sheetW,
+            planY + capWidthMm + th * 9.0,
+            "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
+            if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
+            emptyList()
+        )
     }
 
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
