@@ -597,7 +597,7 @@ fun FootingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                res.safetyChecks.forEach { check ->
+                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -625,6 +625,10 @@ fun FootingScreen(
                                             }
                                         }
                                     }
+                                }
+                                // Nov 29 rule: not-computed checks get a plain note, no row.
+                                res.assessmentIncomplete.orEmpty().forEach { reason ->
+                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

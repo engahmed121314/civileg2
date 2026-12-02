@@ -634,7 +634,7 @@ fun SlabScreen(
                                         )
                                     }
                                 }
-                                res.safetyChecks.forEach { check ->
+                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()

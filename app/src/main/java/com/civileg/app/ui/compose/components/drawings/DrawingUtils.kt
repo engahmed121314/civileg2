@@ -1477,10 +1477,10 @@ fun DrawScope.drawResultSummaryStrip(
         )
     }
 
-    val total = summary.safetyChecks.size
-    val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
+    // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+    val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT COMPUTED"
         else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     drawTextAnnotated(checks, x + pad, y + rowHeight + small * 1.05f, color, small)
     drawTextAnnotated(
@@ -1554,10 +1554,10 @@ private fun DrawScope.drawStackedResultSummaryStrip(
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
 
     val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
-    val total = summary.safetyChecks.size
-    val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
+    // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+    val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} N/A"
         else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     // One short line per row: the old two-row layout put STATUS, UTIL and CODE side by side and they overprinted each other.
     val lines = listOf(
@@ -1606,11 +1606,11 @@ fun DrawScope.drawMeasuredSheetBlock(
         val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
         statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed
             else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
-        val total = summary.safetyChecks.size
-        val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
+        // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+        val passed = total - summary.failedCheckCount
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"
-            else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} NOT COMPUTED"
             else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
