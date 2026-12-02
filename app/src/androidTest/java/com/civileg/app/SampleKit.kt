@@ -198,8 +198,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         for (p in parts) if (lastDump.contains(p)) failures += "EXPECT $case: text unexpectedly present: $p"
     }
 
-    private fun pdfNames() = documents.listFiles()?.map { it.name }?.toSet() ?: emptySet()
-    private fun newFile(existing: Set<String>, ext: String) = documents.listFiles().orEmpty()
+    private fun allDocs(): List<File> = documents.listFiles().orEmpty().flatMap { if (it.isDirectory) it.listFiles().orEmpty().toList() else listOf(it) }
+    private fun pdfNames() = allDocs().map { it.name }.toSet()
+    private fun newFile(existing: Set<String>, ext: String) = allDocs()
         .filter { it.extension == ext && it.name !in existing && it.length() > 100 }
         .sortedByDescending { it.lastModified() }.firstOrNull()
 
