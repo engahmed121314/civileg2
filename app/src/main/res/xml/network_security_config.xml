@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Civil Engineer Pro - Network Security Configuration -->
-<!-- Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com -->
+<!-- Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com -->
 <network-security-config>
     <!-- Block all cleartext (HTTP) traffic -->
     <base-config cleartextTrafficPermitted="false">

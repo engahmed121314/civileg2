@@ -50,10 +50,9 @@ android {
 
         // Developer info for Play Store
         resValue("string", "developer_name", "Eng. Ahmed Magdy")
-        resValue("string", "developer_email", "eng.ahmedmagdy121314@gmail.com")
-        resValue("string", "developer_phone", "+201012628353")
+        resValue("string", "developer_email", "engahmed121314@gmail.com")
         resValue("string", "developer_copyright", "Copyright \u00a9 2024-2025 Eng. Ahmed Magdy. All rights reserved.")
-        resValue("string", "support_email", "eng.ahmedmagdy121314@gmail.com")
+        resValue("string", "support_email", "engahmed121314@gmail.com")
 
         // Release signer fingerprint (SHA-256 of the release keystore certificate).
         // Obtain via:  keytool -list -v -keystore your-release-key.jks -alias your-alias

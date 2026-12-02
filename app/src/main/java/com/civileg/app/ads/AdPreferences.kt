@@ -15,7 +15,7 @@ private val Context.adDataStore: DataStore<Preferences> by preferencesDataStore(
  * - Ad frequency preferences
  * - User consent
  *
- * Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com
+ * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
 class AdPreferences(private val context: Context) {
 

@@ -15,7 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Cryptographic utilities for securing sensitive data at rest.
  * Uses AES-256-GCM with Android KeyStore for hardware-backed security.
- * Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com
+ * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
 object CryptoUtils {
 
