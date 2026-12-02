@@ -1215,7 +1215,9 @@ object ElementDxfDrawings {
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
             thicknessMm + columnStubHeightMm,
-            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} L=$topLenText MM)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
+            // Kept short on purpose: the cut-length tail lives in the notes block, and a long
+            // subtitle can reach the DATE cell of the title block.
+            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)}" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
             "L=${fmt(lengthMm)} mm",
             markNotes
         )
