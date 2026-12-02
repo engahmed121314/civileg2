@@ -24,13 +24,14 @@ class SBCPileCapGridSizingHandCheckTest {
     )
 
     @Test fun capCoversThreeByThreeGrid() {
-        assertEquals(4460.0, r.capWidth, 0.1)
-        assertEquals(4460.0, r.capLength, 0.1)
+        // CAP-EDGE-1: 3 x 1800 + 600 + 2 x 180 = 4560 (pile edge + overhang; was 500 + 2 x 180 + 3600 = 4460)
+        assertEquals(4560.0, r.capWidth, 0.1)
+        assertEquals(4560.0, r.capLength, 0.1)
         // 3 piles x 1133.33 kN x 1.55 m = 5270 kN.m per direction (the old model took one pile: 1904 kN.m); the upper layer
-        // (d = 1230) governs: As = 12166.06 mm2, above the 12042 minimum.
-        assertEquals(12166.06, r.flexuralReinforcement.requiredArea, 0.5)
+        // (d = 1230) governs: As = 12160.00 mm2, below the 0.0020*4560*1350 = 12312 minimum, which sets the bars.
+        assertEquals(12160.00, r.flexuralReinforcement.requiredArea, 0.5)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
-        assertTrue(r.flexuralReinforcement.area >= 12042.0)  // min steel 0.0020Ag at t = 1350
+        assertTrue(r.flexuralReinforcement.area >= 12312.0)  // min steel 0.0020Ag at t = 1350
     }
 
     @Test fun punchingPassesAtSizedThickness() {

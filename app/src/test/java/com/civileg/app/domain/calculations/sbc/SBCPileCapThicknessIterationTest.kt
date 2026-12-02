@@ -46,12 +46,12 @@ class SBCPileCapThicknessIterationTest {
         assertEquals(1.1577621, r.punchingShearStress, 0.0005)
         assertEquals(1.2124974, r.punchingShearCapacity, 0.0005)
         assertTrue(r.punchingShearOk)
-        assertEquals(0.6023738, r.beamShearStress, 0.0005)
+        assertEquals(0.5891638, r.beamShearStress, 0.0005)  // CAP-EDGE-1: cap 4560, 3371.7e3/(4560*1255)
         assertEquals(0.6246199, r.beamShearCapacity, 0.0005)
         assertTrue(r.beamShearOk)
-        assertEquals(12166.06, r.flexuralReinforcement.requiredArea, 0.5)  // 5270 kN.m per direction, upper layer d = 1230
-        assertEquals(12252.21, r.flexuralReinforcement.area, 1.0)
-        assertTrue(r.flexuralReinforcement.area >= 12042.0)  // min steel 0.0020Ag at the final thickness
+        assertEquals(12160.00, r.flexuralReinforcement.requiredArea, 0.5)  // 5270 kN.m per direction, upper layer d = 1230
+        assertEquals(12566.37, r.flexuralReinforcement.area, 1.0)
+        assertTrue(r.flexuralReinforcement.area >= 12312.0)  // min steel 0.0020Ag at the final thickness
     }
 
     @Test fun aciIteratesToSameThickness() {
@@ -60,8 +60,8 @@ class SBCPileCapThicknessIterationTest {
         assertEquals(1.1681532, r.punchingShearStress, 0.0005)
         assertTrue(r.punchingShearOk)
         assertTrue(r.beamShearOk)
-        assertEquals(18810.05, r.flexuralReinforcement.requiredArea, 1.0)  // rhoMin * b * d governs
-        assertEquals(19144.08, r.flexuralReinforcement.area, 1.0)
+        assertEquals(19231.80, r.flexuralReinforcement.requiredArea, 1.0)  // rhoMin * 4560 * 1205 governs
+        assertEquals(19634.95, r.flexuralReinforcement.area, 1.0)
     }
 
     @Test fun aciUsesMaxPileReactionWithMoments() {
@@ -76,10 +76,10 @@ class SBCPileCapThicknessIterationTest {
                 pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
         )
         assertEquals(750.0, r.capThickness, 0.01)
-        assertEquals(0.563905, r.beamShearStress, 0.0005)
+        assertEquals(0.523042, r.beamShearStress, 0.0005)  // 945.6e3/(2760*655)
         assertEquals(0.624620, r.beamShearCapacity, 0.0005)
         assertTrue(r.beamShearOk)
-        assertEquals(5868.80, r.flexuralReinforcement.requiredArea, 0.5)
+        assertEquals(6327.30, r.flexuralReinforcement.requiredArea, 0.5)  // 0.0035*2760*655
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 

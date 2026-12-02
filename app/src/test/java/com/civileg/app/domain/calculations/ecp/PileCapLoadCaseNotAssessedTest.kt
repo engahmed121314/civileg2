@@ -18,7 +18,7 @@ import org.junit.Test
  * sheet as N/A, left out of the utilisation. The D+L case keeps its checks.
  *
  * Hand check, SBC default pile page input (P 2000, M 50, 4 piles D600 @ 3D = 1800 mm, col 400, fcu 30, fy 400):
- * SBC service factor 1.7 gives Pu = 3400 kN, cap 2560 x 2560 x 800, punching 1.0911 vs 1.2125 MPa
+ * SBC service factor 1.7 gives Pu = 3400 kN, cap 2760 x 2760 x 800, punching 1.0911 vs 1.2125 MPa
  * (see SBCPileFoundationHandCheckTest).
  */
 class PileCapLoadCaseNotAssessedTest {

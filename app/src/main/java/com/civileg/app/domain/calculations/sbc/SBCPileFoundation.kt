@@ -386,8 +386,9 @@ class SBCPileFoundation : PileFoundationDesign {
         val colL = input.columnLength
         val minOverhang = max(dPile * 0.3, 150.0)  // SBC 304 min overhang
         val layout = PileCapStatics.layout(n, s, input.pileGroupPattern)
-        val capWidth = colW + 2 * minOverhang + layout.extentX
-        val capLength = colL + 2 * minOverhang + layout.extentY
+        // Cap edge = pile edge + overhang on every side (never less than the column + overhang for a single pile)
+        val capWidth = max(layout.extentX + dPile, colW) + 2 * minOverhang
+        val capLength = max(layout.extentY + dPile, colL) + 2 * minOverhang
         val fpc = 0.8 * input.fcu  // fc' cylinder from cube input (SBC 304 uses fc')
         // PileInput loads are service (the geotechnical path compares them to the ALLOWABLE capacity); factor them here.
         val lf = LF_LL  // 1.7 = upper bound of 1.4D + 1.7L, SBC 304-CR-18 Table 5.3.1b printed (unknown D/L split)

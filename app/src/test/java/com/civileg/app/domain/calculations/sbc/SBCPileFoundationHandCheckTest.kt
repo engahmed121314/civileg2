@@ -45,16 +45,16 @@ class SBCPileFoundationHandCheckTest {
             PileCapInput(axialLoad = 2000.0, momentX = 50.0, numberOfPiles = 4, pileDiameter = 600.0,
                 pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
         )
-        assertEquals(2560.0, r.capWidth, 0.01)
+        assertEquals(2760.0, r.capWidth, 0.01)  // CAP-EDGE-1: 1800 + 600 + 2 x 180
         assertEquals(800.0, r.capThickness, 0.01)
         assertEquals(1.0911, r.punchingShearStress, 0.001)
         assertEquals(1.2125, r.punchingShearCapacity, 0.001)
         assertTrue(r.punchingShearOk)
-        assertEquals(0.4760, r.beamShearStress, 0.001)
+        assertEquals(0.4415, r.beamShearStress, 0.001)
         assertEquals(0.6246, r.beamShearCapacity, 0.001)
         assertTrue(r.beamShearOk)
-        assertEquals(5002.02, r.flexuralReinforcement.requiredArea, 1.0)
+        assertEquals(4991.25, r.flexuralReinforcement.requiredArea, 1.0)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
-        assertEquals(202.03, r.steelWeight, 0.1)
+        assertEquals(217.81, r.steelWeight, 0.1)
     }
 }

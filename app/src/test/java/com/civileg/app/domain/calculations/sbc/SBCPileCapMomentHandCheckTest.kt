@@ -29,7 +29,8 @@ class SBCPileCapMomentHandCheckTest {
 
     @Test fun beamShearUsesMaxPileReaction() {
         assertEquals(800.0, r.capThickness, 0.01)
-        assertEquals(0.475981, r.beamShearStress, 0.0005)
+        // CAP-EDGE-1: cap 2760 x 2760; Vu = 859.07 kN -> 859.07e3/(2760*705) = 0.4415
+        assertEquals(0.441490, r.beamShearStress, 0.0005)
         assertEquals(0.624620, r.beamShearCapacity, 0.0005)
         assertTrue(r.beamShearOk)
     }
@@ -38,8 +39,8 @@ class SBCPileCapMomentHandCheckTest {
         // Section moments from the pile coordinates: bars along y resist 2 piles x 873.611 kN x 0.7 m = 1223.06 kN.m
         // (lower layer, d = 705); bars along x resist 1190.0 kN.m (upper layer, d = 680). The x bars govern: As = 5002.02 mm2,
         // above the 0.0020Ag = 4096 minimum. (The old model used ONE pile reaction x 780 mm = 681.4 kN.m for the whole width.)
-        assertEquals(5002.02, r.flexuralReinforcement.requiredArea, 0.5)
-        assertTrue(r.flexuralReinforcement.area >= 4096.0)
+        assertEquals(4991.25, r.flexuralReinforcement.requiredArea, 0.5)  // cap 2760: x bars, d = 680
+        assertTrue(r.flexuralReinforcement.area >= 4416.0)  // 0.0020*2760*800
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }

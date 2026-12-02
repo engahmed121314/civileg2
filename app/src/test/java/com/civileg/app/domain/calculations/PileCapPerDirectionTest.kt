@@ -27,31 +27,31 @@ class PileCapPerDirectionTest {
 
     @Test fun aciSizesAndDesignsBothDirections() {
         val r = ACIPileFoundation().designPileCap(input)
-        assertEquals(4360.0, r.capWidth, 0.01)   // 400 + 2 x 180 + 3600
-        assertEquals(2560.0, r.capLength, 0.01)  // 400 + 2 x 180 + 1800
-        assertEquals(1100.0, r.capThickness, 0.01)
-        assertEquals(9004.80, r.reinforcementAlongX!!.requiredArea, 0.5)   // 2560 kN.m, lower layer d = 1005: rho min governs
-        assertEquals(14954.80, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4360 mm width, upper layer d = 980: rho min governs
+        assertEquals(4560.0, r.capWidth, 0.01)   // 3600 + 600 + 2 x 180 (pile edge + overhang)
+        assertEquals(2760.0, r.capLength, 0.01)  // 1800 + 600 + 2 x 180
+        assertEquals(1050.0, r.capThickness, 0.01)
+        assertEquals(9225.30, r.reinforcementAlongX!!.requiredArea, 0.5)   // 2560 kN.m, lower layer d = 1005: rho min governs
+        assertEquals(14842.80, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4360 mm width, upper layer d = 980: rho min governs
         assertEquals(r.reinforcementAlongY!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
         assertTrue(r.reinforcementAlongX!!.area >= r.reinforcementAlongX!!.requiredArea)
         assertTrue(r.reinforcementAlongY!!.area >= r.reinforcementAlongY!!.requiredArea)
-        assertEquals(0.8498, r.punchingShearStress, 0.001)
-        assertEquals(0.6219, r.beamShearStress, 0.001)
+        assertEquals(0.9273, r.punchingShearStress, 0.001)
+        assertEquals(0.6070, r.beamShearStress, 0.001)
         assertTrue(r.punchingShearOk && r.beamShearOk)
     }
 
     @Test fun sbcSizesAndDesignsBothDirections() {
         val r = SBCPileFoundation().designPileCap(input)
-        assertEquals(4360.0, r.capWidth, 0.01)
-        assertEquals(2560.0, r.capLength, 0.01)
-        assertEquals(1200.0, r.capThickness, 0.01)
-        assertEquals(7007.81, r.reinforcementAlongX!!.requiredArea, 0.5)
-        assertEquals(4635.79, r.reinforcementAlongY!!.requiredArea, 0.5)
+        assertEquals(4560.0, r.capWidth, 0.01)
+        assertEquals(2760.0, r.capLength, 0.01)
+        assertEquals(1100.0, r.capThickness, 0.01)
+        assertEquals(7729.11, r.reinforcementAlongX!!.requiredArea, 0.5)
+        assertEquals(5116.97, r.reinforcementAlongY!!.requiredArea, 0.5)
         assertEquals(r.reinforcementAlongX!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
-        // the 0.0020 Ag minimum (0.0020 x 4360 x 1200 = 10464 mm2) is provided along y even though it needs less
-        assertTrue(r.reinforcementAlongY!!.area >= 10464.0)
-        assertEquals(0.7667, r.punchingShearStress, 0.001)
-        assertEquals(0.6010, r.beamShearStress, 0.001)
+        // the 0.0020 Ag minimum (0.0020 x 4560 x 1100 = 10032 mm2) is provided along y even though it needs less
+        assertTrue(r.reinforcementAlongY!!.area >= 10032.0)
+        assertEquals(0.9030, r.punchingShearStress, 0.001)
+        assertEquals(0.6129, r.beamShearStress, 0.001)
         assertTrue(r.punchingShearOk && r.beamShearOk)
     }
 
@@ -70,9 +70,9 @@ class PileCapPerDirectionTest {
         val none = ACIPileFoundation().designPileCap(input)
         val withMoment = ACIPileFoundation().designPileCap(input.copy(momentY = 300.0))
         // My = 300 x 1.6 gives R = 800 +/- 66.67 kN on the piles at x = +/-1800: Mu x = 2 x 866.67 x 1.6 = 2773.33 kN.m (was 2560.0)
-        assertEquals(1200.0, withMoment.capThickness, 0.01)
+        assertEquals(1150.0, withMoment.capThickness, 0.01)
         assertTrue(withMoment.capThickness > none.capThickness)
-        assertEquals(9900.80, withMoment.reinforcementAlongX!!.requiredArea, 0.5)
+        assertEquals(10191.30, withMoment.reinforcementAlongX!!.requiredArea, 0.5)
     }
 
     @Test fun everyCodeSaysWhatItDidNotCheck() {
@@ -86,8 +86,8 @@ class PileCapPerDirectionTest {
 
     @Test fun aPatternThatDoesNotGiveNPilesFallsBackToTheStandardLayoutWithANote() {
         val r = ACIPileFoundation().designPileCap(input.copy(numberOfPiles = 2, pileGroupPattern = "2x2"))
-        assertEquals(400.0 + 360.0 + 1800.0, r.capWidth, 0.01)  // 2 piles along x
-        assertEquals(400.0 + 360.0, r.capLength, 0.01)
+        assertEquals(1800.0 + 600.0 + 360.0, r.capWidth, 0.01)  // 2 piles along x
+        assertEquals(600.0 + 360.0, r.capLength, 0.01)
         assertTrue(r.notes.any { it.contains("does not give 2 piles") })
     }
 }

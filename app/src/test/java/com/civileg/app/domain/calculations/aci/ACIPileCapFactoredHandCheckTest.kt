@@ -7,6 +7,7 @@ import org.junit.Test
 
 /**
  * ACI pile cap on factored loads (ACI 318-14 5.3: max(1.2,1.6)=1.6; PileCapInput loads are service).
+ * CAP-EDGE-1: cap edge = pile edge + overhang 180 mm, so the cap is 2760 x 2760 (was 2560: only 80 mm of cap beyond the pile edge).
  * Case: 4 piles D600 @1800, col 400x400, P=2000 service, f'c=24, fy=400, cover=75.
  * TEST-ACI-CAP-1: since CAP-THICK-1 the cap thickness is iterated (+50 mm) until punching and one-way shear pass,
  * so the case no longer fails at h=450. Result: cap 2560x2560x750, d = 750-75-20 = 655 mm.
@@ -30,13 +31,15 @@ class ACIPileCapFactoredHandCheckTest {
     }
 
     @Test fun beamShearFactored() {
-        assertEquals(0.5639, r.beamShearStress, 0.001)
+        // Vu = 945.6 kN unchanged; 945.6e3/(2760*655) = 0.5230
+        assertEquals(0.5230, r.beamShearStress, 0.001)
         assertEquals(0.6246, r.beamShearCapacity, 0.001)
         assertTrue(r.beamShearOk)
     }
 
     @Test fun flexureProvidedCoversRequired() {
-        assertEquals(5868.8, r.flexuralReinforcement.requiredArea, 1.0)
+        // rho min governs: 0.0035*2760*655 = 6327.3 (bars along y, lower layer d = 655)
+        assertEquals(6327.3, r.flexuralReinforcement.requiredArea, 1.0)
         assertEquals(true, r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }

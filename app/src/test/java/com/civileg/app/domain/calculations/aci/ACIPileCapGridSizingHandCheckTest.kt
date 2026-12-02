@@ -20,9 +20,11 @@ class ACIPileCapGridSizingHandCheckTest {
     )
 
     @Test fun capCoversThreeByThreeGrid() {
-        assertEquals(4460.0, r.capWidth, 0.1)
-        assertEquals(4460.0, r.capLength, 0.1)
-        assertEquals(18810.05, r.flexuralReinforcement.requiredArea, 5.0)
+        // CAP-EDGE-1: 3 x 1800 + 600 + 2 x 180 = 4560 (pile edge + overhang)
+        assertEquals(4560.0, r.capWidth, 0.1)
+        assertEquals(4560.0, r.capLength, 0.1)
+        // rho min: 0.0035*4560*1205 = 19231.8 (bars along x, lower layer)
+        assertEquals(19231.8, r.flexuralReinforcement.requiredArea, 5.0)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }

@@ -362,8 +362,9 @@ class ACIPileFoundation : PileFoundationDesign {
 
         // Pile positions (x along the cap width, y along the cap length) from the pattern or the standard layout for n.
         val layout = PileCapStatics.layout(n, s, input.pileGroupPattern)
-        val capWidth = colW + 2 * minOverhang + layout.extentX
-        val capLength = colL + 2 * minOverhang + layout.extentY
+        // Cap edge = pile edge + overhang on every side (never less than the column + overhang for a single pile)
+        val capWidth = max(layout.extentX + dPile, colW) + 2 * minOverhang
+        val capLength = max(layout.extentY + dPile, colL) + 2 * minOverhang
         val fc = input.fcu * CUBE_TO_CYLINDER  // MPa cylinder
 
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
