@@ -105,8 +105,25 @@ class SolidSlabCodeDivergenceTest {
     }
 
     @Test
+<<<<<<< HEAD
     fun `deflection limits are code specific - ECP 2025 a-over-35 vs SBC span20`() {
         // ECP 203-2025 Eq 6-6a: simple edges, t,min = a/35 (short span 4 m)
+=======
+    fun `SBC and ACI share the ACI 318-14 minimum steel table`() {
+        // SBC 304-CR-18 adopted ACI 318-14: Table 7.6.1.1 (SBC) is the ACI 318-14
+        // Table 9.6.1.1 text, so both codes demand the SAME minimum steel (C-4/C-8;
+        // the old premise "SBC 304 §8.4: 0.25√fc'/fy" was the pre-fix wrong value).
+        // The divergence that remains real is ECP vs the ACI-format codes.
+        val aci = twoWay(DesignCode.ACI)
+        val sbc = twoWay(DesignCode.SBC)
+        assertEquals("SBC and ACI min steel come from the same table",
+            requiredSteel(aci), requiredSteel(sbc), 1e-9)
+    }
+
+    @Test
+    fun `deflection limits are code specific - ECP 2025 a-over-35 vs ACI-SBC span20`() {
+        // ECP 203-2025 Eq 6-6a (p.6-7): simple edges, t,min = a/35 (short span 4 m)
+>>>>>>> origin/master
         assertEquals("ECP a/35", 4000.0 / 35.0, twoWay(DesignCode.ECP).minThickness, 1e-9)
         assertEquals("SBC L/20", 200.0, twoWay(DesignCode.SBC).minThickness, 1e-9)
     }

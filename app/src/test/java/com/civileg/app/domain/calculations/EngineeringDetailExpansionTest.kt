@@ -150,8 +150,10 @@ class EngineeringDetailExpansionTest {
     fun `flat slab engines publish calculation steps`() {
         val ecp = ECPFlatSlab().design(FlatSlabInput())
         val aci = ACIFlatSlab().design(FlatSlabInput())
+        // ACI and ECP: six steps each. ECP includes the deflection step (ECP 203-2025 4-3-1, printed pp.4-60..4-66).
+        assertEquals("ACI: six traceable steps", 6, aci.calculationSteps.size)
+        assertEquals("ECP: six traceable steps (with deflection step)", 6, ecp.calculationSteps.size)
         listOf(ecp, aci).forEach { r ->
-            assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
             assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
             assertTrue("punching step must exist", r.calculationSteps.any { it.title == "Punching Shear" })
         }
@@ -315,6 +317,26 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
+        // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
+        // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
+        // (ECP 203-2025 Eq 4-29, printed 4-22), Vc = qsu x 1000 x d / 1000 kN/m.
+        val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
+            length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
+            type = com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
+        )
+        assertTrue("no NOT ASSESSED surrogate remains",
+            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
+        val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
+        val d = r.baseThickness - 58.0  // engine: 50 cover + 8 (assumed bar)
+        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
+        assertEquals(expectedVc, check.limit, 0.01)
+    }
+
+    @Test
+>>>>>>> origin/master
     fun `tank height not above freeboard is rejected`() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 0.3, fcu = 25.0, fy = 360.0)
@@ -543,7 +565,12 @@ class EngineeringDetailExpansionTest {
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
+<<<<<<< HEAD
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
+=======
+        assertEquals("six design steps plus the base punching NOT ASSESSED note", 7, r.calculationSteps.size)
+        assertEquals("PRELIMINARY", r.calculationSteps.last().result)
+>>>>>>> origin/master
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
         // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the

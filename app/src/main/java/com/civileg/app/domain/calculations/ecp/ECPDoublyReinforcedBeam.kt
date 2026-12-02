@@ -12,7 +12,7 @@ import kotlin.math.*
  * compression steel is added to increase the moment capacity.
  *
  * Key equations:
- * - K_bal uses strain compatibility per ECP 203 §4-2-2-1
+ * - K_bal uses strain compatibility per ECP 203-2025 §4-2-1-2-4-أ (printed pp.4-4, 4-5)
  * - R = Mu / (fcu/γc × b × d²)
  * - If R > R_bal -> need compression steel
  * - As' = (Mu - Mu_bal) / (fy/γs × (d - d'))
@@ -26,7 +26,7 @@ import kotlin.math.*
  * - d = effective depth
  * - d' = depth to compression steel
  *
- * Reference: ECP 203 Clause 4-2-2-2
+ * Reference: ECP 203-2025 4-2-1-2-4-د (compression steel, Eqs 4-6 and 4-7, printed p.4-8)
  */
 data class DoublyReinforcedBeamResult(
     val mu: Double,                        // Applied ultimate moment (kN.m)
@@ -77,8 +77,29 @@ class ECPDoublyReinforcedBeam {
         return ECPBeam.kMax(fy)
     }
 
+<<<<<<< HEAD
     /** Same as [calculateKBal] (kept for callers; the strain-balance variant it replaced used a = 0.9c, not the code's 0.8c and Table 4-1). */
     fun calculateKBalStrainCompatibility(fcu: Double, fy: Double): Double = calculateKBal(fcu, fy)
+=======
+    /**
+     * Calculate K_balanced using strain compatibility method (alternative, more rigorous).
+     * ECP 203-2025 4-2-1-2-4-أ (printed pp.4-4, 4-5):
+     *   K_bal = (0.67/gamma_c) * (a/d) * (1 - a/(2d))
+     *   where a/d = beta * epsilon_cu / (epsilon_cu + fy/(Es * gamma_s))
+     *
+     * @return K_bal value
+     */
+    fun calculateKBalStrainCompatibility(fcu: Double, fy: Double): Double {
+        // ── InputGuard (ADR-010) — ECP 203 ──
+        InputGuard.positive("fcu", fcu)
+        InputGuard.positive("fy", fy)
+        val epsilonY = fy / (E_S * GAMMA_S)
+        val cOverD = EPSILON_CU / (EPSILON_CU + epsilonY)
+        val beta = 0.9  // Whitney stress block factor per ECP 203
+        val aOverD = beta * cOverD
+        return (0.67 / GAMMA_C) * aOverD * (1.0 - aOverD / 2.0)
+    }
+>>>>>>> origin/master
 
     /**
      * Calculate R_balanced = K_bal * (1 - 0.5 * K_bal)
@@ -192,9 +213,12 @@ class ECPDoublyReinforcedBeam {
         val muMaxSingle = kBal * fcu * b * d * d / 1e6  // N.mm -> kN.m
 
         // ==================== Min/Max Steel ====================
-        // ECP 203 Clause 4-2-1-2: As_min = max(0.26*fcu/fy, 0.0013) * b * d
-        val asMinValue = max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d
-        // ECP 203: As_max = 0.04 * b * h
+        // As_min per ECP 203-2025 Eq 4-9 (printed p.4-10): max(0.225 sqrt(fcu)/fy, 1.1/fy) with the clause's
+        // percentage floors, on b x d, through the shared [EcpMinSteel] rule. The former expression here,
+        // max(0.26 sqrt(fcu)/fy, 0.0013) b d, is the ACI-style form and is not in the 2025 text; it was always
+        // the larger of the two, so this change lowers the minimum to the code value and no other term moves.
+        val asMinValue = EcpMinSteel.beamArea(fcu, fy, b, d)
+        // App cap: As_max = 0.04 * b * h. The 2025 text limits the section through c_max/d in Table 4-1 (printed p.4-6), not a 4% cap on beams.
         val asMaxValue = 0.04 * b * h
 
         // ==================== Neutral Axis Depth ====================
@@ -218,7 +242,7 @@ class ECPDoublyReinforcedBeam {
             // Apply minimum steel
             if (asReq < asMinValue) {
                 asReq = asMinValue
-                warnings.add("Minimum reinforcement applied per ECP 203 Clause 4-2-1-2")
+                warnings.add("Minimum reinforcement applied per ECP 203-2025 Eq 4-9 (printed p.4-10)")
             }
 
             // Neutral axis depth for current reinforcement
@@ -261,7 +285,7 @@ class ECPDoublyReinforcedBeam {
         }
 
         // ========== DOUBLY REINFORCED DESIGN ==========
-        warnings.add("K > K_bal: Compression steel required per ECP 203 Clause 4-2-2-2")
+        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-4-د (printed p.4-8)")
 
         // Check d - d' for effective compression steel action
         val leverArmExcess = d - dPrime

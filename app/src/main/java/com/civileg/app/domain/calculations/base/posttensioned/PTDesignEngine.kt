@@ -787,15 +787,23 @@ class PTDesignEngine(private val params: PTCodeParams) {
     }
 }
 
-/** معاملات ECP 203-2020 */
+/** معاملات ECP 203-2025 — جدول (5-1) الإجهادات المسموح بها في الخرسانة (مطبوع 5-6)
+ * وجدول (5-2) الإجهادات المسموح بها في صلب سبق الإجهاد (مطبوع 5-7).
+ * transferCompRatio 0.48 fcui (جدول 5-1 بند 3-أ؛ 0.55 عند الأطراف بسيطة الارتكاز غير مميَّزة — تحفظاً).
+ * transferTensionFactor 0.22 √fcui (بند 3-ج؛ 0.44 عند الأطراف بسيطة الارتكاز).
+ * serviceCompRatio 0.40 fcu (بند 4-ب: سبق الإجهاد + جميع الأحمال المميزة؛ 0.35 للأحمال الدائمة فقط).
+ * serviceTensionFactor 0.45 = k·fctr/√fcu مع k = 0.75 (قيمة البلاطات المسطحة مطبَّقة عمومياً كتحفظ؛
+ * k = 1.00 لغيرها) وfctr = 0.6√fcu (معادلة 4-71-b) — بند 5-ب حالة القطاع غير المشرخ.
+ * jackingFpkRatio 0.75 fpu (جدول 5-2 صف 1؛ قيمة 0.80 للكباري والمنشآت الخاصة فقط مع مراقبة جودة عالية).
+ * jackingFp01kRatio 0.90 fpy (جدول 5-2 صف 1: الأقل من 0.9 fpy أو 0.75 fpu). */
 val ECP_PT_PARAMS = PTCodeParams(
     code = DesignCode.ECP,
     gammaC = 1.5,
-    transferCompRatio = 0.50,
-    transferTensionFactor = 0.25,
-    serviceCompRatio = 0.45,
-    serviceTensionFactor = 0.25,
-    jackingFpkRatio = 0.80,
+    transferCompRatio = 0.48,
+    transferTensionFactor = 0.22,
+    serviceCompRatio = 0.40,
+    serviceTensionFactor = 0.45,
+    jackingFpkRatio = 0.75,
     jackingFp01kRatio = 0.90,
     relaxationPercent = 2.5,
     shrinkageStrain = 0.0003,

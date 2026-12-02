@@ -16,7 +16,7 @@ import kotlin.math.*
  * 4. Biaxial bending with eccentricity
  * 5. Axial capacity with moment interaction
  * 6. Minimum/maximum reinforcement
- * 7. Tie/stirrup design with condensation zones
+ * 7. Tie/stirrup design at one sourced spacing (no end-zone densification)
  * 8. Step-by-step calculation logging
  */
 object ColumnDesignEngine {
@@ -242,8 +242,10 @@ object ColumnDesignEngine {
         val MdesIn_Nmm = MdesIn * 1e6
         val MdesOut_Nmm = MdesOut * 1e6
 
+        var ecpPmSafe = true
         val reinf = when (code) {
             DesignCode.ECP -> {
+<<<<<<< HEAD
                 val fcEff = fcu / GAMMA_C_ECP
                 val fs = fy / GAMMA_S_ECP
                 // Eccentricity-based simplified approach
@@ -253,6 +255,17 @@ object ColumnDesignEngine {
                 val Pu_eff = Pu_N * magnification
                 val asReqCalc = ((Pu_eff) - 0.35 * fcu * ag) / (0.67 * fs)
                 // ECP 203-2025. ASSUMPTION: required concrete area = Ag (no calculated area in app).
+=======
+                // Steel from the P-M interaction of the section at the design moments (ECP 203-2025
+                // Table 4-1 stress block, fy/gs inside the diagram; Eq 4-12-a as the axial limit). The
+                // previous expression divided fy by gamma_s inside Eq 4-12-a (0.67 fy already carries it)
+                // and amplified the load by an unsourced 1 + 2e/d. In-plane moment acts across t, out-of-plane across b.
+                val ecpPm = com.civileg.app.domain.calculations.ecp.ECPColumn().calculateReinforcement(
+                    fcu, fy, b, t, Pu, MdesIn, MdesOut, LoadCombination.DEAD_LIVE)
+                ecpPmSafe = ecpPm.isSafe
+                val asReqCalc = ecpPm.astRequired
+                // ECP 203-2025 p.6-55 (PDF 246). ASSUMPTION: required concrete area = Ag (no calculated area in app).
+>>>>>>> origin/master
                 val asMinECP = EcpColumnRules.minSteelArea(ag, ag, classification == "Long", lambdaB = lambdaMax)
                 // Max: 4% middle (no position input yet), 5% edge, 6% corner, 8% only at laps
                 val asMaxECP = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) * ag
@@ -260,7 +273,7 @@ object ColumnDesignEngine {
                 val asProv = calculateBarSelection(asReqFinal, preferredDia, min(b, t), 4)
                 val actualAs = asProv.second
                 // Recalculate capacity
-                val pu0 = (0.35 * fcu * (ag - actualAs) + 0.67 * fs * actualAs) / 1000.0
+                val pu0 = (0.35 * fcu * (ag - actualAs) + 0.67 * minOf(fy, 420.0) * actualAs) / 1000.0
                 ReinforcementReq(asReqFinal, 0.0, 0.0, pu0, asMinECP, asMaxECP, asMinECP/ag*100, 4.0, actualAs/ag*100, asProv)
             }
             else -> {
@@ -301,7 +314,7 @@ object ColumnDesignEngine {
             stepNum, "Reinforcement Design",
             codeReference = when(code) { DesignCode.ECP -> "ECP 203 §7-9"; DesignCode.ACI -> "ACI 318 §10.6"; else -> "SBC 304" },
             formula = when(code) {
-                DesignCode.ECP -> "As = (Pu_eff - 0.35*f'cu*Ag) / (0.67*fy/1.15)"
+                DesignCode.ECP -> "As from P-M interaction at (Pu, Mdes); Pu0 = 0.35*fcu*(Ag-As) + 0.67*fy*As (Eq 4-12-a)"
                 else -> "As = (Pu/(phi*alpha) - 0.85*f'c*Ag) / (f'y - 0.85*f'c)"
             },
             formulaWithValues = "As_req = ${String.format("%.1f", AsReq)} mm^2\n" +
@@ -315,22 +328,35 @@ object ColumnDesignEngine {
         // ===== STEP 5: Tie/Stirrup Design =====
         stepNum++
         val tieD = 8
+        // One spacing over the full clear height. ECP 203-2025 6-4-7 (ز), printed p.6-55, gives only
+        // s <= min(15 x smallest longitudinal bar, 200 mm) for ordinary columns, with no end-zone
+        // densification; SBC 304-CR-18 25.7.2.1 (b), printed p.206, gives s <= min(16 db, 48 dt,
+        // smallest dimension). The former end zones (s/2 over min(dimension, 0.15 H)) had no clause
+        // in either code and are removed.
         val sMax = when(code) {
+<<<<<<< HEAD
             DesignCode.ECP -> EcpColumnRules.tieMaxSpacing(preferredDia.toDouble()) // min(15 db, 200)
             else -> minOf(16.0 * preferredDia, 48.0 * tieD, min(b, t))
+=======
+            DesignCode.ECP -> EcpColumnRules.tieMaxSpacing(preferredDia.toDouble()) // 6-4-7 (ز): min(15 db, 200)
+            else -> minOf(16.0 * preferredDia, 48.0 * tieD, min(b, t))              // 25.7.2.1 (b)
+>>>>>>> origin/master
         }
-        val condLen = min(max(b, t), H * 0.15)  // condensation zone = min(dimension, 15% of height)
-        val sDense = (sMax * 0.5).coerceIn(75.0, sMax)
-        val nDense = ceil(condLen / sDense).toInt()
-        val nNormal = ceil((H - 2 * condLen) / sMax).toInt()
-        val tieDesc = "${nDense}x${sDense.toInt()}mm (ends) + ${nNormal}x${sMax.toInt()}mm (mid)"
-        val tieWeight = (nDense + nNormal) * 2.0 * ((b - 2*cover) + (t - 2*cover)) / 1000.0 * (tieD.toDouble().pow(2) / 162.0)
+        val nTies = ceil(H / sMax).toInt() + 1
+        val tieDesc = "${nTies}x${sMax.toInt()}mm c/c"
+        val tieWeight = nTies * 2.0 * ((b - 2*cover) + (t - 2*cover)) / 1000.0 * (tieD.toDouble().pow(2) / 162.0)
 
         steps_s.add(CalculationStep(
             stepNum, "Tie/Stirrup Design",
+<<<<<<< HEAD
             codeReference = when(code) { DesignCode.ECP -> "ECP 203 §7-9-2"; else -> "ACI 318 §25.7" },
             formula = when(code) { DesignCode.ECP -> "s_max = min(200, 15*db)  [ECP 203-2025]"; else -> "s_max = min(16*db, 48*dt, min(b,t))" },
             formulaWithValues = "s_max = $sMax mm\nCondensation zone = ${String.format("%.0f", condLen)} mm\nDense: ${nDense}x${sDense.toInt()}mm, Normal: ${nNormal}x${sMax.toInt()}mm\nTie weight = ${String.format("%.1f", tieWeight)} kg",
+=======
+            codeReference = when(code) { DesignCode.ECP -> "ECP 203-2025 6-4-7 (ز), printed p.6-55"; else -> "SBC 304-CR-18 25.7.2.1, printed p.206" },
+            formula = when(code) { DesignCode.ECP -> "s <= min(200, 15*db)  [ECP 203-2025 6-4-7 (ز)]"; else -> "s <= min(16*db, 48*dt, min(b,t))  [SBC 304 25.7.2.1]" },
+            formulaWithValues = "s_max = $sMax mm over the full height\nTies = $nTies\nTie weight = ${String.format("%.1f", tieWeight)} kg",
+>>>>>>> origin/master
             result = tieDesc, unit = "-"
         ))
 
@@ -341,6 +367,11 @@ object ColumnDesignEngine {
         safetyChecks.add(SafetyCheckItem("Axial Capacity", Pu, capacity, "kN", capacity >= Pu, when(code) { DesignCode.ECP -> "ECP 203 §7-9"; else -> "ACI 318" }))
         safetyChecks.add(SafetyCheckItem("Min Reinforcement", asProv.second/ag*100, rhoMin, "%", asProv.second >= asMin))
         safetyChecks.add(SafetyCheckItem("Max Reinforcement", asProv.second/ag*100, rhoMax, "%", asProv.second/ag*100 <= rhoMax))
+        val barCountProvided = (asProv.second / (PI * preferredDia.toDouble().pow(2) / 4.0)).roundToInt()
+        val barsFit = barCountProvided <= maxBarsFitting(preferredDia, min(b, t))
+        safetyChecks.add(SafetyCheckItem("Provided steel >= required", asProv.second, AsReq, "mm2", asProv.second >= AsReq - 1e-6))
+        safetyChecks.add(SafetyCheckItem("Bars fit in section", barCountProvided.toDouble(), maxBarsFitting(preferredDia, min(b, t)).toDouble(), "bars", barsFit))
+        if (code == DesignCode.ECP) safetyChecks.add(SafetyCheckItem("P-M interaction", Pu, capacity, "kN", ecpPmSafe, "ECP 203-2025 Table 4-1"))
         safetyChecks.add(SafetyCheckItem("Slenderness", lambdaMax, limitLong, "", lambdaMax <= limitLong, when(code) { DesignCode.ECP -> "ECP 203 §9-4"; else -> "ACI 318 §6.2" }))
 
         val vol = ag * H / 1e9
@@ -384,24 +415,27 @@ object ColumnDesignEngine {
                 val a = PI * d.toDouble().pow(2) / 4.0
                 RebarAlternative(ceil(AsReq / a).toInt().coerceAtLeast(4), d, a, "${ceil(AsReq/a).toInt().coerceAtLeast(4)}Ø$d")
             },
-            tieDia = tieD, tieSpacingMax = sMax, tieSpacingDense = sDense,
-            tieSpacingNormal = sMax, condensationZoneLength = condLen,
+            tieDia = tieD, tieSpacingMax = sMax, tieSpacingDense = sMax,
+            tieSpacingNormal = sMax, condensationZoneLength = 0.0,
             tieDescription = tieDesc, tieWeightKg = tieWeight,
-            isSafe = capacity >= Pu, safetyChecks = safetyChecks,
+            isSafe = capacity >= Pu && safetyChecks.all { it.isSafe }, safetyChecks = safetyChecks,
             warnings = warnings, codeNotes = codeNotes,
             concreteVolume = vol, steelWeight = totalWt,
             calculationSteps = steps_s
         )
     }
 
+    /** Bars are never capped: when they do not fit the section the "Bars fit" check fails (see [barsFit]). */
     private fun calculateBarSelection(asReq: Double, preferredDia: Int, minSide: Double, minBars: Int): Pair<String, Double> {
         val areaOne = PI * preferredDia.toDouble().pow(2) / 4.0
-        var n = ceil(asReq / areaOne).toInt().coerceAtLeast(minBars)
-        // Ensure bars fit in the section
-        val usable = minSide - 2.0 * 50.0 - preferredDia  // 50mm cover each side
-        val maxBarsPerSide = (usable / (preferredDia * 2.0)).toInt().coerceAtLeast(1)
-        val maxTotal = 2 * (maxBarsPerSide + 1) // 2 long faces + corners
-        if (n > maxTotal) n = maxTotal
+        val n = ceil(asReq / areaOne).toInt().coerceAtLeast(minBars)
         return Pair("${n}Ø$preferredDia", n * areaOne)
+    }
+
+    /** Largest bar count that fits the section with 50 mm cover and clear spacing of one bar diameter along the faces. */
+    private fun maxBarsFitting(preferredDia: Int, minSide: Double): Int {
+        val usable = minSide - 2.0 * 50.0 - preferredDia
+        val maxBarsPerSide = (usable / (preferredDia * 2.0)).toInt().coerceAtLeast(1)
+        return 2 * (maxBarsPerSide + 1)
     }
 }

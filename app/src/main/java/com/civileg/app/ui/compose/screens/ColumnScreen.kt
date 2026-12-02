@@ -703,7 +703,6 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
                     when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
-                        com.civileg.app.domain.calculations.column.ColumnStatus.NOT_ASSESSED -> stringResource(R.string.column_axial_not_assessed_label)
                         com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> stringResource(R.string.column_preliminary_label)
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)

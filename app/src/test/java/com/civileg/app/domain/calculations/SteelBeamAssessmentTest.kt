@@ -6,8 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A beam whose flange is slender must carry an explicit NOT ASSESSED warning, because the
- * flexural capacity is computed from the plastic modulus without a local-buckling reduction.
+ * Local-buckling assessment of steel beams. The flexural capacity carries the flange and web
+ * reductions (F3-1/F3-2 interpolation for a noncompact flange, F5 with Rpg for a slender web;
+ * adopted basis AISC 360-16, printed pp.16.1-49 and 16.1-55), so a noncompact or slender
+ * section is fully assessed and no warning is raised for it.
  */
 class SteelBeamAssessmentTest {
 
@@ -18,14 +20,17 @@ class SteelBeamAssessmentTest {
     )
 
     @Test
-    fun slenderFlangeBeamIsFlaggedNotAssessed() {
+    fun noncompactFlangeBeamIsFullyAssessed() {
+        // b=400, tf=8 → λf ≈ 24.6, between λpf = 10.97 and λrf = 28.87
+        // (Table B4.1b case 10, printed 16.1-18): NONCOMPACT, designed by the
+        // F3-1 interpolation implemented in C-65..C-68 — no NOT ASSESSED flag.
         val r = SteelDesignEngine().designBeam(
             Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
             section = section(b = 400.0, tf = 8.0)
         )
-        assertTrue(r.warnings.any { it.startsWith("NOT ASSESSED") })
-        assertFalse(r.assessmentComplete)
-        assertTrue(r.incompleteReasons.isNotEmpty())
+        assertTrue(r.warnings.none { it.startsWith("NOT ASSESSED") })
+        assertTrue(r.assessmentComplete)
+        assertTrue(r.incompleteReasons.isEmpty())
     }
 
     @Test
@@ -34,7 +39,7 @@ class SteelBeamAssessmentTest {
             Mu = 10.0, Vu = 10.0, w_LL = 1.0, span = 4000.0,
             section = section(b = 150.0, tf = 12.0)
         )
-        assertTrue(r.warnings.none { it.startsWith("NOT ASSESSED") })
+        assertTrue(r.warnings.none { it.startsWith("Not covered by this calculation") })
         assertTrue(r.assessmentComplete)
     }
 }

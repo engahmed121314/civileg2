@@ -85,9 +85,6 @@
             android:name="com.civileg.app.developer.email"
             android:value="engahmed121314@gmail.com" />
         <meta-data
-            android:name="com.civileg.app.developer.phone"
-            android:value="+201012628353" />
-        <meta-data
             android:name="com.civileg.app.developer.copyright"
             android:value="Copyright (c) 2024-2025 Eng. Ahmed Magdy. All rights reserved." />
 

@@ -270,7 +270,12 @@ class SBCFlatSlabTest {
     @Test
     fun `factored load follows SBC 304`() {
         val wu = engine.getFactoredLoad(deadLoad = 8.0, liveLoad = 3.0)
+<<<<<<< HEAD
         // SBC 304-CR-18 Table 5.3.1 b: U = 1.4D + 1.7L
+=======
+        // SBC 304 Table 5.3.1 (printed p.32): Wu = 1.4×DL + 1.7×LL (C-44;
+        // the 1.6LL expectation was the ECP-style factor)
+>>>>>>> origin/master
         val expected = 1.4 * 8.0 + 1.7 * 3.0
         assertEquals("Factored load should follow SBC 304", expected, wu, 0.01)
     }

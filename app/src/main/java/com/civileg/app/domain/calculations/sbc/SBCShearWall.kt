@@ -37,8 +37,6 @@ class SBCShearWall : ShearWallDesign {
 
     companion object {
         // Material safety factors — SBC 304 §4
-        private const val GAMMA_C = 1.5
-        private const val GAMMA_S = 1.15
 
         // Strength reduction factors — SBC 304
         private const val PHI_FLEXURE = 0.9
@@ -83,7 +81,7 @@ class SBCShearWall : ShearWallDesign {
         codeNotes.add(CodeReference.SBC.SW_SHEAR)
         codeNotes.add("SBC 304 §6-7: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
-        codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S, φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR")
+        codeNotes.add("SBC 304 Table 21.2.1 (printed p.169): φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_AXIAL - SBC 304 has no γc/γs material factors")
 
         // ── Effective section properties ───────────────────────────
         val Lw = input.wallLength
@@ -108,6 +106,7 @@ class SBCShearWall : ShearWallDesign {
         if (Lw < 5 * bw) warnings.add("SBC: Wall length < 5× thickness — may behave as a column")
         if (bw < 150.0) warnings.add("SBC: Wall thickness < 150mm — minimum recommended")
 
+<<<<<<< HEAD
         // ── 1-2. Flexure and axial: SBC 304-CR-18 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
         val sbcFlex = sbcFlexure(input)
         val flexRes = sbcFlex.result
@@ -123,6 +122,39 @@ class SBCShearWall : ShearWallDesign {
                 "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
+=======
+        // ── 1. Compression zone depth (a) ──────────────────────────
+        val c = calculateNeutralAxisDepth(
+            Mu = input.bendingMoment, Pu = input.axialLoad,
+            Lw = Lw, bw = bw, fcu = input.fcu, fy = input.fy
+        )
+        val beta1 = calculateBeta1(0.8 * input.fcu)
+        val a = beta1 * c
+        codeNotes.add(String.format("Neutral axis c = %.1f mm, block depth a = β1×c = %.1f mm", c, a))
+
+        // ── 2. Flexural design (SBC with φ = 0.9) ──────────────────
+        val (Mn, Pn) = calculateFlexuralStrength(input)
+        // Apply φ factors for SBC
+        val phiMn = PHI_FLEXURE * Mn
+        val phiPn = PHI_AXIAL * Pn
+        val flexOk = input.bendingMoment <= phiMn && input.axialLoad <= phiPn
+        val flexUtilRatio = max(
+            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
+            if (phiPn > 0) input.axialLoad / phiPn else 0.0
+        )
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Flexure (Mu/φMn)",
+            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
+            1.0, "ratio", flexOk
+        ))
+        safetyChecks.add(ShearWallSafetyCheck(
+            "Axial (Pu/φPn)",
+            if (phiPn > 0) input.axialLoad / phiPn else 2.0,
+            1.0, "ratio", input.axialLoad <= phiPn
+        ))
+        codeNotes.add(String.format("φMn = %.1f kN.m (Mu = %.1f kN.m)", phiMn, input.bendingMoment))
+        codeNotes.add(String.format("φPn = %.1f kN (Pu = %.1f kN)", phiPn, input.axialLoad))
+>>>>>>> origin/master
 
         // ── 3. Vertical reinforcement selection ────────────────────
         val vertRebar = flexRes?.rebar ?: designVerticalReinforcement(input, 0.0, d, 0.0)
@@ -442,9 +474,11 @@ class SBCShearWall : ShearWallDesign {
         val MuNmm = input.bendingMoment * 1e6
         val PuN = input.axialLoad * 1000.0
 
-        // SBC design stresses (fcu directly, not f'c)
-        val fcDesign = 0.67 * fcu / GAMMA_C
-        val fsDesign = fy / GAMMA_S
+        // SBC 304 = ACI 318-14 format: no gamma_c/gamma_s. Concrete uses the Whitney block
+        // stress 0.85.f'c on cylinder f'c = 0.8.fcu (22.2.2.4); steel works at fy under phi
+        // (Table 21.2.1, printed p.169).
+        val fcDesign = 0.85 * 0.8 * fcu
+        val fsDesign = fy
         val Ag = Lw * bw
 
         // Iterative neutral axis solution
@@ -456,7 +490,7 @@ class SBCShearWall : ShearWallDesign {
             a = if (bw > 0 && fcDesign > 0) {
                 (AsTension * fsDesign + PuN) / (fcDesign * bw)
             } else a
-            val beta1 = calculateBeta1(fcu)
+            val beta1 = calculateBeta1(0.8 * fcu)
             a = (a / beta1).coerceAtMost(0.3 * d) * beta1
         }
 
@@ -491,10 +525,11 @@ class SBCShearWall : ShearWallDesign {
         val Mn = (AsProvided * fsDesign * leverArm + PuN * (d - Lw / 2.0)) / 1e6
 
         // Nominal axial capacity Pn (before φ)
-        // SBC: Pn = 0.85 × [0.67×fcu/γc × (Ag - Ast) + fy/γs × Ast]
+        // Eq 22.4.2.2 (printed pp.172-173): Po = 0.85.f'c.(Ag - Ast) + fy.Ast - the 0.85 belongs
+        // to the concrete term only and f'c is the cylinder strength; fcDesign = 0.85.f'c above.
         val totalAs = AsProvided + AsCompProvided + distAsPerMeter * Lw / 1000.0
         val AstCapped = totalAs.coerceAtMost(Ag * 0.08)
-        val Pn = 0.85 * (fcDesign * (Ag - AstCapped) + fsDesign * AstCapped) / 1000.0
+        val Pn = (fcDesign * (Ag - AstCapped) + fsDesign * AstCapped) / 1000.0
 
         return Pair(Mn, Pn)
     }
@@ -507,11 +542,11 @@ class SBCShearWall : ShearWallDesign {
      * Calculate nominal concrete and steel shear capacities per SBC 304.
      * φ = 0.75 applied in designWall, not here.
      *
-     * Concrete shear (nominal, using fcu directly):
-     *   Vc = 0.24 × √(fcu + 0.1×Nu/(b×d)) × b × d
+     * Concrete shear (nominal) — SBC 304 22.5.5.1/22.5.6.1 (printed p.174):
+     *   Vc = 0.17 × (1 + Nu/(14×Ag)) × √f'c × bw × d,  f'c = 0.8 × fcu
      *
-     * Steel shear (nominal):
-     *   Vs = Asv × (fyv/γs) × d / s
+     * Steel shear (nominal; SBC has no material partial factors):
+     *   Vs = Asv × fyv × d / s
      *
      * @return Pair<VcNominal_kN, VsNominal_kN>
      */
@@ -533,18 +568,19 @@ class SBCShearWall : ShearWallDesign {
         val d = 0.8 * Lw
         val NuN = Nu * 1000.0
 
-        // Nominal concrete shear using fcu directly (SBC 304)
-        val axialStress = if (bw > 0 && d > 0) NuN / (bw * d) else 0.0
-        val fcv = sqrt(max(0.0, fcu + 0.1 * axialStress.coerceAtLeast(0.0)))
-        val Vc = 0.24 * fcv * bw * d / 1000.0  // kN (nominal)
-
-        // Maximum concrete shear (SBC 304): Vc_max = 0.5 × √fcu × b × d
-        val VcMax = 0.5 * sqrt(fcu) * bw * d / 1000.0
+        // Nominal concrete shear — SBC 304 البندان 22.5.5.1 و22.5.6.1 (ص 174 من الطبعة المطبوعة):
+        // Vc = 0.17×(1 + Nu/(14×Ag))×√f'c×bw×d للضغط المحوري، f'c = 0.8×fcu.
+        // الصيغة السابقة 0.24×√(fcu + 0.1Nu/bd) ليست من الكود وتبالغ ~58%؛ وVcMax المحذوف كان سطراً ميتاً.
+        val fc = 0.8 * fcu
+        val Ag = Lw * bw
+        val axialBoost = if (NuN > 0.0 && Ag > 0.0) 1.0 + NuN / (14.0 * Ag) else 1.0
+        val Vc = 0.17 * sqrt(fc) * axialBoost * bw * d / 1000.0  // kN (nominal)
 
         // Steel shear required (against nominal, φ applied separately)
         val VcFactored = PHI_SHEAR * Vc
         val VsRequired = max(0.0, Vu - VcFactored)
-        val fyvDesign = fyv / GAMMA_S
+        // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1، ص 167-168)
+        val fyvDesign = fyv
 
         // Select horizontal reinforcement
         val minAsvPerS = RHO_H_MIN * bw
@@ -625,7 +661,9 @@ class SBCShearWall : ShearWallDesign {
             input.endZoneLength
         } else {
             when (input.wallType) {
-                WallType.SPECIAL, WallType.COUPLED -> max(c, Lw / 6.0).coerceAtMost(Lw / 3.0)
+                // 18.10.6.4(a) (printed p.141): the boundary element extends at least the
+                // greater of c - 0.1.lw and c/2 from the extreme compression fiber.
+                WallType.SPECIAL, WallType.COUPLED -> maxOf(c - 0.1 * Lw, c / 2.0).coerceAtMost(Lw / 3.0)
                 WallType.ORDINARY -> max(c, Lw / 4.0).coerceAtMost(Lw / 3.0)
             }
         }.coerceAtMost(Lw / 3.0).coerceAtLeast(2 * cover + 100.0)
@@ -633,12 +671,13 @@ class SBCShearWall : ShearWallDesign {
         // Longitudinal reinforcement in BE
         val beArea = beLength * bw
         val minLongitAs = 0.01 * beArea
-        val fcDesign = 0.67 * input.fcu / GAMMA_C
-        val fsDesign = input.fy / GAMMA_S
+        // No gamma factors in SBC 304: block stress 0.85.f'c on f'c = 0.8.fcu, steel at fy.
+        val fcDesign = 0.85 * 0.8 * input.fcu
+        val fsDesign = input.fy
 
         val PuBe = input.axialLoad * 1000.0 * (beLength / Lw)
         var reqAsBe = if (fcDesign > 0) {
-            max(minLongitAs, (PuBe / GAMMA_C - fcDesign * beArea) / (fsDesign - fcDesign))
+            max(minLongitAs, (PuBe / PHI_AXIAL - fcDesign * beArea) / (fsDesign - fcDesign))
         } else minLongitAs
         reqAsBe = max(0.0, reqAsBe)
 
@@ -662,8 +701,11 @@ class SBCShearWall : ShearWallDesign {
         val coreLength = beLength - 2 * tieCover
         val coreThickness = bw - 2 * tieCover
         val Ach = coreLength * coreThickness
+        // 18.10.6.4(e) (printed p.141) -> Table 18.7.5.2 (printed p.148), rectilinear hoops:
+        // rho_s = max(0.3.(Ag/Ach - 1), 0.09) . f'c/fyt. The previous 0.12.fcu/fy.(Ag/Ach - 1)
+        // mixed the spiral coefficient with cube strength and no 0.09 floor.
         val requiredVolRatio = if (Ach > 0) {
-            0.12 * input.fcu / input.fy * (beArea / Ach - 1.0)
+            maxOf(0.3 * (beArea / Ach - 1.0), 0.09) * (0.8 * input.fcu) / input.fy
         } else 0.0
 
         val tieDia = max(8.0, beBarDia / 4.0).coerceAtLeast(10.0)
@@ -728,7 +770,7 @@ class SBCShearWall : ShearWallDesign {
         // Diagonal reinforcement design (SBC with φ = 0.9)
         val theta = atan(hb / Lb)
         val sinT = sin(theta)
-        val fsDesign = fy / GAMMA_S
+        val fsDesign = fy  // no gamma_s in SBC 304 (Table 21.2.1 phi factors only)
         val AsdPerLeg = if (sinT > 0.1) {
             Vb * 1000.0 / (2.0 * PHI_FLEXURE * fsDesign * sinT)
         } else 0.0
@@ -789,9 +831,10 @@ class SBCShearWall : ShearWallDesign {
         val d = 0.8 * Lw
         val MuNmm = Mu * 1e6
         val PuN = Pu * 1000.0
-        val fcDesign = 0.67 * fcu / GAMMA_C  // SBC: fcu directly
-        val fsDesign = fy / GAMMA_S
-        val beta1 = calculateBeta1(fcu)
+        // Block stress 0.85.f'c on f'c = 0.8.fcu; steel at fy (no gamma factors in SBC 304).
+        val fcDesign = 0.85 * 0.8 * fcu
+        val fsDesign = fy
+        val beta1 = calculateBeta1(0.8 * fcu)
 
         var c = 50.0
         for (i in 1..60) {
@@ -816,9 +859,10 @@ class SBCShearWall : ShearWallDesign {
      * SBC 304: β1 = 0.85 for fcu ≤ 28 MPa, reduce by 0.05 per 7 MPa above.
      * Minimum β1 = 0.65.
      */
-    private fun calculateBeta1(fcu: Double): Double {
-        return if (fcu <= 28.0) BETA_1_BASE
-        else (BETA_1_BASE - 0.05 * ((fcu - 28.0) / 7.0)).coerceAtLeast(0.65)
+    private fun calculateBeta1(fcPrime: Double): Double {
+        // Table 22.2.2.4.3: thresholds are on the cylinder strength f'c.
+        return if (fcPrime <= 28.0) BETA_1_BASE
+        else (BETA_1_BASE - 0.05 * ((fcPrime - 28.0) / 7.0)).coerceAtLeast(0.65)
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -835,7 +879,7 @@ class SBCShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val cover = input.clearCover
-        val fsDesign = input.fy / GAMMA_S
+        val fsDesign = input.fy  // no gamma_s in SBC 304
         val MuNmm = input.bendingMoment * 1e6
         val PuN = input.axialLoad * 1000.0
 
@@ -887,7 +931,7 @@ class SBCShearWall : ShearWallDesign {
         val Lw = input.wallLength
         val bw = input.wallThickness
         val fyv = input.fyv
-        val fyvDesign = fyv / GAMMA_S
+        val fyvDesign = fyv  // no gamma_s in SBC 304 (Table 21.2.1, printed p.169)
         val Vu = input.shearForce
 
         // Vs required against factored Vc

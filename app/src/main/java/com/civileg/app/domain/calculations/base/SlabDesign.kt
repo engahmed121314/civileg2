@@ -57,7 +57,12 @@ data class TwoWaySlabResult(
     val shortDirection: SlabDesignResult,
     val longDirection: SlabDesignResult,
     val momentCoefficients: MomentCoefficients,
-    val isSafe: Boolean
+    val isSafe: Boolean,
+    /** Top steel for the negative support moments (ECP 203-2025 Eqs 6-7b/c give
+     * ±M at continuous edges, printed p.6-8); null when the direction has no
+     * continuous edge. */
+    val shortDirectionTop: SlabDesignResult? = null,
+    val longDirectionTop: SlabDesignResult? = null
 )
 
 data class MomentCoefficients(

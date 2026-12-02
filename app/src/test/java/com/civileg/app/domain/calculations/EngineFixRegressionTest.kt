@@ -46,13 +46,22 @@ class EngineFixRegressionTest {
         assertTrue("Design must be safe (util=${res.utilizationRatio})", res.isSafe)
     }
 
+<<<<<<< HEAD
     // ── SBC doubly-reinforced: ACI-style limit (strain compatibility, eps_t = 0.005, phi 0.9), no ECP gammas ──
+=======
+    // ── SBC doubly-reinforced: K_bal at the eps_t = 0.005 limit ──
+>>>>>>> origin/master
     @Test
     fun `SBC doubly reinforced kBal is the tension-controlled limit`() {
         // Hand check: f'c = 0.8 fcu; a/d = beta1 x 0.375 = 0.85 x 0.375 = 0.31875;
         // K = phi x 0.85 x 0.8 x (a/d)(1 - a/2d) = 0.9 x 0.68 x 0.31875 x 0.840625 = 0.1640 (independent of fcu and fy)
         val kBal = SBCDoublyReinforcedBeam().calculateKBal(25.0, 360.0)
+<<<<<<< HEAD
         assertEquals(0.1640, kBal, 0.0005)
+=======
+        // hand value: phi 0.9 x 0.85 x (0.85 x 0.375) x (1 - 0.85 x 0.375 / 2) = 0.2050 (c/d = 0.375, beta1 0.85, f'c = 0.8 x 25)
+        assertEquals(0.2050, kBal, 0.0005)
+>>>>>>> origin/master
     }
 
     @Test
@@ -68,6 +77,15 @@ class EngineFixRegressionTest {
         assertTrue("Compression steel area must be positive", doubly.asCompression > 0.0)
         assertTrue("Total steel must exceed balanced portion",
             doubly.asRequired > doubly.asTensionFromConcrete)
+        // Hand values (SBC 304-CR-2018 22.2, Table 21.2.2 p.169): f'c 20, d = 450 - 50 - 10 = 390, d' = 58, c = 0.375 d = 146.25,
+        // a = 124.3, phi Mn,max = 187.1 kN.m; fs' = min(360, 600 (146.25-58)/146.25) = 360; net = 360 - 17 = 343 MPa;
+        // As' = (230 - 187.07)e6 / (0.9 x 343 x 332) = 418.9 mm2; As1 = 0.85 x 20 x 300 x 124.3 / 360 = 1761.1 mm2;
+        // As = 1761.1 + 418.9 x 343/360 = 2160.2 mm2.
+        assertEquals(4.189, doubly.asCompression, 0.02)
+        assertEquals(17.611, doubly.asTensionFromConcrete, 0.02)
+        assertEquals(21.602, doubly.asRequired, 0.03)
+        // singly: Mu 120 -> a = 74.07 mm, As = 0.85 x 20 x 300 x 74.07 / 360 = 1049.3 mm2
+        assertEquals(10.493, singly.asRequired, 0.02)
     }
 
     // ── ECP doubly-reinforced: K vs kBal decision (was R vs R_bal) ──

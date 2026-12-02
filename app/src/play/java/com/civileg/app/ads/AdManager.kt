@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Every call is wrapped so a missing Play Services, a blocked network or a consent
  * failure can never block navigation or crash the app.
  *
- * Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com
+ * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
 object AdManager {
 

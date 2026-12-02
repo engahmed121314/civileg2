@@ -1309,7 +1309,7 @@ class FrameAnalysisEngineTest {
         assertEquals("Envelope minShear = 1.4 × (−45) = −63", -63.0, env.minShear, 0.3)
         assertEquals(
             "Governing combination includes the selected code",
-            "1.4DL + 1.6LL (ECP 203)",
+            "1.4DL + 1.6LL (ECP 203-2025 مع.3-1)",
             env.governingCombination
         )
     }

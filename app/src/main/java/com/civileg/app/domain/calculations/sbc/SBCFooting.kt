@@ -14,8 +14,11 @@ class SBCFooting : FootingDesign {
     companion object {
         // SBC 304 follows ACI 318 for footing design
         // معاملات أمان ACI/SBC
+<<<<<<< HEAD
         private const val GAMMA_C = 1.5  // ACI doesn't divide f'c by gamma, but SBC uses similar approach
         private const val GAMMA_S = 1.15
+=======
+>>>>>>> origin/master
         private const val MIN_THICKNESS = 300.0  // mm
     }
     
@@ -84,13 +87,14 @@ class SBCFooting : FootingDesign {
         val q_avg = P_service / actualArea
         val ex = Mx_service / P_service
         val ey = My_service / P_service
-        val q_max_x = q_avg * (1.0 + 6.0 * ex / (roundedWidth / 1000.0))
-        val q_max_y = q_avg * (1.0 + 6.0 * ey / (roundedLength / 1000.0))
-        val q_max = max(q_max_x, q_max_y)
-        val q_min = min(
-            q_avg * (1.0 - 6.0 * ex / (roundedWidth / 1000.0)),
-            q_avg * (1.0 - 6.0 * ey / (roundedLength / 1000.0))
-        )
+        // Biaxial eccentricity: the linear (Winkler) corner pressure is the SUM of both
+        // uniaxial terms, q_avg*(1 + 6ex/B + 6ey/L); taking max(q_max_x, q_max_y) drops the
+        // second eccentricity and under-predicts the corner pressure (statics; same fix as the
+        // ECP engine on review/foundations-20261126).
+        val exTerm = 6.0 * ex / (roundedWidth / 1000.0)
+        val eyTerm = 6.0 * ey / (roundedLength / 1000.0)
+        val q_max = q_avg * (1.0 + exTerm + eyTerm)
+        val q_min = q_avg * (1.0 - exTerm - eyTerm)
         
         if (q_max > soilBearingCapacity) {
             warnings.add(String.format("SBC: q_max=%.1f kPa > SBC=%.1f kPa", q_max, soilBearingCapacity))
@@ -111,9 +115,10 @@ class SBCFooting : FootingDesign {
         val Mu_x = q_factored * (roundedLength / 1000.0) * cantX * cantX / 2.0  // kN.m
         val Mu_y = q_factored * (roundedWidth / 1000.0) * cantY * cantY / 2.0  // kN.m
 
-        // 7. فحص القص الأحادي عند بعد d/2 من وجه العمود (SBC 304 / ACI 318-22.5) — factored pressure
-        val Vu_x = q_factored * (roundedLength / 1000.0) * max(cantX - d / 2000.0, 0.0)  // kN
-        val Vu_y = q_factored * (roundedWidth / 1000.0) * max(cantY - d / 2000.0, 0.0)  // kN
+        // 7. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود (SBC 304 البند 7.4.3.2، ص 44
+        // من الطبعة المطبوعة) — وليس d/2 (d/2 هو مقطع قص الاختراق). استخدام d/2 يبالغ في تقدير الطلب.
+        val Vu_x = q_factored * (roundedLength / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
+        val Vu_y = q_factored * (roundedWidth / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
         // One-way shear capacity: Vc = 0.17 × √f'c × b × d (ACI 318-22.5.5.1)
         val fc_prime = 0.8 * fcu  // SBC 304 follows ACI: f'c = 0.8 x fcu
         val vc_oneWay = 0.17 * sqrt(fc_prime)  // MPa
@@ -129,11 +134,20 @@ class SBCFooting : FootingDesign {
         }
 
         // 8. فحص قص الاختراق
+<<<<<<< HEAD
         // Vu = Pu - qu*(c1+d)(c2+d): factored column load minus the factored soil reaction inside the critical
         // perimeter at d/2 from the face (SBC 304-CR-18 22.6.4.1 / 22.6.5, same statics as the ECP engine).
         val punchArea_m2 = (columnWidth + d) / 1000.0 * (columnDepth + d) / 1000.0
         val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchForce, loadCombination)
+=======
+        // Statics: the factored soil reaction under the critical perimeter (at d/2 from the column
+        // face) does not cross the perimeter and cannot contribute to punching; deduct it from the
+        // column load instead of the previous flat x0.90 factor, which had no code basis.
+        val punchingZoneArea = ((columnWidth + d) / 1000.0) * ((columnDepth + d) / 1000.0)  // m^2
+        val netPunchingForce = (axialLoad - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
+        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchingForce, loadCombination)
+>>>>>>> origin/master
 
         // 9. تصميم التسليح في الاتجاهين
         val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT)
@@ -199,9 +213,13 @@ class SBCFooting : FootingDesign {
         // SBC 304: f'c = 0.8 × fcu (cube to cylinder)
         val fc_prime = 0.8 * fcu
         val beta = max(columnDepth, columnWidth) / min(columnDepth, columnWidth).coerceAtLeast(1.0)
+        // SBC 304 البند 22.6.5.3 (ص 177 من الطبعة المطبوعة): αs = 40 للأعمدة الداخلية
+        // (30 للطرفية، 20 للزاوية) — القيمة السابقة 4.0 خطأ في قراءة البند.
+        val alphaS = 40.0  // interior column (SBC 304 22.6.5.3)
         val vc = minOf(
             0.33 * sqrt(fc_prime),
             0.17 * (1.0 + 2.0 / beta) * sqrt(fc_prime),
+<<<<<<< HEAD
             0.083 * (2.0 + 40.0 * effectiveDepth / b0) * sqrt(fc_prime)  // alpha_s = 40 interior, SBC 304-CR-18 22.6.5.3
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
@@ -209,6 +227,15 @@ class SBCFooting : FootingDesign {
         // القوة القاطعة المطبقة (خصم رد فعل التربة داخل المحيط)
         val punchingArea = (columnWidth + 2.0 * effectiveDepth) * (columnDepth + 2.0 * effectiveDepth)
         val V_net = punchingShearForce  // caller passes the NET factored force (column load minus soil reaction inside b0)
+=======
+            0.083 * (2.0 + alphaS * effectiveDepth / b0) * sqrt(fc_prime)
+        )  // MPa
+        // معامل المقاومة للقص φ = 0.75 (ACI 318)
+        val phi = 0.75
+        // القوة القاطعة المطبقة: يمرر إليها الحمل بعد خصم رد فعل التربة داخل محيط الاختراق
+        // (يحسب الخصم عند الاستدعاء من اعتبارات الاتزان؛ لا يوجد خصم ثابت داخل هذه الدالة)
+        val V_net = punchingShearForce
+>>>>>>> origin/master
         val vp_applied = (V_net * 1000.0) / (b0 * effectiveDepth)  // MPa
 
         val capacity = phi * vc * b0 * effectiveDepth / 1000.0  // kN
@@ -321,6 +348,7 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
+<<<<<<< HEAD
         // الحد الأدنى حسب SBC 304-CR-18 Table 8.6.1.1 على المساحة الكلية b·h
         // (SBC-COMB-0: كان max(0.0018, 1.33*sqrt(f'c)/fy) - خطأ مطبعي جعل الحد الأدنى 1.63% عند f'c=24)
         val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
@@ -328,9 +356,24 @@ class SBCFooting : FootingDesign {
         val rhoMax = 0.025
         val rhoFinal = rho.coerceAtMost(rhoMax)
         val asRequired = max(rhoFinal * b * d, asMin)
+=======
+        // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 (ص 96) يحيل القواعد المعزولة إلى الفصلين 7 و8؛
+        // جدول 7.6.1.1 (ص 47) وجدول 8.6.1.1 (ص 61): fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
+        // (0.0018x420/fy)Ag و0.0014Ag؛ Ag هي المساحة الإجمالية bxh. العلاقة السابقة
+        // max(0.0018, 1.33√f'c/fy) ليست من الكود (عند fcu=25 تعطي 1.5%، أكثر من 8 أمثال المطلوب).
+        val hGross = d + getMinCover() + 10.0  // mm: d + cover + half-bar allowance used by the caller
+        val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
+        val asMinGross = rhoMin * b * hGross
+        val rhoMax = 0.025
+        val asFlexure = rho.coerceAtMost(rhoMax) * b * d
+        val asRequired = max(asFlexure, asMinGross)
+>>>>>>> origin/master
         
-        // اختيار القضبان
+        // اختيار القضبان: التدرج لأعلى في القطر حتى يقع التباعد داخل [100, maxSpacing]؛ قفل التباعد
+        // عند 100 مم مع قطر صغير كان يوفر تسليحاً أقل من المطلوب بينما يبقي isSafe=true
+        // (نسبة الاستغلال ρ/ρFinal لا ترى القفل). نفس علاج محرك ECP.
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+<<<<<<< HEAD
         // Smallest diameter whose count gives spacing >= 100mm WITHOUT clamping
         // (SBC-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than
         // required whenever more than 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m)
@@ -346,10 +389,32 @@ class SBCFooting : FootingDesign {
         // ACI 318: max spacing = min(3h, 450mm) for footings; capping DOWN only adds steel
         val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val finalSpacing = min(nominalSpacing, maxSpacing)
+=======
+        // ACI 318: max spacing = min(3h, 450mm) for footings
+        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
+        val minSpacing = 100.0
+        
+        var barDiameter = 25.0
+        var finalSpacing = minSpacing
+        for (dia in availableBars) {
+            val area = PI * dia * dia / 4.0
+            val bars = ceil(asRequired / area).toInt().coerceAtLeast(2)
+            val sp = floor(1000.0 / bars)
+            if (sp > maxSpacing) { barDiameter = dia; finalSpacing = maxSpacing; break }  // light demand: cap spacing
+            if (sp >= minSpacing) { barDiameter = dia; finalSpacing = sp; break }
+        }
+        // If no diameter landed inside [minSpacing, maxSpacing], even 25mm needs spacing below
+        // the floor: provide 25 @ 100 and flag the shortfall below.
+        
+        val barArea = PI * barDiameter * barDiameter / 4.0
+>>>>>>> origin/master
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
+        if (asProvided + 1e-6 < asRequired) {
+            warnings.add(String.format("SBC: spacing floor %.0fmm delivers %.0f mm2/m < required %.0f mm2/m - increase depth or width", finalSpacing, asProvided, asRequired))
+        }
         
-        val utilization = rho / rhoFinal.coerceAtLeast(0.001)
+        val utilization = if (asProvided > 0.0) asRequired / asProvided else 2.0
         codeNotes.add(String.format("SBC 304/ACI 318: %dØ%d @ %dmm", actualBars, barDiameter.toInt(), finalSpacing.toInt()))
         
         return ReinforcementResult(
@@ -359,7 +424,7 @@ class SBCFooting : FootingDesign {
             numberOfBars = actualBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = discriminant > 0.0 && utilization <= 1.0,
+            isSafe = discriminant > 0.0 && asProvided + 1e-6 >= asRequired,
             utilizationRatio = utilization,
             spacing = finalSpacing,
             warnings = warnings,
@@ -558,28 +623,40 @@ class SBCFooting : FootingDesign {
         val soilPressure = totalLoads / totalArea
         val effectiveDepth = raftThickness - getMinCover() - 10.0
         
-        // SBC/ACI Punching check for estimated max column load
-        val maxColumnLoad = totalLoads * 0.15
-        // Estimate column size from raft: assume square column ≈ √(totalArea)/20
-        val estimatedColSize = (sqrt(totalArea) * 1000.0 / 20.0).coerceIn(300.0, 800.0)
-        val punchingCheck = checkPunchingShear(fcu, estimatedColSize, estimatedColSize, effectiveDepth, maxColumnLoad, LoadCombination.DEAD_LIVE)
-        
-        val designMoment = soilPressure * (sqrt(totalArea) / 3.0).pow(2) / 10.0
-        
+        // SBC 304-CR-18 13.3.4.3 (printed p.96): the pressure distribution under a mat depends on
+        // the soil properties, so mat moments and punching require a plate analysis with real
+        // column loads and positions. The previous "max column load = 15% of total load",
+        // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
+        // code and are removed, not replaced by other estimates. This result covers the bearing
+        // check and the minimum mat reinforcement of 13.3.4.4 (As,min of Table 7.6.1.1/8.6.1.1,
+        // printed pp.47/61) only.
         val reinforcement = calculateFootingReinforcement(
             fcu, fy, sqrt(totalArea)*1000, sqrt(totalArea)*1000,
-            effectiveDepth, designMoment, FootingDirection.LONG
+            effectiveDepth, 0.0, FootingDirection.LONG
         )
-        
+
+        // No column loads are known, so punching is not assessable here; it fails loud instead
+        // of passing silently (ADR-010). Overall safety is the bearing check only.
+        val punchingCheck = ShearCheckResult(
+            appliedShear = 0.0,
+            shearCapacity = 0.0,
+            isSafe = false,
+            utilizationRatio = 0.0,
+            criticalPerimeter = 0.0,
+            warnings = listOf("SBC: punching not assessable without column loads and a plate analysis (13.3.4.3)")
+        )
+
         return FootingDesignResult(
             requiredWidth = sqrt(totalArea) * 1000,
             requiredLength = sqrt(totalArea) * 1000,
             requiredThickness = raftThickness,
             soilPressure = soilPressure,
-            maxSoilPressure = soilPressure * 1.1,
+            maxSoilPressure = soilPressure,
             reinforcement = reinforcement,
             punchingShearCheck = punchingCheck,
-            isSafe = soilPressure <= soilBearingCapacity && punchingCheck.isSafe
+            isSafe = soilPressure <= soilBearingCapacity,
+            warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
+            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4 (printed p.96): bearing + minimum mat reinforcement only")
         )
     }
 

@@ -40,8 +40,11 @@ data class DrawingResultSummary(
     /** Formatted utilization percentage, e.g. "65.3%" */
     val utilizationPercent: String get() = "%.1f%%".format(utilizationRatio * 100.0)
 
+    /** True when the code review is incomplete or any listed check has no result: the badge can never read PASS. */
+    val acceptanceIncomplete: Boolean get() = !codeAcceptanceComplete || safetyChecks.any { it.notAssessed }
+
     /** PASS/FAIL label for safety status */
-    val safetyLabel: String get() = if (listedChecksFailed) "FAIL" else if (!codeAcceptanceComplete) "UNVERIFIED" else if (isSafe) "PASS" else "FAIL"
+    val safetyLabel: String get() = if (listedChecksFailed) "FAIL" else if (acceptanceIncomplete) "UNVERIFIED" else if (isSafe) "PASS" else "FAIL"
 
     /** Number of failed safety checks */
     val failedCheckCount: Int get() = safetyChecks.count { !it.passed && !it.notAssessed }

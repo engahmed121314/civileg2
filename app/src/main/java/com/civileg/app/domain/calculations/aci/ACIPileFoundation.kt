@@ -358,8 +358,10 @@ class ACIPileFoundation : PileFoundationDesign {
 
         val colW = input.columnWidth
         val colL = input.columnLength
-        val minOverhang = max(dPile * 0.3, 150.0)  // ACI 13.2.7
+        // Pile edge distance: detailing assumption (no ACI clause fixes it); not a code value.
+        val minOverhang = max(dPile * 0.3, 150.0)
 
+<<<<<<< HEAD
         // Pile positions (x along the cap width, y along the cap length) from the pattern or the standard layout for n.
         val layout = PileCapStatics.layout(n, s, input.pileGroupPattern)
         // Cap edge = pile edge + overhang on every side (never less than the column + overhang for a single pile)
@@ -394,6 +396,89 @@ class ACIPileFoundation : PileFoundationDesign {
         val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc)
         val m = input.fy / (0.85 * fc)
         val rhoMin = max(0.25 * sqrt(fc) / input.fy, 1.4 / input.fy)
+=======
+        // Pile grid: rows x cols at square pitch s
+        val rows = ceil(sqrt(n.toDouble())).toInt()
+        val cols = ceil(n.toDouble() / rows).toInt()
+        val capWidth = colW + 2 * minOverhang + (cols - 1) * s
+        val capLength = colL + 2 * minOverhang + (rows - 1) * s
+        // ACI 318-14 13.4.2.1: overall depth such that the effective depth of the bottom
+        // reinforcement is at least 300 mm. dPile/2 + 150 is a starting proportion, not a code value.
+        val capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
+
+        val dCap = capThickness - input.cover - 20.0
+        val fc = input.fcu * CUBE_TO_CYLINDER  // MPa cylinder
+
+        // ── Pile reactions: elastic group, reactions at pile centroids (ACI 13.4.2.2) ──
+        val xStations = (0 until cols).map { (it - (cols - 1) / 2.0) * s }
+        val yStations = (0 until rows).map { (it - (rows - 1) / 2.0) * s }
+        val sumX2 = rows * xStations.sumOf { it * it }
+        val sumY2 = cols * yStations.sumOf { it * it }
+        val xMax = xStations.maxOrNull()?.let { abs(it) } ?: 0.0
+        val yMax = yStations.maxOrNull()?.let { abs(it) } ?: 0.0
+        // Governing (corner) pile reaction, kN; applied to the whole outer line (conservative)
+        val rCorner = input.axialLoad / n +
+            (if (sumX2 > 0) abs(input.momentY) * 1e3 * xMax / sumX2 else 0.0) +
+            (if (sumY2 > 0) abs(input.momentX) * 1e3 * yMax / sumY2 else 0.0)
+
+        // ACI 13.4.2.5: fraction of a pile reaction acting on a section, from the position of
+        // the pile centre relative to the section (full at dpile/2 outside, zero at dpile/2
+        // inside, linear between).
+        fun pileFraction(offsetOutside: Double): Double = when {
+            offsetOutside >= dPile / 2.0 -> 1.0
+            offsetOutside <= -dPile / 2.0 -> 0.0
+            else -> (offsetOutside + dPile / 2.0) / dPile
+        }
+
+        // ── Punching shear at d/2 from the column face (ACI 22.6.5 min-of-3, interior
+        //    alpha_s = 40); demand = reactions outside the perimeter (13.4.2.5) ──
+        val b1 = colW + dCap
+        val b2 = colL + dCap
+        val bo = 2.0 * (b1 + b2)
+        val punchPileCount = xStations.sumOf { xk ->
+            rows * pileFraction(abs(xk) - colW / 2.0 - dCap / 2.0)
+        }
+        val VuPunch = rCorner * punchPileCount
+        val beta = max(colW, colL) / min(colW, colL).coerceAtLeast(1.0)
+        val vc1 = 0.33 * sqrt(fc)
+        val vc2 = 0.17 * (1.0 + 2.0 / beta) * sqrt(fc)
+        val vc3 = 0.083 * (2.0 + 40.0 * dCap / bo.coerceAtLeast(1.0)) * sqrt(fc)
+        val vcPunchStress = minOf(vc1, vc2, vc3)
+        val vcPunch = PHI_SHEAR * vcPunchStress * bo * dCap / 1000.0  // kN
+        val punchOk = VuPunch <= vcPunch
+        val punchStress = VuPunch / (bo * dCap).coerceAtLeast(1.0) * 1000.0
+        val punchCapacity = PHI_SHEAR * vcPunchStress
+
+        // ── One-way shear at d from the column face (ACI 22.5.5: Vc = 0.17.sqrt(f'c).b.d)
+        //    with the 13.4.2.5 centre rule ──
+        val shearPileCount = xStations.filter { it > 0.0 }.sumOf { xk ->
+            rows * pileFraction(xk - colW / 2.0 - dCap)
+        }
+        val VuBeam = rCorner * shearPileCount
+        val vcBeam = PHI_SHEAR * 0.17 * sqrt(fc) * capLength * dCap / 1000.0  // kN
+        val beamOk = VuBeam <= vcBeam
+        val beamShearStress = VuBeam / (capLength * dCap).coerceAtLeast(1.0) * 1000.0
+        val beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fc)
+
+        // ── Flexure at the column face: the FULL pile line beyond the section, reactions at
+        //    centroids (13.4.2.2) - the previous Mu = one pile x arm under-designed the steel ──
+        val armMm = xStations.filter { it > colW / 2.0 }.maxOrNull()?.let { it - colW / 2.0 } ?: 0.0
+        val pilesBeyondSection = rows * xStations.count { it > colW / 2.0 }
+        val Mu = rCorner * pilesBeyondSection * armMm / 1000.0  // kN.m over the full cap width
+        val MuNmm = Mu * 1e6
+        val b = capLength
+        val Rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)
+        val m = input.fy / (0.85 * fc)
+        val rhoReq = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / input.fy))) / m
+        // Min steel: 13.3.1 refers shallow foundations to Ch 7/8; Table 7.6.1.1 (0.0020.Ag for
+        // fy<420, else max(0.0018x420/fy, 0.0014).Ag, gross b x h) - not the beam minimum of
+        // 9.6.1.2 previously used.
+        val rhoMin = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
+        val rho = rhoReq.coerceAtMost(0.025)
+        val AsRequired = rho * b * dCap
+        val AsMin = rhoMin * b * capThickness
+        val AsDesign = max(AsRequired, AsMin)
+>>>>>>> origin/master
 
         // ── CAP-THICK-1: size the thickness for punching, one-way shear and flexure ──
         // Iterate +50 mm until punching (ACI 318-14 Table 22.6.5.2), one-way shear in both directions

@@ -19,7 +19,7 @@ import kotlin.math.sqrt
  *  - SBC يشارك ACI المنهجية لكن بأغطية خرسانية أكبر (50mm خارجياً) لبيئة
  *    المملكة الحارة/المالحة — SBC 304 §20.5.1.
  *
- * Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com
+ * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
 object CodeProvisions {
 

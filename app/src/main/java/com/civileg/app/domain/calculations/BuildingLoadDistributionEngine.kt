@@ -27,7 +27,11 @@ data class BuildingLoadTakedown(
  * Method (stated, simple, conservative about nothing it cannot know): each slab panel load is shared EQUALLY by the columns that stand on the
  * panel's corner nodes (within [NODE_TOLERANCE_M]). A column that is not on a slab corner receives nothing from that slab, and a slab with no
  * column on any corner is reported, not given to far-away columns. Continuity factors on interior supports, beam self-weight and walls are
+<<<<<<< HEAD
  * NOT included (not computed); only slab self-weight, the entered slab dead load (finishes, partitions) and the live load, plus the column and
+=======
+ * not included; only slab self-weight, the entered slab dead load (finishes, partitions) and the live load, plus the column and
+>>>>>>> origin/master
  * footing self-weight.
  *
  * The result axialLoad is the SERVICE load D + L in kN (unfactored). Factored loads are produced by [com.civileg.app.domain.calculations.sbc.SbcLoadCombinations301]

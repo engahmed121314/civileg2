@@ -17,6 +17,7 @@ import kotlin.math.*
  * ECP 203-2025 Flat Slab Design (empirical method, 6-2-5-5)
  *
  * Sources (ECP 203-2025, Arabic edition, printed page numbers):
+<<<<<<< HEAD
  *  - Min. thickness: Table 6-3; min. column size 6-2-5-2-b
  *  - Strips: Fig 6-7, column strip = Lmin/4 each side of the column axis
  *  - Total moment: Eq 6-18, M0 = (W L2 / 8)(L1 - 2D/3)^2
@@ -28,6 +29,25 @@ import kotlin.math.*
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a
  *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-1-2-2-a)
  * Deflection: labelled estimate from 4-3-1 (Eq 4-70..4-74, 4-76), see estimateDeflection. Not implemented: column-head reinforcement (6-2-5-9),
+=======
+ *  - Min. thickness: Table 6-3 (p.6-18); min. column size 6-2-5-2-b (p.6-18)
+ *  - Strips: Fig 6-7, column strip = Lmin/4 each side of the column axis (p.6-24)
+ *  - Total moment: Eq 6-18, M0 = (W L2 / 8)(L1 - 2D/3)^2 (p.6-24)
+ *  - Distribution: Table 6-5 and Fig 6-9 (p.6-25)
+ *  - Punching, concrete only: Eq 4-44, 4-46-a/b/c, cap 1.70 N/mm2 (p.4-25 to 4-29)
+ *  - Punching reinforcement: Eq 4-47-a/b/c, fy <= 350, h >= 250 mm (p.4-27 to 4-29)
+ *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50 (p.6-31)
+ *  - Min. steel: 6-2-1-3-2 item 1 (printed p.6-6): 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
+ *    through EcpMinSteel.ratioSlab
+ *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
+ *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ, printed p.4-5)
+ *  - Deflection: §4-3-1 (printed pp.4-60..4-66): always computed (effective inertia Eq 4-70, Mcr Eq 4-71,
+ *    long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs, p.4-64). Table 6-3 is a separate
+ *    minimum thickness: 6-2-5-2-أ (p.6-18) requires the slab to meet 4-3-1-1 AND the Table 6-3 value, so meeting
+ *    Table 6-3 does not waive the calculation.
+ * Not covered by this calculation (clause not read or not implemented): second
+ * punching section outside a drop panel, column-head reinforcement (6-2-5-9),
+>>>>>>> origin/master
  * equivalent-frame analysis, edge-beam panels, openings (6-2-5-10).
  */
 class ECPFlatSlab : FlatSlabDesign {
@@ -185,7 +205,11 @@ class ECPFlatSlab : FlatSlabDesign {
             applicable = false
             notApplicableReasons.add(fsT("نسبة الأبعاد > 1.3", "aspect ratio > 1.3"))
             warnings.add(String.format(
+<<<<<<< HEAD
                 fsT("الطريقة التجريبية غير قابلة للتطبيق: نسبة الأبعاد %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). لا تُحسب العزوم بهذه الطريقة.", "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). Moments are not computed by this method."),
+=======
+                "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, p.6-24). Moments are not computed by this method.",
+>>>>>>> origin/master
                 lMax / lMin))
         }
         if (input.liveLoad > 2.0 * totalDeadLoad) {
@@ -318,6 +342,13 @@ class ECPFlatSlab : FlatSlabDesign {
             codeNotes.add(String.format(fsT("مسامير القص (Eq 4-47, fy<=350): phi%d @ %.0f mm، %d خطوط، السعة الكلية %.0f kN", "Shear studs (Eq 4-47, fy<=350): phi%d @ %.0f mm, %d lines, total capacity %.0f kN"),
                 punchingResult.studDia.toInt(), punchingResult.studSpacing, punchingResult.studRows, punchingResult.vsProvided))
         }
+<<<<<<< HEAD
+=======
+        if (dropOk) warnings.add("Second punching section outside the drop panel is not computed here")
+        codeNotes.add("Column-head reinforcement (6-2-5-9) and openings (6-2-5-10) are not covered by this calculation")
+
+        // ── 9. Deflection evaluated in section 10b (needs the Table 6-3 result) ──
+>>>>>>> origin/master
 
         // ── 10. Minimum thickness, Table 6-3 ──────────────────────
         val exteriorPanel = input.panelType != PanelType.INTERIOR
@@ -330,6 +361,34 @@ class ECPFlatSlab : FlatSlabDesign {
             fsT("أدنى سماكة (Table 6-3) = Ln/%.0f = %.0f/%.0f = %.0f mm، المستخدمة %.0f mm -> %s (صف fy %.0f المستخدم؛ بلا استيفاء)", "Min thickness (Table 6-3) = Ln/%.0f = %.0f/%.0f = %.0f mm, provided %.0f mm -> %s (fy row %.0f used; no interpolation)"),
             divisor, max(lnX, lnY), divisor, minThk, input.slabThickness, if (minThkOk) "OK" else "FAIL",
             TABLE_6_3.lastOrNull { it.first <= input.fy }?.first ?: TABLE_6_3.first().first))
+
+        // ── 10b. Deflection (ECP 203-2025 §4-3-1, printed pp.4-60..4-66) ──
+        // Deflection is computed per §4-3-1-1 (Eqs 4-70..4-74, printed pp.4-60..4-63) in every case.
+        val ws = totalDeadLoad + input.liveLoad
+        val serviceFactor = if (wu > 0) ws / wu else 0.0
+        val deflDirX = lnX >= lnY
+        val m0Service = (if (deflDirX) m0X else m0Y) * serviceFactor   // kN.m over the panel width
+        val deflPanelWidthM = if (deflDirX) lyM else lxM               // l2 of the governing direction
+        val serviceMomentPerM = if (deflPanelWidthM > 0) m0Service / deflPanelWidthM else 0.0
+        val deflDir = if (deflDirX) dirX else dirY
+        val deflStripW = (if (deflDirX) colStripWidthX else colStripWidthY) +
+            (if (deflDirX) midStripWidthX else midStripWidthY)
+        val botAsPerM = if (deflStripW > 0)
+            (deflDir.colBot.providedArea + deflDir.midBot.providedArea) * 1000.0 / deflStripW else 0.0
+        val deflectionResult = checkDeflection(
+            span = max(lnX, lnY), slabThickness = input.slabThickness,
+            fcu = input.fcu, fy = input.fy,
+            serviceMoment = serviceMomentPerM, effectiveDepth = dPos,
+            providedAs = botAsPerM
+        )
+        // 6-2-5-2-أ (printed p.6-18): the thickness must meet the 4-3-1-1 deflection limits AND not be below Table 6-3,
+        // so the minimum thickness does not waive the calculation. The 4-3-1-3 waivers (Table 4-10, Eq 4-82, pp.4-64..4-66)
+        // cover beams, one-way slabs and two-way slabs on stiff beams, not flat slabs.
+        val deflectionOk = deflectionResult.isSafe
+        codeNotes.add(String.format(
+            "Deflection computed (§4-3-1-1): Δ_total = %.2f mm vs L/250 = %.2f mm (L the long span, p.4-64) -> %s (midspan Ie Eq 4-70, all loads sustained ξ=2.0 Eq 4-73, conservative; printed pp.4-60..4-63)",
+            deflectionResult.longTerm, deflectionResult.allowable, if (deflectionOk) "OK" else "FAIL"))
+        if (!deflectionOk) warnings.add("Deflection exceeds L/250 (ECP 203-2025 Eq 4-74, printed p.4-63): increase thickness to the Table 6-3 minimum or verify by refined analysis")
 
         // ── 11. Drop panel ──────────────────────────────────────
         val dropRequired = !punchingResult.isSafe && !punchingResult.needsReinforcement
@@ -367,6 +426,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val flexureOk = flexGroups.all { it.second.providedArea >= it.second.requiredArea } && overReinf.isEmpty()
         if (!flexureOk) warnings.add(fsT("الانحناء غير محقق في شريط أو أكثر (التسليح غير كافٍ أو K > Kmax: زِد السماكة)", "Flexure not satisfied in one or more strips (reinforcement insufficient or K > Kmax: increase thickness)"))
 
+<<<<<<< HEAD
         // ── 13b. Deflection estimate (ECP 203-2025 4-3-1, labelled estimate) ──
         val defl = estimateDeflection(input, wu, totalDeadLoad, m0X, m0Y, t65, dirX, dirY, dPos, dPos - ASSUMED_BAR_DIA, dSlab, dSlab - ASSUMED_BAR_DIA)
         val deflOk = defl.total <= defl.limitTotal && defl.live <= defl.limitLive
@@ -389,6 +449,10 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
         if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
         val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+=======
+        val maxUtil = maxOf(punchingResult.utilizationRatio, flexUtil, if (minThk > 0) minThk / input.slabThickness else 0.0)
+        val overallSafe = punchingResult.isSafe && minThkOk && flexureOk && deflectionOk && applicable
+>>>>>>> origin/master
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4
@@ -427,9 +491,15 @@ class ECPFlatSlab : FlatSlabDesign {
             punchingReinforcement = punchingReinforcement,
             dropRequired = dropRequired,
             dropThickness = recommendedDropThickness,
+<<<<<<< HEAD
             deflectionOk = deflOk,
             deflection = defl.total,
             allowableDeflection = defl.limitTotal,
+=======
+            deflectionOk = deflectionOk,
+            deflection = deflectionResult.longTerm,
+            allowableDeflection = deflectionResult.allowable,
+>>>>>>> origin/master
             concreteVolumePerPanel = concreteVolume,
             steelWeightPerPanel = steelWeight,
             warnings = warnings,
@@ -443,19 +513,31 @@ class ECPFlatSlab : FlatSlabDesign {
                 columnStripTopRebar = colTopRebarX,
                 columnStripBotRebar = colBotRebarX,
                 punchingVu = punchingResult.vu, punchingVc = punchingResult.vc,
+<<<<<<< HEAD
                 punchingOk = punchingResult.isSafe && outerOk,
                 deflection = defl.total,
                 allowableDeflection = defl.limitTotal,
                 deflectionOk = deflOk,
                 punchingStuds = punchingResult.needsReinforcement && punchingResult.studDia > 0,
                 deflectionAssessed = true
+=======
+                punchingOk = punchingResult.isSafe,
+                deflection = deflectionResult.longTerm,
+                allowableDeflection = deflectionResult.allowable,
+                deflectionOk = deflectionOk,
+                punchingStuds = punchingResult.needsReinforcement && punchingResult.studDia > 0
+>>>>>>> origin/master
             ),
             columnStripTopRebarY = dirY.colTop,
             columnStripBotRebarY = dirY.colBot,
             middleStripTopRebarY = dirY.midTop,
             middleStripBotRebarY = dirY.midBot,
+<<<<<<< HEAD
             deflectionAssessed = true,
             notAssessedReason = notAssessedReason
+=======
+            deflectionAssessed = true
+>>>>>>> origin/master
         )
     }
 
@@ -660,8 +742,15 @@ class ECPFlatSlab : FlatSlabDesign {
     ): FlatSlabDesign.ReinforcementDesign =
         designReinforcementH(moment, fcu, fy, effectiveDepth, stripWidth, effectiveDepth + cover + ASSUMED_BAR_DIA / 2.0)
 
+<<<<<<< HEAD
     /** Min. steel ratio on gross area b x h: 6-2-1-2-3: max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade). */
     fun minSteelRatio(fcu: Double, fy: Double): Double = max(0.6 / fy, ECPBeam.muMinFloor(fcu, fy))
+=======
+    /** Min. steel ratio on the actual concrete area b x h: 6-2-1-3-2 item 1 (printed p.6-6), taken from the shared
+     *  [EcpMinSteel] rule: max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade). The clause is written for solid slabs
+     *  and is applied to the flat slab exactly as before; the value is unchanged. */
+    fun minSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
+>>>>>>> origin/master
 
     fun designReinforcementH(
         moment: Double, fcu: Double, fy: Double,
@@ -734,18 +823,55 @@ class ECPFlatSlab : FlatSlabDesign {
     }
 
     // ══════════════════════════════════════════════════════════════
+<<<<<<< HEAD
     // DEFLECTION: not implemented
     // ══════════════════════════════════════════════════════════════
 
     /** Not implemented. Returns isSafe=false with zero values so no false pass is shown. */
+=======
+    // DEFLECTION (ECP 203-2025 §4-3-1, printed pp.4-60..4-66)
+    // ══════════════════════════════════════════════════════════════
+
+    /**
+     * Effective-inertia deflection per §4-3-1-1: Ie Eq 4-70 (printed p.4-60),
+     * Mcr = fctr·Ig/yt with fctr = 0.6√fcu (Eqs 4-71-a/b, p.4-61, fy ≤ 500),
+     * long-term α = ξ/(1+50μ') with ξ = 2.0 (≥5 years), μ' = 0 (Eq 4-73, p.4-62)
+     * applied to the full load (conservative), total limit L/250 (Eq 4-74, p.4-63).
+     * Ec = 4400√fcu (§4-1-1-1). Values per 1-m strip; midspan Ie over the whole
+     * span (conservative for continuous panels, cf. Eqs 4-72-a/b, p.4-61).
+     */
+>>>>>>> origin/master
     override fun checkDeflection(
         span: Double, slabThickness: Double,
         fcu: Double, fy: Double,
         serviceMoment: Double, effectiveDepth: Double,
         providedAs: Double
-    ): FlatSlabDesign.DeflectionResult = DeflectionResult(
-        immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0
-    )
+    ): FlatSlabDesign.DeflectionResult {
+        val Ec = 4400.0 * sqrt(fcu)
+        val Ig = 1000.0 * slabThickness.pow(3) / 12.0
+        val n = ES / Ec
+        val fctr = 0.6 * sqrt(fcu)                                 // Eq 4-71-b
+        val Mcr = fctr * Ig / (slabThickness / 2.0) / 1e6          // kN.m/m, Eq 4-71-a
+        // Icr: cracked transformed section of the 1-m strip (b = 1000), neutral axis x from b x^2/2 = n As (d - x);
+        // not above Ig (printed p.4-61: Icr is the cracked-section inertia, not to exceed Ig).
+        val nAs = n * providedAs
+        val xCr = if (nAs > 0.0) (-nAs + sqrt(nAs * nAs + 2.0 * 1000.0 * nAs * effectiveDepth)) / 1000.0 else 0.0
+        val Icr = min(1000.0 * xCr.pow(3) / 3.0 + nAs * (effectiveDepth - xCr).pow(2), Ig)
+        val Ma = serviceMoment
+        val Ie = if (Ma > Mcr && Mcr > 0.0) {
+            val r = min((Mcr / Ma).pow(3), 1.0)
+            r * Ig + (1.0 - r) * Icr
+        } else Ig
+        val immediate = if (Ec > 0 && Ie > 0) 5.0 * Ma * 1e6 * span.pow(2) / (48.0 * Ec * Ie) else 0.0
+        val alpha = 2.0                                            // Eq 4-73: ξ = 2.0, μ' = 0
+        val longTerm = immediate * (1.0 + alpha)
+        val allowable = span / 250.0                               // Eq 4-74
+        return DeflectionResult(
+            immediate = immediate, longTerm = longTerm, allowable = allowable,
+            isSafe = longTerm <= allowable,
+            ratio = if (allowable > 0) longTerm / allowable else 0.0
+        )
+    }
 
     // ══════════════════════════════════════════════════════════════
     // MINIMUM THICKNESS: Table 6-3

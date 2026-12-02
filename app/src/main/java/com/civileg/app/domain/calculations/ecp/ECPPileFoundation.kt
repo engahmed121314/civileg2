@@ -38,7 +38,11 @@ class ECPPileFoundation : PileFoundationDesign {
         private const val MIN_LONGITUDINAL_RATIO = 0.005  // 0.5% for piles (app value; ECP 203-2025 Table 4-8 is dev-length betas, not this)
         private const val MAX_LONGITUDINAL_RATIO = 0.04   // 4%
 
-        // Bearing capacity factors (Terzaghi, modified for piles)
+        // Bearing capacity factors — LITERATURE, not code (ECP 202 not available free):
+        // Terzaghi static formula qu = c*Nc + gamma*Df*Nq + 0.5*gamma*B*Nr; for piles in
+        // clay N*c = 9.0 for cu >= 100 kPa (O'Neill & Reese 1999, FHWA drilled-shaft manual,
+        // reproduced in https://futureacademyedu.com/wp-content/uploads/2024/09/Foundation-engineering-1-10-08-2024.pdf Eq 15.11).
+        // Nq is phi-dependent in the source; the fixed 40 below is an engine constant (flagged to lead).
         private const val Nc = 9.0
         private const val Nr = 0.0   // negligible for deep foundations
 
@@ -794,7 +798,12 @@ class ECPPileFoundation : PileFoundationDesign {
         // cu in kN/m²
         val cu_kPa = input.cu  // kPa = kN/m²
 
-        // Soil resistance per unit length: p = 9 * cu * D (for clay)
+        // Soil resistance per unit length: p = 9 * cu * D — Broms (1964) ultimate lateral soil
+        // resistance for rigid piles in cohesive soil (LITERATURE, not code): Padmavathi, Saibaba Reddy
+        // & Madhav (2008), Lowland Technology International 10(1):27-41,
+        // https://cot.unhas.ac.id/journals/index.php/ialt_lti/article/download/377/271
+        // NOTE: Broms' distribution is zero over the top 1.5*D; applying 9cu over the full
+        // length (as below) overestimates near-surface resistance — flagged to lead.
         val p = 9.0 * cu_kPa * D  // kN/m
 
         // Ultimate lateral capacity (free head, short pile)

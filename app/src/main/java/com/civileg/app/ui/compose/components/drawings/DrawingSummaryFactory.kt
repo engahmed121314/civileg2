@@ -43,11 +43,15 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = (if (!result.axialAssessed)
+<<<<<<< HEAD
             listOf("AXIAL CAPACITY NOT COMPUTED / لم تُحسب القدرة المحورية: eccentricity outside ECP 203-2020 Eq. 4-12-a domain / اللامركزية خارج نطاق المعادلة 4-12-أ")
+=======
+            listOf("AXIAL CAPACITY: e > max(0.05t, 20 mm), outside the ECP 203-2020 Eq. 4-12-a domain - no axial capacity is derived / اللامركزية خارج نطاق المعادلة 4-12-أ: لا تُشتق قدرة محورية")
+>>>>>>> origin/master
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: moment capacity not validated for the actual bar positions / لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية")
             else emptyList()) + result.codeNotes,
-        designCodeLabel = result.code.version + (if (!result.axialAssessed) " (axial not assessed)" else if (result.isSafe && !result.assessmentComplete) " (preliminary)" else ""),
+        designCodeLabel = result.code.version + (if (!result.axialAssessed) " (axial outside 4-12-a)" else if (result.isSafe && !result.assessmentComplete) " (preliminary)" else ""),
         axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0
     )
 

@@ -2,45 +2,51 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.entities.SupportCondition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Golden guard for CLAUSE_LOG E-01: ECP 203 §6-3-1 modification factor
- * MF = 0.55 + 477 / (fy × ρ%) must use the actual fy, not a hardcoded 360.
+ * ECP 203-2025 Table 4-10 beams row (12 / 14 / 16 / 5) with note b of Table 4-10 (printed p.4-65):
+ * for fy other than 420 the tabulated values are divided by 0.40 + fy/700 (Eq 4-81).
  *
- * span 6 m, totalDepth 500 mm, ρ = 0.01 (ρ% = 1.0), simply supported:
- *   actual ratio = 6000/500 = 12; basic ratio = 20
- *   fy=240: MF = 0.55+477/240 = 2.5375 -> capped 2.5  -> allowable 50.0     -> ratio 0.2400
- *   fy=360: MF = 0.55+477/360 = 1.875                 -> allowable 37.5     -> ratio 0.3200
- *   fy=400: MF = 0.55+477/400 = 1.7425                -> allowable 34.85    -> ratio 0.34433
+ * span 6 m, total depth 500 mm, simply supported: actual Ln/t = 12, basic limit 12.
+ *   fy=420: factor 1.0       -> limit 12.0      -> ratio 1.0000
+ *   fy=360: factor 0.91429   -> limit 13.125    -> ratio 0.91429
+ *   fy=240: factor 0.74286   -> limit 16.154    -> ratio 0.74286
+ * Before: the engine used the BS style 20 x (0.55 + 477/(fy rho%)) = 37.5 at fy 360, ratio 0.32.
  */
 class ECPBeamDeflectionFyTest {
 
     private val beam = ECPBeam()
 
-    private fun ratio(fy: Double) = beam.checkDeflection(
-        span = 6.0, totalDepth = 500.0, reinforcementRatio = 0.01,
-        supportCondition = SupportCondition.SIMPLY_SUPPORTED, fy = fy
-    ).ratio
+    private fun check(span: Double, depth: Double, fy: Double, sc: SupportCondition = SupportCondition.SIMPLY_SUPPORTED) =
+        beam.checkDeflection(span, depth, 0.01, sc, fy)
 
-    @Test
-    fun `fy 240 increases allowable depth`() {
-        assertEquals(0.24, ratio(240.0), 1e-3)
+    @Test fun `fy 420 uses the tabulated 12`() {
+        assertEquals(1.0, check(6.0, 500.0, 420.0).ratio, 1e-9)
+        assertTrue(check(6.0, 500.0, 420.0).isSafe)
     }
 
-    @Test
-    fun `fy 360 matches legacy default`() {
-        assertEquals(0.32, ratio(360.0), 1e-3)
+    @Test fun `fy 360 is divided by Eq 4-81`() {
+        assertEquals(0.91429, check(6.0, 500.0, 360.0).ratio, 1e-4)
     }
 
-    @Test
-    fun `fy 400 decreases allowable depth`() {
-        assertEquals(0.34433, ratio(400.0), 1e-3)
+    @Test fun `fy 240 allows a larger ratio`() {
+        assertEquals(0.74286, check(6.0, 500.0, 240.0).ratio, 1e-4)
     }
 
-    @Test
-    fun `default parameter preserves legacy behavior`() {
-        val legacy = beam.checkDeflection(6.0, 500.0, 0.01, SupportCondition.SIMPLY_SUPPORTED)
-        assertEquals(ratio(360.0), legacy.ratio, 1e-9)
+    @Test fun `continuous and cantilever rows`() {
+        // continuous 14: 5600 / 400 = 14 -> ratio 1.0 ; cantilever 5: 1800 / 360 = 5 -> ratio 1.0 (fy 420)
+        assertEquals(1.0, check(5.6, 400.0, 420.0, SupportCondition.CONTINUOUS).ratio, 1e-9)
+        assertEquals(1.0, check(1.8, 360.0, 420.0, SupportCondition.CANTILEVER).ratio, 1e-9)
+    }
+
+    @Test fun `span above 6 m is outside Table 4-10`() {
+        assertFalse(check(6.5, 1000.0, 420.0).isSafe)
+    }
+
+    @Test fun `incremental deflection limit is L over 480`() {
+        assertEquals(12.5, beam.getDeflectionLimit(6.0), 1e-9)
     }
 }

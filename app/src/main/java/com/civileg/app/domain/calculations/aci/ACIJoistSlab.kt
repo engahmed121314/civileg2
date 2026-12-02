@@ -60,7 +60,34 @@ class ACIJoistSlab : HordiSlabDesign {
         val Rn = (designMoment * 1e6) / (phi * b * d * d)
         val m = fy / (0.85 * fc)
         val rho = if (m > 0) (1.0 / m) * (1 - sqrt(max(0.0, 1 - 2 * m * Rn / fy))) else 0.0
-        val astRequired = rho * b * d
+        val astRaw = rho * b * d
+        // C-33: ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin, printed p.67): As,min = greater of
+        // 0.25*sqrt(fc')/fy and 1.4/fy, times bw*d of the rib web. The 4/3-relief of
+        // 9.6.1.3 is not applied (conservative).
+        val asMin = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * bw * d
+        val minGoverns = asMin > astRaw
+        val astRequired = max(astRaw, asMin)
+
+        // C-33: real bar selection - bars inside the rib web (1..3 bars),
+        // clear spacing >= 25 mm, fitting bw with cover and links.
+        val barDias = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        var chosenDia = 0.0
+        var chosenCount = 0
+        var asProvided = 0.0
+        val fitWarnings = mutableListOf<String>()
+        outer@ for (dia in barDias) {
+            val areaBar = PI * dia * dia / 4
+            for (n in 1..3) {
+                val fits = 2 * coverMm + 2 * linkDiaMm + n * dia + (n - 1) * 25.0 <= bw + 1e-9
+                if (fits && n * areaBar >= astRequired) {
+                    chosenDia = dia; chosenCount = n; asProvided = n * areaBar
+                    break@outer
+                }
+            }
+        }
+        if (chosenCount == 0) {
+            fitWarnings.add("No bar arrangement up to 3 x phi25 fits rib width ${bw.toInt()} mm for As,req = ${astRequired.toInt()} mm2/rib - widen the rib or reduce spacing")
+        }
         
         // Shear Design
         // SHEAR NOT ASSESSED: the 0.17*sqrt(f'c) and 1.1 joist factor are not sourced to the SBC 304-CR-2018 text
@@ -82,19 +109,36 @@ class ACIJoistSlab : HordiSlabDesign {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
+<<<<<<< HEAD
         val isSafe = false // shear not assessed, so never a pass
+=======
+        val isSafe = isGeometrySafe && designShear <= phiVc && chosenCount > 0 && (!serv.evaluated || serv.safe)
+
+        val flexureUtil = if (asProvided > 0) astRequired / asProvided else 2.0
+        val shearUtil = if (phiVc > 0) designShear / phiVc else 0.0
+>>>>>>> origin/master
 
         return SlabDesignResult(
             requiredReinforcement = astRequired,
-            providedReinforcement = astRequired,
-            barDiameter = 12.0,
+            providedReinforcement = asProvided,
+            barDiameter = chosenDia,
             barSpacing = ribSpacing,
             minThickness = h,
             shearCapacity = phiVc,
             isSafe = isSafe,
+<<<<<<< HEAD
             utilizationRatio = 0.0,
             warnings = servWarnings + shearWarning,
             codeNotes = listOf("Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention") + servNotes,
+=======
+            utilizationRatio = max(flexureUtil, shearUtil),
+            warnings = fitWarnings + servWarnings,
+            codeNotes = listOf(
+                "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
+                "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
+                if (chosenCount > 0) "Bars: $chosenCount x phi${chosenDia.toInt()} per rib = ${asProvided.toInt()} mm2 (req ${astRequired.toInt()})" else "Bars: none fit (see warnings)"
+            ) + servNotes,
+>>>>>>> origin/master
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
             serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared

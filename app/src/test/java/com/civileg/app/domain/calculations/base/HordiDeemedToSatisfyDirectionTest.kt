@@ -5,11 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * fy other than 420 MPa: ECP 203-2020 Eq. 4-81 multiplies the allowed Ln/t by (0.40 + fy/700),
- * while ACI 318M-14 / SBC 304-CR-2018 9.3.1.1.1 multiply the minimum depth h by (0.4 + fy/700),
- * so the allowed l/h is divided by it. Hand cases (simply supported, ordinary loading):
- *  fy 500: factor 1.1143. ECP limit 20 x 1.1143 = 22.29; ACI/SBC limit 16 / 1.1143 = 14.36.
- *  fy 360: factor 0.9143. ACI/SBC limit 16 / 0.9143 = 17.50.
+ * fy other than 420 MPa: ECP 203-2025 Eq. 4-81 (printed p.4-65 note ب) divides the Table 4-10 values
+ * by (0.40 + fy/700), and ACI 318M-14 / SBC 304-CR-2018 9.3.1.1.1 multiply the minimum depth h by it,
+ * so in both codes the allowed span/depth is divided by the factor. Hand cases (simply supported,
+ * ordinary loading):
+ *  fy 500: factor 1.1143. ECP limit 20 / 1.1143 = 17.95; ACI/SBC limit 16 / 1.1143 = 14.36.
+ *  fy 360: factor 0.9143. ECP limit 20 / 0.9143 = 21.87; ACI/SBC limit 16 / 0.9143 = 17.50.
  */
 class HordiDeemedToSatisfyDirectionTest {
     private val ss = SlabSupportCondition.SIMPLY_SUPPORTED

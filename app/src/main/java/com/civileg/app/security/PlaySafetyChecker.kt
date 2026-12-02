@@ -10,7 +10,7 @@ import java.util.Locale
 
 /**
  * Play Integrity & Safety Net checker for Google Play requirements.
- * Developer: Eng. Ahmed Magdy | eng.ahmedmagdy121314@gmail.com
+ * Developer: Eng. Ahmed Magdy | engahmed121314@gmail.com
  */
 object PlaySafetyChecker {
 

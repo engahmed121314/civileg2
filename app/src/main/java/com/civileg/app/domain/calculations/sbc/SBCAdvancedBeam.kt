@@ -147,9 +147,9 @@ class SBCAdvancedBeam {
             fcu, fy, width, effectiveDepth, depth, maxMoment, loadCombination
         )
 
-        // === تصميم القص (Shear Design) - SBC 304 البند 11 ===
+        // === Shear design - SBC 304-CR-18 22.5; Ag = width x depth for 22.5.6.1 ===
         val shearResult = baseBeam.calculateShearReinforcement(
-            fcu, fy, width, effectiveDepth, maxShear, 0.0, loadCombination
+            fcu, fy, width, effectiveDepth, maxShear, 0.0, loadCombination, grossAreaMm2 = width * depth
         )
 
         // في المناطق الزلزالية: تطبيق متطلبات الكانات الزلزالية
@@ -551,7 +551,7 @@ class SBCAdvancedBeam {
         val rhoMax = 0.85 * beta1 * (fcPrime / fy) * (EPSILON_CU / (EPSILON_CU + 0.005))
 
         if (rhoProvided > rhoMax) {
-            warnings.add("نسبة التسليح تتجاوز الحد الأقصى المسموح - SBC 304 §9.3.3.1")
+            warnings.add("نسبة التسليح تتجاوز الحد الأقصى المسموح - SBC 304 §21.2.2 / جدول 21.2.2")
         }
 
         codeNotes.add("T-section As_req=${"%.0f".format(astRequired)}mm², As_prov=${"%.0f".format(astProvided)}mm²")

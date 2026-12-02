@@ -17,7 +17,7 @@ package com.civileg.app.domain.calculations.sbc
  *
  * Effects are signed member effects (axial, moment or shear at the same section), computed separately for each unfactored load. The
  * engine does not apply a lumped "average" factor to D + L: each load keeps its own factor.
- * NOT ASSESSED: flood (2.3.3), self-straining T (2.3.5), H and F loads (2.3.2.1, 2.3.2.2), ice (not applicable in KSA), ECP 201 and
+ * Not calculated here: flood (2.3.3), self-straining T (2.3.5), H and F loads (2.3.2.1, 2.3.2.2), ice (not applicable in KSA), ECP 201 and
  * ACI 318 combinations (those codes are not in hand and are handled elsewhere).
  */
 data class SbcLoadEffects(

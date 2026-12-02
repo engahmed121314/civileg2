@@ -206,7 +206,9 @@ class SBCBeamTest {
             supportCondition = SupportCondition.SIMPLY_SUPPORTED
         )
         assertNotNull(result)
-        assertTrue("Allowable deflection should be positive", result.allowableDeflection > 0)
+        // 9.3.1.1.1 multiplies the Table 9.3.1.1 minimum DEPTH by (0.4 + fy/700), so the allowed l/h is
+        // 16 / (0.4 + 360/700) = 17.500; ratio = 12 / 17.500 = 0.6857142857 (engine default fy 360).
+        assertEquals("ratio = (6000/500) / (16 / (0.4 + fy/700)), fy 360", 0.6857142857142857, result.ratio, 1e-9)
     }
 
     @Test
@@ -220,8 +222,16 @@ class SBCBeamTest {
             supportCondition = SupportCondition.CONTINUOUS
         )
         // Continuous beams have higher L/d ratio → more likely to pass
-        assertTrue("Both should produce valid results",
-            ssResult.allowableDeflection > 0 && contResult.allowableDeflection > 0)
+        assertTrue("Continuous ratio is lower", contResult.ratio < ssResult.ratio)
+    }
+
+    @Test
+    fun `deflection - Table 9-3-1-1 limit scales with 0_4 + fy over 700 (9-3-1-1-1)`() {
+        // span 6.0 m, h 500: actual l/h = 12; simply supported limit 16 / (0.4 + fy/700)
+        fun ratio(fy: Double) = engine.checkDeflection(6.0, 500.0, 0.01, SupportCondition.SIMPLY_SUPPORTED, fy).ratio
+        assertEquals(12.0 / 16.0, ratio(420.0), 1e-9)                    // factor 1.000
+        assertEquals(12.0 * 0.8 / 16.0, ratio(280.0), 1e-9)              // 0.600, factor 0.800
+        assertEquals(12.0 * (0.4 + 500.0 / 700.0) / 16.0, ratio(500.0), 1e-9) // 0.8357, factor 1.1143
     }
 
     @Test
@@ -496,5 +506,46 @@ class SBCBeamTest {
             designMoment = 200.0, width = TYPICAL_WIDTH, depth = TYPICAL_DEPTH,
             fcu = -30.0, fy = TYPICAL_FY
         )
+    }
+}
+
+/** SBC 304-CR-2018 Table 25.4.2.2 (printed p.212) and Table 25.4.2.4 (printed p.213), hand values. */
+class SBCBeamDevelopmentLengthTableTest {
+    private val engine = SBCBeam()
+    private fun ld(db: Double, loc: BarLocation, coat: CoatingType) =
+        engine.calculateDevelopmentLength(db, 420.0, 25.0, loc, coat)
+
+    // fcu 25 -> f'c = 20, sqrt = 4.4721; rounded up to 25 mm by the engine
+    @Test fun `Dia 20 uses the 2_1 divisor`() {
+        // 420 / (2.1 x 4.4721) x 20 = 894.4 -> 900 (before: 1104.9 -> 1125)
+        assertEquals(900.0, ld(20.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
+    }
+    @Test fun `Dia 25 uses the 1_7 divisor and no size reduction`() {
+        // 420 / (1.7 x 4.4721) x 25 = 1381.1 -> 1400 (before: psi_s 0.8 gave 1104.9 -> 1125)
+        assertEquals(1400.0, ld(25.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
+    }
+    @Test fun `top bar psi_t 1_3 and epoxy psi_e 1_2`() {
+        assertEquals(1175.0, ld(20.0, BarLocation.TOP, CoatingType.UNCOATED), 1e-9)       // 894.4 x 1.3 = 1162.7
+        assertEquals(1075.0, ld(20.0, BarLocation.BOTTOM, CoatingType.EPOXY_COATED), 1e-9) // 894.4 x 1.2 = 1073.3
+    }
+    @Test fun `galvanized is treated as uncoated with no extra factor`() {
+        assertEquals(900.0, ld(20.0, BarLocation.BOTTOM, CoatingType.GALVANIZED), 1e-9)
+    }
+    @Test fun `psi_t x psi_e product is capped at 1_7`() {
+        // 1.3 x 1.2 = 1.56 < 1.7, so no cap here: 894.4 x 1.56 = 1395.3 -> 1400
+        assertEquals(1400.0, ld(20.0, BarLocation.TOP, CoatingType.EPOXY_COATED), 1e-9)
+    }
+
+    @Test
+    fun `doubly reinforced - compression steel stress follows strain compatibility`() {
+        // b 300, h 500 (d = 440), d' = 100, fcu 25 (f'c 20, beta1 0.85), fy 420, Mu 500 kN.m.
+        // rho_bal = 0.85 x 0.85 x 20/420 x 0.003/0.0051 = 0.020238, Rn_bal = 6.375 MPa, Rn = 500e6/(0.9 x 300 x 440^2) = 9.565 MPa.
+        // c = 0.003/0.0051 x 440 = 258.8 mm; fs' = 600 x (258.8 - 100)/258.8 = 368.2 MPa < fy.
+        // As' = (9.565 - 6.375) x 300 x 440^2 / ((368.2 - 17) x 340) = 1551.9 mm2 (was 1297.6 with fs' = fy).
+        val r = engine.calculateDoublyReinforcedBeam(500.0, 300.0, 500.0, 25.0, 420.0, 16.0, 100.0)
+        assertTrue(r.needsCompressionSteel)
+        assertEquals(1551.9, r.compressionSteelArea, 1.0)
+        // tension steel: As1 + As'(fs' - 0.85 f'c)/fy = 2671.4 + 1297.6 = 3969.0 mm2 (as selected bars, at least this)
+        assertTrue(r.tensionSteelArea >= 3969.0 - 1.0)
     }
 }

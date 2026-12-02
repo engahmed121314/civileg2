@@ -206,7 +206,13 @@ fun FootingScreen(
                             expanded = expandedType,
                             onDismissRequest = { expandedType = false }
                         ) {
-                            CalculatorEngine.FootingType.entries.forEach { type ->
+                            // Only the types this page can design from its inputs (single or
+                            // two columns). STRAP/STRIP/RAFT/PILE_CAP need inputs this page does
+                            // not collect and have dedicated screens; the engine refuses them.
+                            listOf(
+                                CalculatorEngine.FootingType.ISOLATED,
+                                CalculatorEngine.FootingType.COMBINED
+                            ).forEach { type ->
                                 DropdownMenuItem(
                                     text = { AppText(type.displayName) },
                                     onClick = {

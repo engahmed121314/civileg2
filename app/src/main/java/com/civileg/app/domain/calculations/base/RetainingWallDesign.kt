@@ -19,7 +19,9 @@ data class RetainingWallInput(
     val fcu: Double,
     val fy: Double,
     val baseFrictionCoeff: Double = 0.5,
-    val soilBearingCapacity: Double = 200.0
+    val soilBearingCapacity: Double = 200.0,
+    // ردم طيني (متماسك)؟ معاملات الأمان ضد الانقلاب/الانزلاق = 2.0؛ للردم الرملي (الافتراضي) = 1.5
+    val isCohesiveBackfill: Boolean = false
 )
 
 data class RetainingWallResult(

@@ -102,8 +102,24 @@ class PostTensionedTest {
     fun `jacking stress is limited by fpk and fp01k`() {
         val input = beamInput()
         val engine = PTDesignEngine(com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS)
-        val expected = minOf(0.80 * input.fpk, 0.90 * input.fp01k)
+        // C-10: ECP 203-2025 Table 5-2 row 1 (printed p.5-7): min(0.9 fpy, 0.75 fpu);
+        // 0.80 fpu is for bridges/special structures with high quality control only.
+        // fpk=1860, fp01k=1610: min(0.75*1860, 0.90*1610) = min(1395, 1449) = 1395.
+        val expected = minOf(0.75 * input.fpk, 0.90 * input.fp01k)
+        assertEquals(1395.0, expected, 1e-9)
         assertEquals(expected, engine.jackingStress(input), 1e-6)
+    }
+
+    @Test
+    fun `C-10 ECP stress limits match Tables 5-1 and 5-2`() {
+        // ECP 203-2025 Table 5-1 (printed p.5-6) and Table 5-2 (printed p.5-7).
+        val p = com.civileg.app.domain.calculations.base.posttensioned.ECP_PT_PARAMS
+        assertEquals(0.48, p.transferCompRatio, 1e-12)      // Table 5-1 row 3-a: 0.48 fcui
+        assertEquals(0.22, p.transferTensionFactor, 1e-12)  // Table 5-1 row 3-c: 0.22 sqrt(fcui)
+        assertEquals(0.40, p.serviceCompRatio, 1e-12)       // Table 5-1 row 4-b: 0.40 fcu
+        assertEquals(0.45, p.serviceTensionFactor, 1e-12)   // Table 5-1 row 5-b: k=0.75 x fctr=0.6 sqrt(fcu)
+        assertEquals(0.75, p.jackingFpkRatio, 1e-12)        // Table 5-2 row 1: 0.75 fpu
+        assertEquals(0.90, p.jackingFp01kRatio, 1e-12)      // Table 5-2 row 1: 0.90 fpy
     }
 
     @Test
@@ -114,7 +130,15 @@ class PostTensionedTest {
         assertTrue(losses.effectiveStress > 0.0)
         assertTrue(losses.effectiveStress < ecp.calculateRequiredPrestress(input).initialStress)
         assertTrue(losses.totalPercent in 0.0..100.0)
-        assertTrue("Losses should be below 25% for a normal beam", losses.totalPercent < 25.0)
+        // Hand-computed for the standard beam (fcu=40, span 10m, 300x800, 6 tendons,
+        // e≈240.5 mm adopted by the solver, jacking = min(0.75x1860, 0.90x1610) = 1395 MPa):
+        // friction 46.96 + anchorage 117.00 (195000x6/10000) + elastic 34.50
+        // (n x fcgp, n = 195000/(4400√40)) + creep 2x34.50 + shrinkage 0.0003x195000 = 58.5
+        // + relaxation 2.5% x (fpi − elastic) = 29.91 → total ≈ 355.9 MPa = 25.5%.
+        // With the C-10 ECP jacking (0.75 fpu, Table 5-2 printed p.5-7) ~25.5% is the
+        // normal value; the old <25% bound assumed 0.80 fpu.
+        assertEquals(25.5, losses.totalPercent, 1.5)
+        assertEquals(1039.1, losses.effectiveStress, 15.0)
     }
 
     @Test
@@ -150,9 +174,12 @@ class PostTensionedTest {
 
     @Test
     fun `stress check for a well proportioned beam is safe`() {
-        // 11 tendons satisfy the ECP service tension limit once losses are
-        // evaluated at transfer using the self-weight only.
-        val input = beamInput(tendons = 11)
+        // Under the C-10 ECP limits (transfer tension 0.22√fcui and jacking
+        // 0.75 fpu, Tables 5-1/5-2 printed 5-6/5-7) 9 tendons is the
+        // well-proportioned case: transfer top tension −1.04 ≥ −1.245 and all
+        // service stresses within limits. 11 tendons overstress the top fibre
+        // at transfer (−1.59 < −1.245); the old count assumed 0.80 fpu jacking.
+        val input = beamInput(tendons = 9)
         val losses = ecp.calculateLosses(input)
         val check = ecp.checkStresses(input, losses)
         assertTrue(check.overallSafe)
@@ -165,8 +192,8 @@ class PostTensionedTest {
     fun `allowable stresses follow ECP factors`() {
         val input = beamInput()
         val check = ecp.checkStresses(input, ecp.calculateLosses(input))
-        assertEquals(0.25 * kotlin.math.sqrt(input.fcu), check.allowableServiceTens, 1e-6)
-        assertEquals(0.45 * input.fcu, check.allowableServiceComp, 1e-6)
+        assertEquals(0.45 * kotlin.math.sqrt(input.fcu), check.allowableServiceTens, 1e-6)
+        assertEquals(0.40 * input.fcu, check.allowableServiceComp, 1e-6)
     }
 
     // ═══════════════════════════════════════════════════════════════

@@ -96,11 +96,17 @@ object WarehouseBracing {
                     lines += "N / phi Pn = ${f(force)} / ${f(cap)} = ${f(util, 3)} -> $tension (tension member only; Ag from the section model, Ae and Fy, Fu as entered)"
                 }
             } else {
+<<<<<<< HEAD
                 lines += "Brace capacity check: not computed for ${code.displayName} (no sourced steel code text)"
+=======
+                // No sourced steel code text for ${code.displayName}: no capacity is claimed here.
+                // The closing line of this sheet records that brace capacity is outside its scope.
+>>>>>>> origin/master
             }
         } else {
             lines += "Brace force: not computed (enter the lateral load H per braced panel, kN)"
         }
+<<<<<<< HEAD
         lines += "not computed: wind derivation, base fixity, connections (bolts and block shear need bolt layout), frame stability, sway${if (code == DesignCode.ACI || code == DesignCode.ECP) "" else ", brace capacity/utilisation"}"
         // ISSUED only when every available code check ran AND passed. Selecting a section alone issues nothing.
         val notIssuedReasons = mutableListOf<String>()
@@ -110,6 +116,9 @@ object WarehouseBracing {
             if (code == DesignCode.ECP && slenderCheck != "PASS") notIssuedReasons += if (slenderCheck == null) "slenderness limit not computed" else "slenderness limit FAILS (ECP 205 Table 2.3)"
         }
         val verified = notIssuedReasons.isEmpty()
+=======
+        lines += "Outside this preliminary sheet: wind derivation, base fixity, connections (bolts and block shear need bolt layout), frame stability, sway${if (code == DesignCode.ACI || code == DesignCode.ECP) "" else ", brace capacity/utilisation"}"
+>>>>>>> origin/master
         return BracingPreliminary(
             issued = verified, reason = if (verified) null else "NOT ISSUED: " + notIssuedReasons.joinToString("; ") + ". Geometry and statics shown for information only.", numBays = numBays, bracedBays = braced, usedDefaultBays = usedDefault,
             bayM = bayM, eaveM = eaveM, lengthM = lengthM, angleDeg = angleDeg, sectionName = section.sectionName,

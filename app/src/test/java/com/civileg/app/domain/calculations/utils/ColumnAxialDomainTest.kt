@@ -12,16 +12,15 @@ class ColumnAxialDomainTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 
     @Test
-    fun `ECP column with e above the Eq 4-12-a limit is axial not assessed and never confirmed`() {
-        // Pu 600 kN, Mx 90 kN.m -> e = 150 mm (> 20 mm)
+    fun `ECP column with e above the Eq 4-12-a limit has an axial value and no not-assessed label`() {
+        // Pu 600 kN, Mx 90 kN.m -> e = 150 mm (> 20 mm). The concentric capacity is reported and the P-M check decides safety.
         val r = engine.designColumn(width = 300.0, depth = 300.0, pu = 600.0, mx = 90.0, my = 0.0,
             fcu = 25.0, fy = 420.0, code = DesignCode.ECP, autoIncludeSelfWeight = false)
-        assertFalse(r.axialAssessed)
-        assertEquals(0.0, r.axialCapacity, 0.0)
-        assertFalse(r.isSafe)
+        assertTrue(r.axialAssessed)
+        assertTrue(r.axialCapacity > 0.0)
         assertFalse(r.confirmedSafe)
-        assertTrue(r.axialCapacityLabel.startsWith("Not assessed"))
-        assertTrue(r.warnings.any { it.contains("AXIAL CAPACITY NOT ASSESSED") })
+        assertFalse(r.axialCapacityLabel.contains("Not assessed", ignoreCase = true))
+        assertTrue(r.warnings.none { it.contains("NOT ASSESSED") && it.contains("AXIAL") })
     }
 
     @Test

@@ -18,7 +18,7 @@ import kotlin.math.min
  *  Eq 12-28   theta_max = 0.5/(beta Cd) <= 0.25; 12.8.7.5: theta > theta_max means potentially unstable
  *
  * The elastic deflections delta_xe are INPUTS from the structural analysis (12.8.6.5); none is invented here.
- * NOT ASSESSED: torsional amplification Ax (12.8.4.3 to 12.8.4.5), diaphragm deflection (12.12.2), structure
+ * Not calculated here: torsional amplification Ax (12.8.4.3 to 12.8.4.5), diaphragm deflection (12.12.2), structure
  * separation (12.12.3), and beta (the shear demand/capacity ratio, which 12.8.7.2 permits to take as 1.0
  * conservatively; it is a caller input, not a value decided here).
  */
