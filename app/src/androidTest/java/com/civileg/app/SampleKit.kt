@@ -206,8 +206,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
 
     fun step(name: String, block: () -> Unit) {
         try { block() } catch (t: Throwable) {
-            failures += "STEP $name: ${t.javaClass.simpleName}: ${t.message?.take(300)}"
+            failures += "STEP $name: ${t.javaClass.simpleName}: ${t.message?.take(300)} [last: ${last.take(200)}]"
             runCatching { shot("FAILED-$name") }
+            runCatching { dump("FAILED-$name") }
         }
     }
     fun finish() {
