@@ -234,7 +234,7 @@ class FlatSlabViewModel @Inject constructor(
                 }.getOrNull()
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? ?????",
+                    titleAr = "تقرير تصميم البلاطة المسطحة",
                     titleEn = "Flat Slab Design Report",
                     subtitle = "${input.panelType.displayName} - ${input.designMethod.displayName}",
                     designType = input.panelType.displayName,
