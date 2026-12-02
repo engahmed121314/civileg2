@@ -1040,8 +1040,15 @@ def reload_block():
     log.append(("rel_more_tab", tap_text(["وحدات إضافية"], "rel-more", exact=True))); time.sleep(2)
     log.append(("rel_projects_open", tap_text(["المشاريع"], "rel-proj-find"))); time.sleep(3)
     shot("rel-projects"); dump("rel-projects")
-    if not tap_text(["إضافة", "Add", "مشروع جديد"], "rel-fab-find", exact=True):
-        adb("shell", "input", "tap", str(W - 130), str(H - 420)); time.sleep(2)
+    fab = None
+    for n in ET.fromstring(dump("rel-fab-scan")).iter("node"):
+        mb = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+        if mb and n.get("clickable") == "true":
+            l, t, r_, bt = [int(v) for v in mb.groups()]
+            if 1500 < t < 2040 and 100 < (r_ - l) < 260 and (bt - t) > 100: fab = ((l + r_) // 2, (t + bt) // 2)
+    if fab: adb("shell", "input", "tap", str(fab[0]), str(fab[1]))
+    else: adb("shell", "input", "tap", "115", str(H - 480))
+    time.sleep(2)
     x = dump("rel-create-dialog"); shot("rel-create-dialog")
     log.append(("rel_create_dialog", "إنشاء مشروع جديد" in x))
     ed = [b for t, b in nodes(x) if "اسم المشروع" in t]
