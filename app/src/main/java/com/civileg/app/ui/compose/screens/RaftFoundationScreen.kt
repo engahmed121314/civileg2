@@ -29,7 +29,7 @@ import com.civileg.app.utils.ExportUtils
 import com.civileg.app.viewmodel.RaftFoundationViewModel
 
 /** One column row of the raft form; every field is a string so a blank stays blank (never replaced by a default). */
-private class ColumnRow(x: String, y: String, w: String, d: String, pu: String, ps: String) {
+private class RaftColumnRow(x: String, y: String, w: String, d: String, pu: String, ps: String) {
     var x by mutableStateOf(x)
     var y by mutableStateOf(y)
     var w by mutableStateOf(w)
@@ -63,10 +63,10 @@ fun RaftFoundationScreen(
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val columns = remember {
         mutableStateListOf(
-            ColumnRow("1500", "1500", "400", "400", "1500", "1000"),
-            ColumnRow("4500", "1500", "400", "400", "1500", "1000"),
-            ColumnRow("1500", "4500", "400", "400", "1500", "1000"),
-            ColumnRow("4500", "4500", "400", "400", "1500", "1000")
+            RaftColumnRow("1500", "1500", "400", "400", "1500", "1000"),
+            RaftColumnRow("4500", "1500", "400", "400", "1500", "1000"),
+            RaftColumnRow("1500", "4500", "400", "400", "1500", "1000"),
+            RaftColumnRow("4500", "4500", "400", "400", "1500", "1000")
         )
     }
     fun currentForm() = RaftFormParser.Form(
@@ -142,7 +142,7 @@ fun RaftFoundationScreen(
                 }
             }
             item {
-                AppButton(label = stringResource(R.string.raft_add_column), onClick = { columns.add(ColumnRow("", "", "400", "400", "", "")) }, style = AppButtonStyle.Outline)
+                AppButton(label = stringResource(R.string.raft_add_column), onClick = { columns.add(RaftColumnRow("", "", "400", "400", "", "")) }, style = AppButtonStyle.Outline)
             }
             item {
                 AppButton(
