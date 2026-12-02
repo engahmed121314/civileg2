@@ -1074,6 +1074,23 @@ def reload_block():
         log.append(("rel_pick_project", tap_radio("RelProj", "rel-radio")))
         log.append(("rel_confirm_save", tap_text(["حفظ"], "rel-save-confirm", exact=True))); time.sleep(3)
     shot("rel-after-save"); dump("rel-after-save")
+    # Beam schedules are intentionally empty in Master BBS, so the reload proof also saves a column design.
+    fresh("col")
+    log.append(("rel_col_open", tap_text(["الأعمدة"], "rel-col", exact=True))); time.sleep(3)
+    log.append(("rel_col_calc", press_calc("rel-col-calc"))); time.sleep(5)
+    dump("rel-col-pre"); shot("rel-col-pre")
+    col_dlg = False
+    scroll_top(4)
+    for _ in range(10):
+        if tap_text(["حفظ"], "rel-col-save-find", exact=True):
+            x = dump("rel-col-save-dialog")
+            if "خزنة المشاريع" in x: col_dlg = True; break
+        scroll_up(1)
+    log.append(("rel_col_save_dialog", col_dlg)); shot("rel-col-save-dialog")
+    if col_dlg:
+        log.append(("rel_col_pick_project", tap_radio("RelProj", "rel-col-radio")))
+        log.append(("rel_col_confirm_save", tap_text(["حفظ"], "rel-col-save-confirm", exact=True))); time.sleep(3)
+    shot("rel-col-after-save"); dump("rel-col-after-save")
     fresh("mbbs")
     log.append(("rel_tools_tab", tap_text(["صندوق الأدوات"], "rel-tools", exact=True))); time.sleep(2)
     log.append(("rel_boq_open", find_tap(["كميات الأعمال"], "rel-boq", passes=1, steps=16))); time.sleep(4)
