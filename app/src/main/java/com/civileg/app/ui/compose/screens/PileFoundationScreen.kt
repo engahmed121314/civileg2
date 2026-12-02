@@ -415,7 +415,7 @@ fun PileFoundationScreen(
                                 PileInputField(safetyFactor, stringResource(R.string.pile_fos), { safetyFactor = it }, Modifier.weight(1f))
                             }
                             Spacer(Modifier.height(8.dp))
-                            // PILE-FOS-UI-1: load case sets the factor of safety, the design reference Deep Foundations
+                            // PILE-FOS-UI-1: load case sets the factor of safety, the design reference
                             AppText(stringResource(R.string.pile_load_case), style = MaterialTheme.typography.labelMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 com.civileg.app.domain.PileLoadCase.values().forEach { lc ->

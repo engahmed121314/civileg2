@@ -108,7 +108,7 @@ class ECPBeam : BeamDesign {
             warnings.add("Minimum reinforcement applied per ECP 203-2025 4-1-2-2-h Eq 4-9 (ratios on b x d)")
         }
         
-        // Bar choice and layout: the design reference "Details of Reinforcement for Beams, Empirical Method" and
+        // Bar choice and layout: the design reference and
         // (dia 12..25, at most 3 rows, n = (b - 25)/(dia + 25) bars per row, 25 mm spacing) via BeamBarLayout.
         // When the bars need more than one row the steel centroid moves up: d is reduced and the capacity re-checked with it.
         val availableBars = com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS.map { it.toDouble() }
@@ -421,7 +421,7 @@ class ECPBeam : BeamDesign {
         compressionSteelDia: Double = 16.0,
         d_prime: Double = 50.0 // mm - المسافة من وجه الضغط لمركز حديد الضغط
     ): DoublyReinforcedResult {
-        // Bars are laid out by the width in rows via BeamBarLayout (the design reference Details of Reinforcement for Beams). More than one row moves the
+        // Bars are laid out by the width in rows via BeamBarLayout (the design reference). More than one row moves the
         // steel centroid: d and d' change and the design is repeated until the counts settle (same method as the doubly engines).
         val code = BeamBarLayout.Code.ECP
         var dShift = 0.0

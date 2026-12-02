@@ -42,7 +42,7 @@ class ECPPileFoundation : PileFoundationDesign {
         private const val Nr = 0.0   // negligible for deep foundations
 
         // Settlement parameters
-        private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, the design reference Deep Foundations (2016)
+        private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, the design reference
         private const val Es_SOIL = 25.0      // MPa (typical modulus for clay)
         private const val ALLOWABLE_SETTLEMENT = 25.0  // mm (typical)
 
@@ -158,7 +158,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val capNotAssessed = input.capacityNotAssessed  // PILE-NA-1
         val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil
         if (capNotAssessed) warnings.add(com.civileg.app.domain.PILE_CAPACITY_NOT_ASSESSED_NOTE)
-        // PILE-CONC-1: the design reference Deep Foundations, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
+        // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.allowableSettlement > 0.0)
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
@@ -317,7 +317,7 @@ class ECPPileFoundation : PileFoundationDesign {
      */
     /**
      * Unit adhesion on the shaft in clay (kN/m2).
-     * DRIVEN (displacement) concrete pile: the design reference, Deep Foundations (2016) printed, table 4-4,
+     * DRIVEN (displacement) concrete pile: the design reference printed, table 4-4,
      * timber/concrete rows, maximum adhesion Ca against cohesion c, linear between the table points.
      * Other pile types: alpha * c (BORED alpha 0.35; CFA 0.7 and micropile 0.4 are app values, no
      * source), never above 100 kN/m2.
@@ -332,7 +332,7 @@ class ECPPileFoundation : PileFoundationDesign {
     ): Pair<Double, Double> = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
 
     /**
-     * Sand capacity per the design reference, Deep Foundations (2016):
+     * Sand capacity per the design reference:
      *  - shaft: Fs = K_HC * sigma' * tan(delta), delta = 3/4 phi, sigma' = effective stress at the
      *    middle of the pile length, K_HC table 4-6 (PileType.kHc); Qs = Fs * perimeter * L
      *  - tip: qb = q * Nq, q = effective stress at the tip, Nq from table 4-5
@@ -754,7 +754,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // Single pile capacity for reference. PILE-GROUP-EFF-1: this used to hardcode cu 50,
         // phi 30, gamma 18 and SF 3, so the group capacity was the same for cu = 25 kPa and
-        // cu = 100 kPa. It now takes the user's soil inputs (the design reference, Deep Foundations,
+        // cu = 100 kPa. It now takes the user's soil inputs (the design reference,
         // Q_all is a property of the single pile in that soil: load on pile =
         // total load / number of piles).
         val singlePileInput = PileInput(

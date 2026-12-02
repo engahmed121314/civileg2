@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * PILE-GEO-1: SBC and ACI single-pile capacity in clay and sand now use the same the design reference "Deep Foundations"
+ * PILE-GEO-1: SBC and ACI single-pile capacity in clay and sand now use the same the design reference
  * (2016) method as ECP (PILE-ALPHA-1/2, PILE-SAND-1; printed), because neither
  * SBC 304-CR-18 nor ACI 318-14 gives a geotechnical capacity method.
  * Same hand values as ECPPileSandCapacityHandCheckTest / ECPPileDragloadHandCheckTest:

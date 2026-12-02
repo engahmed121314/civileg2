@@ -70,7 +70,7 @@ object ElementDxfDrawings {
     /**
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
-     * bar shapes panel and schedule (the design reference 2013 beam detailing, same method as the stair sheet).
+     * bar shapes panel and schedule (the design reference beam detailing, same method as the stair sheet).
      * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
      */
     fun beamSheet(
@@ -191,7 +191,7 @@ object ElementDxfDrawings {
             val dia = diaT * f
             val innerL = sxL + sIns + dia / 2.0
             val innerR = sxL + sw - sIns - dia / 2.0
-            // Rows by width (the design reference, Details of Reinforcement for Beams and): n = (b - 25)/(dia + 25) bars fit in a row,
+            // Rows by width (the design reference and): n = (b - 25)/(dia + 25) bars fit in a row,
             // the bottom row is filled first, upper bars sit above lower bars, at most 3 rows.
             val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, widthMm, diaT.toInt(), count, coverMm, stirrupDiaMm)
@@ -380,7 +380,7 @@ object ElementDxfDrawings {
         var nCrossSets = 0
         val useDiamond = (crossAcross || crossDown) && a > 0 && b > 0
         if (useDiamond) {
-            // the design reference, Design of Short Columns printed: intermediate ties are extra closed stirrups overlapped with the outer one.
+            // the design reference printed: intermediate ties are extra closed stirrups overlapped with the outer one.
             // Here a closed diamond stirrup through the four mid-face bars, so every bar is held by a tie corner.
             val mx = (x0 + x1) / 2.0; val my = (y0 + y1) / 2.0
             if (drawSec) ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
@@ -1008,7 +1008,7 @@ object ElementDxfDrawings {
             val dEst = thicknessMm - coverMm - barDiaMm / 2.0
             val reqM = muMin * 1000.0 * dEst
             anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
-            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference Details of Reinforcement for Beams): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
+            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
                 // ECP 203-2025 Table 4-9: development length in bar diameters, tension.
                 // Next lower fcu row is used for intermediate fcu (conservative); the 0.75 hook credit of
@@ -1396,7 +1396,7 @@ object ElementDxfDrawings {
         }
         profile += runMm to (waistThicknessMm + totalRise)
         ex.addPolyline(profile, "SLABS", closed = false)
-        // Soffit of the flight and the landing (the design reference 2013: section with main bars at the soffit, hooked at the supports).
+        // Soffit of the flight and the landing (the design reference: section with main bars at the soffit, hooked at the supports).
         ex.addPolyline(listOf(0.0 to 0.0, runMm to totalRise), "SLABS", closed = false)
         ex.addPolyline(listOf(0.0 to 0.0, 0.0 to waistThicknessMm), "SLABS", closed = false)
         if (landLen > 0.0 && landingThicknessMm > 0.0) {
@@ -1419,7 +1419,7 @@ object ElementDxfDrawings {
         val x1 = runMm + off * nx
         val y1 = totalRise + off * ny
         ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
-        // Top bars at both supports (the design reference 2013 Sec 1-1: hooked top bar at the support and into the landing).
+        // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
         // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
@@ -1431,7 +1431,7 @@ object ElementDxfDrawings {
             val sy = (barLen - ext) * uy + ty0
             ex.addPolyline(listOf(sx to sy, runMm + tx0 to totalRise + ty0, runMm + tx0 to (totalRise + ty0 - hook)), "0_REBAR_TOP", closed = false)
         }
-        // Step bar at every step: up the riser and along the tread nose (the design reference 2013: one bar per step with links).
+        // Step bar at every step: up the riser and along the tread nose (the design reference: one bar per step with links).
         if (distBarDiaMm > 0.0) {
             for (i in 0 until steps) {
                 val xs = i * stepRun + coverMm
@@ -1511,7 +1511,7 @@ object ElementDxfDrawings {
                 callout(ex, "4", sx4 + stepRun * 0.5, sy4 + r * 3.0, sx4 + stepRun * 0.5, sy4, r)
             }
         }
-        // Plan view above the section (the design reference 2013: plan with main bars, secondary bars, top bars and the step lines).
+        // Plan view above the section (the design reference: plan with main bars, secondary bars, top bars and the step lines).
         // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
         var sheetH = totalRise + waistThicknessMm
         if (stairWidthMm > 0.0) {
@@ -1583,7 +1583,7 @@ object ElementDxfDrawings {
             }
             sheetH = py0 + w + th * 3.0
         }
-        // Bar shapes panel beside the drawing (the design reference 2013: shapes with hooks and bends). Dimensions come from the calc and inputs.
+        // Bar shapes panel beside the drawing (the design reference: shapes with hooks and bends). Dimensions come from the calc and inputs.
         var sheetW = runMm + landLen
         if (barDiaMm > 0.0) {
             val hk = (waistThicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
@@ -1600,7 +1600,7 @@ object ElementDxfDrawings {
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
                 val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
                 shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
-                // Step bars: diameter taken equal to the secondary bar (the design reference 2013 shows them without a size), labelled in the notes.
+                // Step bars: diameter taken equal to the secondary bar (the design reference shows them without a size), labelled in the notes.
                 val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
                 shapes += BarShape("4", p4, distBarDiaMm, 0.0, steps, cutMm = Detailing.cutLength(p4, distBarDiaMm))
             }
@@ -1609,7 +1609,7 @@ object ElementDxfDrawings {
                 val p5 = listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh)
                 shapes += BarShape("5", p5, landingBarDiaMm, landingBarSpacingMm, nAcross(landingBarSpacingMm), cutMm = Detailing.cutLength(p5, landingBarDiaMm))
             }
-            // Cross-section 1-1 across the flight width (the design reference 2013): main bars at the soffit, top bars, secondary bars across.
+            // Cross-section 1-1 across the flight width (the design reference): main bars at the soffit, top bars, secondary bars across.
             var secRight = runMm + landLen + 500.0
             if (wStair > 0.0) {
                 val sx0 = runMm + landLen + 600.0
@@ -1644,7 +1644,7 @@ object ElementDxfDrawings {
                 shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), 0.0, stepCageSpacingMm, 0, setOf(3, 4, 5), 0.0, mapOf(0 to "hook"),
                     listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input", if (stepCageSpacingMm > 0.0) "dia: not defined" else "dia, spacing: not defined"))
             }
-            // Supporting beam section with closed stirrup (the design reference 2013 Sec 3-3 Sec 1-1). Stirrup dia and spacing are user inputs.
+            // Supporting beam section with closed stirrup (the design reference Sec 3-3 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
                 val bx0 = secRight + 100.0
                 val by0 = 700.0
@@ -2070,7 +2070,7 @@ object ElementDxfDrawings {
     }
 
     /**
-     * Stirrup and bracket shapes drawn in the design reference 2013 (stairs book) and.
+     * Stirrup and bracket shapes drawn in the design reference (stairs book) and.
      * Dimensions are the clear stirrup size (section size minus 2 x cover) and the hook tail length given by the caller.
      */
     /** Closed rectangular stirrup, both tails turned into the core (135 degree hook), as in Sec 3-3 / Sec 1-1 beam stirrup. */

@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * PILE-FOS-1: the design reference, Deep Foundations (2016) printed: Qall = Qult / FOS with FOS 3.0 for D+L,
+ * PILE-FOS-1: the design reference printed: Qall = Qult / FOS with FOS 3.0 for D+L,
  * 2.5 for secondary loads such as wind, 2.0 for seismic. Default page (clay bored): Qult = 494.801 + 63.617 = 558.418 kN
  *   NORMAL  : 558.418 / 3.0 = 186.139 kN (the user's safetyFactor input is used)
  *   WIND    : 558.418 / 2.5 = 223.367 kN

@@ -547,7 +547,7 @@ class EngineeringDetailExpansionTest {
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
         // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
-        // floor rests on soil and only the wall-supported floor slab is sourced (Mostafa notes),
+        // floor rests on soil and only the wall-supported floor slab is sourced (the tank design notes),
         // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
         val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
         assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)

@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * PILE-SPACING-1: the design reference, Deep Foundations (2016) printed: S_min 3d friction pile / 2d on rock, S_max 6d.
+ * PILE-SPACING-1: the design reference printed: S_min 3d friction pile / 2d on rock, S_max 6d.
  * Warning only, the design still runs. Default page spacing 3.0 d: no warning (3.0 is not below 3.0).
  * D 600 mm: 2.5 d = 1500 mm -> below 3d; 6.5 d = 3900 mm -> above 6d; rock 2.0 d is allowed.
  */
@@ -23,7 +23,7 @@ class PileSpacingWarningHandCheckTest {
     @Test fun tooCloseAndTooFar() {
         val close = pileSpacingWarnings(PileInput(spacing = 2.5))
         assertEquals(1, close.size)
-        assertTrue(close[0].contains("1500 mm") && close[0].contains("Deep Foundations"))
+        assertTrue(close[0].contains("1500 mm") && close[0].contains())
         val far = pileSpacingWarnings(PileInput(spacing = 6.5))
         assertEquals(1, far.size)
         assertTrue(far[0].contains("3900 mm") && far[0].contains("maximum 6 d"))

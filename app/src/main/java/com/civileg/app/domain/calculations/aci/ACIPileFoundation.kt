@@ -188,7 +188,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val allowablePerPile = capacity.allowableCapacity * groupResult.efficiencyFactor
         val axialDemandPerPile = loadPerPile + negSkinFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
-        // PILE-CONC-1: the design reference Deep Foundations, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
+        // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val capNotAssessed = input.capacityNotAssessed
         val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil  // PILE-NA-1
@@ -276,12 +276,12 @@ class ACIPileFoundation : PileFoundationDesign {
 
         when (input.soilType) {
             SoilType.CLAY -> {
-                // PILE-GEO-1: the design reference Deep Foundations (see BookPileGeotech); no concrete-code method
+                // PILE-GEO-1: the design reference (see BookPileGeotech); no concrete-code method
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
                 Qs = qs; Qb = qb
             }
             SoilType.SAND -> {
-                // PILE-GEO-1: the design reference Deep Foundations (see BookPileGeotech)
+                // PILE-GEO-1: the design reference (see BookPileGeotech)
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
                 Qs = qs; Qb = qb
             }
@@ -595,7 +595,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val efficiency = 1.0 - thetaDeg * ((m - 1) * ncols + (ncols - 1) * m) / (90.0 * m * ncols)
 
         // PILE-GROUP-EFF-1: the literal 500.0 kN default is replaced by the single-pile allowable
-        // capacity from the user's own soil inputs (the design reference, Deep Foundations).
+        // capacity from the user's own soil inputs (the design reference).
         val singleCapacity = calculatePileCapacity(
             PileInput(
                 pileType = input.pileType,
@@ -686,7 +686,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val gammaEffective = (input.gammaSoil - 9.81).coerceAtLeast(5.0)
         val avgStress = gammaEffective * compressibleDepth / 2.0
 
-        // PILE-NSF-2: the design reference, Deep Foundations (2016): negative skin friction in sand Fs = 0.3 * K_HC * sigma'
+        // PILE-NSF-2: the design reference: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
         // (K_HC from table 4-6). Was K = 0.5 with tan(2/3 phi).
         val qf = 0.3 * input.pileType.kHc * avgStress
 

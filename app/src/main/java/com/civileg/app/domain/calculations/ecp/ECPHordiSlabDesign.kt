@@ -155,7 +155,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val nBars: Int
         val asProvided: Double
         if (asRequired.isFinite()) {
-            // at least 2 bars: the design reference "Details of Reinforcement for Beams" (a rib row holds >= 2 bars), the same rule BeamBarLayout enforces below
+            // at least 2 bars: the design reference (a rib row holds >= 2 bars), the same rule BeamBarLayout enforces below
             nBars = ceil(asRequired / barArea).toInt().coerceAtLeast(com.civileg.app.domain.calculations.beam.BeamBarLayout.MIN_BARS_PER_ROW)
             asProvided = nBars * barArea
         } else {
@@ -175,7 +175,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             }
         }
 
-        // ── Bars by rib width — the design reference "Details of Reinforcement for Beams" (n = (b - 25)/(dia + 25), at most 3 rows,
+        // ── Bars by rib width — the design reference (n = (b - 25)/(dia + 25), at most 3 rows,
         //    at least 2 bars per row); more than one row moves the steel centroid up, so d is reduced and flexure re-checked ──
         if (asRequired.isFinite() && flexureSafe) {
             val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
@@ -183,7 +183,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Rib bar layout: ${lay.sentence}")
             if (!lay.ok) {
                 flexureSafe = false
-                flexureFailedCheck = "bar layout, ${lay.problem ?: "bars do not fit the rib"}${if (lay.problem?.contains("the design reference") == true) "" else " (the design reference Details of Reinforcement for Beams)"}"
+                flexureFailedCheck = "bar layout, ${lay.problem ?: "bars do not fit the rib"}${if (lay.problem?.contains("the design reference") == true) "" else " (the design reference)"}"
                 warnings.add(lay.problem ?: "Bars do not fit the rib")
             } else if (lay.rows.size > 1) {
                 val dRows = d - (lay.centroidMm - lay.rowCentroidMm[0])
@@ -192,7 +192,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
                 codeNotes.add("Effective depth reduced from ${String.format("%.0f", d)} to ${String.format("%.0f", dRows)} mm (${lay.rows.size} rows); flexural resistance with it ${String.format("%.1f", mCap / 1e6)} kN.m per rib against ${String.format("%.1f", designMoment)} kN.m")
                 if (mCap < Mu - 1e-6) {
                     flexureSafe = false
-                    flexureFailedCheck = "multi-row flexure, d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m (the design reference Details of Reinforcement for Beams)"
+                    flexureFailedCheck = "multi-row flexure, d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m (the design reference)"
                     warnings.add("With ${lay.rows.size} rows d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m — enlarge the rib or use larger bars")
                 }
             }

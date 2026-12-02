@@ -8,7 +8,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Waffle slab carried on beams (the design reference "Hollow Blocks & Waffle Slabs" case 1: designed as a two-way hollow-block slab without blocks,
+ * Waffle slab carried on beams (the design reference case 1: designed as a two-way hollow-block slab without blocks,
  * steps). Not used for slabs carried directly on columns (: flat-slab analysis with a drop panel, not implemented).
  *
  * Layout: X = solid part at each beam, n voids of e = S - bw between ribs of width bw: L = 2X + n e + (n-1) bw.

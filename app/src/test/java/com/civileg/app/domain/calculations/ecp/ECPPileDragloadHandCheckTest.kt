@@ -10,7 +10,7 @@ import org.junit.Test
  * positive unit shaft resistance, because the adhesion factor was applied to the effective stress instead of
  * to cu.
  *
- * Default page inputs: BORED (alpha = 0.35, PILE-ALPHA-1: the design reference Deep Foundations; was 0.5), D = 600 mm, L = 15 m, embedment 1.5 m, clay cu = 50 kPa.
+ * Default page inputs: BORED (alpha = 0.35, PILE-ALPHA-1: the design reference; was 0.5), D = 600 mm, L = 15 m, embedment 1.5 m, clay cu = 50 kPa.
  *   perimeter          = pi * 0.6              = 1.8849556 m
  *   compressible depth = 15 - 1.5              = 13.5 m
  *   unit friction      = alpha * cu = 0.35 * 50 = 17.5 kPa (<= 100 kPa cap); PILE-NSF-1 was 25.0, originally 36.52

@@ -9,7 +9,7 @@ import kotlin.math.max
  * Relationship between bar diameter and bar count for a column section, per selected code.
  *
  * Every limit carries its source (book page, edition). A limit without a source is not in this file.
- *  - the design reference, Design of Short Columns: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
+ *  - the design reference: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
  *    perimeter only; clear spacing at most 250 and at least 70 mm; one bar in every corner; 4 bars at least (rectangular),
  *    6 (circular); the number of bars of each diameter is even and symmetric about the C.G.
  *  - the design reference: steel ratio at most 4% (interior column); ECP 203-2025 gives 4% / 5% / 6% by position.
@@ -108,17 +108,17 @@ object ColumnBarFit {
         val asProv = n * a
         val rho = asProv / ag * 100.0
         val (rMin, rMax) = ratioLimits(i.code)
-        val src = if (i.code == Code.ECP) "the design reference Design of Short Columns / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
+        val src = if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
         var countErr: String? = null
         var diaErr: String? = null
 
-        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm (the design reference Design of Short Columns)."
+        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm (the design reference)."
         if (n < minBars(i.code, i.circular))
             countErr = "At least ${minBars(i.code, i.circular)} bars are required for a ${if (i.circular) "circular" else "rectangular"} column (" +
                 (if (i.code == Code.ECP) "the design reference" else "SBC 304-CR 2018 10.7.3.1") + ")."
         else if (n % 2 != 0)
-            countErr = "The number of bars must be even and symmetric about the C.G. (the design reference Design of Short Columns): use ${n + 1}."
+            countErr = "The number of bars must be even and symmetric about the C.G. (the design reference): use ${n + 1}."
         else if (n > maxFit)
             countErr = "$n bars of dia $d mm do not fit: the perimeter takes at most $maxFit at ${"%.0f".format(mc)} mm clear spacing ($src)."
         else if (mx != null && n < minForSpacing)

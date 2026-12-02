@@ -229,7 +229,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val resultLong = designSlabStrip(
             fcu, fy, slabThickness, longSpan,
             MuLong, totalLoad * longSpan / 2000.0, tMinTwo,
-            layerOffset = barDiaMm   // long-span bars sit on the short-span bars: d is one bar diameter less (the design reference Solid Slabs, d = ts-20 / ts-30)
+            layerOffset = barDiaMm   // long-span bars sit on the short-span bars: d is one bar diameter less (the design reference, d = ts-20 / ts-30)
         )
         
         return TwoWaySlabResult(

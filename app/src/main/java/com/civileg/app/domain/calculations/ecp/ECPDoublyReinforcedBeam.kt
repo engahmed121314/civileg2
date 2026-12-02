@@ -111,7 +111,7 @@ class ECPDoublyReinforcedBeam {
         tensionBarDia: Int = 20,
         compBarDia: Int = 16
     ): DoublyReinforcedBeamResult {
-        // Bars are laid out by the section width (the design reference, Details of Reinforcement for Beams, via BeamBarLayout).
+        // Bars are laid out by the section width (the design reference, via BeamBarLayout).
         // When they need more than one row the steel centroid moves: d (tension) and d' (compression) change, and the whole
         // design is run again with them until the bar counts stop changing. Single row: shifts are 0 and nothing changes.
         val code = BeamBarLayout.Code.ECP

@@ -367,7 +367,7 @@ object StrapFootingDesignEngine {
 
         codeNotes.add("Strap Footing — Unified Engine (uniform soil pressure method)")
         codeNotes.add("Cover = ${"%.0f".format(cover)} mm (design input; each code lane adds its own source note)")
-        codeNotes.add("Strap beam and footing self-weight are not included in the statics (service loads to soil slightly understated; the design reference, Shallow Foundations, does not cover strap footings; the uniform-pressure method neglects self-weight)")
+        codeNotes.add("Strap beam and footing self-weight are not included in the statics (service loads to soil slightly understated; the design reference, does not cover strap footings; the uniform-pressure method neglects self-weight)")
         codeNotes.add("ردود الفعل: R1 = ${"%.1f".format(r1)} kN, R2 = ${"%.1f".format(r2)} kN")
 
         return Result(

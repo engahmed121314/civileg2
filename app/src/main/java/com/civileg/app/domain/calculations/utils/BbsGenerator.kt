@@ -488,7 +488,7 @@ object BbsGenerator {
     /**
      * Bar Bending Schedule for a flat slab panel, SOURCE-SUPPORTED ROWS ONLY.
      *
-     * Sources (the design reference, Flat Slabs notes no drop with drop):
+     * Sources (the design reference notes no drop with drop):
      *  - bottom steel: 0.5 As runs continuous over the full span (scheduled here); the other 0.5 As is bent up at 0.125 L
      *    (bent length not established: withheld, see [flatSlabBbsWithheld]);
      *  - top steel over the column, no drop: column strip 0.30 Ln and field strip 0.22 Ln each side of the column face,
@@ -849,7 +849,7 @@ object BbsGenerator {
      *
      * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bottom and transverse bars are straight, L or B minus 2 cover (no hooks).
      * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (the design reference
-     * Shallow Foundations, ECP 203-2025 Table 4-7). lengthA = straight length, lengthB = hook tail.
+     * the design reference, ECP 203-2025 Table 4-7). lengthA = straight length, lengthB = hook tail.
      */
     fun generateCombinedFootingBbs(
         mark: String,

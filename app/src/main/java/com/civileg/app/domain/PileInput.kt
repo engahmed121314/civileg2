@@ -43,7 +43,7 @@ data class PileInput(
         get() = if (loadCase == PileLoadCase.NORMAL) safetyFactor else loadCase.fos
 }
 
-/** Load case for the pile factor of safety. the design reference, Deep Foundations (2016) printed: D+L 3.0, wind/secondary 2.5, seismic 2.0. */
+/** Load case for the pile factor of safety. the design reference printed: D+L 3.0, wind/secondary 2.5, seismic 2.0. */
 enum class PileLoadCase(val fos: Double) {
     NORMAL(3.0), WIND(2.5), SEISMIC(2.0)
 }
@@ -57,7 +57,7 @@ enum class PileType {
     },
     BORED {
         override val displayName: String = "Bored Pile"
-        // PILE-ALPHA-1: the design reference, Deep Foundations (2016): alpha = 0.35 for bored piles in clay (was 0.5, unsourced)
+        // PILE-ALPHA-1: the design reference: alpha = 0.35 for bored piles in clay (was 0.5, unsourced)
         override val alpha: Double = 0.35
         override val betaFactor: Double = 0.5
         override val kHc: Double = 0.7
@@ -79,7 +79,7 @@ enum class PileType {
     abstract val alpha: Double      // adhesion factor for clay
     abstract val betaFactor: Double // displacement factor for sand
     /**
-     * K_HC, earth-pressure coefficient on the shaft, compression loading. the design reference, Deep Foundations (2016)
+     * K_HC, earth-pressure coefficient on the shaft, compression loading. the design reference
      * printed table 4-6: displacement pile 1.0 to 1.5; bored (small-diameter boring) pile 0.7 to 1.5.
      * Lower bound of the book range is used (conservative for capacity, the book gives no selection rule).
      * CFA 0.8 is inside the bored range (app value, CFA is not a table row).
@@ -147,7 +147,7 @@ data class PileGroupInput(
 
 /**
  * Pile spacing check, a visible warning (not a block).
- * the design reference, Deep Foundations (2016) printed: S_min = 3d friction pile, 2.5d end-bearing pile, 2d pile
+ * the design reference printed: S_min = 3d friction pile, 2.5d end-bearing pile, 2d pile
  * resting on rock, 3d when the pile type is unknown; S_max = 6d. Here: rock 2d; every other soil 3d (the friction
  * pile value, the book's choice when the type is unknown; the 2.5d end-bearing case needs the user to say the
  * pile is end bearing, which the input does not carry); S_max 6d.
@@ -161,13 +161,13 @@ fun pileSpacingWarnings(input: PileInput): List<String> {
     val out = mutableListOf<String>()
     if (input.spacing < minFactor) {
         out.add(
-            "Pile spacing %.1f d (%.0f mm) is below the minimum %.1f d (the design reference Deep Foundations: 3d friction pile, 2d on rock)"
+            "Pile spacing %.1f d (%.0f mm) is below the minimum %.1f d (the design reference: 3d friction pile, 2d on rock)"
                 .format(java.util.Locale.US, input.spacing, s, minFactor)
         )
     }
     if (input.spacing > 6.0) {
         out.add(
-            "Pile spacing %.1f d (%.0f mm) is above the maximum 6 d (the design reference Deep Foundations)"
+            "Pile spacing %.1f d (%.0f mm) is above the maximum 6 d (the design reference)"
                 .format(java.util.Locale.US, input.spacing, s)
         )
     }
@@ -175,7 +175,7 @@ fun pileSpacingWarnings(input: PileInput): List<String> {
 }
 
 /**
- * Single-pile geotechnical capacity in clay and sand per the design reference, "Deep Foundations" (the standard design reference, 2016).
+ * Single-pile geotechnical capacity in clay and sand per the design reference.
  * Shared by the ECP, SBC and ACI engines: none of the three concrete codes gives a geotechnical capacity method
  * (SBC 304-CR-18 and ACI 318-14 are structural concrete codes), so the book applies to all of them.
  *  - clay: Fs = alpha * c, max 100 kN/m2, alpha 0.35 bored; driven: Ca from table 4-4; qb = 9 c
@@ -237,7 +237,7 @@ object BookPileGeotech {
 }
 
 /**
- * Pile concrete working-stress check. the design reference, Deep Foundations (2016) printed: Qall(pile) = A_pile x F_co,
+ * Pile concrete working-stress check. the design reference printed: Qall(pile) = A_pile x F_co,
  * F_co = axial compressive strength of concrete = 4.0 to 5.0 N/mm2 (the book's worked examples use 4.5, and 5.0).
  * The lower bound 4.0 N/mm2 is used (conservative; the book gives no rule to choose inside the range).
  * Demand is the service load on one pile including dragload (kN). Returns demand / (A_pile x 4.0 N/mm2).

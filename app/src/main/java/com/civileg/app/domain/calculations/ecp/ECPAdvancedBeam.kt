@@ -298,7 +298,7 @@ class ECPAdvancedBeam {
         }
 
         // ── اختيار الأسياخ ──
-        // Bars by the web width in rows (the design reference, Details of Reinforcement for Beams, via BeamBarLayout). dia 12..25 only:
+        // Bars by the web width in rows (the design reference, via BeamBarLayout). dia 12..25 only:
         // the old list (14, 28, 32 mm) and the count cap of 12 had no source. When the bars need more than one row the steel
         // centroid moves up: d is reduced by that shift and the whole design is run again with it.
         val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, webWidth, finalAst, COVER, BeamBarLayout.DIAMETERS, 6)
@@ -504,7 +504,7 @@ class ECPAdvancedBeam {
         }
 
         // اختيار الأسياخ
-        // Bars by the web width in rows (the design reference, Details of Reinforcement for Beams, via BeamBarLayout). dia 12..25 only:
+        // Bars by the web width in rows (the design reference, via BeamBarLayout). dia 12..25 only:
         // the old list (14, 28, 32 mm) and the count cap of 12 had no source. When the bars need more than one row the steel
         // centroid moves up: d is reduced by that shift and the whole design is run again with it.
         val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, webWidth, finalAst, COVER, BeamBarLayout.DIAMETERS, 6)
@@ -675,7 +675,7 @@ class ECPAdvancedBeam {
         codeNotes.add("Applied Vu = ${"%.0f".format(maxShear)} kN, Vn_max = ${"%.0f".format(maxVn / 1000)} kN")
 
         // ── اختيار أسياخ الانحناء ──
-        // Bars by the web width in rows (the design reference, Details of Reinforcement for Beams, via BeamBarLayout). dia 12..25 only:
+        // Bars by the web width in rows (the design reference, via BeamBarLayout). dia 12..25 only:
         // the old list (14, 28, 32 mm) and the count cap of 12 had no source. When the bars need more than one row the steel
         // centroid moves up: d is reduced by that shift and the whole design is run again with it.
         val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, width, astFlexure, COVER, BeamBarLayout.DIAMETERS, 8)

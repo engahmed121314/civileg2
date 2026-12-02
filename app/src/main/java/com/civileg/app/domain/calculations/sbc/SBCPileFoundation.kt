@@ -183,7 +183,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val allowablePerPile = capacity.allowableCapacity * groupResult.efficiencyFactor
         val axialDemandPerPile = loadPerPile + negSkinFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
-        // PILE-CONC-1: the design reference Deep Foundations, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
+        // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val capNotAssessed = input.capacityNotAssessed
         val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil  // PILE-NA-1
@@ -274,12 +274,12 @@ class SBCPileFoundation : PileFoundationDesign {
 
         when (input.soilType) {
             com.civileg.app.domain.SoilType.CLAY -> {
-                // PILE-GEO-1: the design reference Deep Foundations (see BookPileGeotech); no concrete-code method
+                // PILE-GEO-1: the design reference (see BookPileGeotech); no concrete-code method
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
                 Qs = qs; Qb = qb
             }
             com.civileg.app.domain.SoilType.SAND -> {
-                // PILE-GEO-1: the design reference Deep Foundations (see BookPileGeotech)
+                // PILE-GEO-1: the design reference (see BookPileGeotech)
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
                 Qs = qs; Qb = qb
             }
@@ -621,7 +621,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // Individual pile capacity from the user's soil inputs. PILE-GROUP-EFF-1: this was the
         // literal 500.0 kN for every soil, so the group capacity never moved with cu, phi, gamma
-        // or the safety factor (the design reference, Deep Foundations: Q_all belongs to the single
+        // or the safety factor (the design reference: Q_all belongs to the single
         // pile in that soil: load on pile = total load / number of piles).
         val singleCapacity = calculatePileCapacity(
             PileInput(
@@ -730,7 +730,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val avgStress = gammaEffective.coerceAtLeast(5.0) * compressibleDepth / 2.0
 
         // K × tan δ for shaft friction in consolidating layer
-        // PILE-NSF-2: the design reference, Deep Foundations (2016): negative skin friction in sand Fs = 0.3 * K_HC * sigma'
+        // PILE-NSF-2: the design reference: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
         // (K_HC from table 4-6). Was K = 0.5 with tan(2/3 phi).
         val qf = 0.3 * input.pileType.kHc * avgStress
 

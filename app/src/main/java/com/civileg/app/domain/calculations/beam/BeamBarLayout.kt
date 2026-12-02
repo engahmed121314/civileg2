@@ -7,7 +7,7 @@ import kotlin.math.floor
  * Where the bars of one beam or rib face go: how many per row, how many rows, and where the steel centroid ends up.
  *
  * Sources (every limit is cited, none is invented):
- *  - the design reference, "Details of Reinforcement (RFT.) For Beams, Empirical Method": bar dia 12 to 25 mm; at most 3 rows;
+ *  - the design reference: bar dia 12 to 25 mm; at most 3 rows;
  *    at least 2 bars in a row; spacing S = 25 mm; bars per row n = (b - 25) / (dia + 25), from b - 50 = n dia + (n - 1) S.
  *  - same book: with more than one row every upper bar sits above a lower bar; arrangements for n = 3, 4, 5
  *    (n = 4 with 7 bars is marked "not a symmetric section"); two diameters only if consecutive in 12,16,18,20,22,25,
@@ -87,11 +87,11 @@ object BeamBarLayout {
         val centroid = if (rows.isEmpty()) first else rows.indices.sumOf { rows[it] * centres[it] } / total
         var problem: String? = null
         val ecp = code == Code.ECP
-        val src = if (code == Code.ECP) "the design reference Details of Reinforcement for Beams" else "SBC 304-CR 2018 25.2.1 and 25.2.2"
-        if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (the design reference Details of Reinforcement for Beams)."
+        val src = if (code == Code.ECP) "the design reference" else "SBC 304-CR 2018 25.2.1 and 25.2.2"
+        if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (the design reference)."
         else if (n < MIN_BARS_PER_ROW) problem = "Width ${"%.0f".format(widthMm)} mm holds only $n bar of dia $dia mm in a row; at least $MIN_BARS_PER_ROW are needed ($src). Widen the section or use a smaller bar."
-        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (the design reference Details of Reinforcement for Beams)."
-        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (the design reference Details of Reinforcement for Beams). Use fewer, larger bars or widen the section."
+        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (the design reference)."
+        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (the design reference). Use fewer, larger bars or widen the section."
         else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (the design reference)."
         val sym = isSymmetric(rows)
         val text = if (problem != null) problem else {

@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * PILE-ALPHA-2: driven concrete pile in clay, the design reference "Deep Foundations" (2016) printed table 4-4
+ * PILE-ALPHA-2: driven concrete pile in clay, the design reference printed table 4-4
  * (timber or concrete rows): cohesion c -> maximum adhesion Ca, linear between the table points:
  *   c 0 -> 0, 12.5 -> 12.5, 25 -> 24, 50 -> 37.5, 100 -> 47.5, 200 -> 65 kN/m2 (above 200: 65).
  * The code used alpha = 1.0 for DRIVEN, i.e. Fs = c (50 kPa at c = 50).

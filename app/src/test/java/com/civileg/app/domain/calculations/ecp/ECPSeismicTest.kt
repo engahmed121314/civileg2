@@ -10,7 +10,7 @@ import org.junit.Test
  * Unit tests for ECPSeismic — ECP 201-2012 seismic design engine.
  * Covers base shear, response spectrum, force distribution,
  * InputGuard validation, and edge cases.
- * Golden vectors from the lecture notes "Lateral Loads (Seismic & Wind)" notes:
+ * Golden vectors from the lecture notes notes:
  * worked example (Fb = 960.85 kN) and the lambda rule.
  */
 class ECPSeismicTest {

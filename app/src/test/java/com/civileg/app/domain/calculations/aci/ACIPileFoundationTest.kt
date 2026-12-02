@@ -40,13 +40,13 @@ class ACIPileFoundationTest {
     }
 
     // ---------------------------------------------------------------
-    // 1. Clay and sand: the design reference "Deep Foundations" method (PILE-GEO-1, commit 906f7053).
+    // 1. Clay and sand: the design reference method (PILE-GEO-1, commit 906f7053).
     //    The earlier API-alpha / beta tests described the engine before that commit and were
     //    deleted: the API psi curve, "bored = 0.7 x driven" and the legacy water-table factor on
     //    clay/sand no longer exist in the engine (clay/sand take the water table through the effective stress).
     //    Table values (4-4 Ca for driven piles, alpha 0.35 bored, Nq table 4-5, K_HC table 4-6) are the
     //    values already in BookPileGeotech; the printed pages were NOT re-read by this reviewer
-    //    (the Deep Foundations PDF was not supplied), only the arithmetic below was re-done by hand.
+    //    (the reference was not supplied), only the arithmetic below was re-done by hand.
     //    Embedment factor min(embedmentDepth / 5D, 1) is an app value (default embedment 1.5 m).
     // ---------------------------------------------------------------
 

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * PILE-CONC-1: the design reference, Deep Foundations (2016) printed: Qall = A x Fco, Fco = 4.0 to 5.0 N/mm2 (4.0 used).
+ * PILE-CONC-1: the design reference printed: Qall = A x Fco, Fco = 4.0 to 5.0 N/mm2 (4.0 used).
  * D 600: A = pi*600^2/4 = 282743.3 mm2, capacity = 1130.973 kN. Demand 945.321 kN -> 0.8359.
  * D 300: A = 70685.8 mm2, capacity = 282.743 kN. Demand 500 kN -> 1.7684 (fails).
  */

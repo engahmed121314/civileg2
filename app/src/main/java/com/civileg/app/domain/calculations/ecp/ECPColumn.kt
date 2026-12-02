@@ -133,7 +133,7 @@ class ECPColumn : ColumnDesign {
         
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
-        // the design reference Design of Short Columns: bars even in number, symmetric, at least 70 mm between consecutive bars,
+        // the design reference: bars even in number, symmetric, at least 70 mm between consecutive bars,
         // on the outer perimeter only. Pick the smallest diameter whose even bar count (4 min) fits on the perimeter.
         fun evenCount(dia: Double): Int {
             val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(4)
@@ -152,11 +152,11 @@ class ECPColumn : ColumnDesign {
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(4)
         val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
-            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference Design of Short Columns requires an even number of bars, symmetric about the C.G.")
+            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
         }
         val barsFit = fitting != null
         if (!barsFit) {
-            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel with bars at least 70 mm apart on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm (the design reference Design of Short Columns). Increase the section.")
+            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel with bars at least 70 mm apart on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm (the design reference). Increase the section.")
         }
         val astProvided = numberOfBars * barArea
         
