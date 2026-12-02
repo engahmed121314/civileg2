@@ -34,7 +34,8 @@ class WallOpeningSampleUiTest {
         }
         k.step("C2-change-pair") {
             k.setField("Opening Height (mm)", "1400"); k.shot("C2-stale"); k.dump("C2-stale")
-            calculate("C2"); k.expect("C2", "1.59", "661"); k.expectAbsent("C2", "2T12") // owner spec said NOT ASSESSED at h=1400; the page computes values - reported to the owner
+            calculate("C2"); k.expect("C2", "NOT ASSESSED: this case cannot be verified here", "L/d = 1.59  (h = 700 mm, d = 661 mm)", "T10 @ 195 mm", "T8 @ 150 mm")
+            k.expectAbsent("C2", "Lintel (Header) Reinforcement", "Lintel Stirrups", "2T12")
             k.setField("Opening Height (mm)", "1200"); calculate("C2-restored"); k.expect("C2 restored", "2T12")
         }
         k.step("C3-aci") {
