@@ -199,7 +199,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         tap(R_("nav_design_hub"))
         try { tap(R_(homeStringName)) } catch (t: Throwable) {
             runCatching { shot("open-failed-" + homeStringName); dump("open-failed-" + homeStringName) }
-            throw t
+            // Fallback: the card may merge title and subtitle into one node, defeating exact match.
+            tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
         }
         rule.waitForIdle()
     }
