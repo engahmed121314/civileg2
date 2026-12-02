@@ -120,7 +120,7 @@ fun ProfessionalFlatSlabDrawing(
                 drawFlatSlabPlanView(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
-                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter,
+                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
@@ -177,7 +177,7 @@ fun ProfessionalFlatSlabDrawing(
                 drawFlatSlabPlanView(
                     margin, topY + 12f, halfW, topH - 16f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
-                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter,
+                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
@@ -275,7 +275,7 @@ private fun DrawScope.drawFlatSlabPlanView(
     left: Float, top: Float, width: Float, height: Float,
     lx: Double, ly: Double, slabThickness: Double, columnWidth: Double, columnDepth: Double,
     dropSizeX: Double, dropSizeY: Double, colStripWidthX: Double, colStripWidthY: Double,
-    punchingPerimeter: Double,
+    punchingPerimeter: Double, panelType: PanelType,
     colTopRebar: RebarResult, colBotRebar: RebarResult,
     midTopRebar: RebarResult, midBotRebar: RebarResult,
     panelFill: Color, panelStroke: Color, columnFill: Color, columnStroke: Color,
