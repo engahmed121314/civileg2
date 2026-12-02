@@ -43,7 +43,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun res(name: String): Int = R.string::class.java.getField(name).getInt(null)
     /** Matcher for a visible label given in English, also matching its Arabic translation. */
     fun L(en: String, substring: Boolean = false): SemanticsMatcher {
-        val a = enToAr[en]
+        val a = enToAr[en] ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
         val base = hasText(en, substring = substring)
         return if (a != null && a != en) base or hasText(a, substring = substring) else base
     }
