@@ -295,6 +295,7 @@ fun DesignsBOQContent(
             }
             item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }, projectDesigns.any { it.type == DesignType.FLAT_SLAB }) }
             item {
+                Column {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(
                         label = stringResource(R.string.boq_export_pdf),
@@ -318,6 +319,7 @@ fun DesignsBOQContent(
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Description
                         )
+                    }
                     }
 
                     AppButton(
@@ -349,6 +351,7 @@ fun DesignsBOQContent(
                             fontSize = 12.sp
                         )
                     }
+                }
                 }
             }
             items(projectDesigns) { design ->
