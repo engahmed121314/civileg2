@@ -177,9 +177,11 @@ class ACIPileFoundationTest {
         // Flexure: lever arm 900 - 200 = 700 mm, 2 piles per side: Mu = 2*800*0.7 = 1120 kN.m each way;
         //   Rn = 1120e6/(0.9*2760*655^2) = 1.0509; m = 400/(0.85*24) = 19.6078; rhoReq = 0.0026988
         //   -> As,flexure = 0.0026988*2760*655 = 4878.9 mm2 (bars along x, lower layer)
+        //   The bars along y sit in the upper layer, LAYER_OFFSET = 25 mm higher: d = 630, Rn = 1120e6/(0.9*2760*630^2) = 1.1360,
+        //   rhoReq = 0.0029237 -> As = 0.0029237*2760*630 = 5084.0 mm2; this larger one is the reported flexural steel
         //   As,min on the gross section, Table 7.6.1.1 (fy < 420: 0.0020 Ag) = 0.0020*2760*750 = 4140 mm2 < 4878.9, so flexure governs
-        //   bar selection on max(4878.9, 4140): T12 and T14 cannot reach it at 100 mm; T16: n = ceil(4878.9/201.06) = 25,
-        //   spacing floor(2760/25) = 110 mm, AsProv = 25 * 201.06 = 5026.5 mm2
+        //   bar selection on 5084.0: T12 and T14 cannot reach it at 100 mm; T16: n = ceil(5084.0/201.06) = 26,
+        //   spacing floor(2760/26) = 106 mm, AsProv = 26 * 201.06 = 5227.6 mm2
         // NOTE: the 1.6 load factor is an app assumption (no D/L split in PileInput), not a cited page.
         val r = engine.designPileCap(
             PileCapInput(
@@ -200,11 +202,11 @@ class ACIPileFoundationTest {
         assertClose(0.50891, r.beamShearStress, "beam shear stress")
         assertClose(0.62462, r.beamShearCapacity, "beam shear capacity")
 
-        assertClose(4878.9, r.flexuralReinforcement.requiredArea, "As required")
+        assertClose(5084.0, r.flexuralReinforcement.requiredArea, "As required")
         assertEquals(16, r.flexuralReinforcement.diameter)
-        assertEquals(110, r.flexuralReinforcement.spacing)
-        assertEquals(25, r.flexuralReinforcement.bars)
-        assertClose(5026.5, r.flexuralReinforcement.area, "As provided")
+        assertEquals(106, r.flexuralReinforcement.spacing)
+        assertEquals(26, r.flexuralReinforcement.bars)
+        assertClose(5227.6, r.flexuralReinforcement.area, "As provided")
         assertTrue(
             "provided steel must never fall below required",
             r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea

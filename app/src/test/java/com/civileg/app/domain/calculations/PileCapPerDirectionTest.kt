@@ -72,7 +72,7 @@ class PileCapPerDirectionTest {
         // My = 300 x 1.6 gives R = 800 +/- 66.67 kN on the piles at x = +/-1800: Mu x = 2 x 866.67 x 1.6 = 2773.33 kN.m (was 2560.0)
         assertEquals(1150.0, withMoment.capThickness, 0.01)
         assertTrue(withMoment.capThickness > none.capThickness)
-        assertEquals(10191.30, withMoment.reinforcementAlongX!!.requiredArea, 0.5)
+        assertEquals(7491.03, withMoment.reinforcementAlongX!!.requiredArea, 1.0)  // flexure now governs (As,min 0.0020*2760*1150 = 6348, Table 7.6.1.1)
     }
 
     @Test fun everyCodeSaysWhatItDidNotCheck() {

@@ -15,8 +15,8 @@ import org.junit.Test
  *     vs phi*0.33*sqrt(24)=1.2125 (ACI 318-14 Table 22.6.5.2(a); SBC 304-CR-18 printed) -> passes
  *   Vu,beam: R = 800 + 80*0.9/(2*0.9^2*2)=822.22 kN; section at 200+655=855 mm, pile at 900: (45+300)/600=0.575
  *     -> 822.22*2*0.575 = 945.6 kN -> 945.6e3/(2560*655)=0.5639 MPa vs 0.75*0.17*sqrt(24)=0.6246 (Eq 22.5.5.1) -> passes
- *   Mu = 822.22 kN x 780 mm = 641.3 kN.m; rho(req)=0.001649 < As,min (Table 7.6.1.1, 0.0020 gross b x h)
- *     -> As = 0.0020*2760*750 = 4140.0 mm2
+ *   Mu = 822.22 kN x 780 mm = 641.3 kN.m; As,min = 0.0020*2760*750 = 4140 (Table 7.6.1.1, gross b x h) is below the flexure steel, so flexure governs
+ *     -> As = 5084.0 mm2 (independent script of the same statics; the 25 mm layer offset puts one direction at d = 630)
  */
 class ACIPileCapFactoredHandCheckTest {
     private val r = ACIPileFoundation().designPileCap(
@@ -38,8 +38,8 @@ class ACIPileCapFactoredHandCheckTest {
     }
 
     @Test fun flexureProvidedCoversRequired() {
-        // As,min governs (Table 7.6.1.1, fy < 420: 0.0020 on the gross section): 0.0020*2760*750 = 4140.0
-        assertEquals(4140.0, r.flexuralReinforcement.requiredArea, 1.0)
+        // flexure governs over As,min = 0.0020*2760*750 = 4140 (Table 7.6.1.1): the x bars sit in the upper layer (d = 630), 1151.1 kN.m
+        assertEquals(5084.0, r.flexuralReinforcement.requiredArea, 1.0)
         assertEquals(true, r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }
