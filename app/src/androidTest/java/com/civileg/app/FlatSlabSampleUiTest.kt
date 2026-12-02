@@ -1,0 +1,71 @@
+package com.civileg.app
+
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.os.LocaleListCompat
+import org.junit.Rule
+import org.junit.Test
+
+/** Flat slab owner spec (post drawing-patch): CASE1 ECP/SBC/ACI defaults, CASE2 t=150, CASE3 t 250->300. Frames per case, PDFs for ECP default and ECP failing. */
+class FlatSlabSampleUiTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "flatslab") }
+
+    private fun design(case: String) {
+        k.tapClickable(k.L("Design Flat Slab"))
+        rule.waitUntil(30000) { k.exists(k.L("Flat Slab Calculation Steps")) || k.exists(hasText("FAIL", substring = true)) }
+        rule.waitForIdle(); k.shot("$case-viewall"); k.dump("$case-result")
+    }
+
+    @Test fun flatSlabOwnerCases() {
+        k.open("home_flat_slab")
+        k.step("1-ecp-default") {
+            k.tapClickable(hasText("ECP 203")); k.tapClickable(hasText("Interior", substring = true))
+            k.setField("Slab Thk (mm)", "250"); design("1")
+            k.expect("1", "Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
+                "10.06", "30.00", "Punching, concrete only (Eq 4-46): studs required", "Punching shear with studs (Eq 4-47)",
+                "Flat Slab Bar Bending Schedule")
+            k.tapClickable(k.L("Plan View")); k.shot("1-plan"); k.tapClickable(k.L("View All"))
+            k.export("1-ecp-default", k.L("PDF Report"))
+        }
+        k.step("1-ar-frames") {
+            runCatching {
+                rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar")) }
+                rule.activityRule.scenario.recreate(); rule.waitForIdle()
+                k.open("home_flat_slab")
+                k.tapClickable(k.L("Design Flat Slab"))
+                rule.waitUntil(30000) { k.exists(k.L("Flat Slab Calculation Steps")) }
+                k.shot("1-ar-viewall"); k.dump("1-ar-result")
+                k.tapClickable(k.L("Plan View")); k.shot("1-ar-plan")
+            }
+            rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
+            rule.activityRule.scenario.recreate(); rule.waitForIdle()
+            k.open("home_flat_slab")
+        }
+        k.step("1-sbc") {
+            k.tapClickable(hasText("SBC 304")); design("1s")
+            k.expect("1s", "0.995", "Table 22.6.5.2", "22.6.6", "22.6.8", "1.52", "20.83", "NOT ISSUED")
+            k.tapClickable(k.L("Plan View")); k.shot("1s-plan"); k.tapClickable(k.L("View All"))
+        }
+        k.step("1-aci") {
+            k.tapClickable(hasText("ACI 318")); design("1a")
+            k.expect("1a", "0.995", "1.52", "ACI 318-14 evaluated from SBC 304-CR-18 text")
+        }
+        k.step("2-ecp-unsafe") {
+            k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "150"); design("2")
+            k.expect("2", "2.381", "71.42", "30.00", "FAIL", "UNSAFE")
+            k.expectAbsent("2", "the punching section d/2 beyond the reinforced zone")
+            k.export("2-ecp-failing", k.L("PDF Report"))
+        }
+        k.step("2-sbc") { k.tapClickable(hasText("SBC 304")); design("2s"); k.expect("2s", "2.588", "17.96", "20.83") }
+        k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "2.588", "17.96", "20.83") }
+        k.step("3-ecp-pair") {
+            k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "250"); design("3a"); k.expect("3a", "10.06")
+            k.setField("Slab Thk (mm)", "300"); design("3b"); k.expect("3b", "0.999", "6.23"); k.shot("3b-viewall")
+        }
+        k.step("3-sbc") { k.tapClickable(hasText("SBC 304")); design("3s"); k.expect("3s", "0.993", "0.43") }
+        k.step("3-aci") { k.tapClickable(hasText("ACI 318")); design("3ac"); k.expect("3ac", "0.993", "0.43") }
+        k.finish()
+    }
+}
