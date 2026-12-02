@@ -16,8 +16,8 @@ import kotlin.math.sqrt
  * ACI 318-14 with amendments); the one amendment that changes a number used
  * here is the lintel shear equation, selected per lane by [Lane.sbcShear].
  *
- * Every equation cites its printed page. ACI pages refer to ACI 318M-14
- * (metric), SBC pages to SBC 304-CR-18:
+ * Every equation cites its clause. ACI references are to ACI 318M-14
+ * (metric), SBC references to SBC 304-CR-18:
  *  - phi = 0.90 flexure (tension-controlled), 0.75 shear: Table 21.2.1 ..... ACI / SBC
  *  - Tension-controlled boundary et >= ety + 0.003: Table 21.2.2;
  *    ety = fy/Es (21.2.2.1); Es = 200,000 MPa (20.2.2.2) ................. ACI / SBC
@@ -66,26 +66,26 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val codeName: String,
         /** true = SBC lane: Vc from Table 22.5.5.1; false = ACI lane: 0.17 equation. */
         val sbcShear: Boolean,
-        val pPhi: String,               // Table 21.2.1 page
-        val pTensionControlled: String, // Table 21.2.2 page
-        val pEs: String,                // 20.2.2.2 page
-        val pStressBlock: String,       // 22.2.2.4.1 page
-        val pBeta1: String,             // Table 22.2.2.4.3 page
-        val pAsMin: String,             // 9.6.1.2 page
-        val pShearSection: String,      // 9.4.3.2 page
+        val pPhi: String,               // Table 21.2.1 clause
+        val pTensionControlled: String, // Table 21.2.2 clause
+        val pEs: String,                // 20.2.2.2 clause
+        val pStressBlock: String,       // 22.2.2.4.1 clause
+        val pBeta1: String,             // Table 22.2.2.4.3 clause
+        val pAsMin: String,             // 9.6.1.2 clause
+        val pShearSection: String,      // 9.4.3.2 clause
         val pVc: String,                // 22.5.5.1 / Table 22.5.5.1 page
-        val pVs: String,                // 22.5.10.5.3 page
-        val pAvMin: String,             // Table 9.6.3.3 page
-        val pSmax: String,              // Table 9.7.6.2.2 page
-        val pDeepScreen: String,        // 9.9.1.1 page
-        val pDeepLimit: String,         // 9.9.2.1 page
-        val pDeepReinf: String,         // 9.9.3.1 page
-        val pDeepSpacing: String,       // 9.9.4.3 page
-        val pTrim: String,              // 11.7.5.1 page
-        val pTwoLayers: String,         // 11.7.2.3 page
-        val pWallMin: String,           // Table 11.6.1 page
+        val pVs: String,                // 22.5.10.5.3 clause
+        val pAvMin: String,             // Table 9.6.3.3 clause
+        val pSmax: String,              // Table 9.7.6.2.2 clause
+        val pDeepScreen: String,        // 9.9.1.1 clause
+        val pDeepLimit: String,         // 9.9.2.1 clause
+        val pDeepReinf: String,         // 9.9.3.1 clause
+        val pDeepSpacing: String,       // 9.9.4.3 clause
+        val pTrim: String,              // 11.7.5.1 clause
+        val pTwoLayers: String,         // 11.7.2.3 clause
+        val pWallMin: String,           // Table 11.6.1 clause
         val pWallSpacing: String,       // 11.7.2.1 / 11.7.3.1 page
-        val pLambda: String             // Table 19.2.4.2 page
+        val pLambda: String             // Table 19.2.4.2 clause
     )
 
     companion object {
