@@ -133,14 +133,16 @@ class FlatSlabViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val input = lastInput ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.slabSection(
+        return com.civileg.app.utils.FlatSlabDxfSheet.build(
             title = "FLAT SLAB ${input.panelType.displayName}",
-            spanMm = input.lx,
-            thicknessMm = input.slabThickness,
-            coverMm = input.clearCover,
-            mainBarDiaMm = res.columnStripBotRebar.diameter.toDouble(),
-            mainSpacingMm = res.columnStripBotRebar.spacing.toDouble(),
-            summaryLines = listOf("SECTION ALONG lx: COLUMN STRIP BOTTOM STEEL ONLY. SUPPORT TOP STEEL, MIDDLE STRIP AND DROP PANEL NOT DRAWN.")
+            input = input,
+            result = res,
+            codeLabel = when (lastCode) {
+                DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
+                DesignCode.SBC -> "SBC 304-CR-18"
+                else -> "ECP 203-2025"
+            },
+            scheduleSupported = lastCode == DesignCode.ECP
         )
     }
 
@@ -239,7 +241,7 @@ class FlatSlabViewModel @Inject constructor(
                         res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, sourceSupported = lastCode == DesignCode.ECP)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP)
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.flatSlabRows(
                         res, input.lx / 1000.0, input.ly / 1000.0, "FS1"
