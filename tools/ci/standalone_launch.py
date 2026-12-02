@@ -1079,6 +1079,7 @@ def reload_block():
     log.append(("rel_boq_open", find_tap(["كميات الأعمال"], "rel-boq", passes=1, steps=16))); time.sleep(4)
     shot("rel-boq"); dump("rel-boq")
     log.append(("rel_boq_design_tab", tap_text(["حصر كميات التصميم"], "rel-boq-tab", exact=True))); time.sleep(3); shot("rel-boq-design"); dump("rel-boq-design")
+    log.append(("rel_design_card_tap", tap_text(["B1"], "rel-card-find"))); time.sleep(3); shot("rel-card"); dump("rel-card")
     log.append(("rel_mbbs_tap", find_tap(["Master BBS"], "rel-mbbs-find", passes=1, steps=10))); time.sleep(5)
     x = dump("rel-mbbs"); shot("rel-mbbs")
     log.append(("rel_mbbs_no_data_text", "لا توجد بيانات تصميم" in x))
