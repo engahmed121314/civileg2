@@ -292,6 +292,7 @@ class ECPFlatSlab : FlatSlabDesign {
             safetyChecks.add(SafetyCheckItem("Punching, concrete only (Eq 4-46): studs required", punchingResult.vu, punchingResult.vc, "kN", passed = false, informational = true))
             safetyChecks.add(SafetyCheckItem("Punching shear with studs (Eq 4-47)", punchingResult.vu, punchingResult.vsProvided, "kN", punchingResult.isSafe))
             codeNotes.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-b, Fig 4-14): NOT ASSESSED (غير مُقيَّم)", "Punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14): NOT ASSESSED"))
+            if (input.panelType == PanelType.INTERIOR) codeNotes.add(String.format(fsT("عدد صفوف المسامير لعمود داخلي حُدِّد بحيث تقاوم الخرسانة وحدها عند المقطع الخارجي حسب مخطط Fig 4-14 وEq 4-46: الصفوف = %d، المسافة = %.0f mm", "Interior column: stud rows sized so concrete alone resists at the outer section outline of Fig 4-14 (Eq 4-46): rows = %d, spacing = %.0f mm"), punchingResult.studRows, punchingResult.studSpacing))
         } else {
             safetyChecks.add(SafetyCheckItem("Punching Shear", punchingResult.vu, punchingResult.vc, "kN", punchingResult.isSafe))
         }
@@ -584,6 +585,36 @@ class ECPFlatSlab : FlatSlabDesign {
     // PUNCHING SHEAR: ECP 203-2025 4-2-2-3
     // ══════════════════════════════════════════════════════════════
 
+    /**
+     * Interior column: number of stud rows so that the critical section outside the stud zone resists on concrete alone
+     * (ECP 203-2025 4-2-2-3 item 6, Fig 4-14, Eq 4-46-a/b/c). Outline read from Fig 4-14: straight lines joining the points
+     * d/2 beyond the arm ends on the column axes, so with arm length La (from the column face, rows at spacing s starting at s):
+     * Vx = cx/2 + La + d/2, Vy = cy/2 + La + d/2, bo_out = 4 sqrt(Vx^2 + Vy^2). The outline must enclose the column corners.
+     * Eq 4-46-a uses alpha = 4 and bo_out; qcup is capped at 1.70 N/mm2. Rows are added until Vu/(bo_out d) <= qcup(bo_out).
+     */
+    internal fun outerSectionLines(
+        vu: Double, d: Double, s: Double, cx: Double, cy: Double,
+        lambdaS: Double, rootF: Double, aSide: Double, bSide: Double
+    ): Int {
+        var n = 2
+        while (n < 60) {
+            val la = n * s
+            val tx = cx / 2.0 + la
+            val ty = cy / 2.0 + la
+            val enclosesCorners = (cx / 2.0) / tx + (cy / 2.0) / ty <= 1.0
+            val vx = tx + d / 2.0
+            val vy = ty + d / 2.0
+            val boOut = 4.0 * sqrt(vx * vx + vy * vy)
+            val qa = 0.8 * lambdaS * (4.0 * d / boOut + 0.2) * rootF
+            val qb = 0.316 * lambdaS * (0.5 + aSide / bSide) * rootF
+            val qc = 0.316 * lambdaS * rootF
+            val qcupOut = min(min(qa, min(qb, qc)), 1.70)
+            if (enclosesCorners && vu * 1000.0 / (boOut * d) <= qcupOut) return n
+            n++
+        }
+        return n
+    }
+
     /** Interface entry: interior column, vu already includes any moment-transfer factor. */
     override fun checkPunchingShear(
         vu: Double, fcu: Double, fy: Double,
@@ -649,10 +680,15 @@ class ECPFlatSlab : FlatSlabDesign {
         }
         if (dia == 0.0) return PunchingShearResult(vu, vc, bo, d, false, util, true, 0.0, 0.0, 0, 0.0)
         // Reinforced zone must reach the perimeter where concrete alone resists: bo_out = vu/(qcup d)
-        val boOut = vu * 1000.0 / (qcup * d)
-        val growth = when (panelType) { PanelType.INTERIOR -> 8.0; PanelType.EDGE -> 4.0; PanelType.CORNER -> 2.0 }
-        val reach = max(0.0, (boOut - bo) / growth)
-        val lines = max(2, ceil(reach / s).toInt())
+        val lines = if (panelType == PanelType.INTERIOR) {
+            outerSectionLines(vu, d, s, columnWidth, columnDepth, lambdaS, rootF, aSide, bSide)
+        } else {
+            // Edge/corner: outer section outline not derived (orientation is not an input); offset-growth approximation kept.
+            val boOut = vu * 1000.0 / (qcup * d)
+            val growth = if (panelType == PanelType.EDGE) 4.0 else 2.0
+            val reach = max(0.0, (boOut - bo) / growth)
+            max(2, ceil(reach / s).toInt())
+        }
         val cap = min(qConc + qsupProv, qMax) * bo * d / 1000.0
         return PunchingShearResult(vu, vc, bo, d, true, util, true, dia, s, lines, cap)
     }
