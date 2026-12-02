@@ -260,6 +260,13 @@ object ColumnDesignEngine {
                 val asReqFinal = max(asMinECP, asReqCalc)
                 val asProv = calculateBarSelection(asReqFinal, preferredDia, min(b, t), 4)
                 val actualAs = asProv.second
+                // The "P-M interaction" row reports the Table 4-1 interaction verdict at the bars THIS screen
+                // provides, not ECPColumn's composite isSafe, which also folds in its own stricter perimeter
+                // layout rule (fit is checked here separately as "Bars fit in section") and its axial limit
+                // (checked here as "Axial Capacity"). The diagram search inside ECPColumn found a steel area
+                // that carries the design moment unless it reported the section cannot carry; provided steel
+                // at or above that area means the interaction capacity covers (Pu, Mdes).
+                ecpPmSafe = ecpPm.isSafe || (ecpPm.warnings.none { it.startsWith("Section cannot carry") } && actualAs >= ecpPm.astRequired - 1e-9)
                 // Recalculate capacity
                 val pu0 = (0.35 * fcu * (ag - actualAs) + 0.67 * minOf(fy, 420.0) * actualAs) / 1000.0
                 ReinforcementReq(asReqFinal, 0.0, 0.0, pu0, asMinECP, asMaxECP, asMinECP/ag*100, 4.0, actualAs/ag*100, asProv)
