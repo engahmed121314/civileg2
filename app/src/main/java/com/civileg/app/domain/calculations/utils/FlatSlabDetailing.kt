@@ -105,6 +105,13 @@ object FlatSlabDetailing {
         return Layout(bars, skipped)
     }
 
+    /** Total schedule steel in kg, or null when any strip could not be scheduled (the quantity is then not issued). */
+    fun scheduleSteelKg(result: FlatSlabResult, lxMm: Double, lyMm: Double, coverMm: Double, columnWidthMm: Double, columnDepthMm: Double): Double? {
+        if (columnWidthMm <= 0.0 || columnDepthMm <= 0.0) return null
+        val l = layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm)
+        return if (l.skipped.isEmpty() && l.bars.isNotEmpty()) l.bars.sumOf { it.weightKg } else null
+    }
+
     /** Items the schedule does not cover. Always non-empty: these are detailing items the code figure leaves to the designer. */
     fun exclusions(): List<String> = listOf(
         "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars are straight (conservative steel)",
