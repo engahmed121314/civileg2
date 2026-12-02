@@ -120,8 +120,7 @@ private fun rememberStepLocalizer(): (String) -> String {
         "checks passed" to stringResource(R.string.stp_checks_passed),
         "mm²/m; provided" to stringResource(R.string.stp_provided),
         "mm²/m at " to stringResource(R.string.stp_mm2_at),
-        "mm spacing" to stringResource(R.string.stp_spacing),
-        "(edition not verified)" to stringResource(R.string.stp_edition)
+        "mm spacing" to stringResource(R.string.stp_spacing)
     )
     val pairs2 = listOf(
         "Slab Calculation Steps" to stringResource(R.string.stp_slab_title),

@@ -89,7 +89,7 @@ class ACIFlatSlab : FlatSlabDesign {
 
     override fun getMinReinforcementRatio(fy: Double): Double = core.minSteelRatio(fy)
 
-    override fun getCodeName(): String = "ACI 318 (edition not verified)"
+    override fun getCodeName(): String = "ACI 318 (rows from SBC 304-CR-18 text)"
 
     override fun getFactoredLoad(deadLoad: Double, liveLoad: Double): Double = core.factoredLoad(deadLoad, liveLoad)
 }
