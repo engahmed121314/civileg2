@@ -17,7 +17,7 @@ class ACIRetainingWall : RetainingWallDesign {
         private const val COVER_EARTH = 75.0
         private const val MIN_STEEL_RATIO = 0.0018
         // رملي: انقلاب 2.0 / انزلاق 1.5 - طيني (متماسك): 2.0 / 2.0
-        // (Analysis and Proportioning of Retaining Walls, ص 11-12)
+        // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val OT_FS_GRANULAR = 2.0
         private const val SLIDE_FS_GRANULAR = 1.5
         private const val OT_FS_COHESIVE = 2.0
@@ -186,17 +186,10 @@ class ACIRetainingWall : RetainingWallDesign {
         val hb = RetainingWallDesign.selectBars(heelAs)
 
         val checks = listOf(
-<<<<<<< HEAD
-            WallSafetyCheck("OT FS", otFS >= OT_FS_LIMIT, otFS, OT_FS_LIMIT,
-                "FS=${"%.2f".format(otFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
-            WallSafetyCheck("Sliding FS", slideFS >= SLIDE_FS_LIMIT, slideFS, SLIDE_FS_LIMIT,
-                "FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value)"),
-=======
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
-                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel})"),
+                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
-                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel})"),
->>>>>>> origin/master
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,

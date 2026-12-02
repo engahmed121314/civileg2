@@ -17,7 +17,7 @@ class ECPRetainingWall : RetainingWallDesign {
         // Lower bound only; actual minimum includes 0.26√fcu/fy term (applied at usage sites)
         private const val MIN_STEEL_RATIO = 0.0013
         // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
-        // (مرجع: Analysis and Proportioning of Retaining Walls, ص 11-12)
+        // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val OT_FS_GRANULAR = 1.5
         private const val SLIDE_FS_GRANULAR = 1.5
         private const val OT_FS_COHESIVE = 2.0
@@ -198,14 +198,11 @@ class ECPRetainingWall : RetainingWallDesign {
         // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
         val qAvg = (maxBearing + minBearing) / 2.0
         val deltaQ = maxBearing - minBearing
-<<<<<<< HEAD
-        val toeMoment = max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0) // service
-        val toeMomentU = LOAD_FACTOR_DEAD * toeMoment // factored, same factor as heel
-        val toeShear = max(0.0, (maxBearing + minBearing) / 2 * toe)
-=======
+        // Factored design toe moment/shear: 1.6 on the service bearing pressure (ECP 203-2025 Eq 3-3 lateral earth E at 1.6;
+        // 1.4 dead, so 1.6 is conservative for every component). The reinforcement below is designed on the factored value.
         val toeMoment = LOAD_FACTOR_LIVE * max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        val toeMomentU = toeMoment
         val toeShear = LOAD_FACTOR_LIVE * max(0.0, (maxBearing + minBearing) / 2 * toe)
->>>>>>> origin/master
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
@@ -231,28 +228,16 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
 
         val checks = listOf(
-<<<<<<< HEAD
-            WallSafetyCheck("OT FS", overturningFS >= OT_FS_LIMIT, overturningFS, OT_FS_LIMIT,
-                "Overturning: ${"%.2f".format(overturningFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
-            WallSafetyCheck("Sliding FS", slidingFS >= SLIDE_FS_LIMIT, slidingFS, SLIDE_FS_LIMIT,
-                "Sliding: ${"%.2f".format(slidingFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value; includes halved passive = FS 2.0 on Rankine Pp)"),
-            WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
-=======
             WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
-                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel})"),
+                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
-                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel})"),
-            WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
->>>>>>> origin/master
+                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value; includes halved passive = FS 2.0 on Rankine Pp)"),
+            WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m"),
             WallSafetyCheck("Shear", !needStirrups, qu, qcu,
-<<<<<<< HEAD
                 "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2")
-=======
-                "qu=${"%.2f".format(qu)} <= ${"%.2f".format(qcu)}")
->>>>>>> origin/master
         )
 
         val isSafe = checks.all { it.isSafe }
@@ -273,11 +258,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
-<<<<<<< HEAD
             toeMoment = toeMomentU, toeShear = toeShear, toeRebar = toeRebarStr,
-=======
-            toeMoment = toeMoment, toeShear = toeShear, toeRebar = toeRebarStr,
->>>>>>> origin/master
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             safetyChecks = checks, codeNotes = notes
         )

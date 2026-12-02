@@ -46,7 +46,7 @@ class SBCRetainingWall : RetainingWallDesign {
         // ── معاملات أمان الاستقرار ──
         // ملاحظة: SBC 304 كود خرسانة ولا يحدد معاملات اتزان الحوائط؛ القيم حسب المراجع
         // الجيوتقنية: رملي 1.5/1.5 - طيني (متماسك) 2.0/2.0
-        // (Analysis and Proportioning of Retaining Walls, ص 11-12)
+        // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val MIN_STEEL_RATIO = 0.002
         private const val OT_FS_GRANULAR = 1.5
         private const val SLIDE_FS_GRANULAR = 1.5
@@ -259,17 +259,10 @@ class SBCRetainingWall : RetainingWallDesign {
         // 7. تجميع فحوصات الأمان — SBC 304
         // ══════════════════════════════════════════════════════════════
         val checks = listOf(
-<<<<<<< HEAD
-            WallSafetyCheck("OT FS", otFS >= OT_FS_LIMIT, otFS, OT_FS_LIMIT,
-                "FS=${"%.2f".format(otFS)} >= ${OT_FS_LIMIT} (app limit, not a code value)"),
-            WallSafetyCheck("Sliding FS", slideFS >= SLIDE_FS_LIMIT, slideFS, SLIDE_FS_LIMIT,
-                "FS=${"%.2f".format(slideFS)} >= ${SLIDE_FS_LIMIT} (app limit, not a code value)"),
-=======
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
-                "SBC 304: FS=${"%.2f".format(otFS)} >= ${otLimit}"),
+                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
-                "SBC 304: FS=${"%.2f".format(slideFS)} >= ${slideLimit}"),
->>>>>>> origin/master
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
             WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
@@ -291,11 +284,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
-<<<<<<< HEAD
-            "FS_OT ≥ ${OT_FS_LIMIT}, FS_Slide ≥ ${SLIDE_FS_LIMIT} (app limit, not a code value)"
-=======
-            "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (SBC §13)"
->>>>>>> origin/master
+            "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
         )
 
         if (hWater > 0) {

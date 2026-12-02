@@ -106,7 +106,6 @@ class SBCShearWall : ShearWallDesign {
         if (Lw < 5 * bw) warnings.add("SBC: Wall length < 5× thickness — may behave as a column")
         if (bw < 150.0) warnings.add("SBC: Wall thickness < 150mm — minimum recommended")
 
-<<<<<<< HEAD
         // ── 1-2. Flexure and axial: SBC 304-CR-18 22.2 / 22.4 / 21.2 (see sbcFlexure) ──
         val sbcFlex = sbcFlexure(input)
         val flexRes = sbcFlex.result
@@ -122,39 +121,6 @@ class SBCShearWall : ShearWallDesign {
                 "Flexure (SBC 304-CR-18 22.2/22.4, 21.2.2): c = %.1f mm, a = beta1 c = %.1f mm, phi = %.3f, phi Mn = %.1f kN.m (Mu = %.1f), phi Pn,max = 0.65 x 0.80 Po = %.0f kN. Entered strength used as f'c.",
                 it.c, it.a, it.phi, it.phiMn, input.bendingMoment, it.phiPnMax))
         }
-=======
-        // ── 1. Compression zone depth (a) ──────────────────────────
-        val c = calculateNeutralAxisDepth(
-            Mu = input.bendingMoment, Pu = input.axialLoad,
-            Lw = Lw, bw = bw, fcu = input.fcu, fy = input.fy
-        )
-        val beta1 = calculateBeta1(0.8 * input.fcu)
-        val a = beta1 * c
-        codeNotes.add(String.format("Neutral axis c = %.1f mm, block depth a = β1×c = %.1f mm", c, a))
-
-        // ── 2. Flexural design (SBC with φ = 0.9) ──────────────────
-        val (Mn, Pn) = calculateFlexuralStrength(input)
-        // Apply φ factors for SBC
-        val phiMn = PHI_FLEXURE * Mn
-        val phiPn = PHI_AXIAL * Pn
-        val flexOk = input.bendingMoment <= phiMn && input.axialLoad <= phiPn
-        val flexUtilRatio = max(
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            if (phiPn > 0) input.axialLoad / phiPn else 0.0
-        )
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Flexure (Mu/φMn)",
-            if (phiMn > 0) input.bendingMoment / phiMn else 2.0,
-            1.0, "ratio", flexOk
-        ))
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Axial (Pu/φPn)",
-            if (phiPn > 0) input.axialLoad / phiPn else 2.0,
-            1.0, "ratio", input.axialLoad <= phiPn
-        ))
-        codeNotes.add(String.format("φMn = %.1f kN.m (Mu = %.1f kN.m)", phiMn, input.bendingMoment))
-        codeNotes.add(String.format("φPn = %.1f kN (Pu = %.1f kN)", phiPn, input.axialLoad))
->>>>>>> origin/master
 
         // ── 3. Vertical reinforcement selection ────────────────────
         val vertRebar = flexRes?.rebar ?: designVerticalReinforcement(input, 0.0, d, 0.0)
