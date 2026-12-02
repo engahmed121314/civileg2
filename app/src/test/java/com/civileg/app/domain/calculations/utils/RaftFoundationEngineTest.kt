@@ -1,0 +1,95 @@
+package com.civileg.app.domain.calculations.utils
+
+import com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Column
+import com.civileg.app.domain.calculations.utils.RaftFoundationEngine.Input
+import com.civileg.app.domain.entities.DesignCode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Hand checks. Raft 6000 x 3000, h 600, cover 50, two columns 400 x 400 at x = 1000 and 5000 (y = 1500), Pu 1200, Ps 800 each.
+ * Factored pressure qu = 2400 / 18 = 133.33 kPa, one band 3 m wide: w = 400 kN/m, equilibrium scale alpha = 1.
+ * M(x) = 400 x^2 / 2 - 1200 (x - 1)+ (x in m):
+ *   at the column centre x = 1: 200 kN.m; at the faces x = 0.8 / 1.2: 128 / 48 kN.m; at mid-span x = 3: 1800 - 2400 = -600 kN.m (tension at top).
+ * One-way shear at d + c/2 = 0.54 + 0.2 = 0.74 m (ECP d = 600 - 50 - 10 = 540): V(1.74) = 400 x 1.74 - 1200 = -504 kN.
+ * Punching, d = 600 - 50 - 20 = 530, interior: critical box 930 x 930, bo = 3720, net = 1200 - 133.33 x 0.8649 = 1084.7 kN, 0.5502 MPa.
+ */
+class RaftFoundationEngineTest {
+    private fun cols(pu: Double = 1200.0, ps: Double = 800.0) = listOf(
+        Column(1000.0, 1500.0, 400.0, 400.0, pu, ps),
+        Column(5000.0, 1500.0, 400.0, 400.0, pu, ps)
+    )
+
+    private fun input(code: DesignCode, columns: List<Column> = cols()) = Input(
+        raftWidthMm = 6000.0, raftLengthMm = 3000.0, thicknessMm = 600.0, columns = columns,
+        soilAllowableKpa = 150.0, fcu = 25.0, fy = 360.0, code = code, coverMm = 50.0
+    )
+
+    @Test fun ecpStripMomentsAreAtTheColumnCentreAndTopAtMidSpan() {
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP))
+        val x = r.strips.first { it.axis == RaftFoundationEngine.Axis.X }
+        assertEquals(1.0, x.pressureScale, 1e-6)
+        assertEquals(200.0, x.mBottomKnM, 0.5)
+        assertEquals(600.0, x.mTopKnM, 0.5)
+        assertEquals(504.0, x.vMaxKn, 0.5)
+        assertTrue(x.bottom.astRequired > 0 && x.top.astRequired > 0)
+    }
+
+    @Test fun aciUsesTheMomentAtTheColumnFace() {
+        val r = RaftFoundationEngine.design(input(DesignCode.ACI))
+        val x = r.strips.first { it.axis == RaftFoundationEngine.Axis.X }
+        assertEquals(128.0, x.mBottomKnM, 0.5)
+        assertEquals(600.0, x.mTopKnM, 0.5)
+    }
+
+    @Test fun servicePressureAndPunchingMatchTheHandValues() {
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP))
+        r.serviceCornerPressuresKpa.forEach { assertEquals(1600.0 / 18.0, it, 1e-6) }
+        r.factoredCornerPressuresKpa.forEach { assertEquals(2400.0 / 18.0, it, 1e-6) }
+        assertEquals(150.0 - 25.0 * 0.6, r.allowableNetKpa, 1e-9)
+        val p = r.punching.first()
+        assertEquals(0, p.sidesCritical)
+        assertEquals(3720.0, p.perimeterMm, 1e-6)
+        assertEquals(1084.7, p.netForceKn, 0.5)
+        assertEquals(0.5502, p.appliedMpa, 0.005)
+        assertEquals(1.290, p.capacityMpa, 0.005) // ECP 203-2025 Eq 4-46-c governs: 0.316 sqrt(25/1.5)
+        val a = RaftFoundationEngine.design(input(DesignCode.ACI)).punching.first()
+        assertEquals(1.107, a.capacityMpa, 0.005) // 0.75 x 0.33 sqrt(20)
+    }
+
+    @Test fun edgeColumnLosesTheSideOutsideTheRaft() {
+        val edge = Column(300.0, 1500.0, 400.0, 400.0, 1200.0, 800.0)
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP, listOf(edge, Column(5000.0, 1500.0, 400.0, 400.0, 1200.0, 800.0))))
+        val p = r.punching.first()
+        assertEquals(1, p.sidesCritical)
+        // x from 0 to 300 + 200 + 265 = 765: width 765, height 930; three sides: 2 x 765 + 930 = 2460
+        assertEquals(2460.0, p.perimeterMm, 1e-6)
+    }
+
+    @Test fun lostContactIsAFailureNotASilentResult() {
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP, listOf(Column(600.0, 600.0, 400.0, 400.0, 1200.0, 800.0))))
+        assertFalse(r.contactOk)
+        assertFalse(r.isSafe)
+    }
+
+    @Test fun overStressedSoilFails() {
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP, cols(ps = 3000.0)))
+        assertFalse(r.bearingOk)
+        assertFalse(r.isSafe)
+    }
+
+    @Test fun inputsAreRejectedWithAMessage() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RaftFoundationEngine.design(input(DesignCode.ECP, listOf(Column(100.0, 1500.0, 400.0, 400.0, 1200.0, 800.0))))
+        }
+        assertThrows(IllegalArgumentException::class.java) { RaftFoundationEngine.design(input(DesignCode.ECP, emptyList())) }
+        assertThrows(IllegalArgumentException::class.java) { RaftFoundationEngine.design(input(DesignCode.ECP, cols(ps = 0.0))) }
+    }
+
+    @Test fun columnLinesAreGroupedWithinTheTolerance() {
+        assertEquals(listOf(1000.0, 5000.0), RaftFoundationEngine.groupLines(listOf(1000.0, 1100.0, 5000.0, 4900.0)).map { Math.round(it / 100.0) * 100.0 })
+    }
+}
