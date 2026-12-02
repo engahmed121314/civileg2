@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.ecp
 
-import com.civileg.app.domain.calculations.base.StairType
 import com.civileg.app.domain.calculations.base.StaircaseInput
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,9 +44,11 @@ class ECPStairTable410Test {
 
     @Test
     fun `thin waist is analysed as given and never silently clamped`() {
-        val r = run(3.0, 100.0)
+        val r = ECPStaircase().designStaircase(
+            StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 100.0, fcu = 25.0, fy = 420.0)
+        )
         val w = r.safetyChecks.first { it.name == "Waist Thickness" }
-        org.junit.Assert.assertEquals(100.0, w.value, 1e-9)
+        assertEquals(100.0, w.value, 1e-9)
         assertFalse(w.isSafe)
         val d = r.safetyChecks.first { it.name.startsWith("Deflection") }
         assertEquals(30.0, d.value, 1e-9)
@@ -55,6 +57,8 @@ class ECPStairTable410Test {
 
     @Test(expected = IllegalArgumentException::class)
     fun `non-positive thickness is rejected with a field message`() {
-        run(3.0, 0.0)
+        ECPStaircase().designStaircase(
+            StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 0.0, fcu = 25.0, fy = 420.0)
+        )
     }
 }
