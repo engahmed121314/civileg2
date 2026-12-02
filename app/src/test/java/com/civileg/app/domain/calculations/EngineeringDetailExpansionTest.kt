@@ -323,8 +323,10 @@ class EngineeringDetailExpansionTest {
         // (ECP 203-2025 Eq 4-29, printed 4-22), Vc = qsu x 1000 x d / 1000 kN/m.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
-            type = com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
+            type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
+        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
+        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
         assertTrue("no NOT ASSESSED surrogate remains",
             r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
         val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }

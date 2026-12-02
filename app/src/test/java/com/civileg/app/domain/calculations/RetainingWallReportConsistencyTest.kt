@@ -26,7 +26,7 @@ import kotlin.math.tan
  *   As,min  = 0.26·√fcu/fy · b · d = 0.00325 × 1000 × 342 = 1111.5 mm²/m  (governs over As(Mu) = 960)
  *   Pa      = 0.5·ka·γ·H² + ka·q·H = 48.0 + 13.333 = 61.33 kN/m
  *   Vu      = 1.6 × (ka·γ·stemH²/2 + ka·q·stemH) = 1.6 × 50.88 = 81.41 kN/m
- *   qu      = Vu/(b·d) = 0.238 MPa  vs  qcu = 0.24·√(fcu/1.5) = 0.980 MPa   (the report's "0.24 vs 0.98" row)
+ *   qu      = Vu/(b·d) = 0.238 MPa  vs  qcu = 0.16·√(fcu/1.5) = 0.653 MPa (Eq 4-29)
  */
 class RetainingWallReportConsistencyTest {
 
@@ -88,10 +88,11 @@ class RetainingWallReportConsistencyTest {
         val r = ecpReportCase()
         assertEquals("kPa", check(r, "Bearing").unit)
         assertEquals("MPa", check(r, "Shear").unit)
-        // The report's unlabeled "0.24 vs 0.98" row is the stem shear check.
+        // The report's unlabeled "0.24 vs 0.65" row is the stem shear check.
         val shear = check(r, "Shear")
         assertEquals("qu = Vu/(b d)", 0.238, shear.value, 0.001)
-        assertEquals("qcu = 0.24*sqrt(fcu/1.5)", 0.980, shear.limit, 0.001)
+        // ECP 203-2025 Eq 4-29: qcu = 0.16*sqrt(fcu/gamma_c) = 0.16*sqrt(25/1.5) = 0.653 (0.24 is only the Eq 4-39 cap with bent-up bars)
+        assertEquals("qcu = 0.16*sqrt(fcu/1.5)", 0.653, shear.limit, 0.001)
         assertTrue(shear.isSafe)
 
         val step3 = r.calculationSteps.first { it.stepNumber == 3 }
