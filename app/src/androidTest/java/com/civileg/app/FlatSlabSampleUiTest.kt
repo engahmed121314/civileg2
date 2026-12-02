@@ -26,7 +26,7 @@ class FlatSlabSampleUiTest {
             k.expect("1", "مقطع الثقب على d/2 بعد منطقة التسليح",
                 "10.06", "30.00", "Punching, concrete only (Eq 4-46): studs required", "Punching shear with studs (Eq 4-47)",
                 "جدول حصر حديد البلاطة المسطحة")
-            k.tapClickable(k.L("Plan View")); k.shot("1-plan"); k.tapClickable(k.L("View All"))
+            k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1-plan"); k.tapClickable(k.L("View All"))
             k.export("1-ecp-default", k.L("PDF Report"))
         }
         k.step("1-ar-frames") {
@@ -37,7 +37,7 @@ class FlatSlabSampleUiTest {
                 k.tapClickable(k.L("Design Flat Slab"))
                 k.waitVisible(k.L("Flat Slab Calculation Steps"), 30000)
                 k.toTop(); k.shot("1-ar-viewall"); k.dump("1-ar-result")
-                k.tapClickable(k.L("Plan View")); k.shot("1-ar-plan")
+                k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1-ar-plan")
             }
             rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
             rule.activityRule.scenario.recreate(); rule.waitForIdle()
@@ -46,7 +46,7 @@ class FlatSlabSampleUiTest {
         k.step("1-sbc") {
             k.tapClickable(hasText("SBC 304")); design("1s")
             k.expect("1s", "99%", "Utilization Ratio", "931.6 / 708.0 kN", "Table 22.6.5.2", "22.6.6", "22.6.8", "1.52", "20.83", "جدول حصر الحديد وكمية الحديد غير مُصدَرة")
-            k.tapClickable(k.L("Plan View")); k.shot("1s-plan"); k.tapClickable(k.L("View All"))
+            k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1s-plan"); k.tapClickable(k.L("View All"))
         }
         k.step("1-aci") {
             k.tapClickable(hasText("ACI 318")); design("1a")
