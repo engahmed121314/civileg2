@@ -76,7 +76,7 @@ class SolidSlabCodeDivergenceTest {
     fun `two-way display moments follow each engine's own convention`() {
         // ECP: positive coefficient x span of that direction.
         // ACI/SBC: max(positive, support) x lx² (their long coefficient is pre-scaled by 1/ratio²).
-        // ratio = 1.25 → ECP 203-2020 §6-1-2-6-3 / Table 6-1 / Eq 6-8 (CLAUSE_LOG TW-01/02):
+        // ratio = 1.25 → ECP 203-2025 §6-1-2-6-3 / Table 6-1 / Eq 6-8 (CLAUSE_LOG TW-01/02):
         // alpha = 0.5·1.25 − 0.15 = 0.475, beta = 0.35/1.5625 = 0.224; simply supported span
         // → d = 8 (Eq 6-7a): short 0.475/8 = 0.059375, long 0.224/8 = 0.028.
         // ACI·SBC shortCoeff 0.070, cs 0.076, cm 0.071.

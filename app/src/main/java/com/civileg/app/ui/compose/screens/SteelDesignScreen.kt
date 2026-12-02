@@ -3246,10 +3246,18 @@ fun SteelShopDrawingPreview(
 
                 // Title block
                 drawRoundRect(Color(0xFF0F172A), Offset(16f, h - 40f), Size(w - 32f, 24f), cornerRadius = CornerRadius(4f))
-                drawText(text = "SHOP DRAWING - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
+                drawText(text = "SHOP DRAWING (SCHEMATIC, NOT TO SCALE) - $sectionName", offset = Offset(24f, h - 26f), fontSize = 11f, color = Color.White)
                 drawText(text = if (utilizationRatio != null) "Utilization: ${(utilizationRatio * 100).toInt()}%" else "Utilization: unavailable", offset = Offset(w - 120f, h - 26f), fontSize = 11f, color = if (utilizationRatio == null) Color.Gray else if (isSafe) Color(0xFF2E7D32) else Color.Red)
             }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        AppText(
+            "Schematic preview only: the proportions are indicative and do not match the selected " +
+                "section's dimensions. DXF and CNC output are not available from this screen.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.Gray
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 

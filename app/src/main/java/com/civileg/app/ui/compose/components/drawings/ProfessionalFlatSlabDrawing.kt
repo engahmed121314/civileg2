@@ -23,7 +23,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL FLAT SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Flat Slab Detailing
-// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8 & 13, SBC 304-2018
+// Codes: ECP 203-2025 Ch. 6, ACI 318-19 Ch. 8 & 13, SBC 304-2018
 // ============================================================================
 
 /**

@@ -73,9 +73,9 @@ import kotlin.math.pow
 
 // ─── Soil Type Display Names per Code ───────────────────────────────────────
 private enum class SeismicCodeOption(val displayName: String, val designCode: DesignCode) {
-    ECP_201("ECP 201 - Egyptian Code", DesignCode.ECP),
-    ASCE_7("ASCE 7-16 / ACI 318", DesignCode.ACI),
-    SBC_301("SBC 301 - Saudi Code", DesignCode.SBC)
+    ECP_201(com.civileg.app.viewmodel.SeismicExportStatus.codeLabel(DesignCode.ECP), DesignCode.ECP),
+    ASCE_7(com.civileg.app.viewmodel.SeismicExportStatus.codeLabel(DesignCode.ACI), DesignCode.ACI),
+    SBC_301(com.civileg.app.viewmodel.SeismicExportStatus.codeLabel(DesignCode.SBC), DesignCode.SBC)
 }
 
 private fun getSoilTypesForCode(code: SeismicCodeOption): List<SoilType> = SoilType.entries
@@ -835,7 +835,9 @@ fun SeismicScreen(
                                                 baseShear = res.baseShearResult.baseShear,
                                                 fundamentalPeriod = res.fundamentalPeriod,
                                                 spectralAccel = res.spectralAccel,
-                                                isSafe = res.sbcElf?.heightLimitOk != false
+                                                isSafe = com.civileg.app.viewmodel.SeismicExportStatus.isSafe(
+                                                    res.baseShearResult, res.sbcElf?.heightLimitOk
+                                                )
                                             )
                                         } catch (e: Exception) {
                                             android.util.Log.e("SeismicScreen", "Drawing gen failed", e)
@@ -848,9 +850,13 @@ fun SeismicScreen(
                                             subtitle = "${labelPdfCode}: ${selectedCode.displayName}  •  ${labelZone}: ${res.sbcElf?.let { "Ss=$ssText g" } ?: selectedZone.displayName}",
                                             designType = "Seismic Analysis — ${selectedCode.displayName}",
                                             inputs = details,
-                                            results = emptyMap(),
-                                            safetyChecks = emptyList(),
-                                            isSafe = res.sbcElf?.heightLimitOk != false,
+                                            results = com.civileg.app.viewmodel.SeismicExportStatus
+                                                .results(res.baseShearResult, res.spectralAccel),
+                                            safetyChecks = com.civileg.app.viewmodel.SeismicExportStatus
+                                                .checks(res.baseShearResult),
+                                            isSafe = com.civileg.app.viewmodel.SeismicExportStatus.isSafe(
+                                                    res.baseShearResult, res.sbcElf?.heightLimitOk
+                                                ),
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
                                             assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)

@@ -147,13 +147,17 @@ class QualityControlEngineTest {
 
     @Test
     fun steelQcDetailed_convertsSteelTableUnitsAndUsesSelectedCodeBasis() {
-        val expectedBases = mapOf(
-            DesignCode.ECP to "ECP 205-2007 (steel)",
-            DesignCode.ACI to "AISC 360-22 (US steel; ACI 318 is concrete)",
-            DesignCode.SBC to "SBC 306-2018 (steel)"
+        // IPE 200: Zx = 220 cm³, fy 275 MPa. phi_b·Mn = 0.85 × 275 × 220000 / 1e6 = 51.43 kN·m for
+        // ECP 205 (LRFD) and 0.90 × 275 × 220000 / 1e6 = 54.45 kN·m for the adopted AISC / SBC basis.
+        val expected = mapOf(
+            DesignCode.ECP to ("ECP 205 (LRFD) 2008" to 51.43),
+            DesignCode.ACI to ("AISC 360 (steel) - adopted basis, edition not verified" to 54.45),
+            DesignCode.SBC to ("SBC 306 (steel) - adopted basis, edition not verified" to 54.45)
         )
 
-        expectedBases.forEach { (code, basis) ->
+        expected.forEach { (code, pair) ->
+            val basis = pair.first
+            val phiMn = pair.second
             val outcome = QualityControlEngine.steelQcDetailed(
                 code = code,
                 sectionKey = "IPE 200",
@@ -166,7 +170,7 @@ class QualityControlEngineTest {
             assertTrue(outcome.details.any { it.first.startsWith("Gross area") && it.second == "2850 mm²" })
             assertTrue(outcome.details.any { it.first.startsWith("Major-axis inertia") && it.second == "19430000 mm⁴" })
             assertTrue(outcome.details.contains("Selected steel design basis" to basis))
-            assertEquals(54.45, outcome.checks.first().limit, 0.01)
+            assertEquals(phiMn, outcome.checks.first().limit, 0.01)
             assertTrue(outcome.checks.all { it.reference?.contains(basis) == true })
         }
     }
@@ -461,5 +465,75 @@ class QualityControlEngineTest {
         )
         assertFalse(outcome.passed)
         assertFalse(outcome.checks[5].passed)
+    }
+
+    // ==================================================================
+    // Not-assessed checks and code resistance factors
+    // ==================================================================
+
+    @Test
+    fun steelQcDetailed_unbracedBeamReportsLtbAsNotAssessed() {
+        // IPE 200, fy 275, Mu 40 kN·m, Vu 50 kN, Lb 3000 mm.
+        // ECP 205 φb = 0.85: φb·Mn = 0.85 × 275 × 220000 / 1e6 = 51.43 kN·m > 40.
+        // φv·Vn = 0.90 × 0.60 × 275 × 1024.8 / 1e3 = 151.8 kN > 50.
+        // Δ = 5·w·L⁴/(384·E·I) with w = 8·40/6² = 8.889 kN/m → 39.8 mm ≤ 50.
+        val outcome = QualityControlEngine.steelQcDetailed(
+            code = DesignCode.ECP,
+            sectionKey = "IPE 200",
+            fyMpa = 275.0,
+            spanM = 6.0,
+            muKnM = 40.0,
+            vuKn = 50.0,
+            unbracedLengthMm = 3000.0,
+            allowableDeflectionMm = 50.0,
+            memberType = "BEAM"
+        )
+
+        val ltb = outcome.checks.first { it.name.contains("Lateral-torsional") }
+        assertTrue("LTB is not calculated by this screening and must not count as a failure",
+            ltb.notAssessed)
+        assertFalse("A not-assessed check must never read as a pass", ltb.passed)
+        assertTrue("Every assessed check passes",
+            outcome.checks.none { !it.passed && !it.notAssessed })
+        assertFalse("An unassessed check must never produce a passing outcome", outcome.passed)
+    }
+
+    @Test
+    fun steelQcDetailed_assessedFailureStillFailsBesideNotAssessedRow() {
+        // Same beam with Mu 60 kN·m > φb·Mn 51.43 kN·m: the flexure check fails.
+        val outcome = QualityControlEngine.steelQcDetailed(
+            code = DesignCode.ECP,
+            sectionKey = "IPE 200",
+            fyMpa = 275.0,
+            spanM = 6.0,
+            muKnM = 60.0,
+            vuKn = 50.0,
+            unbracedLengthMm = 3000.0,
+            allowableDeflectionMm = 50.0,
+            memberType = "BEAM"
+        )
+        assertTrue(outcome.checks.any { it.notAssessed })
+        assertFalse(outcome.passed)
+    }
+
+    @Test
+    fun steelFlexureUsesEcpResistanceFactor() {
+        // ECP 205-LRFD φb = 0.85; AISC 360-22 / SBC 306 φb = 0.90.
+        // IPE 200: Zx = 220 cm³, fy 275 → ECP φb·Mn = 51.4 kN·m, AISC φb·Mn = 54.5 kN·m.
+        fun phiMn(code: DesignCode): Double {
+            val outcome = QualityControlEngine.steelQc(
+                code = code,
+                sectionKey = "IPE 200",
+                fyMpa = 275.0,
+                spanM = 5.0,
+                muKnM = 10.0,
+                vuKn = 10.0
+            )
+            val text = outcome.details.first { it.first == "φb·M_n" }.second
+            return text.removeSuffix(" kN·m").toDouble()
+        }
+
+        assertEquals(51.4, phiMn(DesignCode.ECP), 0.1)
+        assertEquals(54.5, phiMn(DesignCode.SBC), 0.1)
     }
 }

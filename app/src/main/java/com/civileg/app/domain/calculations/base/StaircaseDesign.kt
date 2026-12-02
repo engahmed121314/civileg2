@@ -212,7 +212,7 @@ interface StaircaseDesign {
 
 /**
  * Gooseneck (حبة البط) detail at re-entrant corner of stair slab
- * per ECP 203-2020 §4-2
+ * per ECP 203-2025 §4-2
  */
 data class GooseneckDetailResult(
     val gooseneckRadius: Double,       // mm - recommended radius at re-entrant corner

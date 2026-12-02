@@ -207,14 +207,20 @@ class SeismicViewModel @Inject constructor(
                     "Building Height" to "${state.buildingHeight} m",
                     "Design Code" to state.designCode
                 )
-                val resultsMap = mapOf(
-                    "Base Shear V" to "${"%.1f".format(res.baseShear)} kN",
-                    "Zone Factor Z" to "${"%.3f".format(res.zoneFactor)}",
-                    "Soil Factor S" to "${"%.3f".format(res.soilFactor)}",
-                    "Importance Factor I" to "${"%.2f".format(res.importanceFactor)}",
-                    "Response Modification R" to "${"%.1f".format(res.responseModification)}",
-                    "Code Reference" to res.codeReference
-                )
+                val resultsMap = LinkedHashMap<String, String>().apply {
+                    put("Base Shear V", "${"%.1f".format(res.baseShear)} kN")
+                    put("Zone Factor Z", "${"%.3f".format(res.zoneFactor)}")
+                    put("Soil Factor S", "${"%.3f".format(res.soilFactor)}")
+                    put("Importance Factor I", "${"%.2f".format(res.importanceFactor)}")
+                    put("Response Modification R", "${"%.1f".format(res.responseModification)}")
+                    put("Code Reference", res.codeReference)
+                    // The drift estimate is printed when the engine produced one, as a number only.
+                    if (res.driftAssessed) {
+                        put("Story drift estimate (average per storey)", "${"%.2f".format(res.maxStoryDrift)} mm")
+                        put("Drift reference limit", "${"%.2f".format(res.allowableDrift)} mm")
+                        put("Drift ratio", "${"%.5f".format(res.driftRatio)}")
+                    }
+                }
                 val safetyChecks = SeismicExportStatus.checks(res)
 
                 val drawingBitmap = pendingDrawingBitmap ?: try {
@@ -228,16 +234,14 @@ class SeismicViewModel @Inject constructor(
                         baseShear = res.baseShear,
                         fundamentalPeriod = fundPeriod,
                         spectralAccel = spectralAccel,
-                        isSafe = res.warnings.isEmpty()
+                        // Nothing is assessed on this path (no SBC height limit), so the drawing is
+                        // never flagged safe: warnings being empty is not a verdict.
+                        isSafe = SeismicExportStatus.isSafe(res, null)
                     )
                 } catch (_: Exception) { null }
                 pendingDrawingBitmap = null  // consume after use
 
-                val codeName = when (DesignCode.valueOf(state.designCode)) {
-                    DesignCode.ECP -> "ECP 201-2012"
-                    DesignCode.ACI -> "ASCE 7 / IBC"
-                    DesignCode.SBC -> "SBC 301"
-                }
+                val codeName = SeismicExportStatus.codeLabel(DesignCode.valueOf(state.designCode))
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم أحمال زلزالية",
                     titleEn = "Seismic Design Report",
@@ -247,7 +251,8 @@ class SeismicViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     // Was a hard-coded true. Now a failed drift check stays a failure and anything else is preliminary.
-                    isSafe = SeismicExportStatus.isSafe(res),
+                    // No SBC ELF result reaches this path, so no assessed verdict exists: not safe, preliminary.
+                    isSafe = SeismicExportStatus.isSafe(res, null),
                     assessmentPending = SeismicExportStatus.assessmentPending(res),
                     drawingBitmap = drawingBitmap,
                     drawing = buildDxfDrawing(),

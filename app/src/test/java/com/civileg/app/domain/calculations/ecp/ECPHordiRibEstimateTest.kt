@@ -8,7 +8,7 @@ import org.junit.Test
 import kotlin.math.sqrt
 
 /**
- * Hand-computed numeric reference for the ECP 203-2020 hordi rib estimate.
+ * Hand-computed numeric reference for the ECP 203-2025 hordi rib estimate.
  * Values derived from the printed equations (Eq. 4-1/4-2, Eq. 4-9, Eq. 4-29,
  * Table 4-1) for the interface geometry defaults (cover 25, link 8, bar 12):
  * d = t − 39 mm, blockK = 0.67·(fcu/γc)·b, fyd = fy/γs.
@@ -98,10 +98,10 @@ class ECPHordiRibEstimateTest {
         // blockK = 2550 and asCalc = 114.4 — distinct from the ECP 144.86 above.
         val r = design(moment = 10.0)
         assertEquals(144.86, r.requiredReinforcement, 0.5)
-        // The ECP path cites ECP throughout (rib rules verified from the 2020 scan;
+        // The ECP path cites ECP throughout (rib rules verified from the 2025 scan;
         // the deemed-deflection gate cites ECP 203-2025 Table 4-10, printed p.4-65,
         // refreshed in C-64) and never ACI phi factors.
-        assertTrue(r.codeNotes.any { it.contains("ECP 203-2020") })
+        assertTrue(r.codeNotes.any { it.contains("ECP 203-2025") })
         assertTrue(r.codeNotes.any { it.contains("ECP 203-2025 Table 4-10") })
         assertFalse(r.codeNotes.any { it.contains("ACI") })
     }

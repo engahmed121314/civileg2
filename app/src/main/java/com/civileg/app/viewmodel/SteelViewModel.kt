@@ -322,11 +322,9 @@ class SteelViewModel @Inject constructor(
 
                 // Language fix (2026-08-04): ProfessionalEnglishPdfReporter uses Helvetica (English-only).
                 // Always pass English keys — Arabic keys would appear garbled.
-                val codeName = when (stored.code) {
-                    DesignCode.ACI -> "AISC 360-16"
-                    DesignCode.SBC -> "SBC 306"
-                    else -> "ECP 205-2007"
-                }
+                // One source of truth for the printed steel basis (ECP 205 (LRFD) 2008; AISC and SBC
+                // as an adopted basis, no edition claimed).
+                val codeName = com.civileg.app.utils.SteelCodeBasis.basis(stored.code)
 
                 val inputsMap = mapOf(
                     "Section Type" to stored.section.displayName,
@@ -365,7 +363,8 @@ class SteelViewModel @Inject constructor(
                             calculated = stored.inputs.axialLoad,
                             limit = res.axialCapacity,
                             unit = "kN",
-                            passed = stored.inputs.axialLoad <= res.axialCapacity
+                            passed = stored.inputs.axialLoad <= res.axialCapacity,
+                            reference = "Compression capacity, basis: $codeName"
                         )
                     )
                 }
@@ -376,7 +375,8 @@ class SteelViewModel @Inject constructor(
                             calculated = stored.inputs.moment,
                             limit = res.flexuralCapacity,
                             unit = "kN.m",
-                            passed = stored.inputs.moment <= res.flexuralCapacity
+                            passed = stored.inputs.moment <= res.flexuralCapacity,
+                            reference = "Flexural capacity, basis: $codeName"
                         )
                     )
                 }
@@ -386,7 +386,9 @@ class SteelViewModel @Inject constructor(
                         calculated = stored.inputs.shear,
                         limit = res.shearCapacity,
                         unit = "kN",
-                        passed = stored.inputs.shear <= res.shearCapacity
+                        passed = stored.inputs.shear <= res.shearCapacity,
+                        reference = "Shear capacity, basis: $codeName; phi_v = 0.90 retained " +
+                            "(ECP 205 shear factor not in the available sources)"
                     ))
                 }
                 res.bucklingCheck?.let { buckling ->
@@ -395,7 +397,9 @@ class SteelViewModel @Inject constructor(
                         calculated = buckling.slendernessRatio,
                         limit = 200.0,
                         unit = "-",
-                        passed = buckling.isSafe
+                        passed = buckling.isSafe,
+                        reference = "Slenderness screening limit KL/r <= 200; verify the member's " +
+                            "governing slenderness limit to the code edition in force"
                     ))
                 }
                 res.deflectionCheck?.let { defl ->
@@ -404,7 +408,8 @@ class SteelViewModel @Inject constructor(
                         calculated = defl.calculatedDeflection,
                         limit = defl.allowableDeflection,
                         unit = "mm",
-                        passed = defl.isSafe
+                        passed = defl.isSafe,
+                        reference = "Allowable deflection taken from the project input"
                     ))
                 }
 

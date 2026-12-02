@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ECP 203-2020 Eq. 4-12-a is valid for e <= max(0.05t, 20 mm). 300x300: limit 20 mm. */
+/** ECP 203-2025 Eq. 4-12-a is valid for e <= max(0.05t, 20 mm). 300x300: limit 20 mm. */
 class ColumnAxialDomainTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 

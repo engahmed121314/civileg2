@@ -15,7 +15,7 @@ import kotlin.math.PI
 import kotlin.math.sqrt
 
 /**
- * ECP 203 Hordi/Ribbed/Joist slab rib estimate (supplied ECP 203-2025 scan; the app labels the edition "ECP 203-2020" in displayed notes).
+ * ECP 203 Hordi/Ribbed/Joist slab rib estimate (supplied ECP 203-2025 scan; the app labels the edition "ECP 203-2025" in displayed notes).
  *
  * Limit-state format with embedded material factors (γc, γs) — no ACI φ factors.
  *  - Flexure: §4-2-1-2-4-أ Eq. 4-1/4-2 (printed pp.4-4/4-5), equivalent block on the rectangular WEB
@@ -139,7 +139,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
-                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2020 Table 4-1) — enlarge rib")
+                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2025 Table 4-1) — enlarge rib")
             }
         }
 
@@ -162,7 +162,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
-                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2020 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
+                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
 

@@ -4,8 +4,8 @@ import kotlin.math.log10
 import kotlin.math.min
 
 enum class FireCode(val label: String) {
-    ECP("ECP 203"),
-    ACI("ACI 216.1")
+    /** ECP 203-2025, 4-4-2-3-4 (concrete under fire), Tables 2-25 to 2-29. */
+    ECP("ECP 203-2025")
 }
 
 enum class FireElementType(val label: String) {
@@ -109,73 +109,59 @@ object FireResistanceDesign {
         1200.0 to 0.00
     )
 
+    /**
+     * ECP 203-2025 fire resistance, 4-4-2-3-4 (printed pp.2-37 to 2-40).
+     *
+     * The code tables are two-variable grids (aggregate type for slabs and columns; beam
+     * width and continuity for beams; reinforcement ratio mu for walls). This engine carries
+     * one (cover, minimum dimension) pair per rating, so each entry takes the largest cover
+     * and the largest minimum dimension the table allows at that rating, and names the row it
+     * came from:
+     *  - SLAB, Table 2-25 p.2-39: reinforced concrete; siliceous aggregate carries the larger
+     *    cover (carbonate is 20/20/25/30/40 against siliceous 20/25/30/40/50). Slab thickness
+     *    is at least 100 mm for 1 h to 2 h and at least 150 mm for 3 h and 4 h.
+     *  - BEAM, Table 2-26 p.2-39: cover 20/25/30/45/60 for a beam 250 mm wide or more, taking
+     *    the simply supported column where it exceeds the continuous one; minimum width 120 mm
+     *    at 1 h, 180 mm at 1.5 h, 250 mm at 2 h and above.
+     *  - COLUMN, Table 2-28 p.2-41: siliceous aggregate minimum dimension 200/200/250/250/300/450
+     *    (carbonate and medium weight stop at 400 for 4 h); cover 20/25/35/40/45/50 for all
+     *    aggregate types.
+     *  - WALL, Table 2-29 p.2-41: thickness 150/150/200/200/250/250 for the least reinforced row
+     *    that has an entry (mu < 0.004 stops at 1.5 h; mu < 0.007 and mu > 0.007 reach 4 h);
+     *    cover 20/20/25/25/30/30.
+     * ECP has no 30-minute row for slabs or beams; a 30-minute requirement snaps up to 1 h.
+     * Prestressed members (Tables 2-25 and 2-27) are not covered by this engine.
+     */
     private val ECP_REQUIREMENTS: Map<FireElementType, Map<Int, CoverDimension>> = mapOf(
         FireElementType.BEAM to mapOf(
-            30 to CoverDimension(20.0, 150.0),
-            60 to CoverDimension(25.0, 200.0),
-            90 to CoverDimension(30.0, 250.0),
-            120 to CoverDimension(35.0, 300.0),
-            180 to CoverDimension(40.0, 400.0),
-            240 to CoverDimension(50.0, 500.0)
+            60 to CoverDimension(20.0, 120.0),
+            90 to CoverDimension(25.0, 180.0),
+            120 to CoverDimension(30.0, 250.0),
+            180 to CoverDimension(45.0, 250.0),
+            240 to CoverDimension(60.0, 250.0)
         ),
         FireElementType.COLUMN to mapOf(
             30 to CoverDimension(20.0, 200.0),
-            60 to CoverDimension(25.0, 250.0),
-            90 to CoverDimension(30.0, 300.0),
-            120 to CoverDimension(35.0, 350.0),
-            180 to CoverDimension(40.0, 450.0),
-            240 to CoverDimension(50.0, 500.0)
-        ),
-        FireElementType.SLAB to mapOf(
-            30 to CoverDimension(15.0, 60.0),
-            60 to CoverDimension(20.0, 80.0),
-            90 to CoverDimension(25.0, 100.0),
-            120 to CoverDimension(30.0, 120.0),
-            180 to CoverDimension(40.0, 150.0),
-            240 to CoverDimension(50.0, 175.0)
-        ),
-        FireElementType.WALL to mapOf(
-            30 to CoverDimension(15.0, 100.0),
-            60 to CoverDimension(20.0, 120.0),
-            90 to CoverDimension(25.0, 140.0),
-            120 to CoverDimension(30.0, 160.0),
-            180 to CoverDimension(35.0, 200.0),
-            240 to CoverDimension(40.0, 240.0)
-        )
-    )
-
-    private val ACI_REQUIREMENTS: Map<FireElementType, Map<Int, CoverDimension>> = mapOf(
-        FireElementType.BEAM to mapOf(
-            30 to CoverDimension(15.0, 100.0),
-            60 to CoverDimension(20.0, 125.0),
-            90 to CoverDimension(25.0, 150.0),
-            120 to CoverDimension(30.0, 200.0),
-            180 to CoverDimension(40.0, 250.0),
-            240 to CoverDimension(50.0, 300.0)
-        ),
-        FireElementType.COLUMN to mapOf(
-            30 to CoverDimension(15.0, 150.0),
-            60 to CoverDimension(20.0, 200.0),
-            90 to CoverDimension(25.0, 250.0),
-            120 to CoverDimension(30.0, 300.0),
-            180 to CoverDimension(40.0, 400.0),
+            60 to CoverDimension(25.0, 200.0),
+            90 to CoverDimension(35.0, 250.0),
+            120 to CoverDimension(40.0, 250.0),
+            180 to CoverDimension(45.0, 300.0),
             240 to CoverDimension(50.0, 450.0)
         ),
         FireElementType.SLAB to mapOf(
-            30 to CoverDimension(10.0, 50.0),
-            60 to CoverDimension(15.0, 65.0),
-            90 to CoverDimension(20.0, 80.0),
-            120 to CoverDimension(25.0, 100.0),
-            180 to CoverDimension(30.0, 125.0),
-            240 to CoverDimension(40.0, 150.0)
+            60 to CoverDimension(20.0, 100.0),
+            90 to CoverDimension(25.0, 100.0),
+            120 to CoverDimension(30.0, 100.0),
+            180 to CoverDimension(40.0, 150.0),
+            240 to CoverDimension(50.0, 150.0)
         ),
         FireElementType.WALL to mapOf(
-            30 to CoverDimension(10.0, 75.0),
-            60 to CoverDimension(15.0, 100.0),
-            90 to CoverDimension(20.0, 125.0),
-            120 to CoverDimension(25.0, 150.0),
-            180 to CoverDimension(30.0, 175.0),
-            240 to CoverDimension(40.0, 200.0)
+            30 to CoverDimension(20.0, 150.0),
+            60 to CoverDimension(20.0, 150.0),
+            90 to CoverDimension(25.0, 200.0),
+            120 to CoverDimension(25.0, 200.0),
+            180 to CoverDimension(30.0, 250.0),
+            240 to CoverDimension(30.0, 250.0)
         )
     )
 
@@ -201,8 +187,10 @@ object FireResistanceDesign {
             "Fire rating must be between 1 and 240 minutes"
         }
         val table = requirementTable(code, elementType)
-        val standardRating = STANDARD_RATINGS.firstOrNull { it >= ratingMinutes }
-            ?: STANDARD_RATINGS.last()
+        // ECP lists no 30-minute row for slabs and beams: snap up to the first rating the
+        // table carries (1 h), never to a rating it does not have.
+        val standardRating = STANDARD_RATINGS.firstOrNull { it >= ratingMinutes && table.containsKey(it) }
+            ?: table.keys.max()
         val requirement = table.getValue(standardRating)
         return FireRequirement(
             code = code,
@@ -319,7 +307,6 @@ object FireResistanceDesign {
         elementType: FireElementType
     ): Map<Int, CoverDimension> = when (code) {
         FireCode.ECP -> ECP_REQUIREMENTS.getValue(elementType)
-        FireCode.ACI -> ACI_REQUIREMENTS.getValue(elementType)
     }
 
     private fun interpolate(

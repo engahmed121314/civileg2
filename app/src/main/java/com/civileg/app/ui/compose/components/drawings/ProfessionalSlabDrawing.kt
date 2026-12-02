@@ -68,10 +68,10 @@ fun ProfessionalSlabDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: z = 0.87d, min ρ = 0.0018 (fy≤400), shrinkage per fy
+    // ECP 203-2025: z = 0.87d, min ρ = 0.0018 (fy≤400), shrinkage per fy
     // ACI 318-19:  z = 0.9d, min ρ = 0.0018 (grade 40) / 0.0020 (grade 60)
     // SBC 304-2018: adopts ACI provisions with SBC minimum steel ratios
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = designCode.version  // e.g. "ECP 203-2025", "ACI 318-19", "SBC 304-2018"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

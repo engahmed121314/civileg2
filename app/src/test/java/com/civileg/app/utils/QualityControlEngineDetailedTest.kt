@@ -26,7 +26,7 @@ class QualityControlEngineDetailedTest {
 
     @Test
     fun steelQcDetailed_beam_passes() {
-        // IPE 200: h=200, bf=100, tw=5.6, tf=8.5, area=2678 mm², iy=1886 cm⁴, effectiveSx=188600 mm³, effectiveZx=212000 mm³, ry=4.09 cm, rz=8.4 cm
+        // IPE 200: h=200, bf=100, tw=5.6, tf=8.5, area=28.5 cm²=2850 mm², iy=1943 cm⁴, Sx=194 cm³, Zx=220 cm³, ry=8.26 cm (strong), rz=2.24 cm (weak)
         val outcome = QualityControlEngine.steelQcDetailed(
             code = DesignCode.ECP,
             sectionKey = "IPE 200",
@@ -40,7 +40,7 @@ class QualityControlEngineDetailedTest {
             memberType = "BEAM"
         )
 
-        // φb·Mn = 0.90 × 275 × 212000 / 1e6 = 52.47 kN·m — Mu=100 > Mn=52.47 → FAIL
+        // φb·Mn = 0.85 × 275 × 220000 / 1e6 = 51.43 kN·m (ECP 205 φb = 0.85) — Mu=100 > 51.43 → FAIL
         //phiV·Vn = 0.90 × 0.60 × 275 × (200-17)×5.6 / 1e3 = 0.90 × 0.60 × 275 × 1024.8 / 1000 = 151.8 kN — Vu=50 < Vn=151.8 → PASS
         //lambdaF = 100/(2×8.5) = 5.88, lambdaPf = 0.38×sqrt(200000/275) = 9.15 → 5.88 < 9.15 → PASS
         //lambdaW = (200-17)/5.6 = 32.7, lambdaPw = 3.76×sqrt(200000/275) = 90.5 → 32.7 < 90.5 → PASS
@@ -52,13 +52,12 @@ class QualityControlEngineDetailedTest {
 
     @Test
     fun steelQcDetailed_column_passes() {
-        // IPE 200 as column: h=200, area=2678 mm², ry=4.09 cm=40.9 mm, rz=8.4 cm=84 mm
-        // Lb=3000mm, Pu=100 kN
-        // klR = max(3000/40.9, 3000/84) = max(73.3, 35.7) = 73.3
-        // fe = π²×200000/(73.3²) = 3674 MPa
-        // lambdaLimit = 4.71×sqrt(200000/275) = 107.1
-        // klR=73.3 < lambdaLimit=107.1 → fcr = 0.658^(275/3674) × 275 = 0.658^0.0748 × 275 = 0.949 × 275 = 261 MPa
-        // φPn = 0.90 × 261 × 2678 / 1000 = 629 kN — Pu=100 < 629 → PASS
+        // IPE 200 as column: area=2850 mm², rx=82.6 mm (strong), ry=22.4 mm (weak), Lb=3000 mm, Pu=100 kN
+        // klR = max(3000/82.6, 3000/22.4) = max(36.3, 133.9) = 133.9
+        // fe = π²×200000/(133.9²) = 110.1 MPa
+        // lambdaLimit = 4.71×sqrt(200000/275) = 127.0
+        // klR=133.9 > lambdaLimit=127.0 → fcr = 0.877 × 110.1 = 96.6 MPa
+        // φPn = 0.80 × 261 × 2850 / 1000 = 595 kN (ECP 205 φc = 0.80) — Pu=100 < 595 → PASS
         // slenderness: KL/r = 73.3 ≤ 200 → PASS
         val outcome = QualityControlEngine.steelQcDetailed(
             code = DesignCode.ECP,
