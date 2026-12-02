@@ -13,8 +13,8 @@ class ShearWallSampleUiTest {
     private fun chip(text: String) = k.tapClickable(hasText(text))
     private fun design() {
         k.tapClickable(k.R_("sw_design_button"))
-        rule.waitUntil(20000) { k.exists(k.R_("sw_flexural_design")) || k.exists(hasText("FAIL", substring = true)) || k.exists(hasTestTag("none")) }
-        rule.waitForIdle()
+        k.waitVisible(k.R_("sw_flexural_design") or hasText("FAIL", substring = true), 20000)
+        k.toTop()
     }
     private fun base(code: String, special: Boolean = true) {
         chip(code)
@@ -41,7 +41,7 @@ class ShearWallSampleUiTest {
             k.setField("Shear Vu (kN)", "900"); k.shot("B-stale-banner")
             k.dump("B-stale"); k.expect("B", "Inputs changed since this result")
             k.tapClickable(k.R_("sw_export_pdf")); rule.waitForIdle(); k.shot("B-export-blocked")
-            k.dump("B-export-blocked"); k.expect("B export", "recalculate before exporting")
+            k.dump("B-export-blocked"); k.expect("B export", "recalculate (drawing shows the last calculation)")
             design(); k.shot("B-recalculated"); k.dump("B-recalculated"); k.expect("B recalc", "1.1719")
             k.export("B-ecp-vu900", k.R_("sw_export_pdf"))
             k.export("B-ecp-vu900-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)

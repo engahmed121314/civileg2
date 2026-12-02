@@ -21,8 +21,8 @@ class WallOpeningSampleUiTest {
     }
     private fun calculate(case: String) {
         k.tapClickable(k.L("Calculate"))
-        rule.waitUntil(20000) { k.exists(k.L("Results")) }
-        rule.waitForIdle(); k.shot("$case-result"); k.dump("$case-result")
+        k.waitVisible(k.L("Results"), 20000)
+        k.toTop(); k.shot("$case-result"); k.dump("$case-result")
     }
 
     @Test fun wallOpeningCases() {

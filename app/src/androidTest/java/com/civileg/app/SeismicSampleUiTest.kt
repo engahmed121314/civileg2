@@ -12,8 +12,8 @@ class SeismicSampleUiTest {
 
     private fun analyze(case: String) {
         k.tapClickable(k.L("Analyze Base Shear"))
-        rule.waitUntil(30000) { k.exists(k.L("Seismic Analysis Results")) || k.exists(hasTestTag("seismic_calc_errors")) }
-        rule.waitForIdle()
+        k.waitVisible(k.L("Seismic Analysis Results") or hasTestTag("seismic_calc_errors"), 30000)
+        k.toTop()
     }
     private fun building(floors: String, height: String, w: String, i: String?, r: String?) {
         k.setField("Number of Floors", floors); k.setField("Avg Floor Height (m)", height); k.setField("Total Seismic Weight (kN)", w)
