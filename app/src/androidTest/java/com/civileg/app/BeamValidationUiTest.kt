@@ -50,14 +50,27 @@ class BeamValidationUiTest {
   val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
   assertTrue("Actual Beam screenshot absent",bitmap!=null)
   File(out,"design-page.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-  // Current selected-code acceptance is deliberately incomplete. Confirm that the
-  // real export button cannot issue a report, rather than forging a PDF fixture.
+  // Current selected-code acceptance is deliberately incomplete. Export is allowed but must read as
+  // PRELIMINARY, never as issued or safe (same contract as the other pages: STATUS banner PENDING).
+  // The PDF is written on an IO thread, so wait for a new, fully readable file instead of asserting at once.
   val documents=ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!
   val before=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
   reveal(hasText(ar(R.string.pdf_report)));rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
-  rule.waitForIdle()
-  assertTrue("Incomplete Beam unexpectedly issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name !in before})
-  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. Export blocked by incomplete selected-code acceptance. No PDF sample issued.\n")
+  var pdfText=""
+  rule.waitUntil(60000){
+   val f=documents.listFiles().orEmpty().filter {it.extension=="pdf" && it.name !in before}.maxByOrNull{it.lastModified()}
+   pdfText=f?.let{ file ->
+    runCatching {
+     com.itextpdf.kernel.pdf.PdfDocument(com.itextpdf.kernel.pdf.PdfReader(file)).use { doc ->
+      (1..doc.numberOfPages).joinToString("\n"){ i -> com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(doc.getPage(i)) }
+     }
+    }.getOrDefault("")
+   }.orEmpty()
+   pdfText.isNotEmpty()
+  }
+  assertTrue("Incomplete Beam PDF must say PRELIMINARY",pdfText.contains("PRELIMINARY"))
+  assertTrue("Incomplete Beam PDF must not read as SAFE",!pdfText.contains("STATUS: SAFE"))
+  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued with the PRELIMINARY banner because selected-code acceptance is incomplete. Not engineering acceptance.\n")
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")
   rule.waitForIdle();rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
   File(ctx.filesDir,"drawing-samples/beam").apply{mkdirs()}.resolve("validation.txt").writeText(
