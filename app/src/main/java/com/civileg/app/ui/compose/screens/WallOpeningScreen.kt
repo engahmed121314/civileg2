@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
@@ -272,7 +271,7 @@ fun WallOpeningScreen(
                     )
                     AppText(
                         text = stringResource(R.string.wo_load_basis_confirm),
-                        fontSize = 12.sp
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -311,7 +310,7 @@ fun WallOpeningScreen(
                             text = stringResource(R.string.wo_error_fix_inputs),
                             modifier = Modifier.padding(12.dp),
                             color = MaterialTheme.colorScheme.error,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -427,7 +426,7 @@ fun WallOpeningScreen(
                                 text = warningText,
                                 modifier = Modifier.padding(12.dp),
                                 color = MaterialTheme.colorScheme.error,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
