@@ -133,7 +133,7 @@ def edit_field(current, new, name, minh=100):
     return False
 def press_calc(name):
     for _ in range(2):
-        if tap_text(["تصميم الكمرة الآن", "تحليل وحساب", "احسب", "Calculate"], name): return True
+        if tap_text(["تصميم الكمرة الآن", "تصميم العمود الآن", "تحليل وحساب", "احسب", "Calculate"], name): return True
         scroll_up(2)
     return False
 
