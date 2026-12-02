@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPSlab — ECP 203-2020 slab design engine.
+ * Unit tests for ECPSlab — ECP 203-2025 slab design engine.
  * Covers one-way slab, two-way slab, thickness checks,
  * InputGuard validation, and edge cases.
  */

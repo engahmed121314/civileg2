@@ -1334,7 +1334,7 @@ class CalculatorEngine @Inject constructor(
         axialCapacity: Double, reinforcementPercent: Double
     ): List<CalculationStep> {
         val ref = when (code) {
-            DesignCode.ECP -> "ECP 203-2020 §4-2"
+            DesignCode.ECP -> "ECP 203-2025 §4-2"
             DesignCode.ACI -> "ACI 318-19 §22.4"
             DesignCode.SBC -> "SBC 304-2018 §4"
         }
@@ -1565,7 +1565,7 @@ class CalculatorEngine @Inject constructor(
             shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes).distinct()
         val ref = when (code) {
-            DesignCode.ECP -> "ECP 203-2020 §4"
+            DesignCode.ECP -> "ECP 203-2025 §4"
             DesignCode.ACI -> "ACI 318M-14 §9"
             DesignCode.SBC -> "SBC 304-2018 §9"
         }
@@ -2501,7 +2501,7 @@ class CalculatorEngine @Inject constructor(
                     "Complete stair detailing acceptance is not implemented" +
                     (if (manualMainDia != null && code != DesignCode.ECP) listOf("Entered bars were NOT applied: manual steel is implemented for ECP only, auto bars shown") else emptyList()) +
                     ("Waist thickness ${"%.0f".format(defaultThickness)} mm is a calculated design choice by the app, not a user input: " +
-                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2020 Table 4-10, solid slab, simply supported" else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
+                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203-2025 Table 4-10, solid slab, simply supported" else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
                         "not below the lane minimum ${"%.0f".format(laneMinWaistMm)} mm, which is a practical assumption and not a code check") +
                     if (type == StairType.CANTILEVER) listOf("Cantilever model is not implemented; single-flight fallback is not valid for this case") else emptyList()
             )

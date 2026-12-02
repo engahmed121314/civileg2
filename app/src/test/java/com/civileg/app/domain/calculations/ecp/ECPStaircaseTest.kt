@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPStaircase — ECP 203-2020 staircase design engine.
+ * Unit tests for ECPStaircase — ECP 203-2025 staircase design engine.
  * Covers geometry, loading, flexural design, shear design,
  * InputGuard validation, and edge cases.
  */

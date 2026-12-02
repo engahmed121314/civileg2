@@ -22,7 +22,7 @@ import kotlin.math.*
  * (longitudinal section with soil pressure trapezoid), soil pressure diagram,
  * and reinforcement table.
  *
- * ECP 203-2020: Chapter 10 — combined footings, trapezoidal soil pressure
+ * ECP 203-2025: Chapter 10 — combined footings, trapezoidal soil pressure
  * ACI 318-19:  Chapter 13 — two-column combined footings
  */
 @Composable

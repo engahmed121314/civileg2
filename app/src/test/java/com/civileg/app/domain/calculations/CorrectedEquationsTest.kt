@@ -917,7 +917,7 @@ class CorrectedEquationsTest {
 
     @Test
     fun beamDesignEnginePart2FbdECP() {
-        // ECP 203-2020 Eq. 4-66/4-67 (changed from the earlier 0.6*sqrt(fcu) and 350 mm values, which had no
+        // ECP 203-2025 Eq. 4-66/4-67 (changed from the earlier 0.6*sqrt(fcu) and 350 mm values, which had no
         // primary-source basis): fbu = 0.30*sqrt(fcu/1.5); Ld = 0.75*(fy/1.15)/(4*fbu)*phi, min max(40 phi, 300).
         val fcu = 25.0
         val fy = 360.0

@@ -24,7 +24,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL WALL OPENING ENGINEERING DRAWING
 // v2.0 — Full redesign with 3-view layout, BBS table, stress distribution
-// ECP 203-2020: Chapter 10 — Wall openings and lintel design
+// ECP 203-2025: Chapter 10 — Wall openings and lintel design
 // ACI 318-19:   Chapter 14 — Walls, Sections 14.3 & 14.5 — opening reinf.
 // SBC 304-2018: Adopts ACI provisions with SBC load combinations
 // ============================================================================
@@ -263,7 +263,7 @@ private fun DrawScope.drawWallOpeningHeader(
     )
     // ECP/ACI code reference strip
     drawTextAnnotated(
-        "ECP 203-2020 §10 | ACI 318-19 §14 | SBC 304-2018",
+        "ECP 203-2025 §10 | ACI 318-19 §14 | SBC 304-2018",
         W / 2f, cfg.headerHeight * 0.90f,
         textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f, center = true
     )

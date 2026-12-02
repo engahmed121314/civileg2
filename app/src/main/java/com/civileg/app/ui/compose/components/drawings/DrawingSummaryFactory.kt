@@ -40,7 +40,7 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         codeNotes = (if (!result.axialAssessed)
-            listOf("AXIAL CAPACITY: e > max(0.05t, 20 mm), outside the ECP 203-2020 Eq. 4-12-a domain - no axial capacity is derived / اللامركزية خارج نطاق المعادلة 4-12-أ: لا تُشتق قدرة محورية")
+            listOf("AXIAL CAPACITY: e > max(0.05t, 20 mm), outside the ECP 203-2025 Eq. 4-12-a domain - no axial capacity is derived / اللامركزية خارج نطاق المعادلة 4-12-أ: لا تُشتق قدرة محورية")
             else emptyList()) + (if (result.isSafe && !result.assessmentComplete)
             listOf("PRELIMINARY - NOT FULLY CHECKED / نتيجة أولية لم يكتمل التحقق منها: moment capacity not validated for the actual bar positions / لم تُراجع قدرة العزم على مواضع الأسياخ الفعلية")
             else emptyList()) + result.codeNotes,

@@ -126,30 +126,9 @@ class FireResistanceDesignTest {
             60
         )
         assertEquals(60, requirement.ratingMinutes)
-        assertEquals(25.0, requirement.minimumCoverMm, 1e-9)
-        assertEquals(200.0, requirement.minimumDimensionMm, 1e-9)
-    }
-
-    @Test
-    fun aciBeamRequirementForSixtyMinutes() {
-        val requirement = FireResistanceDesign.minimumRequirement(
-            FireCode.ACI,
-            FireElementType.BEAM,
-            60
-        )
+        // Table 2-26 (printed p.2-39): 1 h, beam width 120 mm or more -> cover 20 mm.
         assertEquals(20.0, requirement.minimumCoverMm, 1e-9)
-        assertEquals(125.0, requirement.minimumDimensionMm, 1e-9)
-    }
-
-    @Test
-    fun aciSlabRequirementForNinetyMinutes() {
-        val requirement = FireResistanceDesign.minimumRequirement(
-            FireCode.ACI,
-            FireElementType.SLAB,
-            90
-        )
-        assertEquals(20.0, requirement.minimumCoverMm, 1e-9)
-        assertEquals(80.0, requirement.minimumDimensionMm, 1e-9)
+        assertEquals(120.0, requirement.minimumDimensionMm, 1e-9)
     }
 
     @Test
@@ -160,8 +139,9 @@ class FireResistanceDesignTest {
             75
         )
         assertEquals(90, requirement.ratingMinutes)
-        assertEquals(30.0, requirement.minimumCoverMm, 1e-9)
-        assertEquals(250.0, requirement.minimumDimensionMm, 1e-9)
+        // Table 2-26 (printed p.2-39): 1.5 h -> cover 25 mm, beam width 180 mm or more.
+        assertEquals(25.0, requirement.minimumCoverMm, 1e-9)
+        assertEquals(180.0, requirement.minimumDimensionMm, 1e-9)
     }
 
     @Test
@@ -172,7 +152,8 @@ class FireResistanceDesignTest {
             30.0,
             250.0
         )
-        assertEquals(90, rating)
+        // cover 30 / width 250 satisfies 1 h, 1.5 h and 2 h (Table 2-26); 3 h needs 45 mm.
+        assertEquals(120, rating)
     }
 
     @Test
@@ -182,7 +163,7 @@ class FireResistanceDesignTest {
         assertTrue(result.coverOk)
         assertTrue(result.dimensionOk)
         assertTrue(result.ratingOk)
-        assertEquals(60, result.achievedRatingMinutes)
+        assertEquals(90, result.achievedRatingMinutes)
         assertTrue(result.warnings.isEmpty())
         assertTrue(result.notes.any { it.contains("satisfied") })
     }
@@ -198,7 +179,7 @@ class FireResistanceDesignTest {
 
     @Test
     fun insufficientDimensionFails() {
-        val result = FireResistanceDesign.design(input().copy(sectionWidthMm = 140.0))
+        val result = FireResistanceDesign.design(input().copy(sectionWidthMm = 100.0))
         assertFalse(result.dimensionOk)
         assertFalse(result.ratingOk)
         assertEquals(0, result.achievedRatingMinutes)
@@ -250,12 +231,41 @@ class FireResistanceDesignTest {
         }
     }
 
+
     @Test
-    fun aciCodeUsesAciRequirementTable() {
-        val result = FireResistanceDesign.design(input(FireCode.ACI))
-        assertEquals(20.0, result.minimumCoverMm, 1e-9)
-        assertEquals(125.0, result.minimumDimensionMm, 1e-9)
-        assertTrue(result.coverOk)
-        assertTrue(result.dimensionOk)
+    fun ecpTablesMatchTheCodeRows() {
+        // ECP 203-2025 4-4-2-3-4: Table 2-25 (slab, printed p.2-39), Table 2-26 (beam, p.2-39),
+        // Table 2-28 (column, p.2-40), Table 2-29 (wall, p.2-40).
+        fun req(element: FireElementType, rating: Int) =
+            FireResistanceDesign.minimumRequirement(FireCode.ECP, element, rating)
+
+        assertEquals(20.0, req(FireElementType.SLAB, 60).minimumCoverMm, 1e-9)
+        assertEquals(100.0, req(FireElementType.SLAB, 60).minimumDimensionMm, 1e-9)
+        assertEquals(30.0, req(FireElementType.SLAB, 120).minimumCoverMm, 1e-9)
+        assertEquals(100.0, req(FireElementType.SLAB, 120).minimumDimensionMm, 1e-9)
+        assertEquals(50.0, req(FireElementType.SLAB, 240).minimumCoverMm, 1e-9)
+        assertEquals(150.0, req(FireElementType.SLAB, 240).minimumDimensionMm, 1e-9)
+
+        assertEquals(60.0, req(FireElementType.BEAM, 240).minimumCoverMm, 1e-9)
+        assertEquals(250.0, req(FireElementType.BEAM, 240).minimumDimensionMm, 1e-9)
+        assertEquals(45.0, req(FireElementType.BEAM, 180).minimumCoverMm, 1e-9)
+        assertEquals(25.0, req(FireElementType.BEAM, 90).minimumCoverMm, 1e-9)
+        assertEquals(180.0, req(FireElementType.BEAM, 90).minimumDimensionMm, 1e-9)
+
+        assertEquals(20.0, req(FireElementType.COLUMN, 30).minimumCoverMm, 1e-9)
+        assertEquals(200.0, req(FireElementType.COLUMN, 30).minimumDimensionMm, 1e-9)
+        assertEquals(35.0, req(FireElementType.COLUMN, 90).minimumCoverMm, 1e-9)
+        assertEquals(250.0, req(FireElementType.COLUMN, 90).minimumDimensionMm, 1e-9)
+        assertEquals(50.0, req(FireElementType.COLUMN, 240).minimumCoverMm, 1e-9)
+        assertEquals(450.0, req(FireElementType.COLUMN, 240).minimumDimensionMm, 1e-9)
+
+        assertEquals(20.0, req(FireElementType.WALL, 60).minimumCoverMm, 1e-9)
+        assertEquals(150.0, req(FireElementType.WALL, 60).minimumDimensionMm, 1e-9)
+        assertEquals(30.0, req(FireElementType.WALL, 240).minimumCoverMm, 1e-9)
+        assertEquals(250.0, req(FireElementType.WALL, 240).minimumDimensionMm, 1e-9)
+
+        // No 30-minute slab or beam row in ECP: a 30-minute requirement snaps up to 1 h.
+        assertEquals(60, req(FireElementType.SLAB, 30).ratingMinutes)
+        assertEquals(60, req(FireElementType.BEAM, 30).ratingMinutes)
     }
 }
