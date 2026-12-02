@@ -1406,6 +1406,12 @@ object ElementDxfDrawings {
                 "SLABS", closed = false
             )
         }
+        // Supports at the flight ends, the same pair the on-screen drawing shows: a fixed (hatched wall)
+        // support under the flight start and a pin under the far end (the landing end when there is a landing).
+        val sSup = (totalRise / 22.0).coerceIn(60.0, 140.0)
+        stairFixedSupport(ex, 0.0, 0.0, sSup)
+        val supTopY = if (landLen > 0.0 && landingThicknessMm > 0.0) totalRise + waistThicknessMm - landingThicknessMm else totalRise
+        stairPinSupport(ex, runMm + landLen, supTopY, sSup)
         // Main bar: one polyline along the soffit at cover, with a vertical hook at each end.
         val barLen = kotlin.math.hypot(runMm, totalRise)
         val ux = runMm / barLen
@@ -1989,6 +1995,30 @@ object ElementDxfDrawings {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Overall width/height dimensions placed below and to the left of the element. */
+    /** Fixed support under a stair flight end: a wall strip centered on x, dropping s below the point, with ground hatching. */
+    private fun stairFixedSupport(ex: DxfExporter, x: Double, y: Double, s: Double) {
+        val wallW = 0.43 * s
+        ex.rect(x - wallW / 2.0, y - s, wallW, s, "SLABS")
+        for (i in 0..3) {
+            val hx = x - wallW / 2.0 + i * (wallW / 3.0)
+            ex.addLine2D(hx, y - s, hx - 0.18 * s, y - s - 0.29 * s, "SLABS")
+        }
+    }
+
+    /** Pin support under a stair flight end: triangle below the point, one circle, a ground line with hatching. */
+    private fun stairPinSupport(ex: DxfExporter, x: Double, y: Double, s: Double) {
+        val triW = 0.86 * s
+        val triH = 0.65 * s
+        ex.addPolyline(listOf(x to y, x - triW / 2.0 to y - triH, x + triW / 2.0 to y - triH), "SLABS", closed = true)
+        ex.addCircle(x, y - triH - 0.18 * s, 0.125 * s, "SLABS")
+        val groundY = y - triH - 0.36 * s
+        ex.addLine2D(x - 0.6 * s, groundY, x + 0.6 * s, groundY, "SLABS")
+        for (i in 0..4) {
+            val hx = x - 0.6 * s + i * (1.2 * s / 4.0)
+            ex.addLine2D(hx, groundY, hx - 0.18 * s, groundY - 0.29 * s, "SLABS")
+        }
+    }
+
     private fun dimensionOutline(ex: DxfExporter, widthMm: Double, heightMm: Double, x0: Double = 0.0) {
         val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
         ex.addDimensionH(x0, x0 + widthMm, -dim, fmt(widthMm), offset = dim)
