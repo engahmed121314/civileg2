@@ -397,6 +397,9 @@ fun AppNavigation(
                 composable(AppScreen.Ruler.route) {
                     RulerScreen(onNavigateBack = { navController.popBackStack() })
                 }
+                composable(AppScreen.Plan2D.route) {
+                    Plan2DScreen(onNavigateBack = { navController.popBackStack() })
+                }
                 composable(AppScreen.RebarTool.route) {
                     RebarToolScreen(onNavigateBack = { navController.popBackStack() })
                 }

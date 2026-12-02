@@ -2476,4 +2476,15 @@
     <string name="seismic_sbc_system">Seismic force-resisting system (Table 12-1)</string>
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
     <string name="seismic_sbc_not_assessed">Not covered</string>
+    <string name="plan2d_title">2D Plan</string>
+    <string name="plan2d_sub">Place columns and footings, get quantities and DXF</string>
+    <string name="plan2d_disclaimer">Quantities only. No prices. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
+    <string name="plan2d_x_spans">X spans (mm, comma separated)</string>
+    <string name="plan2d_y_spans">Y spans (mm, comma separated)</string>
+    <string name="plan2d_apply_grid">Apply grid</string>
+    <string name="plan2d_add_column_type">Add column type</string>
+    <string name="plan2d_add_footing_type">Add footing type</string>
+    <string name="plan2d_quantities_title">Quantities</string>
+    <string name="plan2d_quantities_note">Read from the design results. Tap a type, then a grid node to place; tap the node again to remove.</string>
+    <string name="plan2d_incomplete">Some types failed to design. Totals exclude them.</string>
 </resources>

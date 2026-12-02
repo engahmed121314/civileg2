@@ -2479,4 +2479,15 @@
     <string name="seismic_sbc_system">نظام مقاومة القوى الزلزالية (جدول 12-1)</string>
     <string name="seismic_sbc_inputs_note">قيم Ss وS1 وTL تؤخذ من الأشكال 22-1 و22-2 و22-4 في SBC 301-CR-2018 لموقع المشروع. تُستخدم فئة الموقع D عند عدم توفر بيانات التربة (11.4.2.2). تُفترض أوزان الأدوار متساوية.</string>
     <string name="seismic_sbc_not_assessed">غير مقيَّم</string>
+    <string name="plan2d_title">مخطط 2D</string>
+    <string name="plan2d_sub">ضع الأعمدة والقواعد واحصل على الكميات وملف DXF</string>
+    <string name="plan2d_disclaimer">كميات فقط، بدون أسعار. ليس تأكيداً للأمان الإنشائي. صفوف حديد القواعد للمراجعة وليست تفريد حديد معتمد.</string>
+    <string name="plan2d_x_spans">فتحات المحور X (مم، مفصولة بفواصل)</string>
+    <string name="plan2d_y_spans">فتحات المحور Y (مم، مفصولة بفواصل)</string>
+    <string name="plan2d_apply_grid">تطبيق الشبكة</string>
+    <string name="plan2d_add_column_type">إضافة نوع عمود</string>
+    <string name="plan2d_add_footing_type">إضافة نوع قاعدة</string>
+    <string name="plan2d_quantities_title">الكميات</string>
+    <string name="plan2d_quantities_note">مقروءة من نتائج التصميم. اختر نوعاً ثم اضغط عقدة الشبكة للوضع، واضغطها مرة أخرى للحذف.</string>
+    <string name="plan2d_incomplete">فشل تصميم بعض الأنواع. الإجمالي لا يشملها.</string>
 </resources>
