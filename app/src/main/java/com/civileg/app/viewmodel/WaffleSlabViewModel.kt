@@ -127,8 +127,10 @@ class WaffleSlabViewModel @Inject constructor(
      */
     /** Standalone DXF sheet for the current waffle slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        // No supported geometry/anchorage/fabrication schedule for the current page.
-        return null
+        val res = _result.value ?: return null
+        val input = lastInput ?: return null
+        // Review sheet from the calculated layout and ribs only; the sheet states what is not designed.
+        return com.civileg.app.utils.WaffleDxfDrawing.build(input, res)
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
@@ -228,7 +230,8 @@ class WaffleSlabViewModel @Inject constructor(
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.waffleSlabRows(
                         res, input.lx / 1000.0, input.ly / 1000.0, "WS1"
                     ),
-                    drawingBitmap = null,
+                    drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()),
+                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 
