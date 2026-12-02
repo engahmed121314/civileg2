@@ -28,12 +28,11 @@ class PileCapLoadCaseNotAssessedTest {
         assertTrue(r.capChecksNotAssessed)
         assertTrue(r.warnings.contains(PILE_CAP_NOT_ASSESSED_NOTE))
         assertFalse(r.codeAcceptanceComplete)
-        val rows = pileDrawingSummary(r).safetyChecks.filter { it.name.startsWith("Cap") }
-        assertEquals(2, rows.size)
-        assertTrue(rows.all { it.notAssessed && !it.passed })
-        // PILE-LF-1: the shaft steel check is factored too, so it is NOT ASSESSED for these load cases as well
-        val steel = pileDrawingSummary(r).safetyChecks.first { it.name.startsWith("Pile longitudinal") }
-        assertTrue(steel.notAssessed && !steel.passed)
+        // Nov 29 rule: the cap rows and the shaft steel row (factored too, PILE-LF-1) are left out, no NOT ASSESSED rows;
+        // the plain note above stays
+        val rows = pileDrawingSummary(r).safetyChecks
+        assertTrue(rows.none { it.name.startsWith("Cap") || it.name.startsWith("Pile longitudinal") })
+        assertEquals(0, pileDrawingSummary(r).notAssessedCheckCount)
     }
 
     @Test fun ecpWind() = check(ECPPileFoundation().designPile(input.copy(loadCase = PileLoadCase.WIND)))
@@ -45,7 +44,7 @@ class PileCapLoadCaseNotAssessedTest {
         listOf(ECPPileFoundation().designPile(input), SBCPileFoundation().designPile(input), ACIPileFoundation().designPile(input)).forEach { r ->
             assertFalse(r.capChecksNotAssessed)
             assertFalse(r.warnings.contains(PILE_CAP_NOT_ASSESSED_NOTE))
-            assertTrue(pileDrawingSummary(r).safetyChecks.filter { it.name.startsWith("Cap") || it.name.startsWith("Pile longitudinal") }.none { it.notAssessed })
+            assertTrue(pileDrawingSummary(r).safetyChecks.count { it.name.startsWith("Cap") || it.name.startsWith("Pile longitudinal") } >= 4)
         }
     }
 

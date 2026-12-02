@@ -27,9 +27,10 @@ class PileDrawingSummaryTest {
     }
 
     @Test
-    fun sheetListsTheSixChecksInsteadOfNotAvailable() {
+    fun sheetListsTheSevenChecksInsteadOfNotAvailable() {
+        // the six checks above plus the pile punching row (passes, so the failed count stays 2)
         val s = pileDrawingSummary(result)
-        assertEquals(6, s.safetyChecks.size)
+        assertEquals(7, s.safetyChecks.size)
         assertEquals(2, s.failedCheckCount)
         assertEquals(0, s.notAssessedCheckCount)
     }

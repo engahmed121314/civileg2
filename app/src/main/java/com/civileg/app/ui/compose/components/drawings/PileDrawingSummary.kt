@@ -16,55 +16,67 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
     val loadPerPile = result.axialLoad / result.numberOfPiles
     val allowablePerPile = result.capacityResult.allowableCapacity * result.groupResult.efficiencyFactor
     val axialDemandPerPile = loadPerPile + result.negativeSkinFriction
-    val checks = listOf(
-        GenericSafetyCheck(
-            name = "Pile axial capacity (load + dragload)",
-            calculated = axialDemandPerPile,
-            limit = allowablePerPile,
-            unit = "kN",
-            // PILE-NA-1: rock/mixed capacity has no sourced method: shown, never a pass, never a failure
-            passed = !result.capacityNotAssessed && axialDemandPerPile <= allowablePerPile,
-            notAssessed = result.capacityNotAssessed
-        ),
-        GenericSafetyCheck(
+    // Nov 29 rule: a check that is not computed is left out of the list (no NOT ASSESSED row); the plain note stays in the
+    // warnings (PILE_CAP_NOT_ASSESSED_NOTE / PILE_CAPACITY_NOT_ASSESSED_NOTE) that the sheet prints under codeNotes.
+    val checks = buildList {
+        if (!result.capacityNotAssessed) {
+            add(GenericSafetyCheck(
+                name = "Pile axial capacity (load + dragload)",
+                calculated = axialDemandPerPile,
+                limit = allowablePerPile,
+                unit = "kN",
+                passed = axialDemandPerPile <= allowablePerPile
+            ))
+        }
+        add(GenericSafetyCheck(
             name = "Settlement",
             calculated = result.settlementResult.totalSettlement,
             limit = result.settlementResult.allowableSettlement,
             unit = "mm",
             passed = result.settlementResult.isOk
-        ),
-        GenericSafetyCheck(
-            name = "Cap punching shear",
-            calculated = cap.punchingShearStress,
-            limit = cap.punchingShearCapacity,
-            unit = "MPa",
-            passed = !result.capChecksNotAssessed && cap.punchingShearOk,
-            notAssessed = result.capChecksNotAssessed
-        ),
-        GenericSafetyCheck(
-            name = "Cap one-way shear",
-            calculated = cap.beamShearStress,
-            limit = cap.beamShearCapacity,
-            unit = "MPa",
-            passed = !result.capChecksNotAssessed && cap.beamShearOk,
-            notAssessed = result.capChecksNotAssessed
-        ),
-        GenericSafetyCheck(
+        ))
+        if (!result.capChecksNotAssessed) {
+            add(GenericSafetyCheck(
+                name = "Cap punching shear",
+                calculated = cap.punchingShearStress,
+                limit = cap.punchingShearCapacity,
+                unit = "MPa",
+                passed = cap.punchingShearOk
+            ))
+            if (cap.pilePunchingCapacity > 0.0) {
+                add(GenericSafetyCheck(
+                    name = "Cap pile punching shear",
+                    calculated = cap.pilePunchingStress,
+                    limit = cap.pilePunchingCapacity,
+                    unit = "MPa",
+                    passed = cap.pilePunchingOk
+                ))
+            }
+            add(GenericSafetyCheck(
+                name = "Cap one-way shear",
+                calculated = cap.beamShearStress,
+                limit = cap.beamShearCapacity,
+                unit = "MPa",
+                passed = cap.beamShearOk
+            ))
+        }
+        add(GenericSafetyCheck(
             name = "Lateral load",
             calculated = result.lateralLoad,
             limit = result.lateralCapacity,
             unit = "kN",
             passed = result.lateralUtilizationRatio <= 1.0
-        ),
-        GenericSafetyCheck(
-            name = "Pile longitudinal steel",
-            calculated = result.pileReinforcement.ratio * 100.0,
-            limit = 4.0,
-            unit = "%",
-            passed = !result.capChecksNotAssessed && result.pileReinforcement.isSafe,
-            notAssessed = result.capChecksNotAssessed
-        )
-    )
+        ))
+        if (!result.capChecksNotAssessed) {
+            add(GenericSafetyCheck(
+                name = "Pile longitudinal steel",
+                calculated = result.pileReinforcement.ratio * 100.0,
+                limit = 4.0,
+                unit = "%",
+                passed = result.pileReinforcement.isSafe
+            ))
+        }
+    }
     return DrawingResultSummary(
         isSafe = result.isSafe,
         // A pile design is never code-accepted yet (PileQualification): the sheet must not print SAFE for it.

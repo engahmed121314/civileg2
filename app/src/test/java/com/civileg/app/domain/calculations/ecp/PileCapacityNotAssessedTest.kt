@@ -37,9 +37,9 @@ class PileCapacityNotAssessedTest {
             assertTrue("axial ratio $axialRatio is large", axialRatio > 5.0)
             assertTrue("utilisation ${r.utilizationRatio} excludes the unassessed axial ratio", r.utilizationRatio < axialRatio)
         }
-        val axialRow = pileDrawingSummary(r).safetyChecks.first { it.name.startsWith("Pile axial") }
-        assertTrue(axialRow.notAssessed)
-        assertFalse(axialRow.passed)
+        // Nov 29 rule: no NOT ASSESSED row, only the plain note in the warnings
+        assertTrue(pileDrawingSummary(r).safetyChecks.none { it.name.startsWith("Pile axial") })
+        assertEquals(0, pileDrawingSummary(r).notAssessedCheckCount)
     }
 
     @Test fun ecpRock() = check(ECPPileFoundation().designPile(rock))
@@ -52,7 +52,7 @@ class PileCapacityNotAssessedTest {
         val r = ECPPileFoundation().designPile(PileInput())
         assertFalse(r.capacityNotAssessed)
         assertFalse(r.warnings.contains(PILE_CAPACITY_NOT_ASSESSED_NOTE))
-        assertFalse(pileDrawingSummary(r).safetyChecks.first { it.name.startsWith("Pile axial") }.notAssessed)
-        assertEquals(6, pileDrawingSummary(r).safetyChecks.size)
+        assertTrue(pileDrawingSummary(r).safetyChecks.any { it.name.startsWith("Pile axial") })
+        assertEquals(7, pileDrawingSummary(r).safetyChecks.size)
     }
 }
