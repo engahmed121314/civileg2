@@ -25,7 +25,7 @@ class FlatSlabSampleUiTest {
             k.setField("Slab Thk (mm)", "250"); design("1")
             k.expect("1", "Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
                 "10.06", "30.00", "Punching, concrete only (Eq 4-46): studs required", "Punching shear with studs (Eq 4-47)",
-                "Flat Slab Bar Bending Schedule")
+                "جدول حصر حديد البلاطة المسطحة")
             k.tapClickable(k.L("Plan View")); k.shot("1-plan"); k.tapClickable(k.L("View All"))
             k.export("1-ecp-default", k.L("PDF Report"))
         }
@@ -45,16 +45,16 @@ class FlatSlabSampleUiTest {
         }
         k.step("1-sbc") {
             k.tapClickable(hasText("SBC 304")); design("1s")
-            k.expect("1s", "0.995", "Table 22.6.5.2", "22.6.6", "22.6.8", "1.52", "20.83", "NOT ISSUED")
+            k.expect("1s", "99%", "Utilization Ratio", "931.6 / 708.0 kN", "Table 22.6.5.2", "22.6.6", "22.6.8", "1.52", "20.83", "جدول حصر الحديد وكمية الحديد غير مُصدَرة")
             k.tapClickable(k.L("Plan View")); k.shot("1s-plan"); k.tapClickable(k.L("View All"))
         }
         k.step("1-aci") {
             k.tapClickable(hasText("ACI 318")); design("1a")
-            k.expect("1a", "0.995", "1.52", "ACI 318-14 evaluated from SBC 304-CR-18 text")
+            k.expect("1a", "99%", "931.6 / 708.0 kN", "1.52", "ACI 318-14 evaluated from SBC 304-CR-18 text")
         }
         k.step("2-ecp-unsafe") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "150"); design("2")
-            k.expect("2", "665.0 / 349.1", "FAIL", "71.42", "30.00")
+            k.expect("2", "665.0 / 349.1", "FAIL", "238%", "71.42", "30.00")
             k.expectAbsent("2", "the punching section d/2 beyond the reinforced zone")
             k.export("2-ecp-failing", k.L("PDF Report"))
         }
@@ -62,10 +62,10 @@ class FlatSlabSampleUiTest {
         k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
         k.step("3-ecp-pair") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "250"); design("3a"); k.expect("3a", "10.06")
-            k.setField("Slab Thk (mm)", "300"); design("3b"); k.expect("3b", "0.999", "6.23"); k.shot("3b-viewall")
+            k.setField("Slab Thk (mm)", "300"); design("3b"); k.expect("3b", "99%", "936.7 / 1017.3 kN", "6.23"); k.shot("3b-viewall")
         }
-        k.step("3-sbc") { k.tapClickable(hasText("SBC 304")); design("3s"); k.expect("3s", "0.993", "0.43") }
-        k.step("3-aci") { k.tapClickable(hasText("ACI 318")); design("3ac"); k.expect("3ac", "0.993", "0.43") }
+        k.step("3-sbc") { k.tapClickable(hasText("SBC 304")); design("3s"); k.expect("3s", "99%", "995.1 / 945.5 kN", "0.43") }
+        k.step("3-aci") { k.tapClickable(hasText("ACI 318")); design("3ac"); k.expect("3ac", "99%", "995.1 / 945.5 kN", "0.43") }
         k.finish()
     }
 }
