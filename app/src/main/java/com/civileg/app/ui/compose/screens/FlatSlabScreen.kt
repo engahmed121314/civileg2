@@ -92,6 +92,15 @@ fun FlatSlabScreen(
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
 
+    // Any input change invalidates the displayed result (and its drawing/PDF capture,
+    // which read the raw fields): clear it so stale results can never be shown or exported.
+    LaunchedEffect(
+        lx, ly, slabThickness, columnWidth, columnDepth, dropThickness, dropSizeX, dropSizeY,
+        fcu, fy, liveLoad, floorFinish, clearCover, panelType, designMethod, designCode, showDropInputs
+    ) {
+        viewModel.clearResult()
+    }
+
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(errorMsg) {

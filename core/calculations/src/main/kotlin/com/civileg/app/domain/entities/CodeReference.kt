@@ -9,7 +9,7 @@ object CodeReference {
     // === الكود المصري ECP 203 ===
     object ECP {
         // الأعمدة
-        const val COLUMN_AXIAL = "ECP 203-2020 Eq. 4-12-a (checked against the supplied edition; valid for e <= max(0.05t, 20 mm))"
+        const val COLUMN_AXIAL = "ECP 203-2025 Eq. 4-12-a (checked against the supplied edition; valid for e <= max(0.05t, 20 mm))"
         const val COLUMN_REINFORCEMENT_MIN = "ECP 203: Section 4-2-5-1 (ρmin = 0.8%) (clause not verified)"
         const val COLUMN_REINFORCEMENT_MAX = "ECP 203: Section 4-2-5-2 (ρmax = 8%) (clause not verified)"
         const val COLUMN_TIES = "ECP 203: Section 4-2-6 (clause not verified)"

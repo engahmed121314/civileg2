@@ -19,7 +19,7 @@ class ECPColumnTest {
             loadCombination = LoadCombination.DEAD_LIVE
         )
         
-        // Hand case, ECP 203-2020 Eq. [4-12-a]:
+        // Hand case, ECP 203-2025 Eq. [4-12-a]:
         // 0.35*25*(90000-1200) + 0.67*420*1200 = 777000 + 337680 = 1114680 N
         val expected = 1114.68 // kN
         

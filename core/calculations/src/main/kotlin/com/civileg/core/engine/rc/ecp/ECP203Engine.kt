@@ -15,8 +15,8 @@ import kotlin.math.sqrt
  * Pure Kotlin — Zero Android / Zero UI dependencies.
  *
  * المراجع المعتمدة:
- * - ECP 203-2020 الباب الرابع (تصميم القطاعات الخرسانية بطريقة حالات الحدود Ultimate Limit State)
- * - ECP 203-2020 الباب السادس (الأعمدة النحيفة Slender Columns والترخيم)
+ * - ECP 203-2025 الباب الرابع (تصميم القطاعات الخرسانية بطريقة حالات الحدود Ultimate Limit State)
+ * - ECP 203-2025 الباب السادس (الأعمدة النحيفة Slender Columns والترخيم)
  */
 object ECP203Engine {
 

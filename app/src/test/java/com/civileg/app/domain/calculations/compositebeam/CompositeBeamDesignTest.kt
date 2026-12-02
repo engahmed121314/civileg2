@@ -7,9 +7,16 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Golden vectors re-derived by hand from the printed AISC 360-16 Chapter I text
+ * (I3.1a effective width, I3.2a phi_b = 0.90 plastic distribution, I8-1 stud
+ * strength with Rg = 1.0 / Rp = 0.75 for studs welded directly to the flange),
+ * with fc' = 0.8*fcu per the app-wide convention. No expected value is copied
+ * from engine output.
+ */
 class CompositeBeamDesignTest {
 
-    private fun input(code: CompositeDesignCode = CompositeDesignCode.ACI): CompositeBeamInput =
+    private fun input(code: CompositeDesignCode = CompositeDesignCode.AISC_LRFD): CompositeBeamInput =
         CompositeBeamInput(
             code = code,
             spanM = 8.0,
@@ -32,84 +39,55 @@ class CompositeBeamDesignTest {
         )
 
     @Test
-    fun effectiveWidthAciLimitedBySpanQuarter() {
+    fun effectiveWidthIsSpanQuarterOrSpacingOnly() {
+        // I3.1a: min(L/4, s) = min(2000, 3000); no slab-thickness term.
         assertEquals(2000.0, CompositeBeamDesign.effectiveWidthMm(input()), 1e-9)
-    }
-
-    @Test
-    fun effectiveWidthEcpLimitedBySlabWidth() {
-        assertEquals(1640.0, CompositeBeamDesign.effectiveWidthMm(input(CompositeDesignCode.ECP)), 1e-9)
-    }
-
-    @Test
-    fun effectiveWidthLimitedByBeamSpacing() {
-        val result = CompositeBeamDesign.effectiveWidthMm(input().copy(beamSpacingM = 0.5))
-        assertEquals(500.0, result, 1e-9)
-    }
-
-    @Test
-    fun concreteDesignStrengthFollowsCode() {
-        assertEquals(25.5, CompositeBeamDesign.concreteDesignStrengthMPa(input()), 1e-9)
+        assertEquals(500.0, CompositeBeamDesign.effectiveWidthMm(input().copy(beamSpacingM = 0.5)), 1e-9)
+        // Flange width and slab thickness play no role in I3.1a.
         assertEquals(
-            13.4,
-            CompositeBeamDesign.concreteDesignStrengthMPa(input(CompositeDesignCode.ECP)),
+            2000.0,
+            CompositeBeamDesign.effectiveWidthMm(input().copy(steelFlangeWidthMm = 400.0, slabThicknessMm = 200.0)),
             1e-9
         )
     }
 
     @Test
-    fun beta1DependsOnConcreteStrength() {
-        val aci = input()
-        assertEquals(0.8357142857142857, CompositeBeamDesign.beta1(aci), 1e-9)
-        assertEquals(
-            0.6928571429,
-            CompositeBeamDesign.beta1(aci.copy(concreteStrengthMPa = 50.0)),
-            1e-6
-        )
-        assertEquals(
-            0.65,
-            CompositeBeamDesign.beta1(aci.copy(concreteStrengthMPa = 60.0)),
-            1e-9
-        )
-        assertEquals(
-            0.65,
-            CompositeBeamDesign.beta1(
-                input(CompositeDesignCode.ECP).copy(concreteStrengthMPa = 60.0)
-            ),
-            1e-9
-        )
+    fun concreteDesignStrengthUsesCylinderFromCube() {
+        // fc' = 0.8*30 = 24; plastic block stress 0.85*fc' = 20.4 MPa.
+        assertEquals(20.4, CompositeBeamDesign.concreteDesignStrengthMPa(input()), 1e-9)
+        assertEquals(24.0, CompositeBeamDesign.cylinderStrengthMPa(input()), 1e-9)
+    }
+
+    @Test
+    fun concreteModulusUsesCylinderStrength() {
+        // 4700*sqrt(24) for normal-weight concrete.
+        assertEquals(4700.0 * kotlin.math.sqrt(24.0), CompositeBeamDesign.concreteModulusMPa(input()), 1e-9)
+    }
+
+    @Test
+    fun shearStudCapacityMatchesEqI8_1WithRgRp() {
+        // Asa = pi*19^2/4 = 283.529 mm2; Ec = 23025.2 MPa.
+        // concrete: 0.5*283.529*sqrt(24*23025.2) = 105.38 kN
+        // steel:    Rg*Rp*Asa*Fu = 1.0*0.75*283.529*450 = 95.69 kN  <- governs
+        assertEquals(95.6909, CompositeBeamDesign.shearStudCapacityKN(input()), 0.001)
     }
 
     @Test
     fun fullShearConnectionForceIsMinimumOfSteelAndConcrete() {
+        // min(8000*345/1000, 20.4*2000*120/1000) = min(2760, 4896)
         assertEquals(2760.0, CompositeBeamDesign.fullShearConnectionForceKN(input()), 1e-9)
-        assertEquals(
-            2637.12,
-            CompositeBeamDesign.fullShearConnectionForceKN(input(CompositeDesignCode.ECP)),
-            1e-6
-        )
-    }
-
-    @Test
-    fun shearStudCapacityAciMatchesCodeFormula() {
-        assertEquals(124.5825, CompositeBeamDesign.shearStudCapacityKN(input()), 0.001)
-    }
-
-    @Test
-    fun shearStudCapacityEcpUsesUltimateStrength() {
-        assertEquals(
-            102.0703,
-            CompositeBeamDesign.shearStudCapacityKN(input(CompositeDesignCode.ECP)),
-            0.001
-        )
     }
 
     @Test
     fun designProducesCapacityAndUtilization() {
         val result = CompositeBeamDesign.design(input())
         assertNotNull(result)
-        assertTrue(result.flexuralCapacityKNm > 0.0)
-        assertTrue(result.momentUtilization in 0.1..1.0)
+        // a = 2760e3/(20.4*2000) = 67.647 mm; Mn = 2760*(250+120-33.82)/1000 = 927.85;
+        // phiMn = 0.9*Mn = 835.06; Mu = 42.288*8^2/8 = 338.30; util = 0.4051.
+        assertEquals(67.6471, result.compressionBlockDepthMm, 1e-3)
+        assertEquals(835.0624, result.flexuralCapacityKNm, 1e-3)
+        assertEquals(338.304, result.designMomentKNm, 1e-6)
+        assertEquals(0.405124, result.momentUtilization, 1e-5)
         assertTrue(result.flexureOk)
         assertTrue(result.deflectionOk)
     }
@@ -117,8 +95,9 @@ class CompositeBeamDesignTest {
     @Test
     fun fullConnectionRequiredStudsAndRows() {
         val result = CompositeBeamDesign.design(input())
-        assertEquals(23, result.requiredStuds)
-        assertEquals(12, result.requiredStudRows)
+        // ceil(2760 / 95.6909) = 29; rows = ceil(29/2) = 15
+        assertEquals(29, result.requiredStuds)
+        assertEquals(15, result.requiredStudRows)
         assertEquals(result.requiredStuds, result.providedStuds)
     }
 
@@ -129,15 +108,19 @@ class CompositeBeamDesignTest {
             input().copy(partialShearConnectionRatio = 0.5)
         )
         assertEquals(full.fullShearConnectionForceKN / 2.0, partial.designShearConnectionForceKN, 1e-9)
-        assertEquals(12, partial.requiredStuds)
+        // ceil(1380 / 95.6909) = 15
+        assertEquals(15, partial.requiredStuds)
         assertTrue(partial.flexuralCapacityKNm < full.flexuralCapacityKNm)
         assertTrue(partial.notes.any { it.contains("Partial shear connection") })
     }
 
     @Test
-    fun partialConnectionBelowFortyPercentRejected() {
+    fun nonPositivePartialConnectionRejected() {
         assertThrows(IllegalArgumentException::class.java) {
-            input().copy(partialShearConnectionRatio = 0.3)
+            input().copy(partialShearConnectionRatio = 0.0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            input().copy(partialShearConnectionRatio = 1.2)
         }
     }
 
@@ -159,27 +142,33 @@ class CompositeBeamDesignTest {
     fun designMomentMatchesSimplySupportedFormula() {
         val base = input()
         val expected = CompositeBeamDesign.factoredLoadKNPerM(base) * 64.0 / 8.0
-        assertEquals(
-            expected,
-            CompositeBeamDesign.designMomentKNm(base),
-            1e-9
-        )
+        assertEquals(expected, CompositeBeamDesign.designMomentKNm(base), 1e-9)
+        // dead = 24*0.12*3 + 2*3 + 0.6 = 15.24; live = 15; wu = 1.2*15.24 + 1.6*15 = 42.288
         assertEquals(338.304, CompositeBeamDesign.designMomentKNm(base), 1e-6)
         assertEquals(338.304, CompositeBeamDesign.design(base).designMomentKNm, 1e-6)
     }
 
     @Test
-    fun ecpFactoredMomentExceedsAciForSameDeadLoad() {
-        val aciMoment = CompositeBeamDesign.design(input()).designMomentKNm
-        val ecpMoment = CompositeBeamDesign.design(input(CompositeDesignCode.ECP)).designMomentKNm
-        assertTrue(ecpMoment > aciMoment)
+    fun ecpLoadOptionFactorsDeadHigherThanLrfd() {
+        val lrfdMoment = CompositeBeamDesign.design(input()).designMomentKNm
+        val ecpLoadsMoment = CompositeBeamDesign.design(input(CompositeDesignCode.AISC_ECP_LOADS)).designMomentKNm
+        // wu = 1.4*15.24 + 1.6*15 = 45.336 -> M = 362.688 > 338.304
+        assertEquals(362.688, ecpLoadsMoment, 1e-6)
+        assertTrue(ecpLoadsMoment > lrfdMoment)
+        // Member strength is unchanged between the two options (AISC Chapter I in both).
+        assertEquals(
+            CompositeBeamDesign.design(input()).flexuralCapacityKNm,
+            CompositeBeamDesign.design(input(CompositeDesignCode.AISC_ECP_LOADS)).flexuralCapacityKNm,
+            1e-9
+        )
     }
 
     @Test
     fun deflectionWithinLimitForTypicalBeam() {
         val result = CompositeBeamDesign.design(input())
-        assertTrue(result.deflectionMm > 0.0)
-        assertTrue(result.deflectionMm < result.deflectionLimitMm)
+        // Itr = 1.0211e9 mm4; delta = 5*30.24*8000^4/(384*210000*Itr) = 7.52 mm < 22.22 mm
+        assertEquals(7.521, result.deflectionMm, 0.001)
+        assertEquals(22.2222, result.deflectionLimitMm, 1e-3)
         assertTrue(result.deflectionOk)
     }
 
@@ -202,7 +191,7 @@ class CompositeBeamDesignTest {
         val base = input()
         val result = CompositeBeamDesign.design(base)
         assertTrue(result.transformedInertiaMm4 > base.steelBeamInertiaMm4)
-        assertTrue(result.modularRatio > 0.0)
+        assertEquals(210000.0 / (4700.0 * kotlin.math.sqrt(24.0)), result.modularRatio, 1e-6)
         assertTrue(result.concreteModulusMPa > 0.0)
     }
 
@@ -216,7 +205,7 @@ class CompositeBeamDesignTest {
     @Test
     fun shallowStudTriggersHeightWarning() {
         val result = CompositeBeamDesign.design(input().copy(shearStudHeightMm = 50.0))
-        assertTrue(result.warnings.any { it.contains("4 times") })
+        assertTrue(result.warnings.any { it.contains("4 stud diameters") && it.contains("AISC 360-16 I8.2") })
     }
 
     @Test

@@ -191,7 +191,7 @@ private class AdvancedFormState {
     var slPrestressType by mutableStateOf(PrestressType.POSTTENSIONED)
 
     // Composite beam
-    var compositeCode by mutableStateOf(CompositeDesignCode.ECP)
+    var compositeCode by mutableStateOf(CompositeDesignCode.AISC_LRFD)
     var cSpan by mutableStateOf("8.0")
     var cSpacing by mutableStateOf("3.0")
     var cSlab by mutableStateOf("120")
@@ -989,7 +989,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.compositeContent(
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumField("Steel fy (MPa)", form.cSteelFy, Modifier.weight(1f)) { form.cSteelFy = it }
-            NumField("Concrete f'c (MPa)", form.cFcu, Modifier.weight(1f)) { form.cFcu = it }
+            NumField("Concrete fcu (MPa)", form.cFcu, Modifier.weight(1f)) { form.cFcu = it }
         }
     }
     item {
@@ -1178,14 +1178,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
         item { StatusBanner(result.isSafe) }
         item {
             ResultCard("Analysis / التحليل") {
-                ResultRow("Classification ln/h", fmt(result.spanToDepthRatio, 2))
+                ResultRow(result.classificationBasis, fmt(result.spanToDepthRatio, 2))
                 ResultRow("Limit", fmt(result.spanToDepthLimit, 2))
                 ResultRow("Deep beam", yesNo(result.isDeepBeam))
                 ResultRow("Factored moment", "${fmt(result.factoredMoment)} kN·m")
                 ResultRow("Factored shear", "${fmt(result.factoredShear)} kN")
-                ResultRow("Strut angle", "${fmt(result.strutAngleDeg, 1)}°")
-                ResultRow("Strut force", "${fmt(result.strutForce)} kN")
-                ResultRow("Strut capacity", "${fmt(result.strutCapacity)} kN")
+                if (!result.strutAngleDeg.isNaN()) {
+                    ResultRow("Strut angle", "${fmt(result.strutAngleDeg, 1)}°")
+                    ResultRow("Strut force", "${fmt(result.strutForce)} kN")
+                    ResultRow("Strut capacity", "${fmt(result.strutCapacity)} kN")
+                }
             }
         }
         item {
@@ -1193,10 +1195,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
                 ResultRow("Tie force", "${fmt(result.tieForce)} kN")
                 ResultRow("Tie area required", "${fmt(result.tieAreaRequired, 0)} mm²")
                 ResultRow("Tie area provided", "${fmt(result.tieAreaProvided, 0)} mm²")
-                ResultRow("Minimum reinforcement", "${fmt(result.minimumReinforcement, 0)} mm²")
+                if (!result.minimumReinforcement.isNaN()) {
+                    ResultRow("Minimum tie reinforcement", "${fmt(result.minimumReinforcement, 0)} mm²")
+                }
                 ResultRow("Shear capacity", "${fmt(result.shearCapacity)} kN")
-                ResultRow("Bearing stress", "${fmt(result.bearingStress)} MPa")
-                ResultRow("Bearing capacity", "${fmt(result.bearingCapacity)} MPa")
+                ResultRow("Max shear capacity", "${fmt(result.maxShearCapacity)} kN")
+                if (!result.bearingStress.isNaN()) {
+                    ResultRow("Bearing stress", "${fmt(result.bearingStress)} MPa")
+                    ResultRow("Bearing capacity", "${fmt(result.bearingCapacity)} MPa")
+                }
             }
         }
         item { ChecksCard(result.checks.map { UiCheck(it.name, it.calculated, it.limit, it.unit, it.passed) }) }
