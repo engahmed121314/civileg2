@@ -69,13 +69,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         rule.waitForIdle()
     }
 
+    /** After an export the viewer/chooser can cover the app; press Back until the compose hierarchy is there again. */
+    fun heal() {
+        if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList()).isEmpty())
+            runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+    }
     fun scrollTo(m: SemanticsMatcher) {
         rule.waitUntil(20000) {
+            heal()
             runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m) }
             rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
         }
         rule.waitForIdle()
     }
+    /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
+    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     fun tapClickable(m: SemanticsMatcher) {
@@ -95,7 +103,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (exists(m)) { rule.waitForIdle(); return }
-            runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() } }
+            smallUp()
             rule.waitForIdle()
         }
         throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
@@ -142,7 +150,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             seen.addAll(allTexts().filter { it.isNotBlank() })
             stable = if (seen.size == before) stable + 1 else 0
             if (stable >= 3) return@repeat
-            runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() } }
+            smallUp()
             rule.waitForIdle()
         }
         lastDump = seen.joinToString("\n")
@@ -150,8 +158,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         return lastDump
     }
 
+    private val aliases = listOf(
+        "NOT ASSESSED: this case cannot be verified here" to "غير مُقيّم: لا يمكن التحقق من هذه الحالة هنا",
+        "NOT ASSESSED" to "غير مُقيّم",
+        "UNSAFE (FAIL)" to "غير آمن (فشل)")
+    private fun norm(t: String) = t.replace(Regex("\\s+"), "")
+    /** True when the dump holds the text, its Arabic resource translation, a known verdict alias, or the same text ignoring whitespace (T10@195 vs T10 @ 195 mm is a prefix match here). */
+    fun dumpHas(p: String): Boolean {
+        val cands = listOfNotNull(p, enToAr[p]) + aliases.filter { p.startsWith(it.first) }.map { p.replace(it.first, it.second) }
+        val nd = norm(lastDump)
+        return cands.any { lastDump.contains(it) || nd.contains(norm(it)) }
+    }
     fun expect(case: String, vararg parts: String) {
-        for (p in parts) if (!lastDump.contains(p)) failures += "EXPECT $case: text not found: $p"
+        for (p in parts) if (!dumpHas(p)) failures += "EXPECT $case: text not found: $p"
     }
     fun expectAbsent(case: String, vararg parts: String) {
         for (p in parts) if (lastDump.contains(p)) failures += "EXPECT $case: text unexpectedly present: $p"
