@@ -352,7 +352,6 @@ fun DesignsBOQContent(
                         )
                     }
                 }
-                }
             }
             items(projectDesigns) { design ->
                 val isSelected = design.id == selectedDesignId
