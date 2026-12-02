@@ -3124,7 +3124,7 @@ class CalculatorEngine @Inject constructor(
      * ECP 201 / ASCE 7 / SBC 301 seismic design implementations.
      */
     fun calculateSeismicLoads(input: SeismicInput, code: DesignCode = DesignCode.ECP): SeismicResult {
-        // Only the ECP 201 path is sourced (Farghal notes). ACI/ASCE zone->SDS values were invented and
+        // Only the ECP 201 path is sourced (the lecture notes). ACI/ASCE zone->SDS values were invented and
         // the legacy SBC engine is marked unverified: neither may produce a number here.
         if (code != DesignCode.ECP) {
             throw UnsupportedOperationException("Seismic loads for $code are withheld: no sourced inputs (ECP 201 only here)")

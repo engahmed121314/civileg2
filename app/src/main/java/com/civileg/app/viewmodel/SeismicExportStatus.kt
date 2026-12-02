@@ -4,7 +4,7 @@ import com.civileg.app.domain.calculations.base.SeismicBaseShearResult
 import com.civileg.app.domain.entities.GenericSafetyCheck
 
 /**
- * One verdict contract for seismic output. Source-supported checks: ECP 201 base shear (Farghal notes)
+ * One verdict contract for seismic output. Source-supported checks: ECP 201 base shear (the lecture notes)
  * and the SBC 301 height limit. Equivalent-SDOF roof displacement is an indicative estimate, not a
  * multi-storey interstorey drift check; stability, P-delta and member checks are not assessed.
  * Verdict: FAIL when a source-supported check failed, otherwise INCOMPLETE. Never PASS.

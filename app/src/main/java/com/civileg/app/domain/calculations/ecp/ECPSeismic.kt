@@ -9,13 +9,13 @@ import kotlin.math.*
 /**
  * التصميم الزلزالي حسب الكود المصري للأحمال ECP 201-2012 — طريقة الحمل الاستاتيكي المكافئ.
  *
- * المصدر: مذكرة م. أحمد فرجال "Lateral Loads (Seismic & Wind)" التي تعرض جداول ومعادلات
+ * المصدر: مذكرات المحاضرة "Lateral Loads (Seismic & Wind)" التي تعرض جداول ومعادلات
  * ECP 201-2012 (الكود نفسه غير متوفر بصيغة PDF؛ الجداول في المذكرة منقولة عن الكود بأرقامها):
  *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة
  *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
  *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
  *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
- *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: Afifi & Ahmed 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
+ *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
  *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
  *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
  *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
@@ -29,12 +29,12 @@ import kotlin.math.*
  *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
  */
 class ECPSeismic(
-    /** Ct of T1 = Ct × H^0.75 by structural system (Farghal notes). Default: RC moment frames. */
+    /** Ct of T1 = Ct × H^0.75 by structural system (the lecture notes). Default: RC moment frames. */
     private val ct: Double = 0.075,
     /**
      * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
-     * 2 storeys (secondary source: Afifi & Ahmed, 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
-     * Farghal notes show only the period test). null = unknown: lambda = 1.00 (conservative).
+     * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
+     * the lecture notes show only the period test). null = unknown: lambda = 1.00 (conservative).
      */
     private val storeys: Int? = null
 ) : SeismicDesign {
@@ -71,7 +71,7 @@ class ECPSeismic(
     private fun soilParams(soilType: SoilType): SoilParameters =
         SOIL_PARAMS[soilType]
             ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, Farghal notes); " +
+                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, the lecture notes); " +
                     "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
             )
 
