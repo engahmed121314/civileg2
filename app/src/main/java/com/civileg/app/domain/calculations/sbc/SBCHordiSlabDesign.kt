@@ -26,17 +26,10 @@ import kotlin.math.*
 class SBCHordiSlabDesign : HordiSlabDesign {
 
     companion object {
-<<<<<<< HEAD
         // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a), printed)
-=======
-        // SBC 304 material safety factors
-
-        // SBC 304 strength reduction factors
->>>>>>> origin/master
         private const val PHI_FLEXURE = 0.9
 
         // SBC 304 limits
-<<<<<<< HEAD
         /** Keeps a number+unit run left-to-right inside an Arabic sentence (Unicode LTR isolate). */
         private fun ltr(s: String) = "\u2066" + s + "\u2069"
 
@@ -47,15 +40,6 @@ class SBCHordiSlabDesign : HordiSlabDesign {
          * not-exposed joist value is the reported minimum; weather exposure raises it to
          * 40/50 mm by bar diameter and cast-against-ground to 75 mm (same table). */
         private const val COVER_MIN_JOIST = 20.0        // mm
-=======
-        private const val MIN_RIB_WIDTH = 100.0        // mm — SBC 304 §6.4
-        private const val MIN_TOPPING = 50.0            // mm — SBC (أعلى من ACI بسبب المناخ الحار)
-        private const val MAX_RIB_SPACING = 700.0       // mm
-        private const val MIN_REIN_RATIO = 0.002        // topping mesh legacy floor; rib min per 9.6.1.2 (see design body)
-        private const val COVER_INTERIOR = 40.0         // mm — SBC 304 §7.7
-        private const val COVER_CORROSIVE = 65.0        // mm — المناطق الساحلية
-        private const val COVER_SEISMIC = 50.0          // mm — المناطق الزلزالية
->>>>>>> origin/master
         private const val EPSILON_CU = 0.003
         private const val ES = 200000.0                 // MPa
     }
@@ -121,7 +105,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // 2. Material Properties (SBC 304)
         // ══════════════════════════════════════════════════════════════════
-        // SBC 304 follows ACI 318: f'c = 0.8 × fcu (cube-to-cylinder); fy direct, no gamma factors
+        // SBC 304 follows ACI 318: f'c = 0.8 × fcu (cube-to-cylinder)
         val fc = 0.8 * fcu
 
         // Input contract: the caller-supplied cover drives the geometry. The Table 20.6.1.3.1
@@ -164,17 +148,12 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             rhoBal * 0.9  // fallback to near-balanced
         }
 
-<<<<<<< HEAD
         // SBC 304-CR-2018 9.6.1.2: As,min = the greater of (a) 0.25*sqrt(f'c)/fy
         // and (b) 1.4/fy, times bw*d. The rib is a nonprestressed beam (Chapter 9 limits apply;
         // 9.8.1 does not exempt joists), so the one-way-slab ratio of Table 7.6.1.1 is not the rib
         // rule; and once leg (b) is present the legacy 0.002 can never govern (1.4/fy < 0.002 would
         // need fy > 700 MPa, beyond any bar grade the app offers).
         val rhoMin = max(0.25 * sqrt(fc) / fy, 1.4 / fy)
-=======
-        // Rib minimum steel — SBC 304 §9.6.1.2 (printed p.67): greater of 0.25*sqrt(fc')/fy and 1.4/fy
-        val rhoMin = max(1.4 / fy, 0.25 * sqrt(fc) / fy)
->>>>>>> origin/master
         val rhoFinal = max(rho, rhoMin)
         val asRequired = rhoFinal * b * d
 
@@ -216,17 +195,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         //    Table 24.4.3.2 ratio of GROSS topping area (0.0020 for fy < 420; for fy >= 420 the
         //    greater of 0.0018*420/fy and 0.0014); 24.4.3.3 spacing cap = the lesser of 4h and 300 mm.
         // ══════════════════════════════════════════════════════════════════
-<<<<<<< HEAD
         val sTempRatio = if (fy < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fy, 0.0014)
         val toppingMinAs = sTempRatio * 1000.0 * toppingThickness  // mm²/m, gross-area basis
         val toppingBarDia = 8.0  // declared assumption: typical mesh bar; the code fixes the ratio, not the diameter
-=======
-        val toppingD = toppingThickness - coverMm - 4.0  // caller cover + half of assumed 8 mm mesh bar
-        // Topping mesh min steel — SBC 304 Table 7.6.1.1 (printed p.48): ratio by fy of GROSS topping area
-        val rhoMinTopping = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
-        val toppingMinAs = rhoMinTopping * 1000.0 * toppingThickness  // mm²/m
-        val toppingBarDia = 8.0  // typical topping mesh
->>>>>>> origin/master
         val toppingBarArea = PI * toppingBarDia * toppingBarDia / 4.0
         val toppingBarsPerM = ceil(toppingMinAs / toppingBarArea).toInt().coerceAtLeast(1)
         val toppingSpacing = floor(1000.0 / toppingBarsPerM).coerceAtMost(minOf(4.0 * toppingThickness, 300.0))
@@ -247,11 +218,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC 304/ACI conversion)")
-<<<<<<< HEAD
         codeNotes.add("φ_flex = $PHI_FLEXURE (SBC 304-CR-2018 Table 21.2.1(a), printed); no material partial factors (γc/γs) exist in SBC 304-CR-2018")
-=======
-        codeNotes.add("phi per SBC 304 Table 21.2.1 (printed p.169): flexure $PHI_FLEXURE, shear $PHI_SHEAR")
->>>>>>> origin/master
         codeNotes.add("Rib: ${ribWidth.toInt()}×${ribHeight.toInt()}mm, d=${String.format("%.0f", d)}mm")
         codeNotes.add("Rib bar layout: ${ribLayout.sentence}")
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")

@@ -15,19 +15,15 @@ import kotlin.math.PI
 import kotlin.math.sqrt
 
 /**
-<<<<<<< HEAD
  * ECP 203-2025 Hordi/Ribbed/Joist slab rib estimate (supplied primary scan).
-=======
- * ECP 203 Hordi/Ribbed/Joist slab rib estimate (supplied ECP 203-2025 scan; the app labels the edition "ECP 203-2020" in displayed notes).
->>>>>>> origin/master
  *
  * Limit-state format with embedded material factors (γc, γs) — no ACI φ factors.
- *  - Flexure: §4-2-1-2-4-أ Eq. 4-1/4-2 (printed pp.4-4/4-5), equivalent block on the rectangular WEB
+ *  - Flexure: §4-2-1-2-أ Eq. 4-1/4-2, equivalent block on the rectangular WEB
  *    (no T-flange credit in this estimate), lever-arm cap y ≤ 0.95d (doc 4-5),
  *    ductility c/d ≤ Table 4-1 (doc 4-5/4-6).
- *  - Minimum steel: §4-2-1-2-4-ج Eq. 4-9 (printed p.4-10) via EcpMinSteel.
- *  - Shear: §4-2-4-1 concrete-only basis Eq. 4-29 (printed p.4-19) through
- *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-4-1-6-د-2 (printed p.4-23)
+ *  - Minimum steel: §4-2-1-2-ج Eq. 4-9 via ECP2020JoistRules (doc 4-9).
+ *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 (doc 4-18) through
+ *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2
  *    (doc 4-22). The exception only waives the link requirement when eligible;
  *    the code does not prohibit links. Shear reinforcement DESIGN is outside
  *    this engine's scope, so ribs outside the exception or beyond the
@@ -108,7 +104,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val fc = fcu / GAMMA_C
         val fyd = min(fy, 500.0) / GAMMA_S
 
-        // ── Flexure — §4-2-1-2-4-أ, Eq. 4-1/4-2 (printed pp.4-4/4-5; rectangular web, no flange credit) ──
+        // ── Flexure — §4-2-1-2-أ, Eq. 4-1/4-2 (rectangular web, no flange credit) ──
         val Mu = designMoment * 1e6 // N.mm
         val blockK = 0.67 * fc * ribWidth // 0.67·(fcu/γc)·b  [N/mm]
         val disc = blockK * d * blockK * d - 2.0 * blockK * Mu
@@ -128,7 +124,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             asCalc = solved
         }
 
-        // ── Minimum flexural steel — §4-2-1-2-4-ج, Eq. 4-9 (printed p.4-10) ──
+        // ── Minimum flexural steel — §4-2-1-2-ج, Eq. 4-9 (doc 4-9) ──
         val asMin = if (asCalc.isFinite()) {
             ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, totalThickness, d, asCalc, deformed)
         } else Double.POSITIVE_INFINITY
@@ -202,18 +198,18 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             }
         }
 
-        // ── Shear — §4-2-4-1 concrete-only basis (Eq. 4-29, printed p.4-19), shallow-rib exception §4-2-4-1-6-د-2 ──
+        // ── Shear — §4-2-2-1 concrete-only basis, shallow-rib exception §4-2-2-1-6-د-2 ──
         val concreteOnlyEligible = ECP2020JoistRules.concreteOnlyGeometryEligible(totalThickness, toppingThickness, ribWidth)
         val vc = ECP2020JoistRules.concreteOnlyShearKn(fcu, ribWidth, d) // Eq. 4-29
         var shearSafe = true
         if (!concreteOnlyEligible) {
             shearSafe = false
-            warnings.add("Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-4-1-6-د-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
+            warnings.add("Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-2-1-6-د-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
         } else if (designShear > vc) {
             shearSafe = false
-            warnings.add("Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-4-1-6-د-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
+            warnings.add("Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-2-1-6-د-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
         } else {
-            codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-4-1-6-د-2 shallow-rib exception (printed p.4-23)")
+            codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-2-1-6-د-2 shallow-rib exception")
         }
 
         val areaSufficient = com.civileg.app.domain.calculations.utils.HordiBarAdoption
@@ -233,7 +229,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
             warnings.add("Deflection not assessed: ${serv.summary}")
         } else if (!serv.safe) {
-            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-3-1-1, printed p.4-60)")
+            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
@@ -242,11 +238,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         if (!areaSufficient) warnings.add("Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
-<<<<<<< HEAD
         if (!serv.assessed) codeNotes.add("Deflection is not computed here (serviceabilityAssessed=false); this is not a pass")
-=======
-        if (!serv.assessed) codeNotes.add("Deemed deflection check pending input: declare support condition and loading applicability (ECP 203-2025 Table 4-10 gate, printed p.4-65)")
->>>>>>> origin/master
 
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,
