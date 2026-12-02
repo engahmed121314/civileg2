@@ -599,7 +599,7 @@ fun FootingScreen(
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                            AppText(localizedCheckName(check.name), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            AppText(localizedCheckName(check.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
                                             AppText(
                                                 if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
                                                 fontSize = 11.sp,
@@ -607,7 +607,7 @@ fun FootingScreen(
                                             )
                                             if (check.notAssessed) {
                                                 res.assessmentIncomplete.orEmpty().forEach { reason ->
-                                                    AppText(reason, fontSize = 11.sp, color = Color(0xFFEF6C00))
+                                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = Color(0xFFEF6C00))
                                                 }
                                             }
                                         }
