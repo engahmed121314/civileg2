@@ -3203,6 +3203,9 @@
     <string name="fs_design_calcs_title">حسابات التصميم</string>
     <string name="fs_calculating">جارٍ الحساب...</string>
     <string name="fs_bbs_not_issued">جدول حصر الحديد وكمية الحديد غير مُصدَرة: %1$s</string>
+    <string name="fs_bbs_incomplete_exclusions">جدول غير مكتمل (INCOMPLETE)، الإجماليات لا تشمل: %1$s</string>
+    <string name="fs_aci_from_sbc_note">ACI 318-14 مُقيَّم من نص SBC 304-CR-18</string>
+    <string name="fs_warnings_title">تحذيرات</string>
     <string name="pile_calc_steps_title">خطوات حساب الخازوق</string>
     <string name="pile_bbs_title">جدول تسليح الخازوق</string>
     <string name="pile_boq_title">حصر كميات الخازوق</string>

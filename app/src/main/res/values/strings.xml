@@ -3200,6 +3200,9 @@
     <string name="fs_design_calcs_title">Design Calculations</string>
     <string name="fs_calculating">Calculating...</string>
     <string name="fs_bbs_not_issued">Bar bending schedule and steel quantity NOT ISSUED: %1$s</string>
+    <string name="fs_bbs_incomplete_exclusions">INCOMPLETE schedule, totals exclude: %1$s</string>
+    <string name="fs_aci_from_sbc_note">ACI 318-14 evaluated from SBC 304-CR-18 text</string>
+    <string name="fs_warnings_title">Warnings</string>
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
     <string name="pile_boq_title">Pile Bill of Quantities</string>
