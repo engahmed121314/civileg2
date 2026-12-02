@@ -53,8 +53,8 @@ class SBCPileFoundationHandCheckTest {
         assertEquals(0.4760, r.beamShearStress, 0.001)
         assertEquals(0.6246, r.beamShearCapacity, 0.001)
         assertTrue(r.beamShearOk)
-        assertEquals(2725.2, r.flexuralReinforcement.requiredArea, 1.0)
+        assertEquals(5002.02, r.flexuralReinforcement.requiredArea, 1.0)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
-        assertEquals(169.7, r.steelWeight, 0.1)
+        assertEquals(202.03, r.steelWeight, 0.1)
     }
 }

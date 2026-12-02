@@ -49,7 +49,7 @@ class SBCPileCapThicknessIterationTest {
         assertEquals(0.6023738, r.beamShearStress, 0.0005)
         assertEquals(0.6246199, r.beamShearCapacity, 0.0005)
         assertTrue(r.beamShearOk)
-        assertEquals(4245.83, r.flexuralReinforcement.requiredArea, 0.5)
+        assertEquals(12166.06, r.flexuralReinforcement.requiredArea, 0.5)  // 5270 kN.m per direction, upper layer d = 1230
         assertEquals(12252.21, r.flexuralReinforcement.area, 1.0)
         assertTrue(r.flexuralReinforcement.area >= 12042.0)  // min steel 0.0020Ag at the final thickness
     }

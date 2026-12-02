@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
@@ -49,6 +50,8 @@ class SBCPileFoundation : PileFoundationDesign {
         // PileInput has no D/L split, so the service load is factored with 1.7, the upper bound of (b) (all load live).
         // The footnote [1] case 1.2D + 1.6L (special inspection approved) is not offered: no input for it.
         private const val LF_LL = 1.7
+        /** Assumed bar diameter (mm) separating the two reinforcement layers of a cap. */
+        private const val LAYER_OFFSET = 25.0
 
         // Concrete properties
         private const val CONCRETE_UNIT_WEIGHT = 25.0  // kN/m³
@@ -378,51 +381,39 @@ class SBCPileFoundation : PileFoundationDesign {
         val dPile = input.pileDiameter
         val s = input.pileSpacing
 
-        // ── Cap dimensions ────────────────────────────────────────
+        // ── Cap dimensions from the real pile positions ──
         val colW = input.columnWidth
         val colL = input.columnLength
         val minOverhang = max(dPile * 0.3, 150.0)  // SBC 304 min overhang
-
-        // Grid sizing (CAP-GRID-1): the old formula added ONE spacing for any n > 2, so for
-        // n >= 5 (3x3 grid) the outer pile row at +/-s from centre fell OUTSIDE the cap
-        // (n=9, s=1800, dPile=600: pile edge at 2100mm vs cap half-width 1330mm).
-        val gridSide = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
-        val gridRows = gridSide
-        val gridCols = kotlin.math.ceil(n.toDouble() / gridRows).toInt()
-        val capWidth = colW + 2 * minOverhang + (gridCols - 1) * s
-        val capLength = colL + 2 * minOverhang + (gridRows - 1) * s
+        val layout = PileCapStatics.layout(n, s, input.pileGroupPattern)
+        val capWidth = colW + 2 * minOverhang + layout.extentX
+        val capLength = colL + 2 * minOverhang + layout.extentY
         val fpc = 0.8 * input.fcu  // fc' cylinder from cube input (SBC 304 uses fc')
         // PileInput loads are service (the geotechnical path compares them to the ALLOWABLE capacity); factor them here.
         val lf = LF_LL  // 1.7 = upper bound of 1.4D + 1.7L, SBC 304-CR-18 Table 5.3.1b printed (unknown D/L split)
         val puTotal = input.axialLoad * lf
 
-        // ── Load per pile with the column moments (statics: R = P/n + My*x/Sum(x^2) + Mx*y/Sum(y^2)) ──
-        // momentX/Y are moments ABOUT the X/Y axes. Piles on a square grid at +/- s/2 about the cap centre.
-        val PperPile = puTotal / n
-        val muX = input.momentX * lf
-        val muY = input.momentY * lf
-        val nSide = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
-        val xMax = (nSide - 1) / 2.0 * s / 1000.0  // m
-        val sum2 = 2.0 * xMax * xMax * nSide  // Sum(x^2) = Sum(y^2) for a square grid, m2
-        val maxPileReaction = PperPile +
-            (if (xMax > 1e-9) (abs(muX) + abs(muY)) * xMax / sum2 else 0.0)
+        // ── Pile reactions: R = P/n + Mx*y/Sum(y^2) + My*x/Sum(x^2); momentX/Y are moments ABOUT the x/y axes ──
+        val mxU = (input.momentX + input.axialLoad * input.eccentricityY) * lf
+        val myU = (input.momentY + input.axialLoad * input.eccentricityX) * lf
+        val reactions = PileCapStatics.reactions(layout, puTotal, mxU, myU)
+        val notes = mutableListOf<String>()
+        layout.note?.let { notes.add(it) }
+        notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.7L (no dead/live split is input)")
+        if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
+        notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
+        notes.add("Punching is checked at the column only, interior column assumed")
 
-        // Thickness-independent demands
-        val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        // Pile column centre offsets from the cap centre along the cap width (CAP-SHEAR-1)
-        val pileXs = (0 until gridCols).map { (it - (gridCols - 1) / 2.0) * s }
-        var VuBeam = 0.0  // one-way shear demand, d-dependent per SBC 13.4.2.5 (set inside the loop)
-        val Mu = maxPileReaction * shearSpan / 1000.0  // kN.m (kN x mm -> kN.mm, /1000) — cantilever-strip model
-        val MuNmm = Mu * 1e6
-        val b = capLength  // mm
+        // Section moments at the column faces; bars along x resist MuX, along y MuY (kN.m).
+        val muX = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.X, colW / 2.0)
+        val muY = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0)
+        val xIsLower = muX >= muY  // the larger-moment direction sits in the lower layer
         val beta = max(colW, colL) / min(colW, colL)
 
-        // ── CAP-THICK-1: size the thickness for punching and one-way shear ──
-        // The lower bound max(300, dPile/2+150) frequently failed punching or one-way shear and the
-        // engine only reported the failure (or, in flexure, fell back to a silent 4% ratio). Iterate
-        // +50 mm until punching (SBC 304 Table 22.6.5.2, printed), one-way shear (Eq 22.5.5.1,
-        // printed) and the flexure singly-reinforced limit all pass; capped at 2500 mm, where
-        // the checks stay false and the result fails honestly.
+        // ── CAP-THICK-1: size the thickness for punching, one-way shear and flexure ──
+        // Iterate +50 mm until punching (SBC 304 Table 22.6.5.2, printed), one-way shear (Eq 22.5.5.1,
+        // printed) in both directions and the flexure singly-reinforced limit in both directions pass;
+        // capped at 2500 mm, where the checks stay false and the result fails honestly.
         // SBC 304-CR-18 13.4.2.1: the cap's effective depth of bottom reinforcement
         // is at least 300 mm, so start at d = 300 rather than t = 300.
         var capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
@@ -437,17 +428,21 @@ class SBCPileFoundation : PileFoundationDesign {
         var beamOk = false
         var beamShearStress = 0.0
         var beamShearCapacity = 0.0
-        var AsRequired = 0.0
-        var AsMin = 0.0
         var overReinforced = false
+        var asReqX = 0.0
+        var asReqY = 0.0
+        var asMinX = 0.0
+        var asMinY = 0.0
+        // SBC 304-CR-18 Table 8.6.1.1: 0.0020Ag for fy < 420, else max(0.0018*420/fy, 0.0014)Ag; gross thickness.
+        val rhoMinSlab = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
         while (true) {
             dCap = capThickness - input.cover - 20.0  // effective depth (assume 20mm bar)
 
-            // ── Punching shear check (at column face + d/2) ───────────
+            // ── Punching shear check (at column face + d/2), full column load, no pile deduction (conservative) ──
             val b1 = colW + dCap
             val b2 = colL + dCap
             bo = 2.0 * (b1 + b2)
-            VuPunch = puTotal  // piles lie outside the column critical perimeter (conservative, no deduction)
+            VuPunch = puTotal
             // SBC 304 Table 22.6.5.2: vc = min of 0.33, 0.17(1+2/beta), 0.083(2+as*d/bo), all *sqrt(fc'); as=40 interior (22.6.5.3)
             val vcStress = PHI_SHEAR * minOf(0.33, 0.17 * (1 + 2.0 / beta), 0.083 * (2 + 40.0 * dCap / bo)) * sqrt(fpc)
             vcPunch = vcStress * bo * dCap / 1000.0  // kN
@@ -455,65 +450,59 @@ class SBCPileFoundation : PileFoundationDesign {
             punchStress = VuPunch * 1000.0 / (bo * dCap)  // MPa
             punchCapacity = vcStress  // MPa
 
-            // ── One-way (beam) shear check, section at d from the column face ──
-            // SBC 304-CR-18 13.4.2.5 (CAP-SHEAR-1): a pile whose centre is dPile/2
-            // or more OUTSIDE the section contributes its full reaction; dPile/2 or more INSIDE
-            // contributes zero; between the two, linear interpolation. The old model counted every
-            // pile beyond the section in full, which drove unrealistic thicknesses (1850 mm for a
-            // 9-pile cap -> 1300 mm here).
-            val sectionX = colW / 2.0 + dCap
-            var pileShearCount = 0.0
-            for (x in pileXs) {
-                val distOut = x - sectionX
-                pileShearCount += when {
-                    distOut >= dPile / 2.0 -> 1.0
-                    distOut <= -dPile / 2.0 -> 0.0
-                    else -> (distOut + dPile / 2.0) / dPile
-                }
-            }
-            VuBeam = maxPileReaction * gridRows * pileShearCount  // one side of a symmetric grid; max reaction (conservative)
-            val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed)
-            beamOk = VuBeam <= vcBeam
-            beamShearStress = VuBeam * 1000.0 / (capLength * dCap)  // MPa
+            // ── One-way (beam) shear at d from each column face (SBC 304-CR-18 13.4.2.5 pile fractions, Eq 22.5.5.1) ──
+            val vuX = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.X, colW / 2.0 + dCap, dPile)
+            val vuY = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0 + dCap, dPile)
+            beamShearStress = max(vuX * 1000.0 / (capLength * dCap), vuY * 1000.0 / (capWidth * dCap))  // MPa
             beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fpc)
+            beamOk = beamShearStress <= beamShearCapacity
 
             // ── Flexure singly-reinforced limit (SBC 304 / ACI 318-14 Rn method) ──
-            val rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)  // MPa
-            val rhoTerm = 2.0 * rn / (0.85 * fpc)
-            overReinforced = rhoTerm >= 1.0
-            AsRequired = if (overReinforced) b * dCap * 0.04  // only reachable at the 2500 mm cap
-            else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * dCap
-            // SBC 304-CR-18 Table 8.6.1.1: 0.0020Ag for fy < 420, else
-            // max(0.0018*420/fy, 0.0014)Ag; gross thickness. (CAP-MIN-1: was a flat 0.0018 mis-cite.)
-            val rhoMinSlab = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
-            AsMin = rhoMinSlab * b * capThickness
+            fun flex(mu: Double, b: Double, d: Double): Triple<Double, Double, Boolean> {
+                val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d)  // MPa
+                val rhoTerm = 2.0 * rn / (0.85 * fpc)
+                val over = rhoTerm >= 1.0
+                val asReq = if (over) b * d * 0.04  // only reachable at the 2500 mm cap
+                else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * d
+                return Triple(asReq, rhoMinSlab * b * capThickness, over)
+            }
+            val dX = if (xIsLower) dCap else dCap - LAYER_OFFSET
+            val dY = if (xIsLower) dCap - LAYER_OFFSET else dCap
+            val fx = flex(muX, capLength, dX)
+            val fy = flex(muY, capWidth, dY)
+            asReqX = fx.first; asMinX = fx.second
+            asReqY = fy.first; asMinY = fy.second
+            overReinforced = fx.third || fy.third
 
             if ((punchOk && beamOk && !overReinforced) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
-        val AsDesign = max(AsRequired, AsMin)
 
         // Select bars: first diameter whose required count lands a spacing within 100..300 mm
-        var selDia = BAR_DIAMETERS.last()
-        var selSpacing = 100
-        for (dia in BAR_DIAMETERS) {
-            val area = PI * dia * dia / 4
-            val nBars = ceil(AsDesign / area).toInt().coerceAtLeast(4)
-            val sp = floor(b / nBars).toInt()
-            if (sp in 100..300) {
-                selDia = dia; selSpacing = sp; break
+        fun selectBars(asReq: Double, asMin: Double, b: Double): RebarDetail {
+            val asDesign = max(asReq, asMin)
+            var selDia = BAR_DIAMETERS.last()
+            var selSpacing = 100
+            for (dia in BAR_DIAMETERS) {
+                val area = PI * dia * dia / 4
+                val nBars = ceil(asDesign / area).toInt().coerceAtLeast(4)
+                val sp = floor(b / nBars).toInt()
+                if (sp in 100..300) {
+                    selDia = dia; selSpacing = sp; break
+                }
             }
+            val bars = (b / selSpacing).toInt()
+            val asProv = PI * selDia * selDia / 4.0 * bars
+            return RebarDetail(
+                bars = bars, diameter = selDia.toInt(), spacing = selSpacing,
+                area = asProv, requiredArea = asReq,
+                ratio = if (asReq > 0) asProv / asReq else 1.0
+            )
         }
-        val AsProvided = PI * selDia * selDia / 4.0 * (capLength / selSpacing).toInt()
-
-        val flexRebar = RebarDetail(
-            bars = (capLength / selSpacing).toInt(),
-            diameter = selDia.toInt(),
-            spacing = selSpacing,
-            area = AsProvided,
-            requiredArea = AsRequired,
-            ratio = if (AsRequired > 0) AsProvided / AsRequired else 1.0
-        )
+        val barsX = selectBars(asReqX, asMinX, capLength)
+        val barsY = selectBars(asReqY, asMinY, capWidth)
+        val flexRebar = if (barsX.requiredArea >= barsY.requiredArea) barsX else barsY
+        notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
 
         // ── Punching reinforcement (if needed) ────────────────────
         val punchRebar = if (!punchOk) {
@@ -531,7 +520,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // ── Quantities ────────────────────────────────────────────
         val concreteVolume = capWidth * capLength * capThickness / 1e9  // m³
-        val steelWeight = (AsProvided * capWidth / 1e9 + AsProvided * capLength / 1e9) * STEEL_UNIT_WEIGHT  // mm2 x mm / 1e9 = m3
+        val steelWeight = (barsX.area * capWidth / 1e9 + barsY.area * capLength / 1e9) * STEEL_UNIT_WEIGHT  // mm2 x mm / 1e9 = m3
 
         return PileCapResult(
             capWidth = capWidth,
@@ -546,7 +535,10 @@ class SBCPileFoundation : PileFoundationDesign {
             flexuralReinforcement = flexRebar,
             punchingReinforcement = punchRebar,
             concreteVolume = concreteVolume,
-            steelWeight = steelWeight
+            steelWeight = steelWeight,
+            reinforcementAlongX = barsX,
+            reinforcementAlongY = barsY,
+            notes = notes
         )
     }
 

@@ -35,8 +35,11 @@ class SBCPileCapMomentHandCheckTest {
     }
 
     @Test fun flexureUsesMaxPileReaction() {
-        assertEquals(2725.20, r.flexuralReinforcement.requiredArea, 0.5)
-        assertTrue(r.flexuralReinforcement.area >= 4096.0)  // min steel 0.0020Ag at t = 800
+        // Section moments from the pile coordinates: bars along y resist 2 piles x 873.611 kN x 0.7 m = 1223.06 kN.m
+        // (lower layer, d = 705); bars along x resist 1190.0 kN.m (upper layer, d = 680). The x bars govern: As = 5002.02 mm2,
+        // above the 0.0020Ag = 4096 minimum. (The old model used ONE pile reaction x 780 mm = 681.4 kN.m for the whole width.)
+        assertEquals(5002.02, r.flexuralReinforcement.requiredArea, 0.5)
+        assertTrue(r.flexuralReinforcement.area >= 4096.0)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }

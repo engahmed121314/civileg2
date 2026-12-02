@@ -49,7 +49,9 @@ class ECPPileCapFactoredHandCheckTest {
     }
 
     @Test fun flexureHandValue() {
-        assertEquals(5664.43, r.flexuralReinforcement.requiredArea, 0.5)
+        // Mu = 1151.1 kN.m (bars along y, lower layer, d = 615: 5664.43) and 1120.0 kN.m (bars along x, upper layer,
+        // d = 590): the x bars govern with 5744.87 mm2.
+        assertEquals(5744.87, r.flexuralReinforcement.requiredArea, 0.5)
         assertEquals(true, r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }

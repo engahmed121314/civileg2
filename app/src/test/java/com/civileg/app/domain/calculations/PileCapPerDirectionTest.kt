@@ -1,0 +1,93 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.PileCapInput
+import com.civileg.app.domain.calculations.aci.ACIPileFoundation
+import com.civileg.app.domain.calculations.ecp.ECPPileFoundation
+import com.civileg.app.domain.calculations.sbc.SBCPileFoundation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Pile cap with a 3 x 2 group (3 piles along x, 2 along y), D600 @ 1800, column 400 x 400, P = 3000 kN service,
+ * fcu 30, fy 400, cover 75. The two directions are no longer the same: the section moment along x comes from the
+ * 2 piles at x = 1800 (lever arm 1.6 m), along y from the 3 piles at y = 900 (lever arm 0.7 m).
+ *   ACI (factor 1.6, R = 800 kN): Mu x = 2 x 800 x 1.6 = 2560 kN.m, Mu y = 3 x 800 x 0.7 = 1680 kN.m
+ *   SBC (factor 1.7, R = 850 kN): Mu x = 2720 kN.m, Mu y = 1785 kN.m
+ * Numbers below were reproduced by an independent script of the same statics (and that script reproduced the unchanged
+ * 4-pile and 9-pile cases of the older tests).
+ */
+class PileCapPerDirectionTest {
+    private val input = PileCapInput(
+        axialLoad = 3000.0, numberOfPiles = 6, pileDiameter = 600.0, pileSpacing = 1800.0,
+        columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0,
+        pileGroupPattern = "3x2"
+    )
+
+    @Test fun aciSizesAndDesignsBothDirections() {
+        val r = ACIPileFoundation().designPileCap(input)
+        assertEquals(4360.0, r.capWidth, 0.01)   // 400 + 2 x 180 + 3600
+        assertEquals(2560.0, r.capLength, 0.01)  // 400 + 2 x 180 + 1800
+        assertEquals(1100.0, r.capThickness, 0.01)
+        assertEquals(9004.80, r.reinforcementAlongX!!.requiredArea, 0.5)   // 2560 kN.m, lower layer d = 1005: rho min governs
+        assertEquals(14954.80, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4360 mm width, upper layer d = 980: rho min governs
+        assertEquals(r.reinforcementAlongY!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
+        assertTrue(r.reinforcementAlongX!!.area >= r.reinforcementAlongX!!.requiredArea)
+        assertTrue(r.reinforcementAlongY!!.area >= r.reinforcementAlongY!!.requiredArea)
+        assertEquals(0.8498, r.punchingShearStress, 0.001)
+        assertEquals(0.6219, r.beamShearStress, 0.001)
+        assertTrue(r.punchingShearOk && r.beamShearOk)
+    }
+
+    @Test fun sbcSizesAndDesignsBothDirections() {
+        val r = SBCPileFoundation().designPileCap(input)
+        assertEquals(4360.0, r.capWidth, 0.01)
+        assertEquals(2560.0, r.capLength, 0.01)
+        assertEquals(1200.0, r.capThickness, 0.01)
+        assertEquals(7007.81, r.reinforcementAlongX!!.requiredArea, 0.5)
+        assertEquals(4635.79, r.reinforcementAlongY!!.requiredArea, 0.5)
+        assertEquals(r.reinforcementAlongX!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
+        // the 0.0020 Ag minimum (0.0020 x 4360 x 1200 = 10464 mm2) is provided along y even though it needs less
+        assertTrue(r.reinforcementAlongY!!.area >= 10464.0)
+        assertEquals(0.7667, r.punchingShearStress, 0.001)
+        assertEquals(0.6010, r.beamShearStress, 0.001)
+        assertTrue(r.punchingShearOk && r.beamShearOk)
+    }
+
+    @Test fun ecpSizesFromThePilePositionsAndDesignsBothDirections() {
+        val r = ECPPileFoundation().designPileCap(input)
+        assertEquals(5000.0, r.capWidth, 0.01)   // (3600 + 600 + 2 x 400) rounded up to 50
+        assertEquals(3200.0, r.capLength, 0.01)  // (1800 + 600 + 2 x 400)
+        assertNotNull(r.reinforcementAlongX)
+        assertNotNull(r.reinforcementAlongY)
+        assertTrue(r.reinforcementAlongX!!.area >= r.reinforcementAlongX!!.requiredArea)
+        assertTrue(r.reinforcementAlongY!!.area >= r.reinforcementAlongY!!.requiredArea)
+        assertTrue(r.beamShearOk)
+    }
+
+    @Test fun momentAboutYRaisesTheXDirectionDesignAndThicknessInTheAciCase() {
+        val none = ACIPileFoundation().designPileCap(input)
+        val withMoment = ACIPileFoundation().designPileCap(input.copy(momentY = 300.0))
+        // My = 300 x 1.6 gives R = 800 +/- 66.67 kN on the piles at x = +/-1800: Mu x = 2 x 866.67 x 1.6 = 2773.33 kN.m (was 2560.0)
+        assertEquals(1200.0, withMoment.capThickness, 0.01)
+        assertTrue(withMoment.capThickness > none.capThickness)
+        assertEquals(9900.80, withMoment.reinforcementAlongX!!.requiredArea, 0.5)
+    }
+
+    @Test fun everyCodeSaysWhatItDidNotCheck() {
+        listOf(ACIPileFoundation().designPileCap(input), SBCPileFoundation().designPileCap(input), ECPPileFoundation().designPileCap(input))
+            .forEach { r ->
+                assertTrue(r.notes.any { it.contains("Deep-beam") })
+                assertTrue(r.notes.any { it.contains("Punching is checked at the column only") })
+                assertTrue(r.notes.any { it.contains("factored by") })
+            }
+    }
+
+    @Test fun aPatternThatDoesNotGiveNPilesFallsBackToTheStandardLayoutWithANote() {
+        val r = ACIPileFoundation().designPileCap(input.copy(numberOfPiles = 2, pileGroupPattern = "2x2"))
+        assertEquals(400.0 + 360.0 + 1800.0, r.capWidth, 0.01)  // 2 piles along x
+        assertEquals(400.0 + 360.0, r.capLength, 0.01)
+        assertTrue(r.notes.any { it.contains("does not give 2 piles") })
+    }
+}

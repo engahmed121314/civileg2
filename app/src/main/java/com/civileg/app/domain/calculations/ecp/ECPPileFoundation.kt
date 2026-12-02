@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.*
 import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.SoilType
@@ -56,6 +57,8 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // Steel density for weight calculation
         private const val STEEL_DENSITY = 7850.0  // kg/m³
+        /** Assumed bar diameter (mm) separating the two reinforcement layers of a cap. */
+        private const val LAYER_OFFSET = 25.0
     }
 
     // ══════════════════════════════════════════════════════════
@@ -387,56 +390,34 @@ class ECPPileFoundation : PileFoundationDesign {
         val colW = input.columnWidth
         val colL = input.columnLength
 
-        // 1. Determine cap dimensions based on pile layout
-        val (nCols, nRows) = parsePattern(input.pileGroupPattern, n)
-        val edgeDist = (Dp / 2.0 + 100.0).coerceAtLeast(200.0)  // min 200mm edge
+        // 1. Cap dimensions from the real pile positions (x along the cap width, y along the cap length)
+        val layout = PileCapStatics.layout(n, spacing, input.pileGroupPattern)
+        val edgeDist = (Dp / 2.0 + 100.0).coerceAtLeast(200.0)  // min 200mm edge (app value)
+        val capWidth = ceil((layout.extentX + Dp + 2 * edgeDist) / 50.0) * 50.0
+        val capLength = ceil((layout.extentY + Dp + 2 * edgeDist) / 50.0) * 50.0
 
-        val capWidth = when (nRows) {
-            1 -> Dp + 2 * edgeDist
-            else -> ((nRows - 1) * spacing + Dp + 2 * edgeDist)
-        }.let { ceil(it / 50.0) * 50.0 }
-
-        val capLength = when (nCols) {
-            1 -> Dp + 2 * edgeDist
-            else -> ((nCols - 1) * spacing + Dp + 2 * edgeDist)
-        }.let { ceil(it / 50.0) * 50.0 }
-
-        // 2. Cap thickness (CAP-THICK-1): start at the lower bound max(spacing/3, 400mm) per ECP 203
-        // (clause unverified) and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear
-        // (Eq 4-29) pass; capped at 2500 mm, where the checks stay false and the result fails honestly.
+        // 2. Cap thickness (CAP-THICK-1): start at max(spacing/3, 400 mm), an app starting value (no ECP 203-2025
+        // clause located for it), and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear (Eq 4-29)
+        // pass; capped at 2500 mm, where the checks stay false and the result fails honestly.
         val minThickness = kotlin.math.max(spacing / 3.0, 400.0)
         val startThickness = ceil(minThickness / 50.0) * 50.0
 
-        // 3. Calculate pile loads with eccentricity.
+        // 3. Pile reactions with eccentricity: R = P/n + Mx*y/Sum(y^2) + My*x/Sum(x^2), from the pile coordinates.
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity); the checks below
         // are ULS (design strengths), so factor with max(gD, gL) = 1.6 (ECP 203 load factors; no D/L split in PileInput).
         val lf = 1.6  // upper bound of U = 1.40 D + 1.60 L, ECP 203-2025 Eq [3-1], printed (no D/L split in PileInput)
-        val loadPerPile = input.axialLoad * lf / n
-        val Mx = input.momentX * lf
-        val My = input.momentY * lf
-        val ex = input.eccentricityX
-        val ey = input.eccentricityY
-
-        // Eccentricity of the column in x produces a moment about the Y axis (and the reverse); momentX/momentY are
-        // taken as moments ABOUT the X and Y axes. Pile reactions: R = P/n + My*x/Sum(x^2) + Mx*y/Sum(y^2).
-        val totalMx = Mx + input.axialLoad * lf * ey
-        val totalMy = My + input.axialLoad * lf * ex
-        val gx = (0 until nCols).map { (it - (nCols - 1) / 2.0) * spacing / 1000.0 }
-        val gy = (0 until nRows).map { (it - (nRows - 1) / 2.0) * spacing / 1000.0 }
-        val sumX2 = gx.sumOf { it * it } * nRows
-        val sumY2 = gy.sumOf { it * it } * nCols
-        val xMax = gx.maxOrNull() ?: 0.0
-        val yMax = gy.maxOrNull() ?: 0.0
-        val maxPileReaction = loadPerPile +
-            (if (sumX2 > 1e-9) abs(totalMy) * xMax / sumX2 else 0.0) +
-            (if (sumY2 > 1e-9) abs(totalMx) * yMax / sumY2 else 0.0)
-
-        if (nCols * nRows != n) {
-            warnings.add("numberOfPiles ($n) does not match pileGroupPattern ${input.pileGroupPattern} (${nCols * nRows} piles); pile positions follow the pattern")
-        }
-        // Pile centres on the grid, measured from the cap centre (mm).
-        val xs = (0 until nCols).map { (it - (nCols - 1) / 2.0) * spacing }
-        val ys = (0 until nRows).map { (it - (nRows - 1) / 2.0) * spacing }
+        val pu = input.axialLoad * lf
+        // momentX/momentY are moments ABOUT the X and Y axes; an eccentricity in x gives a moment about Y (and the reverse).
+        val totalMx = input.momentX * lf + pu * input.eccentricityY
+        val totalMy = input.momentY * lf + pu * input.eccentricityX
+        val reactions = PileCapStatics.reactions(layout, pu, totalMx, totalMy)
+        layout.note?.let { warnings.add(it) }
+        if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
+        val notes = mutableListOf<String>()
+        notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
+        notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
+        notes.add("Punching is checked at the column only, interior column assumed")
+        notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
 
         // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
@@ -456,47 +437,20 @@ class ECPPileFoundation : PileFoundationDesign {
             d = capThickness - input.cover - 10.0  // effective depth
 
             // 4. Punching shear check (ECP 203-2025 Eq 4-44, critical perimeter d/2 from the column face)
-            // Net force = column load minus the reactions of piles whose centres lie inside the critical perimeter
-            // (statics; replaces the flat 0.9 factor that had no source).
+            // Net force = column load minus the reactions of the piles whose centres lie inside the critical perimeter.
             bo = 2.0 * (colW + colL) + 4.0 * d  // mm
-            var pilesInside = 0
-            for (x in xs) for (y in ys) {
-                if (abs(x) < colL / 2.0 + d / 2.0 && abs(y) < colW / 2.0 + d / 2.0) pilesInside++
-            }
-            Vpunch = (input.axialLoad * lf - pilesInside * loadPerPile).coerceAtLeast(0.0)  // kN
+            val inside = PileCapStatics.reactionInside(layout, reactions, colW / 2.0 + d / 2.0, colL / 2.0 + d / 2.0)
+            Vpunch = (pu - inside).coerceAtLeast(0.0)  // kN
             punchingStress = (Vpunch * 1000.0) / (bo * d)  // MPa
             // ECP 203-2025 Eq 4-46 a/b/c (PDF); interior column assumed
             punchingCapacity = ECP2025ConcreteShear.punchingQcup(input.fcu, d, bo, colW, colL)  // MPa
             punchingOk = punchingStress <= punchingCapacity
 
-            // 5. Beam shear at d from the column face: piles whose centres lie beyond the section count in full,
-            // the others not at all (centre rule; fractional pile-diameter rule NOT ASSESSED). Section across the full cap
-            // width for shear along X, and across the full cap length for shear along Y.
-            // CAP-SHEAR-1: no pile-cap one-way shear clause could be located in the ECP 203-2025
-            // scan (image-only PDF, chapter 4-3 covers beams and slabs), so the printed rule
-            // SBC 304-CR-18 13.4.2.5 is adopted here as a labelled literature method,
-            // replacing the cruder centre-beyond-the-section count: full reaction for a pile
-            // centre Dp/2 or more outside the section (at d from the column face), zero for
-            // Dp/2 or more inside, linear interpolation between.
-            fun pileShearCount(positions: List<Double>, faceHalf: Double): Double {
-                val section = faceHalf + d
-                var count = 0.0
-                for (p in positions) {
-                    val distOut = p - section
-                    count += when {
-                        distOut >= Dp / 2.0 -> 1.0
-                        distOut <= -Dp / 2.0 -> 0.0
-                        else -> (distOut + Dp / 2.0) / Dp
-                    }
-                }
-                return count
-            }
-            val Vu_x = pileShearCount(xs, colL / 2.0) * nRows * maxPileReaction  // kN, per side
-            val Vu_y = pileShearCount(ys, colW / 2.0) * nCols * maxPileReaction
-            beamShearStress = kotlin.math.max(
-                (Vu_x * 1000.0) / (capWidth * d),
-                (Vu_y * 1000.0) / (capLength * d)
-            )
+            // 5. Beam shear at d from each column face with the pile-fraction rule (SBC 304-CR-18 13.4.2.5, printed).
+            // Section across the full cap length for shear along x, across the full cap width for shear along y.
+            val vuX = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.X, colW / 2.0 + d, Dp)
+            val vuY = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0 + d, Dp)
+            beamShearStress = kotlin.math.max(vuX * 1000.0 / (capLength * d), vuY * 1000.0 / (capWidth * d))
             beamShearOk = beamShearStress <= qcu
 
             if ((punchingOk && beamShearOk) || capThickness >= maxCapThickness) break
@@ -510,14 +464,17 @@ class ECPPileFoundation : PileFoundationDesign {
             warnings.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }
 
-        // 6. Flexural design at the column face: sum of reaction x lever arm (pile centre to column face)
-        // for the piles outside the face on one side. Bars along X resist Mu_x, bars along Y resist Mu_y.
-        val Mu_x = xs.filter { it > colL / 2.0 }.sumOf { (it - colL / 2.0) / 1000.0 * maxPileReaction * nRows }  // kN.m
-        val Mu_y = ys.filter { it > colW / 2.0 }.sumOf { (it - colW / 2.0) / 1000.0 * maxPileReaction * nCols }
-
-        // Mu_x acts across the full cap width (bars along X spread over the width), Mu_y across the cap length.
-        val reinfX = designCapReinforcement(input.fcu, input.fy, Mu_x, capWidth, d, warnings, "X")
-        val reinfY = designCapReinforcement(input.fcu, input.fy, Mu_y, capLength, d, warnings, "Y")
+        // 6. Flexure at the column faces: reactions of the piles outside the face times their lever arms.
+        // Bars along X resist Mu_x (spread over the cap length), bars along Y resist Mu_y (spread over the cap width).
+        val Mu_x = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.X, colW / 2.0)  // kN.m
+        val Mu_y = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0)
+        // The direction with the larger moment sits in the lower layer; the other one sits one bar higher.
+        val xIsLower = Mu_x >= Mu_y
+        val dX = if (xIsLower) d else d - LAYER_OFFSET
+        val dY = if (xIsLower) d - LAYER_OFFSET else d
+        notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
+        val reinfX = designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, warnings, "X")
+        val reinfY = designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, warnings, "Y")
 
         // Use the larger reinforcement as flexural
         val flexuralReinf = if (reinfX.requiredArea >= reinfY.requiredArea) reinfX else reinfY
@@ -542,7 +499,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 8. Quantities
         val concreteVolume = capWidth * capLength * capThickness / 1e9  // m³
-        val totalRebarLength = (reinfX.bars * capLength + reinfY.bars * capWidth +
+        val totalRebarLength = (reinfX.bars * capWidth + reinfY.bars * capLength +
                 (reinfX.bars + reinfY.bars) * 50 * 2) / 1000.0  // m approx
         val rebarDia = kotlin.math.max(reinfX.diameter, reinfY.diameter)
         val rebarAreaM = PI * (rebarDia.toDouble() / 1000.0).pow(2) / 4.0
@@ -561,7 +518,10 @@ class ECPPileFoundation : PileFoundationDesign {
             flexuralReinforcement = flexuralReinf,
             punchingReinforcement = punchingReinf,
             concreteVolume = concreteVolume,
-            steelWeight = steelWeight
+            steelWeight = steelWeight,
+            reinforcementAlongX = reinfX,
+            reinforcementAlongY = reinfY,
+            notes = notes
         )
     }
 
@@ -588,7 +548,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
-        val asMin = 0.0015 * b * d  // 0.15% min for foundations (ECP 203-2025 value NOT verified)
+        val asMin = 0.0015 * b * d  // 0.15% minimum: app value, no ECP 203-2025 clause located for it
         val asFinal = kotlin.math.max(asRequired, asMin)
 
         // Smallest diameter that fits at >= 100 mm spacing across the width; spacing capped at 250 mm

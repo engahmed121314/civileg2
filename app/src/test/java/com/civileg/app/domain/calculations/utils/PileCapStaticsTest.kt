@@ -1,0 +1,94 @@
+package com.civileg.app.domain.calculations.utils
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.hypot
+
+/** Hand-checked statics of the shared pile cap helper. Spacing 1800 mm, pile D 600 mm unless stated. */
+class PileCapStaticsTest {
+    private val s = 1800.0
+
+    @Test fun threePilesFormATriangleAboutTheirCentroid() {
+        val l = PileCapStatics.layout(3, s, null)
+        assertEquals(0.0, l.piles.sumOf { it.x }, 1e-9)
+        assertEquals(0.0, l.piles.sumOf { it.y }, 1e-9)
+        assertEquals(s, hypot(l.piles[0].x - l.piles[1].x, l.piles[0].y - l.piles[1].y), 1e-9)
+        assertEquals(s, hypot(l.piles[0].x - l.piles[2].x, l.piles[0].y - l.piles[2].y), 1e-9)
+        assertEquals(s * Math.sqrt(3.0) / 2.0, l.extentY, 1e-9)
+    }
+
+    @Test fun everyStandardLayoutHasNPilesNoCloserThanTheSpacing() {
+        for (n in 1..13) {
+            val l = PileCapStatics.layout(n, s, null)
+            assertEquals(n, l.piles.size)
+            for (i in l.piles.indices) for (j in i + 1 until l.piles.size) {
+                val d = hypot(l.piles[i].x - l.piles[j].x, l.piles[i].y - l.piles[j].y)
+                assertTrue("n=$n piles $i,$j are ${d} mm apart", d >= s - 1e-6)
+            }
+            assertEquals(0.0, l.piles.sumOf { it.x } / n, 1e-6)
+            assertEquals(0.0, l.piles.sumOf { it.y } / n, 1e-6)
+        }
+    }
+
+    @Test fun patternIsUsedOnlyWhenItGivesNPiles() {
+        val ok = PileCapStatics.layout(6, s, "3x2")
+        assertNull(ok.note)
+        assertEquals(3.0 * 0 + 2 * s, ok.extentX, 1e-9)
+        assertEquals(s, ok.extentY, 1e-9)
+        val bad = PileCapStatics.layout(2, s, "2x2")
+        assertNotNull(bad.note)
+        assertEquals(2, bad.piles.size)
+    }
+
+    @Test fun reactionsFollowPOverNPlusMomentOverSumOfSquares() {
+        // 2x2, P = 3200, My = 180 kN.m: Sum(x^2) = 4 x 0.81 = 3.24 -> +/- 180 x 0.9 / 3.24 = +/- 50 kN
+        val l = PileCapStatics.layout(4, s, null)
+        val r = PileCapStatics.reactions(l, 3200.0, 0.0, 180.0)
+        for (i in l.piles.indices) assertEquals(800.0 + (if (l.piles[i].x > 0) 50.0 else -50.0), r[i], 1e-9)
+        assertEquals(3200.0, r.sum(), 1e-9)
+        // Mx loads the piles by y, not by x
+        val r2 = PileCapStatics.reactions(l, 3200.0, 180.0, 0.0)
+        for (i in l.piles.indices) assertEquals(800.0 + (if (l.piles[i].y > 0) 50.0 else -50.0), r2[i], 1e-9)
+    }
+
+    @Test fun faceMomentIsReactionTimesLeverArmOfThePilesBeyondTheFace() {
+        // 2x2, R = 800 each, face at 200 mm, pile centres at 900: 2 x 800 x 0.7 = 1120 kN.m
+        val l = PileCapStatics.layout(4, s, null)
+        val r = PileCapStatics.reactions(l, 3200.0, 0.0, 0.0)
+        assertEquals(1120.0, PileCapStatics.faceMoment(l, r, PileCapStatics.Axis.X, 200.0), 1e-9)
+        // 3x2: piles at x = 1800 only lie beyond a 200 mm face on each side along x? No: x = 0 is inside, x = 1800 outside.
+        val l6 = PileCapStatics.layout(6, s, "3x2")
+        val r6 = PileCapStatics.reactions(l6, 4800.0, 0.0, 0.0)  // 800 each
+        assertEquals(2 * 800.0 * 1.6, PileCapStatics.faceMoment(l6, r6, PileCapStatics.Axis.X, 200.0), 1e-9)
+        assertEquals(3 * 800.0 * 0.7, PileCapStatics.faceMoment(l6, r6, PileCapStatics.Axis.Y, 200.0), 1e-9)
+    }
+
+    @Test fun sectionShearUsesThePileFractionRule() {
+        // Section at 855 mm, pile centres at 900: (900 - 855 + 300) / 600 = 0.575 of each of 2 piles
+        val l = PileCapStatics.layout(4, s, null)
+        val r = PileCapStatics.reactions(l, 3200.0, 0.0, 0.0)
+        assertEquals(2 * 800.0 * 0.575, PileCapStatics.sectionShear(l, r, PileCapStatics.Axis.X, 855.0, 600.0), 1e-9)
+        // far inside the pile row: all of it; far outside: none
+        assertEquals(1600.0, PileCapStatics.sectionShear(l, r, PileCapStatics.Axis.X, 200.0, 600.0), 1e-9)
+        assertEquals(0.0, PileCapStatics.sectionShear(l, r, PileCapStatics.Axis.X, 1300.0, 600.0), 1e-9)
+    }
+
+    @Test fun momentTakesTheWorseSideAndSkipsUpliftPiles() {
+        // 2x2, P = 400, My = 400 kN.m: R = 100 +/- 400 x 0.9 / 3.24 = 100 +/- 111.11 -> piles at x < 0 are in uplift
+        val l = PileCapStatics.layout(4, s, null)
+        val r = PileCapStatics.reactions(l, 400.0, 0.0, 400.0)
+        assertTrue(PileCapStatics.hasUplift(r))
+        val m = PileCapStatics.faceMoment(l, r, PileCapStatics.Axis.X, 200.0)
+        assertEquals(2 * (100.0 + 400.0 * 0.9 / 3.24) * 0.7, m, 1e-9)
+    }
+
+    @Test fun reactionInsideCountsOnlyPilesInTheCriticalPerimeter() {
+        val l = PileCapStatics.layout(5, s, null)  // centre pile at the origin
+        val r = PileCapStatics.reactions(l, 5000.0, 0.0, 0.0)
+        assertEquals(1000.0, PileCapStatics.reactionInside(l, r, 700.0, 700.0), 1e-9)
+        assertEquals(0.0, PileCapStatics.reactionInside(PileCapStatics.layout(4, s, null), r.take(4), 700.0, 700.0), 1e-9)
+    }
+}

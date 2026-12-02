@@ -42,8 +42,9 @@ class ECPPileCapThicknessIterationTest {
     }
 
     @Test fun flexureAtFinalDepth() {
-        assertEquals(14788.70, r.flexuralReinforcement.requiredArea, 0.5)
-        assertEquals(15393.80, r.flexuralReinforcement.area, 1.0)
+        // 4960 kN.m each way: lower layer d = 1015 needs 14788.70, the upper layer (d = 990) needs 15162.15 and governs.
+        assertEquals(15162.15, r.flexuralReinforcement.requiredArea, 0.5)
+        assertEquals(15707.96, r.flexuralReinforcement.area, 1.0)
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 }

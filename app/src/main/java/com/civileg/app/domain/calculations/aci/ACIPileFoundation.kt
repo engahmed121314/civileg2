@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.aci
 
+import com.civileg.app.domain.calculations.utils.PileCapStatics
 import com.civileg.app.domain.*
 import com.civileg.app.domain.SoilType
 import com.civileg.app.domain.calculations.InputGuard
@@ -46,6 +47,8 @@ class ACIPileFoundation : PileFoundationDesign {
         private const val LF_DL_ALONE = 1.4
         private const val LF_DL = 1.2
         private const val LF_LL = 1.6
+        /** Assumed bar diameter (mm) separating the two reinforcement layers of a cap. */
+        private const val LAYER_OFFSET = 25.0
 
         // Concrete properties
         private const val CONCRETE_UNIT_WEIGHT = 24.0  // kN/m³ (ACI normal-weight)
@@ -357,46 +360,33 @@ class ACIPileFoundation : PileFoundationDesign {
         val colL = input.columnLength
         val minOverhang = max(dPile * 0.3, 150.0)  // ACI 13.2.7
 
-        // Grid sizing (CAP-GRID-1): the old formula added ONE spacing for any n > 2, so for
-        // n >= 5 (3x3 grid) the outer pile row at +/-s from centre fell OUTSIDE the cap
-        // (n=9, s=1800, dPile=600: pile edge at 2100mm vs cap half-width 1330mm).
-        val gridSide = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
-        val gridRows = gridSide
-        val gridCols = kotlin.math.ceil(n.toDouble() / gridRows).toInt()
-        val capWidth = colW + 2 * minOverhang + (gridCols - 1) * s
-        val capLength = colL + 2 * minOverhang + (gridRows - 1) * s
+        // Pile positions (x along the cap width, y along the cap length) from the pattern or the standard layout for n.
+        val layout = PileCapStatics.layout(n, s, input.pileGroupPattern)
+        val capWidth = colW + 2 * minOverhang + layout.extentX
+        val capLength = colL + 2 * minOverhang + layout.extentY
         val fc = input.fcu * CUBE_TO_CYLINDER  // MPa cylinder
-        val fsDesign = input.fy  // ACI uses fy directly with φ
 
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
-        // factor with 1.6 = upper bound of U = 1.2D + 1.6L (ACI 318-14 5.3.1; ACI 318-14 itself not supplied for review, the same
-        // 1.2D + 1.6L is printed as footnote [1] of SBC 304-CR-18 Table 5.3.1). No D/L split input, so the exact factor (1.2 to 1.6) is not applied.
+        // factor with 1.6 = upper bound of U = 1.2D + 1.6L (ACI 318-14 5.3.1; the same 1.2D + 1.6L is printed
+        // as footnote [1] of SBC 304-CR-18 Table 5.3.1). No D/L split input, so the exact factor (1.2 to 1.6) is not applied.
         val lf = LF_LL
-        // Load per pile with the column moments (statics: R = P/n + (|Mx|+|My|)*xMax/Sum(x^2);
-        // same model as SBCPileFoundation, piles on a square grid at +/- s/2 about the cap centre).
-        // ACI-CAP-MOM-1: the moment term was missing - flexure and one-way shear used the AVERAGE
-        // pile reaction and under-estimated demand whenever column moments act.
-        val PperPile = input.axialLoad * lf / n
-        val muX = input.momentX * lf
-        val muY = input.momentY * lf
-        val nSide = kotlin.math.ceil(kotlin.math.sqrt(n.toDouble())).toInt()
-        val xMax = (nSide - 1) / 2.0 * s / 1000.0  // m
-        val sum2 = 2.0 * xMax * xMax * nSide  // Sum(x^2) = Sum(y^2) for a square grid, m2
-        val maxPileReaction = PperPile +
-            (if (xMax > 1e-9) (abs(muX) + abs(muY)) * xMax / sum2 else 0.0)
+        val pu = input.axialLoad * lf
+        // Column eccentricity adds a moment; momentX/Y are moments ABOUT the x/y axes (kN.m, service).
+        val mxU = (input.momentX + input.axialLoad * input.eccentricityY) * lf
+        val myU = (input.momentY + input.axialLoad * input.eccentricityX) * lf
+        val reactions = PileCapStatics.reactions(layout, pu, mxU, myU)
+        val notes = mutableListOf<String>()
+        layout.note?.let { notes.add(it) }
+        notes.add("Loads are service loads factored by $lf, the upper bound of 1.2D + 1.6L (no dead/live split is input)")
+        if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
+        notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
+        notes.add("Punching is checked at the column only, interior column assumed")
 
-        // Thickness-independent demands
-        val shearSpan = (capWidth - colW) / 2.0 - dPile / 2.0
-        // Pile column centre offsets from the cap centre along the cap width (CAP-SHEAR-1)
-        val pileXs = (0 until gridCols).map { (it - (gridCols - 1) / 2.0) * s }
-        var VuBeam = 0.0  // one-way shear demand, d-dependent per ACI 318-14 13.4.2.5 (set inside the loop)
-        val Mu = maxPileReaction * shearSpan  // kN*mm (reaction kN x shearSpan mm)
-        // Mu is in kN*mm, so N*mm = kN*mm x 1e3. The old factor 1e6 inflated
-        // the moment 1000x, driving Rn to ~1343 MPa, rhoReq past the 0.025 cap,
-        // and AsRequired to 2.5% of b*d (7x the correct steel for typical
-        // inputs). (AUDIT 2026-11-21, golden vector: As drops 22720 -> 3181 mm2)
-        val MuNmm = Mu * 1e3
-        val b = capLength
+        // Section moments at the column faces (ACI 318-14 Table 13.2.7.1); bars along x resist MuX, along y MuY.
+        val muX = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.X, colW / 2.0)
+        val muY = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0)
+        // The direction with the larger moment sits in the lower layer (d); the other layer sits one bar higher.
+        val xIsLower = muX >= muY
         // vc = min(0.33, 0.17(1+2/β), 0.083(2+αs·d/bo))·√f'c — interior αs=40
         val beta = max(colW, colL) / min(colW, colL).coerceAtLeast(1.0)
         val vc1 = 0.33 * sqrt(fc)
@@ -404,14 +394,12 @@ class ACIPileFoundation : PileFoundationDesign {
         val m = input.fy / (0.85 * fc)
         val rhoMin = max(0.25 * sqrt(fc) / input.fy, 1.4 / input.fy)
 
-        // ── CAP-THICK-1: size the thickness for punching and one-way shear ──
-        // The lower bound max(300, dPile/2+150) frequently failed punching or one-way shear and the
-        // engine only reported the failure (or clamped rho at 0.025, silently under-providing steel).
-        // Iterate +50 mm until punching (ACI 318-14 Table 22.6.5.2), one-way shear (Eq 22.5.5.1) and
-        // the rho <= 0.025 flexure limit all pass; capped at 2500 mm, where the checks stay false and
-        // the result fails honestly.
-        // ACI 318-14 13.4.2.1 (= SBC 304-CR-18 13.4.2.1, printed of the SBC): the cap's
-        // effective depth of bottom reinforcement is at least 300 mm, so start at d = 300.
+        // ── CAP-THICK-1: size the thickness for punching, one-way shear and flexure ──
+        // Iterate +50 mm until punching (ACI 318-14 Table 22.6.5.2), one-way shear in both directions
+        // (Eq 22.5.5.1) and the rho <= 0.025 flexure limit in both directions all pass; capped at 2500 mm,
+        // where the checks stay false and the result fails honestly.
+        // ACI 318-14 13.4.2.1 (= SBC 304-CR-18 13.4.2.1): the cap's effective depth of bottom reinforcement is
+        // at least 300 mm, so start at d = 300.
         var capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
         val maxCapThickness = 2500.0
         var dCap = 0.0
@@ -424,17 +412,19 @@ class ACIPileFoundation : PileFoundationDesign {
         var beamOk = false
         var beamShearStress = 0.0
         var beamShearCapacity = 0.0
-        var AsRequired = 0.0
-        var AsMin = 0.0
         var overReinforced = false
+        var asReqX = 0.0
+        var asReqY = 0.0
+        var asMinX = 0.0
+        var asMinY = 0.0
         while (true) {
             dCap = capThickness - input.cover - 20.0
 
-            // ── Punching shear (ACI 22.6.5) ───────────────────────────
+            // ── Punching shear (ACI 22.6.5), full column load, no pile deduction (conservative) ──
             val b1 = colW + dCap
             val b2 = colL + dCap
             bo = 2.0 * (b1 + b2)
-            VuPunch = input.axialLoad * lf
+            VuPunch = pu
             val vc3 = 0.083 * (2.0 + 40.0 * dCap / bo.coerceAtLeast(1.0)) * sqrt(fc)
             val vcPunchStress = minOf(vc1, vc2, vc3)
             vcPunch = PHI_SHEAR * vcPunchStress * bo * dCap / 1000.0  // kN
@@ -442,67 +432,62 @@ class ACIPileFoundation : PileFoundationDesign {
             punchStress = VuPunch / (bo * dCap).coerceAtLeast(1.0) * 1000.0
             punchCapacity = PHI_SHEAR * vcPunchStress
 
-            // ── One-way (beam) shear, section at d from the column face (ACI 22.5.5) ──
-            // ACI 318-14 13.4.2.5, identical to SBC 304-CR-18 13.4.2.5 (printed of the SBC,
-            // CAP-SHEAR-1): full reaction for a pile centre dPile/2 or more outside the section,
-            // zero for dPile/2 or more inside, linear interpolation between.
-            val sectionX = colW / 2.0 + dCap
-            var pileShearCount = 0.0
-            for (x in pileXs) {
-                val distOut = x - sectionX
-                pileShearCount += when {
-                    distOut >= dPile / 2.0 -> 1.0
-                    distOut <= -dPile / 2.0 -> 0.0
-                    else -> (distOut + dPile / 2.0) / dPile
-                }
-            }
-            VuBeam = maxPileReaction * gridRows * pileShearCount  // one side of a symmetric grid; max reaction (conservative)
-            val vcBeam = PHI_SHEAR * 0.17 * sqrt(fc) * capLength * dCap / 1000.0
-            beamOk = VuBeam <= vcBeam
-            beamShearStress = VuBeam / (capLength * dCap).coerceAtLeast(1.0) * 1000.0
+            // ── One-way (beam) shear at d from each column face (ACI 22.5.5, 13.4.2.5 pile fractions) ──
+            val vuX = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.X, colW / 2.0 + dCap, dPile)
+            val vuY = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0 + dCap, dPile)
+            val stressX = vuX / (capLength * dCap) * 1000.0
+            val stressY = vuY / (capWidth * dCap) * 1000.0
+            beamShearStress = max(stressX, stressY)
             beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fc)
+            beamOk = beamShearStress <= beamShearCapacity
 
-            // ── Flexure (ACI Rn-ρ, φ=0.9) ──────────────────────────────
-            val Rn = MuNmm / (PHI_FLEXURE * b * dCap * dCap)
-            val rhoReq = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * Rn / input.fy))) / m
-            overReinforced = rhoReq > 0.025
-            val rho = max(rhoReq, rhoMin).coerceAtMost(0.025)  // the clamp is only reachable at the 2500 mm cap
-            AsRequired = rho * b * dCap
-            AsMin = rhoMin * b * dCap
+            // ── Flexure (ACI Rn-ρ, φ=0.9), each direction over the full cap dimension across it ──
+            fun flex(mu: Double, b: Double, d: Double): Triple<Double, Double, Boolean> {
+                val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d)
+                val rhoReq = (1.0 - sqrt(max(0.0, 1.0 - 2.0 * m * rn / input.fy))) / m
+                val over = rhoReq > 0.025
+                val rho = max(rhoReq, rhoMin).coerceAtMost(0.025)  // the clamp is only reachable at the 2500 mm cap
+                return Triple(rho * b * d, rhoMin * b * d, over)
+            }
+            val dX = if (xIsLower) dCap else dCap - LAYER_OFFSET
+            val dY = if (xIsLower) dCap - LAYER_OFFSET else dCap
+            val fx = flex(muX, capLength, dX)
+            val fy = flex(muY, capWidth, dY)
+            asReqX = fx.first; asMinX = fx.second
+            asReqY = fy.first; asMinY = fy.second
+            overReinforced = fx.third || fy.third
 
             if ((punchOk && beamOk && !overReinforced) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
-        val AsDesign = max(AsRequired, AsMin)
 
-        // Bar selection must PROVIDE at least AsDesign, not just space the
-        // required COUNT at a coerced spacing. The old loop accepted the first
-        // diameter whose count fit within 300 mm spacing after coercing the
-        // spacing up to 100 mm, which silently provided less steel than
-        // required (e.g. the golden-vector case: 25 T12 = 2827 mm2 provided
-        // vs 3181 mm2 required). Now a diameter is accepted only if the
-        // provided area meets the requirement (AUDIT 2026-11-21).
-        var selDia = BAR_DIAMETERS.last()
-        var selSpacing = 100
-        for (dia in BAR_DIAMETERS) {
-            val area = PI * dia * dia / 4
-            val nBars = ceil(AsDesign / area).toInt().coerceAtLeast(4)
-            val sp = floor(b / nBars).toInt().coerceAtLeast(100)
-            val provided = area * (b / sp).toInt()
-            if (sp <= 300 && provided >= AsDesign) {
-                selDia = dia; selSpacing = sp; break
+        // Bar selection must PROVIDE at least AsDesign (AUDIT 2026-11-21): a diameter is accepted only
+        // if its provided area meets the requirement.
+        fun selectBars(asReq: Double, asMin: Double, b: Double): RebarDetail {
+            val asDesign = max(asReq, asMin)
+            var selDia = BAR_DIAMETERS.last()
+            var selSpacing = 100
+            for (dia in BAR_DIAMETERS) {
+                val area = PI * dia * dia / 4
+                val nBars = ceil(asDesign / area).toInt().coerceAtLeast(4)
+                val sp = floor(b / nBars).toInt().coerceAtLeast(100)
+                val provided = area * (b / sp).toInt()
+                if (sp <= 300 && provided >= asDesign) {
+                    selDia = dia; selSpacing = sp; break
+                }
             }
+            val bars = (b / selSpacing).toInt()
+            val asProv = PI * selDia * selDia / 4.0 * bars
+            return RebarDetail(
+                bars = bars, diameter = selDia.toInt(), spacing = selSpacing,
+                area = asProv, requiredArea = asReq,
+                ratio = if (asReq > 0) asProv / asReq else 1.0
+            )
         }
-        val AsProvided = PI * selDia * selDia / 4.0 * (capLength / selSpacing).toInt()
-
-        val flexRebar = RebarDetail(
-            bars = (capLength / selSpacing).toInt(),
-            diameter = selDia.toInt(),
-            spacing = selSpacing,
-            area = AsProvided,
-            requiredArea = AsRequired,
-            ratio = if (AsRequired > 0) AsProvided / AsRequired else 1.0
-        )
+        val barsX = selectBars(asReqX, asMinX, capLength)
+        val barsY = selectBars(asReqY, asMinY, capWidth)
+        val flexRebar = if (barsX.requiredArea >= barsY.requiredArea) barsX else barsY
+        notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
 
         val punchRebar = if (!punchOk) {
             val vsReq = max(0.0, VuPunch - vcPunch)
@@ -518,7 +503,7 @@ class ACIPileFoundation : PileFoundationDesign {
         } else null
 
         val concreteVolume = capWidth * capLength * capThickness / 1e9
-        val steelWeight = (AsProvided * capWidth / 1e9 + AsProvided * capLength / 1e9) * STEEL_UNIT_WEIGHT  // mm2 x mm / 1e9 = m3
+        val steelWeight = (barsX.area * capWidth / 1e9 + barsY.area * capLength / 1e9) * STEEL_UNIT_WEIGHT  // mm2 x mm / 1e9 = m3
 
         return PileCapResult(
             capWidth = capWidth,
@@ -533,7 +518,10 @@ class ACIPileFoundation : PileFoundationDesign {
             flexuralReinforcement = flexRebar,
             punchingReinforcement = punchRebar,
             concreteVolume = concreteVolume,
-            steelWeight = steelWeight
+            steelWeight = steelWeight,
+            reinforcementAlongX = barsX,
+            reinforcementAlongY = barsY,
+            notes = notes
         )
     }
 
