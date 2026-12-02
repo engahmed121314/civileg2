@@ -18,14 +18,14 @@ class HordiMaterialUiTest {
   if(rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
   rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
   reveal(hasText(ar(R.string.home_hordi_slab)));rule.onNodeWithText(ar(R.string.home_hordi_slab)).performClick()
-  reveal(hasText("Bar Surface / Bond Class"));rule.onNodeWithText("Unknown — estimate only").assertIsDisplayed().performClick()
-  rule.onNodeWithText("Deformed (ribbed) bars").performClick();rule.waitForIdle()
-  rule.onNodeWithText("Deformed (ribbed) bars").assertIsDisplayed()
+  reveal(hasText(ar(R.string.hordi_bond_label)));rule.onNodeWithText(ar(R.string.hordi_bond_unknown)).assertIsDisplayed().performClick()
+  rule.onNodeWithText(ar(R.string.hordi_bond_deformed)).performClick();rule.waitForIdle()
+  rule.onNodeWithText(ar(R.string.hordi_bond_deformed)).assertIsDisplayed()
   val out=File(ctx.filesDir,"drawing-samples/hordi").apply{mkdirs()}
   val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
   File(out,"material-selector.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
-  rule.onNodeWithText("Deformed (ribbed) bars").performClick();rule.onNodeWithText("Plain (smooth) bars").performClick()
-  rule.onNodeWithText("Plain (smooth) bars").assertIsDisplayed()
+  rule.onNodeWithText(ar(R.string.hordi_bond_deformed)).performClick();rule.onNodeWithText(ar(R.string.hordi_bond_plain)).performClick()
+  rule.onNodeWithText(ar(R.string.hordi_bond_plain)).assertIsDisplayed()
   File(out,"selector-status.txt").writeText("Actual MainActivity Hordi selector: starts UNKNOWN, selects DEFORMED then PLAIN. No solved engineering, drawing, export or durable form restoration claimed.\n")
  }
 }
