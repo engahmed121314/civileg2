@@ -14,7 +14,7 @@ class FlatSlabSampleUiTest {
 
     private fun design(case: String) {
         k.tapClickable(k.L("Design Flat Slab"))
-        k.waitVisible(k.L("Flat Slab Calculation Steps") or hasText("FAIL", substring = true), 30000)
+        k.waitVisible(k.L("PDF Report") or hasText("FAIL", substring = true), 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
