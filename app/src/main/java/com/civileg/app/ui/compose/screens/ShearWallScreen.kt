@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
@@ -111,7 +110,7 @@ fun ShearWallScreen(
                         FilterChip(
                             selected = uiState.designCode == code,
                             onClick = { viewModel.updateDesignCode(code) },
-                            label = { AppText(code, fontSize = 13.sp,
+                            label = { AppText(code, style = MaterialTheme.typography.labelLarge,
                                 fontWeight = if (uiState.designCode == code) FontWeight.Bold else FontWeight.Normal) },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
@@ -121,7 +120,7 @@ fun ShearWallScreen(
 
                         if (uiState.designCode == "ACI") {
                             Spacer(Modifier.height(6.dp))
-                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", fontSize = 12.sp,
+                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.height(12.dp))
@@ -134,7 +133,7 @@ fun ShearWallScreen(
                             selected = uiState.wallType == type,
                             onClick = { viewModel.updateWallType(type) },
                             label = {
-                                AppText(type.name, fontSize = 12.sp,
+                                AppText(type.name, style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (uiState.wallType == type) FontWeight.Bold else FontWeight.Normal)
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -156,7 +155,7 @@ fun ShearWallScreen(
                                 FilterChip(
                                     selected = uiState.wallShape == value,
                                     onClick = { viewModel.updateWallShape(value) },
-                                    label = { AppText(label, fontSize = 12.sp,
+                                    label = { AppText(label, style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (uiState.wallShape == value) FontWeight.Bold else FontWeight.Normal) },
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.weight(1f)
@@ -351,7 +350,7 @@ fun ShearWallScreen(
                                 Icon(Icons.Default.Warning, contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                AppTextBlock(warning, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                                AppTextBlock(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -472,7 +471,7 @@ fun ShearWallScreen(
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 result.codeNotes.forEach { note ->
-                                    AppTextBlock(note, fontSize = 11.sp,
+                                    AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
                                         fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(vertical = 1.dp))
@@ -566,7 +565,7 @@ private fun ResultCard(isSafe: Boolean, content: @Composable () -> Unit) {
                     if (isSafe) "✓" else "✗",
                     color = if (isSafe) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.Bold, fontSize = 18.sp
+                    fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.width(8.dp))
                 AppText(
@@ -594,14 +593,14 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
             if (check.isSafe) "✓" else "✗",
             color = if (check.isSafe) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.error,
-            fontWeight = FontWeight.Bold, fontSize = 14.sp
+            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(check.name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            AppText(check.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             AppText(
                 "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
