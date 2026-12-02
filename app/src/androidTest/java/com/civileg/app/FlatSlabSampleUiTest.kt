@@ -23,7 +23,7 @@ class FlatSlabSampleUiTest {
         k.step("1-ecp-default") {
             k.tapClickable(hasText("ECP 203")); k.tapClickable(hasText("INTERIOR"))
             k.setField("Slab Thk (mm)", "250"); design("1")
-            k.expect("1", "Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
+            k.expect("1", "مقطع الثقب على d/2 بعد منطقة التسليح",
                 "10.06", "30.00", "Punching, concrete only (Eq 4-46): studs required", "Punching shear with studs (Eq 4-47)",
                 "جدول حصر حديد البلاطة المسطحة")
             k.tapClickable(k.L("Plan View")); k.shot("1-plan"); k.tapClickable(k.L("View All"))
