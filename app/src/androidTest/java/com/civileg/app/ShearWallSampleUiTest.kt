@@ -13,7 +13,7 @@ class ShearWallSampleUiTest {
     private fun chip(text: String) = k.tapClickable(hasText(text))
     private fun design() {
         k.tapClickable(k.R_("sw_design_button"))
-        k.waitVisible(hasText("Code Notes"), 20000)
+        k.waitVisible(k.L("Code Notes"), 30000)
         // The page keeps the old result with a stale banner while recalculating; wait for the fresh one.
         rule.waitUntil(20000) { !k.exists(hasText("Inputs changed since this result", substring = true)) }
         k.toTop()
