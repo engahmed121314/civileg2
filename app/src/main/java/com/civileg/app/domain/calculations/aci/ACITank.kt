@@ -12,19 +12,19 @@ import kotlin.math.*
  *
  * الاختلافات عن ECP:
  * - f'c = 0.8 × fcu (تحويل مكعب لأسطوانة)
- * - φ = 0.90 للانحناء (ACI 318-14 Table 21.2.1، كما هو مطبوع في SBC 304-CR-18 Table 21.2.1, printed p.169)
+ * - φ = 0.90 للانحناء (ACI 318-14 Table 21.2.1، كما هو مطبوع في SBC 304-CR-18 Table 21.2.1, printed)
  * - φ = 0.75 للقص
  * - طريقة Rn-ρ بدلاً من K-method
- * - معامل تحميل السائل: 1.4F (ACI 318-14 §5.3.7(a)، كما هو مطبوع في SBC 304-CR-18, printed p.30)
+ * - معامل تحميل السائل: 1.4F (ACI 318-14 §5.3.7(a)، كما هو مطبوع في SBC 304-CR-18, printed)
  *
  * ACI 350 غير موثَّق ضمن المراجع المتاحة؛ بنوده الخاصة بالمنشآت المائية (حديد أدنى 0.20%، عرض شق 0.25mm)
- * NOT ASSESSED، وSBC 304-CR-18 §1.4.8 (printed p.1) يستبعد الخزانات من النطاق،
+ * NOT ASSESSED، وSBC 304-CR-18 §1.4.8 يستبعد الخزانات من النطاق،
  * لذلك نتائج هذه الصفحة فحوص عناصر عامة وليست تصميم خزان.
  */
 class ACITank : TankDesign {
 
     companion object {
-        private const val PHI_FLEXURE = 0.90  // ACI 318-14 Table 21.2.1 (verified in SBC 304-CR-18 Table 21.2.1, printed p.169): flexure/axial tension phi=0.90; the old 0.65 (tied-column value, mis-cited to ACI 350-06) over-designed steel 38%
+        private const val PHI_FLEXURE = 0.90  // ACI 318-14 Table 21.2.1 (verified in SBC 304-CR-18 Table 21.2.1, printed): flexure/axial tension phi=0.90; the old 0.65 (tied-column value, mis-cited to ACI 350-06) over-designed steel 38%
         private const val PHI_SHEAR = 0.75
         private const val GAMMA_W = 9.81
         private const val CONCRETE_DENSITY = 25.0
@@ -33,7 +33,7 @@ class ACITank : TankDesign {
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25 // ACI 350-era 0.25mm crack limit: not a verified reference (unused constant, kept for traceability)
         private const val MIN_RHO_ENV = 0.0020  // ACI 350-era 0.20% environmental floor: not a verified reference; the rectangular check rows use the sourced 9.6.1.2 minimum instead
-        private const val FLUID_LOAD_FACTOR = 1.4  // ACI 318-14 §5.3.7(a): F acting alone/with D takes 1.4 (verified in SBC 304-CR-18 §5.3.7(a), printed p.30); the old ACI 350-06 cite was wrong
+        private const val FLUID_LOAD_FACTOR = 1.4  // ACI 318-14 §5.3.7(a): F acting alone/with D takes 1.4 (verified in SBC 304-CR-18 §5.3.7(a), printed); the old ACI 350-06 cite was wrong
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
     }
 
@@ -52,13 +52,13 @@ class ACITank : TankDesign {
         val codeNotes = mutableListOf<String>()
 
         // Page scope: no ACI tank reference is verified. ACI clauses on this page are checked only as printed
-        // in SBC 304-CR-18, whose 1.4.8 (printed p.1) excludes tanks and reservoirs, so no result here is a
+        // in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs, so no result here is a
         // code tank design. The generic member checks below still run; every tank-specific rule is NOT ASSESSED.
         // This row keeps the page verdict off SAFE.
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 (printed p.1) excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) are NOT ASSESSED",
+            "NOT ASSESSED as a tank: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) are NOT ASSESSED",
             notAssessed = true
         ))
 
@@ -200,7 +200,7 @@ class ACITank : TankDesign {
             0.025
         }
 
-        // ρ_min: ACI 318-14 9.6.1.2 (مطبوع في SBC 304-CR-18 printed p.68)؛ حد 0.20% البيئي غير موثق
+        // ρ_min: ACI 318-14 9.6.1.2 (مطبوع في SBC 304-CR-18 printed)؛ حد 0.20% البيئي غير موثق
         val rhoMin = max(MIN_RHO_ENV, max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy))  // ACI 318-14 9.6.1.2 (1.33 was a typo: 1.63% min steel)
         val rhoMax = 0.025
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
@@ -218,7 +218,7 @@ class ACITank : TankDesign {
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
-        // فحص القص — ACI 318-14 Table 22.5.5.1 as printed in SBC 304-CR-18 Table 22.5.5.1 (printed p.182),
+        // فحص القص — ACI 318-14 Table 22.5.5.1 as printed in SBC 304-CR-18 Table 22.5.5.1,
         // nonprestressed, no axial load:
         // Vc = least of (a) (0.16λ√f'c + 17ρw·Vu·d/Mu)·bw·d, (b) (0.16λ√f'c + 17ρw)·bw·d, (c) 0.29λ√f'c·bw·d; λ = 1.0 normalweight.
         // The 0.17√f'c form this replaces is printed in that edition only for members WITH axial load (Table 22.5.6.1).
@@ -232,7 +232,7 @@ class ACITank : TankDesign {
         val shearSafe = maxShear <= Vc
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear", maxShear, Vc, "kN/m",
-            shearSafe, "ACI 318-14 Table 22.5.5.1 (as printed in SBC 304-CR-18, printed p.182): Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b))"
+            shearSafe, "ACI 318-14 Table 22.5.5.1 (as printed in SBC 304-CR-18, printed): Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b))"
         ))
 
         // فحص عرض الشق: إجهاد الحديد عند الخدمة — حد practice من عصر ACI 350، غير موثق (NOT ASSESSED)
@@ -251,10 +251,10 @@ class ACITank : TankDesign {
 
         // فحص نسبة التسليح
         val rhoActual = asProvided / (b * d)
-        val rhoMinSourced = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // ACI 318-14 9.6.1.2 (as printed in SBC 304-CR-18, printed p.68)
+        val rhoMinSourced = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // ACI 318-14 9.6.1.2 (as printed in SBC 304-CR-18, printed)
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rhoActual * 100.0, rhoMinSourced * 100.0, "%",
-            rhoActual >= rhoMinSourced, "ACI 318-14 9.6.1.2 (as printed in SBC 304-CR-18, printed p.68): ρ >= max(0.25√f'c/fy, 1.4/fy). The 0.20% environmental floor is ACI 350-era, not verified: NOT ASSESSED (see Code Scope row)"
+            rhoActual >= rhoMinSourced, "ACI 318-14 9.6.1.2 (as printed in SBC 304-CR-18, printed): ρ >= max(0.25√f'c/fy, 1.4/fy). The 0.20% environmental floor is ACI 350-era, not verified: NOT ASSESSED (see Code Scope row)"
         ))
 
         codeNotes.add(CodeReference.ACI.TANK_HYDROSTATIC)

@@ -27,9 +27,9 @@ class WallOpeningTest {
     )
 
     // Hand calculation, ECP 203-2025: h = 3000-900-1200 = 900, b = 200, w = 50 kN/m.
-    // Supports are the wall piers (1500/1500 mm), c/c = 1000+750+750 = 2500 mm (6-3-1-2, p. 6-34).
+    // Supports are the wall piers (1500/1500 mm), c/c = 1000+750+750 = 2500 mm (6-3-1-2).
     // d = 900-25-8-12/2 = 861 (first trial: stirrup 8, bar 12).
-    // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam (p. 6-34/6-40).
+    // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam.
     // Mu = 50*1.05^2/8 = 6.89 kN.m; yα = min(0.86*1050, 0.87*861) = 749.1 mm (Eq. 6-30a).
     // As = 6.89e6/(360/1.15*749.1) = 29.4 mm2; Eq. 4-9: 0.225*5/360 = 0.003125 -> As,min = 538 mm2 > 1.3*29.4,
     // so As = min(538, 38.2) = 38.2 -> 2 bars minimum -> 2 phi 12 = 226 mm2.
@@ -46,11 +46,11 @@ class WallOpeningTest {
         assertEquals(WallOpeningDesign.Status.PASS, res.status)
         assertTrue(res.isSafe)
         assertEquals(2, res.headerBeamReinforcement.numberOfBars)
-        // Table 6-14 (p. 6-62): vertical 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
+        // Table 6-14: vertical 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
         assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
     }
 
-    // Effective span (6-3-1-2, p. 6-34): centre-to-centre governs only when the piers are very narrow.
+    // Effective span (6-3-1-2): centre-to-centre governs only when the piers are very narrow.
     // wall 1090, opening 1000, offset 45 -> piers 45/45, c/c = 1045 < 1.05*1000 = 1050 -> Le = 1045.
     @Test
     fun ecpEffectiveSpanUsesCentreToCentreWhenPiersAreNarrow() {
@@ -64,7 +64,7 @@ class WallOpeningTest {
     }
 
     // Hand calculation: h = 200 mm lintel (3000-800-2000), t = 250, w = 20, Le = 1050.
-    // d = 200-25-8-12/2 = 161, Le/d = 6.52 > 4 -> ordinary beam (6-3-1-1, p. 6-34).
+    // d = 200-25-8-12/2 = 161, Le/d = 6.52 > 4 -> ordinary beam (6-3-1-1).
     // Mu = 20*1.05^2/8 = 2.76 kN.m; a = d - sqrt(d^2 - 2Mu/(0.67fcu/1.5*b)) = 6.25 mm;
     // As = 11.17*250*6.25/313.0 = 55.8 mm2 -> Eq. 4-9 minimum governs (125.8 > 1.3*55.8) -> 72.5 -> 2 phi 12.
     @Test
@@ -78,7 +78,7 @@ class WallOpeningTest {
         assertTrue(res.isSafe)
     }
 
-    // Intermediate band 1.25 < Le/d <= 4 has no prescriptive design method in ECP (6-3-1-1, p. 6-34;
+    // Intermediate band 1.25 < Le/d <= 4 has no prescriptive design method in ECP (6-3-1-1;
     // strut-and-tie per 4-2-2-7-2 / 6-3-2-3). The verdict must be NOT_ASSESSED, never a fabricated FAIL.
     @Test
     fun ecpIntermediateRatioIsNotAssessedNotFailed() {

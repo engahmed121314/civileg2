@@ -40,8 +40,8 @@ class PileDrawingSummaryTest {
         assertFalse(s.codeAcceptanceComplete)
         assertTrue(s.listedChecksFailed)
         // Hand check of the governing (axial) ratio, bored pile, D 0.6 m, L 15 m, 2x2 at 3D, cu 50, embedment 1.5 m, FS 3:
-        //   Qs = alpha 0.35 * 50 = 17.5 kPa * (pi*0.6) * 15 = 494.801 kN   (El-Leithy p.40)
-        //   Qb = 9 * 50 * 0.282743 * min(1.5/(5*0.6), 1) = 63.617 kN        (Nc 9 p.40; embedment factor is an app value)
+        //   Qs = alpha 0.35 * 50 = 17.5 kPa * (pi*0.6) * 15 = 494.801 kN   (the design reference)
+        //   Qb = 9 * 50 * 0.282743 * min(1.5/(5*0.6), 1) = 63.617 kN        (Nc 9; embedment factor is an app value)
         //   Qall = (494.801 + 63.617) / 3 = 186.139 kN
         //   group efficiency (Converse-Labarre, theta = atan(1/3) = 18.4349 deg):
         //     1 - (18.4349/90) * [0.6*(1+1) + 0.6*sqrt2*1*1] / (4 * 1.8) = 0.941721

@@ -5,7 +5,7 @@ import kotlinx.parcelize.Parcelize
 
 /**
  * Comprehensive Column Design Result
- * Based on ECP 203 (Egyptian Code) - Eng. Yasser El-Leathy's Notes
+ * Based on ECP 203 (Egyptian Code) - the standard Notes
  * Covers: Slenderness, K-factors, Additional Moments, Flexure, Shear, Ties
  */
 @Parcelize
@@ -29,7 +29,7 @@ data class ColumnDesignResult(
     val cover: Double,               // mm
     val designCode: DesignCode,
 
-    // ===== SLENDERNESS (PDF 16: Column Classification) =====
+    // ===== SLENDERNESS (Column Classification) =====
     val KfactorIn: Double,          // K effective length factor in-plane
     val KfactorOut: Double,         // K effective length factor out-of-plane
     val lambdaIn: Double,            // Slenderness ratio in-plane
@@ -39,7 +39,7 @@ data class ColumnDesignResult(
     val lambdaLimitLong: Double,     // long column limit
     val columnClassification: String, // "Short", "Long", "Unsafe_Slender"
 
-    // ===== ADDITIONAL MOMENT (PDF 16: Long Columns) =====
+    // ===== ADDITIONAL MOMENT (Long Columns) =====
     val deflectionIn: Double,         // mm - lateral deflection in-plane
     val deflectionOut: Double,        // mm - lateral deflection out-of-plane
     val MaddIn: Double,               // kN.m - additional moment in-plane

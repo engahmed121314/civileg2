@@ -59,7 +59,7 @@ class SbcSolidSlabTest {
     }
 
     @Test fun flexure_transition_zone_phi() {
-        // Mu 76 kN.m/m, f'c 24, fy 420, h 150, cover 20, bar 12: d = 150 - 20 - 6 = 124. Es = 200000 (20.2.2.2) so eps_ty = 420/200000 = 0.0021; phi = 0.65 + 0.25 (eps_t - 0.0021)/(0.005 - 0.0021) for eps_ty < eps_t < 0.005 (SBC 304-CR-18 Table 21.2.2 row d, printed p.169).
+        // Mu 76 kN.m/m, f'c 24, fy 420, h 150, cover 20, bar 12: d = 150 - 20 - 6 = 124. Es = 200000 (20.2.2.2) so eps_ty = 420/200000 = 0.0021; phi = 0.65 + 0.25 (eps_t - 0.0021)/(0.005 - 0.0021) for eps_ty < eps_t < 0.005 (SBC 304-CR-18 Table 21.2.2 row d, printed).
         // The engine now solves phi by bisection; plain substitution stops short (60 passes gave 0.82863, still moving). Fixed point checked by hand: phi 0.82507: converged phi 0.8251 (Table 21.2.2 row d: 0.65 + 0.25 (eps - 0.0021)/(0.005 - 0.0021)), strain 0.004131 >= 0.004 (7.3.3.1), As 2153.8.
         // phi 0.82507 gives eps_t 0.004131: 0.65 + 0.25 x (0.004131 - 0.0021)/0.0029 = 0.65 + 0.25 x 0.70034 = 0.82509, consistent. Check: Rn = 76e6/(0.8251*1000*124^2) = 5.9908, rho = 0.85*24/420*(1 - sqrt(1 - 2*5.9908/20.4)) = 0.017371, As = 2153.9; c = 2153.8*420/20400/0.85 = 52.17; eps = 0.003*(124 - 52.17)/52.17 = 0.004131
         val f = SbcSolidSlab.flexure(76.0, 24.0, 420.0, 150.0, 20.0, 12.0)

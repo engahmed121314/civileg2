@@ -65,8 +65,8 @@ class SBCWallShearRowTest {
     @Test
     fun unsourcedRowsAreGone() {
         val r = engine.designWall(base)
-        // Sourced rows now present (0005): flexure SBC 304-CR-18 22.2/22.4 (p.181) with phi Table 21.2.2 (p.180);
-        // axial 22.4.2.1/22.4.2.2 (p.181). The unsourced slenderness and coupling rows stay gone.
+        // Sourced rows now present (0005): flexure SBC 304-CR-18 22.2/22.4 with phi Table 21.2.2;
+        // axial 22.4.2.1/22.4.2.2. The unsourced slenderness and coupling rows stay gone.
         assertTrue(r.safetyChecks.any { it.name.startsWith("Flexure Mu <= phi Mn") && it.name.contains("22.4") })
         assertTrue(r.safetyChecks.any { it.name.startsWith("Axial Pu <= phi Pn,max") && it.name.contains("22.4.2.1") })
         assertTrue(r.safetyChecks.none { it.name.startsWith("Slenderness") || it.name.startsWith("Coupling") || it.name.startsWith("Flexure (") || it.name.startsWith("Axial (") })

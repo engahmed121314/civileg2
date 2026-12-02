@@ -42,8 +42,6 @@ class FootingViewModel @Inject constructor(
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
-    private val _errorMessage = MutableLiveData<String?>()
-    val errorMessage: LiveData<String?> = _errorMessage
     
     private val _validationReport = MutableLiveData<CalculationValidator.ValidationReport?>()
     val validationReport: LiveData<CalculationValidator.ValidationReport?> = _validationReport
@@ -142,8 +140,7 @@ class FootingViewModel @Inject constructor(
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+                _error.value = com.civileg.app.domain.calculations.fsT("خطأ في الحساب: ", "Calculation error: ") + (e.message ?: "")
             } finally {
                 _isLoading.value = false
             }
@@ -162,7 +159,7 @@ class FootingViewModel @Inject constructor(
     fun saveFooting(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
         val solved = _solvedInputs.value
         if (solved == null) {
-            _errorMessage.value = "No solved inputs for this result; design again before saving / أعد التصميم قبل الحفظ"
+            _error.value = com.civileg.app.domain.calculations.fsT("أعد التصميم قبل الحفظ", "No solved inputs for this result; design again before saving")
             return
         }
         viewModelScope.launch {
@@ -192,7 +189,7 @@ class FootingViewModel @Inject constructor(
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
-                    "Bar values: SBC 304-CR-2018 Table 25.3.1 p.211 (90 deg hook 12 db, bend 6 db)",
+                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
                     "Same bars both directions (the calc gives one spacing)",
                     "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
                 )
@@ -224,7 +221,7 @@ class FootingViewModel @Inject constructor(
         val res = _result.value ?: return
         val solved = _solvedInputs.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            withContext(Dispatchers.Main) { _isExporting.value = true }
+            withContext(Dispatchers.Main) { _error.value = null; _isExporting.value = true }
             try {
                 // PDF + DXF via ExportManager.exportReportAndDxf (iText, EN-only per ADR-005/009).
                 val fileName = "Footing_Report_${System.currentTimeMillis()}.pdf"
@@ -331,8 +328,7 @@ class FootingViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    _error.value = "PDF export failed: ${e.message ?: ""}"
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message ?: ""}"
+                    _error.value = com.civileg.app.domain.calculations.fsT("فشل تصدير PDF: ", "PDF export failed: ") + (e.message ?: "")
                     _isExporting.value = false
                     onComplete(null)
                 }

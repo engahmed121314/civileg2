@@ -47,11 +47,11 @@ object StrapFootingDesignEngine {
         val strapBeamDepth: Double? = null,
         /** Max usable section stress for sizing the strap beam depth, MPa (code-provided: ECP = kLimit(fy)*fcu of Table 4-1/Eq 4-4; SBC/ACI = phi*Mn/bd^2 of the balanced section). Default 4.0 MPa is an app value. */
         val beamRnMax: Double? = null,
-        /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed pp.2-32..2-34) by exposure class, no single cast-against-earth value located. */
+        /** Clear cover to reinforcement for concrete cast against ground, mm. Design input: SBC 304-CR-18 Table 20.6.1.3.1 gives 75 mm; ECP 203-2025 durability minima are Tables 2-21..2-23 (printed..2-34) by exposure class, no single cast-against-earth value located. */
         val cover: Double = 75.0,
         /** Minimum flexural steel ratio on the gross area b*h for the two FOOTING slabs (code table value). When null the legacy 0.0015 is used. Not applied to the strap beam. */
         val footingMinSteelRatio: Double? = null,
-        /** When true the footing thickness is also at least the smaller column dimension (ECP 203-2025 6-7-1 item 5, printed p.6-69). Default false: no such rule is sourced for the other codes here. */
+        /** When true the footing thickness is also at least the smaller column dimension (ECP 203-2025 6-7-1 item 5, printed). Default false: no such rule is sourced for the other codes here. */
         val footingNotThinnerThanColumn: Boolean = false,
         /** Minimum steel area per metre width for the two FOOTING slabs, mm2/m, on top of the ratio (ECP 203-2025 6-7-1 item 2: 5 phi 12 per metre). Default 0. Not applied to the strap beam. */
         val footingMinSteelAreaPerM: Double = 0.0
@@ -367,7 +367,7 @@ object StrapFootingDesignEngine {
 
         codeNotes.add("Strap Footing — Unified Engine (uniform soil pressure method)")
         codeNotes.add("Cover = ${"%.0f".format(cover)} mm (design input; each code lane adds its own source note)")
-        codeNotes.add("Strap beam and footing self-weight are not included in the statics (service loads to soil slightly understated; El-Leithy, Shallow Foundations, does not cover strap footings; the uniform-pressure method neglects self-weight)")
+        codeNotes.add("Strap beam and footing self-weight are not included in the statics (service loads to soil slightly understated; the design reference, does not cover strap footings; the uniform-pressure method neglects self-weight)")
         codeNotes.add("ردود الفعل: R1 = ${"%.1f".format(r1)} kN, R2 = ${"%.1f".format(r2)} kN")
 
         return Result(

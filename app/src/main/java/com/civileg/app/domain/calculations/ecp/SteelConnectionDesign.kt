@@ -294,7 +294,7 @@ class SteelConnectionDesign {
      * حساب الحجم الأقصى لللحام التفريغي (مم)
      * حسب AISC 360-J2.2b و ECP 205-6.2
      * - للقطاعات المعدنية: لا يتجاوز سماكة الجزء الأرفع
-     * - للألواح: سماكة الجزء الأرفح ناقص 1.5 مم
+     * - للألواح: سماكة الجزء الأرفح ناق مم
      *
      * @param plateThickness سماكة الجزء الأرفق (الجزء الأرفع المراد لحامه) (مم)
      * @param isEdgeWeld هل اللحام على حافة لوح؟ (يُطبق الخصم 1.5 مم)
@@ -302,7 +302,7 @@ class SteelConnectionDesign {
      */
     fun getMaxFilletWeldSize(plateThickness: Double, isEdgeWeld: Boolean = false): Double {
         return if (isEdgeWeld) {
-            // عند لحام حافة لوح: السماكة ناقص 1.5 مم - AISC J2.2b
+            // عند لحام حافة لوح: السماكة ناق مم - AISC J2.2b
             max(plateThickness - 1.5, 0.0)
         } else {
             // للحالات العادية: لا يتجاوز سماكة الجزء الأرفق

@@ -9,15 +9,15 @@ import org.junit.Test
  * SBC pile cap with column moments: Rmax = P/n + (|Mx|+|My|)*xMax/Sum(x^2).
  * Case: 4 piles D600 @1800, col 400x400, P=2000 service, Mx=50, fcu=30 (f'c=24), fy=400, cover=75.
  * PILE-LF-1: service load factored with 1.7, the upper bound of SBC 304-CR-18 Table 5.3.1b (U = 1.4D + 1.7L,
- * printed p.32; no D/L split input). Was 1.6.
+ * printed; no D/L split input). Was 1.6.
  *   Pu=3400, P/n=850; muX=85, xMax=0.9, Sum(x^2)=3.24 -> Rmax = 850 + 85*0.9/3.24 = 873.611 kN
- *   CAP-THICK-1 + CAP-SHEAR-1 (SBC 304-CR-18 13.4.2.5 printed p.97): the pile row at 900 mm straddles
+ *   CAP-THICK-1 + CAP-SHEAR-1 (SBC 304-CR-18 13.4.2.5 printed): the pile row at 900 mm straddles
  *   the section at 200+d; fraction = (900-200-d+300)/600 while it straddles.
  *   Punching governs the iteration: at t=750 (d=655) 3400e3/(4220*655) = 1.2300 > 1.2125 MPa fails;
  *   at t=800 (d=705, bo=4420) 3400e3/(4420*705) = 1.0911 < 1.2125 passes. Beam shear at d=705: section 905,
  *   pile at 900 -> fraction (900-905+300)/600 = 0.49167, Vu = 873.611*2*0.49167 = 859.07 kN -> 0.4760 vs 0.6246 MPa.
  *   Flexure at d=705: Mu = 873.611*780/1000 = 681.42 kN.m, As req 2725.2 mm2; minimum
- *   0.0020*2560*800 = 4096.0 governs (CAP-MIN-1, SBC 304 Table 8.6.1.1 printed p.61).
+ *   0.0020*2560*800 = 4096.0 governs (CAP-MIN-1, SBC 304 Table 8.6.1.1 printed).
  *   (Hand arithmetic was reproduced by an independent script that also reproduced every old 1.6 value of the
  *   SBC cap tests before the change.)
  */

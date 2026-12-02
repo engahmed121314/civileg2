@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Hand values from SBC 301-CR-2018 Table 27-2 (p.253), Eq 27-1 (p.250), Figure 27-2 (p.255), 27.1.5.1 (p.249), 26.9 (p.238-239). */
+/** Hand values from SBC 301-CR-2018 Table 27-2, Eq 27-1, Figure 27-2, 27.1.5.1, 26.9. */
 class SbcWind301Test {
     @Test fun `Kz matches Table 27-2 rows`() {
         val tbl = listOf(

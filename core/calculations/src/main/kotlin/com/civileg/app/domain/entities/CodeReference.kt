@@ -10,9 +10,9 @@ object CodeReference {
     object ECP {
         // الأعمدة
         const val COLUMN_AXIAL = "ECP 203-2020 Eq. 4-12-a (checked against the supplied edition; valid for e <= max(0.05t, 20 mm))"
-        const val COLUMN_REINFORCEMENT_MIN = "ECP 203-2025 Sec. 6-4-7 (a), p.6-55: ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
-        const val COLUMN_REINFORCEMENT_MAX = "ECP 203-2025 Sec. 6-4-7 (b), p.6-55: ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
-        const val COLUMN_TIES = "ECP 203-2025 Sec. 6-4-7 (g, h), p.6-55: tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
+        const val COLUMN_REINFORCEMENT_MIN = "ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
+        const val COLUMN_REINFORCEMENT_MAX = "ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
+        const val COLUMN_TIES = "ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
         const val COLUMN_COVER = "ECP 203: Section 4-1-4 (Cover ≥ 40mm) (clause not verified)"
         
         // الكمرات
@@ -34,8 +34,8 @@ object CodeReference {
         const val FOOTING_REINFORCEMENT = "ECP 203: Section 7-4 (clause not verified)"
         
         // الزلازل
-        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via Farghal lecture notes pp.14-27"
-        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via Farghal lecture notes pp.14-23"
+        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via the lecture notes"
+        const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via the lecture notes"
         
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
@@ -83,7 +83,7 @@ object CodeReference {
         const val STAIRCASE_DEFLECTION = "ECP 203-2025: §4-3 Table 4-10 + Eq. 4-81 (verified, printed 4-65)"
 
         // البلاطات اللاكمرية (Flat Slabs)
-        const val FLAT_SLAB_METHOD = "ECP 203: Section 6-5 (Flat Slabs — Empirical Method) (clause not verified)"
+        const val FLAT_SLAB_METHOD = "ECP 203: Section 6-5 (Empirical Method) (clause not verified)"
         const val FLAT_SLAB_PUNCHING = "ECP 203: Section 6-5 (Punching Shear — Two-Way Shear) (clause not verified)"
 
         // البلاطات المفرغة (Waffle) والهوردي (Hordi/Joist)

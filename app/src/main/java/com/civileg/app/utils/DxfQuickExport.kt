@@ -74,7 +74,7 @@ object DxfQuickExport {
             return
         }
         scope.launch {
-            val file = withContext(Dispatchers.IO) { write(context, drawing, baseName, bbsEntries) }
+            val file = withContext(Dispatchers.IO) { runCatching { write(context, drawing, baseName, bbsEntries) }.getOrNull() }
             withContext(Dispatchers.Main) {
                 if (file != null) {
                     share(context, file, baseName)
@@ -83,6 +83,9 @@ object DxfQuickExport {
                         context.getString(R.string.export_dxf_created, file.name),
                         Toast.LENGTH_LONG
                     ).show()
+                } else {
+                    // A failed write must be visible; the drawing == null case is reported by the calling page.
+                    Toast.makeText(context, context.getString(R.string.plan2d_dxf_failed), Toast.LENGTH_LONG).show()
                 }
                 onComplete(file)
             }

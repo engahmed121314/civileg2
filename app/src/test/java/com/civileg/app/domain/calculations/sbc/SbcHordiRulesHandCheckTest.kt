@@ -14,7 +14,7 @@ import kotlin.math.sqrt
  * Hand checks for the SBC 304-CR-2018 hordi (one-way joist) engine
  * [SBCHordiSlabDesign], every value cited to the printed 2018 text.
  *
- * Rib min steel, 9.6.1.2 (printed p.68): As,min = greater of
+ * Rib min steel, 9.6.1.2: As,min = greater of
  *   (a) 0.25*sqrt(f'c)/fy and (b) 1.4/fy, times bw*d.
  *   Here f'c = 0.8*fcu (the engine's disclosed conversion) and
  *   d = (300-60) - 25 - 12/2 = 209 mm, bw = 120 mm.
@@ -23,9 +23,9 @@ import kotlin.math.sqrt
  *   Case fy=400, f'c=40: (a) 0.25*sqrt(40)/400 = 0.0039528 > (b) 0.0035
  *     -> As,min = 0.0039528*120*209 = 99.14 mm2.
  *
- * Joist limits, 9.8.1.4 + 9.8.3.1 (printed p.72): CLEAR rib spacing <= 750 mm;
+ * Joist limits, 9.8.1.4 + 9.8.3.1: CLEAR rib spacing <= 750 mm;
  * topping >= max(50 mm, clear spacing/12). Cover: Table 20.6.1.3.1 (printed
- * p.165), slabs/joists/walls not exposed: 20 mm.
+ *), slabs/joists/walls not exposed: 20 mm.
  */
 class SbcHordiRulesHandCheckTest {
 

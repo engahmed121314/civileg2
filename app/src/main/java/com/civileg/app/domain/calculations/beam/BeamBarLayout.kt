@@ -7,22 +7,22 @@ import kotlin.math.floor
  * Where the bars of one beam or rib face go: how many per row, how many rows, and where the steel centroid ends up.
  *
  * Sources (every limit is cited, none is invented):
- *  - El-Leithy, "Details of Reinforcement (RFT.) For Beams, Empirical Method" p.3: bar dia 12 to 25 mm; at most 3 rows;
+ *  - the design reference: bar dia 12 to 25 mm; at most 3 rows;
  *    at least 2 bars in a row; spacing S = 25 mm; bars per row n = (b - 25) / (dia + 25), from b - 50 = n dia + (n - 1) S.
- *  - same book p.4: with more than one row every upper bar sits above a lower bar; arrangements for n = 3, 4, 5
+ *  - same book: with more than one row every upper bar sits above a lower bar; arrangements for n = 3, 4, 5
  *    (n = 4 with 7 bars is marked "not a symmetric section"); two diameters only if consecutive in 12,16,18,20,22,25,
  *    larger bars in the corners, at least 2 bars of each diameter, symmetric as far as possible.
- *  - The 3-row, 2-per-row and diameter-table limits are El-Leithy's (ECP path only); SBC 304 / ACI give none, so none is applied there.
- *  - SBC 304-CR 2018 25.2.1 (p.201): clear spacing in a layer at least the greatest of 25 mm, db and 4/3 dagg;
- *    25.2.2 (p.201): upper layers directly above the lower layer with at least 25 mm clear between layers.
+ *  - The 3-row, 2-per-row and diameter-table limits are the design reference's (ECP path only); SBC 304 / ACI give none, so none is applied there.
+ *  - SBC 304-CR 2018 25.2.1: clear spacing in a layer at least the greatest of 25 mm, db and 4/3 dagg;
+ *    25.2.2: upper layers directly above the lower layer with at least 25 mm clear between layers.
  */
 object BeamBarLayout {
 
     enum class Code { ECP, SBC_ACI }
 
-    val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)   // El-Leithy p.3 / p.4
-    const val MAX_ROWS = 3                            // El-Leithy p.3
-    const val MIN_BARS_PER_ROW = 2                    // El-Leithy p.3
+    val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)   // the design reference /
+    const val MAX_ROWS = 3                            // the design reference
+    const val MIN_BARS_PER_ROW = 2                    // the design reference
 
     data class Layout(
         val diameter: Int,
@@ -37,16 +37,16 @@ object BeamBarLayout {
         val sentence: String            // plain statement for the user
     )
 
-    /** Clear spacing in a row, mm. ECP: El-Leithy p.3 (25 mm). SBC: 25.2.1 with an assumed 20 mm aggregate. */
+    /** Clear spacing in a row, mm. ECP: the design reference (25 mm). SBC: 25.2.1 with an assumed 20 mm aggregate. */
     fun clearSpacing(code: Code, dia: Int, aggregateMm: Double = 20.0): Double =
         if (code == Code.ECP) 25.0 else maxOf(25.0, dia.toDouble(), 4.0 / 3.0 * aggregateMm)
 
-    /** Clear distance between rows, mm. ECP: El-Leithy p.3 (S = 25 mm). SBC: 25.2.2. */
+    /** Clear distance between rows, mm. ECP: the design reference (S = 25 mm). SBC: 25.2.2. */
     fun rowGap(@Suppress("UNUSED_PARAMETER") code: Code) = 25.0
 
     /**
      * n = bars that fit in one row. [sideMm] is the distance from the concrete face to the bar surface:
-     * cover + stirrup dia. El-Leithy's own form, n = (b - 25)/(dia + 25), assumes 25 mm on each side of the bar
+     * cover + stirrup dia. the design reference's own form, n = (b - 25)/(dia + 25), assumes 25 mm on each side of the bar
      * line (b - 50); for it pass sideMm = 25. Otherwise the same equation is solved with the app's cover and stirrup.
      */
     fun barsPerRow(code: Code, widthMm: Double, dia: Int, sideMm: Double, aggregateMm: Double = 20.0): Int {
@@ -54,7 +54,7 @@ object BeamBarLayout {
         return floor((widthMm - 2 * sideMm + s) / (dia + s) + 1e-9).toInt()
     }
 
-    /** Bars per row, bottom row first: the bottom row is filled to n, the rest is split over the upper rows (El-Leithy p.4). */
+    /** Bars per row, bottom row first: the bottom row is filled to n, the rest is split over the upper rows (the design reference). */
     fun distribute(total: Int, n: Int): List<Int> {
         if (n < 1) return emptyList()
         val rows = (total + n - 1) / n
@@ -87,17 +87,17 @@ object BeamBarLayout {
         val centroid = if (rows.isEmpty()) first else rows.indices.sumOf { rows[it] * centres[it] } / total
         var problem: String? = null
         val ecp = code == Code.ECP
-        val src = if (code == Code.ECP) "El-Leithy Details of Reinforcement for Beams p.3" else "SBC 304-CR 2018 25.2.1 and 25.2.2 p.201"
-        if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (El-Leithy Details of Reinforcement for Beams p.3)."
+        val src = if (code == Code.ECP) "the design reference" else "SBC 304-CR 2018 25.2.1 and 25.2.2"
+        if (ecp && dia !in DIAMETERS) problem = "Bar dia $dia mm is not in 12, 16, 18, 20, 22, 25 mm (the design reference)."
         else if (n < MIN_BARS_PER_ROW) problem = "Width ${"%.0f".format(widthMm)} mm holds only $n bar of dia $dia mm in a row; at least $MIN_BARS_PER_ROW are needed ($src). Widen the section or use a smaller bar."
-        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (El-Leithy Details of Reinforcement for Beams p.3)."
-        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (El-Leithy Details of Reinforcement for Beams p.3). Use fewer, larger bars or widen the section."
-        else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (El-Leithy p.3)."
+        else if (ecp && total < MIN_BARS_PER_ROW) problem = "At least $MIN_BARS_PER_ROW bars are required in a row (the design reference)."
+        else if (ecp && rows.size > MAX_ROWS) problem = "$total bars of dia $dia mm need ${rows.size} rows at $n per row; at most $MAX_ROWS rows are allowed (the design reference). Use fewer, larger bars or widen the section."
+        else if (ecp && rows.size > 1 && rows.last() < MIN_BARS_PER_ROW) problem = "The upper row would hold ${rows.last()} bar; at least $MIN_BARS_PER_ROW per row (the design reference)."
         val sym = isSymmetric(rows)
         val text = if (problem != null) problem else {
             val split = if (rows.size == 1) "one row of ${rows[0]}" else rows.joinToString(" + ")
             "$total dia $dia: $split ($n fit per row at ${"%.0f".format(clearSpacing(code, dia, aggregateMm))} mm clear)" +
-                (if (!sym) (if (ecp) ", not a symmetric section (El-Leithy p.4)" else ", rows are not symmetric about the centre line") else "")
+                (if (!sym) (if (ecp) ", not a symmetric section (the design reference)" else ", rows are not symmetric about the centre line") else "")
         }
         return Layout(dia, total, n, rows, centres, centroid, sym, problem == null, problem, text)
     }

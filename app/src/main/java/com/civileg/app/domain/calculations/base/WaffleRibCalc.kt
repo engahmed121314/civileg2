@@ -30,7 +30,7 @@ object WaffleRibCalc {
         val source: String
     )
 
-    /** ECP 203-2025: Eq 4-1 and 4-2 (p.4-4, p.4-5), z <= 0.95d (p.4-5), Mumax Eq 4-4 p.4-5 with Rmax of Table 4-1 p.4-6. No phi. */
+    /** ECP 203-2025: Eq 4-1 and 4-2, z <= 0.95d, Mumax Eq 4-4 with Rmax of Table 4-1. No phi. */
     fun ecpFlex(fcu: Double, fy: Double, b: Double): Flex {
         val fyd = fy / 1.15
         val fcd = 0.67 * fcu / 1.5
@@ -47,7 +47,7 @@ object WaffleRibCalc {
             return (if (z > 0.95 * d) mu * 1e6 / (0.95 * d) else x) / fyd
         }
         return Flex(::req, ::cap, { d -> com.civileg.app.domain.calculations.ecp.ECP2025Flexure.rMax(fy) * fcu * b * d * d / 1.5 / 1e6 },
-            "ECP 203-2025 Eq 4-1/4-2 p.4-4/4-5 (fy/gs, 0.67fcu/gc, z<=0.95d), Mumax Eq 4-4 p.4-5, Table 4-1 p.4-6")
+            "ECP 203-2025 Eq 4-1/4-2 (fy/gs, 0.67fcu/gc, z<=0.95d), Mumax Eq 4-4, Table 4-1")
     }
 
     /**
@@ -102,7 +102,7 @@ object WaffleRibCalc {
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
         var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
-        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m exceeds the single-reinforcement limit ${f(maxM)} kN.m (ECP 203-2025 Eq 4-4 p.4-5); compression steel is not designed here, enlarge the rib")
+        if (maxM != null && mu > maxM + 1e-9) warnings.add("Mu ${f(mu)} kN.m exceeds the single-reinforcement limit ${f(maxM)} kN.m (ECP 203-2025 Eq 4-4); compression steel is not designed here, enlarge the rib")
         if (!c.layout.ok) warnings.add(c.layout.problem ?: "Bars do not fit the rib")
         else {
             codeNotes.add("Rib bar layout: ${c.layout.sentence}")

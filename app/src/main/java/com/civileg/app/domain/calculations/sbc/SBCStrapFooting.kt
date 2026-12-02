@@ -55,7 +55,7 @@ class SBCStrapFooting : StrapFootingDesign {
         val codeInputs = inputs.copy(
             deadLoadFactor = LF_DEAD,
             liveLoadFactor = LF_LIVE,
-            // Two-way shear, SBC 304-CR-18 Table 22.6.5.2 (printed p.183): vc = least of 0.33, 0.17(1+2/beta), 0.083(2+alpha_s d/b0), times sqrt(f'c);
+            // Two-way shear, SBC 304-CR-18 Table 22.6.5.2: vc = least of 0.33, 0.17(1+2/beta), 0.083(2+alpha_s d/b0), times sqrt(f'c);
             // alpha_s = 40 interior, 30 edge (22.6.5.3). Returned as phi*vc (phi = 0.75).
             punchingQcup = { _, d, b0, colB, colT, edge ->
                 val beta = max(colB, colT) / min(colB, colT).coerceAtLeast(1.0)
@@ -72,7 +72,7 @@ class SBCStrapFooting : StrapFootingDesign {
             },
             // One-way shear, 22.5.5.1: phi*0.17*sqrt(f'c)
             beamQcu = phiShear * 0.17 * sqrt(fcPrime),
-            // As,min on gross area, SBC 304-CR-18 Table 8.6.1.1 (printed p.61): 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
+            // As,min on gross area, SBC 304-CR-18 Table 8.6.1.1: 0.0020 for fy<420, max(0.0018*420/fy, 0.0014) for fy>=420 (same rule as SBCFooting)
             footingMinSteelRatio = if (inputs.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / inputs.fy, 0.0014),
             beamRnMax = rnBal  // phi*Mn/(b d^2) of the balanced section (as the field doc says); was built from fcu
         )

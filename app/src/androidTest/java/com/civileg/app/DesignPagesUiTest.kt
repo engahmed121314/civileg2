@@ -161,7 +161,7 @@ class DesignPagesUiTest {
         rule.waitForIdle()
 
         // 400x300 with Pu 1500 needs more steel than fits the perimeter at 70 mm clear
-        // spacing (El-Leithy Design of Short Columns p.5), so the page must SAY that
+        // spacing (the design reference), so the page must SAY that
         // instead of failing silently.
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))

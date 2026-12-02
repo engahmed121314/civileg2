@@ -33,7 +33,7 @@ data class BeamDesignResult(
     val totalDeadLoad: Double = 0.0, // kN/m (including self-weight)
     val totalLiveLoad: Double = 0.0, // kN/m
 
-    // ===== 2. LOAD DISTRIBUTION (PDF 05) =====
+    // ===== 2. LOAD DISTRIBUTION =====
     val loadDistributionNotes: String = "",
     val slabType: String = "",          // one-way, two-way
     val slabThickness: Double = 0.0,    // mm
@@ -49,7 +49,7 @@ data class BeamDesignResult(
     val ultimateLoad: Double = 0.0,     // kN/m - wu
     val serviceTotalLoad: Double = 0.0, // kN/m
 
-    // ===== 4. STRUCTURAL ANALYSIS (PDF 04 - BMD/SFD) =====
+    // ===== 4. STRUCTURAL ANALYSIS (BMD/SFD) =====
     val maxMoment: Double = 0.0,       // kN.m - Mu (ultimate)
     val maxShear: Double = 0.0,        // kN - Vu (ultimate)
     val maxMomentPos: Double = 0.0,    // kN.m - max positive (sagging)
@@ -63,7 +63,7 @@ data class BeamDesignResult(
     val momentAtMidspan: Double = 0.0,  // kN.m
     val diagramPoints: Int = 50,       // number of points in diagrams
 
-    // ===== 5. FLEXURE DESIGN - FIRST PRINCIPLES (PDF 07) =====
+    // ===== 5. FLEXURE DESIGN - FIRST PRINCIPLES =====
     val K: Double = 0.0,               // ECP: K = Mu / (fcu/γc * b * d²)
     val Kbal: Double = 0.0,            // Balanced K value
     val omega: Double = 0.0,           // Reinforcement index ω = (As*fy/γs) / (fcu/γc * b * d)
@@ -75,9 +75,9 @@ data class BeamDesignResult(
     val rho: Double = 0.0,             // ACI: reinforcement ratio
     val rhoBalanced: Double = 0.0,     // Balanced reinforcement ratio
     val beta1: Double = 0.85,          // Whitney stress block factor
-    // Moment of Resistance (PDF 12)
+    // Moment of Resistance
     val momentOfResistance: Double = 0.0, // kN.m - MR
-    // Design Charts (PDF 08)
+    // Design Charts
     val chartK: Double = 0.0,          // K from design chart
     val chartZD: Double = 0.0,         // z/d ratio from chart
 
@@ -105,7 +105,7 @@ data class BeamDesignResult(
     val compressionBarDia: Int = 0,
     val compressionAsProvided: Double = 0.0,
 
-    // ===== 8. SHEAR DESIGN (PDF 09) =====
+    // ===== 8. SHEAR DESIGN =====
     // Concrete shear capacity
     val vc: Double = 0.0,              // MPa - concrete shear stress capacity
     val vcFormula: String = "",       // formula used
@@ -125,7 +125,7 @@ data class BeamDesignResult(
     val maxSpacing: Double = 0.0,      // mm - maximum allowed spacing
     val minSpacing: Double = 0.0,      // mm - minimum allowed spacing
 
-    // ===== 9. TORSION DESIGN (PDF 10) =====
+    // ===== 9. TORSION DESIGN =====
     val torsionalMoment: Double = 0.0,    // kN.m - Tu applied
     val torsionalThreshold: Double = 0.0, // kN.m - Tu,th (threshold below which torsion is neglected)
     val needsTorsionDesign: Boolean = false,
@@ -239,7 +239,7 @@ enum class LoadingCase(val displayName: String, val description: String) {
 }
 
 /**
- * Load source types for load distribution analysis (PDF 05)
+ * Load source types for load distribution analysis
  */
 enum class LoadSource(val displayNameAr: String, val displayNameEn: String) {
     SELF_WEIGHT("الوزن الذاتي", "Self-Weight"),

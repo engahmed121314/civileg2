@@ -202,7 +202,7 @@ class SBCFooting : FootingDesign {
         val vc = minOf(
             0.33 * sqrt(fc_prime),
             0.17 * (1.0 + 2.0 / beta) * sqrt(fc_prime),
-            0.083 * (2.0 + 40.0 * effectiveDepth / b0) * sqrt(fc_prime)  // alpha_s = 40 interior, SBC 304-CR-18 22.6.5.3 (printed p.183)
+            0.083 * (2.0 + 40.0 * effectiveDepth / b0) * sqrt(fc_prime)  // alpha_s = 40 interior, SBC 304-CR-18 22.6.5.3
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
         val phi = 0.75
@@ -226,8 +226,8 @@ class SBCFooting : FootingDesign {
 
     /**
      * Punching at a footing END column of a combined footing, where the footing edge can lie closer than d/2 to the column face.
-     * Critical section (SBC 304-CR-18 22.6.4.1, printed p.177): perimeter bo minimal, not closer than d/2 to the column faces; where a
-     * footing edge (end or side) is nearer than d/2 the section stops at that edge, alpha_s 30 with one cut edge; more cut edges are reported not assessed (22.6.5.3, printed p.177; Table 22.6.5.2 printed p.183); otherwise 4 sides, alpha_s = 40.
+     * Critical section (SBC 304-CR-18 22.6.4.1, printed): perimeter bo minimal, not closer than d/2 to the column faces; where a
+     * footing edge (end or side) is nearer than d/2 the section stops at that edge, alpha_s 30 with one cut edge; more cut edges are reported not assessed (22.6.5.3, printed; Table 22.6.5.2 printed); otherwise 4 sides, alpha_s = 40.
      * Vu = Pu - qu * (area enclosed by the section). Rectangular columns: cLong along the footing length, cTrans across it.
      * eOut = clear distance from the column face to the footing end edge, widthMm = footing width.
      */
@@ -321,7 +321,7 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
-        // الحد الأدنى حسب SBC 304-CR-18 Table 8.6.1.1 (printed p.61) على المساحة الكلية b·h
+        // الحد الأدنى حسب SBC 304-CR-18 Table 8.6.1.1 على المساحة الكلية b·h
         // (SBC-COMB-0: كان max(0.0018, 1.33*sqrt(f'c)/fy) - خطأ مطبعي جعل الحد الأدنى 1.63% عند f'c=24)
         val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val asMin = rhoMin * b * (effectiveDepth + getMinCover() + 10.0)  // gross b*h; h = d + cover + 10 (call-site convention)

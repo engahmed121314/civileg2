@@ -17,7 +17,7 @@ object BeamDesignEnginePart2 {
     private const val PHI_SHEAR_ACI = 0.75
     private const val PI = 3.141592653589793
 
-    // ==================== SHEAR DESIGN (PDF 09) ====================
+    // ==================== SHEAR DESIGN ====================
 
     data class ShearDesignResult(
         val vc: Double, val vcFormula: String,
@@ -54,7 +54,7 @@ object BeamDesignEnginePart2 {
         // Concrete shear capacity
         val (vc, vcFormula) = when (code) {
             DesignCode.ECP -> {
-                // ECP 203: qcu = 0.24√(f'cu/γc)  (PDF-09)
+                // ECP 203: qcu = 0.24√(f'cu/γc)
                 val vcVal = 0.24 * sqrt(fcu / GAMMA_C_ECP)
                 Pair(vcVal, "qcu = 0.24√(f'cu/γc) = 0.24×√${String.format("%.2f", fcu/GAMMA_C_ECP)} = ${String.format("%.3f", vcVal)} MPa")
             }
@@ -73,7 +73,7 @@ object BeamDesignEnginePart2 {
         }
 
         steps.add(CalculationStep(
-            1, "Shear Design (PDF-09)",
+            1, "Shear Design",
             codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-6" else -> "ACI 318 §22.5" },
             formula = "qu = Vu/(b×d), qcu = concrete capacity, qu,max = max allowed",
             formulaWithValues = "qu = ${String.format("%.1f", vu)}×1000/($b × ${String.format("%.0f", d)}) = ${String.format("%.3f", qu)} MPa\n$vcFormula\nqu,max = ${String.format("%.3f", quMax)} MPa",
@@ -160,7 +160,7 @@ object BeamDesignEnginePart2 {
         )
     }
 
-    // ==================== TORSION DESIGN (PDF 10) ====================
+    // ==================== TORSION DESIGN ====================
 
     data class TorsionDesignResult(
         val threshold: Double = 0.0,
@@ -199,7 +199,7 @@ object BeamDesignEnginePart2 {
 
         if (Tu <= TuTh) {
             steps.add(CalculationStep(
-                1, "Torsion Check (PDF-10)",
+                1, "Torsion Check",
                 formula = "Tu,th = 0.083√(f'cu/γc)×b²×d / 10⁶",
                 formulaWithValues = "Tu,th = ${String.format("%.3f", TuTh)} kN.m ≥ Tu = ${String.format("%.3f", Tu)} kN.m → Torsion neglected",
                 result = "No torsion design needed",
@@ -233,7 +233,7 @@ object BeamDesignEnginePart2 {
         val longBarDia = 12
 
         steps.add(CalculationStep(
-            1, "Torsion Design (PDF-10)",
+            1, "Torsion Design",
             codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-7" else -> "ACI 318 §22.7" },
             formula = "τt + τv ≤ τmax\nAt/s = Tu/(2×Ao×fs×sinθ)\nAl = At/s × 2×(b+d)×(fs_t/fs_l)",
             formulaWithValues = "τv = ${String.format("%.3f", qu)} MPa\nτt = ${String.format("%.3f", vt)} MPa\nτv + τt = ${String.format("%.3f", combined)} MPa ≤ ${String.format("%.3f", capacity)} MPa → ${if (combined <= capacity) "OK" else "FAIL"}",

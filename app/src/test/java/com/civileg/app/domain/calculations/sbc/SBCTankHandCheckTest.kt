@@ -9,17 +9,17 @@ import org.junit.Test
 /**
  * SBC tank wall, hand case: L=B=5m, H=4m, hW=3.5m, fcu=30 (f'c=24), fy=400, RECTANGULAR_GROUND.
  *   t = 350mm, d = 350-50-10 = 290mm
- *   Mu = 9.81*3.5^3/6 * 1.4 = 98.14 kNm/m (fluid factor 1.4 = SBC 304-CR-18 5.3.7(a), printed p.30)
+ *   Mu = 9.81*3.5^3/6 * 1.4 = 98.14 kNm/m (fluid factor 1.4 = SBC 304-CR-18 5.3.7(a), printed)
  *   Rn = 1.296, rho = 0.00335 < rhoMin = max(0.002, 0.25*sqrt(24)/400, 1.4/400) = 0.0035 (ACI 318-14 9.6.1.2)
  *   asRequired = 0.0035*1000*290 = 1015.0 mm2/m (the old 1.33*sqrt/fy typo made min steel 1.63% -> 4727)
  *   bar pick: 12mm -> n = ceil(1015/113.1) = 9, sp = floor(1000/9) = 111mm (no clamping)
  *   provided = 1000/111 * 113.1 = 1018.9 mm2/m >= 1015.0
- *   shear (SBC 304-CR-18 Table 22.5.5.1, printed p.182, least of a/b/c; lambda=1 normalweight):
+ *   shear (SBC 304-CR-18 Table 22.5.5.1, printed, least of a/b/c; lambda=1 normalweight):
  *     Vu = 9.81*3.5^2/2 * 1.4 = 84.12; rho_w = 1018.9/290000 = 0.003513; Vu*d/Mu = 84.12*0.29/98.14 = 0.2486
  *     (a) = (0.16sqrt24 + 17*0.003513*0.2486)*290 = 231.6; (b) = 244.6; (c) = 412.0 -> phiVc = 0.75*231.6 = 173.7 kN/m -> safe
  *     (the 0.17sqrt(f'c) form gave 181.14: printed in this edition only for members WITH axial load, Table 22.5.6.1)
  *   crack: fs = 70.10e6/(1018.9*0.875*290) = 271.1 MPa > 240 -> row computed but NOT ASSESSED (limit is practice, not a located clause)
- *   scope: SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks -> Code Scope row notAssessed, page never SAFE
+ *   scope: SBC 304-CR-18 1.4.8 excludes tanks -> Code Scope row notAssessed, page never SAFE
  */
 class SBCTankHandCheckTest {
     private val r = SBCTank().calculateTank(5000.0, 5000.0, 4000.0, 3500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)

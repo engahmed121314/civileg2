@@ -27,7 +27,7 @@ interface WallOpeningDesign {
         val loadBasisConfirmed: Boolean = false,
         /** بعد الفتحة عن طرف الحائط الأيسر (mm). null = الفتحة في منتصف الحائط. */
         val openingOffsetFromLeftMm: Double? = null,
-        /** الغطاء الخرساني الصافي (mm)، ECP 203-2025 جدول (2-21) ص 2-32. */
+        /** الغطاء الخرساني الصافي (mm)، ECP 203-2025 جدول (2-21). */
         val coverMm: Double = 25.0
     )
 
@@ -67,7 +67,7 @@ interface WallOpeningDesign {
     data class LintelDetail(
         val depthMm: Double,                 // h = ارتفاع الحائط - مسافة الفتحة عن القاعدة - ارتفاع الفتحة
         val effectiveDepthMm: Double,        // d
-        val spanMm: Double,                  // البحر الفعال Le (بند 6-3-1-2 ص 6-34)
+        val spanMm: Double,                  // البحر الفعال Le (بند 6-3-1-2)
         val clearSpanMm: Double,             // Ln = عرض الفتحة الصافي
         val spanToDepth: Double,             // Le/d
         val mode: String,                    // DEEP | BEAM | STRUT_AND_TIE (1.25 < Le/d <= 4) | NO_SECTION

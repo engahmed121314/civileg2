@@ -106,7 +106,7 @@ class SolidSlabCodeDivergenceTest {
 
     @Test
     fun `deflection limits are code specific - ECP 2025 a-over-35 vs SBC span20`() {
-        // ECP 203-2025 Eq 6-6a (p.6-7): simple edges, t,min = a/35 (short span 4 m)
+        // ECP 203-2025 Eq 6-6a: simple edges, t,min = a/35 (short span 4 m)
         assertEquals("ECP a/35", 4000.0 / 35.0, twoWay(DesignCode.ECP).minThickness, 1e-9)
         assertEquals("SBC L/20", 200.0, twoWay(DesignCode.SBC).minThickness, 1e-9)
     }

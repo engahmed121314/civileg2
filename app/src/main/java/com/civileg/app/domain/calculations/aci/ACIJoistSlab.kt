@@ -69,7 +69,7 @@ class ACIJoistSlab : HordiSlabDesign {
         val shearWarning = "Shear capacity NOT ASSESSED: ACI-basis formula not sourced to the supplied SBC 304-CR-2018 text; design shear ${String.format("%.1f", designShear)} kN is unchecked"
 
         // ── Serviceability — ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy l/h ──
-        // (supplied bilingual ACI translation, vol 1 code page 211; TOC provenance
+        // (supplied bilingual ACI translation; TOC provenance
         // matched to the official ACI 318M-14 preview per independent recovery check)
         val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability)
         val servNotes = mutableListOf<String>()

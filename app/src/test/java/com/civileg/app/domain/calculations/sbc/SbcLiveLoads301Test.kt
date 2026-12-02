@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Values read from SBC 301-CR-2018 Table 4-1 (printed pp.30-32) and Table 3-2 (printed p.22). */
+/** Values read from SBC 301-CR-2018 Table 4-1 and Table 3-2. */
 class SbcLiveLoads301Test {
     @Test fun `table values`() {
         assertEquals(2.5, SbcLiveLoads301.byId("office").loKnM2, 0.0)

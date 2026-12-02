@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Eq 6-65 wall shear row, ECP 203-2025 printed p.6-92/6-93 (qu = 1.25 Q/(bw d), 6-8-3-5 b; Eq 4-24 p.4-17).
+ * Eq 6-65 wall shear row, ECP 203-2025 printed (qu = 1.25 Q/(bw d), 6-8-3-5 b; Eq 4-24).
  * Expected values are hand algebra, not the engine's algorithm.
  * Base case: Lw 4000, bw 300, storey 3000 x 10 (hw/Lw = 7.5 -> ac = 0.133), fcu 30, fyv 250, d 3200.
  *  sqrt(fcu/gc) = sqrt(20) = 4.472136; concrete term 0.9 x 0.133 x 4.472136 = 0.535300; cap 0.55 x 4.472136 = 2.459675.

@@ -437,7 +437,7 @@ fun ProfessionalCombinedFootingDrawing(
                 val noteY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
                 // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
                 val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
-                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203-2025 Table 4-7 p.4-52; El-Leithy p.138/139. No bend arc; not for fabrication.", maxChars)
+                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203-2025 Table 4-7; the design reference. No bend arc; not for fabrication.", maxChars)
                 noteLines.forEachIndexed { i, line ->
                     drawTextAnnotated(line, tblLeft, noteY + i * cfg.tableTextSize * 1.3f, textColor, cfg.tableTextSize)
                 }

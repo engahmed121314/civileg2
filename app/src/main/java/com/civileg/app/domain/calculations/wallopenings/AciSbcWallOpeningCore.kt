@@ -18,29 +18,29 @@ import kotlin.math.sqrt
  *
  * Every equation cites its printed page. ACI pages refer to ACI 318M-14
  * (metric), SBC pages to SBC 304-CR-18:
- *  - phi = 0.90 flexure (tension-controlled), 0.75 shear: Table 21.2.1 ..... ACI p. 341 / SBC p. 169
+ *  - phi = 0.90 flexure (tension-controlled), 0.75 shear: Table 21.2.1 ..... ACI / SBC
  *  - Tension-controlled boundary et >= ety + 0.003: Table 21.2.2;
- *    ety = fy/Es (21.2.2.1); Es = 200,000 MPa (20.2.2.2) ................. ACI p. 341, 327 / SBC p. 168-169, 158
- *  - Stress block 0.85fc': 22.2.2.4.1; beta1: Table 22.2.2.4.3 ........... ACI p. 348-349 / SBC p. 172
- *  - As,min beam: 9.6.1.2 ............................................... ACI p. 137 / SBC p. 68
- *  - Shear critical section at d from support face: 9.4.3.2 ............. ACI p. 132 / SBC p. 67
- *  - Vc (ACI): 0.17*lambda*sqrt(fc')*bw*d, 22.5.5.1 .................... ACI p. 354
- *  - Vc (SBC): detailed Table 22.5.5.1, least of rows (a)-(c) ........... SBC p. 182
- *    (SBC 22.5.5.1, p. 174, prints the check form "Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)"
+ *    ety = fy/Es (21.2.2.1); Es = 200,000 MPa (20.2.2.2) ................. ACI / SBC
+ *  - Stress block 0.85fc': 22.2.2.4.1; beta1: Table 22.2.2.4.3 ........... ACI / SBC
+ *  - As,min beam: 9.6.1.2 ............................................... ACI / SBC
+ *  - Shear critical section at d from support face: 9.4.3.2 ............. ACI / SBC
+ *  - Vc (ACI): 0.17*lambda*sqrt(fc')*bw*d, 22.5.5.1 .................... ACI
+ *  - Vc (SBC): detailed Table 22.5.5.1, least of rows (a)-(c) ........... SBC
+ *    (SBC 22.5.5.1, prints the check form "Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)"
  *     and does NOT print the 0.17 equation; the 0.17 form is never used on the SBC lane.)
- *  - Vs = Av*fyt*d/s: 22.5.10.5.3 ...................................... ACI p. 359 / SBC p. 176
- *  - Av,min/s: Table 9.6.3.3 ........................................... ACI p. 139 / SBC p. 69
- *  - Stirrup max spacing: Table 9.7.6.2.2 .............................. ACI p. 146 / SBC p. 71
- *  - Deep-beam screen (clear span <= 4h): 9.9.1.1 ...................... ACI p. 151 / SBC p. 72
- *  - Deep beams by strut-and-tie (Chapter 23): 9.9.1.3 ................. ACI p. 151 / SBC p. 72
- *  - Deep-beam dimensional limit Vu <= phi*0.83*sqrt(fc')*bw*d: 9.9.2.1  ACI p. 151 / SBC p. 72
- *  - Deep-beam distributed reinforcement 0.0025 each way: 9.9.3.1 ...... ACI p. 151-152 / SBC p. 72
- *  - Deep-beam spacing <= min(d/5, 300): 9.9.4.3 ....................... ACI p. 152 / SBC p. 73
- *  - Opening trim bars (2 Dia16 two-layer, 1 Dia16 single-layer): 11.7.5.1 ACI p. 170-171 / SBC p. 85
- *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI p. 169 / SBC p. 85
- *  - Wall minimum ratios: Table 11.6.1 (condition: 11.6.1) ............. ACI p. 168-169 / SBC p. 88
- *  - Wall bar spacing <= min(3h, 450): 11.7.2.1 / 11.7.3.1 ............. ACI p. 169 / SBC p. 85
- *  - lambda = 1.0 normalweight: Table 19.2.4.2 ......................... ACI p. 316 / SBC p. 152
+ *  - Vs = Av*fyt*d/s: 22.5.10.5.3 ...................................... ACI / SBC
+ *  - Av,min/s: Table 9.6.3.3 ........................................... ACI / SBC
+ *  - Stirrup max spacing: Table 9.7.6.2.2 .............................. ACI / SBC
+ *  - Deep-beam screen (clear span <= 4h): 9.9.1.1 ...................... ACI / SBC
+ *  - Deep beams by strut-and-tie (Chapter 23): 9.9.1.3 ................. ACI / SBC
+ *  - Deep-beam dimensional limit Vu <= phi*0.83*sqrt(fc')*bw*d: 9.9.2.1  ACI / SBC
+ *  - Deep-beam distributed reinforcement 0.0025 each way: 9.9.3.1 ...... ACI / SBC
+ *  - Deep-beam spacing <= min(d/5, 300): 9.9.4.3 ....................... ACI / SBC
+ *  - Opening trim bars (2 Dia16 two-layer, 1 Dia16 single-layer): 11.7.5.1 ACI / SBC
+ *  - Two layers required for walls thicker than 250 mm: 11.7.2.3 ....... ACI / SBC
+ *  - Wall minimum ratios: Table 11.6.1 (condition: 11.6.1) ............. ACI / SBC
+ *  - Wall bar spacing <= min(3h, 450): 11.7.2.1 / 11.7.3.1 ............. ACI / SBC
+ *  - lambda = 1.0 normalweight: Table 19.2.4.2 ......................... ACI / SBC
  *
  * Analysis model (NOT a code provision, stated to the user in codeNotes):
  * the lintel is the wall strip above the opening, simply supported on the
@@ -64,7 +64,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
 
     internal data class Lane(
         val codeName: String,
-        /** true = SBC lane: Vc from Table 22.5.5.1 (p. 182); false = ACI lane: 0.17 equation (p. 354). */
+        /** true = SBC lane: Vc from Table 22.5.5.1; false = ACI lane: 0.17 equation. */
         val sbcShear: Boolean,
         val pPhi: String,               // Table 21.2.1 page
         val pTensionControlled: String, // Table 21.2.2 page
@@ -100,7 +100,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
 
         private fun area(dia: Double) = PI * dia * dia / 4.0
 
-        /** beta1 per Table 22.2.2.4.3 (ACI p. 349 / SBC p. 172). */
+        /** beta1 per Table 22.2.2.4.3 (ACI / SBC). */
         internal fun beta1(fc: Double): Double = when {
             fc <= 28.0 -> 0.85
             fc >= 55.0 -> 0.65
@@ -279,7 +279,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
         codeNotes.add("lambda = 1.0 (normalweight concrete), Table 19.2.4.2, ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, Table 21.2.1, ${lane.pPhi}.")
         if (lane.sbcShear) {
-            codeNotes.add("SBC 22.5.5.1 (p. 174) as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304-CR-18 and is not used. Vc here is computed by the detailed Table 22.5.5.1 (p. 182), least of rows (a)-(c).")
+            codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304-CR-18 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
         }
         if (!deep) {
             codeNotes.add("Wall mesh minima from Table 11.6.1 (${lane.pWallMin}) whose condition (in-plane Vu <= 0.5*phi*Vc, 11.6.1) is not computed on this page; the ratios shown are the table minimums.")
@@ -389,7 +389,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
         val vuKn = w * max(lnM / 2.0 - d / 1000.0, 0.0)
         val vcN: Double
         if (lane.sbcShear) {
-            // Vc: detailed Table 22.5.5.1 (SBC p. 182), least of rows (a), (b), (c).
+            // Vc: detailed Table 22.5.5.1 (SBC), least of rows (a), (b), (c).
             val rhoW = provided / (b * d)
             val z = (lM - lnM) / 2.0 + d / 1000.0
             val mSec = w * z * (lM - z) / 2.0
@@ -399,7 +399,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             val termC = 0.29 * LAMBDA * sqrt(fc) * b * d
             vcN = min(termA, min(termB, termC))
         } else {
-            vcN = 0.17 * LAMBDA * sqrt(fc) * b * d      // 22.5.5.1 (ACI p. 354)
+            vcN = 0.17 * LAMBDA * sqrt(fc) * b * d      // 22.5.5.1 (ACI)
         }
         val vsReqN = vuKn * 1000.0 / PHI_SHEAR - vcN
         val avPerSReq = if (vsReqN > 0.0) vsReqN / (fy * d) else 0.0

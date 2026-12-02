@@ -613,7 +613,7 @@ fun ProfessionalFootingDrawing(
                 if (xR > xL) {
                     val footY = sBottom - (footYmm * vs).toFloat()
                     val topYs = sTop - colHpx + 4f
-                    val legWant = (12.0 * cdS.barDiaMm * secScale).toFloat()  // 90 deg hook 12 db, SBC 304-CR-2018 Table 25.3.1 p.211
+                    val legWant = (12.0 * cdS.barDiaMm * secScale).toFloat()  // 90 deg hook 12 db, SBC 304-CR-2018 Table 25.3.1
                     val leg = min(legWant, (xL - sLeft - (cover * secScale).toFloat()).coerceAtLeast(0f))
                     val sw = cfg.strokeRebar
                     drawLine(C.AccentCyan, Offset(xL, topYs), Offset(xL, footY), strokeWidth = sw)

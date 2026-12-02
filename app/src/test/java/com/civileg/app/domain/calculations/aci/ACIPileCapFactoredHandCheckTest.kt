@@ -11,10 +11,10 @@ import org.junit.Test
  * TEST-ACI-CAP-1: since CAP-THICK-1 the cap thickness is iterated (+50 mm) until punching and one-way shear pass,
  * so the case no longer fails at h=450. Result: cap 2560x2560x750, d = 750-75-20 = 655 mm.
  *   Vu,punch = 2000*1.6 = 3200 kN, bo = 4*(400+655) = 4220 mm -> 3200e3/(4220*655) = 1.1577 MPa
- *     vs phi*0.33*sqrt(24)=1.2125 (ACI 318-14 Table 22.6.5.2(a); SBC 304-CR-18 printed p.178) -> passes
+ *     vs phi*0.33*sqrt(24)=1.2125 (ACI 318-14 Table 22.6.5.2(a); SBC 304-CR-18 printed) -> passes
  *   Vu,beam: R = 800 + 80*0.9/(2*0.9^2*2)=822.22 kN; section at 200+655=855 mm, pile at 900: (45+300)/600=0.575
- *     -> 822.22*2*0.575 = 945.6 kN -> 945.6e3/(2560*655)=0.5639 MPa vs 0.75*0.17*sqrt(24)=0.6246 (Eq 22.5.5.1, p.173) -> passes
- *   Mu = 822.22 kN x 780 mm = 641.3 kN.m; rho(req)=0.001649 < rho_min=1.4/400=0.0035 (Table 8.6.1.1, p.61)
+ *     -> 822.22*2*0.575 = 945.6 kN -> 945.6e3/(2560*655)=0.5639 MPa vs 0.75*0.17*sqrt(24)=0.6246 (Eq 22.5.5.1) -> passes
+ *   Mu = 822.22 kN x 780 mm = 641.3 kN.m; rho(req)=0.001649 < rho_min=1.4/400=0.0035 (Table 8.6.1.1)
  *     -> As = 0.0035*2560*655 = 5868.8 mm2
  */
 class ACIPileCapFactoredHandCheckTest {

@@ -11,7 +11,7 @@ import org.junit.Test
  * Plan: net = 200 - 25*0.6 = 185 kPa; A = 1000*1.1/185 = 5.946 m2 (1.1 = existing engine allowance, kept in this patch, see sizing patch);
  *   side 2438 -> 2450 mm; A = 6.0025 m2; qu = 1500/6.0025 = 249.9 kPa (ultimate, from the factored load).
  * d = 600-75-10 = 515 mm.
- * Punching (SBC 304-CR-18 22.6.4.1 and 22.6.5.3 printed p.177, Table 22.6.5.2 printed p.183, alpha_s = 40):
+ * Punching (SBC 304-CR-18 22.6.4.1 and 22.6.5.3 printed, Table 22.6.5.2 printed, alpha_s = 40):
  *   b0 = 4(400+515) = 3660 mm; fc' = 0.8*30 = 24; sqrt = 4.899
  *   (a) 0.33*4.899 = 1.617; (b) 0.17*(1+2/1)*4.899 = 2.499; (c) 0.083*(2+40*515/3660)*4.899 = 3.02
  *   vc = 1.617 MPa, phi*vc = 0.75*1.617 = 1.212 MPa (the old alpha_s = 4 gave 1.042 and governed wrongly).

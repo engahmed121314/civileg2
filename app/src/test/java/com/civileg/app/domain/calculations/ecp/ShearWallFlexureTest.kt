@@ -8,7 +8,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** ECP 203-2025 4-2-1-1: stress 0.67 fcu/1.5 over a = 0.8c, ecu = 0.003, Es = 200000, fy/1.15 (printed pp.4-2 to 4-4). */
+/** ECP 203-2025 4-2-1-1: stress 0.67 fcu/1.5 over a = 0.8c, ecu = 0.003, Es = 200000, fy/1.15. */
 class ShearWallFlexureTest {
     private val engine = ECPShearWall()
 

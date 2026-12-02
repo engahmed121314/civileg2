@@ -155,7 +155,7 @@ class ECPStaircase : StaircaseDesign {
             "waistThickness must be a positive thickness in mm (was ${input.waistThickness})"
         }
         val waistThickness = input.waistThickness
-        // Cover 25 mm: ECP 203-2025 Table 21-2 (carbonation, printed 2-32 / scan PDF 60) —
+        // Cover 25 mm: ECP 203-2025 Table 21-2 (carbonation, printed 2-32) —
         // elements inside buildings protected from rain, moderate humidity. Exterior
         // wet/dry exposure needs 40 mm; exposure is not an app input.
         val cover = COVER_INTERIOR
@@ -251,7 +251,7 @@ class ECPStaircase : StaircaseDesign {
         val Mu = adjustedMoment * 1e6
 
         // ECP 203-2025 §4-2-1-2, Table 4-1 (no redistribution, printed 4-6/4-7, scan
-        // PDF 86-87): the ductility cap is Rmax by steel grade with
+        //): the ductility cap is Rmax by steel grade with
         // Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4) — i.e. K = Mu/(fcu·b·d²) ≤ Rmax/γc.
         // The previous "K_bal" (a/d = 0.9·εcu/(εcu+εy)) allowed K up to ~0.180 for
         // fy=420 where Table 4-1 caps K at 0.186/1.5 = 0.124 — about 45% unconservative.
@@ -334,7 +334,7 @@ class ECPStaircase : StaircaseDesign {
             }
         ))
 
-        // Minimum main steel — ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6, scan PDF 197):
+        // Minimum main steel — ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6):
         // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
         // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
         // Steel class follows the grade implied by fy (≤ 280 mild, higher = high-strength).
@@ -361,7 +361,7 @@ class ECPStaircase : StaircaseDesign {
 
         // ========== 5ب. حديد علوي عند الركائز ==========
         // Support top steel — two grounded code minimums:
-        //  (a) ECP 203-2025 §6-2-1-2 item 4 / Eq. 6-2 (printed 6-5, scan PDF 196): for
+        //  (a) ECP 203-2025 §6-2-1-2 item 4 / Eq. 6-2 (printed 6-5): for
         //      slabs cast into walls or beams that give partial end fixity, the negative
         //      support moment taken into account is at least M = −w·L²/16. Stair flights
         //      are cast monolithic with the landing and floor beams, so this minimum top
@@ -458,7 +458,7 @@ class ECPStaircase : StaircaseDesign {
         }
 
         // ========== 7. فحص الانحراف ==========
-        // ECP 203-2025 §4-3-1-3 and Table 4-10 (printed 4-65, scan PDF 145): deflection
+        // ECP 203-2025 §4-3-1-3 and Table 4-10 (printed 4-65): deflection
         // computation may be skipped for one-way slabs of span <= 6 m when Ln/t does not
         // exceed the tabulated value: solid slab 25 simply supported, 28 continuous one end,
         // 31 continuous both ends, 10 cantilever; for fy other than 420 N/mm2 the value is
@@ -478,7 +478,7 @@ class ECPStaircase : StaircaseDesign {
         val calculatedDeflection = 0.0     // not computed in this version
         val allowableDeflection = 0.0      // not computed in this version
 
-        // ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7, scan PDF 198): in any case the slab
+        // ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7): in any case the slab
         // thickness is not less than a/35 simply supported (a/40 continuous one side,
         // a/45 continuous both sides), a = effective span. Slab analogy; the analysis span
         // is used as a (conservative vs the code's smaller effective span).
@@ -561,7 +561,7 @@ class ECPStaircase : StaircaseDesign {
     // ========== دوال مساعدة ==========
 
     /**
-     * ECP 203-2025 جدول (4-1) — بدون إعادة توزيع العزوم (printed 4-6/4-7, scan PDF 86-87):
+     * ECP 203-2025 جدول (4-1) — بدون إعادة توزيع العزوم (printed 4-6/4-7):
      * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4).
      * Linear interpolation between tabulated grades; clamped at the table ends.
      */
@@ -581,7 +581,7 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-     * ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6, scan PDF 197): one-way slab main
+     * ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6): one-way slab main
      * steel ratio not less than 0.6/fy of the effective concrete area, and not less
      * than 0.25% for mild steel, or 0.15% (fcu ≤ 30 N/mm²) / 0.18% (fcu ≥ 40 N/mm²)
      * for high-strength deformed steel, with linear interpolation between.

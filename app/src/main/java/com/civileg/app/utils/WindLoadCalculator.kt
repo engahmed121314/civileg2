@@ -158,7 +158,7 @@ class WindLoadCalculator {
             baseShear += f
             moment += f * (pd.height - floorHeight / 2.0)
         }
-        // 27.1.5.1 (p.249): not less than 0.8 kN/m2 on the wall area (roof area term not included: no roof area basis here).
+        // 27.1.5.1: not less than 0.8 kN/m2 on the wall area (roof area term not included: no roof area basis here).
         val minShear = SbcWind301.MIN_WALL_KN_M2 * bAcross * h
         if (baseShear < minShear) {
             moment *= minShear / baseShear

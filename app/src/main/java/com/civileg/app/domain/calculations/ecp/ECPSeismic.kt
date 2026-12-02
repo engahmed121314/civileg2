@@ -9,32 +9,32 @@ import kotlin.math.*
 /**
  * التصميم الزلزالي حسب الكود المصري للأحمال ECP 201-2012 — طريقة الحمل الاستاتيكي المكافئ.
  *
- * المصدر: مذكرة م. أحمد فرجال "Lateral Loads (Seismic & Wind)" التي تعرض جداول ومعادلات
+ * المصدر: مذكرات المحاضرة التي تعرض جداول ومعادلات
  * ECP 201-2012 (الكود نفسه غير متوفر بصيغة PDF؛ الجداول في المذكرة منقولة عن الكود بأرقامها):
- *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة ص 14
- *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة ص 16
- *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة ص 16-17
- *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة ص 21
- *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: Afifi & Ahmed 17WCEE 2b-0064 §4.2؛ المذكرة ص 23 تذكر شرط الدور فقط)
- *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة ص 27
- *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة ص 69
- *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة ص 71-74 — متجه اختبار ذهبي
+ *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة
+ *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
+ *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
+ *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
+ *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
+ *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
+ *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
+ *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
  *
  * ملاحظات النطاق:
  *  - فئات التربة في ECP 201 هي A..D فقط؛ لا توجد فئة E (رفض الإدخال بدل اختراع معاملات).
  *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي (0.075 إطارات خرسانية، 0.050 حوائط قص وأنظمة أخرى،
- *    0.085 إطارات فولاذية) — المذكرة ص 21.
+ *    0.085 إطارات فولاذية) — المذكرة.
  *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
  *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
  *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
  */
 class ECPSeismic(
-    /** Ct of T1 = Ct × H^0.75 by structural system (Farghal notes p.21). Default: RC moment frames. */
+    /** Ct of T1 = Ct × H^0.75 by structural system (the lecture notes). Default: RC moment frames. */
     private val ct: Double = 0.075,
     /**
      * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
-     * 2 storeys (secondary source: Afifi & Ahmed, 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
-     * Farghal notes p.23 show only the period test). null = unknown: lambda = 1.00 (conservative).
+     * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
+     * the lecture notes show only the period test). null = unknown: lambda = 1.00 (conservative).
      */
     private val storeys: Int? = null
 ) : SeismicDesign {
@@ -46,7 +46,7 @@ class ECPSeismic(
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
 
     companion object {
-        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-1 (المذكرة ص 14)
+        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-1 (المذكرة)
         private val ZONE_FACTORS = mapOf(
             SeismicZone.ZONE_1 to 0.10,
             SeismicZone.ZONE_2 to 0.125,
@@ -56,7 +56,7 @@ class ECPSeismic(
             SeismicZone.ZONE_5B to 0.30
         )
 
-        // معاملات التربة — طيف النوع (1) Table 8-3 (المذكرة ص 16)
+        // معاملات التربة — طيف النوع (1) Table 8-3 (المذكرة)
         private val SOIL_PARAMS = mapOf(
             SoilType.A to SoilParameters(1.0, 0.05, 0.25, 1.2),
             SoilType.B to SoilParameters(1.35, 0.05, 0.25, 1.2),
@@ -64,14 +64,14 @@ class ECPSeismic(
             SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2)
         )
 
-        /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة ص 69 */
+        /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
         private const val ALLOWABLE_TOTAL_DRIFT_RATIO = 1.0 / 500.0
     }
 
     private fun soilParams(soilType: SoilType): SoilParameters =
         SOIL_PARAMS[soilType]
             ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, Farghal notes p.16); " +
+                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, the lecture notes); " +
                     "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
             )
 
@@ -102,13 +102,13 @@ class ECPSeismic(
         val ag = ZONE_FACTORS[seismicZone] ?: 0.15
         val params = soilParams(soilType)
 
-        // T1 = Ct × H^0.75 — المذكرة ص 21 (Ct حسب النظام الإنشائي الممرر من الشاشة)
+        // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
         val period = ct * h.pow(0.75)
 
         // Sd(T1) بوحدات g — Eq. 8-13
         val sdValue = calculateSd(period, ag, importanceFactor, params, responseModificationFactor)
 
-        // معامل التصحيح λ — المذكرة ص 23: T1 < 2TC → 0.85، وإلا 1.00
+        // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
         val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
         if (storeys == null && period < 2.0 * params.tc) {
             warnings.add("Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)")
@@ -153,7 +153,7 @@ class ECPSeismic(
         )
     }
 
-    /** الطيف التصميمي Sd(T) بوحدات g — Eq. 8-13 (المذكرة ص 19-20). */
+    /** الطيف التصميمي Sd(T) بوحدات g — Eq. 8-13 (المذكرة). */
     private fun calculateSd(t: Double, ag: Double, i: Double, p: SoilParameters, r: Double): Double {
         val common = ag * i * p.s
         val rEff = r.coerceAtLeast(1.0)
@@ -224,7 +224,7 @@ class ECPSeismic(
         val n = floorWeights.size
         if (n == 0 || n != floorHeights.size) return emptyList()
 
-        // Fi = Fb × wiHi / Σ(wjHj) — المذكرة ص 27
+        // Fi = Fb × wiHi / Σ(wjHj) — المذكرة
         val whSum = floorWeights.zip(floorHeights).sumOf { it.first * it.second }
 
         val results = mutableListOf<SeismicForceDistribution>()

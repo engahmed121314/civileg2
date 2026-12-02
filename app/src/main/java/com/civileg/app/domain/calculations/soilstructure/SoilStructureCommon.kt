@@ -98,7 +98,7 @@ internal object SoilStructureCommon {
 
         val notes = mutableListOf(codeTitle)
         notes.add("حدود معامل الأمان للانقلاب والانزلاق غير مصدّرة: القيمتان للعلم فقط ولا تدخلان في النتيجة")
-        notes.add("المرجع: م. ياسر الليثي، تصميم القواعد السطحية ص 98-100: F = N/A ± 6M/(B·L²)، الشروط F1 ≤ q_all و F2 > 0")
+        notes.add("المرجع: تصميم القواعد السطحية: F = N/A ± 6M/(B·L²)، الشروط F1 ≤ q_all و F2 > 0")
         notes.addAll(codeNotesExtra)
 
         return SoilStructureInteraction.Result(

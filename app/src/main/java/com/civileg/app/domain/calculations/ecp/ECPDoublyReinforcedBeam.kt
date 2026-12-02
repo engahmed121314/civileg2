@@ -66,8 +66,8 @@ class ECPDoublyReinforcedBeam {
     }
 
     /**
-     * K_bal (maximum K of a singly reinforced section), ECP 203-2025 printed pages 4-4 to 4-6 (read by the team from the scan; the app owner holds the PDF):
-     * stress block a = 0.8c with stress 0.67 fcu/gamma_c and eps_cu = 0.003 (p.4-4), Eq 4-1 and 4-2 (p.4-5), c_max/d from Table 4-1 (p.4-6, 0.41 at fy 420),
+     * K_bal (maximum K of a singly reinforced section), ECP 203-2025 (read by the team from the scan; the app owner holds the PDF):
+     * stress block a = 0.8c with stress 0.67 fcu/gamma_c and eps_cu = 0.003, Eq 4-1 and 4-2, c_max/d from Table 4-1 (at fy 420),
      * Eq 4-4 Mu,max = Rmax fcu b d^2 / gamma_c. Same value as ECPBeam.kMax. The old form used a = 0.9c from a strain balance,
      * which is not what the code prints.
      */
@@ -111,7 +111,7 @@ class ECPDoublyReinforcedBeam {
         tensionBarDia: Int = 20,
         compBarDia: Int = 16
     ): DoublyReinforcedBeamResult {
-        // Bars are laid out by the section width (El-Leithy, Details of Reinforcement for Beams, p.3-4, via BeamBarLayout).
+        // Bars are laid out by the section width (the design reference, via BeamBarLayout).
         // When they need more than one row the steel centroid moves: d (tension) and d' (compression) change, and the whole
         // design is run again with them until the bar counts stop changing. Single row: shifts are 0 and nothing changes.
         val code = BeamBarLayout.Code.ECP
@@ -198,7 +198,7 @@ class ECPDoublyReinforcedBeam {
         val asMaxValue = 0.04 * b * h
 
         // ==================== Neutral Axis Depth ====================
-        // c_max/d from ECP 203-2025 Table 4-1 (p.4-6), the neutral axis limit of the singly reinforced section
+        // c_max/d from ECP 203-2025 Table 4-1, the neutral axis limit of the singly reinforced section
         val naBalanced = ECPBeam.cMaxOverD(fy) * d
 
         if (!needsCompressionSteel) {
@@ -421,8 +421,8 @@ class ECPDoublyReinforcedBeam {
     }
 
     /**
-     * Bar alternatives for a required area, each one laid out by the section width (BeamBarLayout, El-Leithy p.3-4).
-     * Only diameters in El-Leithy's table (12, 16, 18, 20, 22, 25) that fit within 3 rows are listed.
+     * Bar alternatives for a required area, each one laid out by the section width (BeamBarLayout, the design reference).
+     * Only diameters in the design reference's table (12, 16, 18, 20, 22, 25) that fit within 3 rows are listed.
      * The old list (10 to 32 mm, count capped at 12) had no source and could list bars that do not fit.
      *
      * @param requiredArea Required steel area (mm^2)

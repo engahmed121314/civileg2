@@ -33,7 +33,7 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025 p.6-55 (PDF 246): max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
+        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
         val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
         
         // ECP 203-2020 Eq. [4-12-a] (tied columns, small eccentricity e <= max(0.05t, 20 mm)):
@@ -77,7 +77,7 @@ class ECPColumn : ColumnDesign {
         // تصميم العزم المحوري — ECP 203 §4-2-3
         // Use P-M interaction diagram for proper combined axial-flexural check
         // Apply minimum eccentricity per ECP 203 §4-2-3: e_min = max(20mm, b/20, h/20)
-        // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
+        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
         val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
         val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
         val designEccentricity = max(eccentricity, if (eccentricity > 0) minEccentricity else 0.0)
@@ -133,7 +133,7 @@ class ECPColumn : ColumnDesign {
         
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
-        // El-Leithy Design of Short Columns p.5: bars even in number, symmetric, at least 70 mm between consecutive bars,
+        // the design reference: bars even in number, symmetric, at least 70 mm between consecutive bars,
         // on the outer perimeter only. Pick the smallest diameter whose even bar count (4 min) fits on the perimeter.
         fun evenCount(dia: Double): Int {
             val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(4)
@@ -152,11 +152,11 @@ class ECPColumn : ColumnDesign {
         val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(4)
         val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
-            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: El-Leithy Design of Short Columns p.5 requires an even number of bars, symmetric about the C.G.")
+            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
         }
         val barsFit = fitting != null
         if (!barsFit) {
-            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel with bars at least 70 mm apart on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm (El-Leithy Design of Short Columns p.5). Increase the section.")
+            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel with bars at least 70 mm apart on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm (the design reference). Increase the section.")
         }
         val astProvided = numberOfBars * barArea
         
@@ -201,7 +201,7 @@ class ECPColumn : ColumnDesign {
 
     private fun calculateTiesSpacing(barDiameter: Double, tiesDiameter: Double, width: Double, depth: Double): Double {
         // حسب الكود المصري ECP 203 البند 4-2-6: أقل من (16×قطر السيخ، 48×قطر الكانة، أقل بعد في المقطع، 300 مم)
-        // ECP 203-2025 p.6-55 (PDF 246): s <= min(15 x smallest bar dia, 200 mm). 48 dt and min-dimension rules removed (no source).
+        // ECP 203-2025: s <= min(15 x smallest bar dia, 200 mm). 48 dt and min-dimension rules removed (no source).
         return EcpColumnRules.tieMaxSpacing(barDiameter).coerceAtMost(getMaxSpacing())
     }
 
@@ -228,13 +228,13 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         // ECP 203 §4-2-3: Radius of gyration for rectangular section
-        // ECP 203-2025 Eq 6-32a (p.6-42): i = 0.30 t
+        // ECP 203-2025 Eq 6-32a: i = 0.30 t
         val r = EcpColumnRules.radiusRect(depth)
         val slendernessRatio = effectiveLength / r.coerceAtLeast(1.0)
         InputGuard.finite("slendernessRatio", slendernessRatio)
 
         // ECP 203 §4-2-3: Threshold slenderness
-        // Table 6-7 (p.6-43): lambda_i limit 50 braced / 35 unbraced (the 15/10 limits apply to He/t, not He/i)
+        // Table 6-7: lambda_i limit 50 braced / 35 unbraced (the 15/10 limits apply to He/t, not He/i)
         val threshold = EcpColumnRules.shortLimitLambdaI(isBraced)
         val isShort = slendernessRatio <= threshold
 
@@ -368,7 +368,7 @@ class ECPColumn : ColumnDesign {
     }
 
     override fun getMinReinforcementRatio(): Double = 0.008  // 0.8%
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps (p.6-55)
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps
     override fun getMinSpacing(): Double = 100.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0

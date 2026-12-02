@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Hand checks against SBC 304-CR-2018 (ACI 318-14 clause numbers; printed page = PDF page - 19).
+ * Hand checks against SBC 304-CR-2018 (ACI 318-14 clause numbers;
  * Default input: 6.0 x 7.5 m interior panel, h = 250, 400 x 400 column, f'c 30 entered directly (no 0.8 x fcu conversion on SBC / ACI), fy 400, LL 3, finish 2, cover 25.
  * d (22.6.2.1, average of two layers) = 250 - 25 - 12 = 213 mm. sqrt(f'c) = 5.477.
  */

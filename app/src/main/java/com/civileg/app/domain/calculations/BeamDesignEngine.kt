@@ -7,15 +7,15 @@ import kotlin.math.*
 /**
  * Comprehensive Beam Design Engine
  * Implements ALL calculation methods from the 9 reference PDFs:
- * PDF-04: BMD/SFD for all beam types with max-max envelopes
- * PDF-05: Load distribution from slabs, walls, self-weight
- * PDF-06: Bending behavior - stress/strain, neutral axis, cracked section
- * PDF-07: Design using First Principles (K-method for ECP, Rn-ρ for ACI)
- * PDF-08: Design using Charts (K-ω-z/d tables)
- * PDF-09: Shear design (concrete capacity + stirrups)
- * PDF-10: Torsion design
- * PDF-11: Empirical reinforcement method (minimum steel rules)
- * PDF-12: Moment of Resistance method (MR approach)
+ * BMD/SFD for all beam types with max-max envelopes
+ * Load distribution from slabs, walls, self-weight
+ * Bending behavior - stress/strain, neutral axis, cracked section
+ * Design using First Principles (K-method for ECP, Rn-ρ for ACI)
+ * Design using Charts (K-ω-z/d tables)
+ * Shear design (concrete capacity + stirrups)
+ * Torsion design
+ * Empirical reinforcement method (minimum steel rules)
+ * Moment of Resistance method (MR approach)
  */
 object BeamDesignEngine {
 
@@ -69,7 +69,7 @@ object BeamDesignEngine {
         val d = h - cover - 8.0 - preferredDia / 2.0 // cover + stirrup + bar/2
         val clearSpan = span - 0.3 // assume 300mm column/support width
 
-        // ===== SECTION 1: SELF-WEIGHT (PDF 05) =====
+        // ===== SECTION 1: SELF-WEIGHT =====
         stepNum++
         val selfWeight = b * h / 1e6 * 25.0 // kN/m (concrete density = 25 kN/m³)
         val ownWeightLoad = selfWeight
@@ -83,7 +83,7 @@ object BeamDesignEngine {
 
         steps.add(CalculationStep(
             stepNum, "Self-Weight & Load Distribution",
-            codeReference = "PDF-05: Load Distribution",
+            codeReference = "Load Distribution",
             formula = "w_own = b × h × γ_c = $b × $h × 25 / 10⁶",
             formulaWithValues = "w_own = $b × $h × 25 / 10⁶ = ${String.format("%.2f", ownWeightLoad)} kN/m",
             result = "Total DL = ${String.format("%.2f", totalDead)} kN/m (incl. self-weight, flooring, plaster${if (wallLoadCalc > 0) ", wall" else ""})",
@@ -106,7 +106,7 @@ object BeamDesignEngine {
             unit = "kN/m"
         ))
 
-        // ===== SECTION 3: STRUCTURAL ANALYSIS (PDF 04 - BMD/SFD) =====
+        // ===== SECTION 3: STRUCTURAL ANALYSIS (BMD/SFD) =====
         stepNum++
         val analysis = analyzeBeam(span, wu, supportType)
         val mu = analysis.maxMoment
@@ -114,7 +114,7 @@ object BeamDesignEngine {
 
         steps.add(CalculationStep(
             stepNum, "Structural Analysis - Max Moments & Shears",
-            codeReference = "PDF-04: Max-Max BMD & SFD",
+            codeReference = "Max-Max BMD & SFD",
             formula = when(supportType) {
                 "SS", "SIMPLY_SUPPORTED" -> "Mu = wu×L²/8, Vu = wu×L/2"
                 "FF", "FIXED_FIXED" -> "Mu(±) = wu×L²/12, Vu = wu×L/2"
@@ -133,7 +133,7 @@ object BeamDesignEngine {
             unit = "kN.m / kN"
         ))
 
-        // ===== SECTION 4: MATERIAL PROPERTIES (PDF 06) =====
+        // ===== SECTION 4: MATERIAL PROPERTIES =====
         stepNum++
         val fcEff = when(code) {
             DesignCode.ECP -> fcu / GAMMA_C_ECP
@@ -152,7 +152,7 @@ object BeamDesignEngine {
 
         steps.add(CalculationStep(
             stepNum, "Material Properties & Effective Stresses",
-            codeReference = "PDF-06: Behavior of Beams Under Bending",
+            codeReference = "Behavior of Beams Under Bending",
             formula = when(code) {
                 DesignCode.ECP -> "fc = f'cu/γc = $fcu/$GAMMA_C_ECP, fs = fy/γs = $fy/$GAMMA_S_ECP, Ec = 4400√f'cu"
                 else -> "f'c = 0.8×f'cu = ${String.format("%.1f", fcu*0.8)}, φ = 0.9, Ec = 4700√f'c"
@@ -165,18 +165,18 @@ object BeamDesignEngine {
             unit = "MPa / mm"
         ))
 
-        // ===== SECTION 5: FLEXURE DESIGN - FIRST PRINCIPLES (PDF 07) =====
+        // ===== SECTION 5: FLEXURE DESIGN - FIRST PRINCIPLES =====
         stepNum++
         val flexureResult = designFlexure(b, d, mu, fcu, fy, code, preferredDia)
         steps.addAll(flexureResult.steps)
         stepNum = steps.size
 
-        // ===== SECTION 6: MOMENT OF RESISTANCE CHECK (PDF 12) =====
+        // ===== SECTION 6: MOMENT OF RESISTANCE CHECK =====
         stepNum++
         val MR = flexureResult.momentOfResistance
         steps.add(CalculationStep(
-            stepNum, "Moment of Resistance Verification (PDF-12)",
-            codeReference = "PDF-12: Reinforcement Using Moment of Resistance",
+            stepNum, "Moment of Resistance Verification",
+            codeReference = "Reinforcement Using Moment of Resistance",
             formula = when(code) {
                 DesignCode.ECP -> "MR = As×fs×z = ${flexureResult.asProvided.toInt()}×${String.format("%.1f", fs)}×${String.format("%.0f", flexureResult.leverArm)} / 10⁶"
                 else -> "Mn = As×fy×(d-a/2) → φMn = 0.9×Mn"
@@ -188,13 +188,13 @@ object BeamDesignEngine {
             status = if (MR >= mu) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
         ))
 
-        // ===== SECTION 7: SHEAR DESIGN (PDF 09) =====
+        // ===== SECTION 7: SHEAR DESIGN =====
         stepNum++
         val shearResult = BeamDesignEnginePart2.designShear(b, d, vu, fcu, fy, code, span)
         steps.addAll(shearResult.steps)
         stepNum = steps.size
 
-        // ===== SECTION 8: TORSION DESIGN (PDF 10) =====
+        // ===== SECTION 8: TORSION DESIGN =====
         stepNum++
         val torsionResult = if (torsionalMoment > 0) {
             BeamDesignEnginePart2.designTorsion(b, h, d, torsionalMoment, vu, fcu, fy, code, cover)
@@ -342,7 +342,7 @@ object BeamDesignEngine {
         )
     }
 
-    // ==================== STRUCTURAL ANALYSIS (PDF 04) ====================
+    // ==================== STRUCTURAL ANALYSIS ====================
 
     data class AnalysisResult(
         val maxMoment: Double, val maxMomentPos: Double, val maxMomentNeg: Double,
@@ -417,7 +417,7 @@ object BeamDesignEngine {
         }
     }
 
-    // ==================== FLEXURE DESIGN - FIRST PRINCIPLES (PDF 07) ====================
+    // ==================== FLEXURE DESIGN - FIRST PRINCIPLES ====================
 
     data class FlexureResult(
         val K: Double, val Kbal: Double, val omega: Double, val leverArm: Double,
@@ -478,7 +478,7 @@ object BeamDesignEngine {
 
                 steps.add(CalculationStep(
                     steps.size + 1, "Flexure Design - K-Method (First Principles)",
-                    codeReference = "ECP 203 §4-2-1-1 / PDF-07",
+                    codeReference = "ECP 203 §4-2-1-1",
                     formula = "K = Mu / (f'cu/γc × b × d²)",
                     formulaWithValues = "K = ${String.format("%.2f", mu)}×10⁶ / (${String.format("%.2f", fcu/GAMMA_C_ECP)} × $b × ${String.format("%.0f", d)}²) = ${String.format("%.4f", K)}",
                     result = "K = ${String.format("%.4f", K)} ${if (K <= Kbal) "< Kbal = ${String.format("%.4f", Kbal)} → Singly Reinforced" else "> Kbal = ${String.format("%.4f", Kbal)} → Doubly Reinforced"}",
@@ -508,7 +508,7 @@ object BeamDesignEngine {
                         unit = "mm²"
                     ))
                 } else {
-                    // Doubly reinforced (PDF 07 - compression steel needed)
+                    // Doubly reinforced (compression steel needed)
                     needsCompSteel = true
                     val Mu_bal = Kbal * fcu * b * d * d / 1e6
                     val excessMu = mu - Mu_bal
@@ -534,7 +534,7 @@ object BeamDesignEngine {
 
                     steps.add(CalculationStep(
                         steps.size + 1, "Doubly Reinforced Design (Compression Steel)",
-                        codeReference = "ECP 203 §4-2-1-1(d) / PDF-07",
+                        codeReference = "ECP 203 §4-2-1-1(d)",
                         formula = "Mu_bal = Kbal × (f'cu/γc) × b × d²\nAs1 = Mu_bal / (fs × z)\nAs2 = (Mu - Mu_bal) / (fs × (d-d'))\nAs = As1 + As2",
                         formulaWithValues = "Mu_bal = ${String.format("%.4f", Kbal)} × ${String.format("%.2f", fcu/GAMMA_C_ECP)} × $b × ${String.format("%.0f", d)}² / 10⁶ = ${String.format("%.2f", Mu_bal)} kN.m\nAs1 = ${String.format("%.2f", Mu_bal)}×10⁶ / (${String.format("%.1f", fs)} × ${String.format("%.1f", leverArm)}) = ${String.format("%.1f", as1)} mm²\nAs2 = ${String.format("%.2f", excessMu)}×10⁶ / (${String.format("%.1f", fs)} × ${String.format("%.0f", d - dPrime)}) = ${String.format("%.1f", as2)} mm²\nAs = ${String.format("%.1f", as1)} + ${String.format("%.1f", as2)} = ${String.format("%.1f", asRequired)} mm²",
                         result = "As req = ${String.format("%.1f", asRequired)} mm², As' = ${String.format("%.1f", asComp)} mm² → $compBars",
@@ -551,7 +551,7 @@ object BeamDesignEngine {
 
                 steps.add(CalculationStep(
                     steps.size + 1, "Flexure Design - Rn-ρ Method",
-                    codeReference = when(code) { DesignCode.SBC -> "SBC 304 / PDF-07" else -> "ACI 318 §22.2 / PDF-07" },
+                    codeReference = when(code) { DesignCode.SBC -> "SBC 304" else -> "ACI 318 §22.2" },
                     formula = "Rn = Mu / (φ × b × d²)\nρ = (0.85×f'c / fy) × (1 - √(1 - 2×Rn / (0.85×f'c)))",
                     formulaWithValues = "Rn = ${String.format("%.2f", mu)}×10⁶ / (${PHI_FLEXURE_ACI} × $b × ${String.format("%.0f", d)}²) = ${String.format("%.4f", Rn)} MPa",
                     result = "Rn = ${String.format("%.4f", Rn)} ${if (Rn <= Rn_bal) "< Rn_bal = ${String.format("%.4f", Rn_bal)}" else "> Rn_bal"}",
@@ -611,7 +611,7 @@ object BeamDesignEngine {
         val topBarDia = max(10, preferredDia - 4)
         val topAsProvided = topBarCount * PI * topBarDia.toDouble().pow(2) / 4.0
 
-        // Moment of Resistance (PDF 12)
+        // Moment of Resistance
         val MR = when(code) {
             DesignCode.ECP -> {
                 val fs = fy / GAMMA_S_ECP
@@ -626,10 +626,10 @@ object BeamDesignEngine {
             }
         }
 
-        // Empirical method check (PDF 11) - minimum steel from empirical rules
+        // Empirical method check - minimum steel from empirical rules
         if (asProvided < asMinVal) {
             warnings.add("Provided As (${String.format("%.0f", asProvided)} mm²) < As min (${String.format("%.0f", asMinVal)} mm²) - using min")
-            codeNotes.add("PDF-11: Empirical method - As min = max(0.26√f'cu/fy, 0.0013)×b×d")
+            codeNotes.add("Empirical method - As min = max(0.26√f'cu/fy, 0.0013)×b×d")
         }
         if (rhoActual > 0.04) {
             warnings.add("ρ = ${String.format("%.3f", rhoActual)} > 4% - section too small")

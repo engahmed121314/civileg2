@@ -13,8 +13,8 @@ import org.junit.Test
  *   CAP-THICK-1: the old fixed t = max(300, 300+150) = 450 failed punching honestly
  *   (7.91 vs 1.21 MPa); the thickness now iterates +50mm until punching and one-way
  *   shear pass -> t = 1350mm, d = 1255 with the SBC service factor 1.7 (PILE-LF-1, SBC 304-CR-18 Table 5.3.1b
- *   printed p.32; was 1.6 -> 1300 mm). See SBCPileCapThicknessIterationTest; CAP-SHEAR-1's
- *   proportional pile rule, SBC 304-CR-18 13.4.2.5 printed p.97, brought it down from 1850.
+ *   printed; was 1.6 -> 1300 mm). See SBCPileCapThicknessIterationTest; CAP-SHEAR-1's
+ *   proportional pile rule, SBC 304-CR-18 13.4.2.5 printed, brought it down from 1850.
  *   Flexure at the final depth: As req 4245.8 mm2, min steel 0.0020*4460*1350 = 12042 governs.
  */
 class SBCPileCapGridSizingHandCheckTest {

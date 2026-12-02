@@ -27,11 +27,11 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203 البند 2-3-1
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج (Eq 4-9, printed p.4-100):
+        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج (Eq 4-9, printed):
         // 0.15% floor of the concrete area for high-bond bars at fcu <= 30 (0.18% at fcu >= 40).
-        private const val MIN_REIN_RATIO = 0.0015 // 0.15% per ECP 203-2025 §4-2-1-2-ج (printed p.4-100)
+        private const val MIN_REIN_RATIO = 0.0015 // 0.15% per ECP 203-2025 §4-2-1-2-ج
         // أقل سماكة للقواعد ECP 203
-        private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed p.6-69; pile caps 400 mm)
+        private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
     }
 
     // ===================== القاعدة المنفصلة =====================
@@ -59,13 +59,13 @@ class ECPFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        // ECP 203-2025 6-7-1 item 5 (printed p.6-69): thickness >= 300 mm and not less than the smaller column dimension. Sized, not just warned:
+        // ECP 203-2025 6-7-1 item 5: thickness >= 300 mm and not less than the smaller column dimension. Sized, not just warned:
         // the thickness is raised to the minimum (50 mm step) and the report states it.
         val requestedDepth = footingDepth
         @Suppress("NAME_SHADOWING")
         val footingDepth = ECP2025FootingRules.sizedThickness(requestedDepth, min(columnWidth, columnDepth))
         if (footingDepth > requestedDepth) {
-            warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 (printed p.6-69) requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
+            warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
         // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
@@ -193,13 +193,13 @@ class ECPFooting : FootingDesign {
         }
         val dSafe = d.coerceAtLeast(50.0)
 
-        // 10. One-way shear: ECP 203-2025 6-7-2-3-2 (printed p.6-71) refers to 4-2-2-1 and Fig 6-33(a) (printed p.6-72), which draws the shallow-footing
-        // section at d/2 from the column face; 4-2-2-1-1 (a) (printed p.4-17) likewise takes the design shear at d/2 from the support face.
+        // 10. One-way shear: ECP 203-2025 6-7-2-3-2 refers to 4-2-2-1 and Fig 6-33(a), which draws the shallow-footing
+        // section at d/2 from the column face; 4-2-2-1-1 (a) likewise takes the design shear at d/2 from the support face.
         // The shear is the factored soil reaction OUTSIDE the section, so d/2 carries MORE load than d: V = q*width*(cantilever - d/2).
         val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 2000.0, 0.0)  // kN
         val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 2000.0, 0.0)  // kN
 
-        // ECP 203-2025 Eq 4-29 (PDF p.105, printed 4-25): footings concrete only, qcu = 0.16 sqrt(fcu/gc)
+        // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): footings concrete only, qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa
         val Vc_x = qcu * (L / 1000.0) * dSafe / 1000.0 * 1000.0  // kN
         val Vc_y = qcu * (B / 1000.0) * dSafe / 1000.0 * 1000.0  // kN
@@ -296,7 +296,7 @@ class ECPFooting : FootingDesign {
         // ضغط القص المُطبَّق
         val denom = (bo * effectiveDepth).coerceAtLeast(0.001)
         val qp_applied = (V_punch * 1000.0) / denom
-        // ECP 203-2025 Eq 4-46 a/b/c with ls and the 1.70 N/mm2 cap (PDF p.107-108, printed 4-27/4-28).
+        // ECP 203-2025 Eq 4-46 a/b/c with ls and the 1.70 N/mm2 cap (PDF, printed 4-27/4-28).
         // Interior column assumed (bo above is the full perimeter); no punching steel is designed here.
         val qp_capacity = ECP2025ConcreteShear.punchingQcup(fcu, effectiveDepth, bo, columnWidth, columnDepth)  // MPa
 
@@ -371,11 +371,11 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 §4-2-1-2-ج Eq 4-9, printed p.4-100):
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 §4-2-1-2-ج Eq 4-9, printed):
         // mu_min = 0.225*sqrt(fcu)/fy and not less than 1.1/fy, and not less than 0.15% for
         // high-bond bars at fcu <= 30 (0.18% at fcu >= 40). The 0.15% floor is stated on the
         // concrete area; applied here on b*d, the difference is flagged to the lead.
-        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2 (printed p.6-69): section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
+        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
         // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
         val eqMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
         val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
@@ -547,7 +547,7 @@ class ECPFooting : FootingDesign {
             maxSoilPressure = r.qMax / factor,
             reinforcement = reinfBottom,
             punchingShearCheck = punching,
-            // One-way shear (ECP 203-2025 6-7-2-3-2, printed p.6-71): carried so the screen can name the check that failed instead of only
+            // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only
             // printing an unsafe verdict. r.isSafe already includes it; this row is what makes the reason visible.
             oneWayShearCheck = ShearCheckResult(
                 appliedShear = r.oneWayShearVu,
@@ -556,7 +556,7 @@ class ECPFooting : FootingDesign {
                 utilizationRatio = if (r.oneWayShearVc > 0.0) r.oneWayShearVu / r.oneWayShearVc else Double.POSITIVE_INFINITY,
                 criticalSection = r.effectiveDepth / 2.0,
                 warnings = if (r.oneWayShearSafe) emptyList()
-                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed p.6-71) - increase the thickness")
+                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed) - increase the thickness")
             ),
             isSafe = r.isSafe,
             warnings = r.warnings,

@@ -6,25 +6,25 @@ import kotlin.math.pow
 
 /**
  * Equivalent lateral force procedure for buildings, SBC 301-CR-2018 (the Saudi Loading Code, 2018 edition, chapters 11 and 12).
- * Page numbers are the printed page numbers of the supplied PDF (printed page = PDF page - 18).
+ *
  *
  *  Ss and S1 (MCER mapped, Figures 22-1 and 22-2), TL (Figure 22-4) and the site class are INPUTS entered by the user from the maps / the
- *  geotechnical report. The app does not invent zone factors from a city name.                                   11.4.1 p.62, 11.4.5 p.63
- *  Eq 11-1, 11-2  SMS = Fa Ss, SM1 = Fv S1                                                                      p.63
- *  Eq 11-3, 11-4  SDS = 2/3 SMS, SD1 = 2/3 SM1                                                                  p.63
- *  Table 11-1 Fa, Table 11-2 Fv (straight-line interpolation, site class F needs site-specific study 11.4.7)    p.66
- *  Eq 11-5 to 11-8 design spectrum (T0 = 0.2 SD1/SDS, Ts = SD1/SDS)                                              p.63
- *  Table 11-3 / 11-4 Seismic Design Category, 11.6.1.1 / 11.6.1.2 (S1 >= 0.75 gives E or F), 11.6.2 more severe  p.64, p.66
- *  Table 1-3 Ie = 1.00 / 1.00 / 1.25 / 1.50 for risk category I / II / III / IV                                 p.11
+ *  geotechnical report. The app does not invent zone factors from a city name.                                   11.4.1.5
+ *  Eq 11-1, 11-2  SMS = Fa Ss, SM1 = Fv S1
+ *  Eq 11-3, 11-4  SDS = 2/3 SMS, SD1 = 2/3 SM1
+ *  Table 11-1 Fa, Table 11-2 Fv (straight-line interpolation, site class F needs site-specific study 11.4.7)
+ *  Eq 11-5 to 11-8 design spectrum (T0 = 0.2 SD1/SDS, Ts = SD1/SDS)
+ *  Table 11-3 / 11-4 Seismic Design Category, 11.6.1.1 / 11.6.1.2 (S1 >= 0.75 gives E or F), 11.6.2 more severe
+ *  Table 1-3 Ie = 1.00 / 1.00 / 1.25 / 1.50 for risk category I / II / III / IV
  *  Eq 12-12 V = Cs W, Eq 12-13 Cs = SDS/(R/Ie), Eq 12-14 and 12-15 upper limit, Eq 12-16 lower limit
- *  (0.044 SDS Ie >= 0.01), Eq 12-17 lower limit when S1 >= 0.6 g                                                p.80
- *  12.8.1.3.1 Ss may be taken as at most 1.5 in Cs for regular structures of 5 stories or less with T <= 0.5 s   p.80
- *  12.8.2.2 T <= Cu Ta (Table 12-6), Eq 12-18 Ta = Ct hn^x (Table 12-7), Eq 12-19 Ta = 0.1 N                    p.81, p.104
- *  Eq 12-21 to 12-23 vertical distribution, k = 1 for T <= 0.5 s, 2 for T >= 2.5 s, linear between            p.81
- *  Eq 12-24 story shear                                                                                           p.81
- *  Eq 12-26 delta_x = Cd delta_xe / Ie, Table 12-8 allowable drift                                              p.82, p.104
- *  Eq 12-27 stability coefficient theta, Eq 12-28 theta_max = 0.5/(beta Cd) <= 0.25                             p.83
- *  Table 12-1 R, Omega0, Cd, height limits (subset of rows below)                                                p.98-99
+ *  (0.044 SDS Ie >= 0.01), Eq 12-17 lower limit when S1 >= 0.6 g
+ *  12.8.1.3.1 Ss may be taken as at most 1.5 in Cs for regular structures of 5 stories or less with T <= 0.5 s
+ *  12.8.2.2 T <= Cu Ta (Table 12-6), Eq 12-18 Ta = Ct hn^x (Table 12-7), Eq 12-19 Ta = 0.1 N
+ *  Eq 12-21 to 12-23 vertical distribution, k = 1 for T <= 0.5 s, 2 for T >= 2.5 s, linear between
+ *  Eq 12-24 story shear
+ *  Eq 12-26 delta_x = Cd delta_xe / Ie, Table 12-8 allowable drift
+ *  Eq 12-27 stability coefficient theta, Eq 12-28 theta_max = 0.5/(beta Cd) <= 0.25
+ *  Table 12-1 R, Omega0, Cd, height limits (subset of rows below)
  *
  * Story drift and P-delta checks on user-entered elastic deflections: [SbcDrift301] (12.8.6, 12.8.7, 12.12.1, Table 12-8).
  * NOT ASSESSED (no calculation is made, the result says so): site-specific ground motion (Chapter 21), irregularity checks (Tables 12-2,
@@ -133,19 +133,19 @@ object SbcSeismic301 {
         return values.last()
     }
 
-    /** Table 11-1, p.66. Site class F: site-specific study required (11.4.7), so no value is returned. */
+    /** Table 11-1. Site class F: site-specific study required (11.4.7), so no value is returned. */
     fun fa(siteClass: SbcSiteClass, ss: Double): Double {
         require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7), Fa is NOT ASSESSED / الموقع F يحتاج دراسة خاصة" }
         return interp(SS_NODES, FA.getValue(siteClass), ss)
     }
 
-    /** Table 11-2, p.66. */
+    /** Table 11-2. */
     fun fv(siteClass: SbcSiteClass, s1: Double): Double {
         require(siteClass != SbcSiteClass.F) { "Site Class F needs a site-specific ground motion study (SBC 301 11.4.7), Fv is NOT ASSESSED / الموقع F يحتاج دراسة خاصة" }
         return interp(S1_NODES, FV.getValue(siteClass), s1)
     }
 
-    /** Table 12-6, p.104. Linear interpolation between the listed SD1 values (the table lists 0.1, 0.15, 0.2, 0.3, 0.4). */
+    /** Table 12-6. Linear interpolation between the listed SD1 values (the table lists 0.1, 0.15, 0.2, 0.3, 0.4). */
     fun cu(sd1: Double): Double {
         val nodes = doubleArrayOf(0.1, 0.15, 0.2, 0.3, 0.4)
         val values = doubleArrayOf(1.7, 1.6, 1.5, 1.4, 1.4)
@@ -158,7 +158,7 @@ object SbcSeismic301 {
         return if (!riskIv) "ABCD"[idx].toString() else "ACDD"[idx].toString()
     }
 
-    /** Section 11.6 and Tables 11-3, 11-4 (p.64, p.66). Returns SDC letter and a note. */
+    /** Section 11.6 and Tables 11-3, 11-4. Returns SDC letter and a note. */
     fun seismicDesignCategory(risk: SbcRiskCategory, sds: Double, sd1: Double, s1: Double): Pair<String, String> {
         val iv = risk == SbcRiskCategory.IV
         if (s1 >= 0.75) return (if (iv) "F" else "E") to "11.6.1.1 / 11.6.1.2: S1 >= 0.75 g"
@@ -168,7 +168,7 @@ object SbcSeismic301 {
         return sdc to "11.6.2: more severe of Table 11-3 (SDS) = $a and Table 11-4 (SD1) = $b; Table 11-3 alone only where 11.6.3 applies"
     }
 
-    /** Design spectrum Sa(T), Eq 11-5 to 11-8, p.63. */
+    /** Design spectrum Sa(T), Eq 11-5 to 11-8. */
     fun designSpectrum(t: Double, sds: Double, sd1: Double, tl: Double): Double {
         require(t >= 0.0 && sds > 0.0 && sd1 > 0.0 && tl > 0.0)
         val t0 = 0.2 * sd1 / sds
@@ -181,24 +181,24 @@ object SbcSeismic301 {
         }
     }
 
-    /** Eq 12-23 exponent, 12.8.3 p.81. */
+    /** Eq 12-23 exponent, 12.8.3. */
     fun kExponent(t: Double): Double = when {
         t <= 0.5 -> 1.0
         t >= 2.5 -> 2.0
         else -> 1.0 + (t - 0.5) / 2.0
     }
 
-    /** Table 12-8 (p.104), "all other structures" row. The full table with every row is [SbcDriftStructureType]. */
+    /** Table 12-8, "all other structures" row. The full table with every row is [SbcDriftStructureType]. */
     fun allowableDriftRatioAllOthers(risk: SbcRiskCategory): Double = when (risk) {
         SbcRiskCategory.I, SbcRiskCategory.II -> 0.020
         SbcRiskCategory.III -> 0.015
         SbcRiskCategory.IV -> 0.010
     }
 
-    /** Eq 12-26 (p.82). The full story-drift check on analysis deflections is [SbcDrift301.check]. */
+    /** Eq 12-26. The full story-drift check on analysis deflections is [SbcDrift301.check]. */
     fun amplifiedDeflection(deltaXe: Double, cd: Double, ie: Double): Double = cd * deltaXe / ie
 
-    /** Eq 12-27 and 12-28 p.83. beta is the shear demand/capacity ratio, 1.0 is permitted as conservative. */
+    /** Eq 12-27 and 12-28. beta is the shear demand/capacity ratio, 1.0 is permitted as conservative. */
     fun stabilityCoefficient(px: Double, delta: Double, ie: Double, vx: Double, hsx: Double, cd: Double): Double = px * delta * ie / (vx * hsx * cd)
     fun thetaMax(beta: Double, cd: Double): Double = min(0.5 / (beta * cd), 0.25)
 

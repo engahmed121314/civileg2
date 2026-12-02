@@ -69,15 +69,15 @@ data class CombinedFootingResult(
 class ECPCombinedFooting {
 
     companion object {
-        /** ECP 203-2025 printed pp. 6-73 and 6-74: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
-        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed p.6-74: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
+        /** ECP 203-2025 printed: 6-7-3-1 forbids slab/beam-analysis of combined footings (the strip statics used here is a rigid-footing, linear-pressure model); 6-7-3-2 allows linear pressure only if Kr = Ec*Ib/(Esoil*b^3) >= 0.5 or the average column spacing < 1.75/beta (Eq 6-60a, 6-60b); otherwise 6-7-3-3 requires an elastic-foundation analysis. Both tests need the soil modulus, which is not an input. */
+        const val RIGIDITY_NOT_ASSESSED = "Rigid-footing condition not verified (ECP 203-2025 6-7-3-2, printed: relative rigidity Kr >= 0.5 or column spacing < 1.75/beta needs the soil modulus, not entered). Moments and shears assume linear soil pressure; if the footing is flexible, 6-7-3-3 needs an elastic-foundation analysis."
         const val GAMMA_C = 1.5       // ECP 203 concrete safety factor
         const val GAMMA_S = 1.15      // ECP 203 steel safety factor
         const val GAMMA_CONCRETE = 25.0  // kN/m^3 - unit weight of concrete
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-        const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165) cast against ground; ECP 203-2025 footing-cover clause not located
+        const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
         private const val MIN_REIN_RATIO = 0.0015  // lower bound only; ECP 203-2025 Eq 4-9 (printed 4-100) min steel applied below
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
@@ -137,12 +137,12 @@ class ECPCombinedFooting {
         val Lcol = distanceBetweenColumns / 1000.0  // m
 
         // ==================== 2. Minimum Thickness Check ====================
-        // ECP 203-2025 6-7-1 item 5 (printed p.6-69): thickness >= 300 mm and not less than the smaller column dimension; sized, not just warned.
+        // ECP 203-2025 6-7-1 item 5: thickness >= 300 mm and not less than the smaller column dimension; sized, not just warned.
         val requestedThickness = footingThickness
         @Suppress("NAME_SHADOWING")
         val footingThickness = ECP2025FootingRules.sizedThickness(requestedThickness, min(min(col1Width, col1Depth), min(col2Width, col2Depth)))
         if (footingThickness > requestedThickness) {
-            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203-2025 6-7-1 item 5 (printed p.6-69)")
+            warnings.add("Thickness raised from ${String.format("%.0f", requestedThickness)} to ${String.format("%.0f", footingThickness)} mm: ECP 203-2025 6-7-1 item 5")
         }
 
         // ==================== 3. Footing Area ====================
@@ -299,7 +299,7 @@ class ECPCombinedFooting {
         )
 
         // ==================== 10. One-Way Shear Check ====================
-        // One-way shear at d/2 from each column face: ECP 203-2025 6-7-2-3-2 (printed p.6-71) with Fig 6-33(a) (printed p.6-72) and 4-2-2-1-1 (a) (printed p.4-17).
+        // One-way shear at d/2 from each column face: ECP 203-2025 6-7-2-3-2 with Fig 6-33(a) and 4-2-2-1-1 (a).
         // The shear is the soil reaction outside the section, so d/2 carries more than d (an earlier edit moved it out to d and under-estimated it).
         // V(x) = w*x - P1*[x > col1X] - P2*[x > col2X], strip analysis with the same line load as above.
         val dM = d / 1000.0
@@ -321,8 +321,8 @@ class ECPCombinedFooting {
         val vuMax = max(max(vuLeft, vuRight), max(vuInnerL, vuInnerR))
 
         // One-way shear capacity: Vc = qcu * B * d
-        // ECP 203-2025 Eq 4-29 (PDF p.105, printed 4-25): qcu = 0.16 sqrt(fcu/gc)
-        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa, ECP 203-2025 Eq 4-29 (PDF p.105)
+        // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): qcu = 0.16 sqrt(fcu/gc)
+        val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa, ECP 203-2025 Eq 4-29 (PDF)
         val vc = qcu * (width * 1000.0) * d / 1000.0  // kN (B in mm, d in mm -> convert)
 
         val oneWayShearSafe = vuMax <= vc
@@ -391,7 +391,7 @@ class ECPCombinedFooting {
         val transWeight = if (transBottomBarResult.first > 0) {
             transBottomBarResult.first * PI * (transBottomBarResult.third / 2.0).pow(2) / 1e6 * CombinedTopBar.straightMm(width * 1000.0, MIN_COVER) / 1000.0 * STEEL_DENSITY  // bar as placed: B - 2 cover, straight
         } else 0.0
-        // Top (hogging) bars: cover to cover plus one hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52). No cut-off is computed.
+        // Top (hogging) bars: cover to cover plus one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7). No cut-off is computed.
         val topDia = longTopBarResult.third.toDouble()
         val topStraightMm = if (longTopBarResult.first > 0) CombinedTopBar.straightMm(length * 1000.0, MIN_COVER) else 0.0
         val topHookMm = if (longTopBarResult.first > 0) CombinedTopBar.hookMm(topDia, footingThickness, MIN_COVER) else 0.0
@@ -492,7 +492,7 @@ class ECPCombinedFooting {
         var asRequired = Mu / (fs * z)
 
         // Minimum steel: ECP 203-2025 Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(fcu)/fy, 1.1/fy), with the app floor 0.0015.
-        // Footing minimum, ECP 203-2025 6-7-1 item 2 (printed p.6-69): section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
+        // Footing minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
         val eqMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
         val asMin = if (isFooting && sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
 
@@ -627,7 +627,7 @@ class ECPCombinedFooting {
 
     /**
      * Calculate punching shear capacity of concrete per ECP 203.
-     * qp = 0.316 * sqrt(fcu / gamma_c): ECP 203-2025 Eq 4-46-c upper bound only (PDF p.108), WITHOUT ls,
+     * qp = 0.316 * sqrt(fcu / gamma_c): ECP 203-2025 Eq 4-46-c upper bound only (PDF), WITHOUT ls,
      * Eq 4-46-a and the 1.70 cap. Not used by the design path; use ECP2025ConcreteShear.punchingQcup.
      *
      * @param fcu Concrete strength (MPa)

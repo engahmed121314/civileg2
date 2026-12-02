@@ -6,7 +6,7 @@ import com.civileg.app.domain.calculations.base.SpectrumValue
 
 /** Maps the SBC 301-CR-2018 ELF result onto the result types the seismic screen, drawing and PDF already use. No values are added here. */
 object SbcSeismic301Adapter {
-    const val REFERENCE = "SBC 301-CR-2018 Eq 12-12, 12-13 to 12-17 (p.80), Table 12-1 (p.98), Tables 11-1 to 11-4 (p.66)"
+    const val REFERENCE = "SBC 301-CR-2018 Eq 12-12, 12-13 to 12-17, Table 12-1, Tables 11-1 to 11-4"
 
     fun baseShear(input: SbcElfInput, r: SbcElfResult): SeismicBaseShearResult = SeismicBaseShearResult(
         baseShear = r.v,

@@ -4,7 +4,7 @@ import com.civileg.app.domain.calculations.base.SeismicBaseShearResult
 import com.civileg.app.domain.entities.GenericSafetyCheck
 
 /**
- * One verdict contract for seismic output. Source-supported checks: ECP 201 base shear (Farghal notes)
+ * One verdict contract for seismic output. Source-supported checks: ECP 201 base shear (the lecture notes)
  * and the SBC 301 height limit. Equivalent-SDOF roof displacement is an indicative estimate, not a
  * multi-storey interstorey drift check; stability, P-delta and member checks are not assessed.
  * Verdict: FAIL when a source-supported check failed, otherwise INCOMPLETE. Never PASS.
@@ -34,8 +34,8 @@ internal object SeismicExportStatus {
             )
         ) else emptyList()
 
-    /** SBC 301-CR-2018 Table 12-1, "Structural system limitations including structural height hn (m)" columns B..F (printed pp.98-99). */
-    const val SBC_TABLE_12_1 = "SBC 301-CR-2018 Table 12-1 (height limits by SDC, printed pp.98-99; section 12.2.1)"
+    /** SBC 301-CR-2018 Table 12-1, "Structural system limitations including structural height hn (m)" columns B..F. */
+    const val SBC_TABLE_12_1 = "SBC 301-CR-2018 Table 12-1 (height limits by SDC, printed; section 12.2.1)"
 
     /** Required checks (interstorey drift, P-delta, member design) are absent: always pending. */
     @Suppress("UNUSED_PARAMETER")

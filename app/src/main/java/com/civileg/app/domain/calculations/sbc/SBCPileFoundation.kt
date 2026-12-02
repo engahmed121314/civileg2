@@ -12,7 +12,7 @@ import kotlin.math.*
  *
  * References:
  *  - geotechnical method, no SBC 304 clause supplied: Deep foundations (piles)
- *  - Load factors: SBC 304-CR-18 Table 5.3.1 (printed p.32), 1.4D + 1.7L; service load x 1.7 = upper bound (no D/L split input)
+ *  - Load factors: SBC 304-CR-18 Table 5.3.1, 1.4D + 1.7L; service load x 1.7 = upper bound (no D/L split input)
  *  - Material safety factors (SBC clause not verified here) (γc = 1.5, γs = 1.15)
  *
  * Key SBC differences from ACI 318:
@@ -20,7 +20,7 @@ import kotlin.math.*
  *  - Structural: uses f'c = 0.8×fcu for reinforcement design (ACI-compatible)
  *  - Material partial safety factors: γc = 1.5, γs = 1.15
  *  - Strength reduction factors: φ_flexure = 0.9, φ_shear = 0.75
- *  - Load factors: 1.4D + 1.7L (Table 5.3.1b, printed p.32)
+ *  - Load factors: 1.4D + 1.7L (Table 5.3.1b, printed)
  *
  * Geotechnical capacity:
  *  - Clay: Alpha method (α varies with cu and pile type)
@@ -29,8 +29,8 @@ import kotlin.math.*
  *
  * Structural design:
  *  - Pile as short column under axial + lateral loads
- *  - φ = 0.65 compression (tied), 0.9 flexure, 0.75 shear (SBC 304 Table 21.2.1, p.169)
- *  - Minimum reinforcement: 1% of gross area (SBC 304 10.6.1.1, p.78)
+ *  - φ = 0.65 compression (tied), 0.9 flexure, 0.75 shear (SBC 304 Table 21.2.1)
+ *  - Minimum reinforcement: 1% of gross area (SBC 304 10.6.1.1)
  */
 class SBCPileFoundation : PileFoundationDesign {
 
@@ -45,7 +45,7 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // Load factors
         private const val LF_DL = 1.4
-        // PILE-LF-1: SBC 304-CR-18 Table 5.3.1 (printed p.32): (a) U = 1.4D, (b) U = 1.4D + 1.7L + 0.5(Lr or R).
+        // PILE-LF-1: SBC 304-CR-18 Table 5.3.1: (a) U = 1.4D, (b) U = 1.4D + 1.7L + 0.5(Lr or R).
         // PileInput has no D/L split, so the service load is factored with 1.7, the upper bound of (b) (all load live).
         // The footnote [1] case 1.2D + 1.6L (special inspection approved) is not offered: no input for it.
         private const val LF_LL = 1.7
@@ -77,14 +77,14 @@ class SBCPileFoundation : PileFoundationDesign {
         InputGuard.notNull("input.pileType", input.pileType)
 
         val warnings = mutableListOf<String>()
-        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: El-Leithy p.91
+        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: the design reference
         val codeNotes = mutableListOf<String>()
 
         codeNotes.add(CodeReference.SBC.PILE_CAPACITY)
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("Literature methods (books, not code clauses): clay alpha-method + Nc*cu (Skempton 1951); sand Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate with Es=25 MPa and 25 mm limit as app values. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
-        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1 p.169); fc' = 0.8*fcu; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed p.32; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
+        codeNotes.add("Literature methods (books, not code clauses): clay alpha-method + Nc*cu (Skempton 1951); sand Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate with Es=25 MPa and 25 mm limit as app values. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1: 75 mm cast against ground)")
+        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1); fc' = 0.8*fcu; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -183,7 +183,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val allowablePerPile = capacity.allowableCapacity * groupResult.efficiencyFactor
         val axialDemandPerPile = loadPerPile + negSkinFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
-        // PILE-CONC-1: El-Leithy Deep Foundations p.36, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
+        // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val capNotAssessed = input.capacityNotAssessed
         val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil  // PILE-NA-1
@@ -210,7 +210,7 @@ class SBCPileFoundation : PileFoundationDesign {
             "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
         val maxUtil = maxOf(axialUtilVerdict, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
-        // Cap punching (SBC 304 Table 22.6.5.2, printed p.178) and one-way shear (Eq 22.5.5.1, printed p.173)
+        // Cap punching (SBC 304 Table 22.6.5.2, printed) and one-way shear (Eq 22.5.5.1, printed)
         // are checks like the rest: a failing cap cannot sit under a passing status.
         val overallSafe = axialOk && lateralOk && settlement.isOk && (capLoadNA || pileReinf.isSafe) &&
             (capLoadNA || (capResult.punchingShearOk && capResult.beamShearOk)) && concreteUtil <= 1.0
@@ -274,12 +274,12 @@ class SBCPileFoundation : PileFoundationDesign {
 
         when (input.soilType) {
             com.civileg.app.domain.SoilType.CLAY -> {
-                // PILE-GEO-1: El-Leithy Deep Foundations p.40, p.44 (see BookPileGeotech); no concrete-code method
+                // PILE-GEO-1: the design reference (see BookPileGeotech); no concrete-code method
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
                 Qs = qs; Qb = qb
             }
             com.civileg.app.domain.SoilType.SAND -> {
-                // PILE-GEO-1: El-Leithy Deep Foundations p.41, p.42, p.45 (see BookPileGeotech)
+                // PILE-GEO-1: the design reference (see BookPileGeotech)
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
                 Qs = qs; Qb = qb
             }
@@ -306,7 +306,7 @@ class SBCPileFoundation : PileFoundationDesign {
             else -> {}
         }
 
-        // The legacy water-table factor applies only to ROCK and MIXED. CLAY and SAND (El-Leithy) take the water table
+        // The legacy water-table factor applies only to ROCK and MIXED. CLAY and SAND (the design reference) take the water table
         // through the effective stress, so applying the factor again would count it twice.
         val legacyWaterFactor = input.soilType == SoilType.ROCK || input.soilType == SoilType.MIXED
         // Water table correction — geotechnical method, no SBC 304 clause supplied
@@ -393,7 +393,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val capLength = colL + 2 * minOverhang + (gridRows - 1) * s
         val fpc = 0.8 * input.fcu  // fc' cylinder from cube input (SBC 304 uses fc')
         // PileInput loads are service (the geotechnical path compares them to the ALLOWABLE capacity); factor them here.
-        val lf = LF_LL  // 1.7 = upper bound of 1.4D + 1.7L, SBC 304-CR-18 Table 5.3.1b printed p.32 (unknown D/L split)
+        val lf = LF_LL  // 1.7 = upper bound of 1.4D + 1.7L, SBC 304-CR-18 Table 5.3.1b printed (unknown D/L split)
         val puTotal = input.axialLoad * lf
 
         // ── Load per pile with the column moments (statics: R = P/n + My*x/Sum(x^2) + Mx*y/Sum(y^2)) ──
@@ -420,10 +420,10 @@ class SBCPileFoundation : PileFoundationDesign {
         // ── CAP-THICK-1: size the thickness for punching and one-way shear ──
         // The lower bound max(300, dPile/2+150) frequently failed punching or one-way shear and the
         // engine only reported the failure (or, in flexure, fell back to a silent 4% ratio). Iterate
-        // +50 mm until punching (SBC 304 Table 22.6.5.2, printed p.178), one-way shear (Eq 22.5.5.1,
-        // printed p.173) and the flexure singly-reinforced limit all pass; capped at 2500 mm, where
+        // +50 mm until punching (SBC 304 Table 22.6.5.2, printed), one-way shear (Eq 22.5.5.1,
+        // printed) and the flexure singly-reinforced limit all pass; capped at 2500 mm, where
         // the checks stay false and the result fails honestly.
-        // SBC 304-CR-18 13.4.2.1 (printed p.97): the cap's effective depth of bottom reinforcement
+        // SBC 304-CR-18 13.4.2.1: the cap's effective depth of bottom reinforcement
         // is at least 300 mm, so start at d = 300 rather than t = 300.
         var capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
         val maxCapThickness = 2500.0
@@ -448,7 +448,7 @@ class SBCPileFoundation : PileFoundationDesign {
             val b2 = colL + dCap
             bo = 2.0 * (b1 + b2)
             VuPunch = puTotal  // piles lie outside the column critical perimeter (conservative, no deduction)
-            // SBC 304 Table 22.6.5.2 (printed p.178): vc = min of 0.33, 0.17(1+2/beta), 0.083(2+as*d/bo), all *sqrt(fc'); as=40 interior (22.6.5.3)
+            // SBC 304 Table 22.6.5.2: vc = min of 0.33, 0.17(1+2/beta), 0.083(2+as*d/bo), all *sqrt(fc'); as=40 interior (22.6.5.3)
             val vcStress = PHI_SHEAR * minOf(0.33, 0.17 * (1 + 2.0 / beta), 0.083 * (2 + 40.0 * dCap / bo)) * sqrt(fpc)
             vcPunch = vcStress * bo * dCap / 1000.0  // kN
             punchOk = VuPunch <= vcPunch
@@ -456,7 +456,7 @@ class SBCPileFoundation : PileFoundationDesign {
             punchCapacity = vcStress  // MPa
 
             // ── One-way (beam) shear check, section at d from the column face ──
-            // SBC 304-CR-18 13.4.2.5 (printed p.97) (CAP-SHEAR-1): a pile whose centre is dPile/2
+            // SBC 304-CR-18 13.4.2.5 (CAP-SHEAR-1): a pile whose centre is dPile/2
             // or more OUTSIDE the section contributes its full reaction; dPile/2 or more INSIDE
             // contributes zero; between the two, linear interpolation. The old model counted every
             // pile beyond the section in full, which drove unrealistic thicknesses (1850 mm for a
@@ -472,7 +472,7 @@ class SBCPileFoundation : PileFoundationDesign {
                 }
             }
             VuBeam = maxPileReaction * gridRows * pileShearCount  // one side of a symmetric grid; max reaction (conservative)
-            val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed p.173)
+            val vcBeam = PHI_SHEAR * 0.17 * sqrt(fpc) * capLength * dCap / 1000.0  // kN (SBC 304 Eq 22.5.5.1, printed)
             beamOk = VuBeam <= vcBeam
             beamShearStress = VuBeam * 1000.0 / (capLength * dCap)  // MPa
             beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fpc)
@@ -483,7 +483,7 @@ class SBCPileFoundation : PileFoundationDesign {
             overReinforced = rhoTerm >= 1.0
             AsRequired = if (overReinforced) b * dCap * 0.04  // only reachable at the 2500 mm cap
             else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * dCap
-            // SBC 304-CR-18 Table 8.6.1.1 (printed p.61): 0.0020Ag for fy < 420, else
+            // SBC 304-CR-18 Table 8.6.1.1: 0.0020Ag for fy < 420, else
             // max(0.0018*420/fy, 0.0014)Ag; gross thickness. (CAP-MIN-1: was a flat 0.0018 mis-cite.)
             val rhoMinSlab = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
             AsMin = rhoMinSlab * b * capThickness
@@ -621,8 +621,8 @@ class SBCPileFoundation : PileFoundationDesign {
 
         // Individual pile capacity from the user's soil inputs. PILE-GROUP-EFF-1: this was the
         // literal 500.0 kN for every soil, so the group capacity never moved with cu, phi, gamma
-        // or the safety factor (El-Leithy, Deep Foundations, p.35-37: Q_all belongs to the single
-        // pile in that soil; p.90: load on pile = total load / number of piles).
+        // or the safety factor (the design reference: Q_all belongs to the single
+        // pile in that soil: load on pile = total load / number of piles).
         val singleCapacity = calculatePileCapacity(
             PileInput(
                 pileType = input.pileType,
@@ -730,8 +730,8 @@ class SBCPileFoundation : PileFoundationDesign {
         val avgStress = gammaEffective.coerceAtLeast(5.0) * compressibleDepth / 2.0
 
         // K × tan δ for shaft friction in consolidating layer
-        // PILE-NSF-2: El-Leithy, Deep Foundations (2016) p.57: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
-        // (K_HC from table 4-6, p.45). Was K = 0.5 with tan(2/3 phi).
+        // PILE-NSF-2: the design reference: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
+        // (K_HC from table 4-6). Was K = 0.5 with tan(2/3 phi).
         val qf = 0.3 * input.pileType.kHc * avgStress
 
         return qf * PI * D * compressibleDepth  // kN
@@ -760,14 +760,14 @@ class SBCPileFoundation : PileFoundationDesign {
         val d = D - cover - tieDia       // effective depth mm
         val Ag = PI * (D / 2.0).pow(2)   // gross area mm²
 
-        // Factored loads: PileInput loads are service (geotech path compares to ALLOWABLE); factor with LF_LL (Table 5.3.1b upper bound, printed p.32)
+        // Factored loads: PileInput loads are service (geotech path compares to ALLOWABLE); factor with LF_LL (Table 5.3.1b upper bound, printed)
         val Pu = axialLoad * LF_LL       // kN
         val Mu = moment * LF_LL          // kN.m
         val fpc = 0.8 * input.fcu        // fc' cylinder from cube input
 
-        // SBC 304: Po = 0.85*fc'*(Ag-As) + fy*As (Eq 22.4.2.2, printed p.172); Pn,max = 0.80*Po tied (Table 22.4.2.1, p.172); φ = 0.65 (Table 21.2.1, p.169)
-        val minAs = MIN_REIN_RATIO * Ag  // 0.01*Ag: SBC 304 10.6.1.1 (printed p.78), pile as column
-        val maxAs = 0.08 * Ag            // 10.6.1.1 (p.78)
+        // SBC 304: Po = 0.85*fc'*(Ag-As) + fy*As (Eq 22.4.2.2, printed); Pn,max = 0.80*Po tied (Table 22.4.2.1); φ = 0.65 (Table 21.2.1)
+        val minAs = MIN_REIN_RATIO * Ag  // 0.01*Ag: SBC 304 10.6.1.1, pile as column
+        val maxAs = 0.08 * Ag            // 10.6.1.1
 
         // Required As from combined axial + moment
         val MuNmm = Mu * 1e6

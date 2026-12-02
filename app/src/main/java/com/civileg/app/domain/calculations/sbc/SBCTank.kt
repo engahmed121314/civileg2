@@ -8,7 +8,7 @@ import kotlin.math.*
 
 /**
  * تصميم خزانات المياه حسب SBC 304
- * SBC 304-CR-18 §1.4.8 (printed p.1) يستبعد الخزانات والمستودعات المائية من نطاق الكود،
+ * SBC 304-CR-18 §1.4.8 يستبعد الخزانات والمستودعات المائية من نطاق الكود،
  * لذلك نتائج هذه الصفحة فحوص عناصر عامة وليست تصميم خزان، وكل بند خاص بالخزانات NOT ASSESSED.
  * - f'c = 0.8 × fcu (مكعب → أسطوانة)
  * - نفس معاملات φ: 0.90 للانحناء، 0.75 للقص
@@ -28,7 +28,7 @@ class SBCTank : TankDesign {
         private const val MIN_BASE_THICKNESS = 250.0
         private const val CRACK_WIDTH_LIMIT = 0.25
         private const val MIN_RHO_ENV = 0.0020
-        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304-CR-18 §5.3.7(a) printed p.30: F acting alone/with D takes factor 1.4 in Eq (5.3.1a)
+        private const val FLUID_LOAD_FACTOR = 1.4  // SBC 304-CR-18 §5.3.7(a) printed: F acting alone/with D takes factor 1.4 in Eq (5.3.1a)
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
     }
 
@@ -49,13 +49,13 @@ class SBCTank : TankDesign {
         val safetyChecks = mutableListOf<TankSafetyCheck>()
         val codeNotes = mutableListOf<String>()
 
-        // Page scope: SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks and reservoirs from the code,
+        // Page scope: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs from the code,
         // so no result on this page is a code tank design. The generic member checks below still run;
         // every tank-specific rule is NOT ASSESSED. This row keeps the page verdict off SAFE.
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
             notAssessed = true
         ))
 
@@ -201,7 +201,7 @@ class SBCTank : TankDesign {
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
-        // فحص القص — SBC 304-CR-18 Table 22.5.5.1 (printed p.182), nonprestressed, no axial load:
+        // فحص القص — SBC 304-CR-18 Table 22.5.5.1, nonprestressed, no axial load:
         // Vc = least of (a) (0.16λ√f'c + 17ρw·Vu·d/Mu)·bw·d, (b) (0.16λ√f'c + 17ρw)·bw·d, (c) 0.29λ√f'c·bw·d; λ = 1.0 normalweight.
         // The 0.17√f'c form this replaces is printed in this edition only for members WITH axial load (Table 22.5.6.1).
         val lambda = 1.0  // normalweight concrete
@@ -214,7 +214,7 @@ class SBCTank : TankDesign {
         val shearSafe = maxShear <= Vc
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear", maxShear, Vc, "kN/m",
-            shearSafe, "SBC 304-CR-18 Table 22.5.5.1 (printed p.182): Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b), printed p.169)"
+            shearSafe, "SBC 304-CR-18 Table 22.5.5.1: Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b), printed)"
         ))
 
         // فحص إجهاد الحديد (ضبط الشقوق)
@@ -225,15 +225,15 @@ class SBCTank : TankDesign {
         val crackSafe = fs <= fsAllowable
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (fs)", fs, fsAllowable, "MPa",
-            crackSafe, "NOT ASSESSED: fs = M_service/(As·jd) computed; the limit min(0.6fy, 240 MPa) is a practice value (ACI 350-era/BS 8007), not a located SBC 304 clause, and SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks",
+            crackSafe, "NOT ASSESSED: fs = M_service/(As·jd) computed; the limit min(0.6fy, 240 MPa) is a practice value (ACI 350-era/BS 8007), not a located SBC 304 clause, and SBC 304-CR-18 1.4.8 excludes tanks",
             notAssessed = true
         ))
 
         val rhoActual = asProvided / (b * d)
-        val rhoMinSourced = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304-CR-18 9.6.1.2 (printed p.68)
+        val rhoMinSourced = max(0.25 * sqrt(fcPrime) / fy, 1.4 / fy)  // SBC 304-CR-18 9.6.1.2
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rhoActual * 100.0, rhoMinSourced * 100.0, "%",
-            rhoActual >= rhoMinSourced, "SBC 304-CR-18 9.6.1.2 (printed p.68): ρ >= max(0.25√f'c/fy, 1.4/fy). The 0.20% environmental floor is ACI 350-era with no located SBC clause: NOT ASSESSED (see Code Scope row)"
+            rhoActual >= rhoMinSourced, "SBC 304-CR-18 9.6.1.2: ρ >= max(0.25√f'c/fy, 1.4/fy). The 0.20% environmental floor is ACI 350-era with no located SBC clause: NOT ASSESSED (see Code Scope row)"
         ))
 
         codeNotes.add(CodeReference.SBC.TANK_HYDROSTATIC)

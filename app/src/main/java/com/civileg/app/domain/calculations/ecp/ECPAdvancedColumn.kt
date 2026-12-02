@@ -119,7 +119,7 @@ class ECPAdvancedColumn : ColumnDesign {
         }
         
         val slendernessRatio = effectiveLength / radiusOfGyration
-        val limit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced (p.6-43)
+        val limit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced
         
         val isSlender = slendernessRatio > limit
         if (isSlender) {
@@ -312,7 +312,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val alpha = if (Mnx > 0 && Mny > 0) {
             val beta = min(abs(Mx) / Mnx, abs(My) / Mny).coerceAtMost(1.0)
             // α يتراوح بين 1.0 و 2.0 حسب نسبة الحمل المحوري
-            EcpColumnRules.alphaN(if (Pn > 0) Pu / Pn else 0.0)  // Table 6-12-c (p.6-54)
+            EcpColumnRules.alphaN(if (Pn > 0) Pu / Pn else 0.0)  // Table 6-12-c
         } else 1.0
         
         val interactionFactor = if (Mnx > 0 && Mny > 0) {
@@ -349,7 +349,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
     
     override fun getMinReinforcementRatio(): Double = 0.008
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // p.6-55
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) //
     override fun getMinSpacing(): Double = 100.0
     override fun getMaxSpacing(): Double = 300.0 // ECP 203 البند 4-2-6: min(16×db, min(b,h), 300mm)
     override fun getMinCover(): Double = 40.0
@@ -893,7 +893,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val slendernessRatio = effectiveLength / radiusOfGyration
 
         // ── Short column limits per ECP 203 ──
-        val shortColumnLimit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced (p.6-43)
+        val shortColumnLimit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced
 
         val isShortColumn = slendernessRatio <= shortColumnLimit
         val isLongColumn = !isShortColumn
@@ -1015,7 +1015,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1
         // α = 1.0 for Pu ≈ 0, α → 2.0 for Pu → P平衡
         // Accurate α based on Pu/Po ratio
-        // ECP 203-2025 Table 6-12-c (p.6-54): alpha_n from the table, replaces the Hsu fit
+        // ECP 203-2025 Table 6-12-c: alpha_n from the table, replaces the Hsu fit
         val alphaEffective = EcpColumnRules.alphaN(if (Po > 0) Pu / Po else 0.0)
 
         val contourFactor = if (Mnx > 0 && Mny > 0) {

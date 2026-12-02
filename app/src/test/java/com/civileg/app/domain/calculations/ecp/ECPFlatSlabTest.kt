@@ -104,7 +104,7 @@ class ECPFlatSlabTest {
 
     @Test
     fun `eq618_totalMoment_matchesHandValue`() {
-        // M0X = (16.35 x 7.5 / 8)(6 - 2 x 0.4 / 3)^2 = 503.9 kN.m (Eq 6-18, p.6-24)
+        // M0X = (16.35 x 7.5 / 8)(6 - 2 x 0.4 / 3)^2 = 503.9 kN.m (Eq 6-18)
         val r = flatSlab.design(defaultInput())
         assertEquals(503.9, r.panelMomentX, 0.5)
         // M0Y = (16.35 x 6 / 8)(7.5 - 0.2667)^2 = 641.6
@@ -113,7 +113,7 @@ class ECPFlatSlabTest {
 
     @Test
     fun `table65_interiorBay_columnStripMoments`() {
-        // col strip +0.25 M0, -0.45 M0 (Table 6-5, p.6-25)
+        // col strip +0.25 M0, -0.45 M0 (Table 6-5)
         val r = flatSlab.design(defaultInput())
         assertEquals(0.25 * r.panelMomentX, r.columnStripMomentPos, 0.01)
         assertEquals(0.45 * r.panelMomentX, r.columnStripMomentNeg, 0.01)

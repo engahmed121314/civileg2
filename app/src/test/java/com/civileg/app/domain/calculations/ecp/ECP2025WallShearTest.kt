@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Hand values, ECP 203-2025 Eq 6-65 (PDF p.285-286, printed 6-92/6-93) and Eq 4-30/4-31 (PDF p.101).
+ * Hand values, ECP 203-2025 Eq 6-65 (PDF, printed 6-92/6-93) and Eq 4-30/4-31 (PDF).
  * fcu=30, gc=1.5: sqrt(fcu/gc)=4.472136. Axial-threshold and ordinary-wall mapping are UNVERIFIED rules,
  * tested only as the implemented behaviour.
  */

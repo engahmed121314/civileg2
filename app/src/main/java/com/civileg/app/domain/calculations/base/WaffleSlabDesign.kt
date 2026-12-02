@@ -104,7 +104,7 @@ interface WaffleSlabDesign {
         val cost: Double = 0.0,
         /** Full engineering assessment, false for every currently supported scoped result. Known check failures still take priority in [verdict]. */
         val assessed: Boolean = false,
-        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: El-Leithy p.121-124 layout. 0 = not assessed. */
+        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = not assessed. */
         val voidsAlongX: Int = 0,
         val voidsAlongY: Int = 0,
         val voidSizeMm: Double = 0.0,
@@ -136,7 +136,7 @@ interface WaffleSlabDesign {
         val utilizationRatio: Double,
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
-        /** Bars per row, bottom row first, as laid out in the rib (El-Leithy p.3-4). Empty when no layout was made. */
+        /** Bars per row, bottom row first, as laid out in the rib (the design reference). Empty when no layout was made. */
         val rowsPerRow: List<Int> = emptyList(),
         /** Effective depth to the steel centroid that the capacity and the required area were both evaluated at, mm. */
         val ribEffectiveDepthMm: Double = 0.0,

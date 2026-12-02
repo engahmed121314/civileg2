@@ -485,10 +485,10 @@ private fun DrawScope.drawFlatSlabSectionAA(
 
     // ── Top Negative Reinforcement (over columns, curtailed at 0.3 Ln) ────
     val lnPx = spanPx - colWPx
-    val curtailPx = lnPx * 0.30f // El-Leithy Flat Slabs p.65 (no drop): column-strip top bars extend 0.30 Ln from the column face
+    val curtailPx = lnPx * 0.30f // the design reference (no drop): column-strip top bars extend 0.30 Ln from the column face
     val topRebarY = secY + 6f
 
-    // With a drop panel the top-bar extension is not established (El-Leithy pp.67-68): draw the bar over the drop only, no length claim.
+    // With a drop panel the top-bar extension is not established (the design reference): draw the bar over the drop only, no length claim.
     val topExtPx = if (dropWPx > 0f) (dropWPx - colWPx).coerceAtLeast(0f) / 2f else curtailPx
     // Left negative steel
     drawLine(color = topBarColor, start = Offset(secL - 10f, topRebarY), end = Offset(secL + colWPx + topExtPx, topRebarY),
@@ -508,10 +508,10 @@ private fun DrawScope.drawFlatSlabSectionAA(
 
     // ── Bottom Positive Reinforcement (continuous through midspan) ────────
     val botRebarY = secY + slabThickPx - 6f
-    // El-Leithy Flat Slabs p.65: 0.5 As runs continuous, the other 0.5 As is bent up at 0.125 L from each column
+    // the design reference: 0.5 As runs continuous, the other 0.5 As is bent up at 0.125 L from each column
     drawLine(color = botBarColor, start = Offset(secL + colWPx * 0.5f, botRebarY), end = Offset(secR - colWPx * 0.5f, botRebarY),
         strokeWidth = 3f, cap = StrokeCap.Round)
-    if (dropWPx <= 0f) run {   // p.65 detail is the no-drop case; with a drop (p.67-68) the column strip has its own detail
+    if (dropWPx <= 0f) run {   // detail is the no-drop case; with a drop the column strip has its own detail
         val bendX = spanPx * 0.125f
         val y2 = botRebarY - 5f
         val yUp = secY + slabThickPx * 0.35f
@@ -520,7 +520,7 @@ private fun DrawScope.drawFlatSlabSectionAA(
         drawLine(color = botBarColor, start = Offset(secR - bendX, y2), end = Offset(secR - bendX + 8f, yUp), strokeWidth = 3f, cap = StrokeCap.Round)
     }
     if (dropWPx > 0f) {
-        // El-Leithy Flat Slabs pp.67-68 (with drop): at least 0.5 As of the column-strip bottom steel as U-bars in the drop at each column;
+        // the design reference (with drop): at least 0.5 As of the column-strip bottom steel as U-bars in the drop at each column;
         // at least two bottom bars must pass through the column core.
         val uTop = botRebarY - 4f
         val uBot = botRebarY + 4f
@@ -573,7 +573,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
     drawRect(color = panelStroke, topLeft = Offset(secL, secY), size = Size(spanPx, slabThickPx),
         style = Stroke(2f))
 
-    // Middle strip top rebar (field-strip top bars 0.22 Ln, El-Leithy Flat Slabs p.65)
+    // Middle strip top rebar (field-strip top bars 0.22 Ln, the design reference)
     val curtailPx = spanPx * 0.22f
     val topY = secY + 6f
     drawLine(color = topBarColor, start = Offset(secL, topY), end = Offset(secL + curtailPx, topY),
@@ -585,7 +585,7 @@ private fun DrawScope.drawFlatSlabSectionBB(
 
     // Middle strip bottom rebar (100% continuous)
     val botY = secY + slabThickPx - 6f
-    // El-Leithy Flat Slabs p.65: 0.5 As continuous, 0.5 As bent up at 0.125 L
+    // the design reference: 0.5 As continuous, 0.5 As bent up at 0.125 L
     drawLine(color = botBarColor, start = Offset(secL, botY), end = Offset(secR, botY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
     run {

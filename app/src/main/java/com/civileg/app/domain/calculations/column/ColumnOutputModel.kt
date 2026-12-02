@@ -68,7 +68,7 @@ data class ColumnOutputModel(
 
         /** The card quantity is net steel; the drawing schedule adds the foot hook, lap and tie hooks (PRELIMINARY). */
         fun bbsStatus(r: ColumnResult): String =
-            "Bar bending schedule PRELIMINARY: the drawing lists cut lengths with the foot hook, lap and 135 deg tie hooks per SBC 304-CR-2018 Table 25.3.1 p.211, Table 25.3.2 p.212 and 25.5.5.1(a) p.205. " +
+            "Bar bending schedule PRELIMINARY: the drawing lists cut lengths with the foot hook, lap and 135 deg tie hooks per SBC 304-CR-2018 Table 25.3.1, Table 25.3.2.5.1(a). " +
                 "This card's steel quantity " + f("%.1f", r.steelWeight) + " kg is net (main bars and ties over the clear height, no laps or hooks)."
     }
 }

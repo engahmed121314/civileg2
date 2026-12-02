@@ -354,7 +354,7 @@ item {
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
                     if (designCode == "ACI") item {
-                        AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
+                        AppText(stringResource(R.string.fs_aci_from_sbc_note), fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                             modifier = Modifier.padding(horizontal = 4.dp))
                     }
                     // Utilization Gauge
@@ -399,7 +399,7 @@ item {
                             item {
                                 val withheld = BbsGenerator.flatSlabBbsWithheld(
                                     hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true)
-                                AppText("INCOMPLETE schedule, totals exclude: " + withheld.joinToString("; "),
+                                AppText(stringResource(R.string.fs_bbs_incomplete_exclusions, withheld.joinToString("; ")),
                                     fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                             }
                         }
@@ -550,7 +550,7 @@ item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Warning, "", tint = Color(0xFFFF9800))
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        AppText("Warnings", fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = Color(0xFFFF9800))
+                                        AppText(stringResource(R.string.fs_warnings_title), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = Color(0xFFFF9800))
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     res.warnings.forEach { w ->

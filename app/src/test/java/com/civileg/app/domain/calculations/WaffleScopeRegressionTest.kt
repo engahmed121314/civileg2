@@ -52,8 +52,8 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `Marcus interpolation and solid envelope hand calculation`() {
-        // ECP Table 6-2(a), printed p.6-9: r1.25 => alpha .5745, beta .237.
-        // El-Leithy p.101 concrete density25; full-solid analysis envelope25*.350=8.750.
+        // ECP Table 6-2(a), printed: r1.25 => alpha .5745, beta .237.
+        // the design reference concrete density25; full-solid analysis envelope25*.350=8.750.
         // wu=1.4*(3+8.75)+1.6*3=21.25; wX=7.324875; MX=32.9619375; VX=21.974625.
         // wY=3.02175; MY=21.2466796875; VY=11.3315625.
         val (a, b) = WaffleHeadCalc.loadShare(1.25, 3.0)
@@ -70,7 +70,7 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `trial geometry volume is not the self weight envelope`() {
-        // El-Leithy p.124: L=2X+ne+(n-1)b. Default nX9 nY11, X375 Y525.
+        // the design reference: L=2X+ne+(n-1)b. Default nX9 nY11, X375 Y525.
         // Concrete6*7.5*.35-9*11*.45*.45*.3=9.73575 m3, not full-solid15.75.
         val r = engine.design(beam)
         assertEquals(9, r.voidsAlongX)
@@ -140,8 +140,8 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `900 mm rib spacing is inside the ECP 6-2-3 limit but its topping is not`() {
-        // ECP 203-2025 6-2-3 item 1 (p.6-15) allows the rib spacing up to 1500 mm, so 900 mm is legal and gets no row.
-        // Item 2 needs the topping to reach max(e/12, 50); El-Leithy p.98 is stricter at e/10, and e = 900 - 150 = 750,
+        // ECP 203-2025 6-2-3 item 1 allows the rib spacing up to 1500 mm, so 900 mm is legal and gets no row.
+        // Item 2 needs the topping to reach max(e/12, 50); the design reference is stricter at e/10, and e = 900 - 150 = 750,
         // so the topping row asks for 75 mm.
         val r = engine.design(beam.copy(ribSpacing = 900.0))
         assertTrue(r.safetyChecks.none { it.name.contains("Rib spacing") })
@@ -162,7 +162,7 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `a narrow rib against a deep slab gets the rib width row`() {
-        // t = 650 mm, so 6-2-3 item 3 (p.6-16) needs max(t/4 = 162.5 mm, 100 mm) and the 150 mm rib fails it.
+        // t = 650 mm, so 6-2-3 item 3 needs max(t/4 = 162.5 mm, 100 mm) and the 150 mm rib fails it.
         val r = engine.design(beam.copy(ribHeight = 600.0))
         val row = r.safetyChecks.first { it.name.contains("Rib width") }
         assertEquals(150.0, row.calculated, 1e-9)
@@ -205,7 +205,7 @@ class WaffleScopeRegressionTest {
     }
 
     @Test fun `concrete-only shear is withheld when the rib is deeper than the clause allows`() {
-        // ECP 203-2025 4-2-2-1-6(د)(2) p.4-23: limit = max(250, 2.5 ts, stem/2) = max(250, 125, 75) = 250 mm, so the 300 mm default is already outside it.
+        // ECP 203-2025 4-2-2-1-6(د)(2): limit = max(250, 2.5 ts, stem/2) = max(250, 125, 75) = 250 mm, so the 300 mm default is already outside it.
         val inside = engine.design(beam.copy(ribHeight = 250.0))
         assertTrue(inside.ribDesign!!.shearReinforcement.concreteShearCapacity.isFinite())
         assertTrue(inside.ribDesign!!.shearReinforcement.isSafe)
