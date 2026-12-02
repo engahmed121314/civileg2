@@ -29,7 +29,7 @@ import kotlin.math.*
 class SBCBeam : BeamDesign {
 
     companion object {
-        // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2, printed p.169 ──
+        // ── SBC 304-CR-18 strength reduction factors: Table 21.2.1 / Table 21.2.2 ──
         private const val PHI_FLEXURE = 0.9       // Table 21.2.2: tension-controlled, eps_t >= 0.005 (p.169)
         private const val PHI_SHEAR = 0.75        // Table 21.2.1 (b): shear (p.169)
         private const val PHI_COMPRESSION = 0.65  // Table 21.2.2: compression-controlled, tied ("Other") (p.169)
@@ -55,7 +55,7 @@ class SBCBeam : BeamDesign {
         // ── SBC 304 قيم افتراضية سعودية ──
         private const val DEFAULT_FCU = 30.0       // MPa — أكثر درجات الخرسانة شيوعاً في السعودية
         private const val DEFAULT_FY = 420.0      // MPa — Grade 60 (السعودي)
-        private const val MAX_SHEAR_SPACING = 600.0  // mm — SBC 304-CR-18 Table 9.7.6.2.2 (printed p.71)
+        private const val MAX_SHEAR_SPACING = 600.0  // mm — SBC 304-CR-18 Table 9.7.6.2.2
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -88,7 +88,7 @@ class SBCBeam : BeamDesign {
         val Mu = designMoment * 1e6  // N.mm
 
         // ── حساب Rn ──
-        // Rn = Mu / (φ × b × d²), φ from SBC 304 §21.2.2 and Table 21.2.2 (printed p.169)
+        // Rn = Mu / (φ × b × d²), φ from SBC 304 §21.2.2 and Table 21.2.2
         val denominator = PHI_FLEXURE * width * effectiveDepth * effectiveDepth
         val Rn = if (denominator > 0) Mu / denominator else 0.0
 
@@ -164,7 +164,7 @@ class SBCBeam : BeamDesign {
         val neutralAxisDepth = if (beta1 > 0) a / beta1 else 0.0
 
         codeNotes.add(CodeReference.SBC.BEAM_FLEXURE)
-        codeNotes.add("SBC 304 §21.2.2 / Table 21.2.2 (printed p.169): φ = $PHI_FLEXURE (tension-controlled, εt ≥ 0.005)")
+        codeNotes.add("SBC 304 §21.2.2 / Table 21.2.2: φ = $PHI_FLEXURE (tension-controlled, εt ≥ 0.005)")
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa")
 
         // ── متطلبات المناطق الزلزالية — SBC 304 §18 ──
@@ -223,7 +223,7 @@ class SBCBeam : BeamDesign {
     )
 
     /**
-     * @param grossAreaMm2 Ag of SBC 304-CR-18 22.5.6.1 (printed p.174) = width x overall depth. The
+     * @param grossAreaMm2 Ag of SBC 304-CR-18 22.5.6.1 = width x overall depth. The
      * interface does not carry the overall depth, so callers that know it pass Ag here; without it no
      * axial boost is applied and a warning says so (no area is guessed).
      */
@@ -254,10 +254,10 @@ class SBCBeam : BeamDesign {
         // ── تحويل المقاومة ──
         val fc = 0.8 * fcu
 
-        // ── Concrete shear — SBC 304-CR-18 22.5.6.1, printed p.174:
+        // ── Concrete shear — SBC 304-CR-18 22.5.6.1:
         // Vc = 0.17 (1 + Nu/(14 Ag)) λ sqrt(f'c) bw d, Nu positive in compression. With Nu = 0 this is
         // the Vc of 22.5.5.1; the supplied copy prints 22.5.5.1 as Vu <= phi (Vc + 0.66 sqrt(f'c) bw d),
-        // which is the 22.5.1.2 limit (printed p.173) and a misprint for Vc = 0.17 lambda sqrt(f'c) bw d.
+        // which is the 22.5.1.2 limit and a misprint for Vc = 0.17 lambda sqrt(f'c) bw d.
         // Ag is the GROSS section area; the previous code divided by bw x d.
         val Vc = 0.17 * LAMBDA * sqrt(fc) * width * effectiveDepth
 
@@ -283,7 +283,7 @@ class SBCBeam : BeamDesign {
             ) * 1000  // mm²/m
 
             if (Vu / 1000 > phiVc) {
-                // ── Required shear reinforcement — SBC 304-CR-18 22.5.10, printed p.178 onward ──
+                // ── Required shear reinforcement — SBC 304-CR-18 22.5.10 onward ──
                 val Vs = (Vu / 1000 - phiVc) / PHI_SHEAR  // kN
                 requiredStirrups = Vs * 1000 / (fy * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
                 requiredStirrups = max(requiredStirrups, minAv_s)
@@ -300,7 +300,7 @@ class SBCBeam : BeamDesign {
         // ── حساب التباعد ──
         var stirrupSpacing = if (requiredStirrups > 0) stirrupArea * 1000 / requiredStirrups else getMaxShearSpacing()
 
-        // ── Spacing limits — SBC 304-CR-18 9.7.6.2.2 and Table 9.7.6.2.2, printed p.71 ──
+        // ── Spacing limits — SBC 304-CR-18 9.7.6.2.2 and Table 9.7.6.2.2 ──
         val maxVsLimit = 0.33 * sqrt(fc) * width * effectiveDepth / 1000
         val VsActual = if (Vu / 1000 > phiVc) (Vu / 1000 - phiVc) / PHI_SHEAR else 0.0
 
@@ -312,7 +312,7 @@ class SBCBeam : BeamDesign {
         stirrupSpacing = minOf(stirrupSpacing, maxSpacing1, getMaxShearSpacing())
         stirrupSpacing = max(stirrupSpacing, 50.0)
 
-        // ── Shear limit — SBC 304-CR-18 22.5.1.2, printed p.173 ──
+        // ── Shear limit — SBC 304-CR-18 22.5.1.2 ──
         val maxVs = 0.66 * sqrt(fc) * width * effectiveDepth / 1000
         val maxShearCapacity = phiVc + PHI_SHEAR * maxVs
         var isSafe = (Vu / 1000) <= maxShearCapacity
@@ -345,7 +345,7 @@ class SBCBeam : BeamDesign {
         }
 
         codeNotes.add(CodeReference.SBC.BEAM_SHEAR)
-        codeNotes.add("SBC 304-CR-18 22.5.6.1 (printed p.174): Vc = ${String.format("%.1f", Vc / 1000)} kN, φVc = ${String.format("%.1f", phiVc)} kN")
+        codeNotes.add("SBC 304-CR-18 22.5.6.1: Vc = ${String.format("%.1f", Vc / 1000)} kN, φVc = ${String.format("%.1f", phiVc)} kN")
 
         return ShearReinforcementResult(
             concreteShearCapacity = VcWithAxial / 1000,
@@ -385,7 +385,7 @@ class SBCBeam : BeamDesign {
             SupportCondition.CANTILEVER -> 8.0
         }
 
-        // SBC 304-CR-18 9.3.1.1.1 (printed p.66): for fy other than 420 MPa the expressions in
+        // SBC 304-CR-18 9.3.1.1.1: for fy other than 420 MPa the expressions in
         // Table 9.3.1.1 (minimum depth h = l/base) are multiplied by (0.4 + fy/700), so the allowed
         // l/h is DIVIDED by the factor (the previous code multiplied it, which loosened the limit).
         // Table 9.3.1.1 itself is missing from the supplied copy: only 9.3.1.1 (p.66) and 9.3.1.1.3
@@ -427,7 +427,7 @@ class SBCBeam : BeamDesign {
         InputGuard.notNull("barLocation", barLocation)
         InputGuard.notNull("coating", coating)
 
-        // SBC 304-CR-2018 25.4.2.2 (printed p.212), Table 25.4.2.2, first row (clear spacing >= db,
+        // SBC 304-CR-2018 25.4.2.2, Table 25.4.2.2, first row (clear spacing >= db,
         // clear cover >= db, minimum stirrups or spacing >= 2 db):
         //   Dia <= 20: Ld = fy*psi_t*psi_e / (2.1*lambda*sqrt(f'c)) * db
         //   Dia >= 22: Ld = fy*psi_t*psi_e / (1.7*lambda*sqrt(f'c)) * db
@@ -676,12 +676,12 @@ class SBCBeam : BeamDesign {
     // ══════════════════════════════════════════════════════════════════════
 
     override fun getMinReinforcementRatio(): Double {
-        // SBC 304 §9.6.1.2 (printed p.68): approximate values for fcu=30 MPa, fy=420 MPa (the common Saudi grades)
+        // SBC 304 §9.6.1.2: approximate values for fcu=30 MPa, fy=420 MPa (the common Saudi grades)
         // Use parameterized version for actual material grades
         return getMinReinforcementRatio(fcPrime = 0.8 * DEFAULT_FCU, fy = DEFAULT_FY)
     }
 
-    /** SBC 304 §9.6.1.2 (printed p.68): As,min = max(0.25 √f'c/fy, 1.4/fy) bw d, i.e. ρ_min on b x d; f'c and fy as given. */
+    /** SBC 304 §9.6.1.2: As,min = max(0.25 √f'c/fy, 1.4/fy) bw d, i.e. ρ_min on b x d; f'c and fy as given. */
     fun getMinReinforcementRatio(fcPrime: Double, fy: Double): Double {
         InputGuard.positive("fcPrime", fcPrime)
         InputGuard.positive("fy", fy)
@@ -689,12 +689,12 @@ class SBCBeam : BeamDesign {
     }
 
     override fun getMaxReinforcementRatio(): Double {
-        // ρmax at the tension-controlled limit εt = 0.005 (Table 21.2.2, printed p.169): approximate values for fcu=30 MPa, fy=420 MPa
+        // ρmax at the tension-controlled limit εt = 0.005 (Table 21.2.2): approximate values for fcu=30 MPa, fy=420 MPa
         return getMaxReinforcementRatio(fcPrime = 0.8 * DEFAULT_FCU, fy = DEFAULT_FY)
     }
 
-    /** ρ_max at εt = 0.005, i.e. c/dt = 0.375: 0.85 β₁ (f'c/fy) 0.375, with SBC 304 Table 21.2.2 (printed p.169)
-     *  and the equivalent rectangular stress block of 22.2.2.4.1 (printed p.172); f'c and fy as given. */
+    /** ρ_max at εt = 0.005, i.e. c/dt = 0.375: 0.85 β₁ (f'c/fy) 0.375, with SBC 304 Table 21.2.2
+     *  and the equivalent rectangular stress block of 22.2.2.4.1; f'c and fy as given. */
     fun getMaxReinforcementRatio(fcPrime: Double, fy: Double): Double {
         InputGuard.positive("fcPrime", fcPrime)
         InputGuard.positive("fy", fy)
@@ -703,11 +703,11 @@ class SBCBeam : BeamDesign {
     }
 
     override fun getMinShearReinforcementRatio(): Double {
-        // SBC 304 §9.6.3.3 (printed p.69): approximate value for fy=420 MPa
+        // SBC 304 §9.6.3.3: approximate value for fy=420 MPa
         return getMinShearReinforcementRatio(fy = DEFAULT_FY)
     }
 
-    /** SBC 304 §9.6.3.3 (printed p.69): Av,min/s = max(0.062 √f'c bw/fyt, 0.35 bw/fyt); this is the 0.35 bw/fyt branch
+    /** SBC 304 §9.6.3.3: Av,min/s = max(0.062 √f'c bw/fyt, 0.35 bw/fyt); this is the 0.35 bw/fyt branch
      *  divided by b, i.e. 0.35/fy, with fy as given. */
     fun getMinShearReinforcementRatio(fy: Double): Double {
         InputGuard.positive("fy", fy)
@@ -715,17 +715,17 @@ class SBCBeam : BeamDesign {
     }
 
     override fun getMaxShearSpacing(): Double {
-        // SBC 304 §9.7.6.2.2 and Table 9.7.6.2.2 (printed p.71): s ≤ least of 16 db, 48 dt and the least dimension
+        // SBC 304 §9.7.6.2.2 and Table 9.7.6.2.2: s ≤ least of 16 db, 48 dt and the least dimension
         return MAX_SHEAR_SPACING
     }
 
     override fun getMinCover(): Double {
-        // SBC 304 §20.6.1.3 (printed p.114): cover; 50 mm is the app's exterior-exposure value
+        // SBC 304 §20.6.1.3: cover; 50 mm is the app's exterior-exposure value
         return SBC_COVER_EXTERIOR
     }
 
     override fun getDeflectionLimit(span: Double): Double {
-        // SBC 304 Table 24.2.2 (printed p.193): L/360 for live load
+        // SBC 304 Table 24.2.2: L/360 for live load
         return span * 1000 / 360.0
     }
 
@@ -734,7 +734,7 @@ class SBCBeam : BeamDesign {
     // ══════════════════════════════════════════════════════════════════════
 
     private fun calculateBeta1(fc: Double): Double {
-        // SBC 304 §22.2.2.4.3 (printed p.172): β₁ falls from 0.85 at f'c ≤ 28 to 0.65 at f'c ≥ 55
+        // SBC 304 §22.2.2.4.3: β₁ falls from 0.85 at f'c ≤ 28 to 0.65 at f'c ≥ 55
         return when {
             fc <= 28 -> 0.85
             fc >= 55 -> 0.65

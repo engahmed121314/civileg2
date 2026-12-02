@@ -24,10 +24,10 @@ import kotlin.math.*
  *  - Punching, concrete only: Eq 4-44, 4-46-a/b/c, cap 1.70 N/mm2 (p.4-25 to 4-29)
  *  - Punching reinforcement: Eq 4-47-a/b/c, fy <= 350, h >= 250 mm (p.4-27 to 4-29)
  *  - Moment-transfer shear (simplified): Eq 6-25, beta = 1.15 / 1.30 / 1.50 (p.6-31)
- *  - Min. steel: 6-2-1-3-2 item 1 (printed p.6-6): 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
+ *  - Min. steel: 6-2-1-3-2 item 1: 0.6/fy and 0.25 % (mild) or 0.15-0.18 % (high grade) of Ac,
  *    through EcpMinSteel.ratioSlab
  *  - Max. bar spacing 200 mm: 6-2-1-3-4-a (p.6-9)
- *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ, printed p.4-4)
+ *  - Flexure: K-method with Kmax from Table 4-1 (via ECPBeam.kMax), z <= 0.95 d (4-2-1-2-4-أ)
  *  - Deflection: section 4-3-1 (printed pp.4-60..4-66): always computed as a labelled estimate (effective inertia Eq 4-70,
  *    Mcr Eq 4-71, long-term Eq 4-73, limit L/250 Eq 4-74 with L the long span for flat slabs, p.4-64; live L/360 Eq 4-76),
  *    see estimateDeflection. Table 6-3 is a separate minimum thickness: 6-2-5-2-أ (p.6-18) requires the slab to meet
@@ -191,7 +191,7 @@ class ECPFlatSlab : FlatSlabDesign {
             applicable = false
             notApplicableReasons.add(fsT("نسبة الأبعاد > 1.3", "aspect ratio > 1.3"))
             warnings.add(String.format(
-                fsT("الطريقة التجريبية غير قابلة للتطبيق: نسبة الأبعاد %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, printed p.6-24). لا تُحسب العزوم بهذه الطريقة.", "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, printed p.6-24). Moments are not computed by this method."),
+                fsT("الطريقة التجريبية غير قابلة للتطبيق: نسبة الأبعاد %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). لا تُحسب العزوم بهذه الطريقة.", "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a). Moments are not computed by this method."),
                 lMax / lMin))
         }
         if (input.liveLoad > 2.0 * totalDeadLoad) {
@@ -668,7 +668,7 @@ class ECPFlatSlab : FlatSlabDesign {
     ): FlatSlabDesign.ReinforcementDesign =
         designReinforcementH(moment, fcu, fy, effectiveDepth, stripWidth, effectiveDepth + cover + ASSUMED_BAR_DIA / 2.0)
 
-    /** Min. steel ratio on the actual concrete area b x h: 6-2-1-3-2 item 1 (printed p.6-6), taken from the shared
+    /** Min. steel ratio on the actual concrete area b x h: 6-2-1-3-2 item 1, taken from the shared
      *  [EcpMinSteel] rule: max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade). The clause is written for solid slabs
      *  and is applied to the flat slab exactly as before; the value is unchanged. */
     fun minSteelRatio(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
@@ -748,7 +748,7 @@ class ECPFlatSlab : FlatSlabDesign {
     // ══════════════════════════════════════════════════════════════
 
     /**
-     * Effective-inertia deflection per 4-3-1-1: Ie Eq 4-70 (printed p.4-60),
+     * Effective-inertia deflection per 4-3-1-1: Ie Eq 4-70,
      * Mcr = fctr.Ig/yt with fctr = 0.6 sqrt(fcu) (Eqs 4-71-a/b, p.4-61, fy <= 500),
      * long-term alpha = xi/(1+50 mu') with xi = 2.0 (>= 5 years), mu' = 0 (Eq 4-73, p.4-62)
      * applied to the full load (conservative), total limit L/250 (Eq 4-74, p.4-63).
@@ -767,7 +767,7 @@ class ECPFlatSlab : FlatSlabDesign {
         val fctr = 0.6 * sqrt(fcu)                                 // Eq 4-71-b
         val Mcr = fctr * Ig / (slabThickness / 2.0) / 1e6          // kN.m/m, Eq 4-71-a
         // Icr: cracked transformed section of the 1-m strip (b = 1000), neutral axis x from b x^2/2 = n As (d - x);
-        // not above Ig (printed p.4-61: Icr is the cracked-section inertia, not to exceed Ig).
+        // not above Ig.
         val nAs = n * providedAs
         val xCr = if (nAs > 0.0) (-nAs + sqrt(nAs * nAs + 2.0 * 1000.0 * nAs * effectiveDepth)) / 1000.0 else 0.0
         val Icr = min(1000.0 * xCr.pow(3) / 3.0 + nAs * (effectiveDepth - xCr).pow(2), Ig)

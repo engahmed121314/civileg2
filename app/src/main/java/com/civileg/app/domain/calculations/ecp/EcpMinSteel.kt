@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 object EcpMinSteel {
 
     /**
-     * Percentage floors, ECP 203-2025 4-2-1-2-4-c item 1, printed p.4-10: 0.25% for ordinary mild
+     * Percentage floors, ECP 203-2025 4-2-1-2-4-c item 1: 0.25% for ordinary mild
      * steel; for high-grade ribbed steel 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40, linearly
      * between. The steel class is taken from fy (<= 280 MPa = mild), which is the app's existing
      * convention; the code distinguishes the steel type, not fy.
@@ -20,24 +20,24 @@ object EcpMinSteel {
         else 0.0015 + (0.0018 - 0.0015) * ((fcu - 30.0).coerceIn(0.0, 10.0) / 10.0)
 
     /**
-     * Eq 4-9, printed p.4-10: mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy, with the percentage
+     * Eq 4-9: mu_min = 0.225 sqrt(fcu)/fy, not less than 1.1/fy, with the percentage
      * floors of the same clause. Used for sections in flexure (beams), on b x d.
      */
     fun ratioEq49(fcu: Double, fy: Double): Double =
         max(max(0.225 * sqrt(fcu) / fy, 1.1 / fy), floorRatio(fcu, fy))
 
     /**
-     * Slabs and stairs, ECP 203-2025 6-2-1-3-2 item 1, printed p.6-6: the main-direction ratio is not
+     * Slabs and stairs, ECP 203-2025 6-2-1-3-2 item 1: the main-direction ratio is not
      * less than 0.6/fy of the actual concrete area Ac, and not less than 0.25% of Ac for ordinary mild
      * steel or, for high-grade ribbed steel, 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40.
-     * Item 3 of 4-2-1-2-4 (printed p.4-10) makes the slab minimum the ratio of 4-2-1-2-4-3 for
+     * Item 3 of 4-2-1-2-4 makes the slab minimum the ratio of 4-2-1-2-4-3 for
      * one-way slabs, i.e. this clause's floors rather than Eq 4-9.
      */
     fun ratioSlab(fcu: Double, fy: Double): Double = max(0.6 / fy, floorRatio(fcu, fy))
 
-    /** As,min for a beam section on b x d (Eq 4-9, printed p.4-10). */
+    /** As,min for a beam section on b x d (Eq 4-9). */
     fun beamArea(fcu: Double, fy: Double, b: Double, d: Double): Double = ratioEq49(fcu, fy) * b * d
 
-    /** As,min for a slab on the actual concrete area b x h (6-2-1-3-2, printed p.6-6). */
+    /** As,min for a slab on the actual concrete area b x h (6-2-1-3-2). */
     fun slabArea(fcu: Double, fy: Double, b: Double, h: Double): Double = ratioSlab(fcu, fy) * b * h
 }

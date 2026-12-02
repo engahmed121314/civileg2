@@ -873,7 +873,7 @@ class AISCSteelDesignEngine {
                 uCalc.coerceIn(0.6, 1.0)
             }
             is SteelSectionType.LSection -> {
-                // C-70: Table D3.1 Case 8 (printed p.16.1-30): single/double angles —
+                // C-70: Table D3.1 Case 8: single/double angles —
                 // 4+ fasteners per line: U = 0.80; three: U = 0.70; fewer: U = 0.60.
                 // Was INVERTED (4+ bolts got 0.60, fewer got 0.80).
                 when {
