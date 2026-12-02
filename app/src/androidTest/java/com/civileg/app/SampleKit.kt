@@ -116,13 +116,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     fun toTop() { repeat(15) { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeDown() } } }; rule.waitForIdle() }
     fun setField(label: String, value: String) {
-        val m = L(label) and hasSetTextAction()
+        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
         scrollTo(m)
         rule.onAllNodes(m)[0].performTextReplacement(value)
         rule.waitForIdle()
     }
     fun clearField(label: String) {
-        val m = L(label) and hasSetTextAction(); scrollTo(m); rule.onAllNodes(m)[0].performTextClearance(); rule.waitForIdle()
+        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label))); scrollTo(m); rule.onAllNodes(m)[0].performTextClearance(); rule.waitForIdle()
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
