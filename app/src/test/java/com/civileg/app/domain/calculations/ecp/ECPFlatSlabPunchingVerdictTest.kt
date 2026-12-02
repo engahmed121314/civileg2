@@ -80,4 +80,23 @@ class ECPFlatSlabPunchingVerdictTest {
         }
         assertFalse(r.isSafe) // aspect ratio > 1.3: never a PASS from the empirical method
     }
+
+    /**
+     * Outer section outside the stud zone (4-2-2-3 item 6, Fig 4-14), hand calculation.
+     * d = 250 - 25 - 6 = 219, s = floor(219/2/5)*5 = 105, column 400 x 400, fcu 30: rootF = sqrt(30/1.5) = 4.4721, lambdaS = 1.
+     * Vu = 1500 kN. qcup(bo) = min(0.8(4d/bo + 0.2)rootF, 0.316(0.5+1)rootF = 2.12, 0.316 rootF = 1.4132, 1.70).
+     * Eq 4-46-a governs at the outer section: bo >= (Vu x 1000/(0.8 rootF d) - 4d)/0.2 = (1914.5 - 876)/0.2 = 5192.5 mm.
+     * Outline bo = 4 sqrt(Vx^2 + Vy^2) = 4 sqrt(2) V, V = 200 + La + 109.5. n = 5: La = 525, bo = 4720 (fails); n = 6: La = 630, bo = 5314 (passes).
+     * The previous offset-growth estimate gave 3 rows.
+     */
+    @Test
+    fun `outerSection_interior_needsSixRowsFor1500kN`() {
+        val rows = ECPFlatSlab().outerSectionLines(1500.0, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0)
+        assertEquals(6, rows)
+    }
+
+    @Test
+    fun `outerSection_lowShear_keepsTwoRowMinimum`() {
+        assertEquals(2, ECPFlatSlab().outerSectionLines(846.0, 219.0, 105.0, 400.0, 400.0, 1.0, Math.sqrt(20.0), 400.0, 400.0))
+    }
 }
