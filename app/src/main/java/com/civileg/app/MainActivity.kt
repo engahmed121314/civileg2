@@ -321,7 +321,11 @@ fun AppNavigation(
                     SlabScreen(onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.FootingDesign.route) {
-                    FootingScreen(onNavigateBack = { navController.popBackStack() })
+                    FootingScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToStrap = { navController.navigate(AppScreen.StrapFooting.route) },
+                        onNavigateToPile = { navController.navigate(AppScreen.PileFoundation.route) }
+                    )
                 }
                 composable(AppScreen.StairDesign.route) {
                     StairScreen(onNavigateBack = { navController.popBackStack() })

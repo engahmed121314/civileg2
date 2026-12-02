@@ -2157,6 +2157,17 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("colB", colB)
         InputGuard.positive("colT", colT)
         InputGuard.positive("combinedThickness", combinedThickness)
+        // Only two footing types have a real design path here. Any other type must not be answered with an isolated-pad result under its name.
+        require(type == FootingType.ISOLATED || type == FootingType.COMBINED) {
+            when (type) {
+                FootingType.STRAP -> "Strap footing is designed on its own Strap Footing page; this page does not design it."
+                FootingType.PILE_CAP -> "Pile cap is designed on the Pile Foundation page; this page does not design it."
+                else -> "${type.displayNameEn} footing is not supported yet: no design is issued for it."
+            }
+        }
+        require(type != FootingType.COMBINED || (p2 > 0.0 && distance > 0.0)) {
+            "Combined footing needs the second column load P2 and the distance between columns, both greater than zero."
+        }
 
         val domainCode = code
         maxLeft?.let { InputGuard.positive("maxLeft", it) }
