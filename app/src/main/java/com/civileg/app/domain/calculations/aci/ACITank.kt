@@ -35,8 +35,6 @@ class ACITank : TankDesign {
         private const val MIN_RHO_ENV = 0.0020  // ACI 350-era 0.20% environmental floor: not a verified reference; the rectangular check rows use the sourced 9.6.1.2 minimum instead
         private const val FLUID_LOAD_FACTOR = 1.4  // ACI 318-14 §5.3.7(a): F acting alone/with D takes 1.4 (verified in SBC 304-CR-18 §5.3.7(a), printed p.30); the old ACI 350-06 cite was wrong
         private const val DEFAULT_STEEL_RATIO_KG_M3 = 120.0
-        private const val CONCRETE_COST_PER_M3 = 5000.0
-        private const val STEEL_COST_PER_TON = 55000.0
     }
 
     override fun calculateTank(
@@ -114,7 +112,7 @@ class ACITank : TankDesign {
         val concreteVolume = wallArea + baseArea
         val steelWeightKgPerM3 = DEFAULT_STEEL_RATIO_KG_M3
         val steelWeight = concreteVolume * steelWeightKgPerM3
-        val cost = concreteVolume * CONCRETE_COST_PER_M3 + (steelWeight / 1000.0) * STEEL_COST_PER_TON
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // 8. فحص الرفع للخزانات تحت الأرض
         var upliftFS = 0.0

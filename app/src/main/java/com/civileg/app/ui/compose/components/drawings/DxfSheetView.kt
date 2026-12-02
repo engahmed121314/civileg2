@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -294,7 +295,7 @@ fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize
     if (!DxfSheetControls.hidden.value) Row(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
         listOf("+", "-", "1:1").forEach { label ->
             Text(
-                text = label, color = Color.White, fontSize = 16.sp,
+                text = label, color = Color.White, fontSize = MaterialTheme.typography.titleMedium.fontSize,
                 modifier = Modifier.padding(start = 6.dp).background(Color(0xCC1E2A38), RoundedCornerShape(6.dp))
                     .clickable {
                         val nz = when (label) { "+" -> (zoom * 1.6f).coerceAtMost(8f); "-" -> (zoom / 1.6f).coerceAtLeast(1f); else -> 1f }

@@ -151,9 +151,7 @@ class ECPTank : TankDesign {
         val concreteVolume = wallArea + baseArea // m³
         val steelWeightKgPerM3 = 120.0 // app estimate (kg/m³)
         val steelWeight = concreteVolume * steelWeightKgPerM3 // kg
-        val concreteCostPerM3 = 5000.0
-        val steelCostPerTon = 55000.0
-        val cost = concreteVolume * concreteCostPerM3 + (steelWeight / 1000.0) * steelCostPerTon
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // 7. فحص السلامة (computed after the uplift check below): isSafe = no supported check failed; scope gaps are notAssessed checks
 

@@ -4,9 +4,12 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -52,11 +55,33 @@ class DesignPagesUiTest {
 
     private fun scrollToText(text: String, timeoutMs: Long = 15_000) {
         rule.waitUntil(timeoutMs) {
+            // Pages can host more than one scrollable (e.g. the horizontal code-chip row above the
+            // vertical results list); scrollable [0] is not always the one that contains the text.
             runCatching {
-                rule.onAllNodes(hasScrollAction())[0]
-                    .performScrollToNode(hasText(text))
+                val scrollables = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
+                for (i in 0 until scrollables) {
+                    runCatching {
+                        rule.onAllNodes(hasScrollAction())[i]
+                            .performScrollToNode(hasText(text))
+                    }
+                }
             }
             rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun scrollToTag(tag: String, timeoutMs: Long = 15_000) {
+        rule.waitUntil(timeoutMs) {
+            runCatching {
+                val scrollables = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
+                for (i in 0 until scrollables) {
+                    runCatching {
+                        rule.onAllNodes(hasScrollAction())[i]
+                            .performScrollToNode(hasTestTag(tag))
+                    }
+                }
+            }
+            rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -106,13 +131,15 @@ class DesignPagesUiTest {
         rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
         rule.waitForIdle()
 
-        // Enter section width and axial load.
+        // Enter section width and a moderate axial load. (Pu 1500 on 400x300 needs ~3.9%
+        // steel, which no bar layout can fit at the code's 70 mm clear spacing; Pu 400 is
+        // inside what the section can carry, so a real result must appear.)
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
         ).performTextReplacement("400")
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_axial_load_pu))
-        ).performTextReplacement("1500")
+        ).performTextReplacement("400")
 
         // Run the design.
         val designNow = arString(R.string.column_design_now)
@@ -123,5 +150,33 @@ class DesignPagesUiTest {
         val consultantRatio = arString(R.string.consultant_ratio)
         scrollToText(consultantRatio)
         rule.onNodeWithText(consultantRatio).assertIsDisplayed()
+    }
+
+    @Test
+    fun columnDesign_overloadedSection_showsNoFitVerdict() {
+        // Navigate: bottom tab -> Design Hub -> column card.
+        rule.onNodeWithText(arString(R.string.nav_design_hub)).performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
+        rule.waitForIdle()
+
+        // 400x300 with Pu 1500 needs more steel than fits the perimeter at 70 mm clear
+        // spacing (El-Leithy Design of Short Columns p.5), so the page must SAY that
+        // instead of failing silently.
+        rule.onNode(
+            hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
+        ).performTextReplacement("400")
+        rule.onNode(
+            hasSetTextAction() and hasText(arString(R.string.column_axial_load_pu))
+        ).performTextReplacement("1500")
+
+        val designNow = arString(R.string.column_design_now)
+        scrollToText(designNow)
+        rule.onNodeWithText(designNow).performClick()
+
+        // The verdict appears right under the design button, below the fold of the long
+        // form, so scroll until it is composed before asserting.
+        scrollToTag("column_calc_errors")
+        rule.onNodeWithTag("column_calc_errors").assertIsDisplayed()
     }
 }

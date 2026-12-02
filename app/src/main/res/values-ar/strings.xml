@@ -472,6 +472,13 @@
     <string name="boq_construction_duration">مدة التنفيذ</string>
     <string name="boq_duration_months">%d شهر</string>
     <string name="boq_export_report_pdf">تصدير تقرير PDF</string>
+    <string name="boq_export_design">تصدير المقايسة</string>
+    <string name="boq_executive_dashboard">الملخص التنفيذي</string>
+    <string name="boq_master_bbs">جدول حصر الحديد الرئيسي</string>
+    <string name="boq_detailed_title">%1$s — المقايسة التفصيلية</string>
+    <string name="boq_design_default">تصميم</string>
+    <string name="boq_excludes_steel_warehouse">لا يشمل هنجر الصلب: التكلفة NOT ISSUED، ووزن الحديد PARTIAL (ليس إجمالي المشروع)</string>
+    <string name="boq_partial_flat_slab">مجموع جزئي معروف: لا يشمل حديد وتكلفة البلاطة اللاكمرية (NOT ISSUED، جدول التفريد غير مكتمل)</string>
     <string name="boq_total_saved_cost">إجمالي تكلفة التصاميم المحفوظة</string>
     <string name="boq_no_projects_found">لا توجد مشروعات</string>
     <string name="boq_add_first_project">أضف مشروعك الأول للبدء</string>
@@ -1147,6 +1154,8 @@
     <string name="beam_rebar_selection">اختيار حديد التسليح</string>
     <string name="beam_design_now">تصميم الكمرة الآن</string>
     <string name="beam_results_economy">تحقق الاقتصاد</string>
+    <string name="boq_not_priced">بدون تسعير</string>
+    <string name="mbbs_no_schedule_rows">لا يوجد تصميم محفوظ في هذا المشروع يُنتج جدول تفريد حديد.</string>
     <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
     <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>

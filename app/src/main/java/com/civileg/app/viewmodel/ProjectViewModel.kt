@@ -86,16 +86,16 @@ class ProjectViewModel @Inject constructor(
             // Excluded from steel: warehouse (PARTIAL), flat slab (withheld, legacy rows may carry the engine upper bound) and designs whose quantities are provisional.
             val totalSteel = designs.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE && it.type != com.civileg.app.db.DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
             val flatSlabWithheld = designs.any { it.type == com.civileg.app.db.DesignType.FLAT_SLAB }
-            val totalCost = designs.sumOf { it.totalCost }
+            val totalCost = designs.sumOf { it.pricedCost() }
             val breakdown = designs.groupBy { it.type.name }
-                .mapValues { entry -> entry.value.sumOf { it.totalCost } }
+                .mapValues { entry -> entry.value.sumOf { it.pricedCost() } }
             
             ProjectSummary(
                 totalConcrete = totalConcrete,
                 totalSteel = totalSteel,
                 totalCost = totalCost,
                 designCount = designs.size,
-                pricedDesignCount = designs.count { it.totalCost > 0.0 },
+                pricedDesignCount = designs.count { it.isPriced() },
                 provisionalDesignCount = designs.count { it.quantitiesProvisional() },
                 costEfficiencyIndex = 1.0,
                 costBreakdown = breakdown,
@@ -119,16 +119,16 @@ class ProjectViewModel @Inject constructor(
                 val provisionalCount = designsList.count { it.quantitiesProvisional() }
                 val failedCount = verdictDesigns.count { !it.isSafe && it.assessment() != com.civileg.app.db.DesignAssessment.INCOMPLETE }
                 val incompleteCount = verdictDesigns.count { it.assessment() == com.civileg.app.db.DesignAssessment.INCOMPLETE }
-                val totalCost = designsList.sumOf { it.totalCost }
+                val totalCost = designsList.sumOf { it.pricedCost() }
                 val breakdown = designsList.groupBy { it.type.name }
-                    .mapValues { entry -> entry.value.sumOf { d -> d.totalCost } }
+                    .mapValues { entry -> entry.value.sumOf { d -> d.pricedCost() } }
                 
                 val summary = ProjectSummary(
                     totalConcrete = totalConcrete,
                     totalSteel = totalSteel,
                     totalCost = totalCost,
                     designCount = designsList.size,
-                    pricedDesignCount = designsList.count { it.totalCost > 0.0 },
+                    pricedDesignCount = designsList.count { it.isPriced() },
                     provisionalDesignCount = provisionalCount,
                     costEfficiencyIndex = 1.0,
                     costBreakdown = breakdown,

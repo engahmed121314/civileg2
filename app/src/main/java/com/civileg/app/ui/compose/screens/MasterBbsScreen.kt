@@ -39,6 +39,8 @@ fun MasterBbsScreen(
 ) {
     val allEntries by viewModel.bbsEntries.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
+    val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
+    val designCount by viewModel.designCount.observeAsState(0)
 
     LaunchedEffect(projectId) {
         viewModel.loadProjectBbs(projectId)
@@ -76,6 +78,17 @@ fun MasterBbsScreen(
                     AppText(stringResource(R.string.mbbs_subtitle), style = MaterialTheme.typography.bodyMedium)
                 }
 
+                if (beamsWithoutSchedule > 0) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.beam_bbs_unavailable_body), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
                 if (combinedBbs.isNotEmpty()) {
                     item {
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f))) {
@@ -91,9 +104,11 @@ fun MasterBbsScreen(
                         BbsListItem(entry)
                     }
                 } else {
-                    item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                            AppText(stringResource(R.string.mbbs_no_data), color = Color.Gray)
+                    if (designCount == 0 || beamsWithoutSchedule == 0) {
+                        item {
+                            Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                                AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_schedule_rows), color = Color.Gray)
+                            }
                         }
                     }
                 }

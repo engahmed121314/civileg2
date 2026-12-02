@@ -485,7 +485,9 @@ class DesignRepository @Inject constructor(
         val design = Design(
             projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
-            concreteVolume = concreteVolume, steelWeight = steelWeight, totalCost = totalCost
+            concreteVolume = concreteVolume, steelWeight = steelWeight,
+            // Cost is kept only when the user typed unit prices; otherwise the design is saved as not priced.
+            totalCost = if (userUnitPricesFrom(inputData) != null) totalCost else 0.0
         )
         return designDao.insertDesign(design)
     }

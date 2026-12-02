@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
+import com.civileg.app.ui.theme.AppFontSize
 
 import com.civileg.app.domain.entities.DesignCode
 
@@ -361,7 +362,7 @@ fun BeamScreen(
                                     AppText(
                                         "${(res.utilizationRatio * 100).toInt()}%",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
+                                        fontSize = AppFontSize.Small
                                     )
                                 }
                             }
@@ -466,7 +467,7 @@ fun BeamScreen(
                                                 com.civileg.app.utils.BeamSectionCut.MID -> stringResource(R.string.beam_cut_mid)
                                                 com.civileg.app.utils.BeamSectionCut.A -> stringResource(R.string.beam_cut_single)
                                             },
-                                            fontSize = 12.sp
+                                            fontSize = AppFontSize.Small
                                         )
                                     }
                                 )
@@ -474,7 +475,7 @@ fun BeamScreen(
                         }
                         AppText(
                             stringResource(R.string.beam_cut_same_bars),
-                            fontSize = 10.sp,
+                            fontSize = AppFontSize.Tiny,
                             color = androidx.compose.ui.graphics.Color(0xAAFFFFFF),
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
@@ -598,7 +599,7 @@ fun BeamScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText("Calculating...", fontSize = AppFontSize.Body, color = Color.Gray)
                     }
                 }
             }
@@ -621,7 +622,7 @@ fun BeamScreen(
                     
                     AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
                     if (projects.isEmpty()) {
-                        AppText(stringResource(R.string.no_projects_available), color = Color.Gray, fontSize = 12.sp)
+                        AppText(stringResource(R.string.no_projects_available), color = Color.Gray, fontSize = AppFontSize.Small)
                     } else {
                         projects.forEach { project ->
                             Row(
@@ -693,13 +694,12 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow("Allowable Deflection", "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow("Steel Weight", "${"%.1f".format(result.steelWeight)} kg")
-            ResultRow("Cost", "${"%.2f".format(result.cost)}")
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(check.name, fontSize = 12.sp)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    AppText(check.name, fontSize = AppFontSize.Small)
+                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                 }
             }
 
@@ -707,26 +707,26 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText("فحوص القص - ${review.basis}", fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText("${if(check.passed) "PASS" else "FAIL"}: ${check.name} [${check.clause}]", fontSize = 12.sp,
+                    AppText("${if(check.passed) "PASS" else "FAIL"}: ${check.name} [${check.clause}]", fontSize = AppFontSize.Small,
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-                    if (!check.passed) AppText(check.redesign, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    if (!check.passed) AppText(check.redesign, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
-                if (!result.codeAcceptanceComplete) AppText("هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                if (!result.codeAcceptanceComplete) AppText("هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
 
             if (result.warnings.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText("Warnings", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                AppText("Warnings", fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                 result.warnings.forEach { warning ->
-                    AppTextBlock("• $warning", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
             }
 
             if (result.codeNotes.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText("Code Notes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                AppText("Code Notes", fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 result.codeNotes.forEach { note ->
-                    AppTextBlock("• $note", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -771,8 +771,8 @@ private fun BeamInputField(value: String, label: String, onValueChange: (String)
 private fun ResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, fontSize = 14.sp)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        AppText(label, fontSize = AppFontSize.Body)
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
     }
 }
 }
@@ -782,7 +782,7 @@ private fun FormulaItem(formula: String) {
     com.civileg.app.ui.components.AppTextBlock(
         text = formula,
         fontFamily = FontFamily.Monospace,
-        fontSize = 12.sp,
+        fontSize = AppFontSize.Small,
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )

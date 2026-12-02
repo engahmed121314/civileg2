@@ -343,13 +343,14 @@ class SBCTankTest {
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
-    fun `cost and quantities are positive`() {
+    fun `steel quantity is positive and cost is not priced without user unit prices`() {
         val result = engine.calculateTank(
             length = TYPICAL_LENGTH, width = TYPICAL_WIDTH, height = TYPICAL_HEIGHT,
             waterDepth = TYPICAL_WATER_DEPTH, fcu = TYPICAL_FCU, fy = TYPICAL_FY,
             type = TankType.RECTANGULAR_GROUND
         )
         assertTrue("Steel weight should be positive", result.steelWeight > 0)
-        assertTrue("Cost should be positive", result.cost > 0)
+        // Deliberate change: the old assert required a cost from built-in rates (5000 per m3, 55000 per ton). A cost now exists only from user-entered prices.
+        assertEquals("No built-in unit rates: tank cost stays 0 (not priced)", 0.0, result.cost, 0.0)
     }
 }
