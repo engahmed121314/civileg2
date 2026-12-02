@@ -158,10 +158,24 @@ class PileFoundationViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val reinf = res.pileReinforcement
-        return com.civileg.app.utils.ElementDxfDrawings.pileElevation(
+        val cap = res.capResult
+        val group = res.groupResult
+        // The export shows the cap plan over the pile elevation, the same content as the screen.
+        return com.civileg.app.utils.ElementDxfDrawings.pileCapSheet(
             title = "PILE ${res.pileType}",
-            lengthMm = res.pileLengthM * 1000.0,
-            diameterMm = res.pileDiameterMm,
+            capWidthMm = cap.capWidth,
+            capLengthMm = cap.capLength,
+            capThicknessMm = cap.capThickness,
+            pileDiameterMm = res.pileDiameterMm,
+            pattern = group.pattern,
+            numberOfPiles = res.numberOfPiles,
+            pileSpacingMm = group.spacing,
+            columnWidthMm = res.columnWidth,
+            columnLengthMm = res.columnLength,
+            capBars = cap.flexuralReinforcement.bars,
+            capBarDiaMm = cap.flexuralReinforcement.diameter.toDouble(),
+            capBarSpacingMm = cap.flexuralReinforcement.spacing.toDouble(),
+            pileLengthMm = res.pileLengthM * 1000.0,
             coverMm = 75.0,
             mainBarDiaMm = reinf.longitudinalDiameter.toDouble(),
             mainBarCount = reinf.longitudinalBars,

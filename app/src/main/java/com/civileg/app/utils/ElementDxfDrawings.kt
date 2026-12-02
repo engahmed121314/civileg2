@@ -742,10 +742,33 @@ object ElementDxfDrawings {
         barDiaMm: Double,
         barSpacingMm: Double,
         columnWidthMm: Double = 0.0,
-        columnStubHeightMm: Double = thicknessMm
+        columnStubHeightMm: Double = thicknessMm,
+        /** Uniform soil pressure (kPa) under the section, as on screen for a raft; 0 = not drawn. */
+        soilPressureKpa: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, thicknessMm + columnStubHeightMm)
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
+        // Soil under the section, hatched as on screen. Depth stays clear of the outline dimension line.
+        val rSoil = (minOf(widthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
+        val dimOffS = (minOf(widthMm, thicknessMm + columnStubHeightMm) * 0.22).coerceIn(30.0, 180.0)
+        val bandD = minOf(0.5 * rSoil, 0.55 * dimOffS)
+        hatchBand(ex, -0.25 * rSoil, -bandD, widthMm + 0.5 * rSoil, bandD, 0.4 * bandD, "FOOTINGS")
+        var pressBottom = 0.0
+        if (soilPressureKpa > 0.0) {
+            // Under the outline dimension line and its text; notes() gets a topGap that drops the
+            // notes and the frame below the diagram.
+            val py0 = -(dimOffS + 0.25 * rSoil)
+            val pd = 0.5 * rSoil
+            ex.rect(0.0, py0 - pd, widthMm, pd, "TEXT")
+            for (i in 1..8) {
+                val ax = i * widthMm / 8.0
+                ex.addPolyline(listOf(ax to py0, ax to py0 - pd, (ax - 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+                ex.addPolyline(listOf(ax to py0 - pd, (ax + 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+            }
+            val qth = (0.35 * rSoil).coerceIn(30.0, 90.0).coerceAtMost(0.4 * pd)
+            ex.addText(0.1 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa UNIFORM", qth, "TEXT")
+            pressBottom = py0 - pd
+        }
         if (columnWidthMm > 0.0) {
             val cx = (widthMm - columnWidthMm) / 2.0
             ex.rect(cx, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
@@ -757,6 +780,12 @@ object ElementDxfDrawings {
             x += barSpacingMm.coerceAtLeast(50.0)
         }
         dimensionOutline(ex, widthMm, thicknessMm + columnStubHeightMm)
+        // When the pressure diagram is drawn, reserve the room it takes so the notes and the
+        // sheet frame start below it (block height as in addSheetFrame).
+        val pressGap = if (pressBottom < 0.0) {
+            val bw = (widthMm * 0.55).coerceIn(150.0, 2100.0)
+            -pressBottom + 1.6 * bw * 0.28 + rSoil
+        } else 0.0
         ex.notes(
             title,
             widthMm,
@@ -1166,7 +1195,9 @@ object ElementDxfDrawings {
         topCount: Int = 0,
         topDiaMm: Double = 0.0,
         /** Column size across the footing width; > 0 (with widthMm and the counts) adds the plan view above the elevation. */
-        columnDepthMm: Double = 0.0
+        columnDepthMm: Double = 0.0,
+        /** Uniform soil pressure (kPa) under the elevation, as on screen; 0 = not drawn. */
+        soilPressureKpa: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
@@ -1179,6 +1210,24 @@ object ElementDxfDrawings {
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
         columnPositionsMm.forEach { c ->
             ex.rect(c - columnWidthMm / 2.0, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
+        }
+        // Soil under the elevation, hatched as on screen. The pressure diagram sits under the soil.
+        val rSoil = (minOf(lengthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
+        hatchBand(ex, -0.25 * rSoil, -0.5 * rSoil, lengthMm + 0.5 * rSoil, 0.5 * rSoil, 0.2 * rSoil, "FOOTINGS")
+        if (soilPressureKpa > 0.0) {
+            // Sits under the outline dimension line and its text, above the notes block that notes() lays out.
+            val dimOff = (minOf(lengthMm, thicknessMm + columnStubHeightMm) * 0.22).coerceIn(30.0, 180.0)
+            val py0 = -(dimOff + 0.25 * rSoil)
+            val pd = 0.5 * rSoil
+            ex.rect(0.0, py0 - pd, lengthMm, pd, "TEXT")
+            for (i in 0..8) {
+                val ax = i * lengthMm / 8.0
+                ex.addPolyline(listOf(ax to py0, ax to py0 - pd, (ax - 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+                ex.addPolyline(listOf(ax to py0 - pd, (ax + 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+            }
+            // Label right of the diagram, clear of the arrows; the cross-section starts at sectionX.
+            val qth = (0.35 * rSoil).coerceIn(30.0, 90.0).coerceAtMost(0.4 * pd)
+            ex.addText(lengthMm + 0.15 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa UNIFORM", qth, "TEXT")
         }
         val barY = coverMm + barDiaMm / 2.0
         val hasCounts = widthMm > 0.0 && longBottomCount > 0
@@ -1209,11 +1258,6 @@ object ElementDxfDrawings {
                 }
             }
             ex.addText(sectionX, thicknessMm + th * 1.5, "SECTION A-A", th * 1.1, "TEXT")
-            ex.addText(sectionX, -th * 3.0, "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}", th, "TEXT")
-            if (transCount > 0) ex.addText(sectionX, -th * 4.6, "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)", th * 0.8, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 8.4, "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH", th * 0.8, "TEXT")
         }
         if (hasPlan) {
             // Plan: footing outline, both columns, bottom mat longitudinal bars (mark 1), transverse bars (mark 2) and the top mat (mark 3, dashed by label).
@@ -1243,12 +1287,27 @@ object ElementDxfDrawings {
             ex.addText(0.0, planY0 + widthMm + th * 1.5, "PLAN", th * 1.1, "TEXT")
         }
         dimensionOutline(ex, lengthMm, sheetH)
+        // Mark notes go through notes() so they wrap to the sheet and the border drops clear of them;
+        // drawn loose at the section they ran into the title block.
+        val markNotes = ArrayList<String>(5)
+        if (hasCounts) {
+            markNotes += "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}"
+            if (transCount > 0) markNotes += "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}"
+            if (topCount > 0) {
+                markNotes += "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM"
+                markNotes += "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)"
+                markNotes += "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH"
+            }
+        }
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
             sheetH,
-            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} L=$topLenText MM)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
-            "L=${fmt(lengthMm)} mm"
+            // Kept short on purpose: the cut-length tail lives in the notes block, and a long
+            // subtitle can reach the DATE cell of the title block.
+            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)}" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
+            "L=${fmt(lengthMm)} mm",
+            markNotes
         )
     }
 
@@ -1462,10 +1521,26 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double
     ): DxfDrawable = DxfDrawable { ex ->
+        val topY = drawPileElevationBody(ex, lengthMm, diameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
+        ex.sheetFrame(lengthMm, diameterMm)
+        val th = (lengthMm / 95.0).coerceIn(20.0, 150.0)
+        ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", emptyList())
+    }
+
+    /** Pile elevation (lying down) with the x4 cross-section above it. Returns the top y of the section circle. */
+    private fun drawPileElevationBody(
+        ex: DxfExporter,
+        lengthMm: Double,
+        diameterMm: Double,
+        coverMm: Double,
+        mainBarDiaMm: Double,
+        mainBarCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double
+    ): Double {
         // Elevation is drawn lying down (length along x) so the sheet is wide and the text stays readable; the x4 section sits above it.
         val L = lengthMm
         val D = diameterMm
-        ex.sheetFrame(L, D)
         ex.rect(0.0, 0.0, L, D, "FOOTINGS")
         val r = D / 2.0 - coverMm - tieDiaMm - mainBarDiaMm / 2.0
         val cy = D / 2.0
@@ -1492,7 +1567,80 @@ object ElementDxfDrawings {
         ex.addText(tx, sy, "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)}", th * 1.1, "TEXT")
         ex.addText(tx, sy - th * 2.0, "COVER ${fmt(coverMm)} mm TO TIES", th * 1.1, "TEXT")
         dimensionOutline(ex, L, D)
-        ex.notes(title, L, sy + sd / 2.0 + th * 3.0, "Ø${fmt(D)} x ${fmt(L)} mm", "", emptyList())
+        return sy + sd / 2.0
+    }
+
+    /**
+     * Pile cap sheet: the cap plan the on-screen drawing shows (cap outline, the pile grid at the
+     * calc pattern, column outline, cap dimensions and pile spacing) over the pile elevation.
+     * Cap reinforcement summary is the calc's own flexural reinforcement.
+     */
+    fun pileCapSheet(
+        title: String,
+        capWidthMm: Double,
+        capLengthMm: Double,
+        capThicknessMm: Double,
+        pileDiameterMm: Double,
+        pattern: String,
+        numberOfPiles: Int,
+        pileSpacingMm: Double,
+        columnWidthMm: Double,
+        columnLengthMm: Double,
+        capBars: Int,
+        capBarDiaMm: Double,
+        capBarSpacingMm: Double,
+        pileLengthMm: Double,
+        coverMm: Double,
+        mainBarDiaMm: Double,
+        mainBarCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double
+    ): DxfDrawable = DxfDrawable { ex ->
+        // Same pattern parse as the on-screen drawing.
+        val parts = pattern.lowercase().split("x")
+        val (nCols, nRows) = try {
+            if (parts.size == 2) Pair(parts[0].trim().toInt().coerceAtLeast(1), parts[1].trim().toInt().coerceAtLeast(1))
+            else when {
+                numberOfPiles <= 1 -> Pair(1, 1)
+                numberOfPiles <= 4 -> Pair(2, 2)
+                numberOfPiles <= 6 -> Pair(3, 2)
+                numberOfPiles <= 9 -> Pair(3, 3)
+                else -> Pair(4, 4)
+            }
+        } catch (_: Exception) { Pair(2, 2) }
+        val th = (pileLengthMm / 95.0).coerceIn(20.0, 150.0)
+        val elevTop = drawPileElevationBody(ex, pileLengthMm, pileDiameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
+        val planY = elevTop + th * 8.0
+        // Cap plan: outline, pile circles with cross marks on the grid, column outline, dimensions.
+        ex.addText(0.0, planY + capWidthMm + th * 6.5, "CAP PLAN", th * 1.1, "TEXT")
+        ex.rect(0.0, planY, capLengthMm, capWidthMm, "FOOTINGS")
+        for (r in 0 until nRows) {
+            for (c in 0 until nCols) {
+                val px = if (nCols > 1) capLengthMm * (c + 0.5) / nCols else capLengthMm / 2.0
+                val py = planY + (if (nRows > 1) capWidthMm * (r + 0.5) / nRows else capWidthMm / 2.0)
+                ex.addCircle(px, py, pileDiameterMm / 2.0, "FOOTINGS")
+                val cd = pileDiameterMm * 0.3
+                ex.addLine2D(px - cd, py - cd, px + cd, py + cd, "FOOTINGS")
+                ex.addLine2D(px - cd, py + cd, px + cd, py - cd, "FOOTINGS")
+            }
+        }
+        ex.rect((capLengthMm - columnLengthMm) / 2.0, planY + (capWidthMm - columnWidthMm) / 2.0, columnLengthMm, columnWidthMm, "COLUMNS")
+        ex.addDimensionH(0.0, capLengthMm, planY + capWidthMm + th * 2.0, fmt(capLengthMm), offset = th * 2.0)
+        ex.addDimensionV(planY, planY + capWidthMm, -th * 1.5, fmt(capWidthMm), offset = th * 2.0)
+        if (nCols > 1 && pileSpacingMm > 0.0) {
+            val p1 = capLengthMm * 0.5 / nCols
+            val p2 = capLengthMm * 1.5 / nCols
+            ex.addDimensionH(p1, p2, planY - th * 3.0, fmt(pileSpacingMm), offset = th * 2.0)
+        }
+        val sheetW = maxOf(pileLengthMm, capLengthMm)
+        ex.notes(
+            title,
+            sheetW,
+            planY + capWidthMm + th * 9.0,
+            "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
+            if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
+            emptyList()
+        )
     }
 
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
@@ -2311,6 +2459,28 @@ object ElementDxfDrawings {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Overall width/height dimensions placed below and to the left of the element. */
+    /** Diagonal hatch (top-left to bottom-right) clipped to a rectangle, for the soil band under a footing section. */
+    private fun hatchBand(ex: DxfExporter, x: Double, y: Double, w: Double, h: Double, spacing: Double, layer: String) {
+        ex.rect(x, y, w, h, layer)
+        val sp = spacing.coerceAtLeast(1.0)
+        var c = x + y
+        val cMax = x + w + y + h
+        while (c <= cMax) {
+            // Line x + yy = c clipped to the rect: collect the edge intersections that fall inside.
+            val pts = ArrayList<Pair<Double, Double>>(4)
+            val yAtLeft = c - x
+            if (yAtLeft in y..(y + h)) pts += x to yAtLeft
+            val yAtRight = c - (x + w)
+            if (yAtRight in y..(y + h)) pts += (x + w) to yAtRight
+            val xAtBottom = c - y
+            if (xAtBottom in x..(x + w)) pts += xAtBottom to y
+            val xAtTop = c - (y + h)
+            if (xAtTop in x..(x + w)) pts += xAtTop to (y + h)
+            if (pts.size >= 2) ex.addLine2D(pts[0].first, pts[0].second, pts[1].first, pts[1].second, layer)
+            c += sp
+        }
+    }
+
     private fun dimensionOutline(ex: DxfExporter, widthMm: Double, heightMm: Double, x0: Double = 0.0) {
         val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
         ex.addDimensionH(x0, x0 + widthMm, -dim, fmt(widthMm), offset = dim)
