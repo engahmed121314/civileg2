@@ -464,6 +464,10 @@ class BbsGeneratorTest {
             columnStripBotRebar = rebar,
             middleStripTopRebar = rebar,
             middleStripBotRebar = rebar,
+            columnStripTopRebarY = rebar,
+            columnStripBotRebarY = rebar,
+            middleStripTopRebarY = rebar,
+            middleStripBotRebarY = rebar,
             punchingShearOk = true,
             punchingShearVu = 300.0,
             punchingShearVc = 400.0,
@@ -481,15 +485,23 @@ class BbsGeneratorTest {
         val entries = BbsGenerator.generateFlatSlabBbs("FS1", result, lxMm = 6000.0, lyMm = 7500.0,
             columnWidthMm = 400.0, columnDepthMm = 400.0, hasDrop = false)
 
-        // 4 bottom rows (continuous 0.5 As only) + 4 top rows (0.30 Ln / 0.22 Ln extensions), the design reference
-        assertEquals(8, entries.size)
-        assertEquals(listOf("01", "02", "03", "04", "05", "06", "07", "08"), entries.map { it.barMark })
-        // ((3750 - 50) / 150) + 1 = 25 bars in the column strip; continuous half = ceil(12.5) = 13
-        assertEquals(13, entries.first { it.barMark == "01" }.count)
-        // straight length, no hooks: 6000 - 2 x 25
-        assertEquals(5950, entries.first().totalLengthPerBar.toInt())
-        // column-strip top, x: 400 + 2 x 0.30 x (6000 - 400) = 3760
-        assertEquals(3760, entries.first { it.barMark == "05" }.totalLengthPerBar.toInt())
+        // Per direction: 2 bottom rows (all straight) + column strip top (d and b groups) + middle strip top (c) = 5 rows
+        // X: marks 01-05, Y: marks 06-10 (Y reinforcement is given, so both directions are scheduled)
+        assertEquals(10, entries.size)
+        assertEquals(listOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "10"), entries.map { it.barMark })
+        // ((3750 - 2 x 25) / 150) = 24.67 -> 24 + 1 = 25 bars in the column strip, all bottom bars straight
+        assertEquals(25, entries.first { it.barMark == "01" }.count)
+        // straight length, panel span + 2 x 75: 6000 + 150
+        assertEquals(6150, entries.first().totalLengthPerBar.toInt())
+        // column-strip top, x, 50% at d: 400 + 2 x 0.30 x (6000 - 400) = 3760; 13 bars, the other 12 at b = 400 + 2 x 0.20 x 5600 = 2640
+        assertEquals(3760, entries.first { it.barMark == "03" }.totalLengthPerBar.toInt())
+        assertEquals(13, entries.first { it.barMark == "03" }.count)
+        assertEquals(2640, entries.first { it.barMark == "04" }.totalLengthPerBar.toInt())
+        // middle-strip top, x: c = 400 + 2 x 0.22 x 5600 = 2864
+        assertEquals(2864, entries.first { it.barMark == "05" }.totalLengthPerBar.toInt())
+        // y direction bottom: 7500 + 150; column-strip top at d: 400 + 2 x 0.30 x 7100 = 4660
+        assertEquals(7650, entries.first { it.barMark == "06" }.totalLengthPerBar.toInt())
+        assertEquals(4660, entries.first { it.barMark == "08" }.totalLengthPerBar.toInt())
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
