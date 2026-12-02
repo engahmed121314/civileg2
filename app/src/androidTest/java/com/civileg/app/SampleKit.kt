@@ -74,9 +74,17 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList()).isEmpty())
             runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
     }
+    @Volatile var last = ""
     fun scrollTo(m: SemanticsMatcher) {
+        last = "scrollTo " + m.description
+        var spins = 0
         rule.waitUntil(20000) {
             heal()
+            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
+                // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
+                smallUp()
+                if (spins % 40 == 39) toTop()
+            }
             if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
                 val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
                 for (i in 0 until n) {
@@ -192,12 +200,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val existing = pdfNames()
         val monitor = instrumentation.addMonitor(android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true)
         try {
-            tapClickable(button)
-            val deadline = System.currentTimeMillis() + waitMs
-            while (System.currentTimeMillis() < deadline) {
-                val f = newFile(existing, ext)
-                if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); return File(out, "$name.$ext") }
-                android.os.SystemClock.sleep(1000)
+            for (attempt in 1..2) {
+                if (attempt == 2) heal()
+                tapClickable(button)
+                val deadline = System.currentTimeMillis() + waitMs / 2
+                while (System.currentTimeMillis() < deadline) {
+                    val f = newFile(existing, ext)
+                    if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); return File(out, "$name.$ext") }
+                    android.os.SystemClock.sleep(1000)
+                }
             }
             failures += "EXPORT $name: no .$ext file appeared within ${waitMs / 1000}s"
             return null
