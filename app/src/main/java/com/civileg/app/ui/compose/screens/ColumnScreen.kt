@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.civileg.app.db.Project
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -243,6 +244,18 @@ fun ColumnScreen(
                     fontWeight = FontWeight.Bold,
                     icon = Icons.Default.Calculate
                 )
+            }
+
+            // Calculation failures that produce no result (e.g. no valid bar layout fits the
+            // section) land in uiState.errors; without this block the tap looked dead.
+            if (uiState.errors.isNotEmpty()) {
+                item {
+                    AppText(
+                        text = uiState.errors.joinToString("\n"),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().testTag("column_calc_errors")
+                    )
+                }
             }
 
             uiState.result?.let { result ->
