@@ -1249,6 +1249,48 @@ object ElementDxfDrawings {
         )
     }
 
+    /** One strip band of a raft: tag, position across the raft, width and the bar texts printed on the plan. */
+    data class RaftBand(val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottomText: String, val topText: String)
+
+    /** Raft plan: outline, columns with numbers, strip bands with the calc's bar texts, and a notes block. Every number comes from the calc result. */
+    fun raftSheet(
+        title: String,
+        widthMm: Double,
+        lengthMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        columns: List<Triple<Double, Double, Pair<Double, Double>>>, // x, y, (width, depth)
+        bands: List<RaftBand>,
+        notes: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
+        val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
+        ex.sheetFrame(widthMm, lengthMm)
+        ex.rect(0.0, 0.0, widthMm, lengthMm, "FOOTINGS")
+        ex.rect(coverMm, coverMm, widthMm - 2 * coverMm, lengthMm - 2 * coverMm, "REBAR")
+        bands.forEach { b ->
+            if (b.alongX) {
+                val y = b.startMm
+                if (y > 0.0) ex.hLine(0.0, y, widthMm, "AXES")
+                val yc = b.startMm + b.widthMm / 2.0
+                ex.addText(th, yc + th * 0.4, "${b.tag}  BOT ${b.bottomText}", th * 0.8, "TEXT")
+                ex.addText(th, yc - th * 1.2, "${b.tag}  TOP ${b.topText}", th * 0.8, "TEXT")
+            } else {
+                val x = b.startMm
+                if (x > 0.0) ex.vLine(x, 0.0, lengthMm, "AXES")
+                val xc = b.startMm + b.widthMm / 2.0
+                ex.addText(xc - th * 0.6, lengthMm - th * 2.0, b.tag, th * 0.9, "TEXT")
+            }
+        }
+        columns.forEachIndexed { i, c ->
+            val (cx, cy, size) = c
+            ex.rect(cx - size.first / 2.0, cy - size.second / 2.0, size.first, size.second, "COLUMNS")
+            ex.addText(cx + size.first / 2.0 + th * 0.3, cy - th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
+        }
+        dimensionOutline(ex, widthMm, lengthMm)
+        ex.notes(title, widthMm, lengthMm, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+    }
+
     /** Pile elevation: shaft outline, vertical bars and ties. */
     fun pileElevation(
         title: String,

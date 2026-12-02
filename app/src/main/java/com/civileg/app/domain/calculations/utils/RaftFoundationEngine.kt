@@ -248,6 +248,12 @@ object RaftFoundationEngine {
             }
         }
 
+        notes += "Rigid method: valid only when the raft is stiff compared with the soil; no soil spring or settlement is computed. No punching steel, no edge-strip or cantilever design."
+        when (input.code) {
+            DesignCode.ECP -> notes += "Not computed: the ECP 203-2025 raft-specific method and raft minimum thickness (no verified clause text in the app references); the minimum thickness used is the footing minimum of the ECP footing engine."
+            DesignCode.SBC -> notes += "Not computed: SBC 304 raft-specific clauses and the SBC minimum-steel formula are not verified against the SBC text; the numbers follow the app's SBC footing engine and ACI-form shear equations."
+            else -> {}
+        }
         val minT = engine.getMinFootingThickness()
         val thicknessOk = h >= minT
         val volume = b * l * h / 1e9

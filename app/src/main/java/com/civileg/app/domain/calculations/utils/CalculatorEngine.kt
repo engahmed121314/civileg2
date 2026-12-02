@@ -2161,6 +2161,7 @@ class CalculatorEngine @Inject constructor(
         require(type == FootingType.ISOLATED || type == FootingType.COMBINED) {
             when (type) {
                 FootingType.STRAP -> "Strap footing is designed on its own Strap Footing page; this page does not design it."
+                FootingType.RAFT -> "Raft is designed on its own Raft page; this page does not design it."
                 FootingType.PILE_CAP -> "Pile cap is designed on the Pile Foundation page; this page does not design it."
                 else -> "${type.displayNameEn} footing is not supported yet: no design is issued for it."
             }

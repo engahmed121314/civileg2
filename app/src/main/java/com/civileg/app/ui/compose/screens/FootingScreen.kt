@@ -74,7 +74,8 @@ fun FootingScreen(
     projectViewModel: ProjectViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {},
     onNavigateToStrap: () -> Unit = {},
-    onNavigateToPile: () -> Unit = {}
+    onNavigateToPile: () -> Unit = {},
+    onNavigateToRaft: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -212,7 +213,8 @@ fun FootingScreen(
                                         when (type) {
                                             CalculatorEngine.FootingType.STRAP -> onNavigateToStrap()
                                             CalculatorEngine.FootingType.PILE_CAP -> onNavigateToPile()
-                                            CalculatorEngine.FootingType.STRIP, CalculatorEngine.FootingType.RAFT -> scope.launch {
+                                            CalculatorEngine.FootingType.RAFT -> onNavigateToRaft()
+                                            CalculatorEngine.FootingType.STRIP -> scope.launch {
                                                 snackbarHostState.showSnackbar(
                                                     if (LocaleHelper.isArabic()) "${type.displayNameAr}: غير مدعوم بعد، لا يصدر تصميم لها"
                                                     else "${type.displayNameEn}: not supported yet, no design is issued",
