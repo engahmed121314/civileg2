@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -153,7 +154,7 @@ class BoqEstimatorTest {
     @Test
     fun `waffle slab boq uses design volumes and panel soffit`() {
         val result = com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult(
-            isSafe = true, utilizationRatio = 0.9,
+            isSafe = true, utilizationRatio = 0.9, assessed = true,
             concreteVolume = 18.0, steelWeight = 900.0
         )
 
@@ -192,9 +193,11 @@ class BoqEstimatorTest {
 
         val rows = BoqEstimator.combinedFootingRows(result, "CF1")
 
+        // 3 rows; the steel quantity (engine steelWeight) includes the top mat at cover to cover + one hook.
         assertEquals(3, rows.size)
         assertEquals(7.5, rows[0].quantity, 1e-9)
         assertEquals(380.0, rows[1].quantity, 1e-9)
+        assertFalse(rows[1].description.contains("NOT"))
         assertEquals(2 * (5.2 + 2.4) * 0.6, rows[2].quantity, 1e-9)
     }
 

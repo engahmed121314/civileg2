@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -51,7 +53,7 @@ fun ProjectSummaryScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { AppText("Project Executive Summary", fontWeight = FontWeight.Bold) },
+                title = { AppText(stringResource(R.string.psum_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -80,7 +82,7 @@ fun ProjectSummaryScreen(
             
             SummaryKPIRow(summary)
             
-            AppText("Cost Breakdown by Element", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.psum_cost_breakdown), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             
             Box(modifier = Modifier.fillMaxWidth().height(300.dp)) {
                 AndroidView(factory = { context ->
@@ -100,16 +102,6 @@ fun ProjectSummaryScreen(
                     chart.invalidate()
                 })
             }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.2f))
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    AppText("Efficiency Insights", fontWeight = FontWeight.Bold)
-                    AppText("Construction IQ Index: ${String.format(Locale.US, "%.2f", summary.costEfficiencyIndex)}", style = MaterialTheme.typography.bodyMedium)
-                    AppText("Potential waste savings identified: 5-8% via optimized BBS.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                }
-            }
         }
     }
 }
@@ -118,15 +110,15 @@ fun ProjectSummaryScreen(
 fun SummaryKPIRow(summary: ProjectSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KPICard("Total Cost", "${String.format(Locale.US, "%,.0f", summary.totalCost)}", "EGP", Modifier.weight(1f))
-            KPICard("Concrete", "${String.format(Locale.US, "%.1f", summary.totalConcrete)}", "m³", Modifier.weight(1f))
-            KPICard("Steel", "${String.format(Locale.US, "%,.0f", summary.totalSteel)}", "kg", Modifier.weight(1f))
+            KPICard(if (summary.partialCostNote != null) "Partial Cost (known)" else stringResource(R.string.psum_total_cost), "${String.format(Locale.US, "%,.0f", summary.totalCost)}", if (summary.partialCostNote != null) "EGP, excludes flat-slab steel (NOT ISSUED)" else "EGP", Modifier.weight(1f))
+            KPICard(stringResource(R.string.psum_concrete), "${String.format(Locale.US, "%.1f", summary.totalConcrete)}", "m³", Modifier.weight(1f))
+            KPICard(if (summary.partialCostNote != null || summary.provisionalDesignCount > 0) "Steel (partial)" else stringResource(R.string.psum_steel), "${String.format(Locale.US, "%,.0f", summary.totalSteel)}", if (summary.provisionalDesignCount > 0) "kg, excl. ${summary.provisionalDesignCount} provisional design(s)" else if (summary.partialCostNote != null) "kg, excl. flat slab" else "kg", Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val steelDensity = if (summary.totalConcrete > 0) summary.totalSteel / summary.totalConcrete else 0.0
-            KPICard("Steel Density", "${String.format(Locale.US, "%.1f", steelDensity)}", "kg/m³", Modifier.weight(1f))
-            KPICard("Design Count", "${summary.designCount}", "Elements", Modifier.weight(1f))
-            KPICard("Avg Cost/Priced Elem", "${if(summary.pricedDesignCount > 0) (summary.totalCost/summary.pricedDesignCount).toInt() else 0}", "EGP, ${summary.pricedDesignCount}/${summary.designCount} priced", Modifier.weight(1f))
+            KPICard(stringResource(R.string.psum_steel_density), "${String.format(Locale.US, "%.1f", steelDensity)}", "kg/m³", Modifier.weight(1f))
+            KPICard(stringResource(R.string.psum_design_count), "${summary.designCount}", stringResource(R.string.psum_elements), Modifier.weight(1f))
+            KPICard(stringResource(R.string.psum_avg_cost), "${if(summary.pricedDesignCount > 0) (summary.totalCost/summary.pricedDesignCount).toInt() else 0}", stringResource(R.string.psum_priced_fmt, summary.pricedDesignCount, summary.designCount), Modifier.weight(1f))
         }
     }
 }

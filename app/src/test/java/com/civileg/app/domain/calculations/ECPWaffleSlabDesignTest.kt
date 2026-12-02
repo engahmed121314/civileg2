@@ -1,25 +1,23 @@
 package com.civileg.app.domain.calculations
 
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 
 /**
- * C-1: ECP 203-2025 waffle slab - solid head flexure + punching + deflection
- * were fully hardcoded (d = 200, 8x16@150, providedArea = 1608, requiredArea = 1000,
- * isSafe = true; vu = 100.0 ignoring loads; Ig = 1000x300^3/12 + w = 10 hardcoded).
+ * ECP 203-2025 waffle page: head flexure and deflection have no sourced procedure on this page, so they are reported as
+ * not computed (zero steel, never safe), and the head punching check is the one ECP computes.
  *
- * Hand-computed values for the standard input below:
- *  wu = 1.4x4 + 1.6x3 = 10.4 kN/m2; tributary = 10.4x6x6 = 374.4 kN
- *  head moment = wu x hs^3/8 = 1.3 kN.m; headDepth = 400+75 = 475 -> d = 449 mm
- *  moment As = 1.3e6/((360/1.15)x0.8x449) = 11.56 mm2 < min 0.0015x1000x449 = 673.5
- *  spacing = floor(113.097x1000/673.5/10)x10 = 160 mm; provided = 113.097x1000/160 = 706.858 mm2
- *  bars = ceil(1000/160) = 7
- * Basis: ECP 203-2025 flexure (printed 4-12..4-14), punching Eqs 4-46-a/b/c
- * (printed 4-25..4-29), deflection Table 4-10 + Eq 4-81 (printed 4-65).
+ * Hand values for the head punching check (fcu 25, column 400, head 1000, total depth 475, factored column load 374.4 kN):
+ *  d = 475 - 20 - 1.5 x 16 = 431 mm;  bo = 4 x 400 + 4 x 431 = 3324 mm;  root = sqrt(25/1.5) = 4.0825, lambda_s = 1 (d < 1000)
+ *  qa = 0.8 (4 x 431/3324 + 0.2) 4.0825 = 2.347;  qb = 0.316 (0.5 + 1) 4.0825 = 1.935;  qc = 0.316 x 4.0825 = 1.2901 N/mm2 (governs)
+ *  vc = 1.2901 x 3324 x 431 / 1000 = 1848.2 kN;  vu = 374.4 kN (no deduction);  ratio = 374.4/1848.2 = 0.2026
+ *  head 1000 >= column + d = 831 mm: the critical section lies inside the head.
  */
 class ECPWaffleSlabDesignTest {
 
@@ -30,53 +28,62 @@ class ECPWaffleSlabDesignTest {
         engine = ECPWaffleSlabDesign()
     }
 
-    private fun standardInput() = WaffleSlabInput(
+    private fun standardInput(case: SupportCase) = WaffleSlabInput(
         lx = 6000.0, ly = 6000.0,
         ribSpacing = 600.0, ribWidth = 120.0, ribHeight = 400.0,
         toppingThickness = 75.0, solidHeadSize = 1000.0,
         columnWidth = 400.0, columnDepth = 400.0,
         fcu = 25.0, fy = 360.0,
         liveLoad = 3.0, deadLoad = 4.0,
-        clearCover = 25.0, designCode = DesignCode.ECP
+        clearCover = 25.0, designCode = DesignCode.ECP, supportCase = case
     )
 
     @Test
-    fun `solid head required area is min steel 673_5 mm2 (not hardcoded 1000)`() {
-        val head = engine.design(standardInput()).solidHeadDesign
-        assertNotNull(head)
-        assertEquals(673.5, head!!.flexureReinforcement.requiredArea, 0.01)
+    fun `solid head flexure is not computed, zero steel and never safe`() {
+        val head = engine.designSolidHead(25.0, 360.0, 1000.0, 120.0, 400.0, 374.4, 1.3, 475.0)
+        assertEquals(0, head.flexureReinforcement.bars)
+        assertEquals(0.0, head.flexureReinforcement.requiredArea, 0.0)
+        assertEquals(0.0, head.flexureReinforcement.providedArea, 0.0)
+        assertFalse(head.isSafe)
     }
 
     @Test
-    fun `solid head bar selection is 12 mm at 160 mm (not hardcoded 8x16 at 150)`() {
-        val flex = engine.design(standardInput()).solidHeadDesign!!.flexureReinforcement
-        assertEquals(12, flex.diameter)
-        assertEquals(160, flex.spacing)
-        assertEquals(7, flex.bars)
-        assertEquals(706.8583, flex.providedArea, 0.01)
+    fun `punching matches the ECP hand calculation, vu 374_4 kN and vc 1848_2 kN`() {
+        val p = engine.checkPunchingShear(25.0, 360.0, 1000.0, 400.0, 374.4, 374.4, 475.0)
+        assertEquals(374.4, p.vu, 0.01)
+        assertEquals(1848.2, p.vc, 0.1)
+        assertEquals(374.4 / 1848.2, p.utilizationRatio, 0.0005)
+        assertTrue(p.isSafe)
+        assertFalse(p.utilizationIsFailureMarker)
     }
 
     @Test
-    fun `punching vu uses factored total tributary load 374_4 kN (not hardcoded 100)`() {
-        val result = engine.design(standardInput())
-        assertEquals(374.4, result.punchingShearCheck!!.vu, 0.01)
-        assertTrue(result.punchingShearCheck.vc > result.punchingShearCheck.vu)
-        assertTrue(result.punchingShearCheck.isSafe)
+    fun `a head that does not enclose the critical section fails and its ratio is flagged as a stand-in`() {
+        val p = engine.checkPunchingShear(25.0, 360.0, 800.0, 400.0, 374.4, 374.4, 475.0)
+        assertFalse(p.isSafe)
+        assertTrue(p.utilizationIsFailureMarker)
     }
 
     @Test
-    fun `solid head isSafe is computed (provided ge required and punching safe)`() {
-        val head = engine.design(standardInput()).solidHeadDesign!!
-        assertEquals(head.punchingShear.isSafe &&
-            head.flexureReinforcement.providedArea >= head.flexureReinforcement.requiredArea,
-            head.isSafe)
+    fun `a passing punching check does not make the head safe while its flexure is not computed`() {
+        val head = engine.designSolidHead(25.0, 360.0, 1000.0, 120.0, 400.0, 374.4, 1.3, 475.0)
+        assertTrue(head.punchingShear.isSafe)
+        assertFalse(head.isSafe)
     }
 
     @Test
-    fun `deflection uses deemed-to-satisfy span-depth (allowable gt 0, no hardcoded w)`() {
-        val defl = engine.design(standardInput()).deflectionCheck
-        assertNotNull(defl)
-        assertTrue(defl!!.allowable > 0.0)
-        assertTrue(defl.ratio > 0.0)
+    fun `deflection is not computed, no allowable and never a pass`() {
+        val d = engine.checkDeflection(6000.0, 475.0, 120.0, 400.0, 25.0, 360.0, 500.0, LoadCombination.DEAD_LIVE)
+        assertEquals(0.0, d.allowable, 0.0)
+        assertEquals(0.0, d.ratio, 0.0)
+        assertFalse(d.isSafe)
+    }
+
+    @Test
+    fun `the page result on beams carries no head, punching or deflection numbers`() {
+        val r = engine.design(standardInput(SupportCase.ON_BEAMS))
+        assertNull(r.solidHeadDesign)
+        assertNull(r.punchingShearCheck)
+        assertNull(r.deflectionCheck)
     }
 }

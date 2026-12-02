@@ -32,7 +32,7 @@ class ECPFooting : FootingDesign {
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
         // أقل سماكة للقواعد ECP 203
-        private const val MIN_THICKNESS = 300.0 // mm
+        private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
     }
 
     // ===================== القاعدة المنفصلة =====================
@@ -60,8 +60,13 @@ class ECPFooting : FootingDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        if (footingDepth < MIN_THICKNESS) {
-            warnings.add("أقل سماكة للقاعدة 300 مم حسب ECP 203 البند 7-1")
+        // ECP 203-2025 6-7-1 item 5: thickness >= 300 mm and not less than the smaller column dimension. Sized, not just warned:
+        // the thickness is raised to the minimum (50 mm step) and the report states it.
+        val requestedDepth = footingDepth
+        @Suppress("NAME_SHADOWING")
+        val footingDepth = ECP2025FootingRules.sizedThickness(requestedDepth, min(columnWidth, columnDepth))
+        if (footingDepth > requestedDepth) {
+            warnings.add("Thickness raised from ${requestedDepth.toInt()} to ${footingDepth.toInt()} mm: ECP 203-2025 6-7-1 item 5 requires at least 300 mm and not less than the smaller column dimension (${min(columnWidth, columnDepth).toInt()} mm)")
         }
 
         // 2. تحويل الأحمال للخدمة (لحساب أبعاد القاعدة)
@@ -172,15 +177,15 @@ class ECPFooting : FootingDesign {
         // (Layer order is an engine convention, not a verified clause. Earlier code assumed a fixed 10 mm allowance.)
         val cover = getMinCover()
         var barDia = 12.0
-        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT)
-        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG)
+        var reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+        var reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         var stable = false
         for (iter in 0 until 5) {
             val selected = max(reinfX.barDiameter, reinfY.barDiameter)
             if (selected == barDia) { stable = true; break }
             barDia = selected
-            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT)
-            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG)
+            reinfX = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - barDia / 2.0).coerceAtLeast(50.0), Mu_x_per_m, FootingDirection.SHORT, footingDepth)
+            reinfY = calculateFootingReinforcement(fcu, fy, B, L, (footingDepth - cover - 1.5 * barDia).coerceAtLeast(50.0), Mu_y_per_m, FootingDirection.LONG, footingDepth)
         }
         if (!stable) warnings.add("Bar diameter did not settle with the effective depth; flexure result is not consistent with the layout")
         val d = footingDepth - cover - 0.75 * barDia
@@ -189,13 +194,13 @@ class ECPFooting : FootingDesign {
         }
         val dSafe = d.coerceAtLeast(50.0)
 
-        // 10. One-way shear: critical section at d from the column face (beam-type shear). The previous d/2 is the
-        // punching distance and under-estimated the shear. The ECP 203-2025 clause page for the footing section
-        // location was NOT located in the scan; d from the face is the standard beam-shear section (NOT ASSESSED vs 2025 text).
-        val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 1000.0, 0.0)  // kN
-        val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 1000.0, 0.0)  // kN
+        // 10. One-way shear: ECP 203-2025 6-7-2-3-2 refers to 4-2-2-1 and Fig 6-33(a), which draws the shallow-footing
+        // section at d/2 from the column face; 4-2-2-1-1 (a) likewise takes the design shear at d/2 from the support face.
+        // The shear is the factored soil reaction OUTSIDE the section, so d/2 carries MORE load than d: V = q*width*(cantilever - d/2).
+        val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 2000.0, 0.0)  // kN
+        val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 2000.0, 0.0)  // kN
 
-        // ECP 203-2025 Eq 4-29 (PDF p.105, printed 4-25): footings concrete only, qcu = 0.16 sqrt(fcu/gc)
+        // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): footings concrete only, qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa
         val Vc_x = qcu * (L / 1000.0) * dSafe / 1000.0 * 1000.0  // kN
         val Vc_y = qcu * (B / 1000.0) * dSafe / 1000.0 * 1000.0  // kN
@@ -292,7 +297,7 @@ class ECPFooting : FootingDesign {
         // ضغط القص المُطبَّق
         val denom = (bo * effectiveDepth).coerceAtLeast(0.001)
         val qp_applied = (V_punch * 1000.0) / denom
-        // ECP 203-2025 Eq 4-46 a/b/c with ls and the 1.70 N/mm2 cap (PDF p.107-108, printed 4-27/4-28).
+        // ECP 203-2025 Eq 4-46 a/b/c with ls and the 1.70 N/mm2 cap (PDF, printed 4-27/4-28).
         // Interior column assumed (bo above is the full perimeter); no punching steel is designed here.
         val qp_capacity = ECP2025ConcreteShear.punchingQcup(fcu, effectiveDepth, bo, columnWidth, columnDepth)  // MPa
 
@@ -320,13 +325,20 @@ class ECPFooting : FootingDesign {
 
     // ===================== حساب التسليح =====================
     override fun calculateFootingReinforcement(
+        fcu: Double, fy: Double, footingWidth: Double, footingLength: Double,
+        effectiveDepth: Double, designMoment: Double, direction: FootingDirection
+    ): ReinforcementResult = calculateFootingReinforcement(fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction, null)
+
+    /** As the interface version, plus the footing thickness t (mm) when known so the ECP 203-2025 6-7-1 item 2 section-area minimum on b*t is enforced. */
+    fun calculateFootingReinforcement(
         fcu: Double,
         fy: Double,
         footingWidth: Double,
         footingLength: Double,
         effectiveDepth: Double,
         designMoment: Double,  // kN.m/m
-        direction: FootingDirection
+        direction: FootingDirection,
+        sectionThickness: Double?
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -360,8 +372,13 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 صفحة 4-10)
-        val asMin = minFootingSteelRatio(fcu, fy) * b * d
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 صفحة 4-10) via minFootingSteelRatio
+        // (floors 0.25% mild steel, 0.15%-0.18% high grade).
+        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
+        // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
+        val eqMin = minFootingSteelRatio(fcu, fy) * b * d
+        val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
+                              else ECP2025FootingRules.MIN_BARS_AS_PER_M)
 
         val asFinal = max(asRequired, asMin)
 
@@ -416,6 +433,14 @@ class ECPFooting : FootingDesign {
     }
 
     // ===================== القاعدة المشتركة =====================
+    // COMB-ECP-ROUTE-1: route through the specialized ECPCombinedFooting (exact statics: bottom steel
+    // at the overhangs, TOP steel at the zero-shear point between columns, transverse strips, punching
+    // perimeter truncated at the footing edge, one-way shear at d/2 from the column face).
+    // Interface loads are FACTORED (ultimate), the same convention as the SBC/ACI combined ports and the
+    // isolated footing, and the contract LoadCombination.getFactorForCode documents: P_service = P_factored / factor.
+    // This path used to multiply the interface load by the factor and hand the same factor to the engine to
+    // recover service, which designed the plan and the steel for 1.5x the Pu the field is labelled with.
+    // The factor is still handed to the engine so its service-level recovery is exact for any load combination.
     override fun designCombinedFooting(
         fcu: Double,
         fy: Double,
@@ -440,94 +465,107 @@ class ECPFooting : FootingDesign {
         InputGuard.positive("columnWidth", columnWidth)
         InputGuard.positive("columnDepth", columnDepth)
 
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        // 1. الأحمال عند مستوى الخدمة
         val factor = loadCombination.getFactorForCode(DesignCode.ECP)
-        val P1_s = axialLoad1 / factor
-        val P2_s = axialLoad2 / factor
-        val totalP_s = P1_s + P2_s
-        val L_dist = distanceBetweenColumns / 1000.0
-
-        // 2. موقع محصلة القوى من العمود الأول
-        val xR = P2_s * L_dist / totalP_s
-
-        // 3. حساب طول القاعدة (محصلة في المنتصف)
-        val areaRequired = totalP_s * 1.1 / soilBearingCapacity
-        val minProjection = 0.15 // m
-        val length_m = max(sqrt(areaRequired * 2.5), 2.0 * xR + 2.0 * minProjection)
-        val length = ceil(length_m * 1000 / 50.0) * 50.0
-
-        // عرض القاعدة
-        val width_m = areaRequired / (length / 1000.0)
-        val width = ceil(width_m * 1000 / 50.0) * 50.0
-
-        // 4. النواتئ
-        val L_actual = length / 1000.0
-        val e1 = L_actual - xR
-        val e2 = xR
-
-        // 5. ضغط التربة
-        val A = length * width / 1e6
-        val qu_s = totalP_s / A
-        val qu_u = (axialLoad1 + axialLoad2) / A
-
-        // 6. السمك الفعال
-        val d = footingDepth - getMinCover() - 10.0
-
-        // 7. عزم موجب عند النواتئ (تسليح سفلي)
-        val proj1 = e1.coerceAtLeast(0.1)
-        val proj2 = e2.coerceAtLeast(0.1)
-        val Mu_pos1 = qu_u * (width / 1000.0) * proj1 * proj1 / 2.0
-        val Mu_pos2 = qu_u * (width / 1000.0) * proj2 * proj2 / 2.0
-
-        // 8. عزم سالب بين العمودين (تسليح علوي)
-        // تقريبي: M_neg = q * e1^2 / 2 (ناتئ الجانب الأطول)
-        val negMoment = qu_u * (width / 1000.0) * proj1 * proj1 / 2.0
-
-        // 9. تصميم التسليح السفلي
-        val maxPosMoment = max(Mu_pos1, Mu_pos2)
-        val reinfBottom = calculateFootingReinforcement(
-            fcu, fy, width, length, d,
-            maxPosMoment / (width / 1000.0), FootingDirection.SHORT
+        val r = ECPCombinedFooting().design(
+            // Factored in, recovered as service inside the engine (serviceLoadFactor = factor). Never factored twice.
+            p1 = axialLoad1,
+            p2 = axialLoad2,
+            col1Width = columnWidth,
+            col1Depth = columnDepth,
+            col2Width = col2Width,
+            col2Depth = col2Depth,
+            distanceBetweenColumns = distanceBetweenColumns,
+            soilBearingCapacity = soilBearingCapacity,
+            footingThickness = footingDepth,
+            fcu = fcu,
+            fy = fy,
+            serviceLoadFactor = factor
         )
 
-        // 10. تصميم التسليح العلوي
-        val reinfTop = if (negMoment > 0) {
-            calculateFootingReinforcement(
-                fcu, fy, width, length, d,
-                negMoment / (width / 1000.0), FootingDirection.SHORT
-            )
-        } else {
-            ReinforcementResult(
-                astRequired = 0.0, astProvided = 0.0, barDiameter = 12.0,
-                numberOfBars = 0, tiesDiameter = 0.0, tiesSpacing = 0.0,
-                isSafe = true, utilizationRatio = 0.0
+        // The engine exposes bar selections as display strings ("31Φ22" / "None"); parse them back
+        // for the ReinforcementResult counts. The format is owned by ECPCombinedFooting.selectFootingBars.
+        fun barsToReinforcement(asTotalCm2: Double, bars: String, note: String): ReinforcementResult {
+            val req = asTotalCm2 * 100.0  // cm^2 -> mm^2
+            val parts = bars.split("Φ")
+            val n = parts.getOrNull(0)?.toIntOrNull() ?: 0
+            val dia = parts.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+            val prov = if (n > 0 && dia > 0) n * PI * dia * dia / 4.0 else 0.0
+            return ReinforcementResult(
+                astRequired = req,
+                astProvided = prov,
+                barDiameter = dia,
+                numberOfBars = n,
+                tiesDiameter = 0.0,
+                tiesSpacing = 0.0,
+                isSafe = prov + 1e-9 >= req,
+                utilizationRatio = if (prov > 0) req / prov else 0.0,
+                codeNotes = listOf(note)
             )
         }
 
-        // 11. فحص قص الاختراق عند كل عمود
-        val punching1 = checkPunchingShear(fcu, columnWidth, columnDepth, d, axialLoad1, loadCombination)
-        val punching2 = checkPunchingShear(fcu, col2Width, col2Depth, d, axialLoad2, loadCombination)  // FIX: use col2 dimensions for col2 punching
+        val reinfBottom = barsToReinforcement(
+            r.longBottomAs, r.longBottomBars,
+            "ECP combined: longitudinal bottom steel (overhang positive moment), spread across footing width"
+        )
+        val reinfTop = if (r.longTopAs > 0) barsToReinforcement(
+            r.longTopAs, r.longTopBars,
+            "ECP combined: top steel between columns (hogging at the zero-shear point)"
+        ) else null
+        // transBottomAs is per meter width; the total requirement is per-meter x footing length.
+        val reinfTrans = barsToReinforcement(
+            r.transBottomAs * r.footingLength, r.transBottomBars,
+            "ECP combined: transverse bottom steel (per-meter requirement times footing length)"
+        )
 
-        codeNotes.add("ECP 203: Combined Footing Design")
-        codeNotes.add(String.format("Resultant from Col-1: %.0f mm", xR * 1000))
-        codeNotes.add(String.format("Length=%.0f mm, Width=%.0f mm", length, width))
-        codeNotes.add(String.format("Bottom: %s", reinfBottom.barString))
-        codeNotes.add(String.format("Top: %s", reinfTop.barString))
+        val punch1Util = if (r.punchingCol1Capacity > 0) r.punchingCol1Applied / r.punchingCol1Capacity else Double.POSITIVE_INFINITY
+        val punch2Util = if (r.punchingCol2Capacity > 0) r.punchingCol2Applied / r.punchingCol2Capacity else Double.POSITIVE_INFINITY
+        val col1Governs = punch1Util >= punch2Util
+        val punching = ShearCheckResult(
+            appliedShear = if (col1Governs) r.punchingCol1Applied else r.punchingCol2Applied,
+            shearCapacity = if (col1Governs) r.punchingCol1Capacity else r.punchingCol2Capacity,
+            isSafe = r.punchingCol1Safe && r.punchingCol2Safe,
+            utilizationRatio = max(punch1Util, punch2Util),
+            criticalPerimeter = if (col1Governs) r.punchingCol1Perimeter else r.punchingCol2Perimeter,
+            warnings = if (r.punchingCol1Safe && r.punchingCol2Safe) emptyList()
+                else listOf("ECP: punching shear fails at ${if (!r.punchingCol1Safe) "column 1" else "column 2"} - increase thickness")
+        )
+
+        val codeNotes = listOf(
+            "ECP 203 combined footing via ECPCombinedFooting (exact statics)",
+            String.format("Resultant from Col-1: %.0f mm", r.centroidFromCol1 * 1000),
+            String.format("L=%.0f mm, B=%.0f mm, t=%.0f mm, d=%.0f mm",
+                r.footingLength * 1000, r.footingWidth * 1000, r.footingThickness, r.effectiveDepth),
+            String.format("Bottom: %s, Top: %s, Transverse: %s", r.longBottomBars, r.longTopBars, r.transBottomBars),
+            String.format("One-way shear Vu=%.1f kN vs Vc=%.1f kN", r.oneWayShearVu, r.oneWayShearVc)
+        )
 
         return FootingDesignResult(
-            requiredWidth = width,
-            requiredLength = length,
-            requiredThickness = footingDepth,
-            soilPressure = qu_u,
-            maxSoilPressure = qu_u,
+            requiredWidth = r.footingWidth * 1000,
+            requiredLength = r.footingLength * 1000,
+            requiredThickness = r.footingThickness,
+            // r.qMax is the ULTIMATE pressure (factored loads). Bearing is compared with the allowable (service) SBC, as the
+            // SBC and ACI combined engines do, so the service pressure is reported: qMax / the load factor that made p1, p2.
+            soilPressure = r.qMax / factor,
+            maxSoilPressure = r.qMax / factor,
             reinforcement = reinfBottom,
-            punchingShearCheck = if (punching1.utilizationRatio > punching2.utilizationRatio) punching1 else punching2,
-            isSafe = punching1.isSafe && punching2.isSafe && qu_s <= soilBearingCapacity,
-            warnings = warnings,
-            codeNotes = codeNotes
+            punchingShearCheck = punching,
+            // One-way shear (ECP 203-2025 6-7-2-3-2, printed): carried so the screen can name the check that failed instead of only
+            // printing an unsafe verdict. r.isSafe already includes it; this row is what makes the reason visible.
+            oneWayShearCheck = ShearCheckResult(
+                appliedShear = r.oneWayShearVu,
+                shearCapacity = r.oneWayShearVc,
+                isSafe = r.oneWayShearSafe,
+                utilizationRatio = if (r.oneWayShearVc > 0.0) r.oneWayShearVu / r.oneWayShearVc else Double.POSITIVE_INFINITY,
+                criticalSection = r.effectiveDepth / 2.0,
+                warnings = if (r.oneWayShearSafe) emptyList()
+                else listOf("ECP: one-way shear V_u = ${String.format("%.1f", r.oneWayShearVu)} kN > V_c = ${String.format("%.1f", r.oneWayShearVc)} kN at d/2 from the column face (6-7-2-3-2, printed) - increase the thickness")
+            ),
+            isSafe = r.isSafe,
+            warnings = r.warnings,
+            codeNotes = codeNotes,
+            topReinforcement = reinfTop,
+            transverseReinforcement = listOf(reinfTrans),
+            assessmentIncomplete = r.assessmentIncomplete
         )
     }
 

@@ -88,8 +88,10 @@ class StairDeflectionTable731Test {
             .safetyChecks.first { it.name.startsWith("Deflection") }
 
     @Test
-    fun `ACI and SBC use l over 20 divided by the fy factor and flag not computed`() {
+    fun `ACI and SBC report a sourced span-depth row and keep the not-computed note`() {
         for (lane in listOf<StaircaseDesign>(ACIStaircase(), SBCStaircase())) {
+            val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
+            assertTrue(r.codeNotes.any { it.contains("Deflection check is not computed") })
             val sbc = true  // ACI and SBC both report a real pass/fail now
             assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
             assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)

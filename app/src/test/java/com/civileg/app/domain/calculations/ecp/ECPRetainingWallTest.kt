@@ -240,4 +240,30 @@ class ECPRetainingWallTest {
         val result = wall.designRetainingWall(defaultInput())
         assertTrue("Min bearing pressure >= 0", result.minBearingPressure >= 0)
     }
+
+    @Test
+    fun `designRetainingWall_geometryHandCheck_geometrySumsToB`() {
+        // Hand check: H=4, B=2.0, tBase=0.4, tTop=0.25, tFooting=0.4, toe=0.6,
+        // heel=1.0 (= B - toe - tBase; geometry sums to B), dry (zwt=5 > H).
+        // Ka = tan^2(30 deg) = 1/3; paSoil = 0.5*Ka*18*16 = 48.0; paSur = Ka*10*4 = 13.3333;
+        // M_OT = 48*4/3 + 13.3333*2 = 90.6667.
+        // Weights: stem 0.5*(0.4+0.25)*4*25 = 32.5, base 2.0*0.4*25 = 20.0,
+        // soil on heel 1.0*(4-0.4)*18 = 64.8; total W = 117.3.
+        // Arms from toe: stem centroid (0.16+0.10+0.0625)/(3*0.65) = 0.165385 -> 0.765385;
+        // base 1.0; heel soil block spans [1.0, 2.0], centroid 1.5.
+        // M_R = 32.5*0.765385 + 20*1.0 + 64.8*1.5 = 142.075 -> FSot = 1.56700.
+        // Sliding: Kp = tan^2(60 deg) = 3; passive = 0.5*18*0.16*3 = 4.32;
+        // FSsl = (0.5*117.3 + 4.32*0.5)/61.3333 = 0.99147.
+        // Bearing: x = (142.075-90.6667)/117.3 = 0.43827, e = |1.0-0.43827| = 0.56173 > B/6,
+        // triangular: qmax = 2*117.3/(3*0.43827) = 178.43 kPa.
+        val result = wall.designRetainingWall(
+            defaultInput(
+                baseWidth = 2.0, toeLength = 0.6, heelLength = 1.0,
+                waterTableDepth = 5.0, fy = 400.0
+            )
+        )
+        assertEquals(1.56700, result.overturningFS, 0.001)
+        assertEquals(0.99147, result.slidingFS, 0.001)
+        assertEquals(178.43, result.maxBearingPressure, 0.05)
+    }
 }

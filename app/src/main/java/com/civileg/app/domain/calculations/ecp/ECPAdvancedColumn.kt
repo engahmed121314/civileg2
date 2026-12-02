@@ -119,7 +119,7 @@ class ECPAdvancedColumn : ColumnDesign {
         }
         
         val slendernessRatio = effectiveLength / radiusOfGyration
-        val limit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced (p.6-43)
+        val limit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced
         
         val isSlender = slendernessRatio > limit
         if (isSlender) {
@@ -332,7 +332,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
     
     override fun getMinReinforcementRatio(): Double = 0.008
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // p.6-55
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) //
     override fun getMinSpacing(): Double = 100.0
     // ECP 203-2025 6-4-7 (ز), printed p.6-55: tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
     // No bar diameter reaches this override, so it returns the 200 mm ceiling of that rule; the column's own
@@ -880,7 +880,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val slendernessRatio = effectiveLength / radiusOfGyration
 
         // ── Short column limits per ECP 203 ──
-        val shortColumnLimit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced (p.6-43)
+        val shortColumnLimit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced
 
         val isShortColumn = slendernessRatio <= shortColumnLimit
         val isLongColumn = !isShortColumn
@@ -1002,7 +1002,7 @@ class ECPAdvancedColumn : ColumnDesign {
         // (Mux/Mnx)^α + (Muy/Mny)^α ≤ 1
         // α = 1.0 for Pu ≈ 0, α → 2.0 for Pu → P平衡
         // Accurate α based on Pu/Po ratio
-        // ECP 203-2025 Table 6-12-c (p.6-54): alpha_n from the table, replaces the Hsu fit
+        // ECP 203-2025 Table 6-12-c: alpha_n from the table, replaces the Hsu fit
         val alphaEffective = EcpColumnRules.alphaN(if (Po > 0) Pu / Po else 0.0)
 
         val contourFactor = if (Mnx > 0 && Mny > 0) {

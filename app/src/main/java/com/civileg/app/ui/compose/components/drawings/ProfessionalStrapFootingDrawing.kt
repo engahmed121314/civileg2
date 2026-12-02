@@ -45,6 +45,9 @@ fun ProfessionalStrapFootingDrawing(
     strapDia: Double,
     strapCount: Int,
     cover: Double,
+    /** Strap beam top bars. 0 bars keeps the old single-diameter drawing. */
+    strapTopDia: Double = 0.0,
+    strapTopCount: Int = 0,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
@@ -65,7 +68,8 @@ fun ProfessionalStrapFootingDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    val codeLabel = designCode.version
+    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
+    val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
@@ -145,8 +149,8 @@ fun ProfessionalStrapFootingDrawing(
 
         // ── Responsive section separators & zone labels ───────
         if (viewMode == 0) {
-            drawCombinedSectionLabel(h * 0.015f, w, listOf("Plan", "Section", "Detail", "Table"), cfg)
-            drawSectionSeparator(planTop - h * 0.01f, w, "PLAN / SECTION", cfg)
+            // (combined bracket label and separator pills removed: they overprinted the zone headings)
+            drawSectionSeparator(planTop - h * 0.01f, w, "", cfg)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, planTop + 4f, "PLAN", cfg)
         } else if (viewMode == 2) {
@@ -265,13 +269,18 @@ fun ProfessionalStrapFootingDrawing(
             drawTextAnnotated("\u2462", (strapLeft + strapRight) / 2f, strapBottom + 12f, barStrapColor, cfg.dimTextSize, center = true, bold = true)
 
             // Dimensions
-            drawHorizontalDimension(f1Left, f1Right, f1Top, "L1=${f1LMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            // footing 1 is narrow, so a centred label ran over the A line and the footing edge. Line only; the value is
+            // drawn above the dimension line, right-aligned to the footing's right edge (left of the A line).
+            drawHorizontalDimension(f1Left, f1Right, f1Top, "", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            val l1Txt = "L1=${f1LMm.toInt()}"
+            drawTextAnnotated(l1Txt, f1Right - l1Txt.length * cfg.valueLabelTextSize * 0.6f, f1Top - 12f - 6f, dimColor, cfg.valueLabelTextSize)
             drawHorizontalDimension(f2Left, f2Right, f2Top, "L2=${f2LMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -12f)
             drawVerticalDimension(f1Top, f1Bottom, f1Left, "B1=${f1WMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -14f)
             drawVerticalDimension(f2Top, f2Bottom, f2Right, "B2=${f2WMm.toInt()}", dimColor, cfg.valueLabelTextSize, offset = 10f)
             drawHorizontalDimension(f1Right, f2Left, centerY + drawStrapW, "D=${distMm.toInt()}", C.ExtensionGray, cfg.annotationTextSmall, offset = 10f)
 
-            drawTextAnnotated("PLAN", f1Left + 20f, max(f1Bottom, f2Bottom) + 18f, C.ExtensionGray, cfg.dimTextSize, bold = true)
+            // left margin: at f1Left+20 the label ran into bubble 1 at the footing corner
+            drawTextAnnotated("PLAN", margin, max(f1Bottom, f2Bottom) + 18f, C.ExtensionGray, cfg.dimTextSize, bold = true)
 
             // Section cut line
             if (viewMode == 0) {
@@ -285,7 +294,7 @@ fun ProfessionalStrapFootingDrawing(
 
         // ── Section separator: plan → section ─────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(secTop - h * 0.01f, w, "SECTION / DETAIL", cfg)
+            drawSectionSeparator(secTop - h * 0.01f, w, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -294,9 +303,10 @@ fun ProfessionalStrapFootingDrawing(
         if (viewMode == 0 || viewMode == 2) {
             val secLeft = margin + 90f
             val secRight = w - margin
-            val maxSecW = secRight - secLeft - 80f
+            val maxSecW = secRight - secLeft - 140f  // room for the two thickness dimensions at the right end
 
-            drawTextAnnotated("SECTION A-A", secLeft - 50f, secTop + 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
+            // baseline lowered so the heading clears the dashed separator above it
+            drawTextAnnotated("SECTION A-A", secLeft - 50f, secTop + 4f + cfg.dimTextSize * 0.7f, C.ExtensionGray, cfg.dimTextSize, bold = true)
 
             val secScale = maxSecW / totalLen.toFloat()
             val f1LenPx = f1LMm.toFloat() * secScale
@@ -378,6 +388,14 @@ fun ProfessionalStrapFootingDrawing(
             for (i in 0 until barCountStrap) {
                 drawRebarCircle(strapLeft + 4f + i * stepStrap, strapBottomY - 4f, strapDia.toFloat(), secScale / 2f, barStrapColor)
             }
+            if (strapTopCount > 0) {
+                val topCountDraw = strapTopCount.coerceIn(2, 8)
+                val stepTop = (distPx - 8f) / (topCountDraw - 1)
+                for (i in 0 until topCountDraw) {
+                    drawRebarCircle(strapLeft + 4f + i * stepTop, strapTopY + 4f, strapTopDia.toFloat(), secScale / 2f, barStrapColor)
+                }
+                drawTextAnnotated("\u2463", (strapLeft + strapRight) / 2f, strapTopY - 4f, barStrapColor, cfg.valueLabelTextSize, center = true, bold = true)
+            }
             drawTextAnnotated("\u2462", (strapLeft + strapRight) / 2f, strapBottomY + 10f, barStrapColor, cfg.valueLabelTextSize, center = true, bold = true)
 
             // Stirrup indicators in strap
@@ -388,18 +406,23 @@ fun ProfessionalStrapFootingDrawing(
             }
 
             // Thickness dimensions
-            drawVerticalDimension(f1TopY, f1BottomY, sRight, "t=${maxThick.toInt()}", dimColor, cfg.annotationTextSmall, offset = 14f)
-            drawVerticalDimension(strapTopY, strapBottomY, sRight, "ts=${safeStrapT.toInt()}", dimColor, cfg.annotationTextSmall, offset = 30f)
+            // lines only (blank text); the two values are drawn unrotated to the right, t at the top and ts at the bottom
+            val dimGap = cfg.annotationTextSmall * 1.2f
+            drawVerticalDimension(f1TopY, f1BottomY, sRight, "", dimColor, cfg.annotationTextSmall, offset = 8f)
+            drawVerticalDimension(strapTopY, strapBottomY, sRight, "", dimColor, cfg.annotationTextSmall, offset = 8f + dimGap)
+            drawTextAnnotated("t=${maxThick.toInt()}", sRight + 8f + dimGap + 8f, f1TopY + cfg.annotationTextSmall, dimColor, cfg.annotationTextSmall)
+            drawTextAnnotated("ts=${safeStrapT.toInt()}", sRight + 8f + dimGap + 8f, strapBottomY - 2f, dimColor, cfg.annotationTextSmall)
 
             // Cover
             val coverPx = 4f
             drawLine(C.SafeGreen, Offset(sLeft + 10f, f1BottomY), Offset(sLeft + 10f, f1BottomY - coverPx), strokeWidth = 1f)
-            drawTextAnnotated("c=${cover.toInt()}", sLeft + 24f, f1BottomY - coverPx / 2f + 3f, C.SafeGreen, cfg.annotationTextSmall)
+            // label sits left of the section, clear of bubble 1 and the bottom bars
+            drawTextAnnotated("c=${cover.toInt()}", sLeft - 14f - cfg.annotationTextSmall * 3f, f1BottomY - coverPx / 2f + 3f, C.SafeGreen, cfg.annotationTextSmall)
         } // end section view
 
         // ── Section separator: section → detail ───────────────
         if (viewMode == 0) {
-            drawSectionSeparator(detTop - h * 0.01f, w, "STRAP BEAM DETAIL", cfg)
+            drawSectionSeparator(detTop - h * 0.01f - cfg.sectionLabelTextSize * 0.6f, w, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -408,21 +431,21 @@ fun ProfessionalStrapFootingDrawing(
         if (viewMode == 0 || viewMode == 3) {
             if (detailH > h * 0.05f) {
                 val detLeft = margin + 90f
-                val detRight = w - margin
+                val detRight = w * 0.50f  // keep clear of the result block and compass at the right
                 val detW = detRight - detLeft
 
                 drawTextAnnotated("STRAP BEAM X-SECTION", detLeft, detTop + 2f, C.ExtensionGray, cfg.valueLabelTextSize, bold = true)
 
-                val maxBeamH = detailH * 0.60f
+                val maxBeamH = detailH * 0.50f
                 val aspect = (safeStrapT / safeStrapW).toFloat().coerceIn(0.5f, 2.5f)
-                var beamW = min(detW * 0.35f, detailH * 0.60f)
+                var beamW = min(detW * 0.35f, detailH * 0.50f)
                 var beamH = beamW * aspect
                 if (beamH > maxBeamH) {
                     beamH = maxBeamH
                     beamW = beamH / aspect
                 }
                 val beamLeft = detLeft + (detW - beamW) / 2f
-                val beamTopY = detTop + (detailH - beamH) / 2f + 4f
+                val beamTopY = detTop + (detailH - beamH) - 6f  // bottom-anchored: room above for the b= dimension text
 
                 // Beam section
                 drawRect(color = strapFill, topLeft = Offset(beamLeft, beamTopY), size = Size(beamW, beamH))
@@ -435,11 +458,19 @@ fun ProfessionalStrapFootingDrawing(
                     val bx = beamLeft + i * barStepX
                     drawRebarCircle(bx, beamTopY + beamH - 5f, strapDia.toFloat(), 0.8f, barStrapColor)
                 }
-                drawTextAnnotated("\u2462", beamLeft + beamW + 14f, beamTopY + beamH - 5f, barStrapColor, cfg.dimTextSize, bold = true)
+                drawTextAnnotated("\u2462", beamLeft - cfg.dimTextSize * 1.4f, beamTopY + beamH - 5f, barStrapColor, cfg.dimTextSize, bold = true)
 
                 // Top bars (same diameter, 2 bars)
-                for (i in listOf(beamW * 0.33f, beamW * 0.67f)) {
-                    drawRebarCircle(beamLeft + i, beamTopY + 5f, strapDia.toFloat(), 0.8f, barStrapColor)
+                if (strapTopCount > 0) {
+                    val topStepX = beamW / (strapTopCount + 1).toFloat()
+                    for (i in 1..strapTopCount) {
+                        drawRebarCircle(beamLeft + i * topStepX, beamTopY + 5f, strapTopDia.toFloat(), 0.8f, barStrapColor)
+                    }
+                    drawTextAnnotated("\u2463", beamLeft - cfg.dimTextSize * 1.4f, beamTopY + 5f, barStrapColor, cfg.dimTextSize, bold = true)
+                } else {
+                    for (i in listOf(beamW * 0.33f, beamW * 0.67f)) {
+                        drawRebarCircle(beamLeft + i, beamTopY + 5f, strapDia.toFloat(), 0.8f, barStrapColor)
+                    }
                 }
 
                 // Stirrups
@@ -449,19 +480,27 @@ fun ProfessionalStrapFootingDrawing(
                 drawLine(stirrupColor, Offset(beamLeft + 3f, beamTopY + beamH - 3f), Offset(beamLeft + beamW - 3f, beamTopY + beamH - 3f), strokeWidth = 0.7f)
 
                 // Dimensions
-                drawHorizontalDimension(beamLeft, beamLeft + beamW, beamTopY, "b=${safeStrapW.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -14f)
-                drawVerticalDimension(beamTopY, beamTopY + beamH, beamLeft + beamW, "h=${safeStrapT.toInt()}", dimColor, cfg.valueLabelTextSize, offset = 14f)
+                // dimension text is drawn here, not by the helper: the helper puts the text on the dimension line
+                // (horizontal) or rotates it onto the section (vertical)
+                drawHorizontalDimension(beamLeft, beamLeft + beamW, beamTopY, "", dimColor, cfg.valueLabelTextSize, offset = -14f)
+                // value beside the right end of the b dimension line, clear of the heading above
+                drawTextAnnotated("b=${safeStrapW.toInt()}", beamLeft + beamW + 8f, beamTopY - 14f + cfg.valueLabelTextSize * 0.35f, dimColor, cfg.valueLabelTextSize)
+                drawVerticalDimension(beamTopY, beamTopY + beamH, beamLeft + beamW, "", dimColor, cfg.valueLabelTextSize, offset = 14f)
+                drawTextAnnotated("h=${safeStrapT.toInt()}", beamLeft + beamW + 14f + 14f, beamTopY + beamH / 2f + cfg.valueLabelTextSize * 0.35f, dimColor, cfg.valueLabelTextSize)
 
                 // Cover
                 val cpx = 4f
                 drawLine(C.SafeGreen, Offset(beamLeft + beamW - 2f, beamTopY + beamH), Offset(beamLeft + beamW - 2f, beamTopY + beamH - cpx), strokeWidth = 1f)
-                drawTextAnnotated("c", beamLeft + beamW + 2f, beamTopY + beamH - cpx / 2f + 3f, C.SafeGreen, cfg.annotationTextSmall)
+                // the cover mark carries its value (a bare "c" read as a stray letter); it sits right of the tick, below the beam
+                drawTextAnnotated("c=${cover.toInt()}", beamLeft + beamW + 6f, beamTopY + beamH + cfg.annotationTextSmall * 1.1f, C.SafeGreen, cfg.annotationTextSmall)
             }
         } // end strap beam detail
 
         // ── Section separator: detail → table ─────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(tblTop - h * 0.01f, w, "REINFORCEMENT TABLE", cfg)
+            // below the strap detail (its "c" label ends under detBottom) and only as wide as the table, so it
+            // stays out of the result block
+            drawSectionSeparator(tblTop - h * 0.004f, w * 0.52f, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -469,47 +508,54 @@ fun ProfessionalStrapFootingDrawing(
         // ══════════════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 3) {
             val tblLeft = margin
-            val tblWidth = w - 2 * margin
+            // The measured result block sits bottom right, so keep the table left of it.
+            val tblWidth = (w - 2 * margin) * 0.50f  // ends left of the compass beside the result block
 
-            val headers = listOf("Mark", "Location", "Dia (mm)", "Count", "Length (mm)", "Notes")
+            val headers = listOf("Mark", "Location", "Dia", "No.", "Len. mm", "Notes")
             val colWidths = listOf(
-                tblWidth * 0.08f, tblWidth * 0.20f, tblWidth * 0.12f,
-                tblWidth * 0.12f, tblWidth * 0.20f, tblWidth * cfg.sectionHeightFraction
+                tblWidth * 0.12f, tblWidth * 0.22f, tblWidth * 0.09f,
+                tblWidth * 0.09f, tblWidth * 0.20f, tblWidth * 0.28f
             )
             val rows = listOf(
-                listOf("\u2460", "Footing 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. direction"),
-                listOf("\u2461", "Footing 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. direction"),
-                listOf("\u2462", "Strap beam", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom + 2 top")
-            )
+                listOf("\u2460", "Ftg 1 bot", rebar1Dia.toInt().toString(), rebar1Count.toString(), f1LMm.toInt().toString(), "Long. dir."),
+                listOf("\u2461", "Ftg 2 bot", rebar2Dia.toInt().toString(), rebar2Count.toString(), f2LMm.toInt().toString(), "Long. dir."),
+                if (strapTopCount > 0) listOf("\u2462", "Strap bot", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bottom bars")
+                else listOf("\u2462", "Strap", strapDia.toInt().toString(), strapCount.toString(), distMm.toInt().toString(), "Bot + 2 top")
+            ) + (if (strapTopCount > 0) listOf(listOf("\u2463", "Strap top", strapTopDia.toInt().toString(), strapTopCount.toString(), distMm.toInt().toString(), "Top bars")) else emptyList())
 
+            // sizes follow the text size (text is density-scaled, cfg row heights are not)
+            val tblText = cfg.tableTextSize * 0.8f
+            val tblRowH = maxOf(cfg.tableRowHeight, tblText * 2.0f)
+            val tblHeadH = maxOf(cfg.tableHeaderHeight, tblText * 2.3f)
+            // own heading (the centered separator pill sat on the dashed band and under the result block)
+            drawTextAnnotated("REINFORCEMENT TABLE", tblLeft, tblTop + cfg.sectionLabelTextSize * 1.1f, C.ExtensionGray, cfg.sectionLabelTextSize, bold = true)
             drawReinforcementTable(
-                x = tblLeft, y = tblTop,
+                x = tblLeft, y = tblTop + cfg.sectionLabelTextSize * 1.6f,
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
-                rowHeight = cfg.tableRowHeight,
-                headerHeight = cfg.tableHeaderHeight,
+                rowHeight = tblRowH,
+                headerHeight = tblHeadH,
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = cfg.dimTextSize
+                textSize = tblText
             )
         } // end reinforcement table
 
         // ── Responsive title block ─────────────────────────────
-        drawSheetAnnotations(
-            x = w - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = h - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
-
-            summary = resultSummary
-        )
-        drawResponsiveTitleBlock(
-            x = w - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = h - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
             drawingTitle = "Strap Footing Detail",
-            designCode = codeLabel
+            designCode = codeStatus,
+            right = w - cfg.margin * 0.3f,
+            bottom = h - cfg.margin * 0.3f,
+            cfg = cfg
+        )
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
 }

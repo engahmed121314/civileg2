@@ -785,7 +785,7 @@ private fun RebarQCTab(
                         SafetyCheckRow(
                             label = check.name,
                             isSafe = check.passed,
-                            detail = "${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}"
+                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
                     }
                 }
@@ -986,7 +986,7 @@ private fun SteelStructureQCTab(
                         SafetyCheckRow(
                             label = check.name,
                             isSafe = check.passed,
-                            detail = "${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}"
+                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
                     }
                 }
@@ -1527,7 +1527,7 @@ private fun BuildingsQCTab(
                         SafetyCheckRow(
                             label = check.name,
                             isSafe = check.passed,
-                            detail = "${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}"
+                            detail = "\u2066${"%.2f".format(check.calculated)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069"
                         )
                     }
                 }
@@ -3274,8 +3274,8 @@ private fun DisciplineDrawingCard(
                         wallBottomThickness = values.num("wallThickness", 300.0),
                         baseWidth = baseWidth,
                         baseThickness = 300.0,
-                        toeLength = baseWidth * 0.25,
-                        heelLength = baseWidth * 0.35,
+                        toeLength = baseWidth * 0.3,
+                        heelLength = (baseWidth * 0.7 - values.num("wallThickness", 300.0)).coerceAtLeast(0.0),
                         mainRebarDia = 16.0,
                         mainRebarSpacing = 200.0,
                         distRebarDia = 12.0,

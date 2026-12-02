@@ -6,6 +6,7 @@ import com.civileg.app.domain.entities.SteelMemberResult
 import com.civileg.app.domain.entities.SteelWarehouseAnalysisResult
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 import javax.inject.Inject
@@ -27,7 +28,8 @@ class DesignRepository @Inject constructor(
     private val tankDao: TankDao,
     private val inventoryDao: InventoryDao
 ) {
-    private val gson = Gson()
+    // A failed hordi check reports an infinite required/utilization value; default Gson throws on Infinity/NaN, which would crash the save (results column).
+    private val gson: Gson = GsonBuilder().serializeSpecialFloatingPointValues().create()
 
     // --- Inventory Operations ---
     fun getAllInventoryItems(): Flow<List<InventoryItem>> = inventoryDao.getAllItems()
@@ -49,6 +51,13 @@ class DesignRepository @Inject constructor(
             put("allowablePressure", result.allowablePressure)
             put("colWidth", result.column1Size.first)
             put("colDepth", result.column1Size.second)
+            // History status, producer side only (the list/summary consumers map it): FAIL when a computed check fails, INCOMPLETE when something
+            // was not assessed or the footing acceptance is still pending, COMPLETE otherwise. `isSafe` below is unchanged so nothing reads as failed by shortcut.
+            val failing = !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
+            val reasons = result.assessmentIncomplete.orEmpty().toMutableList()
+            if (!failing && !result.isCombined) reasons.add("Footing acceptance pending: punching demand model, constants and layer order are unverified (FootingViewModel gate)")
+            put("assessment", if (failing) "FAIL" else if (reasons.isNotEmpty()) "INCOMPLETE" else "COMPLETE")
+            put("assessmentReasons", org.json.JSONArray(reasons))
         }.toString()
         saveGeneralDesign(projectId, DesignType.FOOTING, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
@@ -125,8 +134,20 @@ class DesignRepository @Inject constructor(
             put("thickness", result.thickness)
             put("load", result.totalLoad)
             put("type", result.type.toString())
+            put("exposureClass", result.exposureClass)
+            put("assessment", result.assessment.name)   // COMPLETE / INCOMPLETE / FAIL: the saved boolean alone cannot tell incomplete from failed
+            put("coverMm", result.coverMm)
+            put("deflectionConditionsConfirmed", result.deflectionConditionsConfirmed)
+            // User-entered unit prices: their presence is what marks the saved cost as priced (see Design.costWithheld()).
+            if (result.unitPriceConcrete != null && result.unitPriceSteel != null) { put("unitPriceConcrete", result.unitPriceConcrete); put("unitPriceSteel", result.unitPriceSteel) }
+            // Hollow block: the bond-aware classifier decides the saved assessment (replaces the generic slab value above).
+            if (result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
+                put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,
+                    com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classifySlab(result)))
+            }
         }.toString()
-        saveGeneralDesign(projectId, DesignType.SLAB, name, if(result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) result.engineeringAcceptance else result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        // The saved flag is "safe": hollow block needs its acceptance, a solid slab needs every check passed AND serviceability assessed (incomplete is never saved as safe).
+        saveGeneralDesign(projectId, DesignType.SLAB, name, if(result.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) result.engineeringAcceptance else if (result.type == CalculatorEngine.SlabType.SOLID) result.verdictComplete else result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
         val slab = Slab(
             projectId = projectId, type = result.type.toString(), spanX = spanX, spanY = spanY,
@@ -156,6 +177,8 @@ class DesignRepository @Inject constructor(
             put("landingThicknessMm", result.landingThicknessMm ?: JSONObject.NULL)
             put("analysisStatus", result.analysisStatus.name)
             put("codeAcceptanceComplete", result.codeAcceptanceComplete)
+            // Lets a summary tell "a listed check failed" from "all listed checks pass but acceptance is incomplete".
+            put("listedChecksFailed", result.safetyChecks.any { !it.isSafe && !it.notAssessed })
             put("qualificationNotes", org.json.JSONArray(result.qualificationNotes))
             put("quantityScope", "NET_FLIGHT_ONLY_NOT_FINAL")
             put("finalSteelKg", JSONObject.NULL)
@@ -182,13 +205,15 @@ class DesignRepository @Inject constructor(
             put("height", result.height)
             put("wallThickness", result.wallThickness)
             put("baseThickness", result.baseThickness)
+            put("floorSupportConfirmed", result.floorSupportConfirmed)
+            put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
             // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the steel is a
             // fixed kg/m3 ratio times concrete volume (not designed bars) and the cost uses fixed prices with no
             // currency or date, so neither is a designed quantity or a current price.
             put("steelBasis", "indicative_ratio_not_designed_bars")
             put("costBasis", "unavailable_fixed_unit_prices_no_basis")
         }.toString()
-        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
+        saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
         val tank = Tank(
             projectId = projectId, length = result.length, width = result.width, height = result.height,
@@ -250,6 +275,12 @@ class DesignRepository @Inject constructor(
             put("totalWeight", result.totalWeight)
             put("totalCladdingArea", result.totalCladdingArea)
             put("safetyStatus", result.safetyStatus)
+            put("weightIsPartial", true)
+            put("weightBasis", result.weightBasis)
+            put("weightIsApproximate", true)
+            put("costIssued", false)
+            put("designComplete", false)
+            put("notDesigned", org.json.JSONArray(result.notDesigned))
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
@@ -277,6 +308,7 @@ class DesignRepository @Inject constructor(
             put("storyDrift", result.storyDrift)
             put("timePeriod", result.timePeriod)
             put("spectralAcceleration", result.spectralAcceleration)
+            put("status", result.status)
         }.toString()
         saveGeneralDesign(projectId, DesignType.SEISMIC, name, result.isSafe, 0.0, 0.0, 0.0, 0.0, result, result.code.displayName, inputData)
     }
@@ -289,6 +321,10 @@ class DesignRepository @Inject constructor(
             put("numberOfPiles", result.numberOfPiles)
             put("fcu", result.fcu)
             put("fy", result.fy)
+            // Same summary the drawing sheet uses, so the saved verdict cannot disagree with it.
+            val sheet = com.civileg.app.ui.compose.components.drawings.pileDrawingSummary(result)
+            put("listedChecksFailed", sheet.listedChecksFailed)
+            put("codeAcceptanceComplete", sheet.codeAcceptanceComplete)
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
@@ -305,10 +341,12 @@ class DesignRepository @Inject constructor(
         )
     }
 
-    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult) {
+    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult, codeName: String = "ECP") {
         val inputData = JSONObject().apply {
             put("panelMomentX", result.panelMomentX)
             put("panelMomentY", result.panelMomentY)
+            // COMPLETE / INCOMPLETE / FAIL, same key as the slab rows: isSafe=false alone cannot tell incomplete from failed
+            put("assessment", if (result.isSafe) "COMPLETE" else if (result.notAssessedReason != null) "INCOMPLETE" else "FAIL")
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
@@ -317,18 +355,20 @@ class DesignRepository @Inject constructor(
             isSafe = result.isSafe,
             utilizationRatio = result.utilizationRatio,
             concreteVolume = result.concreteVolumePerPanel,
-            steelWeight = result.steelWeightPerPanel,
+            steelWeight = 0.0, // NOT ISSUED: flat-slab bar schedule incomplete; the engine upper bound is not stored as a quantity
             totalCost = 0.0,
             result = result,
-            codeUsed = "ECP/ACI",
+            codeUsed = if (codeName == "ACI") "ACI 318-14 (from SBC 304-CR-18 text)" else codeName,
             inputData = inputData
         )
     }
 
     suspend fun saveShearWallDesign(projectId: Long, name: String, result: com.civileg.app.domain.ShearWallResult) {
         val inputData = JSONObject().apply {
-            put("momentCapacity", result.momentCapacity)
-            put("axialCapacity", result.axialCapacity)
+            // Capacity numbers are not stored: flexure/shear are unassessed (see result.unassessed).
+            put("verdict", result.verdict.name)
+            put("unassessed", org.json.JSONArray(result.unassessed))
+            put("quantitiesProvisional", result.unassessed.isNotEmpty() || !result.sourceVerified)
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
@@ -347,6 +387,8 @@ class DesignRepository @Inject constructor(
 
     suspend fun saveWaffleSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult) {
         val inputData = JSONObject().apply {
+            put("assessment", result.assessment)
+            put("assessed", result.assessed)
             put("concreteVolume", result.concreteVolume)
             put("steelWeight", result.steelWeight)
             put("isSafe", result.isSafe)
@@ -367,14 +409,20 @@ class DesignRepository @Inject constructor(
         )
     }
 
-    suspend fun saveHordiSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.entities.SlabDesignResult) {
+    suspend fun saveHordiSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.entities.SlabDesignResult,
+        caseReview: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? = null
+    ) {
         val inputData = JSONObject().apply {
-            put("requiredReinforcement", result.requiredReinforcement)
-            put("providedReinforcement", result.providedReinforcement)
-            put("barDiameter", result.barDiameter)
-            put("barSpacing", result.barSpacing)
+            // JSONObject.put throws on Infinity/NaN (an engine can report an infinite ratio for a failed check): store null instead of crashing the save.
+            fun finite(d: Double): Any = if (d.isFinite()) d else JSONObject.NULL
+            put("requiredReinforcement", finite(result.requiredReinforcement))
+            put("providedReinforcement", finite(result.providedReinforcement))
+            put("barDiameter", finite(result.barDiameter))
+            put("barSpacing", finite(result.barSpacing))
             put("isSafe", result.isSafe)
-            put("utilizationRatio", result.utilizationRatio)
+            put("utilizationRatio", finite(result.utilizationRatio))
+            put(com.civileg.app.domain.calculations.utils.HordiVerdict.KEY,
+                com.civileg.app.domain.calculations.utils.HordiVerdict.label(com.civileg.app.domain.calculations.utils.HordiVerdict.classify(result, com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(caseReview)).kind))
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
@@ -437,7 +485,9 @@ class DesignRepository @Inject constructor(
         val design = Design(
             projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
-            concreteVolume = concreteVolume, steelWeight = steelWeight, totalCost = totalCost
+            concreteVolume = concreteVolume, steelWeight = steelWeight,
+            // Cost is kept only when the user typed unit prices; otherwise the design is saved as not priced.
+            totalCost = if (userUnitPricesFrom(inputData) != null) totalCost else 0.0
         )
         return designDao.insertDesign(design)
     }

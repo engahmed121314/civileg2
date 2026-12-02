@@ -56,7 +56,16 @@ fun ProfessionalSlabDrawing(
     fcu: Double = 25.0,
     fy: Double = 360.0,
     isSafe: Boolean = true,
-    utilizationRatio: Double = 0.0
+    /** true = every computed check passes but a required serviceability check is not assessed: the header says INCOMPLETE, never SAFE. A failing check (isSafe = false) still shows UNSAFE. */
+    incomplete: Boolean = false,
+    utilizationRatio: Double = 0.0,
+    /** As,req from the calc engine (mm2/m). null = not supplied: the table shows a dash, nothing is re-derived here. */
+    mainAsReqFromEngine: Double? = null,
+    distAsReqFromEngine: Double? = null,
+    /** Top mesh from the calc engine (ECP 203-2025 6-2-1-2-3 item 9, printed: t > 160 mm). 0 = no top mesh required, no row is drawn. */
+    topMeshDia: Double = 0.0,
+    topMeshSpacing: Double = 0.0,
+    topMeshAsReqFromEngine: Double? = null
 ) {
     // ── InputGuard: validate key dimensions before drawing ─────────────────
     // Slab span and thickness must be positive for valid geometry.
@@ -68,9 +77,34 @@ fun ProfessionalSlabDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: z = 0.87d, min ρ = 0.0018 (fy≤400), shrinkage per fy
     // ACI 318-19:  z = 0.9d, min ρ = 0.0018 (grade 40) / 0.0020 (grade 60)
     // SBC 304-2018: adopts ACI provisions with SBC minimum steel ratios
+    // Drawing text comes from resources (the canvas below is not composable). Everything drawn inside the canvas is English in both locales by rule, so the sheet matches the PDF and DXF.
+    val L_detail = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_detail)
+    val L_unsafe = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_unsafe)
+    val L_incomplete = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_incomplete)
+    val L_safe = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_safe)
+    val L_plan_section = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_plan_section)
+    val L_section_table = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_section_table)
+    val L_plan = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_plan)
+    val L_section = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_section)
+    val L_table = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_table)
+    val L_section_aa = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_section_aa)
+    val L_schedule = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_schedule)
+    val L_mark = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_mark)
+    val L_direction = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_direction)
+    val L_dia = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_dia)
+    val L_spacing = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_spacing)
+    val L_length_mm = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_length_mm)
+    val L_as_req = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_as_req)
+    val L_as_prov = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_as_prov)
+    val L_weight_kg = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_weight_kg)
+    val L_main_bottom_x = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_main_bottom_x)
+    val L_dist_bottom_y = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_dist_bottom_y)
+    val L_top_mesh_x = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_top_mesh_x)
+    val L_top_mesh_y = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_top_mesh_y)
+    val L_total_weight = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_total_weight)
+    val L_title = androidx.compose.ui.res.stringResource(com.civileg.app.R.string.slab_dwg_title)
     val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
@@ -174,26 +208,26 @@ fun ProfessionalSlabDrawing(
         // ══════════════════════════════════════════════════════════
         // HEADER (always visible)
         // ══════════════════════════════════════════════════════════
-        val headerColor = if (isSafe) safeColor else unsafeColor
+        val headerColor = if (isSafe && !incomplete) safeColor else unsafeColor
         drawRoundRect(
             color = headerColor, topLeft = Offset(0f, 0f),
             size = Size(w, 36f), cornerRadius = CornerRadius(0f)
         )
-        val statusLabel = if (isSafe) "✓ ${"SAFE"}" else "✗ ${"UNSAFE"}"
-        val headerText = "${"SLAB DETAIL"} — ${slabType.uppercase()}  •  $statusLabel  •  U=${(utilizationRatio * 100).toInt()}%"
+        val statusLabel = if (!isSafe) "✗ $L_unsafe" else if (incomplete) "! $L_incomplete" else "✓ $L_safe"
+        val headerText = "$L_detail — ${slabType.uppercase()}  •  $statusLabel  •  U=${(utilizationRatio * 100).toInt()}%"
         dt(headerText, w / 2f, 24f, textColor, 11f, bold = true)
 
         // ── Section separators & zone labels ───────────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(h * 0.51f, w, "PLAN / SECTION", cfg)
-            drawSectionSeparator(h * 0.77f, w, "SECTION / TABLE", cfg)
-            drawCombinedSectionLabel(h * 0.04f, w, listOf("Plan", "Section", "Table"), cfg)
+            drawSectionSeparator(h * 0.51f, w, L_plan_section, cfg)
+            drawSectionSeparator(h * 0.77f, w, L_section_table, cfg)
+            drawCombinedSectionLabel(h * 0.04f, w, listOf(L_plan, L_section, L_table), cfg)
         } else if (viewMode == 1) {
-            drawZoneLabel(margin, planTop + 4f, "PLAN", cfg)
+            drawZoneLabel(margin, planTop + 4f, L_plan, cfg)
         } else if (viewMode == 2) {
-            drawZoneLabel(margin, 48f, "SECTION", cfg)
+            drawZoneLabel(margin, 48f, L_section, cfg)
         } else if (viewMode == 3) {
-            drawZoneLabel(margin, 48f, "TABLE", cfg)
+            drawZoneLabel(margin, 48f, L_table, cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -367,7 +401,7 @@ fun ProfessionalSlabDrawing(
                 slabTop, slabBottom, slabLeft - 16f,
                 "${(spanY * 1000).toInt()} mm", dimColor, cfg.valueLabelTextSize, offset = 0f
             )
-            dt("PLAN", slabLeft + 22f, slabBottom + 18f, palette.labelGray, 10f, bold = true)
+            dt(L_plan, slabLeft + 22f, slabBottom + 18f, palette.labelGray, 10f, bold = true)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -379,7 +413,7 @@ fun ProfessionalSlabDrawing(
             val secLeft = margin + 80f
             val secRight = w - margin
 
-            dt("SECTION A-A", secLeft, secTop - 4f, palette.labelGray, 10f, bold = true)
+            dt(L_section_aa, secLeft, secTop - 4f, palette.labelGray, 10f, bold = true)
 
             val maxSectionW = secRight - secLeft - 100f
             val sectionSpanPx = min(drawSpanX, maxSectionW)
@@ -534,25 +568,10 @@ fun ProfessionalSlabDrawing(
             val tblRight = w - margin
             val tblWidth = tblRight - tblLeft
 
-            // Calculate required As using CORRECT equations
-            val effDepth = (slabThickness - cover).coerceAtLeast(50.0)  // mm
-            // FIX: Use 0.87d lever arm (standard for slabs), was 0.9d (unconservative)
-            val z = 0.87 * effDepth  // mm lever arm
-            val wu = if (factoredLoad > 0) factoredLoad else 10.0  // kN/m²
-            val realMx = if (momentX > 0) momentX else wu * spanX * spanX / 8.0
-            val realMy = if (momentY > 0) momentY else wu * spanY * spanY / 8.0
-            val mainAsReq = (realMx * 1e6 / (0.87 * fy * z)).coerceAtLeast(0.0)
-            val distAsReq = (realMy * 1e6 / (0.87 * fy * z)).coerceAtLeast(0.0)
-            val topAsReq = mainAsReq * 0.5
-            // FIX: Shrinkage ratio now fy-dependent per ECP 203 / ACI 318
-            // ρ_min = max(0.26*(√fcu/fy)^(2/3)/fy, 0.0013) simplified to:
-            val shrinkageRatio = when {
-                fy <= 250.0 -> 0.0020
-                fy <= 360.0 -> 0.0018
-                fy <= 420.0 -> 0.0014
-                else -> 0.0012
-            }
-            val shrinkageAsReq = shrinkageRatio * 1000.0 * slabThickness
+            // As,req comes from the calc engine only (no local re-derivation, no invented constants)
+            val mainAsReq = mainAsReqFromEngine ?: Double.NaN
+            val distAsReq = distAsReqFromEngine ?: Double.NaN
+            fun reqText(v: Double) = if (v.isNaN()) "—" else String.format("%.0f", v)
 
             // As provided
             val safeMainSpacing = if (mainRebarSpacing > 0) mainRebarSpacing else 200.0
@@ -564,70 +583,42 @@ fun ProfessionalSlabDrawing(
 
             val mainLength = spanX
             val distLength = spanY
-            val topBarLength = if (spanRatio < 0.5) 0.0 else spanX * 0.3
 
             // Build rows
             val rows = mutableListOf<List<String>>()
             rows.add(listOf(
                 "①",
-                "Main Bottom (X)",
+                L_main_bottom_x,
                 safeMainDia.toInt().toString(),
                 safeMainSpacing.toInt().toString(),
                 "${(mainLength * 1000).toInt()}",
-                String.format("%.0f", mainAsReq),
+                reqText(mainAsReq),
                 String.format("%.0f", mainAsProvided),
                 String.format("%.1f", mainAsProvided * mainLength * 0.00785)
             ))
             rows.add(listOf(
                 "②",
-                "Dist. Bottom (Y)",
+                L_dist_bottom_y,
                 safeDistDia.toInt().toString(),
                 safeDistSpacing.toInt().toString(),
                 "${(distLength * 1000).toInt()}",
-                String.format("%.0f", distAsReq),
+                reqText(distAsReq),
                 String.format("%.0f", distAsProvided),
                 String.format("%.1f", distAsProvided * distLength * 0.00785)
             ))
-            if (topBarLength > 0) {
-                val topAsProvided = mainAsProvided
+
+            // Top mesh (marks 3 and 4, one bar set each way) only when the engine supplied it
+            if (topMeshDia > 0.0 && topMeshSpacing > 0.0) {
+                val topAsProvided = (Math.PI * topMeshDia * topMeshDia / 4.0) * (1000.0 / topMeshSpacing)
                 rows.add(listOf(
-                    "③",
-                    "Top Support",
-                    safeMainDia.toInt().toString(),
-                    safeMainSpacing.toInt().toString(),
-                    "${(topBarLength * 1000).toInt()}",
-                    String.format("%.0f", topAsReq),
-                    String.format("%.0f", topAsProvided),
-                    String.format("%.1f", topAsProvided * topBarLength * 0.00785)
+                    "③", L_top_mesh_x, topMeshDia.toInt().toString(), topMeshSpacing.toInt().toString(),
+                    "${(mainLength * 1000).toInt()}", reqText(topMeshAsReqFromEngine ?: Double.NaN),
+                    String.format("%.0f", topAsProvided), String.format("%.1f", topAsProvided * mainLength * 0.00785)
                 ))
-            }
-            val shrinkageDia = 10.0
-            val shrinkageSpacing = (Math.PI * shrinkageDia * shrinkageDia / 4.0 * 1000.0 / shrinkageAsReq)
-                .coerceIn(150.0, 300.0)
-            val shrinkageAsProvided = (Math.PI * shrinkageDia * shrinkageDia / 4.0) * (1000.0 / shrinkageSpacing)
-            rows.add(listOf(
-                "④",
-                "Shrinkage §4-2-5",
-                shrinkageDia.toInt().toString(),
-                shrinkageSpacing.toInt().toString(),
-                "${(distLength * 1000).toInt()}",
-                String.format("%.0f", shrinkageAsReq),
-                String.format("%.0f", shrinkageAsProvided),
-                String.format("%.1f", shrinkageAsProvided * distLength * 0.00785)
-            ))
-            if (isHordi || isWaffle) {
-                val ribBarLen = (slabThickness * 0.7 * 1000).toInt().toString()
-                val safeRibSpacing = if (ribSpacing > 0) ribSpacing else 500.0
-                val ribAs = (Math.PI * safeMainDia * safeMainDia / 4.0) * (1000.0 / safeRibSpacing)
                 rows.add(listOf(
-                    "⑤",
-                    "Rib Bars",
-                    safeMainDia.toInt().toString(),
-                    safeRibSpacing.toInt().toString(),
-                    ribBarLen,
-                    String.format("%.0f", mainAsReq * 0.6),
-                    String.format("%.0f", ribAs),
-                    String.format("%.1f", ribAs * slabThickness * 0.7 * 0.00785)
+                    "④", L_top_mesh_y, topMeshDia.toInt().toString(), topMeshSpacing.toInt().toString(),
+                    "${(distLength * 1000).toInt()}", reqText(topMeshAsReqFromEngine ?: Double.NaN),
+                    String.format("%.0f", topAsProvided), String.format("%.1f", topAsProvided * distLength * 0.00785)
                 ))
             }
 
@@ -649,19 +640,19 @@ fun ProfessionalSlabDrawing(
 
             // ── Table Title bar ─────────────────────────────────────
             drawRect(color = palette.tableTitleBg, topLeft = Offset(tblLeft, rowY - 22f * density), size = Size(tblWidth, 22f * density))
-            dt("REINFORCEMENT SCHEDULE", tblLeft + tblWidth / 2f, rowY - cfg.annotationTextSmall, Color.White, 11f, bold = true)
+            dt(L_schedule, tblLeft + tblWidth / 2f, rowY - cfg.annotationTextSmall, Color.White, 11f, bold = true)
 
             // ── Header row ─────────────────────────────────────────
             drawRect(color = headerBg, topLeft = Offset(tblLeft, rowY), size = Size(tblWidth, headerRowH))
             val headers = listOf(
-                "Mark",
-                "Direction",
-                "Dia",
-                "Spacing",
-                "Length (mm)",
-                "As Req",
-                "As Prov",
-                "Weight (kg)"
+                L_mark,
+                L_direction,
+                L_dia,
+                L_spacing,
+                L_length_mm,
+                L_as_req,
+                L_as_prov,
+                L_weight_kg
             )
             var colX = tblLeft
             headers.forEachIndexed { idx, hdr ->
@@ -697,7 +688,7 @@ fun ProfessionalSlabDrawing(
             val totalSteelWeight = rows.sumOf { it.last().replace(",", ".").toDoubleOrNull() ?: 0.0 }
             drawRect(color = headerBg, topLeft = Offset(tblLeft, rowY), size = Size(tblWidth, totalsRowH))
             dt("Σ", tblLeft + colWidths[0] / 2f, rowY + totalsRowH / 2f + 4f * density, palette.totalsGold, 12f, bold = true)
-            dt("Total Steel Weight", tblLeft + colWidths[0] + colWidths[1] / 2f, rowY + totalsRowH / 2f + 4f * density, palette.totalsGold, 10f, bold = true)
+            dt(L_total_weight, tblLeft + colWidths[0] + colWidths[1] / 2f, rowY + totalsRowH / 2f + 4f * density, palette.totalsGold, 10f, bold = true)
             // Span empty cells
             var totX = tblLeft + colWidths[0] + colWidths[1]
             for (i in 2 until colWidths.size - 1) {
@@ -727,18 +718,19 @@ fun ProfessionalSlabDrawing(
         }
 
         // ── Responsive Title Block ───────────────────────────────
-        drawSheetAnnotations(
-            x = w - cfg.titleBlockWidth - margin * 0.3f,
-            y = h - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
-            summary = resultSummary
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
+            drawingTitle = L_title,
+            designCode = codeLabel,
+            right = w - margin * 0.3f,
+            // The reinforcement schedule fills the bottom band, so the result box sits right above it.
+            bottom = (if (viewMode == 0) h * 0.78f else h) - margin * 0.3f,
+            cfg = cfg
         )
-        drawResponsiveTitleBlock(
-            x = w - cfg.titleBlockWidth - margin * 0.3f,
-            y = h - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
-            drawingTitle = "Slab Detail",
-            designCode = codeLabel
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
 }

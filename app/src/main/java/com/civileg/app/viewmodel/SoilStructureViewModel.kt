@@ -37,6 +37,7 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         fcu: Double,
         fy: Double,
         embedmentDepthMm: Double,
+        horizontalForceKN: Double = 0.0,
         code: DesignCode
     ) {
         lastCode = code
@@ -55,7 +56,8 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     frictionAngleDeg = frictionAngleDeg,
                     fcu = fcu,
                     fy = fy,
-                    embedmentDepthMm = embedmentDepthMm
+                    embedmentDepthMm = embedmentDepthMm,
+                    horizontalForceKN = horizontalForceKN
                 )
                 val res = design.design(inputs)
                 _result.value = res
@@ -67,6 +69,11 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                 _isLoading.value = false
             }
         }
+    }
+
+    fun setInputError(message: String) {
+        _error.value = message
+        _result.value = null
     }
 
     fun reset() {
@@ -87,20 +94,28 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
         soilUnitWeightKNm3: Double,
         frictionAngleDeg: Double,
         embedmentDepthMm: Double,
+        cohesionKpa: Double? = null,
+        gwtDepthM: Double? = null,
         onComplete: (java.io.File?) -> Unit = {}
     ) {
         val res = _result.value ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
+                // The caller passes only what the user entered or the engine computed.
+                // NaN means "not entered": the generator must print "not entered" for a NaN
+                // cohesion or groundwater depth and must never substitute 0.0 or 5.0.
+                // The qUlt argument carries q_max, the max contact pressure from statics.
+                // The engine produces no ultimate capacity, so the label must read q_max.
                 val drawingBitmap = com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSoilBearingDrawing(
                     width = foundationWidthMm / 1000.0,
                     length = foundationLengthMm / 1000.0,
                     depth = embedmentDepthMm / 1000.0,
-                    cohesion = 0.0,
+                    cohesion = cohesionKpa ?: Double.NaN,
                     phi = frictionAngleDeg,
                     qUlt = res.bearing.maxPressureKpa,
                     qAllow = soilBearingCapacityKpa,
-                    gwt = 5.0,
+                    qMin = res.bearing.minPressureKpa,
+                    gwt = gwtDepthM ?: Double.NaN,
                     isSafe = res.isSafe
                 )
 
@@ -111,17 +126,20 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     "Column Load" to "$columnLoadKN kN",
                     "Bending Moment" to "$momentKNm kN.m",
                     "Allowable Soil Capacity" to "$soilBearingCapacityKpa kPa",
-                    "Embedment Depth" to "$embedmentDepthMm mm"
+                    "Embedment Depth" to "$embedmentDepthMm mm",
+                    "Soil Cohesion" to (cohesionKpa?.let { "${"%.1f".format(it)} kPa" } ?: "not entered"),
+                    "Groundwater Depth" to (gwtDepthM?.let { "${"%.2f".format(it)} m" } ?: "not entered")
                 )
 
                 val resultsMap = mapOf(
                     "Max Soil Pressure" to "${"%.1f".format(res.bearing.maxPressureKpa)} kPa",
                     "Min Soil Pressure" to "${"%.1f".format(res.bearing.minPressureKpa)} kPa",
                     "Average Pressure" to "${"%.1f".format(res.bearing.averagePressureKpa)} kPa",
-                    "Settlement" to "${"%.1f".format(res.settlement.totalSettlementMm)} mm",
-                    "F.S Overturning" to "${"%.2f".format(res.stability.factorOfSafetyOverturning)}",
-                    "F.S Sliding" to "${"%.2f".format(res.stability.factorOfSafetySliding)}",
-                    "F.S Bearing" to "${"%.2f".format(res.stability.factorOfSafetyBearing)}"
+                    "F.S Overturning" to com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning),
+                    "Verdict" to res.verdict,
+                    "Basis" to "Statics vs entered allowable pressure; selected design code not applied",
+                    "F.S Sliding" to (if (res.stability.factorOfSafetySliding.isInfinite()) "-" else "%.2f".format(res.stability.factorOfSafetySliding)),
+                    "q_allow / q_max" to "${"%.2f".format(res.stability.factorOfSafetyBearing)}"
                 )
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
@@ -135,7 +153,9 @@ class SoilStructureViewModel @Inject constructor() : ViewModel() {
                     designType = "Soil Structure",
                     inputs = inputsMap,
                     results = resultsMap,
-                    isSafe = res.isSafe,
+                    isSafe = false,
+                    // A failed bearing/no-tension check prints UNSAFE; otherwise the banner says "not confirmed", never SAFE.
+                    assessmentPending = res.bearingChecksPass,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,
                     openPdfOnComplete = true

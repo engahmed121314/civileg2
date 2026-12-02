@@ -21,6 +21,9 @@ object SlabDrawingPackageBuilder {
         memberMark: String = "S1",
         codeVersion: String = "ECP 203"
     ): ElementReinforcementLayout {
+        require(result.waffleReview == null && result.flexureResult.engineeringAcceptance) {
+            "Cannot issue fabrication drawing: slab assessment is incomplete or contains a partial waffle review"
+        }
         val layout = result.reinforcementLayout
 
         val shortSpan = 3000.0

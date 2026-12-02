@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,6 +39,15 @@ fun MasterBbsScreen(
 ) {
     val allEntries by viewModel.bbsEntries.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
+    val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
+    val designCount by viewModel.designCount.observeAsState(0)
+    val errorMessage by viewModel.errorMessage.observeAsState()
+
+    // BBS generation failures set errorMessage; without a snackbar they were invisible.
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let { snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long) }
+    }
 
     LaunchedEffect(projectId) {
         viewModel.loadProjectBbs(projectId)
@@ -46,9 +57,10 @@ fun MasterBbsScreen(
     val optimization = remember(combinedBbs) { BbsGenerator.optimizeCutting(combinedBbs) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { AppText("Project Master BBS", fontWeight = FontWeight.Bold) },
+                title = { AppText(stringResource(R.string.mbbs_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -71,7 +83,18 @@ fun MasterBbsScreen(
             ) {
                 item {
                     AppText(projectName, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                    AppText("Factory Fabrication List", style = MaterialTheme.typography.bodyMedium)
+                    AppText(stringResource(R.string.mbbs_subtitle), style = MaterialTheme.typography.bodyMedium)
+                }
+
+                if (beamsWithoutSchedule > 0) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
+                                AppText(stringResource(R.string.beam_bbs_unavailable_body), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
 
                 if (combinedBbs.isNotEmpty()) {
@@ -89,9 +112,11 @@ fun MasterBbsScreen(
                         BbsListItem(entry)
                     }
                 } else {
-                    item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
-                            AppText("No design data found for BBS generation.", color = Color.Gray)
+                    if (designCount == 0 || beamsWithoutSchedule == 0) {
+                        item {
+                            Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                                AppText(stringResource(if (designCount == 0) R.string.mbbs_no_data else R.string.mbbs_no_schedule_rows), color = Color.Gray)
+                            }
                         }
                     }
                 }
@@ -105,11 +130,11 @@ fun BbsListItem(entry: BbsEntry) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                AppText("Ø${entry.diameter} - Shape ${entry.shapeCode}", fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.mbbs_shape, entry.diameter.toString(), entry.shapeCode.toString()), fontWeight = FontWeight.Bold)
                 AppText("L = ${entry.totalLengthPerBar.toInt()} mm", fontSize = 12.sp, color = Color.Gray)
             }
             Column(horizontalAlignment = Alignment.End) {
-                AppText("Qty: ${entry.count}", fontWeight = FontWeight.Black)
+                AppText(stringResource(R.string.mbbs_qty, entry.count), fontWeight = FontWeight.Black)
                 AppText("${String.format(Locale.US, "%.1f", entry.totalWeightKg)} kg", fontSize = 11.sp)
             }
         }

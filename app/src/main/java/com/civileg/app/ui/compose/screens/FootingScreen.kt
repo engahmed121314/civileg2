@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
+import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -44,6 +46,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootin
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.viewmodel.CombinedFootingViewModel
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -69,7 +72,11 @@ import com.civileg.app.ui.theme.onColorFor
 fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onNavigateToStrap: () -> Unit = {},
+    onNavigateToPile: () -> Unit = {},
+    onNavigateToRaft: () -> Unit = {},
+    onNavigateToStrip: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -121,6 +128,9 @@ fun FootingScreen(
     
     // Combined Footing and Boundary Parameters
     var axialLoad2 by remember { mutableStateOf("1000") }
+    // Combined only. 600 mm is the depth the combined design has always used; it is now an input so a failing shear check can be answered by
+    // thickening instead of by the app silently changing a dimension the engineer signs.
+    var combinedThickness by remember { mutableStateOf("600") }
     var colDistance by remember { mutableStateOf("3.5") }
     var maxLeft by remember { mutableStateOf("") }
     var maxRight by remember { mutableStateOf("") }
@@ -130,6 +140,13 @@ fun FootingScreen(
     var excavationDepth by remember { mutableStateOf("1.5") }
     var workingSpace by remember { mutableStateOf("0.5") }
     var blindingThickness by remember { mutableStateOf("0.1") }
+
+    // Optional column data for the footing drawing (dowels, ties, height). Blank = NOT DEFINED on the sheet; never assumed.
+    var colBarDia by remember { mutableStateOf("") }
+    var colBarCount by remember { mutableStateOf("") }
+    var colTieDia by remember { mutableStateOf("") }
+    var colTieSpacing by remember { mutableStateOf("") }
+    var colHeight by remember { mutableStateOf("") }
 
     // Optional boundary limits: blank used to mean "no limit". Now an explicit checkbox decides.
     var limitLeftOn by remember { mutableStateOf(false) }
@@ -199,9 +216,17 @@ fun FootingScreen(
                                 DropdownMenuItem(
                                     text = { AppText(type.displayName) },
                                     onClick = {
-                                        if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                        selectedType = type
                                         expandedType = false
+                                        when (type) {
+                                            CalculatorEngine.FootingType.STRAP -> onNavigateToStrap()
+                                            CalculatorEngine.FootingType.PILE_CAP -> onNavigateToPile()
+                                            CalculatorEngine.FootingType.RAFT -> onNavigateToRaft()
+                                            CalculatorEngine.FootingType.STRIP -> onNavigateToStrip()
+                                            else -> {
+                                                if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
+                                                selectedType = type
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -245,6 +270,10 @@ fun FootingScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ValidatedNumberField(form, "axialLoad2", axialLoad2, stringResource(R.string.footing_pu2_label), { axialLoad2 = it; touch("axialLoad2") }, Modifier.weight(1f))
                         ValidatedNumberField(form, "colDistance", colDistance, stringResource(R.string.footing_distance_label), { colDistance = it; touch("colDistance") }, Modifier.weight(1f))
+                    }
+                    // Requested depth. The engine may raise it to its code minimum (ECP 203-2025 6-7-1 item 5, printed) and says so in the report.
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "combinedThickness", combinedThickness, stringResource(R.string.footing_thickness_label2), { combinedThickness = it; touch("combinedThickness") }, Modifier.weight(1f))
                     }
                 }
             }
@@ -297,16 +326,38 @@ fun FootingScreen(
                 }
             }
 
+            if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
+                item {
+                    AppText(stringResource(R.string.footing_col_starter_title), fontWeight = FontWeight.Bold)
+                    AppText(
+                        stringResource(R.string.footing_col_starter_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "colBarDia", colBarDia, stringResource(R.string.footing_col_bar_dia), { colBarDia = it; touch("colBarDia") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "colBarCount", colBarCount, stringResource(R.string.footing_col_bar_count), { colBarCount = it; touch("colBarCount") }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "colTieDia", colTieDia, stringResource(R.string.footing_col_tie_dia), { colTieDia = it; touch("colTieDia") }, Modifier.weight(1f))
+                        ValidatedNumberField(form, "colTieSpacing", colTieSpacing, stringResource(R.string.footing_col_tie_spacing), { colTieSpacing = it; touch("colTieSpacing") }, Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ValidatedNumberField(form, "colHeight", colHeight, stringResource(R.string.footing_col_height), { colHeight = it; touch("colHeight") }, Modifier.weight(1f))
+                    }
+                }
+            }
 
             item {
                 // LazyColumn item index per field (the combined-only row shifts later rows by one).
                 val shift = 1 // the combined-only row or the service-load row always occupies item 5
                 val fieldItemIndex = mapOf(
                     "colLength" to 2, "colWidth" to 2, "fcu" to 3, "fy" to 3,
-                    "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5,
+                    "axialLoad" to 4, "soilCapacity" to 4, "axialServiceLoad" to 5, "axialLoad2" to 5, "colDistance" to 5, "combinedThickness" to 5,
                     "maxLeft" to 5 + shift, "maxRight" to 5 + shift,
                     "barDiameter" to 6 + shift, "barSpacing" to 6 + shift,
-                    "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift
+                    "excavationDepth" to 8 + shift, "workingSpace" to 8 + shift, "blindingThickness" to 8 + shift,
+                    "colBarDia" to 10, "colBarCount" to 10, "colTieDia" to 10, "colTieSpacing" to 10, "colHeight" to 10
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FormErrorSummary(form)
@@ -319,6 +370,14 @@ fun FootingScreen(
                             if (combined) add("combined") else add("single")
                             if (limitLeftOn) add("left")
                             if (limitRightOn) add("right")
+                            // Optional column fields are validated only when something is typed in them (isolated footing only).
+                            if (selectedType == CalculatorEngine.FootingType.ISOLATED) {
+                                if (colBarDia.isNotBlank()) add("colBarDia")
+                                if (colBarCount.isNotBlank()) add("colBarCount")
+                                if (colTieDia.isNotBlank()) add("colTieDia")
+                                if (colTieSpacing.isNotBlank()) add("colTieSpacing")
+                                if (colHeight.isNotBlank()) add("colHeight")
+                            }
                         }
                         // Order = on-screen order. Only physical rules (positive / non-negative / whole);
                         // no code limits are invented here.
@@ -334,13 +393,19 @@ fun FootingScreen(
                                 // Engine runs the combined design only when p2 > 0 and distance > 0.
                                 FieldSpec("axialLoad2", axialLoad2, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("colDistance", colDistance, FieldKind.POSITIVE, group = "combined"),
+                                FieldSpec("combinedThickness", combinedThickness, FieldKind.POSITIVE, group = "combined"),
                                 FieldSpec("maxLeft", maxLeft, FieldKind.POSITIVE, group = "left"),
                                 FieldSpec("maxRight", maxRight, FieldKind.POSITIVE, group = "right"),
                                 FieldSpec("barDiameter", barDiameter, FieldKind.POSITIVE_INT),
                                 FieldSpec("barSpacing", barSpacing, FieldKind.POSITIVE),
                                 FieldSpec("excavationDepth", excavationDepth, FieldKind.NON_NEGATIVE),
                                 FieldSpec("workingSpace", workingSpace, FieldKind.NON_NEGATIVE),
-                                FieldSpec("blindingThickness", blindingThickness, FieldKind.NON_NEGATIVE)
+                                FieldSpec("blindingThickness", blindingThickness, FieldKind.NON_NEGATIVE),
+                                FieldSpec("colBarDia", colBarDia, FieldKind.POSITIVE, group = "colBarDia"),
+                                FieldSpec("colBarCount", colBarCount, FieldKind.POSITIVE_INT, group = "colBarCount", min = 4.0),
+                                FieldSpec("colTieDia", colTieDia, FieldKind.POSITIVE, group = "colTieDia"),
+                                FieldSpec("colTieSpacing", colTieSpacing, FieldKind.POSITIVE, group = "colTieSpacing"),
+                                FieldSpec("colHeight", colHeight, FieldKind.POSITIVE, group = "colHeight")
                             ),
                             activeGroups = groups
                         )
@@ -372,7 +437,19 @@ fun FootingScreen(
                             maxRight = checked.valueOrNull("maxRight")?.let { it * 1000.0 },
                             excavationDepthM = checked.value("excavationDepth"),
                             workingSpaceM = checked.value("workingSpace"),
-                            blindingThicknessM = checked.value("blindingThickness")
+                            blindingThicknessM = checked.value("blindingThickness"),
+                            // Only what was typed; a blank field stays 0 = NOT DEFINED on the drawing.
+                            // Absent for the single footing (the field is combined-only), where 600.0 is what the engine already used.
+                            combinedThickness = checked.valueOrNull("combinedThickness") ?: 600.0,
+                            column = if (selectedType == CalculatorEngine.FootingType.ISOLATED &&
+                                listOf("colBarDia", "colBarCount", "colTieDia", "colTieSpacing", "colHeight").any { checked.valueOrNull(it) != null }
+                            ) com.civileg.app.utils.ColumnStarterData(
+                                barDiaMm = checked.valueOrNull("colBarDia") ?: 0.0,
+                                barCount = checked.valueOrNull("colBarCount")?.toInt() ?: 0,
+                                tieDiaMm = checked.valueOrNull("colTieDia") ?: 0.0,
+                                tieSpacingMm = checked.valueOrNull("colTieSpacing") ?: 0.0,
+                                columnHeightMm = checked.valueOrNull("colHeight") ?: 0.0
+                            ) else null
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -388,7 +465,9 @@ fun FootingScreen(
                 
                 item {
                     // isOptimal is an unassessed default, never a verdict; the header follows the real safety checks only.
-                    val ecoColor = if (res.isSafe) Color(0xFFF57C00) else Color(0xFFC62828)
+                    // same rule as the drawing status box: a failing listed check outranks the engine's overall flag
+                    val footingFailed = com.civileg.app.ui.compose.components.drawings.footingListedChecksFailed(res)
+                    val ecoColor = if (!footingFailed) Color(0xFFF57C00) else Color(0xFFC62828)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
                         shape = RoundedCornerShape(16.dp)
@@ -405,7 +484,7 @@ fun FootingScreen(
                                             contentDescription = null, tint = ecoColor)
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (res.isSafe) stringResource(R.string.footing_safe_review)
+                                            if (!footingFailed) stringResource(R.string.footing_safe_review)
                                             else stringResource(R.string.footing_unsafe_review),
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor
@@ -427,12 +506,7 @@ fun FootingScreen(
                                         progress = { animatedRatio },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = when {
-                                            res.utilizationRatio > 1.0 -> Color.Red
-                                            res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
-                                            res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
-                                            else -> Color(0xFF2196F3)
-                                        },
+                                        color = if (footingFailed) Color.Red else Color(0xFF757575),
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
@@ -484,10 +558,13 @@ fun FootingScreen(
                 // BBS/BOQ are heavy pure functions: remember them so recomposition
                 // (typing, scrolling, snackbars) does not regenerate the tables.
                 item {
-                    // Bar bending schedule NOT ISSUED: bend-up/hook/anchorage/lap lengths have no verified code basis.
+                    // Bar bending schedule PRELIMINARY: cut lengths per SBC 304 tables on the drawing.
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AppText(
-                            "Bar bending schedule: NOT ISSUED. Cutting lengths (bends, hooks, anchorage, laps) have no verified code basis.",
+                            if (res.isCombined)
+                                "Bar bending schedule: PRELIMINARY. Bottom bars run the footing length and width less cover at both ends; top bars run the same length plus one 90 degree hook with a 12 phi tail (ECP 203-2025 Table 4-7; the design reference). No bend arc, no lap, no cut-off. Not for fabrication."
+                            else
+                                "Bar bending schedule: PRELIMINARY. Cutting lengths on the drawing use the SBC 304-CR-2018 hook, bend and lap tables (Table 25.3.1.5.1). Not for fabrication.",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                         )
                         AppText(
@@ -526,7 +603,7 @@ fun FootingScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                res.safetyChecks.forEach { check ->
+                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -534,21 +611,30 @@ fun FootingScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            if (check.isSafe) "✓" else if (check.notAssessed) "?" else "✗",
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                                            AppText(check.name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            AppText(localizedCheckName(check.name), fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.Medium)
                                             AppText(
-                                                "${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}",
+                                                if (check.notAssessed) "غير مقيّم / Not assessed" else "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
                                                 fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = if (check.notAssessed) Color(0xFFEF6C00) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                            if (check.notAssessed) {
+                                                res.assessmentIncomplete.orEmpty().forEach { reason ->
+                                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = Color(0xFFEF6C00))
+                                                }
+                                            }
                                         }
                                     }
+                                }
+                                // Nov 29 rule: not-computed checks get a plain note, no row.
+                                res.assessmentIncomplete.orEmpty().forEach { reason ->
+                                    AppText(reason, fontSize = MaterialTheme.typography.labelSmall.fontSize, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -630,9 +716,9 @@ fun FootingScreen(
                                     col2Depth = res.column1Size.second,
                                     longBottomDia = res.barDiameter.toDouble(),
                                     longBottomCount = res.barsX,
-                                    longTopDia = res.barDiameter.toDouble(),
+                                    longTopDia = res.topBarDiameter.toDouble(),
                                     longTopCount = res.reinforcementTopX,
-                                    transBottomDia = res.barDiameter.toDouble(),
+                                    transBottomDia = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
                                     transBottomCount = res.barsY,
                                     cover = res.coverMm,
                                     soilPressureMax = res.soilPressure,
@@ -643,7 +729,10 @@ fun FootingScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             } else {
-                                ProfessionalFootingDrawing(
+                                run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalFootingDrawing(
                                     footingType = footingTypeEnglish,
                                     footingLengthX = res.length.toDouble(),
                                     footingLengthY = res.width.toDouble(),
@@ -661,10 +750,13 @@ fun FootingScreen(
                                     col2X = col2XPos,
                                     soilPressureMax = res.soilPressure,
                                     soilPressureMin = res.soilPressure,
+                                    column = solvedInputs?.column,
+                                    fyMpa = solvedInputs?.fy ?: 0.0,
                                     viewMode = selectedViewMode,
                                     resultSummary = footingDrawingSummary(res),
                                     modifier = Modifier.fillMaxWidth()
                                 )
+            }
                             }
                         }
                     )
@@ -702,9 +794,9 @@ fun FootingScreen(
                             col2Depth = res.column1Size.second,
                             longBottomDia = res.barDiameter.toDouble(),
                             longBottomCount = res.barsX,
-                            longTopDia = res.barDiameter.toDouble(),
+                            longTopDia = res.topBarDiameter.toDouble(),
                             longTopCount = res.reinforcementTopX,
-                            transBottomDia = res.barDiameter.toDouble(),
+                            transBottomDia = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
                             transBottomCount = res.barsY,
                             cover = res.coverMm,
                             soilPressureMax = res.soilPressure,
@@ -715,7 +807,10 @@ fun FootingScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
-                        ProfessionalFootingDrawing(
+                        run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalFootingDrawing(
                             footingType = footingTypeEnglish,
                             footingLengthX = res.length.toDouble(),
                             footingLengthY = res.width.toDouble(),
@@ -733,10 +828,13 @@ fun FootingScreen(
                             col2X = col2XPos,
                             soilPressureMax = res.soilPressure,
                             soilPressureMin = res.soilPressure,
+                            column = solvedInputs?.column,
+                            fyMpa = solvedInputs?.fy ?: 0.0,
                             viewMode = 0,
                             resultSummary = footingDrawingSummary(res),
                             modifier = Modifier.fillMaxWidth()
                         )
+            }
                     }
                 }
             }

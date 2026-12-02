@@ -35,13 +35,15 @@ interface WaffleSlabDesign {
         ribSpacing: Double,
         clearSpan: Double,
         totalLoad: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Clear cover to longitudinal steel. Legacy direct callers used 20 cover + 8 nominal link allowance. */
+        clearCover: Double = 28.0,
+        /** Topping thickness, mm. Feeds the concrete-only shear eligibility of the code's rib clauses; 0 = not supplied. */
+        toppingThickness: Double = 0.0
     ): RibDesignResult
 
     /**
      * Design solid head (column head)
-     * C-1/C-32: headDepth added (0 = unknown, impl falls back to a documented
-     * assumption); axialLoad must be the FACTORED total load on the tributary area.
      */
     fun designSolidHead(
         fcu: Double,
@@ -51,13 +53,11 @@ interface WaffleSlabDesign {
         columnSize: Double,
         axialLoad: Double,
         moment: Double,
-        headDepth: Double = 0.0
+        totalDepth: Double = 0.0
     ): SolidHeadDesignResult
 
     /**
      * Punching shear check at solid head
-     * C-1/C-32: headDepth and columnDepth added (0 = fall back to columnSize /
-     * documented assumption); axialLoad must be the FACTORED total load.
      */
     fun checkPunchingShear(
         fcu: Double,
@@ -66,8 +66,7 @@ interface WaffleSlabDesign {
         columnSize: Double,
         axialLoad: Double,
         shear: Double,
-        headDepth: Double = 0.0,
-        columnDepth: Double = 0.0
+        totalDepth: Double = 0.0
     ): PunchingShearCheck
 
     /**
@@ -95,19 +94,56 @@ interface WaffleSlabDesign {
         val codeNotes: List<String> = emptyList(),
         val safetyChecks: List<SafetyCheckItem> = emptyList(),
         val ribDesign: RibDesignResult? = null,
+        /** Ribs spanning ly, under the explicitly scoped analysis load. */
+        val ribDesignY: RibDesignResult? = null,
         val solidHeadDesign: SolidHeadDesignResult? = null,
         val punchingShearCheck: PunchingShearCheck? = null,
         val deflectionCheck: FlatSlabDesign.DeflectionResult? = null,
         val concreteVolume: Double = 0.0,
         val steelWeight: Double = 0.0,
-        val cost: Double = 0.0
-    )
+        val cost: Double = 0.0,
+        /** Full engineering assessment, false for every currently supported scoped result. Known check failures still take priority in [verdict]. */
+        val assessed: Boolean = false,
+        /** Voids (domes) per direction and the void size e = S - bw, solid part X at each beam: the design reference layout. 0 = not assessed. */
+        val voidsAlongX: Int = 0,
+        val voidsAlongY: Int = 0,
+        val voidSizeMm: Double = 0.0,
+        val solidPartXMm: Double = 0.0,
+        val solidPartYMm: Double = 0.0,
+        /** True when [utilizationRatio] is not a real demand over resistance (a not-assessed 0.0 or a non-finite value): a display must not print it as a percentage. The ratio value itself is unchanged. */
+        val utilizationIsFailureMarker: Boolean = false
+    ) {
+        val hasFailedChecks: Boolean get() = safetyChecks.any { !it.passed && !it.informational }
+        /** Persisted by DesignRepository.saveWaffleSlabDesign inputData.assessment. */
+        val assessment: String get() = when {
+            hasFailedChecks -> "FAIL"
+            !assessed -> "INCOMPLETE"
+            isSafe -> "COMPLETE"
+            else -> "FAIL"
+        }
+        val verdict: String get() = when {
+            hasFailedChecks -> "FAIL: a calculated check failed; full design remains incomplete"
+            !assessed -> "NOT ASSESSED: full design incomplete"
+            isSafe -> "PASS"
+            else -> "FAIL"
+        }
+    }
 
     data class RibDesignResult(
         val flexureReinforcement: RebarResult,
         val shearReinforcement: ShearReinforcementResult,
         val isSafe: Boolean,
-        val utilizationRatio: Double
+        val utilizationRatio: Double,
+        val warnings: List<String> = emptyList(),
+        val codeNotes: List<String> = emptyList(),
+        /** Bars per row, bottom row first, as laid out in the rib (the design reference). Empty when no layout was made. */
+        val rowsPerRow: List<Int> = emptyList(),
+        /** Effective depth to the steel centroid that the capacity and the required area were both evaluated at, mm. */
+        val ribEffectiveDepthMm: Double = 0.0,
+        /** Shear demand the rib was checked against, kN. NaN when rib shear is not assessed. */
+        val shearDemandKn: Double = Double.NaN,
+        /** True when [utilizationRatio] is a stand-in (shear not computed, or a non-finite value), not a real ratio. Value unchanged. */
+        val utilizationIsFailureMarker: Boolean = false
     )
 
     data class SolidHeadDesignResult(
@@ -120,7 +156,9 @@ interface WaffleSlabDesign {
         val vu: Double,
         val vc: Double,
         val isSafe: Boolean,
-        val utilizationRatio: Double
+        val utilizationRatio: Double,
+        /** True when [utilizationRatio] is the fixed stand-in used for a head that does not enclose the column, or a non-finite value. Value unchanged. */
+        val utilizationIsFailureMarker: Boolean = false
     )
 
     // ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -142,6 +180,35 @@ interface WaffleSlabDesign {
         val liveLoad: Double = 3.0,        // kN/m2
         val deadLoad: Double = 3.0,        // kN/m2
         val clearCover: Double = 25.0,     // mm
-        val designCode: DesignCode = DesignCode.ECP
+        /** How the entered panel dimension becomes the rib span used in the analysis. */
+        val spanBasis: SpanBasis = SpanBasis.CENTRE_TO_CENTRE,
+        /** Width of the support at each side, mm. Needed when [spanBasis] is CLEAR, for the effective span of 6-2-1-1-1(a). */
+        val supportWidthMm: Double = 0.0,
+        val designCode: DesignCode = DesignCode.ECP,
+        /** How the slab is carried. Must be chosen by the user: only ON_BEAMS has scoped internal-rib checks. */
+        val supportCase: SupportCase = SupportCase.UNSPECIFIED
     )
+
+    enum class SupportCase { UNSPECIFIED, ON_BEAMS, ON_COLUMNS }
+
+    /** Centre-to-centre as entered, or a clear span that is turned into the ECP 203-2025 6-2-1-1-1(a) effective span. */
+    enum class SpanBasis { CENTRE_TO_CENTRE, CLEAR }
+
+    companion object {
+        /**
+         * Bars of one rib as a schedule line: count and diameter per rib, with the row arrangement when there is more than one row.
+         * A rib is not a bar at a spacing, so the rib spacing is never printed here.
+         */
+        fun ribBarText(rib: RibDesignResult): String {
+            val bars = rib.flexureReinforcement.bars
+            val dia = rib.flexureReinforcement.diameter
+            if (bars <= 0 || dia <= 0) return "no bars"
+            val split = if (rib.rowsPerRow.size > 1) " (" + rib.rowsPerRow.joinToString(" + ") + ")" else ""
+            return "$bars φ$dia per rib$split"
+        }
+
+        /** Result for a case the engine cannot assess: one reason, no verdict, no reinforcement. */
+        fun notAssessed(reason: String): WaffleSlabResult =
+            WaffleSlabResult(isSafe = false, utilizationRatio = 0.0, warnings = listOf("NOT ASSESSED: $reason"), assessed = false, utilizationIsFailureMarker = true)
+    }
 }

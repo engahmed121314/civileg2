@@ -22,7 +22,8 @@ object TrialRunManager {
             seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.C,
             importanceFactor = 1.0,
-            responseModificationFactor = 5.0
+            responseModificationFactor = 5.0,
+            buildingHeight = 15.0
         )
         report.append("1. حسابات الزلازل: القص القاعدي = ${String.format("%.2f", baseShear.baseShear)} kN\n")
 

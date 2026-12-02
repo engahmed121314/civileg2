@@ -115,9 +115,18 @@ class StrapFootingViewModel @Inject constructor(
 
     /** Standalone DXF sheet for the current strap footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val res = _result.value ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.generic(
-            "STRAP FOOTING", res.footing1.length, res.footing1.width
+        val r = _result.value ?: return null
+        if (r.coverMm <= 0.0 || r.distanceMm <= 0.0 || r.stirrupDiaMm <= 0.0 || r.stirrupSpacingMm <= 0.0) return null
+        fun pad(f: com.civileg.app.domain.calculations.utils.CalculatorEngine.FootingResult) =
+            com.civileg.app.utils.ElementDxfDrawings.StrapPad(f.length, f.width, f.thickness, f.barsX, f.barDiameter.toDouble(), f.reinforcementBottom.spacing)
+        return com.civileg.app.utils.ElementDxfDrawings.strapFootingSheet(
+            title = "STRAP FOOTING", distanceMm = r.distanceMm,
+            col1WidthMm = r.col1WidthMm, col1DepthMm = r.col1DepthMm, col2WidthMm = r.col2WidthMm, col2DepthMm = r.col2DepthMm,
+            pad1 = pad(r.footing1), pad2 = pad(r.footing2),
+            strapWidthMm = r.strapBeamWidth, strapDepthMm = r.strapBeamDepth, coverMm = r.coverMm,
+            topBars = r.strapTopReinforcement.numBars, topDiaMm = r.strapTopReinforcement.diameter.toDouble(),
+            bottomBars = r.strapBottomReinforcement.numBars, bottomDiaMm = r.strapBottomReinforcement.diameter.toDouble(),
+            stirrupDiaMm = r.stirrupDiaMm, stirrupSpacingMm = r.stirrupSpacingMm
         )
     }
 
@@ -141,7 +150,7 @@ class StrapFootingViewModel @Inject constructor(
                 val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 val file = File(dir, fileName)
                 
-                val drawingBitmap = pendingDrawingBitmap
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap
                 pendingDrawingBitmap = null  // consume after use
 
                 val codeName = when (lastCode) {
@@ -182,7 +191,6 @@ class StrapFootingViewModel @Inject constructor(
                         res, lastDistanceMm / 1000.0, "SF1"
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
                 onComplete(generated)

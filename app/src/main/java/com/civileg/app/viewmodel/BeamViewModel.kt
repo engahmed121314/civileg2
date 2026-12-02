@@ -170,31 +170,69 @@ class BeamViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current beam design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    /**
+     * The distinct cross-sections the current result can draw. The design gives ONE longitudinal bar set for the whole beam
+     * (no curtailment), so the only thing that differs along the span is the stirrup spacing: two sections (support zone and
+     * mid-span) when the two spacings differ, otherwise the single designed section.
+     */
+    fun drawingSectionCuts(): List<com.civileg.app.utils.BeamSectionCut> {
+        val res = _result.value ?: return emptyList()
+        val sup = res.stirrups.spacingAtSupport
+        return if (sup > 0.0 && kotlin.math.abs(sup - res.stirrups.spacing) > 1e-6)
+            listOf(com.civileg.app.utils.BeamSectionCut.SUPPORT, com.civileg.app.utils.BeamSectionCut.MID)
+        else listOf(com.civileg.app.utils.BeamSectionCut.A)
+    }
+
+    fun buildDxfDrawing(
+        forScreen: Boolean = false,
+        part: com.civileg.app.utils.BeamSheetPart = com.civileg.app.utils.BeamSheetPart.ALL,
+        sectionCut: com.civileg.app.utils.BeamSectionCut = com.civileg.app.utils.BeamSectionCut.A
+    ): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
-        if (!res.codeAcceptanceComplete) return null
-        val section = com.civileg.app.utils.ElementDxfDrawings.beamSection(
-            title = "BEAM ${lastSupportType.displayName}",
-            widthMm = res.width.toDouble(),
-            depthMm = res.depth.toDouble(),
+        // The file export is issued once every numeric check passes. While the code review still lists unresolved
+        // items the sheet and the PDF are stamped PRELIMINARY and print that list; they never show a safe status.
+        if (!res.isSafe && !forScreen) return null
+        if (res.reinforcementBottom.numBars <= 0 || res.span <= 0.0) return null
+        val supportSpacing = if (res.stirrups.spacingAtSupport > 0.0) res.stirrups.spacingAtSupport else res.stirrups.spacing
+        val section = com.civileg.app.utils.ElementDxfDrawings.beamSheet(
+            title = "BEAM ${lastSupportType.displayNameEn}",
+            widthMm = res.width,
+            depthMm = res.depth,
+            spanMm = res.span * 1000.0,
             coverMm = 50.0,
-            mainBarDiaMm = res.reinforcementBottom.diameter.toDouble(),
-            mainBarCount = res.reinforcementBottom.numBars,
+            bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
+            bottomCount = res.reinforcementBottom.numBars,
+            topDiaMm = res.reinforcementTop.diameter.toDouble(),
+            topCount = res.reinforcementTop.numBars,
             stirrupDiaMm = res.stirrups.diameter.toDouble(),
-            stirrupSpacingMm = res.stirrups.spacing.toDouble()
+            supportSpacingMm = supportSpacing,
+            midSpacingMm = res.stirrups.spacing,
+            supportZoneMm = res.stirrups.condensationZoneLength,
+            fyMpa = lastFy,
+            fcuMpa = lastFcu,
+            part = part,
+            sectionCut = sectionCut,
+            supportType = res.supportType,
+            reviewNotes = listOf(
+                "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
+                *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
+                "Cover 50 mm is the page default, not a verified exposure class",
+                "Bar values: SBC 304-CR-2018 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
+                "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)",
+                "Support zone length from the calc when given, else L/4 (derived)",
+                "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
+            )
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->
             section.exportToDxf(exporter)
-            exporter.addText(0.0, -2500.0, "BAR BENDING SCHEDULE NOT ISSUED - cutting lengths (hooks, anchorage, laps, bends) have no verified code basis", 120.0, "0_BBS_TABLE")
-            exporter.addText(0.0, -2750.0, "Section shows bar counts, diameters and stirrup spacing only. Not a complete reinforcement detail.", 100.0, "0_BBS_TABLE")
         }
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
-        if (_result.value?.codeAcceptanceComplete != true) {
-            _errorMessage.value = "Export pending: complete the listed case/code checks before issuing drawings or BBS."
+        if (_result.value?.isSafe != true) {
             onComplete(null)
             return
         }
@@ -208,7 +246,7 @@ class BeamViewModel @Inject constructor(
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
-            baseName = "Beam_${lastSupportType.displayName}",
+            baseName = "Beam_${lastSupportType.displayNameEn}",
             scope = viewModelScope,
             bbsEntries = bbs,
             onComplete = onComplete
@@ -217,8 +255,7 @@ class BeamViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val res = _result.value ?: return
-        if (!res.codeAcceptanceComplete) {
-            _errorMessage.value = "Export pending: complete the listed case/code checks before issuing drawings or BBS."
+        if (!res.isSafe) {
             onComplete(null)
             return
         }
@@ -242,7 +279,7 @@ class BeamViewModel @Inject constructor(
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
@@ -274,7 +311,7 @@ class BeamViewModel @Inject constructor(
                     "Span" to "${lastSpan} m",
                     "Width" to "${res.width} mm",
                     "Depth" to "${res.depth} mm",
-                    "Support" to lastSupportType.displayName,
+                    "Support" to lastSupportType.displayNameEn,
                     "f'cu" to "${lastFcu} MPa",
                     "fy" to "${lastFy} MPa",
                     "Dead Load" to "${lastDeadLoad} kN/m",
@@ -298,6 +335,7 @@ class BeamViewModel @Inject constructor(
                     "Steel Weight (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)" to "${String.format("%.1f", res.steelWeight)} kg",
                     "Bar Bending Schedule" to com.civileg.app.domain.calculations.utils.BbsGenerator.BEAM_BBS_UNAVAILABLE_REASON
                 )
+                res.shearCodeReview?.unresolved?.forEachIndexed { i, u -> resultsMap["Unresolved code item ${i + 1}"] = u }
                 
                 if (res.stirrups.zones.isNotEmpty()) {
                     res.stirrups.zones.forEachIndexed { i, zone ->
@@ -313,21 +351,21 @@ class BeamViewModel @Inject constructor(
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? - ${lastSupportType.displayName}",
-                    titleEn = "Beam Design Report - ${lastSupportType.displayName}",
+                    titleAr = "????? ????? ????? - ${lastSupportType.displayNameEn}",
+                    titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
-                    designType = "Beam (${lastSupportType.displayName})",
+                    designType = "Beam (${lastSupportType.displayNameEn})",
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    assessmentPending = !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateBeamBbs("B1", res, res.span * 1000.0)
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.beamRows(res, "B1"),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

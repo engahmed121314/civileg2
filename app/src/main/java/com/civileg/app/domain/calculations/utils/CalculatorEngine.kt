@@ -25,6 +25,7 @@ import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.PileDesignResult
+import com.civileg.app.domain.calculations.ecp.ECPSlab
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.calculations.ecp.SteelDesignEngine
 import com.civileg.app.domain.calculations.sbc.SBCSteelDesignEngine
@@ -204,8 +205,11 @@ class CalculatorEngine @Inject constructor(
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
          *  and the actual bar positions. While false, no consumer may present isSafe as a confirmed safe result. */
         val assessmentComplete: Boolean = false,
-        /** Always true now: the axial row is the concentric capacity and eccentric columns are decided by the P-M check. */
-        val axialAssessed: Boolean = true
+        /** False when the axial formula's own domain does not cover the case (ECP 203-2020 Eq. 4-12-a needs
+         *  e <= max(0.05t, 20 mm)). Then axialCapacity is 0 only as a placeholder and must be shown as "not assessed". */
+        val axialAssessed: Boolean = true,
+        /** As required by the engine for the applied loads (mm2), before bar selection. */
+        val astRequiredMm2: Double = 0.0
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -245,13 +249,21 @@ class CalculatorEngine @Inject constructor(
         val isCombined: Boolean = false,
         val distanceBetweenColumns: Double = 0.0,
         val reinforcementTopX: Int = 0,
+        /** Transverse bottom bar diameter (mm) of a combined footing; 0 = same as [barDiameter]. */
+        val transverseBarDiameter: Int = 0,
+        /** Top bar straight length (mm, cover to cover) and hook tail (mm, 0 = none); source text in [topLengthSource]. */
+        val topBarLength: Double = 0.0,
+        val topBarHookLength: Double = 0.0,
+        val topLengthSource: String = "",
         val topBarDiameter: Int = 16,
         val reinforcementTopY: Int = 0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         /** Minimum cover (mm) the engine used for the effective depth; drawings must show the same value. */
         val coverMm: Double = 70.0,
         /** Entered unfactored column load (kN) the bearing check used. Null on a record saved before this input existed: the basis is unknown, not reinterpreted. */
-        val serviceLoadKn: Double? = null
+        val serviceLoadKn: Double? = null,
+        /** Checks the engine could not compute (unsupported geometry). Not a failure and not a pass: the verdict stays pending, a computed failure still wins. */
+        val assessmentIncomplete: List<String> = emptyList()
     ) : Parcelable
 
     @Parcelize
@@ -268,7 +280,14 @@ class CalculatorEngine @Inject constructor(
         val steelWeight: Double,
         val utilizationRatio: Double,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList()
+        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        /** Echoed from the engine so the drawing shows what was computed; 0 = not recorded (no sheet drawn). */
+        val coverMm: Double = 0.0,
+        val stirrupDiaMm: Double = 0.0,
+        val stirrupSpacingMm: Double = 0.0,
+        val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
+        val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
+        val distanceMm: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -277,6 +296,8 @@ class CalculatorEngine @Inject constructor(
         val reinforcementMain: ReinforcementBar = ReinforcementBar(), val reinforcementSecondary: ReinforcementBar = ReinforcementBar(),
         val isSafe: Boolean = false, val concreteVolume: Double = 0.0, val steelWeight: Double = 0.0,
         val cost: Double = 0.0, val code: DesignCode = DesignCode.ECP,
+        /** Unit prices typed by the user (price per m3 of concrete, per kg of steel). Null = unpriced; cost is then 0.0. */
+        val unitPriceConcrete: Double? = null, val unitPriceSteel: Double? = null,
         val momentX: Double = 0.0, val momentY: Double = 0.0, val totalLoad: Double = 0.0,
         val punchingSafe: Boolean = true, val safetyChecks: List<DesignSafetyCheck> = emptyList(),
         val minThickness: Double = 0.0,
@@ -306,15 +327,43 @@ class CalculatorEngine @Inject constructor(
         val barBondClass: com.civileg.app.domain.entities.BarBondClass? = null,
         /** Deflection/serviceability qualification; FALSE = not assessed
          * (explicit absence, not a pass), even with a declared bond class. */
-        val serviceabilityAssessed: Boolean = false
+        val serviceabilityAssessed: Boolean = false,
+        /** Clear cover used by the engine for d; 0 = not recorded (legacy). The drawing must use this value. */
+        val coverMm: Double = 0.0,
+        /** Exposure class (ECP 203-2025 Table 4-13) the cover was taken for; 0 = not applicable/not recorded. */
+        val exposureClass: Int = 0,
+        /** Top mesh required for t > 160 mm (ECP 203-2025 6-2-1-2-3 item 9): provided bar, spacing 0 = none. */
+        val topMeshBar: ReinforcementBar = ReinforcementBar(),
+        val topMeshRequired: Double = 0.0,
+        /** SBC/ACI two-way: the long direction carries no designed moment and As,min governs (Table 8.6.1.1). False for every one-way slab and for ECP, so the page never says "As,min governs" where it is not true. */
+        val longAsMinGoverns: Boolean = false,
+        /** The user answer used for the ECP deflection-exemption conditions (4-3-1-3-1); false = not confirmed. Kept so a saved result shows what it was computed with. */
+        val deflectionConditionsConfirmed: Boolean = false,
+        /** Structured assessed-failure flag from the hordi engine (see SlabDesignResult.assessedFailure). NULL = not reported. */
+        val assessedFailure: Boolean? = null
     ) : Parcelable {
         /** Engineering acceptance: numeric aggregate AND every qualification
          * dimension. Derived, never persisted — it cannot drift from its
          * components and legacy payloads can never carry it. FALSE for all
          * current results because serviceability is unassessed. */
+        /** One verdict for the solid-slab page: every computed check passes AND serviceability is assessed. A failing check is a FAIL regardless of this. */
+        val verdictComplete: Boolean
+            get() = isSafe && serviceabilityAssessed
+
+        /** Explicit three-state status for storage and lists: a false "safe" flag alone cannot tell a known failure from an incomplete assessment. */
+        val assessment: SlabAssessment
+            get() = when {
+                !isSafe -> SlabAssessment.FAIL
+                !serviceabilityAssessed -> SlabAssessment.INCOMPLETE
+                else -> SlabAssessment.COMPLETE
+            }
+
         val engineeringAcceptance: Boolean
             get() = isSafe && bondClassAssessed && serviceabilityAssessed && barBondClass != null && barBondClass != com.civileg.app.domain.entities.BarBondClass.UNKNOWN
     }
+
+    /** FAIL = a computed check fails (outranks everything); INCOMPLETE = every computed check passes but a required check is not assessed; COMPLETE = all required checks done and passing. */
+    enum class SlabAssessment { COMPLETE, INCOMPLETE, FAIL }
 
     @Parcelize
     data class StairResult(
@@ -367,18 +416,30 @@ class CalculatorEngine @Inject constructor(
         val fcu: Double = 25.0,
         val fy: Double = 400.0,
         val suggestions: List<String> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList()
+        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        /** Cover used by the tank engines (mm); 0 = not recorded. */
+        val coverMm: Double = 0.0,
+        /** Wall bars by direction (rectangular: vertical = main, horizontal = distribution; circular: horizontal = hoop). */
+        val wallVerticalBar: ReinforcementBar = ReinforcementBar(),
+        val wallHorizontalBar: ReinforcementBar = ReinforcementBar(),
+        /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
+        val codeAcceptanceComplete: Boolean = true,
+        /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
+        val floorSupportConfirmed: Boolean = false
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
         val capacityM3: Double get() = capacity
         val pressure: Double get() = waterPressure
-        val safetyCheck: String get() = if(isSafe) "SAFE" else "UNSAFE"
+        /** A real failed check outranks an incomplete assessment: UNSAFE, else NOT ASSESSED, else SAFE. */
+        val safetyCheck: String get() = if (!isSafe) "UNSAFE" else if (!codeAcceptanceComplete) "NOT ASSESSED" else "SAFE"
         }
 
     @Parcelize
     data class RetainingWallResult(
         val height: Double, val stemThickness: Double, val baseWidth: Double,
+        val stemTopThicknessMm: Double = 0.0, val baseThicknessMm: Double = 0.0,
+        val toeLengthMm: Double = 0.0, val heelLengthMm: Double = 0.0,
         val stemReinforcement: ReinforcementBar, val baseReinforcement: ReinforcementBar,
         val safetyChecks: List<DesignSafetyCheck> = emptyList(), val isSafe: Boolean,
         val concreteVolume: Double, val steelWeight: Double, val cost: Double, val code: DesignCode,
@@ -396,7 +457,11 @@ class CalculatorEngine @Inject constructor(
         val minBearingPressure: Double = 0.0,
         val bearingFS: Double = 0.0,
         val suggestions: List<String> = emptyList(),
-        val calculationSteps: @RawValue List<CalculationStep> = emptyList()
+        val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
+        // Geometry and bars the drawing needs, taken from the same values the engine designed with (mm). 0 / null = not recorded.
+        val coverMm: Double = 0.0,
+        val heelReinforcement: ReinforcementBar? = null,
+        val stemDistribution: ReinforcementBar? = null
     ) : Parcelable
 
     // SteelMemberResult moved to SteelEntities.kt
@@ -433,6 +498,8 @@ class CalculatorEngine @Inject constructor(
         val timePeriod: Double = 0.0, val spectralAcceleration: Double = 0.0,
         val forcesPerFloor: Map<Int, Double> = emptyMap(),
         val isSafe: Boolean, val code: DesignCode,
+        /** "FAIL" = a source-supported check failed; "INCOMPLETE" = required checks not assessed. isSafe is false for both: do not display INCOMPLETE as a known failure. */
+        val status: String = "INCOMPLETE",
         val zone: Double = 0.0,
         val importance: Double = 1.0,
         val reductionFactor: Double = 5.0,
@@ -862,7 +929,8 @@ class CalculatorEngine @Inject constructor(
         val bay = inputs.baySpacing
         val length = inputs.length
 
-        val colSection = inputs.overrideColumnSection ?: SteelSectionType.ISection(h = 300.0, bf = 300.0, tf = 14.0, tw = 8.5, grade = SteelGrade.ST37, customName = "HEA 300")
+        // No default column: none entered means the column is not designed (the former HEA 300 was an unchecked assumption).
+        val colSection: SteelSectionType? = inputs.overrideColumnSection
         // Default rafter: the lightest IPE that passes deflection (L/250, service live load) and the flexure and
         // shear checks of the same member model used below, so the default case is not a built-in FAIL. When none of
         // the listed IPE passes, the largest is used and the result fails honestly. A user override is never replaced.
@@ -881,7 +949,8 @@ class CalculatorEngine @Inject constructor(
                 defl <= allowSel && flex <= 1.0 && shear <= 1.0
             } ?: all.last()
         }
-        val purlinSection = inputs.overridePurlinSection ?: SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160")
+        // No default purlin: none entered means purlins are not designed.
+        val purlinSection: SteelSectionType? = inputs.overridePurlinSection
 
         val wu = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
@@ -897,38 +966,44 @@ class CalculatorEngine @Inject constructor(
         val purlinsPerRafter = ceil(rafterLen / purlinSpacing).toInt() * 2
         val totalPurlinLen = purlinsPerRafter * length
 
-        val frameWeightTons = (2 * eave * colSection.area * 7850.0 + 2 * rafterLen * rafSection.area * 7850.0) / 1e9 * numFrames
+        val frameWeightTons = ((colSection?.let { 2 * eave * it.area * 7850.0 } ?: 0.0) + 2 * rafterLen * rafSection.area * 7850.0) / 1e9 * numFrames
         // Real per-member weights from section area (mm2) x length (mm) x 7850 kg/m3 -> tons
-        val columnWeightTons = 2 * eave * colSection.area * 7850.0 / 1e9 * numFrames
+        val columnWeightTons = (colSection?.let { 2 * eave * it.area * 7850.0 } ?: 0.0) / 1e9 * numFrames
         val rafterWeightTons = 2 * rafterLen * rafSection.area * 7850.0 / 1e9 * numFrames
-        val purlinWeightTons = totalPurlinLen * (purlinSection.area * 7850.0 / 1e6) / 1000.0
+        val purlinWeightTons = if (purlinSection == null || !inputs.usePurlins) 0.0 else totalPurlinLen * (purlinSection.area * 7850.0 / 1e6) / 1000.0
         val totalWeightTons = frameWeightTons + purlinWeightTons
 
         val claddingArea = 2.0 * span * eave + 2.0 * length * eave + 2.0 * rafterLen * length
         val weightPerM2 = (totalWeightTons * 1000.0) / (span * length)
-        val cost = totalWeightTons * 1000.0 * 2.5
+        // Cost is NOT ISSUED (null): no verified unit rate. The former 2.5/kg was an unsourced constant.
 
         // Code-specific, real-grade member checks (previously hardcoded fy=240 for every code/section).
-        val (colAxialUtil, _, colShearUtil) = steelMemberUtilizations(
+        // Column: axial and shear only, and only for an ENTERED section. Frame moments are not analysed.
+        val (colAxialUtil, _, colShearUtil) = if (colSection == null) Triple(0.0, 0.0, 0.0) else steelMemberUtilizations(
             colSection, colSection.grade, maxAxial, 0.0, maxShear, eave * 1000.0, eave * 1000.0, inputs.code
         )
         val (_, rafFlexUtil, rafShearUtil) = steelMemberUtilizations(
             rafSection, rafSection.grade, 0.0, maxMoment, maxShear, span * 1000.0, bay * 1000.0, inputs.code
         )
 
+        // One verdict: deflection, rafter flexure and shear, and column axial/shear must all pass (utilisation <= 1.0).
+        // The utilisations come from the existing code-specific member functions above; no new number is introduced.
+        val frameChecksPass = maxDeflection <= allowableDef && rafFlexUtil <= 1.0 && rafShearUtil <= 1.0 &&
+            colAxialUtil <= 1.0 && colShearUtil <= 1.0
+
         val mainFrame = MainFrameResult(
             columnSection = colSection, rafterSection = rafSection,
             maxMoment = maxMoment, maxShear = maxShear, maxAxial = maxAxial,
             maxDeflection = maxDeflection, allowableDeflection = allowableDef,
-            isSafe = maxDeflection <= allowableDef,
+            isSafe = frameChecksPass,
             utilizationMoment = rafFlexUtil, // measured ratio, not clamped
             utilizationShear = max(rafShearUtil, colShearUtil),
             utilizationAxial = colAxialUtil
         )
 
         val secondary = SecondaryMembersResult(
-            purlinSection = purlinSection, girtSection = purlinSection, bracingSection = purlinSection,
-            purlinCount = purlinsPerRafter * numBays, isSafe = true
+            purlinSection = purlinSection, bracingSection = inputs.overrideBraceSection,
+            purlinCount = purlinsPerRafter * numBays
         )
 
         val weldedConn = ConnectionType.Welded(weldType = WeldType.FILLET, weldSize = 8.0, weldLength = 200.0, electrodeType = ElectrodeType.E70XX)
@@ -950,17 +1025,46 @@ class CalculatorEngine @Inject constructor(
             FootingPlanPreliminary(true, null, pService, soilQ, area, ceil(sqrt(area) * 1000.0 / 50.0) * 50.0)
         }
 
+        val notDesigned = buildList {
+            add("Wind: NOT DESIGNED (SBC 301-CR-2018 Ch.26-28 not implemented; the entered wind speed is not used)")
+            if (inputs.snowLoad > 0.0) {
+                if (inputs.code == DesignCode.SBC) add("Snow input not used: SBC 301-CR-2018 Ch.7 states snow loads are not applicable to KSA")
+                else add("Snow: NOT DESIGNED (the entered snow load is not used for ${inputs.code.displayName})")
+            }
+            add("Cost: NOT ISSUED (no verified unit rates)")
+            if (colSection == null) add("Column: NOT DESIGNED (no section entered)")
+            else add("Column: entered section, axial and shear checks only; bending and frame action are not analysed")
+            if (purlinSection == null && inputs.usePurlins) add("Purlins: NOT DESIGNED (no section entered); purlin weight excluded")
+            else if (purlinSection != null && inputs.usePurlins) add("Purlins: entered section, no purlin check is run")
+            if (inputs.useBracing && inputs.overrideBraceSection == null) add("Bracing: NOT ISSUED (no brace section entered)")
+            add("Connections, base plates and anchor bolts: NOT DESIGNED")
+            add("Section properties come from a plate-model approximation of the shape (e.g. HEA 100 area 2000 vs catalog 2120 mm2), so weights and capacities are approximate, not a verified takeoff; local and lateral-torsional buckling are not checked")
+            if (colSection == null || (purlinSection == null && inputs.usePurlins)) add("Steel weight and the footing self-weight share exclude the undesigned members")
+        }
+
         return SteelWarehouseAnalysisResult(
             footingPreliminary = footing,
             bracing = com.civileg.app.domain.calculations.steel.WarehouseBracing.compute(
-                bay, eave, numBays, secondary.bracingSection, inputs.bracedBays, inputs.bracingLateralLoadKn,
+                bay, eave, numBays, inputs.overrideBraceSection, inputs.bracedBays, inputs.bracingLateralLoadKn,
                 inputs.code, inputs.braceFyMpa, inputs.braceFuMpa, inputs.braceNetAreaMm2),
             mainFrame = mainFrame, secondaryMembers = secondary, connections = connections,
             totalWeight = totalWeightTons, totalCladdingArea = claddingArea, weightPerM2 = weightPerM2,
-            resultsByCode = inputs.code.displayName, safetyStatus = maxDeflection <= allowableDef,
-            recommendations = if (maxDeflection > allowableDef) listOf("Increase rafter section height to control deflection") else emptyList(),
-            materialTakeoff = mapOf("Columns (${colSection.sectionName})" to columnWeightTons, "Rafters (${rafSection.sectionName})" to rafterWeightTons, "Purlins (${purlinSection.sectionName})" to purlinWeightTons),
-            estimatedTotalCost = cost, costPerM2 = cost / (span * length)
+            resultsByCode = inputs.code.displayName, safetyStatus = frameChecksPass,
+            recommendations = buildList {
+                if (maxDeflection > allowableDef) add("Increase rafter section height to control deflection")
+                if (rafFlexUtil > 1.0) add("Rafter flexure utilisation ${"%.2f".format(rafFlexUtil)} exceeds 1.0: increase the rafter section")
+                if (rafShearUtil > 1.0) add("Rafter shear utilisation ${"%.2f".format(rafShearUtil)} exceeds 1.0: increase the rafter section")
+                if (colAxialUtil > 1.0) add("Column axial utilisation ${"%.2f".format(colAxialUtil)} exceeds 1.0: increase the column section")
+                if (colShearUtil > 1.0) add("Column shear utilisation ${"%.2f".format(colShearUtil)} exceeds 1.0: increase the column section")
+            },
+            materialTakeoff = buildMap {
+                if (colSection != null) put("Columns (${colSection.sectionName})", columnWeightTons)
+                put("Rafters (${rafSection.sectionName})", rafterWeightTons)
+                if (purlinSection != null && inputs.usePurlins) put("Purlins (${purlinSection.sectionName})", purlinWeightTons)
+            },
+            notDesigned = notDesigned,
+            weightBasis = listOfNotNull(if (colSection != null) "columns" else null, "rafters", if (purlinSection != null && inputs.usePurlins) "purlins" else null).joinToString(", ") + " only",
+            estimatedTotalCost = null, costPerM2 = null
         )
     }
 
@@ -982,7 +1086,7 @@ class CalculatorEngine @Inject constructor(
                 e.key.startsWith("Rafters") -> "Structural Beams"
                 else -> "Secondary Members"
             }
-            BOMItem(e.key, cat, e.value, "Tons", e.value * 1000.0, 0.0)
+            BOMItem(e.key, cat, e.value, "Tons", e.value * 1000.0, null)
         }
         return SteelWarehouseProResult(
             codeName = inputs.code.displayName,
@@ -997,11 +1101,9 @@ class CalculatorEngine @Inject constructor(
             utilization = basicRes.mainFrame.utilizationMoment,
             compressionZone = "Top Flange in Midspan",
             tensionZone = "Bottom Flange in Midspan",
-            notes = listOf("Design performed according to ${inputs.code.displayName}", "Cost: NOT ISSUED (no verified unit rates)"),
+            notes = listOf("Design performed according to ${inputs.code.displayName}", "Cost: NOT ISSUED (no verified unit rates)", "Weights are PARTIAL (${basicRes.weightBasis}) and approximate (plate-model section areas, not catalog weights)") + basicRes.notDesigned,
             billOfMaterials = bom,
-            totalCost = 0.0, // NOT ISSUED: no verified unit rates
-            durationWeeks = 8,
-            safetyScore = if (basicRes.safetyStatus) 95.0 else 60.0
+            totalCost = null // NOT ISSUED: no verified unit rates
         )
     }
 
@@ -1020,9 +1122,10 @@ class CalculatorEngine @Inject constructor(
         InputGuard.nonNegative("my", my)
         InputGuard.positive("clearHeight", clearHeight)
 
-        require(autoOptimize && manualNumBars == null) {
-            "Manual column reinforcement is not implemented on this calculation path. No automatic result may be issued as a manual-bar check."
-        }
+        // Custom bars: the count and diameter are applied to the engine's own required steel below, so every capacity
+        // check uses the chosen steel. The fit rules (ColumnBarFit) are checked by the caller before this point.
+        val manualBars: Int? = if (!autoOptimize) manualNumBars else null
+        require(autoOptimize || manualBars != null) { "Custom reinforcement needs a bar count." }
         val domainCode = code
         val engine = CalculationFactory.getColumnDesign(domainCode)
 
@@ -1038,7 +1141,7 @@ class CalculatorEngine @Inject constructor(
         // ── Slenderness: λ = l0 / (h/√12) ──
         // ECP 203 §4-2-3 uses 15 for braced columns; ACI 318 §6.2.5 / SBC 304 use 22.
         val minDimension = if (isCircular) width else min(width, depth)
-        // ECP 203-2025 Eq 6-32 (PDF 233, p.6-42): i = 0.30 b (rect), 0.25 D (circ); Table 6-7 (PDF 234, p.6-43) lambda_i limit 50 braced.
+        // ECP 203-2025 Eq 6-32: i = 0.30 b (rect), 0.25 D (circ); Table 6-7 lambda_i limit 50 braced.
         // Bracing is not an input here, so braced is assumed as before. UNTESTED.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) {
             if (isCircular) com.civileg.app.domain.calculations.ecp.EcpColumnRules.radiusCircular(width)
@@ -1047,6 +1150,9 @@ class CalculatorEngine @Inject constructor(
         val slenderness = clearHeight / radiusOfGyration.coerceAtLeast(1.0)
         val slendernessLimit = if (domainCode == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.EcpColumnRules.shortLimitLambdaI(true) else 22.0
         val isSlender = slenderness > slendernessLimit
+
+        // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
+        val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
 
         // First pass with the un-magnified moments.
         var designMx = mx
@@ -1073,7 +1179,7 @@ class CalculatorEngine @Inject constructor(
             momentMagnifier = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
                 fcu = fcu, width = width, depth = depth,
-                reinforcementArea = res.astProvided, isCircular = isCircular
+                reinforcementArea = manualArea ?: res.astProvided, isCircular = isCircular
             )
             if (momentMagnifier > 1.0 && momentMagnifier.isFinite()) {
                 designMx *= momentMagnifier
@@ -1082,14 +1188,38 @@ class CalculatorEngine @Inject constructor(
             }
         }
 
+        if (manualBars != null) {
+            val chosenArea = manualArea ?: 0.0
+            // Ties follow the ENTERED bar diameter with the same rules the automatic design uses per code
+            // (ECP 203-2025 Sec 6-4-7 (g,h); SBC 304-CR-18 25.7.2.1-25.7.2.2, ACI rule as SBC).
+            val barD = preferredDiameter.toDouble()
+            val manualTieDia: Double
+            val manualTieSpacing: Double
+            if (domainCode == DesignCode.ECP) {
+                manualTieDia = max(10.0, com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMinDia(barD))
+                manualTieSpacing = min(com.civileg.app.domain.calculations.ecp.EcpColumnRules.tieMaxSpacing(barD), engine.getMaxSpacing())
+            } else {
+                manualTieDia = if (barD <= 32.0) 10.0 else 12.0
+                manualTieSpacing = minOf(16.0 * barD, 48.0 * manualTieDia, minDimension, 300.0)
+                    .coerceIn(engine.getMinSpacing(), engine.getMaxSpacing())
+            }
+            res = res.copy(
+                tiesDiameter = manualTieDia, tiesSpacing = manualTieSpacing,
+                numberOfBars = manualBars, barDiameter = preferredDiameter.toDouble(), astProvided = chosenArea,
+                isSafe = res.isSafe && chosenArea >= res.astRequired - 1e-6
+            )
+        }
+
         // ── Axial capacity (kN). For circular columns the engine uses b×h, so pass an
         // equivalent depth that reproduces πD²/4 instead of D².
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
-        // The axial row is the concentric capacity (ECP Eq 4-12-a / ACI-SBC Po) with the bars provided. Eccentric columns
-        // (e above max(0.05 t, 20 mm)) are governed by the P-M interaction moment check below, which stays in the verdict,
-        // so every column has an axial value and no "not assessed" state is produced.
-        val axialAssessed = true
-        val axialCapacity = engine.calculateAxialCapacity(
+        // ECP 203-2020 Eq. 4-12-a only covers e <= max(0.05t, 20 mm): outside it the axial capacity is NOT ASSESSED.
+        val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
+        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
+        val ecpEccentricityLimitMm = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(
+            if (isCircular) width else if (abs(designMx) >= abs(designMy)) depth else width)
+        val axialAssessed = !(domainCode == DesignCode.ECP && ecpEccentricityMm > ecpEccentricityLimitMm + 1e-9)
+        val axialCapacity = if (!axialAssessed) 0.0 else engine.calculateAxialCapacity(
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
             reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
         )
@@ -1138,7 +1268,7 @@ class CalculatorEngine @Inject constructor(
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
         val mainSteelWeight = res.astProvided * clearHeight * 7850.0 / 1e9
         val steelWeight = mainSteelWeight + tieWeight
-        val cost = concreteVolume * 120.0 + steelWeight * 1.5
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // Second-order validity: an unstable column (Pu >= Pcr) has no valid design. ACI 318M-14 / SBC 304
         // 6.2.6 also limit Mu with second-order effects to 1.4 x the first-order Mu.
@@ -1150,6 +1280,8 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
+            if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
+            if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2020 Eq. 4-12-a. Use a full P-M interaction check.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
             else if (domainCode != DesignCode.ECP && momentMagnifier > 1.4 + 1e-9) add("CHECK NOT COVERED: delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. ACI/SBC 6.2.6 limits second-order Mu to 1.4 x first-order Mu when slenderness cannot be neglected; bracing and M1/M2 are not modelled, so applicability is unverified and this does not change the result.")
             if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
@@ -1206,6 +1338,7 @@ class CalculatorEngine @Inject constructor(
                 else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
             axialAssessed = axialAssessed,
+            astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.",
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
@@ -1333,10 +1466,10 @@ class CalculatorEngine @Inject constructor(
         slenderness: Double, slendernessLimit: Double, momentMagnifier: Double,
         axialCapacity: Double, reinforcementPercent: Double
     ): List<CalculationStep> {
-        val ref = when (code) {
-            DesignCode.ECP -> "ECP 203-2020 §4-2"
-            DesignCode.ACI -> "ACI 318-19 §22.4"
-            DesignCode.SBC -> "SBC 304-2018 §4"
+        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
+            DesignCode.ECP -> "${code.version} §4-2"
+            DesignCode.ACI -> "${code.version} §22.4"
+            DesignCode.SBC -> "${code.version} §4"
         }
         val mResultant = sqrt(mx * mx + my * my)
         val eMm = if (puDesign > 0) mResultant / puDesign * 1000.0 else 0.0
@@ -1550,7 +1683,7 @@ class CalculatorEngine @Inject constructor(
         val stirrupWeight = numStirrups * singleStirrupWeight
 
         val totalSteelWeight = topBarWeight + bottomBarWeight + stirrupWeight
-        val cost = concreteVolume * 120.0 + totalSteelWeight * 1.5
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
@@ -1564,10 +1697,10 @@ class CalculatorEngine @Inject constructor(
             shearReview.checks.filterNot { it.passed }.map { "${it.name}: ${it.value} ${it.unit}; limit ${it.limit}. ${it.redesign} [${it.clause}]" } +
             shearReview.unresolved.map { "PRELIMINARY: $it" }).distinct()
         val codeNotes = (topRes.codeNotes + bottomRes.codeNotes + shearRes.codeNotes).distinct()
-        val ref = when (code) {
-            DesignCode.ECP -> "ECP 203-2020 §4"
-            DesignCode.ACI -> "ACI 318M-14 §9"
-            DesignCode.SBC -> "SBC 304-2018 §9"
+        val ref = when (code) {   // edition text follows the selected code (DesignCode.version), not a hardcoded year
+            DesignCode.ECP -> "${code.version} §4"
+            DesignCode.ACI -> "${code.version} §9"
+            DesignCode.SBC -> "${code.version} §9"
         }
         val steps = listOf(
             CalculationStep(
@@ -1669,7 +1802,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -1697,11 +1830,17 @@ class CalculatorEngine @Inject constructor(
                     designMoment = muRib, designShear = vuRib, loadCombination = LoadCombination.DEAD_LIVE
                 )
                 
+                // Structured, topping-independent ECP geometry failures (clear width, rib width): real, not assumed.
+                val hordiGeometryFailed = domainCode == DesignCode.ECP && ribWidth > 0 && ribSpacing > 0 && ts > 50.0 &&
+                    com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
+                        .take(2).any { !it.passed }
                 val concreteVol = lx * ly * ts / 1000.0
                 val steelW = res.providedReinforcement * lx * ly * 7850.0 / 1e6
-                val costVal = concreteVol * 120.0 + steelW * 1.5
+                // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
+                val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
 
                 return SlabResult(
+                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                     type = type, thickness = ts, isSafe = res.isSafe, code = code,
                     reinforcementMain = ReinforcementBar(spacing = res.barSpacing, diameter = res.barDiameter.toInt()),
                     momentX = muRib, utilizationRatio = res.utilizationRatio,
@@ -1711,7 +1850,7 @@ class CalculatorEngine @Inject constructor(
                         add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
-                            // ECP 203-2025 6-2-2-2-1 (printed p. 6-14): the same rules the dedicated Hordi screen enforces.
+                            // ECP 203-2025 6-2-2-1 (printed p. 6-14): the same rules the dedicated Hordi screen enforces.
                             if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
                                 com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
                                     .filterNot { it.passed }
@@ -1723,7 +1862,8 @@ class CalculatorEngine @Inject constructor(
                     bondClassAssessed = res.bondClassAssessed,
                     barBondClass = res.barBondClass,
                     // Topping is assumed, so no qualification can be complete on this path.
-                    serviceabilityAssessed = false
+                    serviceabilityAssessed = false,
+                    assessedFailure = if (hordiGeometryFailed) true else res.assessedFailure
                 )
             }
 
@@ -1744,22 +1884,17 @@ class CalculatorEngine @Inject constructor(
                     fy = fy,
                     liveLoad = liveLoad,
                     deadLoad = deadLoad,
-                    designCode = domainCode
+                    designCode = domainCode,
+                    supportCase = WaffleSlabDesign.SupportCase.ON_COLUMNS
                 )
 
                 val waffleResult = waffleDesign.design(waffleInput)
 
-                val concreteVol = waffleResult.concreteVolume.let { if (it > 0.0) it else lx * ly * ts / 1000.0 }
-                val steelW = waffleResult.steelWeight.let { if (it > 0.0) it else {
-                    val ribArea = waffleResult.ribDesign?.flexureReinforcement?.providedArea ?: 0.0
-                    val headArea = waffleResult.solidHeadDesign?.flexureReinforcement?.providedArea ?: 0.0
-                    (ribArea + headArea) * lx * ly * 7850.0 / 1e6
-                }}
-                val costVal = waffleResult.cost.let { if (it > 0.0) it else concreteVol * 120.0 + steelW * 1.5 }
-
-                val ribDesign = waffleResult.ribDesign
-                val barSpacing = ribDesign?.flexureReinforcement?.spacing?.toDouble() ?: 200.0
-                val barDiameter = ribDesign?.flexureReinforcement?.diameter ?: 16
+                val concreteVol = waffleResult.concreteVolume
+                val steelW = waffleResult.steelWeight
+                val costVal = 0.0
+                val barSpacing = 0.0
+                val barDiameter = 0
 
                 return SlabResult(
                     type = type,
@@ -1776,6 +1911,8 @@ class CalculatorEngine @Inject constructor(
                     concreteVolume = concreteVol,
                     steelWeight = steelW,
                     cost = costVal,
+                    serviceabilityAssessed = false,
+                    warnings = waffleResult.warnings,
                     safetyChecks = waffleResult.safetyChecks.map {
                         DesignSafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed)
                     }
@@ -1787,7 +1924,12 @@ class CalculatorEngine @Inject constructor(
             // 0.87·fy lever arm to every code, so ACI and SBC silently returned ECP numbers.
             // The engine now owns the code-dependent design; this block only maps its result
             // onto SlabResult. lx/ly are metres here, the engines work in mm.
-            val slabEngine = CalculationFactory.getSlabDesign(domainCode)
+            // ECP: cover from Table 4-13 for the chosen exposure class (never less than the bar diameter) and d from the real bar diameter.
+            // SBC: SBC 304-CR-2018 Table 20.6.1.3.1, slab not exposed to weather or ground, 20 mm (exposure is not asked on this page; stated in the notes).
+            val slabCover = if (domainCode == DesignCode.ECP) max(ECPSlab.slabCover(exposureClass, fcu), preferredDiameter.toDouble()) else com.civileg.app.domain.calculations.slab.SbcSolidSlab.COVER_NOT_EXPOSED
+            val sbcAci = domainCode != DesignCode.ECP
+            val fcCyl = fcu  // SBC: the input IS the cylinder strength f'c (the page labels it so); no cube conversion
+            val slabEngine = if (domainCode == DesignCode.ECP) ECPSlab(slabCover, preferredDiameter.toDouble()) else CalculationFactory.getSlabDesign(domainCode)
             val shortM = min(lx, ly)
             val longM = max(lx, ly)
             val shortSpan = shortM * 1000.0
@@ -1802,10 +1944,23 @@ class CalculatorEngine @Inject constructor(
             val muX: Double
             val muY: Double
             if (isTwoWay) {
+                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2
+                require(domainCode != DesignCode.ECP || liveLoad <= 5.0) {
+                    "Two-way ECP coefficient method (Table 6-1) is valid for live load <= 5 kN/m2; live load is $liveLoad kN/m2"
+                }
                 val supports = SlabSupportConditions(
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED,
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED
                 )
+                if (sbcAci) {
+                    // SBC 304-CR-2018 gives no coefficient table for a simply supported two-way panel (8.10 direct design needs column-supported continuous panels).
+                    // 8.2.1 permits any procedure satisfying equilibrium: the short-direction strips carry the full load (wu lx^2/8), the long direction gets As,min (Table 8.6.1.1).
+                    val sb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
+                    mainRes = sb.strip(wu * shortM * shortM / 8.0, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Short strip")
+                    secondaryRes = sb.strip(0.0, 0.0, fcCyl, fy, ts, longSpan, slabCover, preferredDiameter.toDouble(), "Long strip (minimum steel)")
+                    muX = wu * shortM * shortM / 8.0
+                    muY = 0.0
+                } else {
                 val tw = slabEngine.designTwoWaySlab(
                     fcu, fy, ts, shortSpan, longSpan, supports, wu, LoadCombination.DEAD_LIVE
                 )
@@ -1816,17 +1971,13 @@ class CalculatorEngine @Inject constructor(
                 // design for the larger of mid-span/support and pre-scale their long-direction
                 // coefficient by 1/ratio², i.e. they use lx² for both directions.
                 val c = tw.momentCoefficients
-                muX = when (domainCode) {
-                    DesignCode.ECP -> c.positiveShort * wu * shortM * shortM
-                    DesignCode.ACI, DesignCode.SBC -> max(c.positiveShort, c.negativeShort) * wu * shortM * shortM
-                }
-                muY = when (domainCode) {
-                    DesignCode.ECP -> c.positiveLong * wu * longM * longM
-                    DesignCode.ACI, DesignCode.SBC -> max(c.positiveLong, c.negativeLong) * wu * shortM * shortM
+                muX = c.positiveShort * wu * shortM * shortM
+                muY = c.positiveLong * wu * longM * longM
                 }
             } else {
                 val mu = wu * shortM * shortM / 8.0
-                mainRes = slabEngine.designOneWaySlab(
+                mainRes = if (sbcAci) com.civileg.app.domain.calculations.slab.SbcSolidSlab.strip(mu, wu * shortM / 2.0, fcCyl, fy, ts, shortSpan, slabCover, preferredDiameter.toDouble(), "Slab strip")
+                else slabEngine.designOneWaySlab(
                     fcu, fy, ts, shortSpan, mu, wu * shortM / 2.0, LoadCombination.DEAD_LIVE
                 )
                 secondaryRes = null
@@ -1840,10 +1991,15 @@ class CalculatorEngine @Inject constructor(
             // (ACISlab·SBCSlab), max min(3h, getMaxBarSpacing()).
             InputGuard.positive("preferredDiameter", preferredDiameter)
             val minSpacing = if (domainCode == DesignCode.ECP) 50.0 else 100.0
-            val maxSpacing = minOf(3.0 * ts, slabEngine.getMaxBarSpacing())
+            val sbcSb = com.civileg.app.domain.calculations.slab.SbcSolidSlab
+            // SBC: one-way 7.7.2.3 (3h, 450) and Table 24.3.2 crack-control spacing; two-way 8.7.2.2 (2h, 450 at critical sections). ECP/legacy: min(3h, engine limit).
+            val crackLimit = if (sbcAci && !isTwoWay) sbcSb.crackSpacingLimit(fy, slabCover) else Double.POSITIVE_INFINITY
+            val maxSpacing = if (sbcAci) (if (isTwoWay) sbcSb.maxSpacingTwoWay(ts) else minOf(sbcSb.maxSpacingOneWay(ts), crackLimit)) else minOf(3.0 * ts, slabEngine.getMaxBarSpacing())
+            // One-way secondary (shrinkage and temperature) steel: spacing lesser of 4h and 300 mm (SBC 24.4.3.3).
+            val secondaryMaxSpacing = if (sbcAci && !isTwoWay) minOf(4.0 * ts, 300.0) else maxSpacing
             val barArea = PI / 4.0 * preferredDiameter * preferredDiameter
-            fun placeBar(required: Double): Pair<Double, Double> {
-                val spacing = (barArea * 1000.0 / max(required, 1.0)).coerceIn(minSpacing, maxSpacing)
+            fun placeBar(required: Double, maxS: Double = maxSpacing): Pair<Double, Double> {
+                val spacing = (barArea * 1000.0 / max(required, 1.0)).coerceIn(minSpacing, maxS)
                 return spacing to barArea * 1000.0 / spacing
             }
 
@@ -1851,21 +2007,58 @@ class CalculatorEngine @Inject constructor(
             val (mainSpacing, mainProvided) = placeBar(mainRequired)
 
             val secondaryRequired = if (secondaryRes != null) secondaryRes.requiredReinforcement
+                else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7: distribution steel >= 1/5 of main steel area
+                else if (sbcAci) sbcSb.asMin(fy, ts)  // SBC 24.4.3.2 / Table 7.6.1.1: shrinkage and temperature steel
                 else slabEngine.getMinReinforcementRatio() * 1000.0 * ts  // one-way temp/shrinkage steel
-            val (secondarySpacing, secondaryProvided) = placeBar(secondaryRequired)
+            val (secondarySpacing, secondaryProvided) = placeBar(secondaryRequired, secondaryMaxSpacing)
             val secondarySafe = (secondaryRes == null || secondaryRes.isSafe) &&
                 secondaryProvided >= secondaryRequired - 1e-6
             val secondaryBar = ReinforcementBar(spacing = secondarySpacing, diameter = preferredDiameter)
 
+            val isEcp = domainCode == DesignCode.ECP
+            // ECP 203-2025 6-2-1-2-3 item 9: slab thicker than 160 mm needs a top mesh of at least 20 % of the main steel and at least 5 bars of 8 mm per m.
+            val topMeshReq = if (isEcp && ts > 160.0) max(0.2 * mainProvided, 5.0 * PI / 4.0 * 8.0 * 8.0) else 0.0
+            val topDia = if (topMeshReq > 0.0 && PI / 4.0 * 64.0 * 1000.0 / 50.0 < topMeshReq) preferredDiameter else 8
+            val topSpacing = if (topMeshReq > 0.0) (PI / 4.0 * topDia * topDia * 1000.0 / topMeshReq).coerceIn(50.0, 200.0) else 0.0
+            val topMeshProv = if (topMeshReq > 0.0) PI / 4.0 * topDia * topDia * 1000.0 / topSpacing else 0.0
+            val topMeshSafe = topMeshProv >= topMeshReq - 1e-6
+            val topMeshBar = if (topMeshReq > 0.0) ReinforcementBar(spacing = topSpacing, diameter = topDia) else ReinforcementBar(spacing = 0.0)
+
             val concreteVol = lx * ly * ts / 1000.0
-            val steelW = (mainProvided + secondaryProvided) * lx * ly * 7850.0 / 1e6
-            val costVal = concreteVol * 120.0 + steelW * 1.5
+            val steelW = (mainProvided + secondaryProvided + topMeshProv * 2.0) * lx * ly * 7850.0 / 1e6
+            // Cost uses only the unit prices the user typed; with none, the design is unpriced (0.0), never a built-in rate.
+            val costVal = if (unitPriceConcrete != null && unitPriceSteel != null) concreteVol * unitPriceConcrete + steelW * unitPriceSteel else 0.0
             val vu = wu * shortM / 2.0
             val flexureSafe = mainProvided >= mainRequired - 1e-6
             val shearSafe = vu <= mainRes.shearCapacity
-            val thicknessSafe = ts >= mainRes.minThickness
+            // SBC/ACI: Table 7.3.1.1 is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit; ECP keeps its 6-2-1-2-1 minimum.
+            val thicknessSafe = sbcAci || ts >= mainRes.minThickness
+            // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
+            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed)
+                else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
+            // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
+            val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
+            val serviceabilityDone = if (isEcp) (defl != null && crack != null && defl.exempt && crack.exempt) else defl.exempt
+            val serviceChecks = buildList {
+                if (defl != null) add(DesignSafetyCheck(if (defl.exempt) "Deflection (check exempt)" else "Deflection (required, NOT ASSESSED)", defl.value, defl.limit, defl.unit, defl.exempt, notAssessed = !defl.exempt))
+                if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
+            }
+            val serviceNotes = buildList {
+                add("Supports: all edges simply supported (continuous or fixed edges are not supported on this page); no support top steel is designed")
+                if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt, " else "check required, NOT ASSESSED, ") + defl.text)
+                if (crack != null) add("Cracking: " + crack.text)
+                if (sbcAci) {
+                    add("Code basis: SBC 304-CR-2018 clause numbers as printed" + (if (domainCode == DesignCode.ACI) ". ACI 318-14 evaluated from SBC 304-CR-18 text (SBC adopts ACI 318-14 clause for clause); anything SBC does not print is NOT ASSESSED" else ""))
+                    add("Materials: f'c is the cylinder strength entered on the page, phi per Table 21.2.2 from the net tensile strain, strain limit 0.004 (7.3.3.1), shear phi = 0.75 (Table 21.2.1 b), Vc = 0.17 sqrt(f'c) b d (22.5.6.1 with Nu = 0; the printed 22.5.5.1 in this SBC copy shows only the Vu limit)")
+                    add("Cover ${"%.0f".format(slabCover)} mm: Table 20.6.1.3.1 slab not exposed to weather or ground; exposure to weather (40 or 50 mm) is not asked on this page. d = h - cover - db/2 with db = $preferredDiameter mm")
+                    if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
+                    else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
+                }
+                if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference)")
+                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+            }
 
-            val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear flagged unverified)" else codeNoteRef(domainCode)
+            val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
             val steps = listOf(
                 CalculationStep(
                     stepNumber = 1, title = "Factored Load",
@@ -1876,22 +2069,22 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 2, title = "Design Moment",
-                    formula = if (isTwoWay) "M = α·wu·L² (coefficient method)" else "M = wu·L²/8",
-                    formulaWithValues = "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
+                    formula = if (sbcAci && isTwoWay) "Mx = wu·lx²/8 (short strips carry the full load, SBC 8.2.1; long direction As,min)" else if (isTwoWay) "M = α·wu·L² (coefficient method)" else "M = wu·L²/8",
+                    formulaWithValues = if (sbcAci && isTwoWay) "Mx = ${"%.2f".format(muX)} kN·m/m, long direction: As,min governs (no moment is designed)" else "Mx = ${"%.2f".format(muX)} kN·m/m, My = ${"%.2f".format(muY)} kN·m/m",
                     result = "Mx = ${"%.2f".format(muX)} kN·m/m", unit = "kN·m/m",
                     codeReference = ref
                 ),
                 CalculationStep(
-                    stepNumber = 3, title = "Minimum Thickness",
-                    formula = "ts ≥ hmin (code deflection limit)",
+                    stepNumber = 3, title = if (sbcAci) "Deflection exemption (Table 7.3.1.1)" else "Minimum Thickness",
+                    formula = if (sbcAci) "h ≥ l/20·(0.4 + fy/700) exempts the deflection calculation (7.3.1.1, 7.3.1.1.1)" else "ts ≥ hmin (code deflection limit)",
                     formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(mainRes.minThickness)} mm",
-                    result = if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
+                    result = if (sbcAci) (if (defl.exempt) "exempt" else "NOT ASSESSED (deflection calculation required)") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
                     codeReference = ref, isPass = thicknessSafe,
-                    status = if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                    status = if (sbcAci && !defl.exempt) StepStatus.WARNING else if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
                 ),
                 CalculationStep(
                     stepNumber = 4, title = "Main Flexural Steel",
-                    formula = "As = M / (0.87fy·j·d)",
+                    formula = if (sbcAci) "ρ = 0.85f'c/fy·[1 − √(1 − 2Rn/(0.85f'c))], Rn = Mu/(φ b d²), φ from Table 21.2.2, As ≥ As,min (Table 7.6.1.1)" else "As = M / (0.87fy·j·d)",
                     formulaWithValues = "As,req = ${"%.0f".format(mainRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(mainSpacing)} mm",
                     result = "As,prov = ${"%.0f".format(mainProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = flexureSafe,
@@ -1899,7 +2092,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 5, title = "Secondary Steel",
-                    formula = "As,sec = ρmin·b·h (or long-direction design)",
+                    formula = if (domainCode == DesignCode.ECP) "As,sec = max(0.2·As,main (6-2-1-2-3 item 7), long-direction design)" else "As,sec = As,min (Table 7.6.1.1 / 8.6.1.1) on b·h",
                     formulaWithValues = "As,req = ${"%.0f".format(secondaryRequired)} mm²/m → ${preferredDiameter}@${"%.0f".format(secondarySpacing)} mm",
                     result = "As,prov = ${"%.0f".format(secondaryProvided)} mm²/m", unit = "mm²/m",
                     codeReference = ref, isPass = secondarySafe,
@@ -1907,7 +2100,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 CalculationStep(
                     stepNumber = 6, title = "Shear Check",
-                    formula = "vu = wu·L/2 ≤ vc",
+                    formula = if (sbcAci) "vu = wu·L/2 ≤ φVc = 0.75·0.17√f'c·b·d (22.5.6.1 with Nu = 0, Table 21.2.1)" else "vu = wu·L/2 ≤ vc",
                     formulaWithValues = "vu = ${"%.2f".format(vu)} kN/m vs vc = ${"%.2f".format(mainRes.shearCapacity)} kN/m",
                     result = if (shearSafe) "OK" else "Shear reinforcement required", unit = "kN/m",
                     codeReference = ref, isPass = shearSafe,
@@ -1920,7 +2113,7 @@ class CalculatorEngine @Inject constructor(
                 thickness = ts,
                 // Strength (engine) + the code's own minimum-thickness/deflection limit, so a
                 // too-thin slab can never be reported as SAFE with all three codes.
-                isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe,
+                isSafe = mainRes.isSafe && secondarySafe && flexureSafe && shearSafe && thicknessSafe && topMeshSafe,
                 code = code,
                 reinforcementMain = ReinforcementBar(spacing = mainSpacing, diameter = preferredDiameter, weightKg = steelW),
                 reinforcementSecondary = secondaryBar,
@@ -1931,14 +2124,22 @@ class CalculatorEngine @Inject constructor(
                 concreteVolume = concreteVol,
                 steelWeight = steelW,
                 cost = costVal,
+                unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
                 minThickness = mainRes.minThickness,
                 safetyChecks = listOf(
                     DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
-                    DesignSafetyCheck("Min Thickness", ts, mainRes.minThickness, "mm", thicknessSafe)
-                ),
-                suggestions = mainRes.warnings + mainRes.codeNotes,
+                ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, mainRes.minThickness, "mm", thicknessSafe))) +
+                (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe)) else emptyList()) + serviceChecks,
+                suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.warnings + mainRes.codeNotes + serviceNotes,
+                serviceabilityAssessed = serviceabilityDone,
+                coverMm = slabCover,
+                exposureClass = if (isEcp) exposureClass else 0,
+                topMeshBar = topMeshBar,
+                topMeshRequired = topMeshReq,
+                longAsMinGoverns = sbcAci && isTwoWay,
+                deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                 calculationSteps = steps
             )
         } catch (e: Exception) {
@@ -1954,7 +2155,9 @@ class CalculatorEngine @Inject constructor(
         maxLeft: Double? = null, maxRight: Double? = null, maxTop: Double? = null, maxBottom: Double? = null,
         numPiles: Int = 4, pileDia: Double = 500.0, pileCapacity: Double = 500.0,
         /** Explicit unfactored (service) column load, kN. Required for the single-column plan/bearing design; never derived from [p]. */
-        ps: Double? = null
+        ps: Double? = null,
+        /** Requested depth of the COMBINED footing, mm, from the screen's thickness field. The engine may raise it to its code minimum. */
+        combinedThickness: Double = 600.0
     ): FootingResult {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -1962,6 +2165,20 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("soil", soil)
         InputGuard.positive("colB", colB)
         InputGuard.positive("colT", colT)
+        InputGuard.positive("combinedThickness", combinedThickness)
+        // Only two footing types have a real design path here. Any other type must not be answered with an isolated-pad result under its name.
+        require(type == FootingType.ISOLATED || type == FootingType.COMBINED) {
+            when (type) {
+                FootingType.STRAP -> "Strap footing is designed on its own Strap Footing page; this page does not design it."
+                FootingType.STRIP -> "Strip footing is designed on its own Strip page; this page does not design it."
+                FootingType.RAFT -> "Raft is designed on its own Raft page; this page does not design it."
+                FootingType.PILE_CAP -> "Pile cap is designed on the Pile Foundation page; this page does not design it."
+                else -> "${type.displayNameEn} footing is not supported yet: no design is issued for it."
+            }
+        }
+        require(type != FootingType.COMBINED || (p2 > 0.0 && distance > 0.0)) {
+            "Combined footing needs the second column load P2 and the distance between columns, both greater than zero."
+        }
 
         val domainCode = code
         maxLeft?.let { InputGuard.positive("maxLeft", it) }
@@ -1971,7 +2188,9 @@ class CalculatorEngine @Inject constructor(
         }
         val footingEngine = CalculationFactory.getFootingDesign(domainCode)
 
-        val initialDepth = 600.0
+        // The combined design's requested depth is the screen's thickness field (default 600 mm, the value it always used). The isolated design keeps
+        // its own 600 mm request: the field belongs to the combined page and must not move the single footing.
+        val initialDepth = if (type == FootingType.COMBINED) combinedThickness else 600.0
 
         if (type == FootingType.COMBINED && p2 > 0.0 && distance > 0.0) {
             val combinedRes = footingEngine.designCombinedFooting(
@@ -1990,17 +2209,51 @@ class CalculatorEngine @Inject constructor(
             val concreteVolume = widthM * lengthM * thickM
             val barDia = combinedRes.reinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter
             val spacing = combinedRes.reinforcement.spacing.takeIf { it > 0 } ?: preferredSpacing
-            val numBarsX = max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
-            val numBarsY = max(5, ceil((combinedRes.requiredLength - 100.0) / spacing).toInt())
+            // Bar counts come from the engine's own selection. ECP reports whole-width counts (longBottomBars / transBottomBars); ACI and SBC report bars PER METRE
+            // of width at the engine's spacing, so the whole-width count is ceil(width / spacing). Only when the engine gave nothing is the preferred spacing used.
+            fun acrossWidth(r: com.civileg.app.domain.entities.ReinforcementResult): Int =
+                if (code == DesignCode.ECP || r.spacing <= 0.0) r.numberOfBars else ceil(combinedRes.requiredWidth / r.spacing).toInt()
+            val numBarsX = acrossWidth(combinedRes.reinforcement).takeIf { it > 0 }
+                ?: max(5, ceil((combinedRes.requiredWidth - 100.0) / spacing).toInt())
+            // ACI/SBC: the transverse mat is the designed column-strip steel (engine's transverseReinforcement), the governing (largest provided) strip applied
+            // over the full length: conservative, no strip zoning is invented. ECP maps its own count (whole-width) as before.
+            val stripGov = if (code == DesignCode.ECP) null
+                else combinedRes.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
+            val transDia = stripGov?.barDiameter?.toInt() ?: barDia
+            val numBarsY = (if (code == DesignCode.ECP) combinedRes.transverseReinforcement.firstOrNull()?.numberOfBars else null)?.takeIf { it > 0 }
+                ?: max(5, ceil((combinedRes.requiredLength - 100.0) / (stripGov?.spacing ?: spacing)).toInt())
+            val topMat = combinedRes.topReinforcement
+            val topCount = topMat?.let { acrossWidth(it) } ?: 0
             val barAreaSingle = PI / 4.0 * barDia * barDia
-            val totalLengthX = numBarsX * lengthM
-            val totalLengthY = numBarsY * widthM
-            val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
-            val cost = concreteVolume * 120.0 + steelWeight * 1.5
+            // Bottom and transverse bars as placed: L - 2 cover and B - 2 cover, straight (CombinedTopBar.straightMm, the same length the sheet and the BBS use).
+            // The cover the combined engine itself used for d (ECP combined 75 mm, not the isolated-footing 50 mm), so weight, sheet, BBS and DXF share one value.
+            val coverPlaced = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER else footingEngine.getMinCover()
+            val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
+            val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
+            // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
+            val topDiaMm = topMat?.barDiameter ?: 0.0
+            val coverTopMm = coverPlaced
+            val topStraightMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverTopMm) else 0.0
+            val topHookMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, combinedRes.requiredThickness, coverTopMm) else 0.0
+            val totalLengthTop = topCount * (topStraightMm + topHookMm) / 1000.0
+            val topAreaSingle = PI / 4.0 * topDiaMm * topDiaMm
+            val transAreaSingle = PI / 4.0 * transDia * transDia
+            val steelWeight = (totalLengthX * barAreaSingle + totalLengthY * transAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
+            val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
             val safetyChecks = listOf(
                 DesignSafetyCheck("Soil Bearing", combinedRes.soilPressure, soil, "kPa", combinedRes.soilPressure <= soil),
-                DesignSafetyCheck("Punching Shear", combinedRes.punchingShearCheck.appliedShear, combinedRes.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa", combinedRes.punchingShearCheck.isSafe),
+                // An unsupported punching geometry is listed as not assessed (isSafe false + notAssessed true, the convention
+                // footingListedChecksFailed already understands), never as a failing check.
+                DesignSafetyCheck("Punching Shear", combinedRes.punchingShearCheck.appliedShear, combinedRes.punchingShearCheck.shearCapacity, if (code == DesignCode.ACI) "kN" else "MPa",
+                    isSafe = combinedRes.punchingShearCheck.isSafe && combinedRes.punchingShearCheck.assessed,
+                    notAssessed = !combinedRes.punchingShearCheck.assessed),
                 DesignSafetyCheck("Flexure Steel", combinedRes.reinforcement.astProvided, combinedRes.reinforcement.astRequired, "mm²", combinedRes.reinforcement.isSafe)
+            ) + listOfNotNull(
+                // One-way shear is what makes an ECP combined footing unsafe at 600 mm, and it used to be missing from the listed checks, so the card read
+                // UNSAFE with no failing row. When the engine exposes it, it is listed with its own numbers.
+                combinedRes.oneWayShearCheck?.let {
+                    DesignSafetyCheck("One-way Shear", it.appliedShear, it.shearCapacity, "kN", it.isSafe)
+                }
             )
             return FootingResult(
                 type = type, width = combinedRes.requiredWidth, length = combinedRes.requiredLength, thickness = combinedRes.requiredThickness,
@@ -2010,14 +2263,21 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = combinedRes.isSafe, code = code,
                 concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost,
-                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia,
+                barsX = numBarsX, barsY = numBarsY, barDiameter = barDia, transverseBarDiameter = transDia,
                 utilizationRatio = combinedRes.soilPressure / soil,
                 safetyChecks = safetyChecks,
                 column1Size = Pair(colB, colT),
                 column2Size = Pair(colB, colT),
                 isCombined = true,
                 distanceBetweenColumns = distance,
-                coverMm = footingEngine.getMinCover()
+                // Top mat between the columns (hogging strip moment) from the engine: ECPCombinedFooting.longTopAs / SBC / ACI topReinf. Null = no hogging, no top mat.
+                reinforcementTopX = topCount,
+                topBarLength = topStraightMm,
+                topBarHookLength = topHookMm,
+                topLengthSource = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.source(topDiaMm, combinedRes.requiredThickness, coverTopMm) else "",
+                topBarDiameter = topMat?.barDiameter?.toInt()?.takeIf { it > 0 } ?: 16,
+                coverMm = coverPlaced,
+                assessmentIncomplete = combinedRes.assessmentIncomplete
             )
         }
 
@@ -2058,7 +2318,7 @@ class CalculatorEngine @Inject constructor(
         val totalLengthX = numBarsX * lengthM
         val totalLengthY = numBarsY * widthM
         val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
-        val cost = concreteVolume * 120.0 + steelWeight * 1.5
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
@@ -2218,7 +2478,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
-                concreteVolume = vol1, steelWeight = steel1, cost = vol1 * 120.0 + steel1 * 1.5,
+                concreteVolume = vol1, steelWeight = steel1, cost = 0.0,
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -2235,7 +2495,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
-                concreteVolume = vol2, steelWeight = steel2, cost = vol2 * 120.0 + steel2 * 1.5,
+                concreteVolume = vol2, steelWeight = steel2, cost = 0.0,
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),
@@ -2260,6 +2520,11 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
+            coverMm = 60.0, // StrapFootingDesignEngine COVER const (code value not verified)
+            stirrupDiaMm = res.strapBeam.stirrupDiameter,
+            stirrupSpacingMm = res.strapBeam.stirrupSpacing,
+            col1WidthMm = col1W, col1DepthMm = col1D, col2WidthMm = col2W, col2DepthMm = col2D,
+            distanceMm = distance,
             calculationSteps = res.calculationSteps.mapIndexed { i, line ->
                 CalculationStep(
                     stepNumber = i + 1, title = "Strap Design ${i + 1}",
@@ -2387,7 +2652,7 @@ class CalculatorEngine @Inject constructor(
             )
             // Compatibility scalar is explicitly a partial net-flight quantity, never final steel.
             val steelWeight = quantityReview.netFlightSteelKg
-            val cost = concreteVolume * 120.0 + steelWeight * 1.5
+            val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
             val ref = when (code) {
                 DesignCode.ECP -> "Reference supplied: ECP 203-2025 (scanned); stair equation coverage incomplete"
@@ -2559,7 +2824,7 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP): TankResult {
+    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP, floorSupportConfirmed: Boolean = false): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -2589,7 +2854,9 @@ class CalculatorEngine @Inject constructor(
             else -> com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
         }
 
-        val res = tankEngine.calculateTank(
+        val res = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) {
+            tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, floorSupportConfirmed)
+        } else tankEngine.calculateTank(
             length = sideMm, width = sideMm, height = height, waterDepth = waterDepthMm,
             fcu = fcu, fy = fy, type = baseType
         )
@@ -2601,6 +2868,13 @@ class CalculatorEngine @Inject constructor(
             weightKg = res.steelWeight * 0.5
         )
 
+        val isCircularWall = type == TankType.CIRCULAR_GROUND || type == TankType.CIRCULAR_ELEVATED ||
+            type == TankType.CIRCULAR_UNDERGROUND
+        // ReinforcementResult.tiesDiameter/tiesSpacing carry the other wall direction (rectangular: horizontal; circular: vertical)
+        val tiesBar = ReinforcementBar(
+            diameter = res.wallReinforcement.tiesDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
+            spacing = res.wallReinforcement.tiesSpacing.takeIf { it > 0 } ?: 200.0
+        )
         val baseBar = ReinforcementBar(
             numBars = res.baseReinforcement.numberOfBars,
             diameter = res.baseReinforcement.barDiameter.toInt().takeIf { it > 0 } ?: preferredDiameter,
@@ -2609,10 +2883,20 @@ class CalculatorEngine @Inject constructor(
         )
 
         val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe)
+            DesignSafetyCheck(it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed)
         }
 
         val ref = codeNoteRef(code)
+        // One number for the verdict card and title block: the highest demand/capacity among the steel and shear checks
+        val tankUtilization = listOfNotNull(
+            res.wallReinforcement.astRequired / res.wallReinforcement.astProvided.coerceAtLeast(1e-9),
+            res.baseReinforcement.astRequired / res.baseReinforcement.astProvided.coerceAtLeast(1e-9),
+            res.safetyChecks.firstOrNull { it.name == "Wall Shear Capacity" }?.let { it.value / it.limit.coerceAtLeast(1e-9) }
+        ).maxOrNull() ?: 0.0
+        // Steel demand above capacity (bar cap reached) is a real failure only inside the sourced scope; the screen shows red on the same
+        // condition, so the saved verdict, PDF and drawing must say UNSAFE too.
+        val steelShortfall = res.assessmentComplete && tankUtilization > 1.0 + 1e-9
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Tank Geometry",
@@ -2653,29 +2937,35 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
-                formula = "Flexure · shear · crack width",
-                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed",
-                result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
-                codeReference = ref, isPass = res.isSafe,
-                status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 7, title = "Base punching shear (surrogate)",
-                formula = "Not assessed",
-                formulaWithValues = "Applicability, load model and critical perimeter unverified; no verdict",
-                result = "PRELIMINARY", unit = "",
-                codeReference = ref, status = StepStatus.INFO
+                formula = "Wall shear · steel ratio · uplift (as applicable)",
+                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
+                result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
+                codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
+                status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
             )
+            // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )
 
         return TankResult(
             type = type, length = sideM, width = sideM, height = heightM,
             wallThickness = res.wallThickness, baseThickness = res.baseThickness,
             wallReinforcement = wallBar, baseReinforcement = baseBar,
-            isSafe = res.isSafe, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
+            isSafe = res.isSafe && !res.hasFailedCheck && !steelShortfall, concreteVolume = res.concreteVolume, steelWeight = res.steelWeight,
             cost = res.cost, code = code, waterPressure = res.pressure,
+            codeAcceptanceComplete = res.assessmentComplete,
+            floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
-            calculationSteps = steps
+            // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
+            // working moment (gamma_w*h^3/6, the tank design notes), so the 1.4 fluid factor (ECP 203-2025
+            // Eq 3-3, printed) is applied here; SBC/ACI engines already store it factored
+            // (SBC 304-CR-18 5.3.7(a), printed). No soil model exists on this page, so
+            // soilPressure stays unset and the PDF does not print a Soil Pressure row.
+            mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
+            calculationSteps = steps,
+            utilizationRatio = tankUtilization,
+            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
+            wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
+            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar
         )
     }
 
@@ -2699,6 +2989,12 @@ class CalculatorEngine @Inject constructor(
         val stemBaseThick = max(0.1 * height, 0.30)     // m
         val stemTopThick = 0.25                          // m
         val baseThick = max(0.1 * height, 0.35)          // m
+        // Geometry must sum to B: toe + stem base thickness + heel = baseWidth. The old
+        // 0.3B + 0.6B + t overran the base (2.2 m on a 2.0 m base at H=4) and credited
+        // the wall with heel soil it does not have. toe = 0.3B is the usual textbook
+        // first proportion; the heel takes what is left behind the stem.
+        val toeLength = 0.3 * baseWidth
+        val heelLength = baseWidth - toeLength - stemBaseThick
 
         val input = RetainingWallInput(
             wallHeight = height,
@@ -2706,8 +3002,8 @@ class CalculatorEngine @Inject constructor(
             stemTopThickness = stemTopThick,
             baseWidth = baseWidth,
             baseThickness = baseThick,
-            toeLength = 0.3 * baseWidth,
-            heelLength = 0.6 * baseWidth,
+            toeLength = toeLength,
+            heelLength = heelLength,
             soilDensity = soilDensity,
             frictionAngle = frictionAngle,
             surchargeLoad = surcharge,
@@ -2739,13 +3035,38 @@ class CalculatorEngine @Inject constructor(
         }
         val baseBar = parseBarSpec(res.toeRebar, 0.0)
 
-        val concreteVolume = baseWidth * baseThick + (stemBaseThick + stemTopThick) / 2.0 * height
-        val steelWeight = (res.stemMainRebarArea / 1e6) * height * 7850.0 * 2.0
-        val cost = concreteVolume * 120.0 + steelWeight * 1.5
+        // The steel that is DRAWN and printed is stemBar. The engine's own selection (selectBars: fewest bars, first diameter in its list) can be a
+        // different arrangement (2 phi 28 = 1231.5 mm2) from the preferred-diameter one the sheet shows (6 phi 16 = 1206.4 mm2), and the safety row,
+        // the steel weight and the step line must all describe the steel on the sheet.
+        val stemProvided = stemBar.area.takeIf { it > 0.0 } ?: res.stemMainRebarArea
 
-        val checks = res.safetyChecks.map {
-            DesignSafetyCheck(it.name, it.value, it.limit, "", it.isSafe)
+        val concreteVolume = baseWidth * baseThick + (stemBaseThick + stemTopThick) / 2.0 * height
+        val steelWeight = (stemProvided / 1e6) * height * 7850.0 * 2.0
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
+
+        // Units were dropped ("") for every row, so the report printed "0.24 vs 0.98" with nothing to say what it was.
+        fun checkUnit(name: String) = when (name) {
+            "Bearing" -> "kPa"
+            "Stem Flexure" -> "mm\u00B2/m"
+            "Shear" -> "MPa"
+            else -> ""   // OT FS and Sliding FS are dimensionless factors of safety
         }
+        val checks = res.safetyChecks.map {
+            if (it.name == "Stem Flexure")
+                // value = steel provided (the bars on the sheet), limit = steel required; PASS when provided >= required.
+                DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit)
+            else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe)
+        }
+        val stemBarsOk = checks.firstOrNull { it.name == "Stem Flexure" }?.isSafe ?: true
+
+        // Utilisation = demand / capacity of the governing check, from the rows above (nothing new is assumed):
+        // FS rows: target / FS; bearing and shear: value / limit; flexure: required / provided. Above 1.0 means a check fails.
+        val utilisation = checks.maxOfOrNull {
+            when (it.name) {
+                "OT FS", "Sliding FS", "Stem Flexure" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
+                else -> if (it.limit > 0.0) it.value / it.limit else Double.POSITIVE_INFINITY
+            }
+        } ?: 0.0
 
         val ref = codeNoteRef(code)
         val ka = tan(Math.toRadians(45.0 - frictionAngle / 2.0)).pow(2)
@@ -2753,7 +3074,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 1, title = "Active Earth Pressure",
                 formula = "ka = tan²(45° − φ/2)",
-                formulaWithValues = "ka = tan²(45° − ${"%.0f".format(frictionAngle)}°/2) = ${"%.3f".format(ka)}",
+                formulaWithValues = "ka = tan²(45° - ${"%.0f".format(frictionAngle)}°/2) = ${"%.3f".format(ka)}",
                 result = "ka = ${"%.3f".format(ka)}", unit = "",
                 codeReference = ref
             ),
@@ -2767,13 +3088,13 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 3, title = "Stem Steel",
                 formula = if(code == DesignCode.ECP) "K = Mu/(fcu*b*d^2); As,req = Mu/((fy/1.15)*z), with minimum" else "Rn = Mu/(0.9*b*d^2); As,req = rho*b*d, with minimum",
-                formulaWithValues = "As = ${"%.0f".format(res.stemMainRebarArea)} mm²/m → ${res.stemMainRebar}",
-                result = res.stemMainRebar, unit = "mm²/m",
+                formulaWithValues = "As,req = ${"%.0f".format(requiredStem)} mm²/m; provided ${stemBar.barString} per m = ${"%.0f".format(stemProvided)} mm²/m",
+                result = "${stemBar.barString} per m", unit = "",
                 codeReference = ref
             ),
             CalculationStep(
                 stepNumber = 4, title = "Overturning Stability",
-                formula = "FS,ot = Mresisting / M overturning ≥ 1.5",
+                formula = "FS,ot = Mresisting / M overturning ≥ 1.5 (app limit, not a code value)",
                 formulaWithValues = "FS = ${"%.2f".format(res.overturningFS)} vs 1.5",
                 result = if (res.overturningFS >= 1.5) "OK" else "Increase base", unit = "",
                 codeReference = ref, isPass = res.overturningFS >= 1.5,
@@ -2781,7 +3102,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Sliding Stability",
-                formula = "FS,sl = μ·ΣV / ΣH ≥ 1.5",
+                formula = "FS,sl = μ·ΣV / ΣH ≥ 1.5 (app limit, not a code value)",
                 formulaWithValues = "FS = ${"%.2f".format(res.slidingFS)} vs 1.5",
                 result = if (res.slidingFS >= 1.5) "OK" else "Add shear key", unit = "",
                 codeReference = ref, isPass = res.slidingFS >= 1.5,
@@ -2794,18 +3115,37 @@ class CalculatorEngine @Inject constructor(
                 result = if (res.maxBearingPressure <= 200.0) "OK" else "Exceeds 200 kPa", unit = "kPa",
                 codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+            ),
+            // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7). The development length of those bars
+            // into the base (ECP Eq 4-66 / Table 4-9) is not computed on this page, so it is stated as not assessed instead of implied by the schedule.
+            CalculationStep(
+                stepNumber = 7, title = "Stem Bar Anchorage Into Base",
+                formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
+                formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
+                result = "NOT ASSESSED", unit = "",
+                codeReference = if (code == DesignCode.ECP) "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9" else ref,
+                status = StepStatus.WARNING
             )
         )
 
         return RetainingWallResult(
             height = height, stemThickness = stemBaseThick * 1000.0, baseWidth = baseWidth * 1000.0,
+            stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
+            toeLengthMm = toeLength * 1000.0, heelLengthMm = heelLength * 1000.0,
             stemReinforcement = stemBar, baseReinforcement = baseBar,
-            safetyChecks = checks, isSafe = res.isSafe,
+            safetyChecks = checks, isSafe = res.isSafe && stemBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
+            // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
+            pa = 0.5 * ka * soilDensity * height * height + ka * surcharge * height,
+            utilizationRatio = utilisation, ka = ka, soilDensity = soilDensity,
             maxBearingPressure = res.maxBearingPressure, minBearingPressure = res.minBearingPressure,
             bearingFS = res.bearingFS, muStem = res.stemMoment, fcu = fcu, fy = fy,
-            calculationSteps = steps
+            calculationSteps = steps,
+            // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
+            coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
+            heelReinforcement = parseBarSpec(res.heelRebar, 0.0),
+            stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0)
         )
     }
 
@@ -2815,6 +3155,11 @@ class CalculatorEngine @Inject constructor(
      * ECP 201 / ASCE 7 / SBC 301 seismic design implementations.
      */
     fun calculateSeismicLoads(input: SeismicInput, code: DesignCode = DesignCode.ECP): SeismicResult {
+        // Only the ECP 201 path is sourced (the lecture notes). ACI/ASCE zone->SDS values were invented and
+        // the legacy SBC engine is marked unverified: neither may produce a number here.
+        if (code != DesignCode.ECP) {
+            throw UnsupportedOperationException("Seismic loads for $code are withheld: no sourced inputs (ECP 201 only here)")
+        }
         InputGuard.positive("height", input.height)
         InputGuard.positive("totalWeight", input.totalWeight)
         // Zone feeds the bucket mapping below; NaN or a negative factor previously fell through
@@ -2827,13 +3172,14 @@ class CalculatorEngine @Inject constructor(
         val domainCode = code
         val seismicEngine = CalculationFactory.getSeismicDesign(domainCode)
 
-        // Map zone factor to SeismicZone enum
+        // Snap the zone factor to the nearest ECP 201 zone (Table 8-1: 0.10/0.125/0.15/0.20/0.25/0.30)
         val seismicZone = when {
-            input.zone <= 0.10 -> SeismicZone.ZONE_1
-            input.zone <= 0.15 -> SeismicZone.ZONE_2
-            input.zone <= 0.20 -> SeismicZone.ZONE_3
-            input.zone <= 0.30 -> SeismicZone.ZONE_4
-            else -> SeismicZone.ZONE_5
+            input.zone <= 0.1125 -> SeismicZone.ZONE_1
+            input.zone <= 0.1375 -> SeismicZone.ZONE_2
+            input.zone <= 0.175 -> SeismicZone.ZONE_3
+            input.zone <= 0.225 -> SeismicZone.ZONE_4
+            input.zone <= 0.275 -> SeismicZone.ZONE_5
+            else -> SeismicZone.ZONE_5B
         }
 
         // Map soil type string to SoilType enum
@@ -2869,7 +3215,7 @@ class CalculatorEngine @Inject constructor(
             storyDrift = drift,
             timePeriod = timePeriod,
             spectralAcceleration = spectrum.spectralAcceleration,
-            isSafe = drift <= 0.02 * input.height,
+            isSafe = false, // drift here is a placeholder (0.01H/R), not a code check: never a PASS
             code = code,
             zone = input.zone,
             importance = input.importance.coerceAtLeast(1.0),

@@ -72,8 +72,8 @@ fun flatSlabCalculationSteps(
             status = if (punchingOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
         ),
         if (!deflectionAssessed) null else CalculationStep(
-            stepNumber = 6, title = "Deflection",
-            formula = "Δ ≤ L/250",
+            stepNumber = 6, title = "Deflection (estimate)",
+            formula = "Δ(D+L) + α·Δ(D) ≤ L/250 (ECP 4-3-1, Eq 4-73, 4-74)",
             formulaWithValues = "Δ = ${"%.2f".format(deflection)} mm vs ${"%.2f".format(allowableDeflection)} mm",
             result = if (deflectionOk) "OK" else "Exceeds limit", unit = "mm",
             codeReference = ref, isPass = deflectionOk,

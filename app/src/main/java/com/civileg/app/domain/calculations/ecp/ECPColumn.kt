@@ -34,7 +34,7 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025 p.6-55 (PDF 246): max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
+        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
         val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
         
         // ECP 203-2025 Eq 4-12-a (printed p.4-11), tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
@@ -140,16 +140,36 @@ class ECPColumn : ColumnDesign {
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
-        val barDiameter = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(requiredSteelArea / area) <= 12 // أقصى 12 سيخ في الوجه
-        } ?: 25.0
-        
+        // El-Leithy Design of Short Columns p.5 (the design reference): bars even in number, symmetric, at least 70 mm between
+        // consecutive bars, on the outer perimeter only. Pick the smallest diameter whose even bar count fits on the perimeter.
+        // ECP 203-2025 6-4-7 (و), printed p.6-55: not fewer than six longitudinal bars in a circular section;
+        // 6-4-7 (ج): a bar in every corner of a rectangular section (four).
+        val minBars = EcpColumnRules.minLongitudinalBars(circular)
+        fun evenCount(dia: Double): Int {
+            val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(minBars)
+            return if (n % 2 == 0) n else n + 1
+        }
+        fun maxFitOnPerimeter(dia: Double): Int {
+            // The 70 mm perimeter rule is the rectangular-section rule; the circular section keeps the earlier 12-bar app limit.
+            if (circular) return 12
+            val edge = getMinCover() + 10.0 + dia / 2.0 // cover + tie (10 mm floor) + half bar
+            val pitch = 70.0 + dia
+            val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
+            val ky = kotlin.math.floor((depth - 2 * edge) / pitch).toInt().coerceAtLeast(1)
+            return 2 * (kx + ky)
+        }
+        val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
+        val barDiameter = fitting ?: availableBars.last()
         val barArea = PI * barDiameter * barDiameter / 4
-        // ECP 203-2025 6-4-7 (و) printed p.6-55: not fewer than six longitudinal bars in a circular
-        // section; 6-4-7 (ج): a bar in every corner of a rectangular section (four).
-        val numberOfBars = ceil(requiredSteelArea / barArea).toInt()
-            .coerceAtLeast(EcpColumnRules.minLongitudinalBars(circular))
+        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
+        val numberOfBars = evenCount(barDiameter)
+        if (numberOfBars != barsForArea) {
+            codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
+        }
+        val barsFit = fitting != null
+        if (!barsFit) {
+            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section.")
+        }
         val astProvided = numberOfBars * barArea
         
         // حساب الكانات
@@ -173,7 +193,7 @@ class ECPColumn : ColumnDesign {
         InputGuard.finite("axialUtilization", axialUtilization)
         if (astProvided > maxSteel + 1e-9) warnings.add("Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
         
-        val isSafe = pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
+        val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
         val utilizationRatio = max(axialUtilization, momentUtilization)
         
         // ملاحظات الكود
@@ -374,7 +394,7 @@ class ECPColumn : ColumnDesign {
     }
 
     override fun getMinReinforcementRatio(): Double = 0.008  // 0.8%
-    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps (p.6-55)
+    override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) // 4% middle; edge 5%, corner 6%, 8% at laps
     override fun getMinSpacing(): Double = 100.0
     override fun getMaxSpacing(): Double = 300.0
     override fun getMinCover(): Double = 40.0

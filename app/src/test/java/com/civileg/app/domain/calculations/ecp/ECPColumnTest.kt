@@ -50,7 +50,7 @@ class ECPColumnTest {
         val maxRatio = column.getMaxReinforcementRatio()
         
         assertEquals(0.008, minRatio, 0.0001) // 0.8%
-        assertEquals(0.04, maxRatio, 0.0001)   // ECP 203-2025 p.6-55 (PDF 246): 4% middle column
+        assertEquals(0.04, maxRatio, 0.0001)   // ECP 203-2025: 4% middle column
         assertTrue("Min should be less than max", minRatio < maxRatio)
     }
     
@@ -111,5 +111,26 @@ class ECPColumnEq412DomainTest {
         val r = column.calculateReinforcement(25.0, 420.0, 300.0, 300.0, 1000.0, 200.0, 0.0,
             com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE)
         org.junit.Assert.assertFalse(r.isSafe)
+    }
+
+    @Test
+    fun `purely axial column is not reported unsafe by the interaction screen`() {
+        // Regression: with Mx = My = 0 the old scan found no diagram point at M = 0 and returned capacity 0.
+        val result = column.calculateReinforcement(
+            fcu = 25.0, fy = 400.0, width = 300.0, depth = 300.0,
+            axialLoad = 1000.0, momentX = 0.0, momentY = 0.0,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertTrue("axial only, inside Eq 4-12-a domain: ${result.codeNotes}", result.isSafe)
+    }
+
+    @Test
+    fun `interaction screen still fails an overloaded column`() {
+        val result = column.calculateReinforcement(
+            fcu = 25.0, fy = 400.0, width = 300.0, depth = 300.0,
+            axialLoad = 1000.0, momentX = 150.0, momentY = 0.0,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertFalse(result.isSafe)
     }
 }

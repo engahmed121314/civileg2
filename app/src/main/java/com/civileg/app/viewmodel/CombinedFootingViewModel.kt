@@ -223,6 +223,9 @@ class CombinedFootingViewModel @Inject constructor(
                         "q Min" to "${"%.1f".format(ecpRes.qMin)} kN/m²",
                         "Long Bottom Rebar" to ecpRes.longBottomBars,
                         "Long Top Rebar" to ecpRes.longTopBars,
+                        "Long Top Cut Length (BBS mark 02)" to (if (ecpRes.topBarLength > 0.0)
+                            "${"%.0f".format(ecpRes.topBarLength)} mm" + (if (ecpRes.topBarHookLength > 0.0) " + ${"%.0f".format(ecpRes.topBarHookLength)} mm hook" else ", hook not included") +
+                            ". ${com.civileg.app.domain.calculations.utils.CombinedTopBar.BEND_NOTE}. ${ecpRes.topLengthSource}" else "-"),
                         "Trans Bottom Rebar" to ecpRes.transBottomBars,
                         "One-Way Shear" to if (ecpRes.oneWayShearSafe) "PASS" else "FAIL",
                         "Punching Col 1" to if (ecpRes.punchingCol1Safe) "PASS" else "FAIL",
@@ -230,7 +233,7 @@ class CombinedFootingViewModel @Inject constructor(
                         "Concrete Volume" to "${"%.2f".format(ecpRes.concreteVolume)} m³",
                         "Steel Weight" to "${"%.1f".format(ecpRes.steelWeight)} kg",
                         "Is Safe" to if (ecpRes.isSafe) "YES" else "NO"
-                    )
+                    ) + (if (ecpRes.assessmentIncomplete.isNotEmpty()) mapOf("Not assessed" to ecpRes.assessmentIncomplete.joinToString("; ")) else emptyMap())
                 } else {
                     val fr = footingRes!!
                     mutableMapOf(
@@ -239,9 +242,16 @@ class CombinedFootingViewModel @Inject constructor(
                         "Soil Pressure" to "${"%.1f".format(fr.soilPressure)} kPa",
                         "Max Soil Pressure" to "${"%.1f".format(fr.maxSoilPressure)} kPa",
                         "Is Safe" to if (fr.isSafe) "YES" else "NO",
-                        "Punching Col1" to if (fr.punchingShearCheck.isSafe) "PASS" else "FAIL",
+                        "Punching Col1" to when {
+                            !fr.punchingShearCheck.assessed -> "NOT ASSESSED"
+                            fr.punchingShearCheck.isSafe -> "PASS"
+                            else -> "FAIL"
+                        },
                         "Punching Utilization" to "${"%.2f".format(fr.punchingShearCheck.utilizationRatio)}"
                     ).also { map ->
+                        if (fr.assessmentIncomplete.isNotEmpty()) {
+                            map["Not assessed"] = fr.assessmentIncomplete.joinToString("; ")
+                        }
                         if (fr.warnings.isNotEmpty()) {
                             map["Warnings"] = fr.warnings.joinToString("; ")
                         }
@@ -255,13 +265,15 @@ class CombinedFootingViewModel @Inject constructor(
                 // FIX: Populate safety checks from punching shear results
                 val safetyChecks = if (ecpRes != null) {
                     listOf(
-                        GenericSafetyCheck("One-Way Shear", 0.0, 0.0, "", ecpRes.oneWayShearSafe),
-                        GenericSafetyCheck("Punching Col 1", 0.0, 0.0, "", ecpRes.punchingCol1Safe),
-                        GenericSafetyCheck("Punching Col 2", 0.0, 0.0, "", ecpRes.punchingCol2Safe)
+                        GenericSafetyCheck("One-Way Shear", ecpRes.oneWayShearVu, ecpRes.oneWayShearVc, "kN", ecpRes.oneWayShearSafe),
+                        GenericSafetyCheck("Punching Col 1", ecpRes.punchingCol1Applied, ecpRes.punchingCol1Capacity, "MPa", ecpRes.punchingCol1Safe),
+                        GenericSafetyCheck("Punching Col 2", ecpRes.punchingCol2Applied, ecpRes.punchingCol2Capacity, "MPa", ecpRes.punchingCol2Safe)
                     )
                 } else {
                     val fr = footingRes
-                    if (fr != null) {
+                    // An unassessed punching check is not a safety-check row (neither PASS nor FAIL); it is reported through
+                    // "Not assessed" in the results and the preliminary status of the export.
+                    if (fr != null && fr.punchingShearCheck.assessed) {
                         listOf(
                             GenericSafetyCheck("Punching Shear", fr.punchingShearCheck.appliedShear,
                                 fr.punchingShearCheck.shearCapacity, "kN", fr.punchingShearCheck.isSafe)
@@ -285,6 +297,9 @@ class CombinedFootingViewModel @Inject constructor(
                         val transNums = Regex("\\d+").findAll(eR.transBottomBars).map { it.value.toInt() }.toList()
                         val transCount = transNums.getOrNull(0) ?: 6
                         val transDia = transNums.getOrNull(1)?.toDouble() ?: 12.0
+                        val topNums = Regex("\\d+").findAll(eR.longTopBars).map { it.value.toInt() }.toList()
+                        val topCount = if (eR.longTopAs > 0.0) (topNums.getOrNull(0) ?: 0) else 0
+                        val topDia = topNums.getOrNull(1)?.toDouble() ?: 0.0
                         val longSpacing = ((eR.footingLength * 1000.0 - 2 * 75.0) / (longCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
                         val transSpacing = ((eR.footingWidth * 1000.0 - 2 * 75.0) / (transCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
@@ -294,21 +309,31 @@ class CombinedFootingViewModel @Inject constructor(
                             distanceBetweenColumns = distDraw,
                             longBarCount = longCount, longBarDia = longDia, longBarSpacing = longSpacing,
                             transBarCount = transCount, transBarDia = transDia, transBarSpacing = transSpacing,
-                            soilPressureMax = eR.qMax
+                            soilPressureMax = eR.qMax,
+                            topBarCount = topCount, topBarDia = topDia
                         )
                     } else if (fR != null) {
                         val barDia = fR.reinforcement.barDiameter
                         val barSpacing = fR.reinforcement.spacing.takeIf { it > 0 } ?: 150.0
-                        val numBarsLong = kotlin.math.max(5, kotlin.math.ceil(fR.requiredWidth / barSpacing).toInt())
-                        val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil(fR.requiredLength / barSpacing).toInt())
+                        // ACI/SBC give bars per metre of width at the engine's spacing; the whole-width count is width / spacing (no minimum of 5).
+                        val numBarsLong = kotlin.math.ceil(fR.requiredWidth / barSpacing).toInt().coerceAtLeast(2)
+                        val topMat = fR.topReinforcement
+                        val topCountF = topMat?.let { m -> if (m.spacing > 0.0) kotlin.math.ceil(fR.requiredWidth / m.spacing).toInt() else m.numberOfBars } ?: 0
+                        // Same count as CalculatorEngine's combined branch (screen), so PDF, DXF and screen agree.
+                        // Transverse = governing designed column strip (largest provided), as in CalculatorEngine's combined branch.
+                        val stripGovPdf = fR.transverseReinforcement.filter { it.barDiameter > 0.0 && it.spacing > 0.0 }.maxByOrNull { it.astProvided }
+                        val transDiaPdf = stripGovPdf?.barDiameter ?: barDia
+                        val transSpacingPdf = stripGovPdf?.spacing ?: barSpacing
+                        val numBarsTrans = kotlin.math.max(5, kotlin.math.ceil((fR.requiredLength - 100.0) / transSpacingPdf).toInt())
                         com.civileg.app.shared.reporting.PdfDrawingGenerator.generateCombinedFootingDrawing(
                             footingLength = fR.requiredLength, footingWidth = fR.requiredWidth,
                             footingThickness = fR.requiredThickness,
                             col1W = c1wDraw, col1D = c1dDraw, col2W = c2wDraw, col2D = c2dDraw,
                             distanceBetweenColumns = distDraw,
                             longBarCount = numBarsLong, longBarDia = barDia, longBarSpacing = barSpacing,
-                            transBarCount = numBarsTrans, transBarDia = barDia, transBarSpacing = barSpacing,
-                            soilPressureMax = fR.maxSoilPressure
+                            transBarCount = numBarsTrans, transBarDia = transDiaPdf, transBarSpacing = transSpacingPdf,
+                            soilPressureMax = fR.maxSoilPressure,
+                            topBarCount = topCountF, topBarDia = topMat?.barDiameter ?: 0.0
                         )
                     } else null
                 } catch (e: Exception) { e.printStackTrace(); null }
@@ -317,42 +342,6 @@ class CombinedFootingViewModel @Inject constructor(
                 val codeName = state.designCode
                 val eR = ecpRes
                 val fR = footingRes
-                val distMm = state.distanceBetweenColumns.toDoubleOrNull() ?: 5000.0
-                val colWidthMm = state.col1Width.toDoubleOrNull() ?: 400.0
-                var lengthMm = 0.0
-                var thicknessMm = 0.0
-                var barDiaMm = 16.0
-                var barSpacingMm = 150.0
-                var hasData = false
-                if (eR != null) {
-                    lengthMm = eR.footingLength * 1000.0
-                    thicknessMm = eR.footingThickness
-                    val nums = Regex("\\d+").findAll(eR.longBottomBars).map { it.value.toInt() }.toList()
-                    val longCount = nums.getOrNull(0) ?: 8
-                    barDiaMm = nums.getOrNull(1)?.toDouble() ?: 16.0
-                    barSpacingMm = ((lengthMm - 2 * 75.0) / (longCount - 1).coerceAtLeast(1)).coerceIn(100.0, 250.0)
-                    hasData = true
-                } else if (fR != null) {
-                    lengthMm = fR.requiredLength
-                    thicknessMm = fR.requiredThickness
-                    barDiaMm = fR.reinforcement.barDiameter
-                    barSpacingMm = fR.reinforcement.spacing.takeIf { it > 0 } ?: 150.0
-                    hasData = true
-                }
-                val dxfDrawing = if (hasData) {
-                    val centerMm = lengthMm / 2.0
-                    com.civileg.app.utils.ElementDxfDrawings.combinedFootingSection(
-                        title = "COMBINED FOOTING",
-                        lengthMm = lengthMm,
-                        thicknessMm = thicknessMm,
-                        coverMm = 50.0,
-                        barDiaMm = barDiaMm,
-                        barSpacingMm = barSpacingMm,
-                        columnWidthMm = colWidthMm,
-                        columnPositionsMm = listOf(centerMm - distMm / 2.0, centerMm + distMm / 2.0)
-                    )
-                } else null
-
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة مشتركة",
                     titleEn = "Combined Footing Design Report",
@@ -362,6 +351,8 @@ class CombinedFootingViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = isSafe,
+                    // A computed failure (isSafe false) outranks pending: the report must read UNSAFE, not PRELIMINARY.
+                    assessmentPending = isSafe && ((ecpRes?.assessmentIncomplete ?: footingRes?.assessmentIncomplete)?.isNotEmpty() == true),
                     bbsEntries = eR?.let { r ->
                         runCatching {
                             com.civileg.app.domain.calculations.utils.BbsGenerator.generateCombinedFootingBbs("CF1", r)
@@ -371,7 +362,6 @@ class CombinedFootingViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.utils.BoqEstimator.combinedFootingRows(r, "CF1", excavationDepthM, workingSpaceM, blindingThicknessM)
                     } ?: emptyList(),
                     drawingBitmap = drawingBitmap,
-                    drawing = dxfDrawing,
                     outputPath = file.absolutePath
                 ).pdfFile
 
@@ -409,7 +399,8 @@ class CombinedFootingViewModel @Inject constructor(
                 code = engineCode,
                 concreteVolume = ecpRes.concreteVolume,
                 steelWeight = ecpRes.steelWeight,
-                cost = 0.0
+                cost = 0.0,
+                assessmentIncomplete = ecpRes.assessmentIncomplete
             ))
         }
     }

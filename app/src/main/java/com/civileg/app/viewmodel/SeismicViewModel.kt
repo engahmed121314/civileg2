@@ -157,22 +157,8 @@ class SeismicViewModel @Inject constructor(
         }
     }
 
-    /** Standalone DXF sheet for the current seismic summary (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val state = _uiState.value
-        val res = state.result ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.generic(
-            title = "SEISMIC LOAD SUMMARY - Zone ${state.seismicZone}",
-            widthMm = 600.0,
-            heightMm = 400.0,
-            summaryLines = listOf(
-                "Base shear V = ${"%.1f".format(res.baseShear)} kN",
-                "Z = ${"%.3f".format(res.zoneFactor)}  S = ${"%.3f".format(res.soilFactor)}",
-                "I = ${"%.2f".format(res.importanceFactor)}  R = ${"%.1f".format(res.responseModification)}",
-                "Code: ${res.codeReference}"
-            )
-        )
-    }
+    /** No sheet: a base-shear result has no geometry to draw. The old sheet was a 600 x 400 mm rectangle with invented W/H dimensions. */
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
@@ -217,7 +203,7 @@ class SeismicViewModel @Inject constructor(
                 )
                 val safetyChecks = SeismicExportStatus.checks(res)
 
-                val drawingBitmap = pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     val fundPeriod = state.spectrumValues.maxByOrNull { it.spectralAcceleration }?.period ?: 0.0
                     val spectralAccel = state.spectrumValues.maxOfOrNull { it.spectralAcceleration } ?: 0.0
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSeismicDrawing(
@@ -250,7 +236,6 @@ class SeismicViewModel @Inject constructor(
                     isSafe = SeismicExportStatus.isSafe(res),
                     assessmentPending = SeismicExportStatus.assessmentPending(res),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

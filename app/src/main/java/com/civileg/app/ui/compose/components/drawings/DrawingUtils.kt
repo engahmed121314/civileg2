@@ -949,7 +949,8 @@ fun DrawScope.drawTextAnnotated(
                 // For centered text, allow more space to avoid wrapping
                 (canvasW * 0.9f).toInt().coerceAtLeast(100)
             } else {
-                (canvasW - x).toInt().coerceAtLeast(100)
+                // Keep a right inset of about one em so right-aligned Arabic is not cut by the card edge.
+                (canvasW - x - size * 1.2f).toInt().coerceAtLeast(100)
             }
             val layoutAlign = when {
                 center -> android.text.Layout.Alignment.ALIGN_CENTER
@@ -1476,11 +1477,11 @@ fun DrawScope.drawResultSummaryStrip(
         )
     }
 
-    val total = summary.safetyChecks.size
-    val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
+    // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+    val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} PRELIMINARY"
-        else "CHECKS: $passed/$total PASS"
+        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     drawTextAnnotated(checks, x + pad, y + rowHeight + small * 1.05f, color, small)
     drawTextAnnotated(
         "CONC: %.2f m3".format(summary.concreteVolume),
@@ -1552,12 +1553,12 @@ private fun DrawScope.drawStackedResultSummaryStrip(
     drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
 
-    val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
-    val total = summary.safetyChecks.size
-    val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
+    val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+    // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+    val passed = total - summary.failedCheckCount
     val checks = if (total == 0) "CHECKS: N/A"
-        else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} N/A"
-        else "CHECKS: $passed/$total PASS"
+        else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS"
     // One short line per row: the old two-row layout put STATUS, UTIL and CODE side by side and they overprinted each other.
     val lines = listOf(
         "STATUS: $status",
@@ -1605,12 +1606,12 @@ fun DrawScope.drawMeasuredSheetBlock(
         val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
         statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed
             else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
-        val total = summary.safetyChecks.size
-        val passed = total - summary.failedCheckCount - summary.notAssessedCheckCount
+        // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
+    val total = summary.safetyChecks.size - summary.notAssessedCheckCount
+        val passed = total - summary.failedCheckCount
         lines += "STATUS: $status" to true
         lines += (if (total == 0) "CHECKS: N/A"
-            else if (summary.notAssessedCheckCount > 0) "CHECKS: $passed/$total PASS, ${summary.notAssessedCheckCount} PRELIMINARY"
-            else "CHECKS: $passed/$total PASS") to false
+            else if (!summary.codeAcceptanceComplete) "CHECKS: $passed/$total PASS (LISTED ONLY)" else "CHECKS: $passed/$total PASS") to false
         lines += (summary.utilizationText ?: String.format(us, "UTIL: %.1f%%", summary.utilizationRatio * 100.0)) to false
         lines += String.format(us, "CONC: %.2f m3", summary.concreteVolume) to false
         lines += String.format(us, "STEEL: %.1f kg", summary.steelWeight) to false
@@ -1638,3 +1639,15 @@ fun DrawScope.drawMeasuredSheetBlock(
     }
     return Offset(x, y)
 }
+
+/** Bidi-aware shared text drawing, reachable from files that declare their own private drawTextAnnotated. */
+fun DrawScope.drawTextBidi(
+    text: String,
+    x: Float,
+    y: Float,
+    color: Color = DrawingColorDefaults.DimensionWhite,
+    size: Float = 22f,
+    center: Boolean = false,
+    bold: Boolean = false,
+    rotation: Float = 0f
+) = drawTextAnnotated(text, x, y, color, size, center, bold, rotation)

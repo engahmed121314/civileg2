@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.civileg.app.domain.calculations.utils.BbsEntry
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import java.util.Locale
 
 /**
@@ -76,9 +78,9 @@ fun BbsTableCard(
                 ) {
                     Cell(entry.barMark, 0.5f, TextAlign.Start)
                     Cell("Ø${entry.diameter}", 0.6f)
-                    Cell("${entry.shapeCode}", 0.5f)
-                    Cell("${entry.count}", 0.5f)
-                    Cell("${format(entry.totalLengthPerBar / 1000.0)} m", 0.9f)
+                    Cell("%02d".format(entry.shapeCode), 0.5f)
+                    Cell("${entry.count}", 0.5f, TextAlign.Center)
+                    Cell("${format(entry.totalLengthPerBar / 1000.0)} m", 0.9f, TextAlign.Center)
                     Cell("${format(entry.totalWeightKg)} kg", 1.0f)
                 }
             }
@@ -90,7 +92,7 @@ fun BbsTableCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                AppText("Total", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                AppText(if (isArabicUi()) stringResource(R.string.bx_total) else "Total", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 AppText(
                     "${format(totalWeight)} kg",
                     fontSize = 12.sp,
@@ -105,12 +107,13 @@ fun BbsTableCard(
 @Composable
 private fun HeaderRow() {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Cell("Bar", 0.5f, TextAlign.Start, bold = true)
+        val ar = isArabicUi()
+        Cell(if (ar) stringResource(R.string.bx_h_bar) else "Bar", 0.5f, TextAlign.Start, bold = true)
         Cell("Ø", 0.6f, bold = true)
-        Cell("Shape", 0.5f, bold = true)
-        Cell("Qty", 0.5f, bold = true)
-        Cell("Length", 0.9f, bold = true)
-        Cell("Weight", 1.0f, bold = true)
+        Cell(if (ar) stringResource(R.string.bx_h_shape) else "Shape", 0.5f, bold = true)
+        Cell(if (ar) stringResource(R.string.bx_h_qty) else "Qty", 0.5f, TextAlign.Center, bold = true)
+        Cell(if (ar) stringResource(R.string.bx_h_len) else "Length", 0.9f, TextAlign.Center, bold = true)
+        Cell(if (ar) stringResource(R.string.bx_h_wt) else "Weight", 1.0f, bold = true)
     }
 }
 

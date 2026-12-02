@@ -4,12 +4,12 @@ import kotlin.math.sqrt
 
 /**
  * ECP 203-2025 wall shear stresses (scan PDF file-6f2d5588.pdf, read as images).
- *  Eq 6-65 (PDF p.285, printed 6-92): qumax = 0.9 ac sqrt(fcu/gc) + mu_st fy/gs <= 0.55 sqrt(fcu/gc)
- *   ac = 0.18 for hw/Lw <= 1.5; 0.133 for hw/Lw >= 2; linear between (PDF p.286, printed 6-93).
- *  6-8-3-5-c (PDF p.286): concrete shear ignored in critical zones when axial compression under the
+ *  Eq 6-65 (PDF, printed 6-92): qumax = 0.9 ac sqrt(fcu/gc) + mu_st fy/gs <= 0.55 sqrt(fcu/gc)
+ *   ac = 0.18 for hw/Lw <= 1.5; 0.133 for hw/Lw >= 2; linear between (PDF, printed 6-93).
+ *  6-8-3-5-c (PDF): concrete shear ignored in critical zones when axial compression under the
  *   seismic combination is below 0.05 fcu Ac. Applied here to the whole wall (conservative), and the app's
  *   axial load is assumed to be that combination: UNVERIFIED.
- *  Ordinary walls: Eq 4-30/4-31 (PDF p.101, printed 4-21), cracked qcu = 0.12 sqrt(fcu/gc), dc = 1+0.07 Pu/Ac <= 1.5.
+ *  Ordinary walls: Eq 4-30/4-31 (PDF, printed 4-21), cracked qcu = 0.12 sqrt(fcu/gc), dc = 1+0.07 Pu/Ac <= 1.5.
  */
 object ECP2025WallShear {
     fun alphaC(hw: Double, lw: Double): Double {
@@ -28,6 +28,20 @@ object ECP2025WallShear {
         if (nuN < 0.05 * fcu * acMm2) return 0.0
         return 0.9 * alphaC(hw, lw) * sqrt(fcu / gc)
     }
+
+    /** Design shear stress of a ductile wall, N/mm2: qu = 1.25 Q / (bw d).
+     *  1.25: 6-8-3-5 b, design shear = 1.25 x the shear computed from earthquake loads.
+     *  qu = Q/(b d): Eq 4-24. qKn in kN, mm inputs. */
+    fun ductileDesignStress(qKn: Double, bw: Double, d: Double): Double = 1.25 * qKn * 1000.0 / (bw * d)
+
+    /** Shear steel ratio needed so that qumax of Eq 6-65 reaches qu: mu_st = (qu - concrete term)/(fyv/gs),
+     *  Eq 6-65 solved for mu_st (mu_st as Eq 4-34, printed). 0 when the concrete term alone is enough. */
+    fun requiredShearSteelRatio(qu: Double, concreteTerm: Double, fyv: Double, gs: Double): Double =
+        maxOf(0.0, (qu - concreteTerm) / (fyv / gs))
+
+    /** Eq 6-65: qumax = concrete term + mu_st fyv/gs, not above 0.55 sqrt(fcu/gc). */
+    fun wallQumax(concreteTerm: Double, muSt: Double, fyv: Double, gs: Double, fcu: Double, gc: Double): Double =
+        minOf(concreteTerm + muSt * fyv / gs, maxShearStress(fcu, gc))
 
     fun ordinaryConcreteStress(fcu: Double, axialStressNmm2: Double, gc: Double): Double {
         val deltaC = minOf(1.5, 1.0 + 0.07 * axialStressNmm2.coerceAtLeast(0.0))

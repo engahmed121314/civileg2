@@ -71,7 +71,9 @@ object ProfessionalEnglishPdfReporter {
         val unit: String,
         val passed: Boolean,
         val reference: String? = null,
-        val notAssessed: Boolean = false
+        val notAssessed: Boolean = false,
+        /** true = informational comparison row, not a verdict: prints INFO and never counts as PASS or FAIL. */
+        val informational: Boolean = false
     )
 
     data class BbsRow(
@@ -649,13 +651,34 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false) {
-        document.add(sectionTitle("4. Safety Verification"))
+    internal enum class SafetyBannerState { SAFE, UNSAFE, PENDING }
+
+    /** Priority: a known failed check (passed=false and not notAssessed) is UNSAFE; then pending; then the isSafe flag. */
+    internal fun safetyBannerState(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): SafetyBannerState {
+        val knownFailure = safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }
+        return if (knownFailure) SafetyBannerState.UNSAFE else if (assessmentPending) SafetyBannerState.PENDING else if (isSafe) SafetyBannerState.SAFE else SafetyBannerState.UNSAFE
+    }
+
+    /** Same priority as [safetyBannerState]; "FAIL" marks a listed, assessed failure (as opposed to an unqualified UNSAFE flag). */
+    internal fun statusBannerKind(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
+        if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) "FAIL"
+        else safetyBannerState(safetyChecks, isSafe, assessmentPending).name
+
+    internal fun statusBannerText(safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean): String =
+        when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) {
+            "FAIL" -> if (assessmentPending) "STATUS: FAIL - a checked limit is not met. Other required checks are also not assessed." else "STATUS: UNSAFE - Design Review Required"
+            "PENDING" -> "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated."
+            "SAFE" -> "STATUS: SAFE - Design Complies with Code"
+            else -> "STATUS: UNSAFE - Design Review Required"
+        }
+
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
+        document.add(sectionTitle(heading))
         document.add(separator())
 
-        // Status Banner
-        val statusText = if (assessmentPending) "STATUS: PRELIMINARY - NOT FULLY CHECKED. The overall result is not confirmed; individual checks below are shown as calculated." else if (isSafe) "STATUS: SAFE - Design Complies with Code" else "STATUS: UNSAFE - Design Review Required"
-        val statusColor = if (assessmentPending) SECONDARY else if (isSafe) SUCCESS else ERROR
+        // Status Banner: one helper decides, a listed failed check outranks pending and safe.
+        val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending)
+        val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) { "PENDING" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
         val banner = Paragraph().add(text(statusText, createBoldFont(), 11f, statusColor))
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)
@@ -695,8 +718,8 @@ object ProfessionalEnglishPdfReporter {
 
                 table.addCell(dataCell(check.unit, 8f, false, bg))
 
-                val statusStr = if (check.passed) "PASS" else if (check.notAssessed) "PRELIMINARY" else "FAIL"
-                val statusClr = if (check.passed) SUCCESS else if (check.notAssessed) WARNING else ERROR
+                val statusStr = if (check.informational) "INFO" else if (check.passed) "PASS" else if (check.notAssessed) "NOT ASSESSED" else "FAIL"
+                val statusClr = if (check.informational) SECONDARY else if (check.passed) SUCCESS else if (check.notAssessed) WARNING else ERROR
                 val statusCell = Cell().setPadding(4f)
                     .add(Paragraph().add(text(statusStr, createBoldFont(), 9f, statusClr))
                         .setTextAlignment(TextAlignment.CENTER))
@@ -810,7 +833,7 @@ object ProfessionalEnglishPdfReporter {
             font, 8f, SECONDARY)).setTextAlignment(TextAlignment.CENTER))
         document.add(Paragraph().add(
             text("This report is for reference only and must be reviewed by a qualified engineer before construction.",
-            font, 7f, LIGHT_GRAY)).setTextAlignment(TextAlignment.CENTER))
+            font, 7.5f, SECONDARY)).setTextAlignment(TextAlignment.CENTER))
     }
 
     private fun addPhotoGallery(document: Document, photos: List<Bitmap>, title: String = "Site Inspection Photographs") {
@@ -897,11 +920,11 @@ object ProfessionalEnglishPdfReporter {
             // Add page numbers
             addPageNumbers(pdfDoc)
 
-            // 1. Cover Page (page 1)
+            // 1. Cover Page
             addCoverPage(document, config, title, subtitle, designCode)
             document.add(AreaBreak())  // New page
 
-            // 2. Design Parameters (page 2)
+            // 2. Design Parameters
             addDesignParameters(document, inputs)
 
             // 3. Calculation Methodology
@@ -919,6 +942,10 @@ object ProfessionalEnglishPdfReporter {
             if (config.incompleteReview) {
                 document.add(sectionTitle("4. Engineering Status: NOT ISSUED"))
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
+                // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
+                if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) {
+                    addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
+                }
             } else {
                 addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
             }
@@ -994,7 +1021,7 @@ object ProfessionalEnglishPdfReporter {
         assessmentPending: Boolean = false
     ): File? {
         val convertedChecks = safetyChecks.map {
-            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed)
+            SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
         }
 
         // Determine report type from designType string
@@ -1013,7 +1040,7 @@ object ProfessionalEnglishPdfReporter {
         }
 
         // Extract design code from inputs if available
-        val defaultCode = "Not specified (code edition not verified)"
+        val defaultCode = "Not specified"
         val codeStr = inputs["Selected Reference Basis"] ?: inputs["Design Code"]
             ?: defaultCode
 

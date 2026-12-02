@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
@@ -229,23 +230,18 @@ fun ProfessionalWaffleSlabDrawing(
         }
 
         // ── Responsive Title Block & Annotations ───────────────────────────
-        drawSheetAnnotations(
-            x = W - cfg.titleBlockWidth - margin * 0.3f,
-            y = H - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
-            summary = resultSummary
-        )
-        drawResponsiveTitleBlock(
-            x = W - cfg.titleBlockWidth - margin * 0.3f,
-            y = H - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
             drawingTitle = "Waffle Slab Detail",
-            designCode = codeLabel
-        )
-        drawScaleBar(
-            x = margin, y = H - cfg.margin * 0.8f,
-            scale = 0.05f, realLengthMm = 1000f,
+            designCode = codeLabel,
+            right = W - margin * 0.3f,
+            bottom = H - margin * 0.3f,
             cfg = cfg
+        )
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
 }
@@ -266,7 +262,7 @@ private fun DrawScope.drawWaffleHeader(
         textColor, cfg.headerTextSize, center = true, bold = true
     )
     drawTextAnnotated(
-        "ECP 203 §6.3.5 (Solid Heads & Waffle Coffer Pans) | ACI 318 §8.13 | SBC 304",
+        "Two-way ribbed slab with solid heads",
         W / 2f, cfg.headerHeight * 0.90f,
         textColor.copy(alpha = 0.6f), cfg.annotationTextSmall * 0.85f, center = true
     )
@@ -303,11 +299,11 @@ private fun DrawScope.drawWafflePlanView(
     drawRect(color = concreteFill, topLeft = Offset(pX, pY), size = Size(drawLx, drawLy))
 
     // ── Two-Way Coffer Grid ───────────────────────────────────────────────
-    val numPansX = ((safeLx / safeRibSpacing).toInt()).coerceAtLeast(3)
-    val numPansY = ((safeLy / safeRibSpacing).toInt()).coerceAtLeast(3)
+    val numPansX = Math.round(safeLx / safeRibSpacing).toInt().coerceAtLeast(1)
+    val numPansY = Math.round(safeLy / safeRibSpacing).toInt().coerceAtLeast(1)
     val panSpacingX = drawLx / numPansX.toFloat()
     val panSpacingY = drawLy / numPansY.toFloat()
-    val ribWPx = (safeRibWidth * scale).toFloat().coerceIn(3f, 15f)
+    val ribWPx = (safeRibWidth * scale).toFloat().coerceAtLeast(1.5f)
 
     // Draw individual coffer pans (square recesses with double borders for 3D depth)
     for (i in 0 until numPansX) {
@@ -332,18 +328,19 @@ private fun DrawScope.drawWafflePlanView(
     }
 
     // ── Solid Heads around Columns (Corners + Center) ─────────────────────
-    val headSizePx = (safeSolidHead * scale).toFloat().coerceInMin(24f, drawLx * 0.38f)
-    val colWPx = (safeColW * scale).toFloat().coerceInMin(12f, headSizePx * 0.55f)
+    val headSizePx = (safeSolidHead * scale).toFloat()
+    val colWPx = (safeColW * scale).toFloat()
 
+    // The engine designs one interior column per panel (load = wu x lx x ly), so the columns sit at the 4 panel corners.
+    // Each head is centred on its corner and clipped to the drawn panel.
     val headPositions = listOf(
-        Offset(pX, pY),                                                 // Top-Left
-        Offset(pX + drawLx - headSizePx, pY),                          // Top-Right
-        Offset(pX, pY + drawLy - headSizePx),                          // Bottom-Left
-        Offset(pX + drawLx - headSizePx, pY + drawLy - headSizePx),    // Bottom-Right
-        Offset(pX + (drawLx - headSizePx) / 2f, pY + (drawLy - headSizePx) / 2f) // Center
+        Offset(pX - headSizePx / 2f, pY - headSizePx / 2f),
+        Offset(pX + drawLx - headSizePx / 2f, pY - headSizePx / 2f),
+        Offset(pX - headSizePx / 2f, pY + drawLy - headSizePx / 2f),
+        Offset(pX + drawLx - headSizePx / 2f, pY + drawLy - headSizePx / 2f)
     )
 
-    headPositions.forEach { hPos ->
+    clipRect(pX, pY, pX + drawLx, pY + drawLy) { headPositions.forEach { hPos ->
         // Solid Head concrete
         drawRect(color = solidHeadFill, topLeft = hPos, size = Size(headSizePx, headSizePx))
         drawHatchPattern(hPos.x, hPos.y, headSizePx, headSizePx, cfg.hatchSpacing * 0.8f, 45f, concreteStroke.copy(alpha = 0.4f))
@@ -356,12 +353,13 @@ private fun DrawScope.drawWafflePlanView(
         drawRect(color = colStroke, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx), style = Stroke(1.5f))
 
         // Punching critical perimeter bo (dashed orange line)
-        val dPx = ((totalDepthMm * 0.5) * scale).toFloat().coerceIn(4f, 15f)
+        // Critical section d/2 from the column face, d = total depth - 20 - 1.5x16 (WaffleHeadCalc), true to the plan scale
+        val dPx = (com.civileg.app.domain.calculations.base.WaffleHeadCalc.effectiveDepth(totalDepthMm) * 0.5 * scale).toFloat().coerceAtLeast(1f)
         drawRect(color = shearPerimColor,
             topLeft = Offset(cX - dPx, cY - dPx),
             size = Size(colWPx + 2 * dPx, colWPx + 2 * dPx),
             style = Stroke(1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 2f), 0f)))
-    }
+    } }
 
     // Slab border
     drawRect(color = concreteStroke, topLeft = Offset(pX, pY), size = Size(drawLx, drawLy), style = Stroke(2.5f))
@@ -371,8 +369,8 @@ private fun DrawScope.drawWafflePlanView(
         "Lx = ${safeLx.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
     drawVerticalDimension(pY, pY + drawLy, pX + drawLx + 6f,
         "Ly = ${safeLy.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 18f, cfg)
-    drawHorizontalDimension(pX, pX + headSizePx, pY - 6f,
-        "SH = ${safeSolidHead.toInt()} mm", dimColor.copy(alpha = 0.85f), cfg.annotationTextSmall * 0.8f, -14f, cfg)
+    drawHorizontalDimension(pX, pX + headSizePx / 2f, pY - 6f,
+        "SH/2 = ${safeSolidHead.toInt()} mm", dimColor.copy(alpha = 0.85f), cfg.annotationTextSmall * 0.8f, -14f, cfg)
 }
 
 // ============================================================================
@@ -395,9 +393,9 @@ private fun DrawScope.drawWaffleSectionAA(
     val ribSpacingPx = (avW / numT.toFloat()).coerceIn(60f, 130f)
     val scale = (ribSpacingPx / ribSpacingMm.toFloat())
 
-    val ribWPx = (ribWidthMm * scale).toFloat().coerceInMin(16f, ribSpacingPx * 0.40f)
-    val toppingPx = (toppingThickMm * scale).toFloat().coerceIn(14f, 32f)
-    val ribHPx = (ribHeightMm * scale).toFloat().coerceIn(28f, 75f)
+    val ribWPx = (ribWidthMm * scale).toFloat().coerceAtLeast(3f)
+    val toppingPx = (toppingThickMm * scale).toFloat().coerceAtLeast(4f)
+    val ribHPx = (ribHeightMm * scale).toFloat().coerceAtLeast(10f)
     val totalHPx = toppingPx + ribHPx
 
     val secL = left + pad + (avW - numT * ribSpacingPx) / 2f
@@ -413,9 +411,7 @@ private fun DrawScope.drawWaffleSectionAA(
 
     // Topping reinforcement mesh
     val meshY = secY + toppingPx * 0.5f
-    drawLine(barTopColor, Offset(secL + 10f, meshY), Offset(secL + totalDrawW - 10f, meshY), 1.5f)
-    drawTextAnnotated("Mesh: Ø${ribTopDia.toInt()}/200", secL + totalDrawW / 2f, secY - 6f,
-        barTopColor, cfg.annotationTextSmall * 0.8f, center = true, bold = true)
+    // Topping mesh and stirrups are not computed by the engine, so they are not drawn (drawing equals calc).
 
     // ── T-Ribs & Coffer Voids ─────────────────────────────────────────────
     for (m in 0 until numT) {
@@ -432,7 +428,6 @@ private fun DrawScope.drawWaffleSectionAA(
         val sW = ribWPx - 6f
         val sT = toppingBotY + 2f
         val sH = ribHPx - 4f
-        drawRect(color = stirrupColor, topLeft = Offset(sL, sT), size = Size(sW, sH), style = Stroke(1.2f))
 
         // Bottom Rebar (Circles)
         val barR = (ribBottomDia * scale * 0.45).toFloat().coerceIn(3f, 7f)
@@ -461,7 +456,7 @@ private fun DrawScope.drawWaffleSectionAA(
             }
             drawPath(panPath, color = cofferVoidFill)
             drawPath(panPath, color = cofferBorder, style = Stroke(1f))
-            drawTextAnnotated("COFFER", voidL + voidW / 2f, toppingBotY + ribHPx / 2f,
+            if (voidW > 56f && ribHPx > 30f) drawTextAnnotated("COFFER", voidL + voidW / 2f, toppingBotY + ribHPx / 2f,
                 Color(0xFF90A4AE), cfg.annotationTextSmall * 0.75f, center = true)
         }
     }
@@ -514,7 +509,7 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     drawRect(color = colStroke, topLeft = Offset(cX, cY), size = Size(colWPx, colWPx), style = Stroke(2f))
 
     // ── Punching Shear Critical Perimeter bo (at d/2) ─────────────────────
-    val dPx = (colWPx * 0.40f).coerceIn(10f, 30f)
+    val dPx = (com.civileg.app.domain.calculations.base.WaffleHeadCalc.effectiveDepth(totalDepthMm) * 0.5 * headSizePx / safeSolidHead).toFloat().coerceAtLeast(1f)
     drawRect(color = shearPerimColor,
         topLeft = Offset(cX - dPx, cY - dPx),
         size = Size(colWPx + 2 * dPx, colWPx + 2 * dPx),
@@ -522,20 +517,7 @@ private fun DrawScope.drawWaffleSolidHeadDetail(
     drawTextAnnotated("Critical bo (d/2)", cX + colWPx / 2f, cY - dPx - 8f,
         shearPerimColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
 
-    // ── Solid Head Flexure Reinforcement Grid (Top/Bottom) ────────────────
-    val numBars = min(headBottomCount, 6).coerceAtLeast(3)
-    val step = headSizePx / (numBars + 1).toFloat()
-    for (i in 1..numBars) {
-        val bx = hLeft + i * step
-        // Vertical bars
-        drawLine(barHeadColor.copy(alpha = 0.7f), Offset(bx, hTop + 6f), Offset(bx, hTop + headSizePx - 6f), 2f)
-        // Horizontal bars
-        val by = hTop + i * step
-        drawLine(barHeadColor.copy(alpha = 0.7f), Offset(hLeft + 6f, by), Offset(hLeft + headSizePx - 6f, by), 2f)
-    }
-    drawTextAnnotated("Head Steel: ${headBottomCount}Ø${headBottomDia.toInt()} Mesh",
-        hLeft + headSizePx / 2f, hTop + headSizePx + 16f,
-        barHeadColor, cfg.annotationTextSmall, center = true, bold = true)
+    // Solid head flexural steel is not computed by the engine, so none is drawn (drawing equals calc).
 
     // Dimensions
     drawHorizontalDimension(hLeft, hLeft + headSizePx, hTop - 6f,
@@ -554,33 +536,27 @@ private fun DrawScope.drawWaffleBBSTable(
     barBottomColor: Color, barTopColor: Color, barHeadColor: Color,
     dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
 ) {
-    val numRibsX = ((safeLyMm / safeRibSpacingMm).toInt() + 1).coerceAtLeast(3)
-    val numRibsY = ((safeLxMm / safeRibSpacingMm).toInt() + 1).coerceAtLeast(3)
+    val numRibsX = (safeLyMm / safeRibSpacingMm).toInt().coerceAtLeast(1)  // same count as the engine steel weight
+    val numRibsY = (safeLxMm / safeRibSpacingMm).toInt().coerceAtLeast(1)
 
     // Bar cut lengths
-    val ribBarLenXM = (safeLxMm + 400.0) / 1000.0
-    val ribBarLenYM = (safeLyMm + 400.0) / 1000.0
-    val headBarLenM = (safeSolidHeadMm + 300.0) / 1000.0
+    val ribBarLenXM = safeLxMm / 1000.0  // span length, no anchorage or lap added (not computed)
+    val ribBarLenYM = safeLyMm / 1000.0
 
     // Counts
     val countBotX = ribBottomCount * numRibsX
     val countBotY = ribBottomCount * numRibsY
-    val countHead = headBottomCount * 2 * 4 // 2 layers, 4 drop heads
 
     // Weights (kg = count * length * dia^2 * 0.00617)
     val wBotX = countBotX * ribBarLenXM * ribBottomDia * ribBottomDia * 0.00617
     val wBotY = countBotY * ribBarLenYM * ribBottomDia * ribBottomDia * 0.00617
-    val wHead = countHead * headBarLenM * headBottomDia * headBottomDia * 0.00617
     val slabAreaM2 = (safeLxMm * safeLyMm) / 1e6
-    val wTopping = slabAreaM2 * 2.22 // mesh
-    val totalWeight = wBotX + wBotY + wHead + wTopping
+    val totalWeight = wBotX + wBotY
 
     val headers = listOf("Mark", "Component", "Rebar Size", "Cut Length", "Total No.", "Weight (kg)")
     val rows = listOf(
         listOf("RB-X", "X-Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(ribBarLenXM * 1000).toInt()} mm", "$countBotX", "%.1f".format(wBotX)),
         listOf("RB-Y", "Y-Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(ribBarLenYM * 1000).toInt()} mm", "$countBotY", "%.1f".format(wBotY)),
-        listOf("SH-B", "Solid Head", "${headBottomCount}Ø${headBottomDia.toInt()}", "${(headBarLenM * 1000).toInt()} mm", "$countHead", "%.1f".format(wHead)),
-        listOf("MSH", "Topping Mesh", "Ø${ribTopDia.toInt()}/200", "Mesh Rolls", "Both Ways", "%.1f".format(wTopping))
     )
 
     val colFracs = listOf(0.10f, 0.24f, 0.22f, 0.16f, 0.14f, 0.14f)
@@ -598,7 +574,7 @@ private fun DrawScope.drawWaffleBBSTable(
     )
 
     val sumY = top + cfg.tableHeaderHeight + cfg.tableRowHeight * rows.size + 14f
-    drawTextAnnotated("Total Steel: ${String.format("%.1f", totalWeight)} kg  (≈ ${String.format("%.1f", totalWeight / slabAreaM2)} kg/m² for ${String.format("%.1f", slabAreaM2)} m² slab)",
+    drawTextAnnotated("Rib bottom steel: ${String.format("%.1f", totalWeight)} kg  (≈ ${String.format("%.1f", totalWeight / slabAreaM2)} kg/m² for ${String.format("%.1f", slabAreaM2)} m² slab)",
         left + width / 2f, sumY,
         DrawingColorDefaults.SafeGreen, cfg.annotationTextSmall, center = true, bold = true)
 }

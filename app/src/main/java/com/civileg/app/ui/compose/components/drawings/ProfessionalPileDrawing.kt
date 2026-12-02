@@ -65,7 +65,8 @@ fun ProfessionalPileDrawing(
     // ECP 203-2020: pile capacity per ECP 202-2015, shaft resistance fs
     // ACI 318-19:  Chapter 18 — soil-structure interaction, φ = 0.70
     // SBC 304-2018: adopts ACI pile provisions with SBC SRS factors
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
+    val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
@@ -179,7 +180,7 @@ fun ProfessionalPileDrawing(
                 secLeft = 0f; secTop = 0f; secMaxSize = 0f
                 elevTop = startTop + 10f
                 elevLeft = margin + 20f
-                elevW = w * 0.50f
+                elevW = w * 0.54f - (margin + 20f) - margin  // stop left of the table (tblLeft) with a gap
                 elevH = h * 0.82f
                 tblLeft = w * 0.54f
                 tblTop = startTop + 10f
@@ -188,14 +189,14 @@ fun ProfessionalPileDrawing(
             else -> { // All (0)
                 planLeft = margin + 40f
                 planTop = startTop + 10f
-                planMaxW = w * 0.48f
+                planMaxW = w * 0.52f - (margin + 40f) - margin  // stop left of the section (secLeft) with a gap
                 planMaxH = h * 0.36f
                 secLeft = w * 0.52f
                 secTop = startTop + 10f
                 secMaxSize = min(w * 0.44f, h * 0.36f)
-                elevTop = planTop + planMaxH + 20f
+                elevTop = planTop + planMaxH + 40f
                 elevLeft = margin + 40f
-                elevW = w * 0.48f
+                elevW = w * 0.52f - (margin + 40f) - margin  // stop left of the table (tblLeft) with a gap
                 elevH = h * 0.42f
                 tblLeft = w * 0.52f
                 tblTop = elevTop
@@ -204,8 +205,7 @@ fun ProfessionalPileDrawing(
         }
 
         if (viewMode == 0) {
-            drawCombinedSectionLabel(h * 0.015f, w, listOf("Plan", "Section", "Elevation", "Table"), cfg)
-            drawSectionSeparator(planTop - h * 0.01f, w, "PLAN / SECTION", cfg)
+            // zone titles are drawn once per zone below (no combined/separator labels: they overprinted)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, planTop + 4f, "PLAN VIEW", cfg)
         } else if (viewMode == 2) {
@@ -219,7 +219,6 @@ fun ProfessionalPileDrawing(
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 1) {
             drawTextAnnotated("PLAN", planLeft, planTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            drawZoneLabel(planLeft, planTop + 10f, "PLAN", cfg)
 
             // Scale plan to fit
             val planScaleX = planMaxW / safeCapL
@@ -284,14 +283,18 @@ fun ProfessionalPileDrawing(
             )
 
             // Cap dimension lines
-            drawHorizontalDimension(capLeft, capLeft + capDrawL, capTop - 2f, "L=${safeCapL.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            // Dimension text is drawn here, off-centre: the centred helper text sat on the section markers A.
+            drawHorizontalDimension(capLeft, capLeft + capDrawL, capTop - 2f, "", dimColor, cfg.valueLabelTextSize, offset = -12f)
+            drawTextAnnotated("L=${safeCapL.toInt()}", capLeft + capDrawL * 0.25f, capTop - 2f - 12f - 4f, dimColor, cfg.valueLabelTextSize, center = true)
             drawVerticalDimension(capTop, capTop + capDrawW, capLeft - 2f, "W=${safeCapW.toInt()}", dimColor, cfg.valueLabelTextSize, offset = -14f)
 
             // Spacing dimension between two adjacent piles
             if (nCols > 1) {
                 val p1x = capLeft + capDrawL * 0.5f / nCols
                 val p2x = capLeft + capDrawL * 1.5f / nCols
-                drawHorizontalDimension(p1x, p2x, capTop + capDrawW + 2f, "s=${safeSpacing.toInt()}", dimColor, cfg.annotationTextSmall, offset = 10f)
+                drawHorizontalDimension(p1x, p2x, capTop + capDrawW + 2f, "", dimColor, cfg.annotationTextSmall, offset = 10f)
+                val sTxt = "s=${safeSpacing.toInt()}"
+                drawTextAnnotated(sTxt, p1x - 8f - sTxt.length * cfg.annotationTextSmall * 0.55f, capTop + capDrawW + 2f + 10f + cfg.annotationTextSmall * 0.4f, dimColor, cfg.annotationTextSmall)
             }
 
             // Section cut line
@@ -307,7 +310,6 @@ fun ProfessionalPileDrawing(
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 2) {
             drawTextAnnotated("PILE SECTION", secLeft, secTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            drawZoneLabel(secLeft, secTop + 10f, "SECTION", cfg)
 
             // Scale pile section to fit
             val secScale = ((secMaxSize * 0.6f) / safeDia).toFloat()
@@ -346,26 +348,25 @@ fun ProfessionalPileDrawing(
                 "Ø${safeDia.toInt()}", dimColor, cfg.dimTextSize, offset = 10f
             )
 
-            // Rebar label
-            drawTextAnnotated(
-                "${longitBars}Ø$longitDia",
-                pileCX + pileDrawR + 14f, pileCY - 6f, rebarColor, cfg.dimTextSize, bold = true
-            )
-            drawTextAnnotated(
-                "ties Ø$tiesDia @$tiesSpacing",
-                pileCX + pileDrawR + 14f, pileCY + 8f, stirrupColor, cfg.valueLabelTextSize
-            )
+            // Rebar label: wrapped on 3 short lines and clamped inside the sheet
+            // (one long line was cut at the page edge and the two lines overprinted)
+            val lblSize = cfg.valueLabelTextSize
+            val lblLines = listOf("${longitBars}Ø$longitDia", "ties Ø$tiesDia", "@$tiesSpacing")
+            val lblW = lblLines.maxOf { it.length } * lblSize * 0.6f
+            val lblX = min(pileCX + pileDrawR + 14f, w - margin * 0.5f - lblW)
+            lblLines.forEachIndexed { i, t ->
+                drawTextAnnotated(
+                    t, lblX, pileCY - lblSize * 0.4f + i * lblSize * 1.3f,
+                    if (i == 0) rebarColor else stirrupColor, lblSize, bold = (i == 0)
+                )
+            }
         }
 
         // ══════════════════════════════════════════════════
         // ELEVATION / SIDE VIEW
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 3) {
-            drawTextAnnotated("SECTION A-A (ELEVATION)", elevLeft, elevTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            if (viewMode == 0) {
-                drawSectionSeparator(elevTop - h * 0.01f, w, "ELEVATION / TABLE", cfg)
-            }
-            drawZoneLabel(elevLeft, elevTop + 10f, "ELEVATION", cfg)
+            drawTextAnnotated("SECTION A-A", elevLeft, elevTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
 
             // Convert mm to meters to match pileLength (in meters)
             val capThickM = safeCapT / 1000.0
@@ -390,7 +391,7 @@ fun ProfessionalPileDrawing(
 
             // Ground surface line
             drawLine(dimColor, Offset(elevLeft, groundY), Offset(elevLeft + elevW, groundY), 1.5f)
-            drawTextAnnotated("GL ±0.00", elevLeft + elevW - 60f, groundY - 4f, dimColor, cfg.valueLabelTextSize)
+            drawTextAnnotated("GL ±0.00", elevLeft + 6f, groundY - 4f, dimColor, cfg.valueLabelTextSize)
 
             // Soil layers
             val soilLayerH = (pileBottomY - groundY) * 0.6f
@@ -415,7 +416,9 @@ fun ProfessionalPileDrawing(
                 elevLeft, groundY + soilLayerH, elevW, pileBottomY - groundY - soilLayerH + 10f,
                 spacing = 6f, angleDeg = 30f, color = Color(0x885D4037)
             )
-            drawTextAnnotated("BEARING STRATUM", elevLeft + 6f, groundY + soilLayerH + 14f, bearingLayerColor, cfg.dimTextSize, bold = true)
+            // two short lines so the label stays left of the pile shaft
+            drawTextAnnotated("BEARING", elevLeft + 6f, groundY + soilLayerH + 14f, bearingLayerColor, cfg.dimTextSize, bold = true)
+            drawTextAnnotated("STRATUM", elevLeft + 6f, groundY + soilLayerH + 14f + cfg.dimTextSize * 1.2f, bearingLayerColor, cfg.dimTextSize, bold = true)
 
             // Pile body
             drawRect(
@@ -484,9 +487,14 @@ fun ProfessionalPileDrawing(
             )
 
             // Cap thickness dimension
+            // dimension line outside the cap edge, text unrotated beside it (the rotated helper text sat on the cap and the pile)
             drawVerticalDimension(
                 pileTopY - capDrawH, pileTopY, eCenterX + capDrawW_elev / 2f + 4f,
-                "${safeCapT.toInt()}", dimColor, cfg.annotationTextSmall, offset = -12f
+                "", dimColor, cfg.annotationTextSmall, offset = 12f
+            )
+            drawTextAnnotated(
+                "${safeCapT.toInt()}", eCenterX + capDrawW_elev / 2f + 4f + 12f + 10f,
+                pileTopY - capDrawH / 2f + cfg.annotationTextSmall * 0.35f, dimColor, cfg.annotationTextSmall
             )
 
             // Load arrow at top
@@ -510,47 +518,48 @@ fun ProfessionalPileDrawing(
         // ══════════════════════════════════════════════════
         if (viewMode == 0 || viewMode == 3) {
             drawTextAnnotated("REINFORCEMENT SCHEDULE", tblLeft, tblTop - 4f, C.ExtensionGray, cfg.dimTextSize, bold = true)
-            drawZoneLabel(tblLeft, tblTop + 10f, "TABLE", cfg)
 
             val headers = listOf("Mark", "Description", "Dia", "Qty", "Spacing")
             val colWidths = listOf(
-                tblW * 0.08f, tblW * 0.34f, tblW * 0.14f,
-                tblW * 0.16f, tblW * 0.28f
+                tblW * 0.12f, tblW * 0.38f, tblW * 0.13f,
+                tblW * 0.11f, tblW * 0.26f
             )
             val rows = listOf(
-                listOf("\u2460", "Pile Longitudinal", "Ø$longitDia", "$longitBars", "-"),
+                listOf("\u2460", "Pile Long. Bars", "Ø$longitDia", "$longitBars", "-"),
                 listOf("\u2461", "Pile Ties", "Ø$tiesDia", "-", "@$tiesSpacing"),
                 listOf("\u2462", "Cap Bottom X", "Ø$capRebarDia", "$capRebarCount", "@200"),
                 listOf("\u2463", "Cap Bottom Y", "Ø$capRebarDia", "$capRebarCount", "@200")
             )
 
+            // sizes follow the text size (text is density-scaled, cfg row heights are not)
+            val tblText = cfg.tableTextSize * 0.8f
             drawReinforcementTable(
-                x = tblLeft, y = tblTop + 4f,
+                x = tblLeft, y = tblTop + tblText * 0.6f,
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
-                rowHeight = cfg.tableRowHeight,
-                headerHeight = cfg.tableHeaderHeight,
+                rowHeight = maxOf(cfg.tableRowHeight, tblText * 2.0f),
+                headerHeight = maxOf(cfg.tableHeaderHeight, tblText * 2.2f),
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = cfg.dimTextSize
+                textSize = tblText
             )
         }
 
         // ── Responsive title block ─────────────────────────────
-        drawSheetAnnotations(
-            x = w - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = h - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
-            summary = resultSummary
-        )
-        drawResponsiveTitleBlock(
-            x = w - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = h - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
             drawingTitle = "Pile Detail",
-            designCode = codeLabel
+            designCode = codeStatus,
+            right = w - cfg.margin * 0.3f,
+            bottom = h - cfg.margin * 0.3f,
+            cfg = cfg
+        )
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
 }

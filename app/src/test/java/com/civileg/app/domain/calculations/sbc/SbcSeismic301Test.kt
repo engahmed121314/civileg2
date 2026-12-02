@@ -9,7 +9,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.math.pow
 
-/** Hand values from SBC 301-CR-2018: Tables 11-1, 11-2 (p.66), 11-3, 11-4 (p.66), 12-6, 12-7 (p.104), Eq 12-12 to 12-24 (p.80-81), Eq 2-1 (p.13), Eq 12-5 (p.76). */
+/** Hand values from SBC 301-CR-2018: Tables 11-1, 11-2, 11-3, 11-4, 12-6, 12-7, Eq 12-12 to 12-24, Eq 2-1, Eq 12-5. */
 class SbcSeismic301Test {
 
     private fun frameInput(ss: Double = 0.75, s1: Double = 0.3, site: SbcSiteClass = SbcSiteClass.D, risk: SbcRiskCategory = SbcRiskCategory.II,

@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -10,10 +12,10 @@ class ECPBeam : BeamDesign {
     companion object {
         private const val GAMMA_C = 1.5      // معامل أمان الخرسانة
         private const val GAMMA_S = 1.15     // معامل أمان الحديد
-        // ECP 203-2025 Table 4-1 (p.4-6): maximum neutral axis depth ratio c_max/d by steel grade (fy, N/mm2), tension steel only.
+        // ECP 203-2025 Table 4-1: maximum neutral axis depth ratio c_max/d by steel grade (fy, N/mm2), tension steel only.
         // fy is not tabulated at every grade; values between rows are linearly interpolated (labelled in the notes).
         private val CMAX_OVER_D_TABLE_4_1 = listOf(240.0 to 0.50, 350.0 to 0.45, 400.0 to 0.42, 420.0 to 0.41, 500.0 to 0.39, 600.0 to 0.36, 700.0 to 0.33)
-        // ECP 203-2025 4-1-2-1 item 9 (p.4-4): equivalent rectangular block a = 0.8 c
+        // ECP 203-2025 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
         private const val BLOCK_DEPTH_FACTOR = 0.8
         fun cMaxOverD(fy: Double): Double {
             val t = CMAX_OVER_D_TABLE_4_1
@@ -67,7 +69,7 @@ class ECPBeam : BeamDesign {
         // التحقق من أن المقطع غير مفرط التسليح
         // ECP 203-2025 4-2-1-2-4-د (printed p.4-8): when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
-            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 p.4-6 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
+            warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
         }
         
@@ -107,43 +109,45 @@ class ECPBeam : BeamDesign {
             warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-c item 1, Eq 4-9 (ratios on b x d)")
         }
         
-        // اختيار قطر حديد مناسب مع بدائل اقتصادية وآمنة
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        var selectedBarDia = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(astRequired / area) <= 6  // أقصى 6 أسياخ في صف واحد
-        } ?: 16.0
-        
+        // Bar choice and layout: the design reference and
+        // (dia 12..25, at most 3 rows, n = (b - 25)/(dia + 25) bars per row, 25 mm spacing) via BeamBarLayout.
+        // When the bars need more than one row the steel centroid moves up: d is reduced and the capacity re-checked with it.
+        val availableBars = com.civileg.app.domain.calculations.beam.BeamBarLayout.DIAMETERS.map { it.toDouble() }
+        val layoutCover = getMinCover()
+        val layoutStirrup = 8.0
+        val firstRowOffset = totalDepth - effectiveDepth   // distance from the tension face to the first row, as assumed by the caller
+        val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
+        fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, width, dia, astRequired, effectiveDepth, layoutCover, layoutStirrup, designMoment) { d, ast ->
+            calculateMomentCapacity(fcu, fy, width, d, ast)
+        }
+        val cands = availableBars.map { candidate(it) }
+        val chosen = BL.choose(cands, designMoment)
+        val selectedBarDia = chosen.dia
         val barArea = PI * selectedBarDia * selectedBarDia / 4
-        val numberOfBars = ceil(astRequired / barArea).toInt().coerceIn(2, 12)
+        val numberOfBars = chosen.n
         val astProvided = numberOfBars * barArea
         val barDiameter = selectedBarDia
-        
+        val barLayout = chosen.layout
+        val dForCapacity = chosen.dUsed
+        codeNotes.add("Bar layout: ${barLayout.sentence}")
+        if (dForCapacity < effectiveDepth - 0.5) {
+            codeNotes.add("Effective depth reduced from ${"%.0f".format(effectiveDepth)} to ${"%.0f".format(dForCapacity)} mm because the bars need ${barLayout.rows.size} rows (steel centroid moves up); capacity below uses the reduced d")
+        }
+        barLayout.problem?.let { warnings.add(it) }
+
         // نسبة الاستغلال - يجب حساب capacity قبل البدائل
-        val capacity = calculateMomentCapacity(fcu, fy, width, effectiveDepth, astProvided)
+        val capacity = calculateMomentCapacity(fcu, fy, width, dForCapacity, astProvided)
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         InputGuard.finite("utilizationRatio", utilizationRatio)
-        
-        // التحقق من التباعد بين الأسياخ
-        val clearSpacing = if (numberOfBars > 1) {
-            (width - 2 * getMinCover() - 2 * 10 - numberOfBars * barDiameter) / (numberOfBars - 1)
-        } else {
-            width - 2 * getMinCover()
-        }
-        
-        if (clearSpacing < 25 || (numberOfBars > 1 && clearSpacing < barDiameter)) {
-            warnings.add("Bar spacing may be insufficient - consider two layers")
-        }
-        
+
         // حساب البدائل (اقتصادية + آمنة إضافية)
         val alternatives = mutableListOf<String>()
         for (dia in availableBars) {
             val area = PI * dia * dia / 4
-            val numBars = ceil(astRequired / area).toInt().coerceIn(2, 12)
-            val asProv = numBars * area
-            val altCapacity = calculateMomentCapacity(fcu, fy, width, effectiveDepth, asProv)
-            val util = if (altCapacity > 0) designMoment / altCapacity else 2.0
-            if (util in 0.5..1.0 && dia != selectedBarDia) {
+            val alt = candidate(dia)
+            val numBars = alt.n
+            val util = if (alt.cap > 0) designMoment / alt.cap else 2.0
+            if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) {
                 alternatives.add("${numBars}Ø${dia.toInt()} (${(util*100).toInt()}%)")
             }
         }
@@ -167,7 +171,7 @@ class ECPBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,  // ليس للكمرات
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0 && astRequired <= maxSteel,
+            isSafe = utilizationRatio <= 1.0 && astRequired <= maxSteel && barLayout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -410,6 +414,48 @@ class ECPBeam : BeamDesign {
         compressionSteelDia: Double = 16.0,
         d_prime: Double = 50.0 // mm - المسافة من وجه الضغط لمركز حديد الضغط
     ): DoublyReinforcedResult {
+        // Bars are laid out by the width in rows via BeamBarLayout (the design reference). More than one row moves the
+        // steel centroid: d and d' change and the design is repeated until the counts settle (same method as the doubly engines).
+        val code = BeamBarLayout.Code.ECP
+        var dShift = 0.0
+        var dpShift = 0.0
+        var res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift)
+        fun lays(r: DoublyReinforcedResult): Pair<BeamBarLayout.Layout?, BeamBarLayout.Layout?> {
+            val t = parseBarAreaCount(r.tensionBars)?.let { (c, dia) -> BeamRowFit.layout(code, width, dia, c, 60.0 - dia / 2.0) }
+            val cm = parseBarAreaCount(r.compressionBars)?.let { (c, dia) -> BeamRowFit.layout(code, width, dia, c, d_prime + dpShift - dia / 2.0) }
+            return t to cm
+        }
+        var (tl, cl) = lays(res)
+        var converged = false
+        for (i in 0 until 6) {
+            val nt = tl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
+            val nc = cl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
+            if (kotlin.math.abs(nt - dShift) < 0.01 && kotlin.math.abs(nc - dpShift) < 0.01) { converged = true; break }
+            dShift = nt; dpShift = nc
+            res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift)
+            val p = lays(res); tl = p.first; cl = p.second
+        }
+        val extra = mutableListOf<String>()
+        tl?.let { extra.add("Tension bars: ${it.sentence}") }
+        cl?.let { extra.add("Compression bars: ${it.sentence}") }
+        if (dShift > 0.5) extra.add("Tension steel needs ${tl?.rows?.size} rows: d reduced by ${"%.0f".format(dShift)} mm to the steel centroid and the design repeated with it")
+        if (dpShift > 0.5) extra.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(dpShift)} mm and the design repeated with it")
+        if (!converged) extra.add("The bar rows and the effective depth do not settle: the section is too small for this moment. Enlarge it; the numbers shown are not a design.")
+        val layoutOk = converged && (tl?.ok ?: true) && (cl?.ok ?: true)
+        return res.copy(isSafe = res.isSafe && layoutOk, codeNotes = (listOf(res.codeNotes) + extra).joinToString("\n"))
+    }
+
+    private fun doublyAt(
+        designMoment: Double,  // kN.m
+        width: Double,         // mm
+        depth: Double,         // mm (العمق الكلي h)
+        fcu: Double,           // MPa
+        fy: Double,            // MPa
+        compressionSteelDia: Double = 16.0,
+        d_prime: Double = 50.0, // mm - المسافة من وجه الضغط لمركز حديد الضغط
+        dShift: Double,
+        dpShift: Double
+    ): DoublyReinforcedResult {
         InputGuard.positive("designMoment", designMoment)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
@@ -419,7 +465,7 @@ class ECPBeam : BeamDesign {
         val notes = mutableListOf<String>()
         
         // العمق الفعال (تقدير: الغطاء + كانة + نصف قطر سيخ)
-        val d = depth - 60.0
+        val d = depth - 60.0 - dShift   // dShift: steel centroid shift when the bars need >1 row
         val b = width
         
         // تحويل العزم إلى نيوتن.مم
@@ -433,7 +479,7 @@ class ECPBeam : BeamDesign {
         notes.add("K_bal = ${String.format("%.4f", kBal)}")
         
         // عمق المحور المحايد
-        val cOverD = cMaxOverD(fy)   // ECP 203-2025 Table 4-1 (p.4-6)
+        val cOverD = cMaxOverD(fy)   // ECP 203-2025 Table 4-1
         val neutralAxisDepth = cOverD * d
         
         // إذا كان K ≤ K_bal: المقطع لا يحتاج حديد ضغط
@@ -455,7 +501,7 @@ class ECPBeam : BeamDesign {
                 excessMoment = 0.0,
                 tensionSteelArea = asFinal,
                 compressionSteelArea = 0.0,
-                tensionBars = selectECPBars(asFinal),
+                tensionBars = selectECPBars(asFinal, width, 60.0),
                 compressionBars = "None",
                 leverArm = leverArm,
                 neutralAxisDepth = neutralAxisDepth,
@@ -479,7 +525,7 @@ class ECPBeam : BeamDesign {
         val Mu2 = Mu - Mu1
         
         // التحقق من أن d - d' كافٍ
-        val leverArmExcess = d - d_prime
+        val leverArmExcess = d - (d_prime + dpShift)
         if (leverArmExcess < 30.0) {
             notes.add("WARNING: d - d' = ${String.format("%.0f", leverArmExcess)} mm is too small!")
             notes.add("Increase section depth or reduce d'")
@@ -487,6 +533,30 @@ class ECPBeam : BeamDesign {
         
         // As' = حديد الضغط للعزم الزائد
         val AsPrime = if (leverArmExcess > 0) Mu2 / (fs * leverArmExcess) else 0.0
+
+        // Compression steel that cannot reach half its design stress at the limiting neutral axis (d' too close to c) is not a design:
+        // As' would grow without limit. Show a plain "not a design" line instead of a bar string (app rule: fs' < fs/2).
+        run {
+            val dPr = d_prime + dpShift
+            val fsPr = if (neutralAxisDepth > 0) (E_S * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fs) else 0.0
+            if (AsPrime > 0 && fsPr < fs / 2.0) {
+                notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fs)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                return DoublyReinforcedResult(
+                    needsCompressionSteel = true,
+                    balancedMoment = Mu1 / 1e6,
+                    excessMoment = Mu2 / 1e6,
+                    tensionSteelArea = 0.0,
+                    compressionSteelArea = 0.0,
+                    tensionBars = "Section too small, not a design",
+                    compressionBars = "Section too small, not a design",
+                    leverArm = z1,
+                    neutralAxisDepth = neutralAxisDepth,
+                    isSafe = false,
+                    utilizationRatio = 2.0,
+                    codeNotes = notes.joinToString("\n")
+                )
+            }
+        }
         // As2 = حديد الشد الإضافي (نفس As' لأن fy' = fy)
         val As2 = AsPrime
         
@@ -498,8 +568,8 @@ class ECPBeam : BeamDesign {
         val asFinal = max(AsTotal, minSteel)
         
         // اختيار الأسياخ
-        val tensionBars = selectECPBars(asFinal)
-        val compressionBars = if (AsPrime > 0) selectECPBars(AsPrime, compressionSteelDia) else "None"
+        val tensionBars = selectECPBars(asFinal, width, 60.0)
+        val compressionBars = if (AsPrime > 0) selectECPBars(AsPrime, width, d_prime + dpShift, compressionSteelDia) else "None"
         
         // حساب مساحة الحديد المقدمة للتحقق
         val tensionBarArea = parseBarArea(tensionBars)
@@ -508,7 +578,16 @@ class ECPBeam : BeamDesign {
         // حساب قدرة العزم الفعلية للمقطع المضاعف
         // ECP 203-2025 Eq 4-6 (printed p.4-8): Mu = As1×(fy/γs)×z + As'×(fy/γs)×(d-d')
         // (تم حذف × 0.85 الذي كان ACI-style — fs = fy/γs كافي للأمان)
-        val capacityNmm = tensionBarArea * fs * z1 + compressionBarArea * fs * leverArmExcess
+        // Provided steel: the compression bars balance As2 = As' fs'/fs of the tension steel; the rest (limited to As1) works with the concrete block.
+        // The old line used the whole tension area with z1 AND the compression area with the couple (double count, utilization too low = false SAFE).
+        // fs' = min(fs, Es eps_cu (c - d')/c) at c = c_max (Table 4-1, ECP 203-2025 printed). Source: printed item 1: when d'/d is not below
+        // 0.20 (fy 240), 0.15 (350), 0.10 (400, 420) the compression steel stress comes from strain compatibility; below those limits Eq 4-6/4-7 take fs' = fy/gs,
+        // so the strain-compatibility value used here is equal or conservative in both cases.
+        val cLimit = neutralAxisDepth
+        val fsComp = if (cLimit > 0) (E_S * 0.003 * (cLimit - (d_prime + dpShift)) / cLimit).coerceIn(0.0, fs) else 0.0
+        val as2Eff = minOf(compressionBarArea * fsComp / fs, tensionBarArea)
+        val as1Eff = minOf(tensionBarArea - as2Eff, As1)
+        val capacityNmm = as1Eff * fs * z1 + as2Eff * fs * leverArmExcess
         val capacity = capacityNmm / 1e6
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         
@@ -542,15 +621,18 @@ class ECPBeam : BeamDesign {
     /**
      * اختيار أسياخ مناسبة حسب المساحة المطلوبة (ECP - مقاسات مترية)
      */
-    private fun selectECPBars(requiredArea: Double, preferredDia: Double? = null): String {
-        val availableBars = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        val barDia = preferredDia ?: availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            ceil(requiredArea / area) <= 6
-        } ?: 16.0
-        val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredArea / barArea).toInt().coerceIn(2, 12)
-        return "${numBars}Ø${barDia.toInt()}"
+    private fun selectECPBars(requiredArea: Double, width: Double, firstCentreMm: Double, preferredDia: Double? = null): String {
+        // Available bar sizes (app list), NOT a code value. Bars go by the section width in rows (BeamBarLayout), no count cap;
+        // when nothing fits in 3 rows the fewest-bar choice is returned and the caller's layout check fails it ("section too small").
+        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: BeamBarLayout.DIAMETERS
+        val pick = BeamRowFit.select(BeamBarLayout.Code.ECP, width, requiredArea, 0.0, dias, 6, firstCentreMm)
+        return "${pick.count}Ø${pick.dia}"
+    }
+
+    /** Count and diameter from a bar string like "5Ø20"; null for "None". */
+    private fun parseBarAreaCount(barString: String): Pair<Int, Int>? {
+        if (!barString.contains("Ø")) return null
+        return try { val p = barString.split("Ø"); p[0].trim().toInt() to p[1].trim().toInt() } catch (e: Exception) { null }
     }
 
     /**

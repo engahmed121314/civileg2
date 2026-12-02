@@ -176,7 +176,7 @@ fun FrameAnalysisScreen(
                             )
                             var showTemplatesMenu by remember { mutableStateOf(false) }
                             DropdownMenuItem(
-                                text = { AppText("Templates") },
+                                text = { AppText(stringResource(R.string.frame_templates)) },
                                 onClick = { showTemplatesMenu = true },
                                 leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) }
                             )
@@ -226,7 +226,7 @@ fun FrameAnalysisScreen(
                                                         putExtra(android.content.Intent.EXTRA_STREAM, uri)
                                                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                     }
-                                                    context.startActivity(Intent.createChooser(intent, "Share Report"))
+                                                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_report)))
                                                 }
                                             } catch (e: Exception) {
                                                 withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
@@ -656,10 +656,11 @@ private fun DrawingTab(
                             viewModel.setDrawingViewMode(index)
                         },
                         text = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppText(en, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                AppText(ar, fontSize = 9.sp, color = Color.Gray)
-                            }
+                            AppText(
+                                if (com.civileg.app.ui.compose.components.common.isArabicUi()) ar else en,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     )
                 }

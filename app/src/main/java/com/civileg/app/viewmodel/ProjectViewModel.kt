@@ -83,19 +83,23 @@ class ProjectViewModel @Inject constructor(
     fun getProjectSummary(projectId: Long): Flow<ProjectSummary> {
         return designDao.getDesignsForProjectFlow(projectId).map { designs ->
             val totalConcrete = designs.sumOf { it.concreteVolume }
-            val totalSteel = designs.sumOf { it.steelWeight }
-            val totalCost = designs.sumOf { it.totalCost }
+            // Excluded from steel: warehouse (PARTIAL), flat slab (withheld, legacy rows may carry the engine upper bound) and designs whose quantities are provisional.
+            val totalSteel = designs.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE && it.type != com.civileg.app.db.DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
+            val flatSlabWithheld = designs.any { it.type == com.civileg.app.db.DesignType.FLAT_SLAB }
+            val totalCost = designs.sumOf { it.pricedCost() }
             val breakdown = designs.groupBy { it.type.name }
-                .mapValues { entry -> entry.value.sumOf { it.totalCost } }
+                .mapValues { entry -> entry.value.sumOf { it.pricedCost() } }
             
             ProjectSummary(
                 totalConcrete = totalConcrete,
                 totalSteel = totalSteel,
                 totalCost = totalCost,
                 designCount = designs.size,
-                pricedDesignCount = designs.count { it.totalCost > 0.0 },
+                pricedDesignCount = designs.count { it.isPriced() },
+                provisionalDesignCount = designs.count { it.quantitiesProvisional() },
                 costEfficiencyIndex = 1.0,
-                costBreakdown = breakdown
+                costBreakdown = breakdown,
+                partialCostNote = if (flatSlabWithheld) "Flat slab steel and cost NOT ISSUED (bar schedule incomplete): totals are a partial known subtotal" else null
             )
         }
     }
@@ -110,19 +114,25 @@ class ProjectViewModel @Inject constructor(
                 val noVerdictTypes = setOf("CONCRETE_MIX", "SOIL_BEARING", "WIND_LOAD")
                 val verdictDesigns = designsList.filter { it.type.name !in noVerdictTypes }
                 val totalConcrete = designsList.sumOf { it.concreteVolume }
-                val totalSteel = designsList.sumOf { it.steelWeight }
-                val totalCost = designsList.sumOf { it.totalCost }
+                val totalSteel = designsList.filter { it.type != com.civileg.app.db.DesignType.STEEL_WAREHOUSE && it.type != com.civileg.app.db.DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight } // warehouse PARTIAL, flat slab withheld, provisional quantities excluded
+                val flatSlabWithheld = designsList.any { it.type == com.civileg.app.db.DesignType.FLAT_SLAB }
+                val provisionalCount = designsList.count { it.quantitiesProvisional() }
+                val failedCount = verdictDesigns.count { !it.isSafe && it.assessment() != com.civileg.app.db.DesignAssessment.INCOMPLETE }
+                val incompleteCount = verdictDesigns.count { it.assessment() == com.civileg.app.db.DesignAssessment.INCOMPLETE }
+                val totalCost = designsList.sumOf { it.pricedCost() }
                 val breakdown = designsList.groupBy { it.type.name }
-                    .mapValues { entry -> entry.value.sumOf { d -> d.totalCost } }
+                    .mapValues { entry -> entry.value.sumOf { d -> d.pricedCost() } }
                 
                 val summary = ProjectSummary(
                     totalConcrete = totalConcrete,
                     totalSteel = totalSteel,
                     totalCost = totalCost,
                     designCount = designsList.size,
-                    pricedDesignCount = designsList.count { it.totalCost > 0.0 },
+                    pricedDesignCount = designsList.count { it.isPriced() },
+                    provisionalDesignCount = provisionalCount,
                     costEfficiencyIndex = 1.0,
-                    costBreakdown = breakdown
+                    costBreakdown = breakdown,
+                    partialCostNote = if (flatSlabWithheld) "Flat slab steel and cost NOT ISSUED (bar schedule incomplete): totals are a partial known subtotal" else null
                 )
                 
                 val fileName = "ProjectSummary_${System.currentTimeMillis()}.pdf"
@@ -133,11 +143,13 @@ class ProjectViewModel @Inject constructor(
                 }.toMap()
                 val resultsMap = mapOf(
                     "Total Concrete" to String.format("%.2f", totalConcrete) + " m³",
-                    "Total Steel" to String.format("%.1f", totalSteel) + " kg",
-                    "Total Cost (priced designs only)" to String.format("%.2f", totalCost),
+                    "Total Steel" to String.format("%.1f", totalSteel) + " kg" + (if (provisionalCount > 0) " (excludes $provisionalCount design(s) with provisional quantities)" else "") + (if (flatSlabWithheld) " (excludes flat-slab steel: NOT ISSUED)" else ""),
+                    "Total Cost (priced designs only)" to String.format("%.2f", totalCost) + (if (flatSlabWithheld) " PARTIAL: flat-slab steel and cost NOT ISSUED" else ""),
                     "Designs With Cost Estimate" to "${summary.pricedDesignCount} of ${designsList.size}",
                     "Design Count" to "${designsList.size}",
                     "Safe Designs" to "${verdictDesigns.count { it.isSafe }} of ${verdictDesigns.size} with a pass/fail verdict",
+                    "Failed Designs" to "$failedCount",
+                    "Incomplete Designs (not failed, not confirmed)" to "$incompleteCount",
                     "Calculators Without Verdict (not counted)" to "${designsList.size - verdictDesigns.size}"
                 )
                 val safetyChecks = emptyList<GenericSafetyCheck>()
@@ -150,6 +162,8 @@ class ProjectViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = verdictDesigns.isNotEmpty() && verdictDesigns.all { it.isSafe },
+                    // A failed design stays a failure; pending only when nothing failed.
+                    assessmentPending = failedCount == 0 && incompleteCount > 0,
                     drawingBitmap = null,
                     outputPath = file.absolutePath
                 ).pdfFile
@@ -190,6 +204,7 @@ class ProjectViewModel @Inject constructor(
                 put("storyDrift", result.storyDrift)
                 put("timePeriod", result.timePeriod)
                 put("spectralAcceleration", result.spectralAcceleration)
+                put("status", result.status)
             }.toString()
             val design = Design(
                 projectId = projectId,

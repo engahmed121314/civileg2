@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * ECP 203-2025 flexure limits, values read on the page images of the supplied edition:
- * Table 4-1 (p.4-6), Eq 4-4/4-5, 4-1-2-1 item 9 (a = 0.8 c, p.4-4), Eq 4-9 and floors (p.4-10).
+ * Table 4-1, Eq 4-4/4-5, 4-1-2-1 item 9 (a = 0.8 c), Eq 4-9 and floors.
  */
 class ECPBeam2025FlexureTest {
 

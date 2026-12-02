@@ -1,6 +1,5 @@
 package com.civileg.app.ui.compose.screens
 
-import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,17 +28,8 @@ import com.civileg.app.R
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.domain.*
 import com.civileg.app.ui.compose.components.*
-import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
-import com.civileg.app.ui.compose.components.drawings.ProfessionalWaffleSlabDrawing
-import com.civileg.app.ui.compose.components.drawings.waffleSlabDrawingSummary
-import com.civileg.app.ui.compose.components.common.BbsTableCard
-import com.civileg.app.ui.compose.components.common.BoqTableCard
-import com.civileg.app.domain.calculations.utils.BoqEstimator
-import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign
 import com.civileg.app.viewmodel.WaffleSlabViewModel
-import com.civileg.app.utils.ComposeDrawingCaptureUtil
-import com.civileg.app.utils.captureToAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
@@ -52,8 +41,7 @@ import com.civileg.app.ui.theme.onColorFor
 
 /**
  * شاشة تصميم بلاطة الوافل — Waffle Slab Design Screen
- * Two-way ribbed slab with ribs in both directions, solid heads at columns.
- * Supports ECP 203 / ACI 318 / SBC 304 design codes.
+ * Scoped internal-rib review. Full design and fabrication outputs are withheld.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,14 +51,10 @@ fun WaffleSlabScreen(
 ) {
     val context = LocalContext.current
 
-    val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val config = LocalConfiguration.current
-    val screenWidthPx = (config.screenWidthDp * density.density).toInt()
-    val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     // ── Input state ────────────────────────────────────────────────
+    var supportCase by remember { mutableStateOf(WaffleSlabDesign.SupportCase.UNSPECIFIED) }
     var designCode by remember { mutableStateOf(defaultDesignCode().name) }
     var lx by remember { mutableStateOf("6000") }
     var ly by remember { mutableStateOf("7500") }
@@ -78,22 +62,22 @@ fun WaffleSlabScreen(
     var ribWidth by remember { mutableStateOf("150") }
     var ribHeight by remember { mutableStateOf("300") }
     var toppingThickness by remember { mutableStateOf("50") }
-    var solidHeadSize by remember { mutableStateOf("1000") }
-    var columnWidth by remember { mutableStateOf("400") }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var liveLoad by remember { mutableStateOf("3") }
     var deadLoad by remember { mutableStateOf("3") }
     var clearCover by remember { mutableStateOf("25") }
-
-    // Drawing view mode: 0=All, 1=Plan, 2=Section, 3=Detail
-    var viewMode by remember { mutableStateOf(0) }
-    val viewModeLabels = listOf("All", "Plan", "Section", "Detail")
+    var spanBasis by remember { mutableStateOf(WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) }
+    var supportWidth by remember { mutableStateOf("") }
 
     val result by viewModel.result.observeAsState()
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
+
+    LaunchedEffect(lx, ly, ribSpacing, ribWidth, ribHeight, toppingThickness, fcu, fy, liveLoad, deadLoad, clearCover, designCode, supportCase, spanBasis, supportWidth) {
+        viewModel.clearResult()
+    }
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -139,9 +123,25 @@ fun WaffleSlabScreen(
                 item {
                     CodeSelectorChips(
                         selectedCode = designCode,
-                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318", "SBC" to "SBC 304"),
+                        codes = listOf("ECP" to "ECP 203", "ACI" to "ACI 318-14 (SBC 304-CR-18 text)", "SBC" to "SBC 304-CR-18"),
                         onCodeSelected = { designCode = it }
                     )
+                }
+
+                item {
+                    Column {
+                        AppText(stringResource(R.string.wfs_support))
+                        WaffleSlabDesign.SupportCase.values().forEach { option ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = supportCase == option, onClick = { supportCase = option })
+                                AppText(when (option) {
+                                    WaffleSlabDesign.SupportCase.UNSPECIFIED -> stringResource(R.string.wfs_select)
+                                    WaffleSlabDesign.SupportCase.ON_BEAMS -> stringResource(R.string.wfs_beams)
+                                    WaffleSlabDesign.SupportCase.ON_COLUMNS -> stringResource(R.string.wfs_columns)
+                                })
+                            }
+                        }
+                    }
                 }
 
                 // ── Geometry ──────────────────────────────────────────
@@ -153,14 +153,14 @@ fun WaffleSlabScreen(
                     ) {
                         OutlinedTextField(
                             value = lx, onValueChange = { lx = it },
-                            label = { AppText("Lx (mm)", fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.wfs_lx), fontSize = 12.sp) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             shape = PremiumDesignSystem.InputShape, singleLine = true
                         )
                         OutlinedTextField(
                             value = ly, onValueChange = { ly = it },
-                            label = { AppText("Ly (mm)", fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.wfs_ly), fontSize = 12.sp) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                             shape = PremiumDesignSystem.InputShape, singleLine = true
@@ -168,16 +168,34 @@ fun WaffleSlabScreen(
                     }
                 }
                 item {
+                    CodeSelectorChips(
+                        selectedCode = spanBasis.name,
+                        codes = listOf(
+                            WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE.name to stringResource(R.string.wfs_span_c2c),
+                            WaffleSlabDesign.SpanBasis.CLEAR.name to stringResource(R.string.wfs_span_clear)
+                        ),
+                        onCodeSelected = { spanBasis = WaffleSlabDesign.SpanBasis.valueOf(it) }
+                    )
+                }
+                item {
+                    PremiumInputField(
+                        supportWidth,
+                        stringResource(R.string.wfs_support_width),
+                        { supportWidth = it },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            ribSpacing, "Rib Spacing (mm)", { ribSpacing = it },
+                            ribSpacing, stringResource(R.string.wfs_spacing), { ribSpacing = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            ribWidth, "Rib Width (mm)", { ribWidth = it },
+                            ribWidth, stringResource(R.string.wfs_width), { ribWidth = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -188,31 +206,15 @@ fun WaffleSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            ribHeight, "Rib Height (mm)", { ribHeight = it },
+                            ribHeight, stringResource(R.string.wfs_height), { ribHeight = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            toppingThickness, "Topping Thk (mm)", { toppingThickness = it },
+                            toppingThickness, stringResource(R.string.wfs_topping), { toppingThickness = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PremiumInputField(
-                            solidHeadSize, "Solid Head (mm)", { solidHeadSize = it },
-                            modifier = Modifier.weight(1f)
-                        )
-                        PremiumInputField(
-                            columnWidth, "Column Width (mm)", { columnWidth = it },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
                 // ── Material Properties ───────────────────────────────
                 item { PremiumSectionHeader(stringResource(R.string.waffle_slab_material_properties), icon = Icons.Default.Science) }
                 item {
@@ -220,7 +222,7 @@ fun WaffleSlabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, "fcu (MPa)", { fcu = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, if (designCode == "ECP") "fcu cube (MPa)" else "f'c cylinder (MPa), entered directly", { fcu = it }, modifier = Modifier.weight(1f))
                         PremiumInputField(fy, "fy (MPa)", { fy = it }, modifier = Modifier.weight(1f))
                     }
                 }
@@ -232,13 +234,13 @@ fun WaffleSlabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(liveLoad, "Live Load (kN/m²)", { liveLoad = it }, modifier = Modifier.weight(1f))
-                        PremiumInputField(deadLoad, "Dead Load (kN/m²)", { deadLoad = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(liveLoad, stringResource(R.string.wfs_live), { liveLoad = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(deadLoad, stringResource(R.string.wfs_dead), { deadLoad = it }, modifier = Modifier.weight(1f))
                     }
                 }
                 item {
                     PremiumInputField(
-                        clearCover, "Clear Cover (mm)", { clearCover = it },
+                        clearCover, stringResource(R.string.wfs_cover), { clearCover = it },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -250,21 +252,24 @@ fun WaffleSlabScreen(
                         onClick = {
                             viewModel.clearResult()
                             viewModel.calculateWaffleSlab(
-                                lx = lx.toDoubleOrNull() ?: 6000.0,
-                                ly = ly.toDoubleOrNull() ?: 7500.0,
-                                ribSpacing = ribSpacing.toDoubleOrNull() ?: 600.0,
-                                ribWidth = ribWidth.toDoubleOrNull() ?: 150.0,
-                                ribHeight = ribHeight.toDoubleOrNull() ?: 300.0,
-                                toppingThickness = toppingThickness.toDoubleOrNull() ?: 50.0,
-                                solidHeadSize = solidHeadSize.toDoubleOrNull() ?: 1000.0,
-                                columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                columnDepth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                fcu = fcu.toDoubleOrNull() ?: 30.0,
-                                fy = fy.toDoubleOrNull() ?: 400.0,
-                                liveLoad = liveLoad.toDoubleOrNull() ?: 3.0,
-                                deadLoad = deadLoad.toDoubleOrNull() ?: 3.0,
-                                clearCover = clearCover.toDoubleOrNull() ?: 25.0,
-                                designCode = designCode
+                                lx = lx.toDoubleOrNull() ?: Double.NaN,
+                                ly = ly.toDoubleOrNull() ?: Double.NaN,
+                                ribSpacing = ribSpacing.toDoubleOrNull() ?: Double.NaN,
+                                ribWidth = ribWidth.toDoubleOrNull() ?: Double.NaN,
+                                ribHeight = ribHeight.toDoubleOrNull() ?: Double.NaN,
+                                toppingThickness = toppingThickness.toDoubleOrNull() ?: Double.NaN,
+                                solidHeadSize = 0.0,
+                                columnWidth = 0.0,
+                                columnDepth = 0.0,
+                                fcu = fcu.toDoubleOrNull() ?: Double.NaN,
+                                fy = fy.toDoubleOrNull() ?: Double.NaN,
+                                liveLoad = liveLoad.toDoubleOrNull() ?: Double.NaN,
+                                deadLoad = deadLoad.toDoubleOrNull() ?: Double.NaN,
+                                clearCover = clearCover.toDoubleOrNull() ?: Double.NaN,
+                                designCode = designCode,
+                                supportCase = supportCase,
+                                spanBasis = spanBasis,
+                                supportWidthMm = supportWidth.toDoubleOrNull() ?: 0.0
                             )
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -294,128 +299,29 @@ fun WaffleSlabScreen(
 
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
-                    val bbsEntries = runCatching {
-                        BbsGenerator.generateWaffleSlabBbs(
-                            mark = "WS1",
-                            result = res,
-                            lxMm = lx.toDoubleOrNull() ?: 6000.0,
-                            lyMm = ly.toDoubleOrNull() ?: 7500.0,
-                            ribSpacingMm = ribSpacing.toDoubleOrNull() ?: 600.0,
-                            solidHeadSizeMm = solidHeadSize.toDoubleOrNull() ?: 1000.0,
-                            coverMm = clearCover.toDoubleOrNull() ?: 25.0
-                        )
-                    }.getOrDefault(emptyList())
-                    if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Waffle Slab Bar Bending Schedule") }
-                    }
-
-                    val boqRows = runCatching {
-                        BoqEstimator.waffleSlabRows(
-                            res,
-                            (lx.toDoubleOrNull() ?: 6000.0) / 1000.0,
-                            (ly.toDoubleOrNull() ?: 7500.0) / 1000.0,
-                            "WS1"
-                        )
-                    }.getOrDefault(emptyList())
-                    if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Waffle Slab Bill of Quantities") }
-                    }
-
-                    // Safety Status Gauge
                     item {
-                        SafetyStatusCard(
-                            utilizationRatio = res.utilizationRatio,
-                            isSafe = res.isSafe,
-                            title = stringResource(R.string.waffle_slab_safety_title, designCode)
-                        )
+                        ResultDataCard(stringResource(R.string.wfs_review), listOf(stringResource(R.string.wfs_status) to stringResource(if (res.hasFailedChecks) R.string.wfs_fail else R.string.wfs_incomplete)), icon = Icons.Default.Info)
                     }
 
                     // Rib Design
                     res.ribDesign?.let { rib ->
                         item {
                             ResultDataCard(
-                                stringResource(R.string.waffle_slab_rib_design),
-                                listOf(
-                                    stringResource(R.string.waffle_slab_bottom_bars) to rib.flexureReinforcement.barString,
-                                    "As prov/req" to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
-                                    stringResource(R.string.waffle_slab_shear_reinf) to String.format("φ%.0f @%.0f mm", rib.shearReinforcement.stirrupDiameter, rib.shearReinforcement.stirrupSpacing),
-                                    stringResource(R.string.waffle_slab_shear_reinf) to String.format("φ%.0f @%.0f mm", rib.shearReinforcement.stirrupDiameter, rib.shearReinforcement.stirrupSpacing),
-                                    "Rib Utilization" to String.format("%.1f%%", rib.utilizationRatio * 100),
-                                    "Rib Safe" to if (rib.isSafe) "PASS ✓" else "FAIL ✗"
-                                ),
+                                stringResource(R.string.wfs_x),
+                                ribRows(rib),
                                 icon = Icons.Default.ViewColumn,
-                                accentColor = if (rib.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
+                                accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935)
                             )
                         }
                     }
 
-                    // Solid Head Design
-                    res.solidHeadDesign?.let { head ->
-                        item {
-                            ResultDataCard(
-                                stringResource(R.string.waffle_slab_solid_head_design),
-                                listOf(
-                                    "Flexure Rebar" to head.flexureReinforcement.barString,
-                                    "As prov/req" to String.format("%.0f / %.0f mm²", head.flexureReinforcement.providedArea, head.flexureReinforcement.requiredArea),
-                                    "Punching Vu" to String.format("%.1f kN", head.punchingShear.vu),
-                                    "Punching Vc" to String.format("%.1f kN", head.punchingShear.vc),
-                                    "Punching" to if (head.punchingShear.isSafe) "PASS ✓" else "FAIL ✗",
-                                    "Head Safe" to if (head.isSafe) "PASS ✓" else "FAIL ✗"
-                                ),
-                                icon = Icons.Default.Dashboard,
-                                accentColor = if (head.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
-                            )
-                        }
+                    if (res.concreteVolume > 0.0) item {
+                        ResultDataCard(stringResource(R.string.wfs_geometry), listOf(stringResource(R.string.wfs_concrete) to String.format("%.3f m³", res.concreteVolume)), icon = Icons.Default.Inventory2)
                     }
 
-                    // Punching Shear (top-level)
-                    res.punchingShearCheck?.let { punch ->
-                        item {
-                            ResultDataCard(
-                                stringResource(R.string.waffle_slab_punching_shear_check),
-                                listOf(
-                                    "Vu" to String.format("%.1f kN", punch.vu),
-                                    "Vc" to String.format("%.1f kN", punch.vc),
-                                    "Utilization" to String.format("%.1f%%", punch.utilizationRatio * 100),
-                                    "Status" to if (punch.isSafe) "PASS ✓" else "FAIL ✗"
-                                ),
-                                icon = Icons.Default.Shield,
-                                accentColor = if (punch.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
-                            )
-                        }
-                    }
-
-                    // Deflection Check
-                    res.deflectionCheck?.let { defl ->
-                        item {
-                            ResultDataCard(
-                                stringResource(R.string.waffle_slab_deflection_check),
-                                listOf(
-                                    "Immediate" to String.format("%.2f mm", defl.immediate),
-                                    "Long-Term" to String.format("%.2f mm", defl.longTerm),
-                                    "Allowable" to String.format("%.2f mm", defl.allowable),
-                                    "Ratio" to String.format("%.2f", defl.ratio),
-                                    "Status" to if (defl.isSafe) "PASS ✓" else "FAIL ✗"
-                                ),
-                                icon = Icons.Default.Straighten,
-                                accentColor = if (defl.isSafe) Color(0xFF2E7D32) else Color(0xFFE53935)
-                            )
-                        }
-                    }
-
-                    // Quantities
-                    item {
-                        ResultDataCard(
-                            stringResource(R.string.waffle_slab_quantities),
-                            listOf(
-                                stringResource(R.string.waffle_slab_concrete_volume) to String.format("%.3f m³", res.concreteVolume),
-                                stringResource(R.string.waffle_slab_steel_weight) to String.format("%.1f kg", res.steelWeight)
-                            ),
-                            icon = Icons.Default.Inventory2,
-                            accentColor = Color(0xFF6A1B9A)
-                        )
-                    }
-
+                    res.ribDesignY?.let { rib -> item {
+                        ResultDataCard(stringResource(R.string.wfs_y), ribRows(rib), icon = Icons.Default.ViewColumn, accentColor = if (rib.isSafe) Color(0xFF546E7A) else Color(0xFFE53935))
+                    } }
                     // Safety Checks List
                     if (res.safetyChecks.isNotEmpty()) {
                         item {
@@ -447,90 +353,6 @@ fun WaffleSlabScreen(
                         }
                     }
 
-                    // ── Drawing Section ────────────────────────────────
-                    item {
-                        val drawingHeight = if (config.smallestScreenWidthDp >= 600) 580 else 480
-                        InteractiveDrawingScreen(
-                            onExportDxf = { viewModel.exportToDxf(context) },
-                            title = stringResource(R.string.waffle_slab_title),
-                            subtitle = "Two-Way Ribbed Slab Detail",
-                            viewModes = viewModeLabels,
-                            selectedViewMode = viewMode,
-                            onViewModeChanged = { viewMode = it },
-                            drawingHeightDp = drawingHeight,
-                            onExportPdf = {
-                                scope.launch {
-                                    val captureBitmap = try {
-                                        pdfCaptureLayer.captureToAndroidBitmap()
-                                    } catch (_: Exception) { null }
-                                    viewModel.pendingDrawingBitmap = captureBitmap
-                                    viewModel.exportToPdf(context) { file -> }
-                                }
-                            },
-                            designCode = com.civileg.app.domain.entities.DesignCode.valueOf(designCode),
-                            drawingContent = {
-                                viewModel.lastCalculatedInput?.let { input ->
-                                    ProfessionalWaffleSlabDrawing(
-                                        lx = input.lx,
-                                        ly = input.ly,
-                                        ribSpacing = input.ribSpacing,
-                                        ribWidth = input.ribWidth,
-                                        ribHeight = input.ribHeight,
-                                        toppingThickness = input.toppingThickness,
-                                        solidHeadSize = input.solidHeadSize,
-                                        columnWidth = input.columnWidth,
-                                        ribBottomDia = res.ribDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
-                                        ribBottomCount = res.ribDesign?.flexureReinforcement?.bars ?: 2,
-                                        ribTopDia = res.ribDesign?.shearReinforcement?.stirrupDiameter ?: 10.0,
-                                        ribTopCount = res.ribDesign?.shearReinforcement?.numLegs ?: 2,
-                                        headBottomDia = res.solidHeadDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
-                                        headBottomCount = res.solidHeadDesign?.flexureReinforcement?.bars ?: 4,
-                                        cover = input.clearCover,
-                                        viewMode = viewMode,
-                                        resultSummary = waffleSlabDrawingSummary(res),
-                                        designCode = input.designCode,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            }
-                        )
-                    }
-
-                    // Invisible capture layer for PDF export
-                    item {
-                        ComposeDrawingCaptureUtil.DrawingCaptureArea(
-                            captureLayer = pdfCaptureLayer,
-                            widthPx = screenWidthPx,
-                            heightPx = screenHeightPx
-                        ) {
-                            Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                                viewModel.lastCalculatedInput?.let { input ->
-                                    ProfessionalWaffleSlabDrawing(
-                                        lx = input.lx,
-                                        ly = input.ly,
-                                        ribSpacing = input.ribSpacing,
-                                        ribWidth = input.ribWidth,
-                                        ribHeight = input.ribHeight,
-                                        toppingThickness = input.toppingThickness,
-                                        solidHeadSize = input.solidHeadSize,
-                                        columnWidth = input.columnWidth,
-                                        ribBottomDia = res.ribDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
-                                        ribBottomCount = res.ribDesign?.flexureReinforcement?.bars ?: 2,
-                                        ribTopDia = res.ribDesign?.shearReinforcement?.stirrupDiameter ?: 10.0,
-                                        ribTopCount = res.ribDesign?.shearReinforcement?.numLegs ?: 2,
-                                        headBottomDia = res.solidHeadDesign?.flexureReinforcement?.diameter?.toDouble() ?: 16.0,
-                                        headBottomCount = res.solidHeadDesign?.flexureReinforcement?.bars ?: 4,
-                                        cover = input.clearCover,
-                                        viewMode = viewMode,
-                                        resultSummary = waffleSlabDrawingSummary(res),
-                                        designCode = input.designCode,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     // Code Notes
                     if (res.codeNotes.isNotEmpty()) {
                         item { FormulaCard(res.codeNotes, title = stringResource(R.string.waffle_slab_design_calculations)) }
@@ -543,10 +365,6 @@ fun WaffleSlabScreen(
                                 label = "Export PDF",
                                 onClick = {
                                     scope.launch {
-                                        val captureBitmap = try {
-                                            pdfCaptureLayer.captureToAndroidBitmap()
-                                        } catch (_: Exception) { null }
-                                        viewModel.pendingDrawingBitmap = captureBitmap
                                         viewModel.exportToPdf(context) { file -> }
                                     }
                                 },
@@ -602,3 +420,19 @@ fun WaffleSlabScreen(
         }
     }
 }
+
+/**
+ * Rows of one rib card: bars, steel, depth, shear demand against capacity, utilization and the check.
+ * A capacity or a demand that was not computed is never printed as a number.
+ */
+@Composable
+private fun ribRows(rib: WaffleSlabDesign.RibDesignResult): List<Pair<String, String>> = listOf(
+    stringResource(R.string.waffle_slab_bottom_bars) to WaffleSlabDesign.ribBarText(rib),
+    stringResource(R.string.wfs_as) to String.format("%.0f / %.0f mm²", rib.flexureReinforcement.providedArea, rib.flexureReinforcement.requiredArea),
+    stringResource(R.string.wfs_d) to String.format("d = %.1f mm", rib.ribEffectiveDepthMm),
+    stringResource(R.string.wfs_vu) to if (rib.shearDemandKn.isFinite()) String.format("Vu = %.1f kN", rib.shearDemandKn) else "-",
+    stringResource(R.string.wfs_shear) to if (rib.shearReinforcement.concreteShearCapacity.isFinite()) String.format("Vc = %.1f kN", rib.shearReinforcement.concreteShearCapacity) else stringResource(R.string.wfs_shear_not_assessed),
+    stringResource(R.string.wfs_util) to String.format("%.1f%%", rib.utilizationRatio * 100) +
+        if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " " + stringResource(R.string.wfs_util_flexure_only),
+    stringResource(R.string.wfs_check) to if (rib.isSafe) stringResource(R.string.wfs_pass) else stringResource(R.string.wfs_fail)
+)

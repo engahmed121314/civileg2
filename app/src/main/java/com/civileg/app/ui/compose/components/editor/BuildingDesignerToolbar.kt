@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.editor
 
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -36,35 +38,35 @@ fun BuildingDesignerToolbar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppText("الأدوات:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            AppText(stringResource(R.string.ed_tools), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
 
             ToolbarChip(
                 icon = Icons.Default.Square,
-                label = "قاعدة",
+                label = stringResource(R.string.ed_tool_footing),
                 isSelected = activeTool == "Footing",
                 onClick = { onToolSelected("Footing") }
             )
             ToolbarChip(
                 icon = Icons.Default.ViewColumn,
-                label = "عمود",
+                label = stringResource(R.string.ed_tool_column),
                 isSelected = activeTool == "Column",
                 onClick = { onToolSelected("Column") }
             )
             ToolbarChip(
                 icon = Icons.Default.Layers,
-                label = "سقف",
+                label = stringResource(R.string.ed_tool_slab),
                 isSelected = activeTool == "Slab",
                 onClick = { onToolSelected("Slab") }
             )
             ToolbarChip(
                 icon = Icons.Default.Timeline,
-                label = "كمر ستيل",
+                label = stringResource(R.string.ed_tool_steel_beam),
                 isSelected = activeTool == "Steel",
                 onClick = { onToolSelected("Steel") }
             )
             ToolbarChip(
                 icon = Icons.Default.Delete,
-                label = "مسح",
+                label = stringResource(R.string.ed_tool_erase),
                 isSelected = activeTool == "Erase",
                 onClick = { onToolSelected("Erase") }
             )

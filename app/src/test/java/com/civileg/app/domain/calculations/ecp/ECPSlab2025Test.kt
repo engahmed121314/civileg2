@@ -11,7 +11,7 @@ class ECPSlab2025Test {
 
     @Test
     fun `oneWay_minThickness_6_2_1_2_1`() {
-        // L/30 simple, L/35 continuous, floor 80 mm (p.6-4)
+        // L/30 simple, L/35 continuous, floor 80 mm
         assertEquals(200.0, slab.getMinSlabThickness(6000.0, SupportCondition.SIMPLY_SUPPORTED), 1e-6)
         assertEquals(6000.0 / 35.0, slab.getMinSlabThickness(6000.0, SupportCondition.CONTINUOUS), 1e-6)
         assertEquals(80.0, slab.getMinSlabThickness(1000.0, SupportCondition.SIMPLY_SUPPORTED), 1e-6)

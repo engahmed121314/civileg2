@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Hand values for ECP 203-2025 slab/footing shear (PDF p.105, 107-108; printed 4-25, 4-27, 4-28).
+ * Hand values for ECP 203-2025 slab/footing shear (PDF; printed 4-25, 4-27, 4-28).
  * fcu=30, gc=1.5 -> sqrt(fcu/gc)=sqrt(20)=4.472136.
  * Only formulas read clearly on the page images are tested; legibility-flagged items are not.
  */

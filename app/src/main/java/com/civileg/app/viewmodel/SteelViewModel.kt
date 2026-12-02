@@ -27,7 +27,7 @@ import javax.inject.Inject
  */
 internal fun steelMemberPdfStatus(res: SteelMemberResult): String = when {
     !res.isSafe -> "CHECK FAILS"
-    !res.assessmentComplete -> "PRELIMINARY - the governing checks listed in the report are not all complete for this section"
+    !res.assessmentComplete -> "PRELIMINARY - a governing check is not computed for this section"
     else -> "CHECK PASSES (PRELIMINARY)"
 }
 
@@ -193,8 +193,8 @@ class SteelViewModel @Inject constructor(
                             summaryLines = listOf(
                                 "Span = ${inputs.span} m  Length = ${inputs.length} m",
                                 "Eave height = ${inputs.eaveHeight} m  Bay spacing = ${inputs.baySpacing} m",
-                                "Column: ${res.mainFrame.columnSection}",
-                                "Rafter: ${res.mainFrame.rafterSection}  Purlin: ${res.secondaryMembers.purlinSection}",
+                                "Column: ${res.mainFrame.columnSection ?: "not designed (no section entered)"}",
+                                "Rafter: ${res.mainFrame.rafterSection}  Purlin: ${res.secondaryMembers.purlinSection ?: "not designed"}",
                                 "Steel weight = ${"%.1f".format(res.totalWeight)} t  (${"%.1f".format(res.weightPerM2)} kg/m2)"
                             )
                         )
@@ -418,7 +418,6 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath,
                     assessmentPending = !res.assessmentComplete
                 ).pdfFile
@@ -489,17 +488,6 @@ class SteelViewModel @Inject constructor(
                     isSafe = ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
                     assessmentPending = !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
                     drawingBitmap = null,
-                    drawing = com.civileg.app.utils.ElementDxfDrawings.generic(
-                        title = "WELDED CONNECTION",
-                        widthMm = 500.0,
-                        heightMm = 300.0,
-                        summaryLines = listOf(
-                            "Weld size = $size mm  Length = $length mm",
-                            "Electrode: ${electrode.displayName}",
-                            "Capacity = ${String.format("%.1f", capacity)} kN",
-                            "Code: ${code.name}"
-                        )
-                    ),
                     outputPath = file.absolutePath
                 ).pdfFile
 
@@ -541,16 +529,6 @@ class SteelViewModel @Inject constructor(
                     isSafe = ConnectionExportStatus.isSafe(utilizationRatio, designIsSafe),
                     assessmentPending = !ConnectionExportStatus.isAssessed(utilizationRatio, designIsSafe),
                     drawingBitmap = null,
-                    drawing = com.civileg.app.utils.ElementDxfDrawings.generic(
-                        title = "BOLTED CONNECTION",
-                        widthMm = 500.0,
-                        heightMm = 300.0,
-                        summaryLines = listOf(
-                            "Bolt M$dia x $count  Grade: ${grade.displayName}",
-                            "Capacity = ${String.format("%.1f", capacity)} kN",
-                            "Code: ${code.name}"
-                        )
-                    ),
                     outputPath = file.absolutePath
                 ).pdfFile
 
@@ -602,7 +580,7 @@ class SteelViewModel @Inject constructor(
                     "Status" to if (result.isSafe) "CHECK PASSES (PRELIMINARY)" else "CHECK FAILS"
                 )
                 val safetyChecks = listOf(
-                    GenericSafetyCheck("Base Plate", 0.0, 1.0, "-", result.isSafe)
+                    GenericSafetyCheck("Base plate bearing pressure", result.maxBearingPressure, result.concreteCapacity, "MPa", result.maxBearingPressure <= result.concreteCapacity)
                 )
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة معدنية",
@@ -614,16 +592,6 @@ class SteelViewModel @Inject constructor(
                     safetyChecks = safetyChecks,
                     isSafe = result.isSafe,
                     drawingBitmap = drawing,
-                    drawing = com.civileg.app.utils.ElementDxfDrawings.basePlate(
-                        title = "BASE PLATE - $colSection",
-                        plateWidthMm = result.plateWidth,
-                        plateLengthMm = result.plateLength,
-                        plateThicknessMm = result.plateThickness,
-                        boltDiaMm = result.anchorBolts.boltDiameter,
-                        boltCount = result.anchorBolts.numberOfBolts,
-                        columnWidthMm = bf,
-                        columnDepthMm = dc
-                    ),
                     outputPath = file.absolutePath
                 ).pdfFile
 

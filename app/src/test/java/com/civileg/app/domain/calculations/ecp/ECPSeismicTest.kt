@@ -7,9 +7,11 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPSeismic — ECP 201-2020 seismic design engine.
+ * Unit tests for ECPSeismic — ECP 201-2012 seismic design engine.
  * Covers base shear, response spectrum, force distribution,
  * InputGuard validation, and edge cases.
+ * Golden vectors from the lecture notes notes:
+ * worked example (Fb = 960.85 kN) and the lambda rule.
  */
 class ECPSeismicTest {
 
@@ -100,12 +102,14 @@ class ECPSeismicTest {
     }
 
     @Test
-    fun `calculateBaseShear_meetsMinimumTwoPercent`() {
+    fun `calculateBaseShear_spectrumFloorApplies`() {
+        // No arbitrary 2%-of-weight rule: the only floor is the Eq. 8-13 spectrum
+        // floor Sd >= 0.2 x ag x gammaI. For Zone 1 (ag=0.10) that floor is 0.02g,
+        // which for T1 in the descending branch is what governs here.
         val result = seismic.calculateBaseShear(
             10000.0, SeismicZone.ZONE_1, SoilType.A, 1.0, 5.0, 30.0
         )
-        val minShear = 0.02 * 10000.0
-        assertTrue("Base shear >= 2% of weight", result.baseShear >= minShear * 0.99)
+        assertEquals(0.02 * 10000.0, result.baseShear, 1.0)
     }
 
     @Test
@@ -211,20 +215,37 @@ class ECPSeismicTest {
     @Test
     fun `getSeismicZones_returnsAllZones`() {
         val zones = seismic.getSeismicZones()
-        assertEquals(5, zones.size)
+        assertEquals(6, zones.size)
     }
 
     @Test
     fun `getZoneFactors_returnsAllFactors`() {
+        // ECP 201 Table 8-1 (the lecture notes): six zones incl. 5A/5B
         val factors = seismic.getZoneFactors()
-        assertEquals(5, factors.size)
-        assertTrue("Zone 1 factor < Zone 5 factor", factors[SeismicZone.ZONE_1]!! < factors[SeismicZone.ZONE_5]!!)
+        assertEquals(6, factors.size)
+        assertEquals(0.10, factors[SeismicZone.ZONE_1]!!, 1e-9)
+        assertEquals(0.125, factors[SeismicZone.ZONE_2]!!, 1e-9)
+        assertEquals(0.15, factors[SeismicZone.ZONE_3]!!, 1e-9)
+        assertEquals(0.20, factors[SeismicZone.ZONE_4]!!, 1e-9)
+        assertEquals(0.25, factors[SeismicZone.ZONE_5]!!, 1e-9)
+        assertEquals(0.30, factors[SeismicZone.ZONE_5B]!!, 1e-9)
     }
 
     @Test
     fun `getSoilFactors_returnsAllTypes`() {
+        // ECP 201 Type (1) spectrum: subsoil classes A to D only (the lecture notes)
         val factors = seismic.getSoilFactors()
-        assertEquals(5, factors.size)
+        assertEquals(4, factors.size)
+        assertEquals(1.00, factors[SoilType.A]!!, 1e-9)
+        assertEquals(1.35, factors[SoilType.B]!!, 1e-9)
+        assertEquals(1.50, factors[SoilType.C]!!, 1e-9)
+        assertEquals(1.80, factors[SoilType.D]!!, 1e-9)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `calculateBaseShear_rejectsSoilClassE`() {
+        // Class E has no ECP 201 parameters; inventing them is worse than rejecting.
+        seismic.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.E, 1.0, 5.0, 30.0)
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -263,13 +284,10 @@ class ECPSeismicTest {
         assertTrue("Small weight → small base shear", result.baseShear < 100.0)
     }
 
-    @Test
-    fun `calculateBaseShear_withoutBuildingHeight_estimatesHeight`() {
-        val result = seismic.calculateBaseShear(
-            10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 0.0
-        )
-        assertTrue("Should estimate height and produce result", result.baseShear > 0)
-        assertTrue("Should have warning about estimated height", result.warnings.isNotEmpty())
+    @Test(expected = IllegalArgumentException::class)
+    fun `calculateBaseShear_requiresPositiveBuildingHeight`() {
+        // No weight-based height estimate: T1 = Ct x H^0.75 needs the real height.
+        seismic.calculateBaseShear(10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 0.0)
     }
 
     @Test
@@ -281,5 +299,68 @@ class ECPSeismicTest {
             10000.0, SeismicZone.ZONE_3, SoilType.D, 1.0, 5.0, 30.0
         )
         assertTrue("Rock should give lower shear than soft soil", rock.baseShear <= soft.baseShear)
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 7. Golden vectors — the lecture notes (ECP 201-2012)
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    fun `goldenVector_lectureNotesWorkedExample_baseShear`() {
+        // the lecture notes: Aswan (Zone 2, ag=0.125g), subsoil D, RC moment
+        // frames (Ct=0.075), H=32 m, R=5.0, gammaI=1.0, W=28768 kN.
+        // Hand calc: T1 = 0.075 x 32^0.75 = 1.0091 s (TC=0.30 < T1 < TD=1.20)
+        //   Sd = 0.125 x 1.0 x 1.8 x (2.5/5) x (0.30/1.0091) = 0.03345 g
+        //   T1 > 2TC -> lambda = 1.00
+        //   Fb = 0.03345 x 28768 = 962.2 kN (book: 960.85 kN with Sd rounded to 0.0334)
+        val result = seismic.calculateBaseShear(
+            28768.0, SeismicZone.ZONE_2, SoilType.D, 1.0, 5.0, 32.0
+        )
+        assertEquals(1.0091, result.fundamentalPeriod, 0.001)
+        assertEquals(960.85, result.baseShear, 960.85 * 0.005) // book value, 0.5% rounding tolerance
+    }
+
+    @Test
+    fun `goldenVector_lambda085_whenPeriodBelowTwoTc`() {
+        // the lecture notes: lambda = 0.85 when T1 < 2TC, else 1.00.
+        // H=8 m, Zone 3 (ag=0.15), soil D (TC=0.30), R=5, gammaI=1, W=10000 kN.
+        // Hand calc: T1 = 0.075 x 8^0.75 = 0.3568 s < 2TC = 0.60 -> lambda = 0.85
+        //   Sd = 0.15 x 1.8 x 0.5 x (0.30/0.3568) = 0.11352 g
+        //   Fb = 0.11352 x 0.85 x 10000 = 964.9 kN
+        val result = ECPSeismic(storeys = 3).calculateBaseShear(
+            10000.0, SeismicZone.ZONE_3, SoilType.D, 1.0, 5.0, 8.0
+        )
+        assertEquals(964.93, result.baseShear, 0.5)
+        // Same case, 2 storeys or unknown: lambda = 1.00 -> 1135.2 kN
+        assertEquals(1135.21, ECPSeismic(storeys = 2).calculateBaseShear(
+            10000.0, SeismicZone.ZONE_3, SoilType.D, 1.0, 5.0, 8.0).baseShear, 0.5)
+        assertEquals(1135.21, seismic.calculateBaseShear(
+            10000.0, SeismicZone.ZONE_3, SoilType.D, 1.0, 5.0, 8.0).baseShear, 0.5)
+    }
+
+    @Test
+    fun `ct_parameter_matchesStructuralSystem`() {
+        // the lecture notes: Ct = 0.050 for shear walls / other systems.
+        val shearWalls = ECPSeismic(ct = 0.050).calculateBaseShear(
+            10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0
+        )
+        val rcFrames = ECPSeismic(ct = 0.075).calculateBaseShear(
+            10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0
+        )
+        assertEquals(0.050 * Math.pow(30.0, 0.75), shearWalls.fundamentalPeriod, 1e-9)
+        assertEquals(0.075 * Math.pow(30.0, 0.75), rcFrames.fundamentalPeriod, 1e-9)
+    }
+
+    @Test
+    fun `driftEstimate_matchesDesignSpectrumSdofModel`() {
+        // Equivalent-SDOF displacement from the DESIGN spectrum (already R-reduced):
+        // delta = Sd x g x (T1/2pi)^2. No extra R multiplier.
+        // Golden example: delta = 0.03345 x 9.81 x (1.0091/2pi)^2 = 8.46 mm; H/500 = 64 mm.
+        val result = seismic.calculateBaseShear(
+            28768.0, SeismicZone.ZONE_2, SoilType.D, 1.0, 5.0, 32.0
+        )
+        assertEquals(8.46, result.roofDisplacement, 0.05)
+        assertEquals(32000.0 / 500.0, result.allowableDrift, 0.5)
+        assertTrue(result.driftIsSafe)
     }
 }

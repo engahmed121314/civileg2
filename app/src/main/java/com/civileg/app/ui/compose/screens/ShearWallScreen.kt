@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.*
@@ -44,6 +43,8 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.viewmodel.ShearWallUiState
+import com.civileg.app.viewmodel.inputsChanged
 import com.civileg.app.viewmodel.ShearWallViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
@@ -109,7 +110,7 @@ fun ShearWallScreen(
                         FilterChip(
                             selected = uiState.designCode == code,
                             onClick = { viewModel.updateDesignCode(code) },
-                            label = { AppText(code, fontSize = 13.sp,
+                            label = { AppText(code, style = MaterialTheme.typography.labelLarge,
                                 fontWeight = if (uiState.designCode == code) FontWeight.Bold else FontWeight.Normal) },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
@@ -117,6 +118,11 @@ fun ShearWallScreen(
                     }
                         }
 
+                        if (uiState.designCode == "ACI") {
+                            Spacer(Modifier.height(6.dp))
+                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
                         Spacer(Modifier.height(12.dp))
                         AppText(stringResource(R.string.sw_wall_type), style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -127,7 +133,7 @@ fun ShearWallScreen(
                             selected = uiState.wallType == type,
                             onClick = { viewModel.updateWallType(type) },
                             label = {
-                                AppText(type.name, fontSize = 12.sp,
+                                AppText(type.name, style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (uiState.wallType == type) FontWeight.Bold else FontWeight.Normal)
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -149,7 +155,7 @@ fun ShearWallScreen(
                                 FilterChip(
                                     selected = uiState.wallShape == value,
                                     onClick = { viewModel.updateWallShape(value) },
-                                    label = { AppText(label, fontSize = 12.sp,
+                                    label = { AppText(label, style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (uiState.wallShape == value) FontWeight.Bold else FontWeight.Normal) },
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.weight(1f)
@@ -203,6 +209,24 @@ fun ShearWallScreen(
                 }
             }
 
+            item {
+                DesignInputField(uiState.clearHeight, "hu (mm) - optional",
+                    { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
+                    isError = uiState.clearHeightError,
+                    supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
+                        else "Clear storey height. Blank: thickness check not assessed")
+            }
+
+            if (uiState.wallType != WallType.ORDINARY) {
+                item {
+                    DesignInputField(uiState.shearDepth, "d for shear (mm) - optional",
+                        { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
+                        isError = uiState.shearDepthError,
+                        supportingText = if (uiState.shearDepthError) "d must be > 0 and <= Lw, or leave blank"
+                            else "Effective depth for qu = Q/(bw d). Blank: wall shear not assessed")
+                }
+            }
+
             // ── Loads ───────────────────────────────────────────────
             item { DesignSectionHeader(stringResource(R.string.sw_loads_section), Icons.Default.ArrowDownward) }
 
@@ -225,7 +249,7 @@ fun ShearWallScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DesignInputField(uiState.fcu, stringResource(R.string.sw_fcu),
+                    DesignInputField(uiState.fcu, stringResource(if (uiState.designCode != "ECP") R.string.sw_fc_cyl else R.string.sw_fcu),
                         { viewModel.updateMaterials(fcu = it) }, Modifier.weight(1f))
                     DesignInputField(uiState.fy, stringResource(R.string.sw_fy),
                         { viewModel.updateMaterials(fy = it) }, Modifier.weight(1f))
@@ -270,6 +294,12 @@ fun ShearWallScreen(
                 )
             }
 
+            if (uiState.errors.isNotEmpty()) {
+                item {
+                    AppText(uiState.errors.joinToString("\n"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            }
+
             // ── Loading indicator ───────────────────────────────────
             if (uiState.isLoading) {
                 item {
@@ -283,10 +313,30 @@ fun ShearWallScreen(
             uiState.result?.let { result ->
                 // Status banner
                 item {
-                    DesignStatusBanner(
-                        ratio = result.utilizationRatio.toFloat(),
-                        isSafe = result.isSafe
-                    )
+                    if (result.verdict == com.civileg.app.domain.ShearWallVerdict.PASS) {
+                        DesignStatusBanner(
+                            ratio = result.utilizationRatio.toFloat(),
+                            isSafe = true
+                        )
+                    } else {
+                        val failed = result.verdict == com.civileg.app.domain.ShearWallVerdict.FAIL
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (failed) MaterialTheme.colorScheme.errorContainer
+                                else MaterialTheme.colorScheme.surfaceVariant),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(if (failed) "FAIL: a check failed" else "INCOMPLETE: not all checks could be run",
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                if (failed && result.unassessed.isNotEmpty()) {
+                                    Text("Also not assessed:")
+                                }
+                                result.unassessed.forEach { Text("• $it") }
+                            }
+                        }
+                    }
                 }
 
                 // Safety checks warnings
@@ -300,7 +350,7 @@ fun ShearWallScreen(
                                 Icon(Icons.Default.Warning, contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
-                                AppTextBlock(warning, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                                AppTextBlock(warning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -310,89 +360,58 @@ fun ShearWallScreen(
                 item { DesignSectionHeader(stringResource(R.string.sw_flexural_design), Icons.Default.Square) }
 
                 item {
-                    ResultCard(isSafe = result.flexuralOk) {
-                        DesignResultRow(stringResource(R.string.moment_capacity),
-                            "${"%.1f".format(result.momentCapacity)} kN.m")
-                        DesignResultRow(stringResource(R.string.axial_capacity),
-                            "${"%.1f".format(result.axialCapacity)} kN")
-                        DesignResultRow(stringResource(R.string.sw_bending_moment),
-                            "${"%.1f".format(result.compressionDepth)} mm")
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
-                        AppText(stringResource(R.string.required_reinforcement), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        DesignResultRow(stringResource(R.string.status),
-                            "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
-                        DesignResultRow("As Provided",
-                            "${"%.0f".format(result.verticalReinforcement.providedArea)} mm²")
-                        DesignResultRow("As Required",
-                            "${"%.0f".format(result.verticalReinforcement.requiredArea)} mm²")
-                        DesignResultRow("Ratio",
-                            "${"%.2f".format(result.verticalReinforcement.ratio)}")
-                    }
+                    if (!result.neutralAxisDepth.isNaN()) {
+                        ResultCard(isSafe = result.flexuralOk) {
+                            DesignResultRow(if (uiState.designCode == "ECP") "Mn (at Pu)" else "φMn (at Pu)", "${"%.1f".format(result.momentCapacity)} kN.m")
+                            DesignResultRow("Mu / Mn", "${"%.2f".format(result.safetyChecks.firstOrNull { it.name.startsWith("Flexure") }?.let { if (it.limit > 0) it.value / it.limit else 0.0 } ?: 0.0)}")
+                            DesignResultRow("Neutral axis c", "${"%.1f".format(result.neutralAxisDepth)} mm")
+                            DesignResultRow("Block depth a = 0.8c", "${"%.1f".format(result.compressionDepth)} mm")
+                            DesignResultRow("Layout", "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
+                        }
+                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Flexure") }.ifEmpty { result.unassessed },
+                        "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 
                 // Shear Design Results
                 item { DesignSectionHeader(stringResource(R.string.sw_shear_design), Icons.AutoMirrored.Default.CompareArrows) }
 
                 item {
-                    ResultCard(isSafe = result.shearOk) {
-                        DesignResultRow(stringResource(R.string.shear_capacity),
-                            "${"%.1f".format(result.shearCapacity)} kN")
-                        DesignResultRow("Concrete (φVc)",
-                            "${"%.1f".format(result.concreteShearCapacity)} kN")
-                        DesignResultRow("Steel (φVs)",
-                            "${"%.1f".format(result.steelShearCapacity)} kN")
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f))
-                        AppText(stringResource(R.string.sw_shear_design), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        DesignResultRow("Provided",
-                            "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm")
-                        DesignResultRow("As Provided",
-                            "${"%.0f".format(result.horizontalReinforcement.providedArea)} mm²")
-                        DesignResultRow("As Required",
-                            "${"%.0f".format(result.horizontalReinforcement.requiredArea)} mm²")
-                    }
-                }
-
-                // Boundary Element
-                item { DesignSectionHeader(stringResource(R.string.sw_boundary_element), Icons.Default.SquareFoot) }
-
-                item {
-                    ResultCard(isSafe = result.boundaryElementType == BoundaryElementType.NONE ||
-                        result.boundaryElementReinforcement?.let { it.ratio >= 0.9 } == true) {
-                        DesignResultRow(stringResource(R.string.type), result.boundaryElementType.displayName)
-                        result.boundaryElementReinforcement?.let { be ->
-                            DesignResultRow("Rebar", "${be.bars}Φ${be.diameter} @ ${be.spacing} mm")
-                            DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
-                            DesignResultRow("As Required", "${"%.0f".format(be.requiredArea)} mm²")
+                    val shearRow = result.safetyChecks.firstOrNull { it.name.startsWith("Wall shear") }
+                    if (shearRow != null) {
+                        ResultCard(isSafe = shearRow.isSafe) {
+                            DesignResultRow("qu = 1.25 Vu / (bw d)", "${"%.3f".format(shearRow.value)} N/mm²")
+                            DesignResultRow("qumax (Eq 6-65)", "${"%.3f".format(shearRow.limit)} N/mm²")
+                            DesignResultRow("Horizontal", "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm")
                         }
-                    }
+                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Wall shear") }.ifEmpty { result.unassessed },
+                        "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 
-                // Coupling Beam
-                result.couplingBeamResult?.let { cb ->
-                    item { DesignSectionHeader(stringResource(R.string.sw_coupling_section), Icons.Default.CropSquare) }
+                // End-zone (concentrated) steel, ductile walls only: ECP 203-2025 6-8-3-3-3, printed
+                result.boundaryElementReinforcement?.let { be ->
+                    item { DesignSectionHeader(stringResource(R.string.sw_boundary_element), Icons.Default.SquareFoot) }
 
                     item {
-                        ResultCard(isSafe = cb.isSafe) {
-                            DesignResultRow("Diagonal Bars", "${cb.diagonalBars}Φ${cb.diagonalBarDiameter}")
-                            DesignResultRow("Transverse", "Φ${cb.transverseBarsDiameter} @ ${cb.transverseBarsSpacing} mm")
-                            DesignResultRow(stringResource(R.string.steel_util_ratio), "${(cb.utilizationRatio * 100).toInt()}%")
+                        ResultCard(isSafe = be.ratio >= 1.0) {
+                            DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
+                            DesignResultRow("Ties spacing s0", "${be.spacing} mm")
+                            DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
+                            DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
                     }
                 }
 
-                // Slenderness
-                item { DesignSectionHeader(stringResource(R.string.sw_stability), Icons.Default.Height) }
+                // Wall thickness rule bw >= hu/10 (ECP 203-2025 6-8-3-2, printed), ductile walls only
+                if (result.safetyChecks.any { it.name.startsWith("Thickness (hu/bw") } && result.slendernessRatio > 0.0) {
+                    item { DesignSectionHeader(stringResource(R.string.sw_stability), Icons.Default.Height) }
 
-                item {
-                    ResultCard(isSafe = result.slendernessOk) {
-                        DesignResultRow(stringResource(R.string.sw_h_t_ratio), "${"%.1f".format(result.slendernessRatio)}")
-                        DesignResultRow(stringResource(R.string.sw_limit), "25.0")
-                        DesignResultRow(stringResource(R.string.status),
-                            if (result.slendernessOk) stringResource(R.string.pile_ok) else "Exceeds limit — 2nd order analysis needed")
+                    item {
+                        ResultCard(isSafe = result.slendernessOk) {
+                            DesignResultRow("hu / bw", "${"%.1f".format(result.slendernessRatio)}")
+                            DesignResultRow(stringResource(R.string.sw_limit), "10.0")
+                            DesignResultRow(stringResource(R.string.status),
+                                if (result.slendernessOk) stringResource(R.string.pile_ok) else "bw < hu/10")
+                        }
                     }
                 }
 
@@ -411,6 +430,10 @@ fun ShearWallScreen(
                                 "${"%.3f".format(result.concreteVolumePerStory)} m³")
                             DesignResultRow(stringResource(R.string.steel_weight),
                                 "${"%.1f".format(result.steelWeightPerStory)} kg")
+                            if (result.unassessed.isNotEmpty()) {
+                                Text("Provisional: bar layout is not a verified design, do not use for BOQ",
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
@@ -422,7 +445,7 @@ fun ShearWallScreen(
                     Card(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (result.isSafe)
+                            containerColor = if (result.verdict == com.civileg.app.domain.ShearWallVerdict.PASS)
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
                             else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
                         )
@@ -448,7 +471,7 @@ fun ShearWallScreen(
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 result.codeNotes.forEach { note ->
-                                    AppTextBlock(note, fontSize = 11.sp,
+                                    AppTextBlock(note, style = MaterialTheme.typography.labelSmall,
                                         fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(vertical = 1.dp))
@@ -458,6 +481,10 @@ fun ShearWallScreen(
                     }
                 }
 
+                if (uiState.inputsChanged()) {
+                    item { AppText("Inputs changed since this result: recalculate / تغيرت المدخلات، أعد الحساب",
+                        color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                }
                 // Drawing
                 item { DesignSectionHeader(stringResource(R.string.sw_wall_drawing), Icons.Outlined.Edit) }
 
@@ -469,24 +496,7 @@ fun ShearWallScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        ProfessionalShearWallDrawing(
-                            wallLength = uiState.wallLength.toDoubleOrNull() ?: 4000.0,
-                            wallThickness = uiState.wallThickness.toDoubleOrNull() ?: 300.0,
-                            totalHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0 *
-                                (uiState.numberOfStories.toIntOrNull() ?: 10),
-                            storyHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0,
-                            verticalRebar = result.verticalReinforcement,
-                            horizontalRebar = result.horizontalReinforcement,
-                            boundaryElementType = result.boundaryElementType,
-                            boundaryRebar = result.boundaryElementReinforcement,
-                            couplingBeamResult = result.couplingBeamResult,
-                            wallType = uiState.wallType,
-                            wallShape = uiState.wallShape,
-                            axialLoad = uiState.axialLoad.toDoubleOrNull() ?: 0.0,
-                            shearForce = uiState.shearForce.toDoubleOrNull() ?: 0.0,
-                            bendingMoment = uiState.bendingMoment.toDoubleOrNull() ?: 0.0,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        ShearWallSheet(uiState, result)
                     }
                 }
 
@@ -498,24 +508,7 @@ fun ShearWallScreen(
                         heightPx = screenHeightPx
                     ) {
                         Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                            ProfessionalShearWallDrawing(
-                                wallLength = uiState.wallLength.toDoubleOrNull() ?: 4000.0,
-                                wallThickness = uiState.wallThickness.toDoubleOrNull() ?: 300.0,
-                                totalHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0 *
-                                    (uiState.numberOfStories.toIntOrNull() ?: 10),
-                                storyHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0,
-                                verticalRebar = uiState.result?.verticalReinforcement ?: RebarResult(10, 16, 200, 1000.0, 800.0, 0.8),
-                                horizontalRebar = uiState.result?.horizontalReinforcement ?: RebarResult(5, 10, 200, 500.0, 400.0, 0.8),
-                                boundaryElementType = uiState.result?.boundaryElementType ?: BoundaryElementType.NONE,
-                                boundaryRebar = uiState.result?.boundaryElementReinforcement,
-                                couplingBeamResult = uiState.result?.couplingBeamResult,
-                                wallType = uiState.wallType,
-                                wallShape = uiState.wallShape,
-                                axialLoad = uiState.axialLoad.toDoubleOrNull() ?: 0.0,
-                                shearForce = uiState.shearForce.toDoubleOrNull() ?: 0.0,
-                                bendingMoment = uiState.bendingMoment.toDoubleOrNull() ?: 0.0,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            ShearWallSheet(uiState, result)
                         }
                     }
                 }
@@ -572,7 +565,7 @@ private fun ResultCard(isSafe: Boolean, content: @Composable () -> Unit) {
                     if (isSafe) "✓" else "✗",
                     color = if (isSafe) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.error,
-                    fontWeight = FontWeight.Bold, fontSize = 18.sp
+                    fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(Modifier.width(8.dp))
                 AppText(
@@ -600,15 +593,66 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
             if (check.isSafe) "✓" else "✗",
             color = if (check.isSafe) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.error,
-            fontWeight = FontWeight.Bold, fontSize = 14.sp
+            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(check.name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            AppText(check.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             AppText(
-                "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+
+@Composable
+private fun NotAssessedCard(reasons: List<String>, layout: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("NOT ASSESSED", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            reasons.forEach { Text(it) }
+            Text(layout, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** The drawing is produced only from the input the result was calculated from; otherwise it says why it is not drawn. */
+@Composable
+private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
+    val inp = uiState.resultInput
+    val snap = uiState.calcSnapshot
+    if (inp == null || snap == null) {
+        AppText("Drawing not produced: calculate with every input entered / لم يُرسم الشكل، أدخل كل المدخلات ثم احسب",
+            color = Color.White, modifier = Modifier.padding(16.dp))
+        return
+    }
+    Column {
+        if (uiState.inputsChanged()) {
+            AppText("Inputs changed since this result: recalculate (drawing shows the last calculation) / تغيرت المدخلات، أعد الحساب",
+                color = Color(0xFFFFB74D), modifier = Modifier.padding(8.dp))
+        }
+        ProfessionalShearWallDrawing(
+            wallLength = inp.wallLength,
+            wallThickness = inp.wallThickness,
+            totalHeight = inp.wallHeight * inp.numberOfStories,
+            storyHeight = inp.wallHeight,
+            verticalRebar = result.verticalReinforcement,
+            horizontalRebar = result.horizontalReinforcement,
+            boundaryElementType = result.boundaryElementType,
+            boundaryRebar = result.boundaryElementReinforcement,
+            couplingBeamResult = result.couplingBeamResult,
+            wallType = inp.wallType,
+            wallShape = snap.wallShape,
+            axialLoad = inp.axialLoad,
+            shearForce = inp.shearForce,
+            bendingMoment = inp.bendingMoment,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

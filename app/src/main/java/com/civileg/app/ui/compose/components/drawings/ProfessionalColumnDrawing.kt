@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.entities.StirrupZone
@@ -105,6 +107,35 @@ fun ProfessionalColumnDrawing(
     val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
+    val lbl = ColDwgLabels(
+        elevation = stringResource(R.string.col_dwg_elevation),
+        crossSection = stringResource(R.string.col_dwg_cross_section),
+        sectionAA = stringResource(R.string.col_dwg_section_aa),
+        tieDetail = stringResource(R.string.col_dwg_tie_detail),
+        spiralDetail = stringResource(R.string.col_dwg_spiral_detail),
+        table = stringResource(R.string.col_dwg_table),
+        title = stringResource(R.string.col_dwg_title),
+        pmTitle = stringResource(R.string.col_dwg_pm),
+        safe = stringResource(R.string.col_dwg_safe),
+        capacity = stringResource(R.string.col_dwg_capacity),
+        designPt = stringResource(R.string.col_dwg_design_pt),
+        bars = stringResource(R.string.col_dwg_bars),
+        tiesSpiral = stringResource(R.string.col_dwg_ties_spiral),
+        concrete = stringResource(R.string.col_dwg_concrete),
+        hdrMark = stringResource(R.string.col_dwg_hdr_mark),
+        hdrNo = stringResource(R.string.col_dwg_hdr_no),
+        hdrDia = stringResource(R.string.col_dwg_hdr_dia),
+        hdrPosition = stringResource(R.string.col_dwg_hdr_position),
+        hdrTieSpiral = stringResource(R.string.col_dwg_hdr_tie_spiral),
+        hdrType = stringResource(R.string.col_dwg_hdr_type),
+        cornerSide = stringResource(R.string.col_dwg_corner_side),
+        side = stringResource(R.string.col_dwg_side),
+        spiral = stringResource(R.string.col_dwg_spiral),
+        ties = stringResource(R.string.col_dwg_ties),
+        noReinf = stringResource(R.string.col_dwg_no_reinf),
+        rectangular = stringResource(R.string.col_dwg_rectangular),
+        circular = stringResource(R.string.col_dwg_circular)
+    )
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val W = size.width
@@ -146,9 +177,11 @@ fun ProfessionalColumnDrawing(
             else -> H * 0.05f
         }
 
-        val tableBottom = H - 8f
+        // Keep the reinforcement table clear of the bottom-right sheet block (8 rows at most).
+        val blockReserve = if (viewMode == 0 || viewMode == 3) cfg.annotationTextSmall * 1.35f * 8f + cfg.margin * 0.3f + 6f else 8f
+        val tableBottom = H - blockReserve
         val tableTop = tableBottom - tableH
-        val tieBottom = if (viewMode == 0) midY + (H - midY - tableH) * 0.6f else tableTop - 4f
+        val tieBottom = if (viewMode == 0) minOf(midY + (H - midY - tableH) * 0.6f, tableTop - 4f) else tableTop - 4f
         val tieTop = tieBottom - tieH
         val elevBottom = if (viewMode == 0) midY - 10f else if (viewMode == 1) H * 0.92f else tieTop - 4f
         val elevTop = elevBottom - elevH
@@ -160,13 +193,13 @@ fun ProfessionalColumnDrawing(
 
         // ── Section separators & zone labels for phone/tablet clarity ──
         if (viewMode == 0) {
-            drawSectionSeparator(elevTop - H * 0.02f, W, "ELEVATION / SECTION", cfg)
-            drawSectionSeparator(tableTop - H * 0.01f, W, "REINFORCEMENT TABLE", cfg)
-            drawCombinedSectionLabel(H * 0.015f, W, listOf("Elevation", "Cross Section", "Interaction"), cfg)
+            drawSectionSeparator(elevTop - H * 0.02f, W, "", cfg)
+            drawSectionSeparator(tableTop - H * 0.01f, W, lbl.table, cfg)
+            // (combined bracket label and separator pills removed: they overprinted the zone headings)
         } else if (viewMode == 1) {
-            drawZoneLabel(margin, elevTop + 4f, "ELEVATION", cfg)
+            drawZoneLabel(margin, elevTop + 4f, lbl.elevation, cfg)
         } else if (viewMode == 2) {
-            drawZoneLabel(margin, secTop + 4f, "CROSS SECTION", cfg)
+            drawZoneLabel(margin, secTop + 4f, lbl.crossSection, cfg)
         }
 
         // 1. 3D Column Elevation (left) — viewMode 0 or 1
@@ -175,7 +208,7 @@ fun ProfessionalColumnDrawing(
             val eRight = if (viewMode == 1) W - margin else divX - margin
             draw3DElevation(eLeft, elevTop, eRight - eLeft, elevBottom - elevTop,
                 columnWidth, columnDepth, columnHeight,
-                longitudinalBars, tieDia, tieSpacing, cover, isSpiral, sectionType, zones)
+                longitudinalBars, tieDia, tieSpacing, cover, isSpiral, sectionType, lbl, zones)
         }
 
         // 2. Cross-Section View (right-top) — viewMode 0 or 2
@@ -183,7 +216,7 @@ fun ProfessionalColumnDrawing(
             val sLeft = if (viewMode == 2) margin else divX + margin
             val sRight = W - margin
             drawCrossSection(sLeft, secTop, sRight - sLeft, secBottom - secTop,
-                columnWidth, columnDepth, longitudinalBars, tieDia, cover, isSpiral, sectionType)
+                columnWidth, columnDepth, longitudinalBars, tieDia, cover, isSpiral, sectionType, lbl)
             drawSectionDimensions(sLeft, secTop, sRight - sLeft, secBottom - secTop,
                 columnWidth, columnDepth, cover, longitudinalBars)
         }
@@ -194,7 +227,7 @@ fun ProfessionalColumnDrawing(
             val tRight = if (viewMode == 3) W - margin else divX - margin
             drawTieDetailInset(tLeft, tieTop, tRight - tLeft, tieBottom - tieTop,
                 columnWidth, columnDepth, longitudinalBars, tieDia, tieSpacing, cover,
-                isSpiral, spiralPitch, sectionType)
+                isSpiral, spiralPitch, sectionType, lbl)
         }
 
         // 4. Section Dimensions (overlaid on cross-section) — viewMode 0 or 2
@@ -206,29 +239,29 @@ fun ProfessionalColumnDrawing(
                 val iLeft = if (viewMode == 2) margin else divX + margin * 0.5f
                 val iRight = W - margin
                 drawInteractionDiagram(iLeft, tieTop,
-                    iRight - iLeft, tieBottom - tieTop, interactionPoints, designPoint)
+                    iRight - iLeft, tieBottom - tieTop, interactionPoints, designPoint, lbl)
             }
         }
 
         // 6. Reinforcement Table (bottom) — viewMode 0 or 3
         if (viewMode == 0 || viewMode == 3) {
             drawReinforcementTable(margin, tableTop, W - margin * 2f, tableBottom - tableTop,
-                longitudinalBars, tieDia, tieSpacing, isSpiral, spiralPitch, sectionType)
+                longitudinalBars, tieDia, tieSpacing, isSpiral, spiralPitch, sectionType, lbl)
         }
 
         // ── Responsive title block ──
-        drawSheetAnnotations(
-            x = W - cfg.titleBlockWidth - margin * 0.3f,
-            y = H - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
-            summary = resultSummary
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
+            drawingTitle = lbl.title,
+            designCode = codeLabel,
+            right = W - margin * 0.3f,
+            bottom = H - margin * 0.3f,
+            cfg = cfg
         )
-        drawResponsiveTitleBlock(
-            x = W - cfg.titleBlockWidth - margin * 0.3f,
-            y = H - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
-            drawingTitle = "Column Detail",
-            designCode = codeLabel
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
 }
@@ -241,7 +274,7 @@ private fun DrawScope.draw3DElevation(
     left: Float, top: Float, width: Float, height: Float,
     colW: Double, colD: Double, colH: Double,
     bars: List<BarInfo>, tieDia: Double, tieSpacing: Double,
-    cover: Double, isSpiral: Boolean, sectionType: String,
+    cover: Double, isSpiral: Boolean, sectionType: String, lbl: ColDwgLabels,
     zones: List<StirrupZone> = emptyList()
 ) {
     val cosA = cos(Math.toRadians(30.0)).toFloat()
@@ -367,7 +400,7 @@ private fun DrawScope.draw3DElevation(
     drawContext.canvas.nativeCanvas.apply {
         drawText("${colW.toInt()}×${colD.toInt()}×${colH.toInt()} mm", ox, oy - slabH - d * sinA - 14f, dimLabelPaint)
         // Section type label
-        drawText("($sectionType)", ox, oy - slabH - d * sinA + 2f, dimLabelPaint)
+        drawText("(${if (sectionType == "Circular") lbl.circular else lbl.rectangular})", ox, oy - slabH - d * sinA + 2f, dimLabelPaint)
     }
 
     // Elevation height dimension (right side of 3D view)
@@ -384,7 +417,7 @@ private fun DrawScope.draw3DElevation(
         restore()
     }
 
-    drawLabel("ELEVATION", left + width / 2f, top + height - 14f, 26f, true)
+    drawLabel(lbl.elevation, left + width / 2f, top + height - 14f, 26f, true)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -394,7 +427,7 @@ private fun DrawScope.draw3DElevation(
 private fun DrawScope.drawCrossSection(
     left: Float, top: Float, width: Float, height: Float,
     colW: Double, colD: Double, bars: List<BarInfo>,
-    tieDia: Double, cover: Double, isSpiral: Boolean, sectionType: String
+    tieDia: Double, cover: Double, isSpiral: Boolean, sectionType: String, lbl: ColDwgLabels
 ) {
     val pad = 60f
     val avW = width - 2 * pad
@@ -521,7 +554,7 @@ private fun DrawScope.drawCrossSection(
     native.drawText("c", centerX + 4f, bCovY + covPx / 2f + 4f,
         android.graphics.Paint().apply { color = C.DimLine.toArgb(); textSize = 12f })
 
-    drawLabel("SECTION A-A", left + width / 2f, top + height - 8f, 26f, true)
+    drawLabel(lbl.sectionAA, left + width / 2f, top + height - 8f, 26f, true)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -532,7 +565,7 @@ private fun DrawScope.drawTieDetailInset(
     left: Float, top: Float, width: Float, height: Float,
     colW: Double, colD: Double, bars: List<BarInfo>, tieDia: Double,
     tieSpacing: Double, cover: Double, isSpiral: Boolean,
-    spiralPitch: Double, sectionType: String
+    spiralPitch: Double, sectionType: String, lbl: ColDwgLabels
 ) {
     drawRect(color = C.BgDarker, topLeft = Offset(left, top), size = Size(width, height))
     drawRect(color = C.TblBorder, topLeft = Offset(left, top), size = Size(width, height), style = Stroke(2f))
@@ -545,7 +578,7 @@ private fun DrawScope.drawTieDetailInset(
 
     val spacingLabel = if (isSpiral) "pitch = ${spiralPitch.toInt()} mm" else "s = ${tieSpacing.toInt()} mm"
     drawLabel(spacingLabel, left + width / 2f, top + height - 8f, 20f, true)
-    drawLabel(if (isSpiral) "SPIRAL DETAIL" else "TIE DETAIL", left + 6f, top + 18f, 20f, false)
+    drawLabel(if (isSpiral) lbl.spiralDetail else lbl.tieDetail, left + 6f, top + 18f, 20f, false)
 }
 
 private fun DrawScope.drawTieDetailZoom(
@@ -667,7 +700,7 @@ private fun DrawScope.drawSectionDimensions(
 
 private fun DrawScope.drawInteractionDiagram(
     left: Float, top: Float, width: Float, height: Float,
-    points: List<Pair<Double, Double>>, designPt: Pair<Double, Double>
+    points: List<Pair<Double, Double>>, designPt: Pair<Double, Double>, lbl: ColDwgLabels
 ) {
     drawRect(color = C.BgDark, topLeft = Offset(left, top), size = Size(width, height))
     drawRect(color = C.TblBorder, topLeft = Offset(left, top), size = Size(width, height), style = Stroke(1.5f))
@@ -761,16 +794,18 @@ private fun DrawScope.drawInteractionDiagram(
     }
     // Safe indicator
     drawCircle(color = C.Safe, radius = 4f, center = Offset(legX + 4f, legY - 4f))
-    native.drawText("Safe", legX + 12f, legY, legPaint)
+    native.drawText(lbl.safe, legX + 12f, legY, legPaint)
     // Curve indicator
-    drawLine(C.Safe, Offset(legX + 46f, legY - 4f), Offset(legX + 60f, legY - 4f), 2f)
-    native.drawText("Capacity", legX + 64f, legY, legPaint)
+    val capX = legX + 12f + legPaint.measureText(lbl.safe) + 14f
+    drawLine(C.Safe, Offset(capX, legY - 4f), Offset(capX + 14f, legY - 4f), 2f)
+    native.drawText(lbl.capacity, capX + 18f, legY, legPaint)
+    val dpX = capX + 18f + legPaint.measureText(lbl.capacity) + 14f
     // Point indicator
-    drawCircle(color = C.Unsafe, radius = 4f, center = Offset(legX + 122f, legY - 4f))
-    drawCircle(color = Color.White, radius = 1.5f, center = Offset(legX + 122f, legY - 4f))
-    native.drawText("Design Pt", legX + 130f, legY, legPaint)
+    drawCircle(color = C.Unsafe, radius = 4f, center = Offset(dpX, legY - 4f))
+    drawCircle(color = Color.White, radius = 1.5f, center = Offset(dpX, legY - 4f))
+    native.drawText(lbl.designPt, dpX + 8f, legY, legPaint)
 
-    drawLabel("P-M Interaction", left + 8f, top + 16f, 18f, false)
+    drawLabel(lbl.pmTitle, left + 8f, top + 16f, 18f, false)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -780,7 +815,7 @@ private fun DrawScope.drawInteractionDiagram(
 private fun DrawScope.drawReinforcementTable(
     left: Float, top: Float, width: Float, height: Float,
     bars: List<BarInfo>, tieDia: Double, tieSpacing: Double,
-    isSpiral: Boolean, spiralPitch: Double, sectionType: String
+    isSpiral: Boolean, spiralPitch: Double, sectionType: String, lbl: ColDwgLabels
 ) {
     drawRect(color = C.TblBg, topLeft = Offset(left, top), size = Size(width, height))
     drawRect(color = C.TblBorder, topLeft = Offset(left, top), size = Size(width, height), style = Stroke(1.5f))
@@ -794,27 +829,22 @@ private fun DrawScope.drawReinforcementTable(
     var legOff = left + 4f
     drawRect(color = C.Bar, topLeft = Offset(legOff, top + 2f), size = Size(10f, 10f))
     legOff += 14f
-    native.drawText("Bars", legOff, top + 12f, android.graphics.Paint().apply {
-        color = C.White.toArgb(); textSize = 11f
-    })
-    legOff += 34f
+    val legTxt = android.graphics.Paint().apply { color = C.White.toArgb(); textSize = 11f }
+    native.drawText(lbl.bars, legOff, top + 12f, legTxt)
+    legOff += legTxt.measureText(lbl.bars) + 10f
     drawRect(color = C.Tie, topLeft = Offset(legOff, top + 2f), size = Size(10f, 10f))
     legOff += 14f
-    native.drawText("Ties/Spiral", legOff, top + 12f, android.graphics.Paint().apply {
-        color = C.White.toArgb(); textSize = 11f
-    })
-    legOff += 66f
+    native.drawText(lbl.tiesSpiral, legOff, top + 12f, legTxt)
+    legOff += legTxt.measureText(lbl.tiesSpiral) + 10f
     drawRect(color = C.Concrete, topLeft = Offset(legOff, top + 2f), size = Size(10f, 10f))
     legOff += 14f
-    native.drawText("Concrete", legOff, top + 12f, android.graphics.Paint().apply {
-        color = C.White.toArgb(); textSize = 11f
-    })
+    native.drawText(lbl.concrete, legOff, top + 12f, legTxt)
 
     // Header
     val hH = 22f
     val headerTop = top + legendH
     drawRect(color = C.TblHeader, topLeft = Offset(left, headerTop), size = Size(width, hH))
-    val cols = listOf("Mark", "No.", "Dia.", "Position", "Tie/Spiral", "Type")
+    val cols = listOf(lbl.hdrMark, lbl.hdrNo, lbl.hdrDia, lbl.hdrPosition, lbl.hdrTieSpiral, lbl.hdrType)
     val colW = listOf(0.12f, 0.13f, 0.13f, 0.20f, 0.22f, 1.0f).let { fracs ->
         fracs.dropLast(1).map { it * width }.toMutableList().also { it.add(width - it.sum()) }
     }
@@ -833,10 +863,10 @@ private fun DrawScope.drawReinforcementTable(
         val y = rowY + idx * 18f
         if (y > top + height - 4f) return@forEachIndexed
         val mark = if (idx < circledNums.size) circledNums[idx] else (idx + 1).toString()
-        val pos = if (barList.any { it.isCorner }) "Corner+Side" else "Side"
+        val pos = if (barList.any { it.isCorner }) lbl.cornerSide else lbl.side
         val tieInfo = if (isSpiral) "\u00D8${tieDia.toInt()} @ ${spiralPitch.roundToInt()} mm"
             else "\u00D8${tieDia.toInt()} @ ${tieSpacing.roundToInt()} mm"
-        val tieType = if (isSpiral) "Spiral" else "Ties"
+        val tieType = if (isSpiral) lbl.spiral else lbl.ties
         val rowTexts = listOf(mark, "${barList.size}", "\u00D8${dia.toInt()}", pos, tieInfo, tieType)
         xOff = left
         rowTexts.forEachIndexed { i, txt ->
@@ -862,7 +892,7 @@ private fun DrawScope.drawReinforcementTable(
         native.drawText("As = ${"%.1f".format(totalAs)} mm²", left + width - 8f, top + height - 6f, sumPaint)
     }
 
-    if (grouped.isEmpty()) native.drawText("No reinforcement data", left + width / 2f - 60f, rowY, tp)
+    if (grouped.isEmpty()) native.drawText(lbl.noReinf, left + width / 2f - 60f, rowY, tp)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -940,3 +970,14 @@ private fun isInsideCurve(point: Pair<Double, Double>, curve: List<Pair<Double, 
     }
     return inside
 }
+/** Localized labels for the column sheet; built once per composition from string resources. */
+private class ColDwgLabels(
+    val elevation: String, val crossSection: String, val sectionAA: String,
+    val tieDetail: String, val spiralDetail: String, val table: String, val title: String,
+    val pmTitle: String, val safe: String, val capacity: String, val designPt: String,
+    val bars: String, val tiesSpiral: String, val concrete: String,
+    val hdrMark: String, val hdrNo: String, val hdrDia: String, val hdrPosition: String,
+    val hdrTieSpiral: String, val hdrType: String,
+    val cornerSide: String, val side: String, val spiral: String, val ties: String,
+    val noReinf: String, val rectangular: String, val circular: String
+)

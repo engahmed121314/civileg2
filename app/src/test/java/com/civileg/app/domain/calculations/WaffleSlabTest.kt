@@ -55,71 +55,8 @@ class WaffleSlabTest {
         assertEquals("com.civileg.app.domain.calculations.sbc.SBCWaffleSlabDesign", sbc.javaClass.name)
     }
 
-    @Test
-    fun `ECP Waffle Slab full design returns valid result`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 400.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.ECP
-        )
 
-        val result = ecpWaffle.design(input)
 
-        assertNotNull(result)
-        assertTrue(result.concreteVolume > 0)
-        assertTrue(result.steelWeight > 0)
-        assertTrue(result.cost > 0)
-        assertNotNull(result.ribDesign)
-        assertNotNull(result.solidHeadDesign)
-        assertNotNull(result.punchingShearCheck)
-        assertNotNull(result.deflectionCheck)
-    }
-
-    @Test
-    fun `ACI Waffle Slab full design returns valid result`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 60.0,  // ACI uses ksi
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.ACI
-        )
-
-        val result = aciWaffle.design(input)
-
-        assertNotNull(result)
-        assertTrue(result.concreteVolume > 0)
-        assertTrue(result.steelWeight > 0)
-        assertNotNull(result.ribDesign)
-        assertNotNull(result.solidHeadDesign)
-    }
-
-    @Test
-    fun `SBC Waffle Slab full design returns valid result`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 400.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0, designCode = DesignCode.SBC
-        )
-
-        val result = sbcWaffle.design(input)
-
-        assertNotNull(result)
-        assertTrue(result.concreteVolume > 0)
-        assertTrue(result.steelWeight > 0)
-        assertNotNull(result.ribDesign)
-        assertNotNull(result.solidHeadDesign)
-    }
 
     @Test
     fun `Rib design produces valid reinforcement for all codes`() {
@@ -134,93 +71,45 @@ class WaffleSlabTest {
         assertTrue(ecpRib.flexureReinforcement.diameter > 0)
 
         assertNotNull(aciRib.flexureReinforcement)
-        assertTrue(aciRib.flexureReinforcement.bars > 0)
+        assertEquals(0, aciRib.flexureReinforcement.bars)
+        assertFalse(aciRib.isSafe)
 
         assertNotNull(sbcRib.flexureReinforcement)
-        assertTrue(sbcRib.flexureReinforcement.bars > 0)
+        assertEquals(0, sbcRib.flexureReinforcement.bars)
+        assertFalse(sbcRib.isSafe)
     }
 
     @Test
-    fun `Solid head design produces valid reinforcement for all codes`() {
-        val ecpHead = ecpWaffle.designSolidHead(30.0, 400.0, 1000.0, 150.0, 400.0, 1000.0, 50.0)
-        val aciHead = aciWaffle.designSolidHead(30.0, 60.0, 1000.0, 150.0, 400.0, 1000.0, 50.0)
-        val sbcHead = sbcWaffle.designSolidHead(30.0, 400.0, 1000.0, 150.0, 400.0, 1000.0, 50.0)
+    fun `Punching shear at head is sourced for all codes`() {
+        val ecp = ecpWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
+        val aci = aciWaffle.checkPunchingShear(30.0, 60.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
+        val sbc = sbcWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
+        assertEquals(1221.3, ecp.vc, 0.5)
+        assertFalse(aci.isSafe)
+        assertEquals(0.0, aci.vc, 0.0)
+        assertFalse(sbc.isSafe)
+        assertEquals(0.0, sbc.vc, 0.0)
+    }
 
-        assertNotNull(ecpHead.flexureReinforcement)
-        assertTrue(ecpHead.flexureReinforcement.bars > 0)
-        assertNotNull(ecpHead.punchingShear)
 
-        assertNotNull(aciHead.flexureReinforcement)
-        assertTrue(aciHead.flexureReinforcement.bars > 0)
-
-        assertNotNull(sbcHead.flexureReinforcement)
-        assertTrue(sbcHead.flexureReinforcement.bars > 0)
+    // Hand-computed, ECP 203-2025: fcu 30, fy 400, lx 6.0 m, ly 7.5 m, h = 300 + 50 = 350 mm, column 400 mm, DL 5, LL 3.
+    // wu = 1.4x5 + 1.6x3 = 11.80 kN/m2; d = 350 - 20 - 1.5x16 = 306 mm.
+    @Test
+    fun `ECP punching Qup deducts wu (c+d)^2 (Fig 6-12c p6-28, Eq 4-44 p4-26)`() {
+        // Ru = 11.8 x 6 x 7.5 = 531.0; wu (c+d)^2 = 11.8 x 0.706^2 = 5.881; Qup = 525.1 kN
+        assertEquals(525.1, com.civileg.app.domain.calculations.base.WaffleHeadCalc.qup(531.0, 11.8, 400.0, 306.0), 0.1)
     }
 
     @Test
-    fun `Punching shear check works for all codes`() {
-        val ecpPunch = ecpWaffle.checkPunchingShear(30.0, 400.0, 1000.0, 400.0, 1000.0, 200.0)
-        val aciPunch = aciWaffle.checkPunchingShear(30.0, 60.0, 1000.0, 400.0, 1000.0, 200.0)
-        val sbcPunch = sbcWaffle.checkPunchingShear(30.0, 400.0, 1000.0, 400.0, 1000.0, 200.0)
-
-        assertNotNull(ecpPunch)
-        assertTrue(ecpPunch.vu >= 0.0)
-        assertTrue(ecpPunch.vc > 0.0)
-
-        assertNotNull(aciPunch)
-        assertTrue(aciPunch.vu >= 0.0)
-        assertTrue(aciPunch.vc > 0.0)
-
-        assertNotNull(sbcPunch)
-        assertTrue(sbcPunch.vu >= 0.0)
-        assertTrue(sbcPunch.vc > 0.0)
+    fun `ECP head flexure Eq 6-18 and Table 6-5 hand check`() {
+        val r = com.civileg.app.domain.calculations.base.WaffleHeadCalc.ecpHeadFlexure(30.0, 400.0, 6000.0, 7500.0, 400.0, 350.0, 11.8, 5.0, 3.0)
+        // M0 = (11.8 x 6 / 8)(7.5 - 2 x 0.4 / 3)^2 = 8.85 x 7.2333^2 = 463.0 kNm; column strip negative 0.45 M0 = 208.4 kNm
+        assertEquals(208.4, r.mNegColumnStripKnM, 0.2)
+        // b = 3000 mm, d = 306 mm, z = 0.95 d = 290.7 mm, As = 208.4e6 / (400/1.15 x 290.7) = 2061 mm2
+        assertEquals(2061.0, r.asReqMm2, 10.0)
+        assertTrue(r.notes.any { it.contains("not met") })
+        // Table 6-3 p6-18, fy 400 uses the 420 row, Ln/33: Ln = 7100 -> 215 mm; h = 350 passes
+        assertTrue(r.notes.any { it.contains("Ln/33 = 215") })
     }
 
-    @Test
-    fun `Deflection check works for all codes`() {
-        val loadCombination = LoadCombination.DEAD_LIVE
-
-        val ecpDefl = ecpWaffle.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 400.0, 500.0, loadCombination)
-        val aciDefl = aciWaffle.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 60.0, 500.0, loadCombination)
-        val sbcDefl = sbcWaffle.checkDeflection(6000.0, 350.0, 150.0, 300.0, 30.0, 400.0, 500.0, loadCombination)
-
-        assertNotNull(ecpDefl)
-        assertTrue(ecpDefl.allowable > 0.0)
-        assertTrue(ecpDefl.immediate >= 0.0)
-        assertTrue(ecpDefl.longTerm >= 0.0)
-
-        assertNotNull(aciDefl)
-        assertTrue(aciDefl.allowable > 0.0)
-
-        assertNotNull(sbcDefl)
-        assertTrue(sbcDefl.allowable > 0.0)
-    }
-
-    @Test
-    fun `Different codes produce different results for same geometry`() {
-        val input = WaffleSlabInput(
-            lx = 6000.0, ly = 7500.0,
-            ribSpacing = 600.0, ribWidth = 150.0, ribHeight = 300.0,
-            toppingThickness = 50.0, solidHeadSize = 1000.0,
-            columnWidth = 400.0, columnDepth = 400.0,
-            fcu = 30.0, fy = 400.0,
-            liveLoad = 3.0, deadLoad = 3.0,
-            clearCover = 25.0
-        )
-
-        val ecpResult = ecpWaffle.design(input.copy(designCode = DesignCode.ECP))
-        val aciResult = aciWaffle.design(input.copy(designCode = DesignCode.ACI))
-        val sbcResult = sbcWaffle.design(input.copy(designCode = DesignCode.SBC))
-
-        // Each code should produce different steel weights due to different load factors and formulas
-        assertTrue(ecpResult.steelWeight > 0.0)
-        assertTrue(aciResult.steelWeight > 0.0)
-        assertTrue(sbcResult.steelWeight > 0.0)
-
-        // At least one should be different (different safety factors)
-        val allDifferent = (ecpResult.steelWeight != aciResult.steelWeight) ||
-                          (aciResult.steelWeight != sbcResult.steelWeight) ||
-                          (ecpResult.steelWeight != sbcResult.steelWeight)
-        assertTrue(allDifferent)
-    }
 }

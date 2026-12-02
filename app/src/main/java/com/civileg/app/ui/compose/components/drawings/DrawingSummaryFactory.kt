@@ -23,6 +23,9 @@ private fun List<CalculatorEngine.DesignSafetyCheck>.asDrawingChecks(): List<Gen
 fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe && result.codeAcceptanceComplete,
+        // A pass with an incomplete assessment reads UNVERIFIED; only a failed listed check reads UNSAFE.
+        codeAcceptanceComplete = result.codeAcceptanceComplete,
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
@@ -48,9 +51,13 @@ fun columnDrawingSummary(result: CalculatorEngine.ColumnResult): DrawingResultSu
         axialLoadRatio = if (result.axialCapacity > 0.0) result.appliedAxial / result.axialCapacity else 0.0
     )
 
+/** One rule for the footing verdict: a failing listed check (not "not assessed") always counts as failed, whatever the engine's overall isSafe says. */
+fun footingListedChecksFailed(result: CalculatorEngine.FootingResult): Boolean =
+    !result.isSafe || result.safetyChecks.any { !it.isSafe && !it.notAssessed }
+
 fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        isSafe = result.isSafe && !footingListedChecksFailed(result),
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
@@ -59,7 +66,7 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         // The listed footing checks do not make a full assessment (service-load basis, punching demand model, minimum spacing and the
         // BBS/BOQ scope are unverified), so a passing result reads UNVERIFIED on the drawing, as in the PDF. A failed check is carried separately and reads UNSAFE.
         codeAcceptanceComplete = false,
-        listedChecksFailed = !result.isSafe
+        listedChecksFailed = footingListedChecksFailed(result)
     )
 
 fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummary =
@@ -69,7 +76,11 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        designCodeLabel = result.code.version
+        designCodeLabel = result.code.version,
+        // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
+        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
+        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        listedChecksFailed = !result.isSafe
     )
 
 fun flatSlabDrawingSummary(result: com.civileg.app.domain.FlatSlabResult): DrawingResultSummary =
@@ -88,6 +99,8 @@ fun flatSlabDrawingSummary(result: com.civileg.app.domain.FlatSlabResult): Drawi
             )
         },
         codeNotes = result.codeNotes,
+        // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE.
+        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0
     )
@@ -111,7 +124,11 @@ fun stairFlexureStripText(ratio: Double?, basis: String): String =
 
 fun tankDrawingSummary(result: CalculatorEngine.TankResult): DrawingResultSummary =
     DrawingResultSummary(
-        isSafe = result.isSafe,
+        // PASS only when no supported check failed AND the whole tank is inside the sourced scope.
+        isSafe = result.isSafe && result.codeAcceptanceComplete,
+        codeAcceptanceComplete = result.codeAcceptanceComplete,
+        // A failed, assessed listed check outranks "not assessed" on the label.
+        listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
@@ -128,15 +145,6 @@ fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): D
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version
-    )
-
-fun pileDrawingSummary(result: com.civileg.app.domain.PileDesignResult): DrawingResultSummary =
-    DrawingResultSummary(
-        isSafe = result.isSafe,
-        utilizationRatio = result.utilizationRatio,
-        safetyChecks = emptyList(),
-        codeNotes = result.warnings + result.codeNotes,
-        designCodeLabel = ""
     )
 
 fun strapFootingDrawingSummary(result: CalculatorEngine.StrapFootingResult): DrawingResultSummary =
@@ -172,6 +180,23 @@ fun hordiSlabDrawingSummary(
         codeNotes = result.warnings + result.codeNotes
     )
 
-/** Footing and strap engines follow ECP 203-2025 for the clauses named on their steps; other clauses are not compared. */
+/**
+ * Foundation engines (footing, combined, strap, pile) cite ECP 203-2025 and SBC 304-CR-2018 clause by clause on their steps;
+ * other clauses are not compared. Other codes keep the shared family label (no edition claimed).
+ */
+fun foundationCodeTitle(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
+    com.civileg.app.domain.entities.DesignCode.ECP -> "ECP 203-2025"
+    com.civileg.app.domain.entities.DesignCode.SBC -> "SBC 304-CR-2018"
+    else -> code.version
+}
+
+/** Status-box wording: the edition plus the fact that only the clauses named on the steps are checked. */
+fun foundationCodeStatus(code: com.civileg.app.domain.entities.DesignCode): String = when (code) {
+    com.civileg.app.domain.entities.DesignCode.ECP, com.civileg.app.domain.entities.DesignCode.SBC ->
+        foundationCodeTitle(code) + " (partial)"
+    else -> code.version
+}
+
 private fun ecp2025Label(code: com.civileg.app.domain.entities.DesignCode): String =
-    if (code == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025 (partial: clauses on steps)" else code.version
+    if (code == com.civileg.app.domain.entities.DesignCode.ECP || code == com.civileg.app.domain.entities.DesignCode.SBC)
+        foundationCodeTitle(code) + " (partial: clauses on steps)" else code.version

@@ -6,6 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ECPStrapFootingEcpMethodTest {
+    // Engine default cover for cast-against-ground concrete, SBC 304-CR-18 Table 20.6.1.3.1: d = h - 75. It was 60 here before the cover input became 75.
+    private val COVER = 75.0
+
     private val inputs = StrapFootingDesignEngine.Inputs(
         column1Load = 500.0, column2Load = 300.0, distanceBetweenColumns = 4000.0,
         column1Width = 300.0, column1Depth = 500.0, column2Width = 300.0, column2Depth = 500.0,
@@ -15,7 +18,7 @@ class ECPStrapFootingEcpMethodTest {
     @Test
     fun ecpPunchingCapacityUsesEq446NotAciConstant() {
         val ecp = ECPStrapFooting().design(inputs)
-        val d = ecp.footing2.thickness - 60.0
+        val d = ecp.footing2.thickness - COVER
         val bo = 2.0 * ((300.0 + d) + (500.0 + d))
         val qcup = ECP2025ConcreteShear.punchingQcup(25.0, d, bo, 300.0, 500.0)
         assertEquals(qcup * bo * d / 1000.0, ecp.punchingCapacity2, 1e-6)
@@ -24,7 +27,7 @@ class ECPStrapFootingEcpMethodTest {
     @Test
     fun edgeColumnUsesThreeSidedPerimeter() {
         val ecp = ECPStrapFooting().design(inputs)
-        val d = ecp.footing1.thickness - 60.0
+        val d = ecp.footing1.thickness - COVER
         val bo = 2.0 * (500.0 + d / 2.0) + (300.0 + d)
         val qcup = ECP2025ConcreteShear.punchingQcup(
             25.0, d, bo, 300.0, 500.0, ECP2025ConcreteShear.ColumnPosition.EDGE

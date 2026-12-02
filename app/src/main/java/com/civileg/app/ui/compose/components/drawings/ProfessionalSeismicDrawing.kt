@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.base.SpectrumValue
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlin.math.*
@@ -45,6 +46,8 @@ fun ProfessionalSeismicDrawing(
     floorForces: List<FloorForce>,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
+    spectrumValues: List<SpectrumValue> = emptyList(),
+    designPeriod: Double = 0.0,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -57,8 +60,11 @@ fun ProfessionalSeismicDrawing(
     InputGuard.positive("responseModFactor", responseModFactor)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // The seismic method is not tied to a supplied seismic code, so the sheet must not claim an edition.
-    val codeLabel = "indicative, code source not confirmed"
+    val codeLabel = when (designCode) {
+        DesignCode.ECP -> "ECP 201-2012"
+        DesignCode.ACI -> "ASCE 7-16"
+        DesignCode.SBC -> "SBC 301-CR-2018"
+    }
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
@@ -71,9 +77,11 @@ fun ProfessionalSeismicDrawing(
         val h = size.height
 
         // ── Safety checks ─────────────────────────────────────────
-        val safeHeight = buildingHeight.coerceAtLeast(3.0)
-        val safeWeight = totalWeight.coerceAtLeast(100.0)
-        val safeBaseShear = baseShear.coerceAtLeast(10.0)
+        // InputGuard above already rejected non-positive inputs; the sheet shows the
+        // calculated values as-is instead of raising them to fabricated minimums.
+        val safeHeight = buildingHeight
+        val safeWeight = totalWeight
+        val safeBaseShear = baseShear
         val safeNumFloors = numFloors.coerceIn(1, 50)
         val safeFloors = if (floorForces.isNotEmpty()) floorForces else (1..safeNumFloors).map { i ->
             val fi = safeBaseShear * i / (safeNumFloors * (safeNumFloors + 1) / 2.0)
@@ -96,19 +104,25 @@ fun ProfessionalSeismicDrawing(
         val hatchColor = Color(0x44AAAAAA)
 
         // ── Layout zones (viewMode-aware) ────────────────────────
+        // A zone that the current view mode hides gets no band, no separator and no
+        // label; every band starts below the visible band before it.
+        val showElevation = viewMode == 0 || viewMode == 1
+        val showSpectrum = viewMode == 0 || viewMode == 2
+        val showForces = viewMode == 0 || viewMode == 3
+        val showTable = viewMode == 0 || viewMode == 3
+
         val margin = cfg.margin
-        val elevH = when (viewMode) { 1 -> h * 0.82f; 0 -> h * 0.27f; else -> h * 0.10f }
-        val specH = when (viewMode) { 2 -> h * 0.50f; 0 -> h * 0.13f; else -> h * 0.10f }
-        val barChartH = when (viewMode) { 3 -> h * 0.40f; 0 -> h * 0.13f; else -> 0f }
-        val tableH = when (viewMode) { 3 -> h * 0.88f; 0 -> h * cfg.tableHeightFraction; else -> h * 0.10f }
+        val elevH = when (viewMode) { 1 -> h * 0.82f; 0 -> h * 0.27f; else -> 0f }
+        val specH = when (viewMode) { 2 -> h * 0.80f; 0 -> h * 0.13f; else -> 0f }
+        val barChartH = when (viewMode) { 3 -> h * 0.38f; 0 -> h * 0.13f; else -> 0f }
 
         val elevTop = maxOf(h * 0.05f, cfg.headerHeight + cfg.dimTextSize * 3.2f)
         val elevBottom = elevTop + elevH
-        val specTop = elevBottom + h * 0.02f
+        val specTop = if (showSpectrum) (if (showElevation) elevBottom + h * 0.02f else elevTop) else elevBottom
         val specBottom = specTop + specH
-        val barTop = specBottom + h * 0.01f
+        val barTop = if (showForces) (if (showElevation || showSpectrum) specBottom + h * 0.01f else specTop) else specBottom
         val barBottom = barTop + barChartH
-        val tblTop = if (viewMode == 0 && barChartH > 0f) barBottom + h * 0.02f else specBottom + h * 0.02f
+        val tblTop = if (showTable) (if (showForces && barChartH > 0f) barBottom + h * 0.02f else barTop + h * 0.02f) else barBottom
 
         // ══════════════════════════════════════════════════════════
         // HEADER
@@ -119,17 +133,25 @@ fun ProfessionalSeismicDrawing(
             w / 2f, cfg.headerHeight * 0.65f, textColor, cfg.headerTextSize, center = true, bold = true
         )
 
-        // ── Combined section indicator ──────────────────────────────
-        drawCombinedSectionLabel(cfg.headerHeight, w, listOf("Elevation", "Spectrum", "Forces", "Table"), cfg, C.AccentCyan)
+        // ── Combined section indicator (visible sections only) ──────
+        val visibleSections = buildList {
+            if (showElevation) add("Elevation")
+            if (showSpectrum) add("Spectrum")
+            if (showForces) add("Forces")
+            if (showTable) add("Table")
+        }
+        drawCombinedSectionLabel(cfg.headerHeight, w, visibleSections, cfg, C.AccentCyan)
 
         // ── Section separator & zone label: Elevation ───────────────
-        drawSectionSeparator(elevTop, w, "ELEVATION", cfg, C.ExtensionGray, headerBg)
-        drawZoneLabel(margin, elevTop + cfg.margin, "ELEV", cfg, forceArrowColor, headerBg)
+        if (showElevation) {
+            drawSectionSeparator(elevTop, w, "ELEVATION", cfg, C.ExtensionGray, headerBg)
+            drawZoneLabel(margin, elevTop + cfg.margin, "ELEV", cfg, forceArrowColor, headerBg)
+        }
 
         // ══════════════════════════════════════════════════════════
         //  BUILDING ELEVATION — Stick model with lateral forces
         // ══════════════════════════════════════════════════════════
-        if (viewMode == 0 || viewMode == 1) {
+        if (showElevation) {
             val elevLeft = margin + 80f
             val elevRight = w - margin
             val elevW = elevRight - elevLeft
@@ -174,7 +196,7 @@ fun ProfessionalSeismicDrawing(
                     drawLine(forceArrowColor, Offset(arrowEndX, fy), Offset(arrowEndX - 4f, fy + 2.5f), strokeWidth = 1.5f)
 
                     // Force label
-                    drawTextAnnotated("F${i}=${fi.force.toInt()}", arrowEndX + 4f, fy + 3f, forceArrowColor, cfg.annotationTextSmall)
+                    drawTextAnnotated(String.format(java.util.Locale.US, "F%d=%.1f", i, fi.force), arrowEndX + 4f, fy + 3f, forceArrowColor, cfg.annotationTextSmall)
                 }
             }
 
@@ -185,10 +207,10 @@ fun ProfessionalSeismicDrawing(
             drawLine(baseShearColor, Offset(vbStartX, bldBase), Offset(vbEndX, bldBase), strokeWidth = 2.5f)
             drawLine(baseShearColor, Offset(vbEndX, bldBase), Offset(vbEndX + 5f, bldBase - 4f), strokeWidth = 2.5f)
             drawLine(baseShearColor, Offset(vbEndX, bldBase), Offset(vbEndX + 5f, bldBase + 4f), strokeWidth = 2.5f)
-            drawTextAnnotated("Vb=${safeBaseShear.toInt()}", vbEndX - 5f, bldBase - 8f, baseShearColor, cfg.dimTextSize, bold = true)
+            drawTextAnnotated(String.format(java.util.Locale.US, "Vb=%.1f", safeBaseShear), vbEndX - 5f, bldBase - 8f, baseShearColor, cfg.dimTextSize, bold = true)
 
             // Height dimension
-            drawVerticalDimension(bldTopY, bldBase, bldCenterX - 40f, "H=${safeHeight.toInt()}m", dimColor, cfg.valueLabelTextSize, offset = -30f)
+            drawVerticalDimension(bldTopY, bldBase, bldCenterX - 40f, String.format(java.util.Locale.US, "H=%.1fm", safeHeight), dimColor, cfg.valueLabelTextSize, offset = -30f)
 
             // Floor labels
             for (i in 1..safeNumFloors) {
@@ -200,16 +222,17 @@ fun ProfessionalSeismicDrawing(
         } // end elevation view
 
         // ── Section separator & zone label: Spectrum ───────────────
-        drawSectionSeparator(specTop, w, "SPECTRUM", cfg, C.ExtensionGray, headerBg)
-        drawZoneLabel(margin, specTop + cfg.margin, "SPEC", cfg, spectrumColor, headerBg)
+        if (showSpectrum) {
+            drawSectionSeparator(specTop, w, "SPECTRUM", cfg, C.ExtensionGray, headerBg)
+            drawZoneLabel(margin, specTop + cfg.margin, "SPEC", cfg, spectrumColor, headerBg)
+        }
 
         // ══════════════════════════════════════════════════════════
         //  RESPONSE SPECTRUM — Sa vs T curve
         // ══════════════════════════════════════════════════════════
-        if (viewMode == 0 || viewMode == 2) {
+        if (showSpectrum) {
             val specLeft = margin + 80f
             val specRight = w - margin
-            val specW = specRight - specLeft
 
             drawTextAnnotated("RESPONSE SPECTRUM", specLeft, specTop + 4f, dimColor, cfg.dimTextSize, bold = true)
 
@@ -224,60 +247,68 @@ fun ProfessionalSeismicDrawing(
             drawLine(dimColor, Offset(plotLeft, plotBottom), Offset(plotRight, plotBottom), strokeWidth = 1f)
             drawLine(dimColor, Offset(plotLeft, plotTop), Offset(plotLeft, plotBottom), strokeWidth = 1f)
             drawTextAnnotated("T (s)", plotRight - 10f, plotBottom + 14f, dimColor, cfg.valueLabelTextSize)
-            drawTextAnnotated("Sa", plotLeft - 20f, plotTop + 4f, dimColor, cfg.valueLabelTextSize)
+            drawTextAnnotated("Sa (g)", plotLeft - 20f, plotTop + 4f, dimColor, cfg.valueLabelTextSize)
 
-            // Spectrum curve: Sa = SDS / (R/Ie) for T > Ts; plateau for T <= Ts
-            val sds = zoneFactor * soilFactor * 2.5  // simplified
-            val rOverI = responseModFactor / importanceFactor
-            val csMax = (sds / rOverI).toFloat()
-            val ts = 0.4f / sds.toFloat().coerceAtLeast(0.1f)  // approximate Ts
-            val maxT = 4.0f
-            val maxSa = csMax * 1.2f
+            // The curve is the calculated spectrum passed in from the screen; nothing is
+            // synthesized here, so the sheet always matches the numbers on screen.
+            val values = spectrumValues.filter { it.period > 0.0 && it.spectralAcceleration > 0.0 }
+            if (values.isNotEmpty() && plotW > 0f && plotH > 0f) {
+                val maxT = values.maxOf { it.period }.toFloat()
+                val maxSa = values.maxOf { it.spectralAcceleration }.toFloat()
 
-            val nPoints = 60
-            val path = Path().apply {
-                for (i in 0..nPoints) {
-                    val t = i.toFloat() / nPoints * maxT
-                    val sa = if (t <= ts) csMax else csMax * ts / t.coerceAtLeast(0.01f)
-                    val px = plotLeft + (t / maxT) * plotW
-                    val py = plotBottom - (sa / maxSa).coerceIn(0f, 1f) * plotH
-                    if (i == 0) moveTo(px, py) else lineTo(px, py)
+                fun tx(t: Double) = plotLeft + (t / maxT).toFloat() * plotW
+                fun ty(sa: Double) = plotBottom - (sa / maxSa).toFloat().coerceIn(0f, 1f) * plotH
+
+                // Grid lines + tick labels
+                for (gi in 1..4) {
+                    val gy = plotBottom - gi * plotH / 4f
+                    drawLine(Color(0x22FFFFFF), Offset(plotLeft, gy), Offset(plotRight, gy), strokeWidth = 0.5f)
+                    drawTextAnnotated(String.format(java.util.Locale.US, "%.2f", maxSa * gi / 4f), plotLeft - 22f, gy + 3f, dimColor, cfg.annotationTextSmall)
                 }
-            }
-            drawPath(path, color = spectrumColor, style = Stroke(width = 2f))
+                for (gi in 1..4) {
+                    val gx = plotLeft + gi * plotW / 4f
+                    drawLine(Color(0x22FFFFFF), Offset(gx, plotTop), Offset(gx, plotBottom), strokeWidth = 0.5f)
+                    drawTextAnnotated(String.format(java.util.Locale.US, "%.1f", maxT * gi / 4f), gx, plotBottom + 14f, dimColor, cfg.annotationTextSmall, center = true)
+                }
 
-            // Design point marker
-            val designT = ts * 1.5f
-            val designSa = csMax * ts / designT.coerceAtLeast(0.01f)
-            val dpX = plotLeft + (designT / maxT) * plotW
-            val dpY = plotBottom - (designSa / maxSa).coerceIn(0f, 1f) * plotH
-            drawCircle(spectrumColor, radius = 4f, center = Offset(dpX, dpY))
-            drawTextAnnotated("Design", dpX + 8f, dpY + 3f, spectrumColor, cfg.annotationTextSmall)
+                // Calculated spectrum curve
+                val path = Path()
+                values.forEachIndexed { i, v ->
+                    val px = tx(v.period)
+                    val py = ty(v.spectralAcceleration)
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                drawPath(path, color = spectrumColor, style = Stroke(width = 2f))
 
-            // Cs value
-            drawTextAnnotated("Cs=${String.format(java.util.Locale.US, "%.3f", csMax)}", plotRight - 60f, plotTop + 10f, spectrumColor, cfg.valueLabelTextSize)
-            drawTextAnnotated("Ts=${String.format(java.util.Locale.US, "%.2f", ts)}s", plotLeft + plotW * (ts / maxT) + 4f, plotBottom + 14f, dimColor, cfg.annotationTextSmall)
-
-            // Grid lines
-            for (gi in 1..4) {
-                val gy = plotBottom - gi * plotH / 4f
-                drawLine(Color(0x22FFFFFF), Offset(plotLeft, gy), Offset(plotRight, gy), strokeWidth = 0.5f)
-            }
-            for (gi in 1..4) {
-                val gx = plotLeft + gi * plotW / 4f
-                drawLine(Color(0x22FFFFFF), Offset(gx, plotTop), Offset(gx, plotBottom), strokeWidth = 0.5f)
-                drawTextAnnotated("${gi * maxT / 4f}".take(3), gx, plotBottom + 14f, dimColor, cfg.annotationTextSmall, center = true)
+                // Design point at the fundamental period the calculation used
+                val designSa = if (designPeriod > 0.0 && designPeriod <= maxT) {
+                    values.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
+                } else 0.0
+                if (designSa > 0.0) {
+                    val dpX = tx(designPeriod)
+                    val dpY = ty(designSa)
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                    drawLine(spectrumColor, Offset(dpX, plotBottom), Offset(dpX, dpY), 1f, pathEffect = dash)
+                    drawLine(spectrumColor, Offset(plotLeft, dpY), Offset(dpX, dpY), 1f, pathEffect = dash)
+                    drawCircle(spectrumColor, radius = 4f, center = Offset(dpX, dpY))
+                    drawTextAnnotated(
+                        String.format(java.util.Locale.US, "T1=%.2fs", designPeriod),
+                        (dpX + 8f).coerceAtMost(plotRight - 40f), dpY + 3f, spectrumColor, cfg.annotationTextSmall
+                    )
+                }
             }
         } // end spectrum view
 
         // ── Section separator & zone label: Forces ────────────────
-        drawSectionSeparator(barTop, w, "FORCES", cfg, C.ExtensionGray, headerBg)
-        drawZoneLabel(margin, barTop + cfg.margin, "F-DIST", cfg, barColor, headerBg)
+        if (showForces) {
+            drawSectionSeparator(barTop, w, "FORCES", cfg, C.ExtensionGray, headerBg)
+            drawZoneLabel(margin, barTop + cfg.margin, "F-DIST", cfg, barColor, headerBg)
+        }
 
         // ══════════════════════════════════════════════════════════
         //  FORCE DISTRIBUTION — Bar chart
         // ══════════════════════════════════════════════════════════
-        if (viewMode == 0 || viewMode == 3) {
+        if (showForces) {
             if (barChartH > h * 0.05f) {
                 val barLeft = margin + 80f
                 val barRight = w - margin
@@ -305,33 +336,46 @@ fun ProfessionalSeismicDrawing(
                     drawRect(color = barColor, topLeft = Offset(bx, chartBottom - barH), size = Size(barWidthPx, barH))
                     drawRect(color = barColor.copy(alpha = 0.8f), topLeft = Offset(bx, chartBottom - barH), size = Size(barWidthPx, barH), style = Stroke(width = 1f))
                     drawTextAnnotated("${ff.floorIndex}F", bx + barWidthPx / 2f, chartBottom + 12f, dimColor, cfg.annotationTextSmall, center = true)
-                    drawTextAnnotated("${ff.force.toInt()}", bx + barWidthPx / 2f, chartBottom - barH - 4f, textColor, 6f * density, center = true)
+                    drawTextAnnotated(String.format(java.util.Locale.US, "%.1f", ff.force), bx + barWidthPx / 2f, chartBottom - barH - 4f, textColor, 6f * density, center = true)
                 }
             }
         } // end bar chart
 
         // ── Section separator & zone label: Table ──────────────────
-        drawSectionSeparator(tblTop, w, "RESULTS", cfg, C.ExtensionGray, headerBg)
-        drawZoneLabel(margin, tblTop + cfg.margin, "TABLE", cfg, C.DimensionWhite, headerBg)
+        if (showTable) {
+            drawSectionSeparator(tblTop, w, "RESULTS", cfg, C.ExtensionGray, headerBg)
+            drawZoneLabel(margin, tblTop + cfg.margin, "TABLE", cfg, C.DimensionWhite, headerBg)
+        }
 
         // ══════════════════════════════════════════════════════════
         //  RESULTS TABLE
         // ══════════════════════════════════════════════════════════
-        if (viewMode == 0 || viewMode == 3) {
+        if (showTable) {
             val tblLeft = margin
             // Keep the table clear of the title block / result strip at the bottom-right.
             val tblWidth = (w - cfg.titleBlockWidth - 3 * margin).coerceAtLeast(w * 0.45f)
             val headers = listOf("Parameter", "Value")
             val colWidths = listOf(tblWidth * 0.55f, tblWidth * 0.45f)
             val loc = java.util.Locale.US
+            // Row labels follow the code the result was calculated with.
+            val zoneRowLabel = when (designCode) {
+                DesignCode.ECP -> "Zone Factor ag (g)"
+                DesignCode.ACI -> "SDS (g)"
+                DesignCode.SBC -> "Ss (g)"
+            }
+            val soilRowLabel = when (designCode) {
+                DesignCode.ECP -> "Soil Factor S"
+                DesignCode.ACI -> "Site Coeff. Fa"
+                DesignCode.SBC -> "Site Coeff. Fa"
+            }
             val rows = listOf(
-                listOf("Base Shear Vb", "${safeBaseShear.toInt()} kN"),
-                listOf("Total Weight W", "${safeWeight.toInt()} kN"),
-                listOf("Zone Factor Z", String.format(loc, "%.2f", zoneFactor)),
-                listOf("Soil Factor S", String.format(loc, "%.2f", soilFactor)),
+                listOf("Base Shear Vb", String.format(loc, "%.1f kN", safeBaseShear)),
+                listOf("Total Weight W", String.format(loc, "%.0f kN", safeWeight)),
+                listOf(zoneRowLabel, String.format(loc, "%.3f", zoneFactor)),
+                listOf(soilRowLabel, String.format(loc, "%.2f", soilFactor)),
                 listOf("Importance I", String.format(loc, "%.2f", importanceFactor)),
                 listOf("Response Mod. R", String.format(loc, "%.1f", responseModFactor)),
-                listOf("Building Height", "${safeHeight.toInt()} m"),
+                listOf("Building Height", String.format(loc, "%.1f m", safeHeight)),
                 listOf("Number of Floors", "$safeNumFloors")
             )
             // Fit the rows into the space left below the table top instead of overflowing.

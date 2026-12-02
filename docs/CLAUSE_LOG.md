@@ -40,7 +40,7 @@ labelled UNVERIFIED-2024 and is tested as characterization only.
 |---|---|---|---|
 | S-01 | SBC 304-2007 §8.11.2: rib width ≥ 100 mm; rib depth ≤ 3.5 × rib width | [SBC 304-2007 official PDF hosted by GDA](https://www.gda.com.sa/pdf/SBC304.pdf), text extracted via [r.jina.ai](https://r.jina.ai/https://www.gda.com.sa/pdf/SBC304.pdf) | Verified for 2007 edition (PDF extraction renders "3½" as "213"; 3.5 is corroborated by S-03) |
 | S-02 | SBC 304-2007 §8.11.3: clear spacing between ribs ≤ 800 mm | Same PDF | Verified for 2007. The engine's 700 mm limit attributed to "§8.4.1 (2024)" is **UNVERIFIED-2024**; characterized only |
-| S-03 | One-way joist limits per ACI 318M-14 §9.8.1.2-§9.8.1.5: rib width ≥ 100 mm, depth ≤ 3.5 × min rib width, clear spacing ≤ 750 mm (exact metric value; replaces the "~750 mm" approximation), `Vc` may be taken as 1.1 × the §22.5 value. The earlier citation "§8.8" is the TWO-WAY (waffle) joist section of the same code — its dimensional limits (§8.8.1.2-§8.8.1.4, printed p. 191) are numerically identical, but the one-way joist engine's authority is §9.8. Edition confirmed ACI 318M-14 by cover render (2026-11-22). SBC 304-CR-18 §9.8.1.2-§9.8.1.5 (printed p. 72) carries the same limits and is the SBC-side authority. | ACI 318M-14 PDF (bilingual): §9.8.1.2-§9.8.1.3 printed p. 243, §9.8.1.4-§9.8.1.5 printed p. 244 (part 2); SBC 304-CR-18 PDF, printed p. 72 (rendered 2026-11-22); historical secondary cross-check: [ideCAD — Nonprestressed two-way joist systems per ACI 318-19 §8.8](https://help.idecad.com/ideCAD/nonprestressed-two-way-joist-systems-waffle-slabs) | **Verified (primary; attribution corrected 2026-11-22)** |
+| S-03 | One-way joist limits per ACI 318M-14 §9.8.1.2-§9.8.1.5: rib width ≥ 100 mm, depth ≤ 3.5 × min rib width, clear spacing ≤ 750 mm (exact metric value; replaces the "~750 mm" approximation), `Vc` may be taken as 1.1 × the §22.5 value. The earlier citation "§8.8" is the TWO-WAY (waffle) joist section of the same code — its dimensional limits (§8.8.1.2-§8.8.1.4, printed) are numerically identical, but the one-way joist engine's authority is §9.8. Edition confirmed ACI 318M-14 by cover render (2026-11-22). SBC 304-CR-18 §9.8.1.2-§9.8.1.5 carries the same limits and is the SBC-side authority. | ACI 318M-14 PDF (bilingual): §9.8.1.2-§9.8.1.3 printed, §9.8.1.4-§9.8.1.5 printed (part 2); SBC 304-CR-18 PDF, printed (rendered 2026-11-22); historical secondary cross-check: [ideCAD — Nonprestressed two-way joist systems per ACI 318-19 §8.8](https://help.idecad.com/ideCAD/nonprestressed-two-way-joist-systems-waffle-slabs) | **Verified (primary; attribution corrected 2026-11-22)** |
 | S-04 | SBC 304-2007 §11.3.1.1: `Vc = 0.17·√fc'·bw·d` (N, MPa) | Same PDF | Verified for 2007. The engine's `0.25·√(fcu/1.5)·0.75` partial-factor form and the 10% joist enhancement are **UNVERIFIED-2024**; characterized only |
 | S-05 | γc=1.5, γs=1.15, φflex=0.9, φshear=0.75, β₁ 0.85→0.65, min As = max(0.15%·bw·d, 1.3%·As), ρmax = min(4%, 0.375·β₁·fc/fsd) | Engine constants only (`SBCJoistSlab.kt`) | **UNVERIFIED-2024** — characterization only; no compliance claim |
 
@@ -191,10 +191,10 @@ on 2026-11-21. Every row below was read directly from that PDF and is VERIFIED
 
 | ID | Clause / value | Source (accessed 2026-11-21) | Status |
 |---|---|---|---|
-| TW-01 | ECP 203-2020 §6-1-2-6-3 (simplified method, two-way solid slabs, uniform loads): `M_a = alpha·w·a²/d`, `M_b = beta·w·b²/d`; d = 8 span simply supported both ends, d = 10 continuous one end, d = 12 continuous both ends [Eq. 6-7a/b/c] | ECP 203-2020 PDF, printed page 6-9 (PDF p. 242) | Verified (primary) |
+| TW-01 | ECP 203-2020 §6-1-2-6-3 (simplified method, two-way solid slabs, uniform loads): `M_a = alpha·w·a²/d`, `M_b = beta·w·b²/d`; d = 8 span simply supported both ends, d = 10 continuous one end, d = 12 continuous both ends [Eq. 6-7a/b/c] | ECP 203-2020 PDF, printed page 6-9 (PDF) | Verified (primary) |
 | TW-02 | Table 6-1 (slabs cast monolithically with beams, LL ≤ 5 kN/m²): alpha = 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85 and beta = 0.35, 0.29, 0.25, 0.21, 0.18, 0.16, 0.14, 0.12, 0.11, 0.09, 0.08 for r = 1.0..2.0; closed form Eq. 6-8: `alpha = 0.5r − 0.15`, `beta = 0.35/r²` | Same PDF, printed page 6-9 | Verified (primary) |
 | TW-03 | Method scope (§6-1-2-6-3 + §6-2-1-6-1): rectangular panels supported on four sides, cast monolithically with beams, rectangularity ratio r ≤ 2 (r > 2 → design one-way); LL > 5 kN/m² uses Table 6-3 (not yet implemented) | Same PDF, printed pages 6-8/6-9 | Verified (primary) |
-| TW-04 | Wall-supported variant: Table 6-1(2a) alpha 0.396..0.849, beta 0.396..0.053 (not yet implemented; engine assumes monolithic-with-beams) | Same PDF, printed page 6-10 (PDF p. 243) | Verified (primary), implementation deferred |
+| TW-04 | Wall-supported variant: Table 6-1(2a) alpha 0.396..0.849, beta 0.396..0.053 (not yet implemented; engine assumes monolithic-with-beams) | Same PDF, printed page 6-10 (PDF) | Verified (primary), implementation deferred |
 | TW-05 | Negative support moment between adjacent panels: `M_c = (M1·L1 + M2·L2)/(L1 + L2)` [Eq. 6-9]; single-panel scope: negative coefficient equals the continuous-span positive coefficient, zero for simply supported spans | Same PDF, printed page 6-10 | Verified (primary); single-panel mapping is an engine convention, stated in code comments |
 
 Removed provenance: the previous table ("جداول مبسطة من الكود المصري (قريبة من قيم
@@ -213,12 +213,12 @@ This batch upgrades P-04/P-05 from secondary-source to primary-source status.
 
 | ID | Clause / value | Source (accessed 2026-11-21) | Status |
 |---|---|---|---|
-| A-01 | Table 21.2.1 strength reduction factors: shear φ = 0.75 (row b); moment/axial φ = 0.65–0.90 per §21.2.2 (tension-controlled 0.90). Engine uses φshear = 0.75, φflex = 0.90. **Upgrades P-05 to primary.** | ACI 318M-14 Table 21.2.1, printed p. 544 (part 3, PDF p. 153) | **Verified (primary)** |
-| A-02 | §22.5.5.1 one-way shear for nonprestressed members without axial force: Vc = 0.17·λ·√f'c·bw·d (Eq. 22.5.5.1). Engine: 0.17·√f'c·b·d. **Upgrades P-05 to primary.** | ACI 318M-14 §22.5.5.1, printed p. 563 (part 3, PDF p. 172) | **Verified (primary)** |
-| A-03 | Table 22.6.5.2 two-way shear: vc = least of (a) 0.33·λ√f'c, (b) 0.17·(1+2/β)·λ√f'c, (c) 0.083·(2+αs·d/bo)·λ√f'c; §22.6.5.3 αs = 40 interior / 30 edge / 20 corner. Engine matches, with αs = 40 (interior). **Upgrades P-04 to primary.** | ACI 318M-14 Table 22.6.5.2, printed p. 579 (part 3, PDF p. 188); §22.6.5.3, printed p. 580 (part 3, PDF p. 189) | **Verified (primary)** |
-| A-04 | §22.6.4.1 two-way shear critical section: perimeter bo at d/2 from edges of column / concentrated loads / reaction areas. Engine: punching perimeter at d/2 from column face. | ACI 318M-14 §22.6.4.1, printed p. 575 (part 3, PDF p. ~175) | **Verified (primary)** |
-| A-05 | Table 13.2.7.1 critical section for Mu in shallow foundations and pile caps: column or pedestal → face of column or pedestal; §13.2.7.2 shear critical sections measured from the Mu critical section location. Engine: moment at column face, one-way shear at d from column face. | ACI 318M-14 Table 13.2.7.1 + §13.2.7.2, printed p. 307 (part 2, PDF p. 116) | **Verified (primary)** |
-| A-06 | §9.6.1.2 minimum flexural reinforcement: As,min = greater of (a) 0.25·√f'c/fy·bw·d and (b) 1.4/fy·bw·d. Engine's ρmin = 0.0035 = 1.4/400 (fy = 400 MPa); with f'c = 24 MPa, case (a) = 0.0031 < 0.0035, so (b) governs. The engine applies the beam minimum to pile caps — conservative and consistent with the slab-tab note in §9.6.1.1 (engine design choice, not an error). | ACI 318M-14 §9.6.1.2, printed p. 222 (part 2, PDF p. 31) | **Verified (primary)** |
+| A-01 | Table 21.2.1 strength reduction factors: shear φ = 0.75 (row b); moment/axial φ = 0.65–0.90 per §21.2.2 (tension-controlled 0.90). Engine uses φshear = 0.75, φflex = 0.90. **Upgrades P-05 to primary.** | ACI 318M-14 Table 21.2.1, printed (part 3, PDF) | **Verified (primary)** |
+| A-02 | §22.5.5.1 one-way shear for nonprestressed members without axial force: Vc = 0.17·λ·√f'c·bw·d (Eq. 22.5.5.1). Engine: 0.17·√f'c·b·d. **Upgrades P-05 to primary.** | ACI 318M-14 §22.5.5.1, printed (part 3, PDF) | **Verified (primary)** |
+| A-03 | Table 22.6.5.2 two-way shear: vc = least of (a) 0.33·λ√f'c, (b) 0.17·(1+2/β)·λ√f'c, (c) 0.083·(2+αs·d/bo)·λ√f'c; §22.6.5.3 αs = 40 interior / 30 edge / 20 corner. Engine matches, with αs = 40 (interior). **Upgrades P-04 to primary.** | ACI 318M-14 Table 22.6.5.2, printed (part 3, PDF); §22.6.5.3, printed (part 3, PDF) | **Verified (primary)** |
+| A-04 | §22.6.4.1 two-way shear critical section: perimeter bo at d/2 from edges of column / concentrated loads / reaction areas. Engine: punching perimeter at d/2 from column face. | ACI 318M-14 §22.6.4.1, printed (part 3, PDF p. ~175) | **Verified (primary)** |
+| A-05 | Table 13.2.7.1 critical section for Mu in shallow foundations and pile caps: column or pedestal → face of column or pedestal; §13.2.7.2 shear critical sections measured from the Mu critical section location. Engine: moment at column face, one-way shear at d from column face. | ACI 318M-14 Table 13.2.7.1 + §13.2.7.2, printed (part 2, PDF) | **Verified (primary)** |
+| A-06 | §9.6.1.2 minimum flexural reinforcement: As,min = greater of (a) 0.25·√f'c/fy·bw·d and (b) 1.4/fy·bw·d. Engine's ρmin = 0.0035 = 1.4/400 (fy = 400 MPa); with f'c = 24 MPa, case (a) = 0.0031 < 0.0035, so (b) governs. The engine applies the beam minimum to pile caps — conservative and consistent with the slab-tab note in §9.6.1.1 (engine design choice, not an error). | ACI 318M-14 §9.6.1.2, printed (part 2, PDF) | **Verified (primary)** |
 
 Convention note (not a clause): the engine takes fcu (cube strength) and
 converts f'c = 0.8·fcu internally — an app-wide input convention, since ACI
@@ -241,7 +241,7 @@ three Table 22.6.5.2 cases with αs = 40, one-way Vc = 0.17·√f'c·b·d
 
 | ID | Finding | Evidence | Status |
 |---|---|---|---|
-| CF-01 | Longitudinal bending uses the simply-supported simplification M = qu·B·L²/8. ACI 318M-14 §13.2.6.2 permits any procedure satisfying equilibrium and geometric compatibility; this form overstates mid-span sagging (≈ wL²/8 vs wL²/8 − P·S/2 for symmetric loads) but never designs top (hogging) reinforcement at the columns, and computes no transverse reinforcement under each column (beam-strip action). | Engine code; ACI 318M-14 §13.2.6.2, printed p. 307 (part 2, PDF p. 116) | **FLAGGED, not fixed** — needs an engineering decision (invert-beam shear/moment diagram + transverse strips is the recommended correct method) |
+| CF-01 | Longitudinal bending uses the simply-supported simplification M = qu·B·L²/8. ACI 318M-14 §13.2.6.2 permits any procedure satisfying equilibrium and geometric compatibility; this form overstates mid-span sagging (≈ wL²/8 vs wL²/8 − P·S/2 for symmetric loads) but never designs top (hogging) reinforcement at the columns, and computes no transverse reinforcement under each column (beam-strip action). | Engine code; ACI 318M-14 §13.2.6.2, printed (part 2, PDF) | **FLAGGED, not fixed** — needs an engineering decision (invert-beam shear/moment diagram + transverse strips is the recommended correct method) |
 | CF-02 | One-way shear check omits the xResultant offset in the shear span (overestimates Vu — conservative direction) and never checks the inner face of column 2. | Engine code (Step 9) | **FLAGGED, not fixed** — bundle with CF-01 |
 | CF-03 | The eccentricity/trapezoid block is dead code: the footing centroid is placed at the load resultant by construction, so e ≡ 0 and maxSoilPressure always equals soilPressure. Reported max/min pressures are misleading. | Engine code (Steps 2–4) | **FLAGGED, not fixed** — cosmetic/reporting |
 
@@ -268,12 +268,12 @@ bilingual ACI 318M-14 PDF (rendered pages):
 
 | ID | Clause / value | Source (accessed 2026-11-21) | Status |
 |---|---|---|---|
-| A-19a | §22.2.1.1 equilibrium + §22.2.1.2 plane sections remain plane | ACI 318M-14 PDF, printed p. 552 (part 3, PDF p. 161) | Verified (PDF, printed page) |
-| A-19b | §22.2.2.1 εcu = 0.003; §22.2.2.2 tensile concrete strength neglected | ACI 318M-14 PDF, printed p. 553 (part 3, PDF p. 162) | Verified (PDF, printed page) |
-| A-19c | §22.2.2.4.1 stress block 0.85fc' over a = β1·c; Table 22.2.2.4.3 β1 = 0.85 (fc'≤28), 0.85−0.05(fc'−28)/7, 0.65 (fc'≥55) | ACI 318M-14 PDF, printed p. 554 (part 3, PDF p. 163); β1 table first logged A-08 | Verified (PDF, printed page) |
-| A-19d | §20.2.2.1 fs = Es·εs below yield else fy; §20.2.2.2 Es = 200 000 MPa | ACI 318M-14 PDF, printed p. 522 (part 3, PDF p. 131) | Verified (PDF, printed page) |
-| A-19e | §21.2.2.1 εty = fy/Es (= 0.002 for Gr420); Table 21.2.2 tied-column φ: 0.65 compression-controlled, 0.90 at εt ≥ 0.005, transition φ = 0.65 + 0.25(εt − εty)/(0.005 − εty) | ACI 318M-14 PDF, printed pp. 545 and 547 (part 3, PDF pp. 154 and 156) | Verified (PDF, printed page) |
-| A-19f | Table 22.4.2.1 design axial cap φPn,max = 0.80·φ·Po (tied), used as the steel-iteration gate | ACI 318M-14 PDF, printed p. 557 (part 3, PDF p. 166); first logged A-14 | Verified (PDF, printed page) |
+| A-19a | §22.2.1.1 equilibrium + §22.2.1.2 plane sections remain plane | ACI 318M-14 PDF, printed (part 3, PDF) | Verified (PDF, printed page) |
+| A-19b | §22.2.2.1 εcu = 0.003; §22.2.2.2 tensile concrete strength neglected | ACI 318M-14 PDF, printed (part 3, PDF) | Verified (PDF, printed page) |
+| A-19c | §22.2.2.4.1 stress block 0.85fc' over a = β1·c; Table 22.2.2.4.3 β1 = 0.85 (fc'≤28), 0.85−0.05(fc'−28)/7, 0.65 (fc'≥55) | ACI 318M-14 PDF, printed (part 3, PDF); β1 table first logged A-08 | Verified (PDF, printed page) |
+| A-19d | §20.2.2.1 fs = Es·εs below yield else fy; §20.2.2.2 Es = 200 000 MPa | ACI 318M-14 PDF, printed (part 3, PDF) | Verified (PDF, printed page) |
+| A-19e | §21.2.2.1 εty = fy/Es (= 0.002 for Gr420); Table 21.2.2 tied-column φ: 0.65 compression-controlled, 0.90 at εt ≥ 0.005, transition φ = 0.65 + 0.25(εt − εty)/(0.005 − εty) | ACI 318M-14 PDF, printed (part 3, PDF) | Verified (PDF, printed page) |
+| A-19f | Table 22.4.2.1 design axial cap φPn,max = 0.80·φ·Po (tied), used as the steel-iteration gate | ACI 318M-14 PDF, printed (part 3, PDF); first logged A-14 | Verified (PDF, printed page) |
 
 Golden vectors (hand-computed, `ACIColumnInteractionTest`): 8Ø20/400×400/fc'=24
 at Pu=1500 kN → c=283.31, φ=0.65, φMn=144.52 kNm; same at Pu=2000 kN →
@@ -289,10 +289,10 @@ orientation, solves φPn(c)=Pu per direction, and tests the demand vector
 against the φM contour (§22.2.1.1 equilibrium at each section; §22.2.4.1
 compression zone "bounded by edges of the cross section and a line parallel to
 the neutral axis" at a=β1c; §22.2.4.2 c perpendicular to the NA — printed
-p. 554, part 3 PDF p. 163, rendered 2026-11-21). Consistency: contour radius
+, part 3 PDF, rendered 2026-11-21). Consistency: contour radius
 along an axis = the uniaxial solve (144.516 kNm). Bar clear spacing for
-columns max(40 mm, 1.5db, (4/3)dagg) per §25.2.3 (printed p. 645, part 4 PDF
-p. 54, text-extracted 2026-11-21; the dagg term is inapplicable without an
+columns max(40 mm, 1.5db, (4/3)dagg) per §25.2.3 (printed, part 4 PDF
+, text-extracted 2026-11-21; the dagg term is inapplicable without an
 aggregate-size input). The design loop escalates bar diameter when spacing
 binds before declaring the section inadequate. Vectors: Mx=My=80 kNm passes
 8Ø20 (113.14 < 130.595); Mx=My=100 fails 8Ø20 and 10Ø20 (140.024), passes
@@ -323,7 +323,7 @@ Constructibility is not claimed as fully code-checked.
 
 **E-BS-1 (2026-11-21) — ECPBeam shear engine rebuilt against ECP 203-2020 printed pages.**
 Source of record: ECP 203-2020 PDF (489-page scan), verified by direct
-page renders this date (PDF pp.96-102 = printed 4-16..4-22, الباب الرابع).
+page renders this date (PDF = printed 4-16..4-22, الباب الرابع).
 All page numbers below are the printed page of the PDF of record.
 
 1. **Concrete-only shear threshold** — Eq. [4-29], printed 4-18:
@@ -361,7 +361,7 @@ footing flexure helper's minimum-steel formula matched no ACI provision.
 
 | ID | Clause / value | Source (accessed 2026-11-21) | Status |
 |---|---|---|---|
-| F-01 | ACI 318M-14 Table 7.6.1.1: As,min for nonprestressed one-way slabs and footings on the GROSS area Ag = b·h: deformed bars fy < 420 MPa → 0.0020·Ag; fy ≥ 420 → greater of 0.0018·420/fy·Ag and 0.0014·Ag. The helper's previous `rhoMin = max(0.0018, 1.33·√f'c/fy)` matches no ACI provision (likely a garbled reading of the 4/3 relaxation in §9.6.1.3) and produced a 1.63% "minimum" at f'c = 24, fy = 400 — about 8× the code value, inflating steel in every ACI footing result. Fixed to the table values on b·h; internal design flows now pass the real footing depth (the interface path keeps h = d). | ACI 318M-14, Table 7.6.1.1, printed p. 143 (part 1, PDF p. 152) | **Verified (primary), RESOLVED** |
+| F-01 | ACI 318M-14 Table 7.6.1.1: As,min for nonprestressed one-way slabs and footings on the GROSS area Ag = b·h: deformed bars fy < 420 MPa → 0.0020·Ag; fy ≥ 420 → greater of 0.0018·420/fy·Ag and 0.0014·Ag. The helper's previous `rhoMin = max(0.0018, 1.33·√f'c/fy)` matches no ACI provision (likely a garbled reading of the 4/3 relaxation in §9.6.1.3) and produced a 1.63% "minimum" at f'c = 24, fy = 400 — about 8× the code value, inflating steel in every ACI footing result. Fixed to the table values on b·h; internal design flows now pass the real footing depth (the interface path keeps h = d). | ACI 318M-14, Table 7.6.1.1, printed (part 1, PDF) | **Verified (primary), RESOLVED** |
 | F-02 | `SBCFooting` carries the same `max(0.0018, 1.33·√f'c/fy)` formula (line ~274). Not fixed here: SBC 304's own min-steel clause must be verified against the SBC PDF first, and the SBC batch awaits a decision (U-S1..U-S5). | Engine inspection | **FLAGGED, not fixed** |
 
 ## ACI combined footing rebuild (accessed 2026-11-21)
@@ -373,8 +373,8 @@ block. The shared min-steel fix it depends on is F-01 (previous commit).
 
 | ID | Clause / value | Source (accessed 2026-11-21) | Status |
 |---|---|---|---|
-| CF-01 | RESOLVED: longitudinal bending now uses the inverted-beam model (upward factored pressure, column point loads), with critical sections at column faces per Table 13.2.7.1 and the zero-shear point between columns. Both sagging (bottom) and hogging (top) reinforcement are designed; transverse beam strips under each column (strip width = column length + d, cantilever (B−c)/2) are designed per the classic combined-footing method. Also removes the old total-moment-passed-as-per-meter conversion error. | ACI 318M-14 §13.2.6.2 + Table 13.2.7.1, printed p. 307 (verified primary, A-05); transverse strip method: Das, Principles of Foundation Engineering (secondary, textbook-standard) | **RESOLVED** with golden vectors |
-| CF-02 | RESOLVED: one-way shear now checked at d from each column face on all four sections (two outer cantilevers + both inner faces), Vu vs φVc = 0.75·0.17·√f'c·B·d (§22.5.5.1, verified A-02). | ACI 318M-14 §13.2.7.2, printed p. 307 | **RESOLVED** with golden vectors |
+| CF-01 | RESOLVED: longitudinal bending now uses the inverted-beam model (upward factored pressure, column point loads), with critical sections at column faces per Table 13.2.7.1 and the zero-shear point between columns. Both sagging (bottom) and hogging (top) reinforcement are designed; transverse beam strips under each column (strip width = column length + d, cantilever (B−c)/2) are designed per the classic combined-footing method. Also removes the old total-moment-passed-as-per-meter conversion error. | ACI 318M-14 §13.2.6.2 + Table 13.2.7.1, printed (verified primary, A-05); transverse strip method: Das, Principles of Foundation Engineering (secondary, textbook-standard) | **RESOLVED** with golden vectors |
+| CF-02 | RESOLVED: one-way shear now checked at d from each column face on all four sections (two outer cantilevers + both inner faces), Vu vs φVc = 0.75·0.17·√f'c·B·d (§22.5.5.1, verified A-02). | ACI 318M-14 §13.2.7.2, printed | **RESOLVED** with golden vectors |
 | CF-03 | RESOLVED: dead eccentricity/trapezoid block removed; pressure is uniform by construction (centroid at resultant) and reported max = average. | Engine code | **RESOLVED** |
 | CF-05 | New finding during the rebuild: the old L = 2·(xR + s1) places column 2 OFF the footing whenever P1 > P2 (xR < S/2). Fixed: L = 2·max(xR + s1, S − xR + s2). | Engine inspection + golden vector B | **RESOLVED** |
 
@@ -389,10 +389,10 @@ L = 5665.5 covers column 2 — CF-05 — M− = −549.7 kN·m hogging at column
 
 | ID | Clause / value | Source (accessed 2026-11-21) | Status |
 |---|---|---|---|
-| A-07 | §13.3.3 two-way isolated footings: square → uniform both directions; rectangular → long-direction uniform, short-direction portion γs = 2/(β+1) of As in the central band of width = short side, remainder outside (β = L/B). | ACI 318M-14 §13.3.3.2–13.3.3.3, printed pp. 310–311 (part 2, PDF pp. ~119–120) | **Verified (primary)** |
+| A-07 | §13.3.3 two-way isolated footings: square → uniform both directions; rectangular → long-direction uniform, short-direction portion γs = 2/(β+1) of As in the central band of width = short side, remainder outside (β = L/B). | ACI 318M-14 §13.3.3.2–13.3.3.3, printed (part 2, PDF pp. ~119–120) | **Verified (primary)** |
 | F-03 | `designIsolatedFooting` evaluates one-way shear at d/2 from the column face (comment cites §22.5) instead of d (§13.2.7.2 → §7.4.3.1/§22.5). The checked demand is LARGER than the code's, so the deviation is conservative. Characterized; relaxation to d needs a decision. | Engine inspection vs verified §13.2.7.2 (A-05) | **FLAGGED (conservative), not fixed** |
 | F-04 | `designIsolatedFooting` adds "distribution steel = 20% of main" citing "ACI 318-13.3.4". No such rule exists: §13.3.4 covers combined/mat foundations, and the real distribution rule is the §13.3.3.3(b) band rule (A-07). Affects reporting only (codeNotes); main reinforcement and safety checks are unaffected. | Engine inspection vs verified §13.3.3/§13.3.4 | **FLAGGED, not fixed — replace with the band rule (deferred)** |
-| F-05 | `designRaftFoundation` is a crude placeholder: max column load estimated as 15% of total, design moment = q·(√A/3)²/10 (no clause basis), punching checked for a guessed 600×600 column. §13.3.4.3 requires pressure distribution consistent with factored loads; a real raft needs a grid/strip method. | Engine inspection; ACI 318M-14 §13.3.4.1–13.3.4.3, printed p. 311 | **FLAGGED, not fixed — raft needs a proper method decision** |
+| F-05 | `designRaftFoundation` is a crude placeholder: max column load estimated as 15% of total, design moment = q·(√A/3)²/10 (no clause basis), punching checked for a guessed 600×600 column. §13.3.4.3 requires pressure distribution consistent with factored loads; a real raft needs a grid/strip method. | Engine inspection; ACI 318M-14 §13.3.4.1–13.3.4.3, printed | **FLAGGED, not fixed — raft needs a proper method decision** |
 
 Golden guard: ACIFootingTest `designIsolatedFooting_goldenVector_squareNoMoment`
 (P = 1500 kN, 400×400 column, qa = 200, h = 600: B = L = 2450 mm, q = 178.50

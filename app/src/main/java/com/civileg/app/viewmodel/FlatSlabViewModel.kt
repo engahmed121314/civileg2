@@ -37,6 +37,7 @@ class FlatSlabViewModel @Inject constructor(
 
     // Store last input for PDF export
     private var lastInput: FlatSlabInput? = null
+    private var lastCode: DesignCode = DesignCode.ECP   // code the shown result was computed with; the PDF header names it
 
     // Pending drawing bitmap for PDF export (set by UI before export)
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
@@ -110,6 +111,7 @@ class FlatSlabViewModel @Inject constructor(
                     "SBC" -> DesignCode.SBC
                     else -> DesignCode.ECP
                 }
+                lastCode = domainCode
                 val designer = CalculationFactory.getFlatSlabDesign(domainCode)
 
                 val result = designer.design(input)
@@ -137,7 +139,8 @@ class FlatSlabViewModel @Inject constructor(
             thicknessMm = input.slabThickness,
             coverMm = input.clearCover,
             mainBarDiaMm = res.columnStripBotRebar.diameter.toDouble(),
-            mainSpacingMm = res.columnStripBotRebar.spacing.toDouble()
+            mainSpacingMm = res.columnStripBotRebar.spacing.toDouble(),
+            summaryLines = listOf("SECTION ALONG lx: COLUMN STRIP BOTTOM STEEL ONLY. SUPPORT TOP STEEL, MIDDLE STRIP AND DROP PANEL NOT DRAWN.")
         )
     }
 
@@ -174,11 +177,16 @@ class FlatSlabViewModel @Inject constructor(
                     "Ly" to "${input.ly / 1000.0} m",
                     "Thickness" to "${input.slabThickness} mm",
                     "Column" to "${input.columnWidth}×${input.columnDepth} mm",
-                    "f'cu / f'c" to "${input.fcu} MPa",
+                    (if (lastCode == DesignCode.ECP) "fcu (cube)" else "f'c (cylinder)") to "${input.fcu} MPa",
                     "fy" to "${input.fy} MPa",
                     "DL (finish)" to "${input.floorFinish} kN/m²",
                     "LL" to "${input.liveLoad} kN/m²",
-                    "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²"
+                    "Wu" to "${"%.2f".format(res.totalFactoredLoad)} kN/m²",
+                    "Design Code" to when (lastCode) {
+                        DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
+                        DesignCode.SBC -> "SBC 304-CR-18 (clause numbers as ACI 318-14)"
+                        else -> "ECP 203-2025"
+                    }   // the app names the code family; no edition is claimed beyond what each cited check states
                 )
 
                 val resultsMap = mapOf(
@@ -189,7 +197,7 @@ class FlatSlabViewModel @Inject constructor(
                     "Col Top Rebar" to res.columnStripTopRebar.barString,
                     "Col Bot Rebar" to res.columnStripBotRebar.barString,
                     "Punching Vu" to "${"%.1f".format(res.punchingShearVu)} kN",
-                    "Punching Vc" to "${"%.1f".format(res.punchingShearVc)} kN",
+                    "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
                     "Steel Wt" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
@@ -198,12 +206,12 @@ class FlatSlabViewModel @Inject constructor(
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
-                        name = it.name, calculated = it.calculated, limit = it.limit,
-                        unit = it.unit, passed = it.passed
+                        name = com.civileg.app.ui.compose.components.localizedCheckNameText(context, it.name), calculated = it.calculated, limit = it.limit,
+                        unit = it.unit, passed = it.passed, informational = it.informational
                     )
                 }
 
-                val drawingBitmap = pendingDrawingBitmap ?: runCatching {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: runCatching {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
                         spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
@@ -225,15 +233,18 @@ class FlatSlabViewModel @Inject constructor(
                     designType = input.panelType.displayName,
                     inputs = inputsMap, results = resultsMap,
                     safetyChecks = safetyChecks, isSafe = res.isSafe,
+                    // NOT ASSESSED (reason set, or deflection not computed) must read PRELIMINARY, never SAFE.
+                    // Open unassessed items (e.g. punching section d/2 beyond the studs, ECP 203-2025 4-2-2-3 item 3-b) keep the banner PRELIMINARY, never plain SAFE.
+                    assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
+                        res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, sourceSupported = lastCode == DesignCode.ECP)
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.flatSlabRows(
                         res, input.lx / 1000.0, input.ly / 1000.0, "FS1"
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
                 pendingDrawingBitmap = null  // consume after use
@@ -270,7 +281,7 @@ class FlatSlabViewModel @Inject constructor(
         val res = _result.value ?: return
         viewModelScope.launch {
             try {
-                repository.saveFlatSlabDesign(projectId, name, res)
+                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }

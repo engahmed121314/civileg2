@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.localizedCheckName
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -96,12 +99,15 @@ fun TankScreen(
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // Floor-support confirmation (ECP rectangular elevated tank only): default unconfirmed, survives rotation, clears the shown result on change
+    var floorSupportConfirmed by rememberSaveable { mutableStateOf(false) }
+    val floorConfirmApplies = selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED && selectedCode == com.civileg.app.domain.entities.DesignCode.ECP
 
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, floorSupportConfirmed) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
@@ -194,9 +200,9 @@ fun TankScreen(
                         val isElevated = selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED || selectedType == CalculatorEngine.TankType.CIRCULAR_ELEVATED
                         val isUnderground = selectedType == CalculatorEngine.TankType.UNDERGROUND || selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND
 
-                        FilterChip(selected = isGround, onClick = { selectedType = CalculatorEngine.TankType.RECTANGULAR_GROUND }, label = { AppText(stringResource(R.string.tank_location_ground), fontSize = 11.sp) })
-                        FilterChip(selected = isElevated, onClick = { selectedType = CalculatorEngine.TankType.RECTANGULAR_ELEVATED }, label = { AppText(stringResource(R.string.tank_location_elevated), fontSize = 11.sp) })
-                        FilterChip(selected = isUnderground, onClick = { selectedType = CalculatorEngine.TankType.UNDERGROUND }, label = { AppText(stringResource(R.string.tank_location_underground), fontSize = 11.sp) })
+                        FilterChip(selected = isGround, onClick = { selectedType = CalculatorEngine.TankType.RECTANGULAR_GROUND }, label = { AppText(stringResource(R.string.tank_location_ground), fontSize = AppFontSize.Caption) })
+                        FilterChip(selected = isElevated, onClick = { selectedType = CalculatorEngine.TankType.RECTANGULAR_ELEVATED }, label = { AppText(stringResource(R.string.tank_location_elevated), fontSize = AppFontSize.Caption) })
+                        FilterChip(selected = isUnderground, onClick = { selectedType = CalculatorEngine.TankType.UNDERGROUND }, label = { AppText(stringResource(R.string.tank_location_underground), fontSize = AppFontSize.Caption) })
                     }
                     
                     AppText(stringResource(R.string.tank_section_shape), style = MaterialTheme.typography.labelMedium)
@@ -217,7 +223,7 @@ fun TankScreen(
                                     else -> selectedType
                                 }
                             }, 
-                            label = { AppText(stringResource(R.string.tank_shape_rectangular), fontSize = 11.sp) }
+                            label = { AppText(stringResource(R.string.tank_shape_rectangular), fontSize = AppFontSize.Caption) }
                         )
                         FilterChip(
                             selected = !isRect, 
@@ -229,7 +235,7 @@ fun TankScreen(
                                     else -> selectedType
                                 }
                             }, 
-                            label = { AppText(stringResource(R.string.tank_shape_circular), fontSize = 11.sp) }
+                            label = { AppText(stringResource(R.string.tank_shape_circular), fontSize = AppFontSize.Caption) }
                         )
                     }
                 }
@@ -256,6 +262,15 @@ fun TankScreen(
                 )
             }
 
+            if (floorConfirmApplies) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = floorSupportConfirmed, onCheckedChange = { floorSupportConfirmed = it })
+                        AppText(stringResource(R.string.tank_floor_support_confirm), fontSize = AppFontSize.Small)
+                    }
+                }
+            }
+
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -278,7 +293,8 @@ fun TankScreen(
                             fcu = fcu.toDoubleOrNull() ?: 30.0,
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,
-                            code = selectedCode
+                            code = selectedCode,
+                            floorSupportConfirmed = floorConfirmApplies && floorSupportConfirmed
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -291,9 +307,33 @@ fun TankScreen(
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.tank_analysis_results), R.drawable.ic_calculator) }
 
+                // Scope banner: SBC 304-CR-18 1.4.8 excludes tanks/reservoirs, and no ACI 350 reference is verified,
+                // so the SBC and ACI pages are generic member checks, never a tank design (never SAFE).
+                if (res.code == DesignCode.SBC || res.code == DesignCode.ACI) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF757575).copy(alpha = 0.15f)),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+                                Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF757575))
+                                Spacer(Modifier.width(8.dp))
+                                AppText(
+                                    stringResource(if (res.code == DesignCode.SBC) R.string.tank_scope_banner_sbc else R.string.tank_scope_banner_aci),
+                                    fontSize = AppFontSize.Small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item {
+                    // Utilization above 1 is a failure only when the assessment is complete (it is not a verdict on an unsupported branch)
+                    val tankFailed = !res.isSafe || (res.codeAcceptanceComplete && res.utilizationRatio > 1.0)
                     val ecoColor = when {
-                        res.utilizationRatio > 1.0 -> Color.Red
+                        tankFailed -> Color.Red
+                        !res.codeAcceptanceComplete -> Color(0xFF757575)   // NOT ASSESSED: neutral, a real failure above outranks it
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
@@ -312,14 +352,16 @@ fun TankScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (res.utilizationRatio <= 1.0) Icons.Default.Verified
-                                            else Icons.Default.Dangerous,
+                                            if (tankFailed) Icons.Default.Dangerous
+                                            else if (!res.codeAcceptanceComplete) Icons.Default.Info
+                                            else Icons.Default.Verified,
                                             contentDescription = null,
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            if (res.utilizationRatio > 1.0) stringResource(R.string.tank_design_unsafe)
+                                            if (tankFailed) stringResource(R.string.tank_design_unsafe)
+                                            else if (!res.codeAcceptanceComplete) stringResource(R.string.tank_not_assessed)
                                             else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
                                             else stringResource(R.string.tank_section_large),
@@ -336,7 +378,7 @@ fun TankScreen(
 
                                 Box(contentAlignment = Alignment.Center) {
                                     val animatedRatio by animateFloatAsState(
-                                        targetValue = res.utilizationRatio.toFloat(),
+                                        targetValue = if (res.codeAcceptanceComplete || tankFailed) res.utilizationRatio.toFloat() else 0f,
                                         animationSpec = tween(1000), label = ""
                                     )
                                     CircularProgressIndicator(
@@ -347,9 +389,9 @@ fun TankScreen(
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
-                                        "${(res.utilizationRatio * 100).toInt()}%",
+                                        if (res.codeAcceptanceComplete || tankFailed) "${(res.utilizationRatio * 100).toInt()}%" else "–",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
+                                        fontSize = AppFontSize.Small
                                     )
                                 }
                             }
@@ -367,20 +409,21 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_base_thickness), "${res.baseThickness.toInt()} mm")
                             ResultRow(stringResource(R.string.tank_max_water_pressure), "${"%.1f".format(res.waterPressure)} kN/m²")
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
-                            ResultRow("Concrete Volume", "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow("Steel (indicative ratio, not designed bars)", "${"%.1f".format(res.steelWeight)} kg")
+                            ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
+                            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
+                            ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
                             ResultRow("Cost", "Unavailable (no price basis)")
                         }
                     }
                 }
 
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = "Tank Calculation Steps") }
+                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.tk_calc_steps)) }
 
                     // Not issued: generator omits horizontal wall bars and the top base layer (unverified, incomplete).
                     val bbsEntries = emptyList<com.civileg.app.domain.calculations.utils.BbsEntry>()
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Tank Bar Bending Schedule") }
+                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.tk_bbs_title)) }
                     }
 
                     val boqRows = runCatching {
@@ -397,7 +440,7 @@ fun TankScreen(
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Tank Bill of Quantities") }
+                        item { BoqTableCard(boqRows, title = stringResource(R.string.tk_boq_title)) }
                     }
                 }
 
@@ -415,24 +458,25 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
-                                res.safetyChecks.forEach { check ->
+                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
+                                            color = if (check.notAssessed) Color(0xFF757575) else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
+                                            fontSize = AppFontSize.Body
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(check.name, modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
+                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
                                         AppText(
-                                            "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
-                                            fontSize = 12.sp,
+                                            if (check.notAssessed) stringResource(R.string.tank_check_not_assessed)
+                                            else "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                            fontSize = AppFontSize.Small,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = if (check.notAssessed) Color(0xFF757575) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
@@ -481,6 +525,9 @@ fun TankScreen(
                         3 -> (580 * wRatio).toInt().coerceIn(380, 750)
                         else -> (780 * wRatio).toInt().coerceIn(500, 1000)
                     }
+                    val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
+                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.tank_drawing_title),
@@ -488,8 +535,15 @@ fun TankScreen(
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_perspective), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
-                        drawingHeightDp = drawingHeight,
+                        drawingHeightDp = fittedHeight ?: drawingHeight,
                         drawingContent = {
+                            // The sheet is the same drawing the PDF and the DXF export use.
+                            val tankSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                            if (tankSheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                    tankSheet, Modifier.fillMaxSize()
+                                )
+                            } else {
                             ProfessionalTankDrawing(
                                 tankType = selectedType.displayName,
                                 length = res.length,
@@ -497,16 +551,18 @@ fun TankScreen(
                                 height = res.height,
                                 wallThickness = res.wallThickness,
                                 baseThickness = res.baseThickness,
-                                waterLevel = res.height * 0.85,
-                                verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
-                                verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
-                                horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
-                                horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
-                                foundationDepth = if (selectedType == CalculatorEngine.TankType.UNDERGROUND || selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0,
+                                waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
+                                verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
+                                verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
+                                horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
+                                horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
+                                foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                                 viewMode = selectedViewMode,
                                 resultSummary = tankDrawingSummary(res),
+                                designCode = res.code,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            }
                         }
                     )
                 }
@@ -528,14 +584,15 @@ fun TankScreen(
                         height = res.height,
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
-                        waterLevel = res.height * 0.85,
-                        verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
-                        verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
-                        horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
-                        horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
-                        foundationDepth = if (selectedType == CalculatorEngine.TankType.UNDERGROUND || selectedType == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0,
+                        waterLevel = res.height - 0.3, // metres: the engine's water depth = height - 300 mm freeboard
+                        verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
+                        verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
+                        horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
+                        horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
+                        foundationDepth = 0.0, // the old 0.3H soil depth was an invented value the engine never uses
                         viewMode = 0,
                         resultSummary = tankDrawingSummary(res),
+                                designCode = res.code,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -565,7 +622,7 @@ fun TankScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
                         "Calculating... / جاري الحساب...",
-                        fontSize = 14.sp,
+                        fontSize = AppFontSize.Body,
                         color = Color.Gray
                     )
                 }
@@ -588,7 +645,7 @@ fun TankScreen(
                     
                     AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
                     if (projects.isEmpty()) {
-                        AppText(stringResource(R.string.no_projects_available), color = Color.Gray, fontSize = 12.sp)
+                        AppText(stringResource(R.string.no_projects_available), color = Color.Gray, fontSize = AppFontSize.Small)
                     } else {
                         projects.forEach { project ->
                             Row(

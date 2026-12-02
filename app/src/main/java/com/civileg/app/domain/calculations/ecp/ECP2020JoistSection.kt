@@ -2,9 +2,9 @@ package com.civileg.app.domain.calculations.ecp
 
 import kotlin.math.max
 
-/** Positive-moment, singly reinforced T-rib section check, ECP 203-2025 4-2-1-2.
- * Eqs 4-1/4-2 (printed pp.4-4/4-5), Table 4-1 (p.4-6),
- * web minimum-steel rule Eq 4-9 (p.4-10). No redistribution, axial force, compression
+/** Positive-moment, singly reinforced T-rib section check, ECP 203-2025.
+ * Eqs4-1/2, equivalent block a=0.8c (primary), Table4-1,
+ * web minimum-steel rule. No redistribution, axial force, compression
  * reinforcement credit, negative moment, shear, anchorage or serviceability.
  * Its result cannot authorize an adopted detailing schedule.
  */
@@ -53,7 +53,16 @@ object ECP2020JoistSection {
         require(d > 0)
         val stress = 0.67 * p.fcuMpa / 1.5
         val steelStress = p.fyMpa / 1.15
-        val cMaxRatio = when (p.fyMpa) { 350.0 -> 0.45; 400.0 -> 0.42; 420.0 -> 0.41; else -> 0.39 }
+        // ECP 203-2025 Table 4-1; in-between grades take the next-higher grade value (conservative)
+        val cMaxRatio = when {
+            p.fyMpa <= 240.0 -> 0.50
+            p.fyMpa <= 350.0 -> 0.45
+            p.fyMpa <= 400.0 -> 0.42
+            p.fyMpa <= 420.0 -> 0.41
+            p.fyMpa <= 500.0 -> 0.39
+            p.fyMpa <= 600.0 -> 0.36
+            else -> 0.33
+        }
         val aMax = 0.8 * cMaxRatio * d
         fun force(a: Double): Double = stress * (
             p.effectiveFlangeWidthMm * minOf(a, p.toppingMm) + p.webWidthMm * max(0.0, a - p.toppingMm))
@@ -63,7 +72,7 @@ object ECP2020JoistSection {
             val webDepth = max(0.0, a - p.toppingMm)
             val flangeForce = stress * p.effectiveFlangeWidthMm * flangeDepth
             val webForce = stress * p.webWidthMm * webDepth
-            // Eq 4-1 lever arm cannot exceed 0.95d (printed p.4-4).
+            // Eq4-1 lever arm cannot exceed0.95d (primary).
             val lever = minOf(0.95 * d, d - (flangeForce * flangeDepth / 2 + webForce * (p.toppingMm + webDepth / 2)) / (flangeForce + webForce))
             return (flangeForce + webForce) * lever / 1e6
         }

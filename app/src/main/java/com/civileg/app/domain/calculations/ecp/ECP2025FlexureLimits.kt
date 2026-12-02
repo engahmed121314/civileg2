@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 /**
  * Single-reinforcement flexural limit per ECP 203-2025, read on the page images of the supplied edition:
- * Table 4-1 (p.4-6): c_max/d by steel yield stress fy; Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c; stress block a = 0.8 c (p.4-4, item 9).
+ * Table 4-1: c_max/d by steel yield stress fy; Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c; stress block a = 0.8 c (item 9).
  * fy between tabulated rows is interpolated linearly (an interpolation, not a tabulated value). Outside 240..700 N/mm2 the end rows are used.
  * Replaces the balanced-strain K with the 0.9 factor, which allowed about 45% more moment than the code (fcu 25, fy 360: 0.186 vs 0.130).
  */

@@ -7,7 +7,7 @@ import kotlin.math.*
 
 /**
  * Comprehensive Column Design Engine - ECP 203 / ACI 318 / SBC 304
- * Based on Eng. Yasser El-Leathy's Column Design Notes
+ * Based on the standard Column Design Notes
  * 
  * Covers:
  * 1. K-factor (effective length) from braced/unbraced tables
@@ -260,6 +260,13 @@ object ColumnDesignEngine {
                 val asReqFinal = max(asMinECP, asReqCalc)
                 val asProv = calculateBarSelection(asReqFinal, preferredDia, min(b, t), 4)
                 val actualAs = asProv.second
+                // The "P-M interaction" row reports the Table 4-1 interaction verdict at the bars THIS screen
+                // provides, not ECPColumn's composite isSafe, which also folds in its own stricter perimeter
+                // layout rule (fit is checked here separately as "Bars fit in section") and its axial limit
+                // (checked here as "Axial Capacity"). The diagram search inside ECPColumn found a steel area
+                // that carries the design moment unless it reported the section cannot carry; provided steel
+                // at or above that area means the interaction capacity covers (Pu, Mdes).
+                ecpPmSafe = ecpPm.isSafe || (ecpPm.warnings.none { it.startsWith("Section cannot carry") } && actualAs >= ecpPm.astRequired - 1e-9)
                 // Recalculate capacity
                 val pu0 = (0.35 * fcu * (ag - actualAs) + 0.67 * minOf(fy, 420.0) * actualAs) / 1000.0
                 ReinforcementReq(asReqFinal, 0.0, 0.0, pu0, asMinECP, asMaxECP, asMinECP/ag*100, 4.0, actualAs/ag*100, asProv)
@@ -356,7 +363,7 @@ object ColumnDesignEngine {
         val barCount = (asProv.second / barArea).roundToInt()
         val mainWt = barCount * (H / 1000.0) * (preferredDia.toDouble().pow(2) / 162.0)
         val totalWt = (mainWt + tieWeight) * 1.05
-        codeNotes.add(when(code) { DesignCode.ECP -> "ECP 203 (edition not verified)"; DesignCode.ACI -> "ACI 318 (edition not verified)"; else -> "SBC 304 (edition not verified)" })
+        codeNotes.add(when(code) { DesignCode.ECP -> "ECP 203-2025"; DesignCode.ACI -> "ACI 318 (rows from SBC 304-CR-18 text)"; else -> "SBC 304-CR-18" })
 
         steps_s.add(CalculationStep(
             stepNum, "Verification & Summary",

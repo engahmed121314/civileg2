@@ -148,6 +148,25 @@ class ECPFootingTest {
     }
 
     @Test
+    fun `calculateFootingReinforcement min steel follows ECP 203-2025 Eq 4-9 printed p4-100`() {
+        // Hand check: fcu=30, fy=400 -> mu_min = max(0.225*sqrt(30)/400, 1.1/400, 0.0015) = 0.003081.
+        // At d=542: asMin = 0.003081*1000*542 = 1669.9 mm2/m, governing over the demand
+        // (Mu=100 kN.m/m -> K=0.01133, z=535.0, asReq=537.4).
+        // Bar walk: 12 -> 15/m (66 mm < 100 min spacing), 14 -> 11/m (90 < 100),
+        // 16 -> 9/m, spacing floor(1000/9) = 111 >= 100: selected. Bars/m = ceil(1000/111) = 10.
+        val result = ECPFooting().calculateFootingReinforcement(
+            fcu = 30.0, fy = 400.0, footingWidth = 1000.0, footingLength = 1000.0,
+            effectiveDepth = 542.0, designMoment = 100.0,
+            direction = com.civileg.app.domain.calculations.base.FootingDirection.SHORT
+        )
+        org.junit.Assert.assertEquals(16.0, result.barDiameter, 0.01)
+        org.junit.Assert.assertEquals(111.0, result.spacing, 0.01)
+        org.junit.Assert.assertEquals(10, result.numberOfBars)
+        org.junit.Assert.assertEquals(10 * Math.PI * 16 * 16 / 4.0, result.astProvided, 0.5)
+    }
+
+
+    @Test
     fun `calculateFootingReinforcement_largerMoment_moreSteel`() {
         val low = footing.calculateFootingReinforcement(
             25.0, 360.0, 1500.0, 1500.0, 350.0, 50.0, FootingDirection.SHORT

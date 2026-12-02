@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -22,6 +24,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
 import androidx.compose.ui.unit.dp
+import com.civileg.app.ui.compose.components.drawings.drawTextBidi
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -135,6 +138,16 @@ fun ProfessionalStairDrawing(
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
+    val dwgNetTitle = stringResource(R.string.st_dwg_net_title)
+    val dwgMainFmt = stringResource(R.string.st_dwg_main)
+    val dwgDistFmt = stringResource(R.string.st_dwg_dist)
+    // The 10 phi end hook is the ECP 203-2025 Fig 4-24 rule (the design reference). No hook rule is verified for ACI or SBC,
+    // so hooks are drawn and described only on ECP drawings.
+    val hooksVerified = designCode == DesignCode.ECP
+    val dwgNotBars = stringResource(if (hooksVerified) R.string.st_dwg_not_bars else R.string.st_dwg_not_bars_nohook)
+    val dwgFinal = stringResource(R.string.st_dwg_final)
+    val dwgFooterFmt = stringResource(R.string.st_dwg_footer)
+    val dwgChecksFmt = stringResource(R.string.st_dwg_checks)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -195,7 +208,21 @@ fun ProfessionalStairDrawing(
         // (with the adopted bars) is drawn below it instead of leaving the sheet blank.
         val reinfElevation = viewMode == 3 && quantityReview != null
         if (viewMode == 0 || viewMode == 1 || reinfElevation) {
-        drawElevationView(
+        drawStairFlightSection(
+            zoneLeft = cfg.margin, zoneTop = if (reinfElevation) ch * 0.34f else cfg.margin * 0.5f,
+            zoneRight = (if (reinfElevation) cw else elevZoneRight) - 10f,
+            zoneBottom = if (reinfElevation) ch * 0.94f else tableTop - 16f,
+            nRisers = nRisers, nTreads = nTreads,
+            riserHeight = riserHeight, treadWidth = treadWidth,
+            slabThickness = slabThickness, totalHeight = totalHeight, totalLength = totalLength,
+            hasLanding = hasLanding, landingLength = landingLength, landingThickness = actualLandingThickness,
+            mainRebarDia = mainRebarDia, mainRebarSpacing = mainRebarSpacing,
+            topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing,
+            distributionDia = distributionDia, distributionSpacing = distributionSpacing,
+            cover = cover, slopeAngleDeg = slopeAngleDeg,
+            hooksVerified = hooksVerified
+        )
+        if (false) drawElevationView(
             zoneLeft = cfg.margin, zoneTop = if (reinfElevation) ch * 0.34f else cfg.margin * 0.5f,
             zoneRight = (if (reinfElevation) cw else elevZoneRight) - 10f,
             zoneBottom = if (reinfElevation) ch * 0.94f else tableTop - 16f,
@@ -236,7 +263,9 @@ fun ProfessionalStairDrawing(
             nTreads = nTreads, treadWidth = treadWidth,
             hasLanding = hasLanding, landingLength = landingLength,
             mainRebarDia = mainRebarDia, mainRebarSpacing = mainRebarSpacing,
-            distributionDia = distributionDia, distributionSpacing = distributionSpacing
+            distributionDia = distributionDia, distributionSpacing = distributionSpacing,
+            topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing,
+            hooksVerified = hooksVerified
         )
         } // end section/plan views
 
@@ -247,14 +276,17 @@ fun ProfessionalStairDrawing(
             val textSize = cfg.annotationTextSmall
             var y = tableTop + textSize
             fun line(value: String) {
-                drawTextAnnotated(value, left, y, DimensionWhite, textSize)
+                // Arabic lines go through the shared bidi-aware drawing (right-aligned); bold = false selects it.
+                drawTextBidi(value, left, y, DimensionWhite, textSize, center = false, bold = false)
                 y += textSize * 1.6f
             }
-            line("NET FLIGHT REVIEW ONLY, NOT CUTTING LENGTHS")
-            line("Main: ${quantityReview.main.count} x dia ${quantityReview.main.diameterMm}, net ${quantityReview.main.netFlightLengthMm.toInt()} mm")
-            line("Dist: ${quantityReview.distribution.count} x dia ${quantityReview.distribution.diameterMm}, net ${quantityReview.distribution.netFlightLengthMm.toInt()} mm")
-            line("No support ends / bends / laps / top / landing bars")
-            line("FINAL STEEL / FABRICATION BBS NOT AVAILABLE")
+            val lri = "\u2066"
+            val pdi = "\u2069"
+            line(dwgNetTitle)
+            line(dwgMainFmt.format(quantityReview.main.count, lri + quantityReview.main.diameterMm + pdi, quantityReview.main.netFlightLengthMm.toInt()))
+            line(dwgDistFmt.format(quantityReview.distribution.count, lri + quantityReview.distribution.diameterMm + pdi, quantityReview.distribution.netFlightLengthMm.toInt()))
+            line(dwgNotBars.format(quantityReview.main.diameterMm * 10, quantityReview.distribution.diameterMm * 10))
+            line(dwgFinal)
         } else drawReinforcementScheduleTable(
             cw = cw, ch = ch, tableTop = tableTop,
             nRisers = nRisers, nTreads = nTreads,
@@ -266,23 +298,151 @@ fun ProfessionalStairDrawing(
             topRebarDia = topRebarDia, topRebarSpacing = topRebarSpacing,
             distributionDia = distributionDia, distributionSpacing = distributionSpacing,
             cover = cover, hasLanding = hasLanding,
-            landingLength = landingLength, actualLandingThickness = actualLandingThickness
+            landingLength = landingLength, actualLandingThickness = actualLandingThickness,
+            hooksVerified = hooksVerified
         )
         } // end reinforcement table
 
         // One full-width footer. The former fixed-width summary/title blocks
         // overprinted each other and were clipped on a phone-width canvas.
-        val footerY = ch - cfg.margin * 2.2f
+        val footerY = ch - cfg.margin * 2.2f - cfg.annotationTextSmall * 3.2f
         val sheetBasis = if (documentaryBasisLabel != null) documentaryBasisLabel.substringAfter("Reference supplied: ").substringBefore(';') + " | REVIEW ONLY" else codeLabel
-        drawTextAnnotated("Stair | $sheetBasis | NTS", cfg.margin, footerY,
-            DimensionWhite, cfg.annotationTextSmall)
+        drawTextBidi(dwgFooterFmt.format("\u2066" + sheetBasis + "\u2069"), cfg.margin, footerY,
+            DimensionWhite, cfg.annotationTextSmall, center = false, bold = false)
         resultSummary?.let { summary ->
-            drawTextAnnotated("Implemented checks: ${summary.safetyLabel}; review required",
+            drawTextBidi(dwgChecksFmt.format("\u2066" + summary.safetyLabel + "\u2069"),
                 cfg.margin, footerY + cfg.annotationTextSmall * 1.3f,
-                DimensionWhite, cfg.annotationTextSmall)
+                DimensionWhite, cfg.annotationTextSmall, center = false, bold = false)
         }
 
     }
+}
+
+// ============================================================================
+// 1b. FLIGHT SECTION (flat 2D, reinforcement-detail sheet look)
+// Every number printed here comes from the stair calc inputs passed in; nothing
+// is invented. Bars are drawn only when the calc produced them: main (bottom)
+// bars along the soffit, extra (top) bars only if the calc gave top steel,
+// distribution bars as section dots at the calc spacing along the slope.
+// The calc has no bent-up bar, so none is drawn.
+// ============================================================================
+private fun DrawScope.drawStairFlightSection(
+    zoneLeft: Float, zoneTop: Float, zoneRight: Float, zoneBottom: Float,
+    nRisers: Int, nTreads: Int,
+    riserHeight: Double, treadWidth: Double,
+    slabThickness: Double,
+    totalHeight: Double, totalLength: Double,
+    hasLanding: Boolean, landingLength: Double, landingThickness: Double,
+    mainRebarDia: Double, mainRebarSpacing: Double,
+    topRebarDia: Double, topRebarSpacing: Double,
+    distributionDia: Double, distributionSpacing: Double,
+    cover: Double, slopeAngleDeg: Double,
+    hooksVerified: Boolean
+) {
+    val zoneW = zoneRight - zoneLeft
+    val zoneH = zoneBottom - zoneTop
+    val drawLen = nTreads * treadWidth + (if (hasLanding) landingLength else 0.0)
+    val drawHt = nRisers * riserHeight + slabThickness
+    val panelH = zoneH * 0.22f
+    val scale = min((zoneW * 0.80f) / drawLen.toFloat(), ((zoneH - panelH) * 0.62f) / drawHt.toFloat())
+    val stepW = treadWidth.toFloat() * scale
+    val stepH = riserHeight.toFloat() * scale
+    val t = slabThickness.toFloat() * scale
+    val ox = zoneLeft + (zoneW - drawLen.toFloat() * scale) / 2f
+    val oy = zoneBottom - 52f - t * 0.4f
+    val ex = ox + nTreads * stepW
+    val ey = oy - nRisers * stepH
+    val lx = if (hasLanding) ex + landingLength.toFloat() * scale else ex
+    val lt = (if (landingThickness > 0.0) landingThickness else slabThickness).toFloat() * scale
+    val a = Math.toRadians(slopeAngleDeg)
+    val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+    // perpendicular pointing down-right (screen), tangent pointing up-right
+    val nx = sa; val ny = ca
+    val outline = Color(0xFFB8C4D0)
+
+    // Body: step profile, then the soffit back to the start
+    val body = Path()
+    body.moveTo(ox, oy)
+    for (i in 0 until nRisers) {
+        val yy = oy - (i + 1) * stepH
+        body.lineTo(ox + i * stepW, yy)
+        if (i < nTreads) body.lineTo(ox + (i + 1) * stepW, yy)
+    }
+    if (hasLanding) { body.lineTo(lx, ey); body.lineTo(lx, ey + lt); body.lineTo(ex + 0f, ey + lt) }
+    val s1x = ex + nx * t; val s1y = ey + stepH * 0f + ny * t
+    val s0x = ox + nx * t; val s0y = (oy - stepH) + ny * t
+    body.lineTo(s1x, s1y); body.lineTo(s0x, s0y); body.lineTo(ox, oy)
+    body.close()
+    drawPath(body, color = Color(0x33FFFFFF))
+    drawPath(body, color = outline, style = Stroke(width = 2.4f, join = StrokeJoin.Round))
+
+    // Bars: offset from soffit toward the top surface by cover + half bar
+    fun along(off: Float, f: Float): Offset {
+        val bx = s0x + (s1x - s0x) * f - nx * off
+        val by = s0y + (s1y - s0y) * f - ny * off
+        return Offset(bx, by)
+    }
+    var tagY = zoneTop + 16f
+    if (mainRebarDia > 0) {
+        val off = (cover + mainRebarDia / 2.0).toFloat() * scale.coerceAtLeast(0.01f)
+        val offPx = max(off, 4f)
+        drawLine(RebarBlue, along(offPx, 0f), along(offPx, 1f), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
+        // End hooks: main bar bent up into both supports (the design reference), 90 deg, extension 10 phi
+        // (ECP 203-2025 Fig 4-24, printed 4-54). Drawn along the slab normal toward the top face, at least 6 px.
+        val hookPx = max(10f * mainRebarDia.toFloat() * scale, 6f)
+        if (hooksVerified) for (f in floatArrayOf(0f, 1f)) {
+            val h0 = along(offPx, f)
+            drawLine(RebarBlue, h0, Offset(h0.x - nx * hookPx, h0.y - ny * hookPx), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
+        }
+        val m = along(offPx, 0.35f)
+        val tx = m.x + 36f; val ty = m.y + 70f
+        drawLine(RebarBlue, m, Offset(tx - 4f, ty - 12f), strokeWidth = 1.4f)
+        drawTextWithBackground("Ø${mainRebarDia.toInt()} @ ${mainRebarSpacing.toInt()} c/c  Main bars", tx, ty, RebarBlue, Color(0xCC1A1A2E), 15f)
+    }
+    if (distributionDia > 0 && distributionSpacing > 0) {
+        val slopeLenMm = sqrt(totalLength * totalLength + totalHeight * totalHeight)
+        val count = (slopeLenMm / distributionSpacing).toInt().coerceAtLeast(1)
+        val offPx = max(((cover + mainRebarDia + distributionDia / 2.0).toFloat()) * scale, 8f)
+        val r = max(distributionDia.toFloat() * scale * 0.5f, 2.4f)
+        for (k in 0..count) {
+            val f = ((k * distributionSpacing) / slopeLenMm).toFloat().coerceIn(0f, 1f)
+            drawCircle(DistributionPurple, r, along(offPx, f))
+        }
+        val m = along(offPx, 0.72f)
+        val tx = m.x + 30f; val ty = m.y + 38f
+        drawLine(DistributionPurple, m, Offset(tx - 4f, ty - 12f), strokeWidth = 1.4f)
+        drawTextWithBackground("Ø${distributionDia.toInt()} @ ${distributionSpacing.toInt()} c/c  Dist. bars", tx, ty, DistributionPurple, Color(0xCC1A1A2E), 15f)
+    }
+    if (topRebarDia > 0 && topRebarSpacing > 0) {
+        // Extra (top) bars at the upper support: no extension length is drawn. The engine does not compute it
+        // (ECP 203-2025 4-2-5-3-2, printed 4-56), so the former 22 percent stub was invented. Leader to the support only.
+        val offPx = max(t - (cover + topRebarDia / 2.0).toFloat() * scale, 4f)
+        val p1 = along(offPx, 1.0f)
+        drawLine(TopRebarBlue, p1, Offset(ex - 4f, ey - 12f), strokeWidth = 1.4f)
+        drawTextWithBackground("Ø${topRebarDia.toInt()} @ ${topRebarSpacing.toInt()} c/c  Extra bars (length not designed)", ex - 250f, ey - 22f, TopRebarBlue, Color(0xCC1A1A2E), 15f)
+    }
+    drawTextAnnotated("Cover = ${cover.toInt()} mm", ox + 6f, zoneTop + 18f, DimensionWhite, 15f)
+
+    // Dimensions (calc values)
+    val dimY = oy + t * 0.6f + 30f
+    drawLine(DimensionWhite, Offset(ox, dimY), Offset(ex, dimY), strokeWidth = 1.5f)
+    drawArrowHead(ox, dimY, -1f, DimensionWhite); drawArrowHead(ex, dimY, 1f, DimensionWhite)
+    drawTextAnnotated("Run = ${totalLength.toInt()} mm  (${nTreads} x ${treadWidth.toInt()})", ox + 8f, dimY - 6f, DimensionWhite, 15f)
+    val dimX = max(lx, ex) + 24f
+    drawLine(DimensionWhite, Offset(dimX, oy), Offset(dimX, ey), strokeWidth = 1.5f)
+    drawArrowHead(dimX, oy, 1f, DimensionWhite, vertical = true); drawArrowHead(dimX, ey, -1f, DimensionWhite, vertical = true)
+    drawTextAnnotated("Rise = ${totalHeight.toInt()}", dimX + 6f, (oy + ey) / 2f, DimensionWhite, 15f)
+    drawTextAnnotated("t = ${slabThickness.toInt()} mm (waist)", s0x + 10f, s0y + 22f, DimensionWhite, 15f)
+
+    // Flight data panel (top-left): all values from the calc
+    var y = zoneTop + 40f
+    val x = zoneLeft + 6f
+    fun row(s: String) { drawTextAnnotated(s, x, y, Color(0xFFFFD54F), 16f); y += 21f }
+    row("FLIGHT DATA")
+    row("Risers = $nRisers   Treads = $nTreads")
+    row("Riser = ${"%.1f".format(riserHeight)} mm  Tread = ${"%.1f".format(treadWidth)} mm")
+    row("Slope = ${"%.1f".format(slopeAngleDeg)} deg  Waist = ${slabThickness.toInt()} mm")
+    if (hasLanding) row("Landing = ${landingLength.toInt()} mm")
 }
 
 // ============================================================================
@@ -910,7 +1070,9 @@ private fun DrawScope.drawPlanView(
     nTreads: Int, treadWidth: Double,
     hasLanding: Boolean, landingLength: Double,
     mainRebarDia: Double, mainRebarSpacing: Double,
-    distributionDia: Double, distributionSpacing: Double
+    distributionDia: Double, distributionSpacing: Double,
+    topRebarDia: Double = 0.0, topRebarSpacing: Double = 0.0,
+    hooksVerified: Boolean = false
 ) {
     val zoneW = zoneRight - zoneLeft
     val zoneH = zoneBottom - zoneTop
@@ -984,8 +1146,8 @@ private fun DrawScope.drawPlanView(
 
     // ── Tread lines in plan ──────────────────────────────────────────
     if (nTreads > 0) {
-        val treadPlanW = stairPlanW / (nTreads + 1)  // +1 for visual spacing
-        for (i in 1..nTreads) {
+        val treadPlanW = stairPlanW / nTreads  // equal going: nTreads treads span the flight run
+        for (i in 1 until nTreads) {
             val lx = planLeft + i * treadPlanW
             if (lx < planLeft + stairPlanW) {
                 drawLine(
@@ -1000,8 +1162,8 @@ private fun DrawScope.drawPlanView(
 
     // ── Main reinforcement in plan (parallel to stair length) ────────
     if (mainRebarDia > 0) {
-        val numBars = (stairWidth / mainRebarSpacing).toInt()
-            .coerceAtLeast(2).coerceAtMost(7)
+        val numBars = (if (mainRebarSpacing > 0) stairWidth / mainRebarSpacing else 4.0).toInt()
+            .coerceAtLeast(2).coerceAtMost(24)
         val barSpacing = if (numBars > 1) planH / (numBars + 1) else planH / 2f
         for (i in 1..numBars) {
             val by = planTop + i * barSpacing
@@ -1012,13 +1174,20 @@ private fun DrawScope.drawPlanView(
                 strokeWidth = max(mainRebarDia.toFloat() * planScale * 0.06f, 1.2f),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 4f), 0f)
             )
+            // End hooks (the design reference: main bar bent into both supports;
+            // ECP 203-2025 Fig 4-24, printed 4-54: hook extension 10 phi). Short tick, scaled, min 4 px.
+            if (hooksVerified) {
+                val hook = max(10f * mainRebarDia.toFloat() * planScale, 4f)
+                drawLine(color = RebarBlue, start = Offset(planLeft + 4f, by), end = Offset(planLeft + 4f, by + hook), strokeWidth = 1.4f)
+                drawLine(color = RebarBlue, start = Offset(planLeft + stairPlanW - 4f, by), end = Offset(planLeft + stairPlanW - 4f, by + hook), strokeWidth = 1.4f)
+            }
         }
     }
 
     // ── Distribution bars in plan (perpendicular, across width) ──────
     if (distributionDia > 0 && distributionSpacing > 0) {
         val numDist = (totalLength / distributionSpacing).toInt()
-            .coerceAtLeast(2).coerceAtMost(10)
+            .coerceAtLeast(2).coerceAtMost(30)
         val distSpacing = stairPlanW / (numDist + 1)
         for (i in 1..numDist) {
             val dx = planLeft + i * distSpacing
@@ -1033,6 +1202,9 @@ private fun DrawScope.drawPlanView(
             }
         }
     }
+
+    // Top bars: extension beyond the inflection point is ECP 203-2025 4-2-5-3-2 (printed 4-56) and is not
+    // computed by the engine, so no extension length is drawn (the former L/4 was invented). Top steel is in the schedule.
 
     // ── Arrow indicating direction of ascent ─────────────────────────
     // Placed just inside the plan zone to avoid overlapping cross-section zone above
@@ -1084,6 +1256,11 @@ private fun DrawScope.drawPlanView(
     )
 
     // ── Number of treads label ───────────────────────────────────────
+    drawRect(
+        color = Color(0xAA000000),
+        topLeft = Offset(planLeft + stairPlanW / 2f - 26f, planTop + planH / 2f - 11f),
+        size = Size(64f, 18f)
+    )
     drawTextAnnotated(
         text = "${nTreads} treads",
         x = planLeft + stairPlanW / 2f - 22f,
@@ -1107,19 +1284,21 @@ private fun DrawScope.drawReinforcementScheduleTable(
     topRebarDia: Double, topRebarSpacing: Double,
     distributionDia: Double, distributionSpacing: Double,
     cover: Double, hasLanding: Boolean,
-    landingLength: Double, actualLandingThickness: Double
+    landingLength: Double, actualLandingThickness: Double,
+    hooksVerified: Boolean
 ) {
     val tableLeft = 16f
     val tableW = cw - 32f
     val rowH = 24f
     val headerH = 28f
     val colWidths = floatArrayOf(
-        tableW * 0.12f,  // Mark
-        tableW * 0.14f,  // Diameter
-        tableW * 0.14f,  // Spacing
-        tableW * 0.24f,  // Length
-        tableW * 0.18f,  // No.
-        tableW * 0.18f   // Weight
+        tableW * 0.08f,  // Mark
+        tableW * 0.10f,  // Diameter
+        tableW * 0.12f,  // Spacing
+        tableW * 0.28f,  // Shape (ECP 203-2025 Fig 4-24, printed 4-54; the design reference)
+        tableW * 0.18f,  // Length
+        tableW * 0.10f,  // No.
+        tableW * 0.14f   // Weight
     )
 
     // ── Table title ──────────────────────────────────────────────────
@@ -1137,7 +1316,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         size = Size(tableW, headerH)
     )
 
-    val headers = arrayOf("Mark", "Dia.", "Spacing", "Length", "No.", "Weight")
+    val headers = arrayOf("Mark", "Dia.", "Spacing", "Shape", "Length", "No.", "Weight")
     var cx = tableLeft
     for (i in headers.indices) {
         drawTextAnnotated(
@@ -1165,14 +1344,16 @@ private fun DrawScope.drawReinforcementScheduleTable(
         size = Size(tableW, rowH)
     )
     val mainBarCount = (stairWidth / mainRebarSpacing).toInt().coerceAtLeast(1)
-    val mainBarLength = slopeLength + 2 * 300  // 300mm anchorage at each end
+    // Net flight length only: anchorage/hook lengths are not computed by the engine, so none is invented here.
+    val mainBarLength = slopeLength
     val mainBarWeight = mainBarCount * mainBarLength * (mainRebarDia * mainRebarDia * 0.006165 / 1000.0)
 
     val row1Data = arrayOf(
         "B1",
         "Ø${mainRebarDia.toInt()}",
         "@ ${mainRebarSpacing.toInt()}",
-        "${mainBarLength.toInt()} mm",
+        if (hooksVerified) "Incl. 90° hk ${(10 * mainRebarDia).toInt()}" else "Straight, no hooks",
+        "${mainBarLength.toInt()} mm (net)",
         "$mainBarCount",
         "${"%.1f".format(mainBarWeight)} kg"
     )
@@ -1203,17 +1384,19 @@ private fun DrawScope.drawReinforcementScheduleTable(
             topLeft = Offset(tableLeft, currentY),
             size = Size(tableW, rowH)
         )
-        val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1) * 2 // both ends
-        val topBarLength = totalLength * 0.25 // ~L/4 at each support
+        // Extension length of top bars is not computed by the engine (ECP 4-2-5 not implemented): shown as "-", no invented L/4.
+        val topBarCount = (stairWidth / topRebarSpacing).toInt().coerceAtLeast(1)
+        val topBarLength = 0.0
         val topBarWeight = topBarCount * topBarLength * (topRebarDia * topRebarDia * 0.006165 / 1000.0)
 
         val row2Data = arrayOf(
             "T1",
             "Ø${topRebarDia.toInt()}",
             "@ ${topRebarSpacing.toInt()}",
-            "${topBarLength.toInt()} mm",
+            "90° hk ${(10 * topRebarDia).toInt()}",
+            "-",
             "$topBarCount",
-            "${"%.1f".format(topBarWeight)} kg"
+            "-"
         )
         cx = tableLeft
         for (i in row2Data.indices) {
@@ -1249,6 +1432,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
             "D1",
             "Ø${distributionDia.toInt()}",
             "@ ${distributionSpacing.toInt()}",
+            "Str. 90° hk ${(10 * distributionDia).toInt()}",
             "${distBarLength.toInt()} mm",
             "$distBarCount",
             "${"%.1f".format(distBarWeight)} kg"

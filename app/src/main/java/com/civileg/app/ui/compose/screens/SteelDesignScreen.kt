@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import android.content.Context
+import com.civileg.app.ui.theme.AppFontSize
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -193,7 +194,7 @@ fun SteelDesignScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
                         stringResource(R.string.steel_calculating),
-                        fontSize = 14.sp,
+                        fontSize = AppFontSize.Body,
                         color = Color.Gray
                     )
                 }
@@ -219,7 +220,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
     var roofSlope by rememberSaveable { mutableStateOf("10") }
     var deadLoad by rememberSaveable { mutableStateOf("0.25") }
     var liveLoad by rememberSaveable { mutableStateOf("0.60") }
-    var windSpeed by rememberSaveable { mutableStateOf("150") }
+    var windSpeed by rememberSaveable { mutableStateOf("") } // no default: entered only, not used by any calculation
+    var columnPick by rememberSaveable { mutableStateOf("") }
+    var purlinPick by rememberSaveable { mutableStateOf("") }
+    var bracePick by rememberSaveable { mutableStateOf("") }
     var soilBearing by rememberSaveable { mutableStateOf("") }
     var bracedBaysText by rememberSaveable { mutableStateOf("") }
     var bracingLoad by rememberSaveable { mutableStateOf("") }
@@ -256,7 +260,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                     }
                     
                     Spacer(Modifier.height(4.dp))
-                    AppText(stringResource(R.string.steel_hangar_floors_config), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    AppText(stringResource(R.string.steel_hangar_floors_config), fontWeight = FontWeight.SemiBold, fontSize = AppFontSize.Medium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = numberOfStories == 1,
@@ -285,21 +289,26 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         SteelInputField(windSpeed, stringResource(R.string.steel_wind_kmh), { windSpeed = it }, Modifier.weight(1f))
                         SteelInputField(roofSlope, stringResource(R.string.steel_roof_slope_deg), { roofSlope = it }, Modifier.weight(1f))
                     }
-                    SteelInputField(soilBearing, "Allowable soil bearing (kN/m2) - required for footing size", { soilBearing = it }, Modifier.fillMaxWidth())
-                    SteelInputField(bracedBaysText, "Braced bays, e.g. 1,10 (blank = end bays, default)", { bracedBaysText = it }, Modifier.fillMaxWidth())
-                    SteelInputField(bracingLoad, "Lateral load H per braced panel (kN), blank = brace force not computed", { bracingLoad = it }, Modifier.fillMaxWidth())
+                    AppText("Members: an entered section is NOT a checked design. Column: axial and shear only. Purlin: no check. Brace: issued only if its checks pass.", fontSize = AppFontSize.Caption)
+                    WarehouseSectionPicker("Column section (none = not designed)", columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten().map { it.name }) { columnPick = it }
+                    WarehouseSectionPicker("Purlin section (none = not designed)", purlinPick, com.civileg.app.utils.SteelTables.upnSections.map { it.name }) { purlinPick = it }
+                    WarehouseSectionPicker("Brace section (none = bracing not issued)", bracePick, com.civileg.app.utils.SteelTables.angleSections.map { it.name }) { bracePick = it }
+                    SteelInputField(soilBearing, stringResource(R.string.steel_soil_bearing), { soilBearing = it }, Modifier.fillMaxWidth())
+                    SteelInputField(bracedBaysText, stringResource(R.string.steel_braced_bays), { bracedBaysText = it }, Modifier.fillMaxWidth())
+                    SteelInputField(bracingLoad, stringResource(R.string.steel_brace_lateral_load), { bracingLoad = it }, Modifier.fillMaxWidth())
                     if (selectedCode == DesignCode.ACI || selectedCode == DesignCode.ECP) {
-                        SteelInputField(braceFy, "Brace Fy (MPa) - tension check", { braceFy = it }, Modifier.fillMaxWidth())
-                        SteelInputField(braceFu, "Brace Fu (MPa) - tension check", { braceFu = it }, Modifier.fillMaxWidth())
-                        SteelInputField(braceAe, "Brace net area Ae (mm2, after bolt holes and shear lag)", { braceAe = it }, Modifier.fillMaxWidth())
+                        SteelInputField(braceFy, stringResource(R.string.steel_brace_fy), { braceFy = it }, Modifier.fillMaxWidth())
+                        SteelInputField(braceFu, stringResource(R.string.steel_brace_fu), { braceFu = it }, Modifier.fillMaxWidth())
+                        SteelInputField(braceAe, stringResource(R.string.steel_brace_ae), { braceAe = it }, Modifier.fillMaxWidth())
                     }
                 }
             }
         }
 
         item {
-            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad, windSpeed)
+            val warehouseInputsValid = listOf(span, spacing, eaveHeight, totalLength, roofSlope, deadLoad, liveLoad)
                 .all { it.trim().toDoubleOrNull() != null } &&
+                (windSpeed.isBlank() || windSpeed.trim().toDoubleOrNull() != null) &&
                 (soilBearing.isBlank() || (soilBearing.trim().toDoubleOrNull() ?: 0.0) > 0.0) &&
                 listOf(span, spacing, eaveHeight, totalLength).all { (it.trim().toDoubleOrNull() ?: 0.0) > 0.0 }
 
@@ -308,7 +317,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                     AppText(
                         text = stringResource(R.string.input_invalid_numbers),
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = 12.sp
+                        fontSize = AppFontSize.Small
                     )
                 }
                 AppButton(
@@ -330,7 +339,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             code = selectedCode,
                             deadLoad = deadLoad.toDoubleOrNull() ?: return@AppButton,
                             liveLoad = liveLoad.toDoubleOrNull() ?: return@AppButton,
-                            windLoad = windSpeed.toDoubleOrNull() ?: return@AppButton,
+                            windSpeedKmh = windSpeed.toDoubleOrNull(), // entered only; wind is not designed
+                            overrideColumnSection = warehouseSection(columnPick, listOf(com.civileg.app.utils.SteelTables.heaSections, com.civileg.app.utils.SteelTables.hebSections).flatten(), 0),
+                            overridePurlinSection = warehouseSection(purlinPick, com.civileg.app.utils.SteelTables.upnSections, 1),
+                            overrideBraceSection = warehouseSection(bracePick, com.civileg.app.utils.SteelTables.angleSections, 2),
                             numberOfStories = numberOfStories,
                             allowableSoilBearingKnM2 = soilBearing.trim().toDoubleOrNull(),
                             bracedBays = bracedBaysText.trim().takeIf { it.isNotEmpty() }
@@ -365,10 +377,10 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            AppText(stringResource(R.string.steel_engineering_calc_trace), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                            AppText(stringResource(R.string.steel_engineering_calc_trace), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = AppFontSize.Small)
                             Spacer(Modifier.height(8.dp))
                             res.calculationTrace.forEach { step ->
-                                AppTextBlock("• $step", fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
+                                AppTextBlock("• $step", fontSize = AppFontSize.Caption, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
                             }
                         }
                     }
@@ -388,7 +400,7 @@ fun SteelWarehouseTab(viewModel: SteelViewModel, result: SteelWarehouseAnalysisR
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(value = projectName, onValueChange = { projectName = it }, label = { AppText(stringResource(R.string.steel_project_name_label)) }, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = clientName, onValueChange = { clientName = it }, label = { AppText(stringResource(R.string.steel_client_name_label)) }, modifier = Modifier.fillMaxWidth())
-                                AppText(stringResource(R.string.steel_report_english_note), fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                                AppText(stringResource(R.string.steel_report_english_note), fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.secondary)
                             }
                         },
                         confirmButton = {
@@ -456,7 +468,7 @@ private fun lastWarehouseInputs(
         code = code,
         deadLoad = dl.toDoubleOrNull() ?: 0.25,
         liveLoad = ll.toDoubleOrNull() ?: 0.60,
-        windLoad = ws.toDoubleOrNull() ?: 150.0,
+        windSpeedKmh = ws.toDoubleOrNull(),
         numberOfStories = stories
     )
 }
@@ -466,36 +478,45 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppText(stringResource(R.string.steel_design_summary), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            ResultRow(stringResource(R.string.steel_total_weight), "${String.format("%.1f", res.totalWeight)} Tons")
-            ResultRow(stringResource(R.string.steel_weight_m2), "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
+            ResultRow(stringResource(R.string.steel_total_weight) + " (PARTIAL, APPROXIMATE: ${res.weightBasis}; plate-model areas, excludes connections, bracing and undesigned members)", "${String.format("%.1f", res.totalWeight)} Tons")
+            ResultRow(stringResource(R.string.steel_weight_m2) + " (PARTIAL)", "${String.format("%.1f", res.weightPerM2)} kg/m\u00B2")
             // Sections and per-member weights actually used by the analysis (tons).
             res.materialTakeoff.forEach { (k, v) -> ResultRow(k, "${String.format("%.2f", v)} Tons") }
+            ResultRow("Base plate / anchor bolts", "Not computed (not designed)")
             res.footingPreliminary?.let { f ->
                 if (f.issued) {
                     ResultRow("Footing plan (PRELIMINARY)", "${f.squareSideMm.toInt()} x ${f.squareSideMm.toInt()} mm")
                     ResultRow("Service load per column", "${String.format("%.1f", f.serviceLoadPerColumnKn)} kN")
-                    AppText("Gravity only. Uplift, horizontal thrust, overturning, sliding, thickness and reinforcement are not covered here.", fontSize = 11.sp)
+                    AppText("Gravity only. Uplift, horizontal thrust, overturning, sliding, thickness and reinforcement: not computed.", fontSize = AppFontSize.Caption)
                 } else ResultRow("Footing plan", f.reason ?: "NOT ISSUED")
             }
             res.bracing?.let { br ->
                 if (br.issued) {
-                    AppText(if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: AISC 360-10 (14th ed. Manual), Section D2 tension yielding/rupture only (p.16.1-26). Everything else is outside this preliminary sheet." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ECP 205 LRFD 2008, tension yielding/fracture (3.1.1, p.3-1) and slenderness limit (Table 2.3, p.2-8) only. Everything else is outside this preliminary sheet." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only.", fontSize = 11.sp)
+                    AppText(if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: AISC 360-10 (14th ed. Manual), Section D2 tension yielding/rupture only (p.16.1-26). Everything else is outside this preliminary sheet." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ECP 205 LRFD 2008, tension yielding/fracture (3.1.1, p.3-1) and slenderness limit (Table 2.3, p.2-8) only. Everything else is outside this preliminary sheet." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only.", fontSize = AppFontSize.Caption)
                     ResultRow("X-bracing B1 (bays ${br.bracedBays.joinToString(",")}${if (br.usedDefaultBays) ", default" else ""})", "${br.sectionName}, ${br.braceCount} diagonals")
                     ResultRow("Brace length / angle", "${String.format("%.2f", br.lengthM)} m / ${String.format("%.1f", br.angleDeg)} deg")
                     ResultRow("Bracing weight (geometry only)", "${String.format("%.0f", br.totalWeightKg)} kg")
                     br.tensionCheck?.let { ResultRow(if (res.resultsByCode == DesignCode.ACI.displayName) "AISC D2 tension check" else "ECP 205 tension check", "$it (N / phi Pn = ${String.format(java.util.Locale.US, "%.3f", br.tensionUtilisation ?: 0.0)})") }
                     br.slendernessCheck?.let { ResultRow("Slenderness vs 300 (Table 2.3)", it) }
-                    ResultRow("Brace force (tension-only)", br.braceForceKn?.let { "${String.format("%.1f", it)} kN" } ?: "enter H")
-                    br.lines.forEach { AppTextBlock(it, fontSize = 11.sp) }
+                    ResultRow("Brace force (tension-only)", br.braceForceKn?.let { "${String.format("%.1f", it)} kN" } ?: "Not computed (enter H)")
+                    br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
                     val bmp = remember(br) { com.civileg.app.shared.reporting.PdfDrawingGenerator.generateBracingDrawing(br) }
                     androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = "X-bracing elevation", modifier = Modifier.fillMaxWidth())
-                } else ResultRow("X-bracing", br.reason ?: "NOT ISSUED")
+                } else {
+                    ResultRow("X-bracing", br.reason ?: "NOT ISSUED")
+                    br.lines.forEach { AppTextBlock(it, fontSize = AppFontSize.Caption) }
+                }
             }
             if (res.mainFrame.floorBeamSection != null) {
                 ResultRow(stringResource(R.string.steel_intermediate_floor_beam), res.mainFrame.floorBeamSection.sectionName)
                 ResultRow(stringResource(R.string.steel_floor_beam_moment), "${String.format("%.1f", res.mainFrame.floorBeamMaxMoment)} kN.m")
             }
-            ResultRow(stringResource(R.string.steel_status), if (res.safetyStatus) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe))
+            // One verdict. A failing check outranks everything; a pass is only PRELIMINARY while anything is not designed.
+            ResultRow(stringResource(R.string.steel_status), if (!res.safetyStatus) stringResource(R.string.steel_status_unsafe) else "PRELIMINARY: checks run pass; structural design NOT complete")
+            if (res.notDesigned.isNotEmpty()) {
+                AppText("Not designed or not checked:", fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)
+                res.notDesigned.forEach { AppText("- $it", fontSize = AppFontSize.Caption) }
+            }
             ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.mainFrame.maxMoment)} kN.m")
             ResultRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.mainFrame.maxShear)} kN")
             ResultRow(stringResource(R.string.steel_max_axial), "${String.format("%.1f", res.mainFrame.maxAxial)} kN")
@@ -507,48 +528,10 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
                 Spacer(Modifier.height(4.dp))
                 UtilizationBar(stringResource(R.string.steel_max_moment), res.mainFrame.utilizationMoment)
                 UtilizationBar(stringResource(R.string.steel_max_shear), res.mainFrame.utilizationShear)
-                UtilizationBar(stringResource(R.string.steel_max_axial), res.mainFrame.utilizationAxial)
+                if (res.mainFrame.columnSection != null) UtilizationBar(stringResource(R.string.steel_max_axial), res.mainFrame.utilizationAxial)
             }
         }
     }
-}
-
-@Composable
-fun FeasibilityChart(result: SteelWarehouseAnalysisResult) {
-    val costStructureLabel = stringResource(R.string.steel_cost_structure)
-    val steelStructureLabel = stringResource(R.string.steel_steel_structure_label)
-    val claddingRoofLabel = stringResource(R.string.steel_cladding_roof)
-    val foundationLabel = stringResource(R.string.steel_foundation_label)
-    AndroidView(
-        factory = { context ->
-            PieChart(context).apply {
-                description.isEnabled = false
-                isRotationEnabled = true
-                holeRadius = 40f
-                setTransparentCircleAlpha(0)
-                setCenterText(costStructureLabel)
-                setCenterTextSize(10f)
-                setDrawEntryLabels(true)
-                legend.isEnabled = false
-            }
-        },
-        update = { chart ->
-            val entries = listOf(
-                PieEntry(60f, steelStructureLabel),
-                PieEntry(25f, claddingRoofLabel),
-                PieEntry(15f, foundationLabel)
-            )
-            val dataSet = PieDataSet(entries, "")
-            dataSet.colors = ColorTemplate.MATERIAL_COLORS.toList()
-            dataSet.valueTextSize = 12f
-            dataSet.valueTextColor = android.graphics.Color.WHITE
-            
-            chart.data = PieData(dataSet)
-            chart.animateY(800)
-            chart.invalidate()
-        },
-        modifier = Modifier.fillMaxWidth().height(200.dp)
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -561,7 +544,7 @@ fun StructuralAnalysisVisualizer(inputs: SteelWarehouseInputs, result: SteelWare
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(selected = selectedView == 0, onClick = { selectedView = 0 }, label = { AppText("BMD", role = AppTextRole.Caption) })
             FilterChip(selected = selectedView == 1, onClick = { selectedView = 1 }, label = { AppText("SFD", role = AppTextRole.Caption) })
-            FilterChip(selected = selectedView == 2, onClick = { selectedView == 2 }, label = { AppText(stringResource(R.string.steel_deflection_label), role = AppTextRole.Caption) })
+            FilterChip(selected = selectedView == 2, onClick = { selectedView = 2 }, label = { AppText(stringResource(R.string.steel_deflection_label), role = AppTextRole.Caption) })
         }
         
         Card(
@@ -639,7 +622,7 @@ fun SummaryLine(label: String, value: String, isPrimary: Boolean = false) {
 fun AnalysisDetailCard(res: MainFrameResult) {
     Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(1.dp)) {
         Column(modifier = Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.steel_frame_analysis_results_label), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            AppText(stringResource(R.string.steel_frame_analysis_results_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
             Spacer(Modifier.height(4.dp))
             ResultRow(stringResource(R.string.steel_max_moment), "${String.format("%.1f", res.maxMoment)} kN.m")
             ResultRow(stringResource(R.string.steel_max_shear), "${String.format("%.1f", res.maxShear)} kN")
@@ -664,7 +647,7 @@ fun SteelWarehouseVisualizer(
         
         ScrollableTabRow(selectedTabIndex = viewMode, edgePadding = 0.dp, containerColor = Color.Transparent) {
             viewModes.forEachIndexed { index, title ->
-                Tab(selected = viewMode == index, onClick = { viewMode = index }, text = { AppText(title, fontSize = 10.sp, role = AppTextRole.Caption) })
+                Tab(selected = viewMode == index, onClick = { viewMode = index }, text = { AppText(title, fontSize = AppFontSize.Tiny, role = AppTextRole.Caption) })
             }
         }
         
@@ -705,9 +688,37 @@ fun SectionResultCard(title: String, section: SteelSectionType) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = 13.sp)
-            AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = 12.sp, color = Color.Gray)
+            AppText(stringResource(R.string.steel_section_format, section.sectionName), fontSize = AppFontSize.Medium)
+            AppText(stringResource(R.string.steel_weight_format, section.weight), fontSize = AppFontSize.Small, color = Color.Gray)
         }
+    }
+}
+
+/** Section picker; empty = none entered. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WarehouseSectionPicker(label: String, selected: String, names: List<String>, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = selected.ifEmpty { "none" }, onValueChange = {}, readOnly = true, label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            modifier = Modifier.menuAnchor().fillMaxWidth()
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("none") }, onClick = { onSelect(""); open = false })
+            names.forEach { n -> DropdownMenuItem(text = { Text(n) }, onClick = { onSelect(n); open = false }) }
+        }
+    }
+}
+
+/** Builds the section model from the printed table row. kind 0 = wide flange (I), 1 = channel, 2 = angle (legs = depth x width, thickness = tw). */
+private fun warehouseSection(name: String, table: List<com.civileg.app.utils.SteelTables.SectionProperties>, kind: Int): SteelSectionType? {
+    val sp = table.firstOrNull { it.name == name } ?: return null
+    return when (kind) {
+        1 -> SteelSectionType.CSection(h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
+        2 -> SteelSectionType.LSection(legA = sp.depth, legB = sp.width, thickness = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
+        else -> SteelSectionType.ISection(h = sp.depth, bf = sp.width, tf = sp.tf, tw = sp.tw, grade = SteelGrade.ST37, customName = sp.name)
     }
 }
 
@@ -716,8 +727,7 @@ fun SecondaryMembersCard(res: SecondaryMembersResult) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_secondary_members), fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.steel_purlins_format, res.purlinSection.sectionName), fontSize = 13.sp)
-            AppText(stringResource(R.string.steel_girts_format, res.girtSection.sectionName), fontSize = 13.sp)
+            AppText(res.purlinSection?.let { stringResource(R.string.steel_purlins_format, it.sectionName) + " (entered, not checked)" } ?: "Purlins: not designed (no section entered)", fontSize = AppFontSize.Medium)
         }
     }
 }
@@ -727,7 +737,7 @@ fun ConnectionDetailCard(detail: SteelConnectionDetail) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_connection_name_format, detail.name), fontWeight = FontWeight.Bold)
-            AppText(stringResource(R.string.steel_capacity_demand_format, detail.capacity, detail.demand), fontSize = 12.sp)
+            AppText(stringResource(R.string.steel_capacity_demand_format, detail.capacity, detail.demand), fontSize = AppFontSize.Small)
         }
     }
 }
@@ -738,7 +748,7 @@ fun RecommendationsCard(items: List<String>) {
         Column(modifier = Modifier.padding(12.dp)) {
             AppText(stringResource(R.string.steel_recommendations), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
             items.forEach { item ->
-                AppTextBlock("• $item", fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))
+                AppTextBlock("• $item", fontSize = AppFontSize.Small, modifier = Modifier.padding(vertical = 2.dp))
             }
         }
     }
@@ -790,14 +800,15 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Stacked full-width: side by side the code chips were squeezed to one letter per line in Arabic.
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DesignCodeSelectorRow(
                             selectedCode = selectedCode,
                             onCodeSelected = { selectedCode = it },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            AppText(stringResource(R.string.steel_grade_label), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            AppText(stringResource(R.string.steel_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                             ExposedDropdownMenuBox(
                                 expanded = expandedGrade,
                                 onExpandedChange = { expandedGrade = !expandedGrade }
@@ -853,7 +864,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
 
         if (searchQuery.isNotEmpty()) {
             item {
-                AppText(stringResource(R.string.steel_search_results), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                AppText(stringResource(R.string.steel_search_results), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     searchResults.take(8).forEach { section ->
                         Surface(
@@ -884,7 +895,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    AppText(stringResource(R.string.steel_section_category), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    AppText(stringResource(R.string.steel_section_category), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                     ExposedDropdownMenuBox(
                         expanded = expandedCategory,
                         onExpandedChange = { expandedCategory = !expandedCategory }
@@ -917,7 +928,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                 }
                 
                 Column(modifier = Modifier.weight(1f)) {
-                    AppText(stringResource(R.string.steel_selected_section), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    AppText(stringResource(R.string.steel_selected_section), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                     ExposedDropdownMenuBox(
                         expanded = expandedSection,
                         onExpandedChange = { expandedSection = !expandedSection }
@@ -987,7 +998,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         AppText(
                             stringResource(R.string.steel_section_drawing),
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = AppFontSize.Medium,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                         ProfessionalSteelDrawing(
@@ -1027,13 +1038,13 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                         SteelInputField(length, stringResource(R.string.steel_length_m_label), { length = it }, Modifier.weight(1f))
                     }
                     
-                    AppText(stringResource(R.string.steel_member_type_label), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    AppText(stringResource(R.string.steel_member_type_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     FlowRow(modifier = Modifier.fillMaxWidth()) {
                         SteelMemberType.entries.forEach { type ->
                             FilterChip(
                                 selected = selectedMemberType == type,
                                 onClick = { selectedMemberType = type },
-                                label = { AppText(type.name, fontSize = 10.sp) },
+                                label = { AppText(type.name, fontSize = AppFontSize.Tiny) },
                                 modifier = Modifier.padding(end = 4.dp)
                             )
                         }
@@ -1050,7 +1061,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     AppText(
                         text = stringResource(R.string.input_invalid_numbers),
                         color = MaterialTheme.colorScheme.error,
-                        fontSize = 12.sp
+                        fontSize = AppFontSize.Small
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1123,13 +1134,13 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                AppText(stringResource(R.string.steel_utilization_ratio), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                AppText(stringResource(R.string.steel_utilization_ratio), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 AppText(
                                     if (res.isSafe) stringResource(R.string.steel_section_safe) else stringResource(R.string.steel_section_unsafe),
                                     fontWeight = FontWeight.Bold,
                                     color = if (res.isSafe) Color(0xFF2E7D32) else Color.Red,
-                                    fontSize = 13.sp
+                                    fontSize = AppFontSize.Medium
                                 )
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1144,7 +1155,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                                 AppText(
                                     "${(res.utilizationRatio * 100).toInt()}%",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
+                                    fontSize = AppFontSize.Medium,
                                     color = urColor
                                 )
                             }
@@ -1165,7 +1176,7 @@ fun SteelSectionTab(viewModel: SteelViewModel, result: SteelMemberResult?, isLoa
                             AppText(stringResource(R.string.steel_calculation_trace), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(8.dp))
                             flexRes.calculationTrace.forEach { step ->
-                                AppTextBlock("• $step", fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
+                                AppTextBlock("• $step", fontSize = AppFontSize.Caption, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 2.dp))
                             }
                         }
                     }
@@ -1292,7 +1303,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                     SteelInputField(weldSize, stringResource(R.string.steel_weld_size_hint), { weldSize = it }, Modifier.fillMaxWidth())
                     SteelInputField(weldLength, stringResource(R.string.steel_weld_length_hint), { weldLength = it }, Modifier.fillMaxWidth())
                     
-                    AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     ExposedDropdownMenuBox(
                         expanded = expandedElectrode,
                         onExpandedChange = { expandedElectrode = !expandedElectrode }
@@ -1344,7 +1355,7 @@ fun WeldDesignTab(viewModel: SteelViewModel) {
                 modifier = Modifier.fillMaxWidth()
             )
             quickWeldProblem?.let { problem ->
-                AppText(stringResource(problem.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                AppText(stringResource(problem.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Medium, modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -1394,7 +1405,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
                     SteelInputField(boltDia, stringResource(R.string.steel_bolt_diameter_hint), { boltDia = it }, Modifier.fillMaxWidth())
                     SteelInputField(boltCount, stringResource(R.string.steel_bolt_count_hint), { boltCount = it }, Modifier.fillMaxWidth())
                     
-                    AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     ExposedDropdownMenuBox(
                         expanded = expandedBoltGrade,
                         onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
@@ -1446,7 +1457,7 @@ fun BoltDesignTab(viewModel: SteelViewModel) {
                 modifier = Modifier.fillMaxWidth()
             )
             quickBoltProblem?.let { problem ->
-                AppText(stringResource(problem.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                AppText(stringResource(problem.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Medium, modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -1514,13 +1525,13 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
         item {
             Card(elevation = CardDefaults.cardElevation(2.dp)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppText(stringResource(R.string.steel_design_code_metal), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    AppText(stringResource(R.string.steel_design_code_metal), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         DesignCode.entries.forEach { code ->
                             FilterChip(
                                 selected = selectedCode == code,
                                 onClick = { selectedCode = code },
-                                label = { AppText(code.name, fontSize = 10.sp) }
+                                label = { AppText(code.name, fontSize = AppFontSize.Tiny) }
                             )
                         }
                     }
@@ -1538,7 +1549,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             FilterChip(
                                 selected = connectionType == idx,
                                 onClick = { connectionType = idx; boltResult = null; weldResult = null; connectionDemandError = null },
-                                label = { AppText(name, fontSize = 11.sp) },
+                                label = { AppText(name, fontSize = AppFontSize.Caption) },
                                 modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
                             )
                         }
@@ -1570,7 +1581,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         // Slip-critical options (shown for slip-critical and combined types)
                         if (connectionType == 4 || connectionType == 1) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AppText(stringResource(R.string.steel_friction_class), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(0.6f))
+                                AppText(stringResource(R.string.steel_friction_class), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, modifier = Modifier.weight(0.6f))
                                 ExposedDropdownMenuBox(
                                     expanded = frictionClassExpanded,
                                     onExpandedChange = { frictionClassExpanded = it },
@@ -1604,7 +1615,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                AppText(stringResource(R.string.steel_double_shear), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(0.6f))
+                                AppText(stringResource(R.string.steel_double_shear), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, modifier = Modifier.weight(0.6f))
                                 Switch(
                                     checked = isDoubleShear,
                                     onCheckedChange = { isDoubleShear = it },
@@ -1613,7 +1624,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             }
                         }
 
-                        AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        AppText(stringResource(R.string.steel_bolt_grade_label), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                         ExposedDropdownMenuBox(
                             expanded = expandedBoltGrade,
                             onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
@@ -1640,7 +1651,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             }
                         }
 
-                        AppText(stringResource(R.string.steel_dist_pattern), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        AppText(stringResource(R.string.steel_dist_pattern), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                         ExposedDropdownMenuBox(
                             expanded = expandedPattern,
                             onExpandedChange = { expandedPattern = !expandedPattern }
@@ -1701,7 +1712,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                             SteelInputField(plateThickness, stringResource(R.string.steel_plate_thickness_hint), { plateThickness = it }, Modifier.fillMaxWidth())
                         }
 
-                        AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        AppText(stringResource(R.string.steel_electrode_type), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                         ExposedDropdownMenuBox(
                             expanded = expandedElectrode,
                             onExpandedChange = { expandedElectrode = !expandedElectrode }
@@ -1800,7 +1811,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                 icon = Icons.Default.Engineering
             )
             connectionDemandError?.let { problem ->
-                AppText(stringResource(problem.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                AppText(stringResource(problem.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Medium, modifier = Modifier.padding(top = 6.dp))
             }
         }
 
@@ -1815,7 +1826,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
                         // Detailed individual checks
                         Spacer(modifier = Modifier.height(8.dp))
-                        AppText(stringResource(R.string.steel_detailed_checks), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AppText(stringResource(R.string.steel_detailed_checks), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                         ResultRow(stringResource(R.string.steel_shear_capacity_label), "${String.format("%.1f", res.shearCapacity)} kN / مسمار")
                         ResultRow(stringResource(R.string.steel_bearing_capacity), "${String.format("%.1f", res.bearingCapacity)} kN / مسمار")
@@ -1833,24 +1844,24 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         // Warnings
                         if (res.warnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFF57C00))
+                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                             res.warnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = 11.sp, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
                         // Code notes
                         if (res.codeNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
                             res.codeNotes.forEach { note ->
-                                AppTextBlock(note, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
                         // Calculation formulas
                         Spacer(modifier = Modifier.height(8.dp))
-                        AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                        AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
                         val ab = Math.PI * Math.pow(res.boltDiameter.toDouble(), 2.0) / 4.0
                         FormulaText("φRn_shear = 0.75 × Fn × Ab = 0.75 × Fn × π×d²/4")
                         FormulaText("φRn_bearing = 0.75 × min(1.2×Lc×t×Fu, 2.4×d×t×Fu)")
@@ -1893,7 +1904,7 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
 
                         // Detailed weld checks
                         Spacer(modifier = Modifier.height(8.dp))
-                        AppText(stringResource(R.string.steel_detailed_checks), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AppText(stringResource(R.string.steel_detailed_checks), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                         ResultRow(stringResource(R.string.steel_weld_capacity), "${String.format("%.1f", res.capacity)} kN")
                         ResultRow(stringResource(R.string.steel_weld_throat_area), "${String.format("%.1f", res.throatArea)} مم²")
@@ -1902,24 +1913,24 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                         // Warnings
                         if (res.warnings.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFF57C00))
+                            AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                             res.warnings.forEach { warning ->
-                                AppTextBlock(warning, fontSize = 11.sp, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
                         // Code notes
                         if (res.codeNotes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            AppText(stringResource(R.string.steel_code_notes), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.primary)
                             res.codeNotes.forEach { note ->
-                                AppTextBlock(note, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+                                AppTextBlock(note, fontSize = AppFontSize.Caption, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
 
                         // Calculation formulas
                         Spacer(modifier = Modifier.height(8.dp))
-                        AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                        AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
                         val throat = 0.707 * res.weldSize
                         FormulaText("φRn = φ × Fw × Aw = 0.75 × Fw × throat × length")
                         FormulaText("Fw = 0.60 × FEXX (electrode tensile strength)")
@@ -2025,7 +2036,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                             FilterChip(
                                 selected = basePlateType == idx,
                                 onClick = { basePlateType = idx; bpResult = null },
-                                label = { AppText(name, fontSize = 11.sp) },
+                                label = { AppText(name, fontSize = AppFontSize.Caption) },
                                 modifier = Modifier.padding(end = 4.dp, bottom = 4.dp)
                             )
                         }
@@ -2041,7 +2052,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                     FilterChip(
                         selected = selectedCode == code,
                         onClick = { selectedCode = code },
-                        label = { AppText(code.name, fontSize = 11.sp) }
+                        label = { AppText(code.name, fontSize = AppFontSize.Caption) }
                     )
                 }
             }
@@ -2083,7 +2094,7 @@ fun BasePlateDesignTab(viewModel: SteelViewModel) {
                         SteelInputField(fy, stringResource(R.string.steel_fy_mpa), { fy = it }, Modifier.weight(1f))
                     }
 
-                    AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    AppText(stringResource(R.string.steel_anchor_bolt_grade), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Medium)
                     ExposedDropdownMenuBox(
                         expanded = expandedBoltGrade,
                         onExpandedChange = { expandedBoltGrade = !expandedBoltGrade }
@@ -2233,15 +2244,15 @@ private fun BasePlateConcentricResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = 11.sp, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
             // Calculation formulas for concentric base plate
             Spacer(modifier = Modifier.height(8.dp))
-            AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+            AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
             FormulaText("A_req = Pu / (φ × 0.85 × f'c × √(A2/A1))")
             FormulaText("tp = √(2 × Pu × λ² / (φ × Fy × B × L))")
             FormulaText("f_pu = P/(B×L) × (1 + 6e/B)")
@@ -2311,15 +2322,15 @@ private fun BasePlateEccentricResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = 11.sp, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
             // Calculation formulas for eccentric base plate
             Spacer(modifier = Modifier.height(8.dp))
-            AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+            AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
             FormulaText("f_max = P/(B×L) × (1 + 6e/L)")
             FormulaText("f_min = P/(B×L) × (1 - 6e/L)")
             FormulaText("tp = λ × √(2 × Pu × momentFactor / (0.9 × Fy × B × L))")
@@ -2379,15 +2390,15 @@ private fun BasePlatePocketResultCard(
 
             if (res.warnings.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFF57C00))
+                AppText(stringResource(R.string.steel_warnings), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                 res.warnings.forEach { warning ->
-                    AppTextBlock(warning, fontSize = 11.sp, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
+                    AppTextBlock(warning, fontSize = AppFontSize.Caption, color = Color(0xFFF57C00), modifier = Modifier.padding(top = 2.dp))
                 }
             }
 
             // Calculation formulas for pocket base plate
             Spacer(modifier = Modifier.height(8.dp))
-            AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+            AppText(stringResource(R.string.steel_calculation_formulas), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.secondary)
             FormulaText("tp = λ × √(2 × Pu / (0.9 × Fy × B × L))")
             FormulaText("Pocket depth = 1.5 × bolt diameter + 50 mm")
 
@@ -2453,7 +2464,7 @@ fun SteelStructureAndBOMTab(
                     Tab(
                         selected = selectedSubTab == index,
                         onClick = { selectedSubTab = index },
-                        text = { AppText(title, fontSize = 11.sp, role = AppTextRole.Caption) }
+                        text = { AppText(title, fontSize = AppFontSize.Caption, role = AppTextRole.Caption) }
                     )
                 }
             }
@@ -2488,7 +2499,7 @@ fun SteelStructureAndBOMTab(
                 else -> {
                     // Shop Drawing
                     val lastInputs = viewModel.getLastWarehouseInputs
-                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "HEB 300"
+                    val sectionName = finalResult?.mainFrame?.columnSection?.sectionName ?: "no section entered"
                     SteelShopDrawingPreview(
                         sectionName = sectionName,
                         memberLengthMm = (lastInputs?.span ?: 20.0) * 1000.0, // span is stored in metres
@@ -2536,7 +2547,7 @@ fun SteelResultCard(res: SteelMemberResult) {
             }
             if (!res.assessmentComplete) {
                 res.incompleteReasons.forEach { reason ->
-                    AppText("PRELIMINARY: $reason", color = Color(0xFFEF6C00), style = MaterialTheme.typography.bodySmall)
+                    AppText("Not computed: $reason", color = Color(0xFFEF6C00), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -2573,7 +2584,7 @@ fun SteelInputField(value: String, label: String, onValueChange: (String) -> Uni
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { AppText(label, fontSize = 12.sp) },
+            label = { AppText(label, fontSize = AppFontSize.Small) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),
@@ -2603,8 +2614,8 @@ private fun UtilizationBar(label: String, utilization: Double) {
     }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            AppText("$label — ${stringResource(R.string.steel_utilization_ratio)}", fontSize = 12.sp)
-            AppText("${String.format("%.0f", utilization * 100)}%", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            AppText("$label — ${stringResource(R.string.steel_utilization_ratio)}", fontSize = AppFontSize.Small)
+            AppText("${String.format("%.0f", utilization * 100)}%", fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(2.dp))
         Box(
@@ -2629,9 +2640,9 @@ fun PropertyLine(label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
         Box(modifier = Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
         Spacer(Modifier.width(6.dp))
-        AppText(label, fontSize = 11.sp, color = Color.Gray)
+        AppText(label, fontSize = AppFontSize.Caption, color = Color.Gray)
         Spacer(Modifier.weight(1f))
-        AppText(value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        AppText(value, fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold)
     }
 }
 }
@@ -2667,7 +2678,7 @@ fun SteelFrameVisualizer(
     )
 
     Column(modifier = modifier.fillMaxWidth()) {
-        AppText(stringResource(R.string.steel_structural_visualization), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+        AppText(stringResource(R.string.steel_structural_visualization), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
         Spacer(modifier = Modifier.height(8.dp))
 
         ScrollableTabRow(selectedTabIndex = viewMode, edgePadding = 16.dp) {
@@ -2675,7 +2686,7 @@ fun SteelFrameVisualizer(
                 Tab(
                     selected = viewMode == index,
                     onClick = { viewMode = index },
-                    text = { AppText(title, fontSize = 10.sp, role = AppTextRole.Caption) }
+                    text = { AppText(title, fontSize = AppFontSize.Tiny, role = AppTextRole.Caption) }
                 )
             }
         }
@@ -2693,7 +2704,7 @@ fun SteelFrameVisualizer(
 
                 val inputs = inputs ?: SteelWarehouseInputs(
                     span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 9.0,
-                    baySpacing = 6.0, slope = 0.17, deadLoad = 0.25, liveLoad = 0.60, windLoad = 150.0
+                    baySpacing = 6.0, slope = 0.17, deadLoad = 0.25, liveLoad = 0.60
                 )
                 val spanPx = ((inputs.span * 8.0).toFloat()).coerceIn(100f, w - 100f)
                 val heightPx = ((inputs.eaveHeight * 25.0).toFloat()).coerceIn(80f, h - 100f)
@@ -2831,7 +2842,7 @@ fun SteelConnectionDetailVisualizer(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        AppText(stringResource(R.string.steel_connection_details), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+        AppText(stringResource(R.string.steel_connection_details), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(
@@ -2943,7 +2954,7 @@ private fun ConnectionDetailPanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                AppText(title, fontWeight = FontWeight.Bold, color = color, fontSize = 13.sp)
+                AppText(title, fontWeight = FontWeight.Bold, color = color, fontSize = AppFontSize.Medium)
             }
             Divider()
             items.forEach { (label, value) ->
@@ -2952,14 +2963,14 @@ private fun ConnectionDetailPanel(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AppText(label, fontSize = 11.sp, color = Color(0xFF94A3B8))
-                    AppText(value, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    AppText(label, fontSize = AppFontSize.Caption, color = Color(0xFF94A3B8))
+                    AppText(value, fontSize = AppFontSize.Caption, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
             AppText(
                 if (isSafe) stringResource(R.string.steel_status_safe) else stringResource(R.string.steel_status_unsafe),
-                fontSize = 10.sp,
+                fontSize = AppFontSize.Tiny,
                 fontWeight = FontWeight.Bold,
                 color = if (isSafe) Color(0xFFEF6C00) else Color.Red
             )
@@ -2991,7 +3002,7 @@ fun SteelBOMTable(
     val totalWeightKg = result.totalWeight * 1000.0
 
     Column(modifier = modifier.fillMaxWidth()) {
-        AppText(stringResource(R.string.steel_bill_of_materials), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+        AppText(stringResource(R.string.steel_bill_of_materials), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
         Spacer(modifier = Modifier.height(8.dp))
 
         // A LazyColumn here would sit inside the verticalScroll Column of
@@ -3014,37 +3025,23 @@ fun SteelBOMTable(
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_columns),
-                quantity = "${(inputs.length / inputs.baySpacing).toInt() + 1}",
+                quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
                 weight = "not itemised",
-                section = result.mainFrame.columnSection.sectionName
+                section = result.mainFrame.columnSection?.sectionName ?: "not designed"
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_rafters),
-                quantity = "${(inputs.length / inputs.baySpacing).toInt() + 1}",
+                quantity = "${Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) + 1}",
                 weight = "not itemised",
                 section = result.mainFrame.rafterSection.sectionName
             )
 
             BOMRow(
                 item = stringResource(R.string.steel_bom_purlins),
-                quantity = "${(inputs.span / 1.5).toInt() * ((inputs.length / inputs.baySpacing).toInt() + 1)}",
+                quantity = "${result.secondaryMembers.purlinCount}",
                 weight = "not itemised",
-                section = result.secondaryMembers.purlinSection.sectionName
-            )
-
-            BOMRow(
-                item = stringResource(R.string.steel_bom_girts),
-                quantity = "${(inputs.eaveHeight / 1.5).toInt() * 2 * ((inputs.length / inputs.baySpacing).toInt() + 1)}",
-                weight = "not itemised",
-                section = result.secondaryMembers.girtSection.sectionName
-            )
-
-            BOMRow(
-                item = stringResource(R.string.steel_bom_plates),
-                quantity = "${result.mainFrame.basePlateBoltsCount * 4}",
-                weight = "not itemised",
-                section = "${result.mainFrame.basePlateThickness.toInt()} mm"
+                section = result.secondaryMembers.purlinSection?.sectionName ?: "not designed"
             )
 
             Divider()
@@ -3054,8 +3051,8 @@ fun SteelBOMTable(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppText(stringResource(R.string.steel_bom_total), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
-                AppText("${String.format("%.1f", totalWeightKg)} kg", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF1E3A8A))
+                AppText(stringResource(R.string.steel_bom_total), fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
+                AppText("${String.format("%.1f", totalWeightKg)} kg", fontWeight = FontWeight.ExtraBold, fontSize = AppFontSize.Body, color = Color(0xFF1E3A8A))
             }
         }
     }
@@ -3069,16 +3066,16 @@ private fun BOMRow(item: String, quantity: String, weight: String, section: Stri
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            AppText(item, fontSize = 13.sp, color = Color(0xFF1E293B))
+            AppText(item, fontSize = AppFontSize.Medium, color = Color(0xFF1E293B))
         }
         Column {
-            AppText(quantity, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(quantity, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
         }
         Column {
-            AppText(weight, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(weight, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
         }
         Column {
-            AppText(section, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
+            AppText(section, fontSize = AppFontSize.Small, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
         }
     }
 }
@@ -3112,7 +3109,7 @@ fun SteelMomentFrameAnalyzer(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        AppText(stringResource(R.string.steel_moment_frame_analysis), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+        AppText(stringResource(R.string.steel_moment_frame_analysis), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(
@@ -3207,7 +3204,7 @@ fun SteelShopDrawingPreview(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        AppText(stringResource(R.string.steel_shop_drawing), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+        AppText(stringResource(R.string.steel_shop_drawing), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = MaterialTheme.colorScheme.primary)
         Spacer(modifier = Modifier.height(8.dp))
 
         Card(

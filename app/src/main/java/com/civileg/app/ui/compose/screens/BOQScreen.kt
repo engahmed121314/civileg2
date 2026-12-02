@@ -35,12 +35,16 @@ import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.ecp.TrialRunManager
 import com.civileg.app.db.DesignType
+import com.civileg.app.db.quantitiesProvisional
+import com.civileg.app.db.isPriced
+import com.civileg.app.db.pricedCost
 import com.civileg.app.domain.entities.BoqCategory
 import com.civileg.app.utils.EstimationEngine
 import com.civileg.app.shared.reporting.PdfGenerator
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
+import com.civileg.app.ui.compose.components.common.localizedBoqText
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
 import com.civileg.app.viewmodel.BOQViewModel
@@ -76,7 +80,7 @@ fun BOQScreen(
                 title = { AppText(stringResource(R.string.screen_boq_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -292,8 +296,9 @@ fun DesignsBOQContent(
                     projects.forEach { project -> Tab(selected = project.id == selectedProjectId, onClick = { selectedProjectId = project.id; selectedDesignId = -1L; boqViewModel.clearResult() }, text = { AppText(project.name) }) }
                 }
             }
-            item { TotalCostCard(projectDesigns.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }) }
+            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.pricedCost() }, projectDesigns.none { it.isPriced() }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }, projectDesigns.any { it.type == DesignType.FLAT_SLAB }) }
             item {
+                Column {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppButton(
                         label = stringResource(R.string.boq_export_pdf),
@@ -308,7 +313,7 @@ fun DesignsBOQContent(
                     )
                     if (elementBoqItems.isNotEmpty()) {
                         AppButton(
-                            label = "Export BOQ",
+                            label = stringResource(R.string.boq_export_design),
                             onClick = {
                                 val items = elementBoqItems
                                 val file = PdfGenerator.generateBOQReport(context, "${selectedDesign?.name ?: "Design"} BOQ", elementBoqTotal, items.filter { it.category == BoqCategory.CONCRETE }.sumOf { it.quantity }, items.filter { it.category == BoqCategory.REINFORCEMENT }.sumOf { it.quantity }, items.map { it.description to it.total })
@@ -318,9 +323,10 @@ fun DesignsBOQContent(
                             icon = Icons.Default.Description
                         )
                     }
+                    }
 
                     AppButton(
-                        label = "Executive Dashboard",
+                        label = stringResource(R.string.boq_executive_dashboard),
                         onClick = { onNavigateToSummary(selectedProjectId) },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         icon = Icons.Default.Analytics,
@@ -330,7 +336,7 @@ fun DesignsBOQContent(
 
                     Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
-                            label = "Execution Logs",
+                            label = stringResource(R.string.execution_logs_title),
                             onClick = { onNavigateToExecution(selectedProjectId) },
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Construction,
@@ -339,7 +345,7 @@ fun DesignsBOQContent(
                             fontSize = 12.sp
                         )
                         AppButton(
-                            label = "Master BBS",
+                            label = stringResource(R.string.boq_master_bbs),
                             onClick = { onNavigateToMasterBbs(selectedProjectId) },
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.GridOn,
@@ -363,7 +369,7 @@ fun DesignsBOQContent(
                     item { Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                 } else if (elementBoqItems.isNotEmpty()) {
                     item {
-                        AppText("${selectedDesign?.name ?: "Design"} — Detailed BOQ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                        AppText(stringResource(R.string.boq_detailed_title, selectedDesign?.name ?: stringResource(R.string.boq_design_default)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                     }
                     item {
                         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))) {
@@ -371,16 +377,16 @@ fun DesignsBOQContent(
                                 elementBoqItems.forEach { item ->
                                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            AppText(item.description, style = MaterialTheme.typography.bodySmall)
-                                            AppText("${"%.3f".format(item.quantity)} ${item.unit} × ${"%,.0f".format(item.unitPrice)}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                            AppText(localizedBoqText(item.description), style = MaterialTheme.typography.bodySmall)
+                                            AppText(if (item.unitPrice > 0.0) "${"%.3f".format(item.quantity)} ${item.unit} × ${"%,.0f".format(item.unitPrice)}" else "${"%.3f".format(item.quantity)} ${item.unit}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                                         }
-                                        AppText(String.format(Locale.US, "%,.0f EGP", item.total), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                        AppText(if (item.unitPrice > 0.0) String.format(Locale.US, "%,.0f EGP", item.total) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                                     }
                                     HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
                                 }
                                 Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    AppText("Total", fontWeight = FontWeight.Bold)
-                                    AppText(String.format(Locale.US, "%,.0f EGP", elementBoqTotal), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                                    AppText(stringResource(R.string.total), fontWeight = FontWeight.Bold)
+                                    AppText(if (elementBoqItems.any { it.unitPrice > 0.0 }) String.format(Locale.US, "%,.0f EGP", elementBoqTotal) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -402,7 +408,12 @@ private fun exportEstimationPdf(context: Context, result: EstimationEngine.Estim
 
 private fun exportProjectBOQPdf(context: Context, name: String, designs: List<com.civileg.app.db.Design>) {
     try {
-        val file = PdfGenerator.generateBOQReport(context, name, designs.sumOf { it.totalCost }, designs.sumOf { it.concreteVolume }, designs.sumOf { it.steelWeight }, designs.map { it.name to it.totalCost })
+        // Steel warehouse designs are excluded from the totals and the per-design cost list: their cost is NOT ISSUED and their steel weight is PARTIAL.
+        val priced = designs.filter { it.type != DesignType.STEEL_WAREHOUSE }
+        val flatSlabIn = priced.any { it.type == DesignType.FLAT_SLAB }
+        // Steel total leaves out flat-slab steel (withheld) and designs with provisional quantities.
+        val steelKnown = priced.filter { it.type != DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
+        val file = PdfGenerator.generateBOQReport(context, if (flatSlabIn) name + " (PARTIAL: excludes flat-slab steel and cost, NOT ISSUED)" else name, priced.sumOf { it.pricedCost() }, priced.sumOf { it.concreteVolume }, steelKnown, priced.map { (if (it.type == DesignType.FLAT_SLAB) it.name + " (steel/cost NOT ISSUED)" else it.name) to it.pricedCost() })
         sharePdf(context, file)
     } catch (e: Exception) { Toast.makeText(context, context.getString(R.string.boq_export_failed_title), Toast.LENGTH_SHORT).show() }
 }
@@ -522,18 +533,19 @@ fun DesignBOQCard(design: com.civileg.app.db.Design, isSelected: Boolean = false
                 AppText(design.name, fontWeight = FontWeight.Bold)
                 AppText(design.type.name, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
-            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else String.format(Locale.US, "%,.0f EGP", design.totalCost), fontWeight = FontWeight.Black)
+            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else if (design.type == DesignType.FLAT_SLAB) "Steel/cost NOT ISSUED" else if (!design.isPriced()) stringResource(R.string.boq_not_priced) else String.format(Locale.US, "%,.0f EGP", design.pricedCost()), fontWeight = FontWeight.Black)
         }
     }
 }
 
 @Composable
-fun TotalCostCard(cost: Double, excludesSteelWarehouse: Boolean = false) {
+fun TotalCostCard(cost: Double, notPriced: Boolean, excludesSteelWarehouse: Boolean = false, excludesFlatSlab: Boolean = false) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(24.dp)) {
             AppText(stringResource(R.string.boq_total_saved_cost), color = Color.White.copy(alpha = 0.8f))
-            AppText(String.format(Locale.US, "%,.0f EGP", cost), color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-            if (excludesSteelWarehouse) AppText("Excludes steel warehouse cost: NOT ISSUED", color = Color.White.copy(alpha = 0.8f))
+            AppText(if (notPriced) stringResource(R.string.boq_not_priced) else String.format(Locale.US, "%,.0f EGP", cost), color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+            if (excludesSteelWarehouse) AppText(stringResource(R.string.boq_excludes_steel_warehouse), color = Color.White.copy(alpha = 0.8f))
+            if (excludesFlatSlab) AppText(stringResource(R.string.boq_partial_flat_slab), color = Color.White.copy(alpha = 0.8f))
         }
     }
 }

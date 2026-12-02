@@ -61,7 +61,7 @@ class ACIJoistSlab : HordiSlabDesign {
         val m = fy / (0.85 * fc)
         val rho = if (m > 0) (1.0 / m) * (1 - sqrt(max(0.0, 1 - 2 * m * Rn / fy))) else 0.0
         val astRaw = rho * b * d
-        // C-33: ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin, printed p.67): As,min = greater of
+        // C-33: ACI 318M-14 9.6.1.2 (SBC 304-CR-2018 twin): As,min = greater of
         // 0.25*sqrt(fc')/fy and 1.4/fy, times bw*d of the rib web. The 4/3-relief of
         // 9.6.1.3 is not applied (conservative).
         val asMin = max(0.25 * sqrt(fc) / fy, 1.4 / fy) * bw * d
@@ -90,27 +90,26 @@ class ACIJoistSlab : HordiSlabDesign {
         }
         
         // Shear Design
-        val Vc = 0.17 * sqrt(fc) * bw * d / 1000.0
-        val phiVc = 0.75 * 1.1 * Vc
+        // SHEAR NOT ASSESSED: the 0.17*sqrt(f'c) and 1.1 joist factor are not sourced to the SBC 304-CR-2018 text
+        // supplied for this project, and no conversion by analogy is made.
+        val phiVc = Double.NaN
+        val shearWarning = "Shear capacity NOT ASSESSED: ACI-basis formula not sourced to the supplied SBC 304-CR-2018 text; design shear ${String.format("%.1f", designShear)} kN is unchecked"
 
         // ── Serviceability — ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy l/h ──
-        // (supplied bilingual ACI translation, vol 1 code page 211; TOC provenance
+        // (supplied bilingual ACI translation; TOC provenance
         // matched to the official ACI 318M-14 preview per independent recovery check)
         val serv = HordiDeemedToSatisfy.aci(span, h, fy, supportCondition, loadingApplicability)
         val servNotes = mutableListOf<String>()
         val servWarnings = mutableListOf<String>()
         if (!serv.evaluated) {
-            servNotes.add("ACI 318M-14: " + serv.summary)
+            servWarnings.add("Deflection not assessed: " + serv.summary)
         } else if (!serv.safe) {
             servWarnings.add("Deflection deemed-to-satisfy FAILED: " + serv.summary + " — increase depth or satisfy ACI 318M-14 9.3.2 calculated deflection limits")
         } else {
             servNotes.add("Deflection deemed-to-satisfy PASS: " + serv.summary)
         }
 
-        val isSafe = isGeometrySafe && designShear <= phiVc && chosenCount > 0 && (!serv.evaluated || serv.safe)
-
-        val flexureUtil = if (asProvided > 0) astRequired / asProvided else 2.0
-        val shearUtil = if (phiVc > 0) designShear / phiVc else 0.0
+        val isSafe = false // shear not assessed (no sourced ACI joist shear formula), so never a pass
 
         return SlabDesignResult(
             requiredReinforcement = astRequired,
@@ -120,8 +119,8 @@ class ACIJoistSlab : HordiSlabDesign {
             minThickness = h,
             shearCapacity = phiVc,
             isSafe = isSafe,
-            utilizationRatio = max(flexureUtil, shearUtil),
-            warnings = fitWarnings + servWarnings,
+            utilizationRatio = 0.0, // shear not assessed: no demand/capacity ratio is reported
+            warnings = fitWarnings + servWarnings + shearWarning,
             codeNotes = listOf(
                 "Effective depth d = h - coverMm - mainBarDiaMm/2 = h - ${(coverMm + mainBarDiaMm / 2.0).toInt()} mm (caller inputs; previously fixed h - 25); linkDiaMm=${linkDiaMm.toInt()} accepted, not used in this effective-depth convention",
                 "As,min (ACI 318M-14 9.6.1.2) = ${asMin.toInt()} mm2/rib ${if (minGoverns) "GOVERNS" else "(flexure governs)"}",
@@ -129,7 +128,8 @@ class ACIJoistSlab : HordiSlabDesign {
             ) + servNotes,
             bondClassAssessed = false, // bar surface/bond not assessed by this engine
             barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
-            serviceabilityAssessed = serv.assessed // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
+            serviceabilityAssessed = serv.assessed, // ACI 318M-14 Table 9.3.1.1 deemed-to-satisfy when support+loading explicitly declared
+            assessedFailure = !isGeometrySafe || (serv.evaluated && !serv.safe)
         )
     }
 }

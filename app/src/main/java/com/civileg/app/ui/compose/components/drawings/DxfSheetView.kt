@@ -1,0 +1,320 @@
+package com.civileg.app.ui.compose.components.drawings
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.civileg.app.utils.DxfDrawable
+import com.civileg.app.utils.DxfExporter
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * Draws a calculation-driven DXF sheet (the same [DxfDrawable] that the DXF/PDF export writes) inside the
+ * drawing card, so the screen shows the same marks, shapes and schedule as the exported sheet.
+ * The whole sheet is fitted inside the card frame. Pinch to zoom (1x to 8x), drag to pan while zoomed (the sheet never leaves
+ * the frame), double-tap to reset. Content is clipped to the card. At 1x a one-finger drag is not consumed, so the page still scrolls.
+ */
+internal class DxfSheetEntity(
+    val kind: Char,                 // L line/polyline, C circle, A arc, T text
+    val xs: DoubleArray,
+    val ys: DoubleArray,
+    val r: Double = 0.0,
+    val a0: Double = 0.0,
+    val a1: Double = 0.0,
+    val text: String = "",
+    val height: Double = 0.0,
+    val rotation: Double = 0.0,
+    val layer: String = "0",
+    val closed: Boolean = false
+)
+
+internal fun parseDxfSheet(dxf: String): List<DxfSheetEntity> {
+    val lines = dxf.split('\n').map { it.trimEnd('\r') }
+    val out = ArrayList<DxfSheetEntity>()
+    var inEntities = false
+    var type = ""
+    var data = ArrayList<Pair<Int, String>>()
+    fun flush() {
+        if (type.isEmpty()) return
+        val layer = data.firstOrNull { it.first == 8 }?.second?.trim() ?: "0"
+        fun num(code: Int) = data.firstOrNull { it.first == code }?.second?.trim()?.toDoubleOrNull() ?: 0.0
+        when (type) {
+            "LINE" -> out.add(DxfSheetEntity('L', doubleArrayOf(num(10), num(11)), doubleArrayOf(num(20), num(21)), layer = layer))
+            "LWPOLYLINE" -> {
+                val xs = data.filter { it.first == 10 }.mapNotNull { it.second.trim().toDoubleOrNull() }
+                val ys = data.filter { it.first == 20 }.mapNotNull { it.second.trim().toDoubleOrNull() }
+                val n = min(xs.size, ys.size)
+                if (n >= 2) {
+                    val flags = data.firstOrNull { it.first == 70 }?.second?.trim()?.toIntOrNull() ?: 0
+                    out.add(DxfSheetEntity('L', xs.take(n).toDoubleArray(), ys.take(n).toDoubleArray(), layer = layer, closed = (flags and 1) == 1))
+                }
+            }
+            "CIRCLE" -> out.add(DxfSheetEntity('C', doubleArrayOf(num(10)), doubleArrayOf(num(20)), r = num(40), layer = layer))
+            "ARC" -> out.add(DxfSheetEntity('A', doubleArrayOf(num(10)), doubleArrayOf(num(20)), r = num(40), a0 = num(50), a1 = num(51), layer = layer))
+            "TEXT", "MTEXT" -> {
+                val t = data.firstOrNull { it.first == 1 }?.second ?: ""
+                if (t.isNotBlank()) {
+                    val clean = t.replace("%%c", "\u00D8").replace("%%C", "\u00D8").replace("%%d", "\u00B0").replace("%%p", "\u00B1")
+                        .replace("\\P", " ")
+                        .let { u -> Regex("\\\\U\\+([0-9A-Fa-f]{4})").replace(u) { m -> m.groupValues[1].toInt(16).toChar().toString() } }
+                    out.add(DxfSheetEntity('T', doubleArrayOf(num(10)), doubleArrayOf(num(20)), text = clean, height = num(40), rotation = num(50), layer = layer))
+                }
+            }
+        }
+    }
+    var i = 0
+    while (i + 1 < lines.size) {
+        val code = lines[i].trim().toIntOrNull()
+        val value = lines[i + 1]
+        i += 2
+        if (code == null) continue
+        if (code == 0) {
+            if (inEntities) flush()
+            type = value.trim()
+            data = ArrayList()
+            if (type == "ENDSEC") { inEntities = false; type = "" }
+        } else if (code == 2 && value.trim() == "ENTITIES" && !inEntities && type == "SECTION") {
+            inEntities = true; type = ""
+        } else if (type.isNotEmpty()) {
+            data.add(code to value)
+        }
+    }
+    return out
+}
+
+private fun layerColor(layer: String): Color = when {
+    layer.contains("DOWEL") -> Color(0xFFFFA726)  // column dowels: own colour, not the grey that blends with outlines
+    layer.contains("REBAR_BOTTOM") -> Color(0xFFFF5A5A)
+    layer.contains("REBAR_TOP") -> Color(0xFF5AA0FF)
+    layer.contains("STAIR_CAGE") -> Color(0xFFFF9F1C)
+    layer.contains("STIRRUP") -> Color(0xFFC878FF)
+    layer.contains("DISTRIBUTION") -> Color(0xFF50DC50)
+    layer.contains("DIM") -> Color(0xFF50C8FF)
+    layer == "TEXT" -> Color(0xFFFFF08C)
+    layer.contains("SLAB") -> Color(0xFFE6E6E6)
+    else -> Color(0xFF9AA6B2)
+}
+
+internal fun dxfSheetBounds(entities: List<DxfSheetEntity>): DoubleArray {
+        val measure = android.graphics.Paint().apply { typeface = android.graphics.Typeface.MONOSPACE }
+        var x0 = Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
+        for (e in entities) {
+            for (k in e.xs.indices) {
+                x0 = min(x0, e.xs[k] - e.r); x1 = max(x1, e.xs[k] + e.r)
+                y0 = min(y0, e.ys[k] - e.r); y1 = max(y1, e.ys[k] + e.r)
+            }
+            if (e.kind == 'T') {
+                measure.textSize = (e.height * TEXT_SCALE).toFloat().coerceAtLeast(1f)
+                val tw = measure.measureText(e.text).toDouble()      // sheet units: 1 px per unit at scale 1
+                val rad = e.rotation * PI / 180.0
+                val ex = e.xs[0] + tw * cos(rad); val ey = e.ys[0] + tw * sin(rad)
+                x0 = min(x0, min(e.xs[0], ex)); x1 = max(x1, max(e.xs[0], ex) + e.height)
+                y0 = min(y0, min(e.ys[0], ey)); y1 = max(y1, max(e.ys[0], ey) + e.height)
+            }
+        }
+        return doubleArrayOf(x0, y0, x1, y1)
+}
+
+/** Card height (dp) that fits the whole sheet at the given card width, never above maxDp, so the card has no empty dark area below the sheet. */
+fun dxfSheetCardHeightDp(drawing: DxfDrawable, cardWidthDp: Float, maxDp: Int): Int {
+    val ents = runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
+    val b = dxfSheetBounds(ents)
+    if (!(b[2] > b[0] && b[3] > b[1])) return maxDp
+    val h = cardWidthDp * ((b[3] - b[1]) / (b[2] - b[0])).toFloat() + 24f + 64f
+    return min(maxDp.toFloat(), h).toInt().coerceAtLeast(200)
+}
+
+@Composable
+fun DxfSheetView(drawing: DxfDrawable, modifier: Modifier = Modifier.fillMaxSize()) {
+    val density = LocalDensity.current.density
+    val entities = remember(drawing) {
+        runCatching { parseDxfSheet(DxfExporter().renderToString(drawing)) }.getOrDefault(emptyList())
+    }
+    // Text drawn in monospace at (height * 1.2) px per sheet unit at scale 1. The width is measured, not estimated.
+    val bounds = remember(entities) { dxfSheetBounds(entities) }
+    var zoom by remember { mutableStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }   // offset of the sheet centre from the frame centre, in px
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    val pad = 12f * density
+    val valid = bounds[2] > bounds[0] && bounds[3] > bounds[1]
+    val sheetW = if (valid) (bounds[2] - bounds[0]).toFloat() else 1f
+    val sheetH = if (valid) (bounds[3] - bounds[1]).toFloat() else 1f
+
+    fun fitScale(vs: IntSize): Float =
+        min((vs.width - 2 * pad) / sheetW, (vs.height - 2 * pad) / sheetH).coerceAtLeast(1e-6f)
+
+    // Keep the sheet inside the frame: when it is smaller than the frame it is centred, otherwise its edges cannot pass the frame edges.
+    fun clampPan(p: Offset, z: Float, vs: IntSize): Offset {
+        val cw = sheetW * fitScale(vs) * z + 2 * pad
+        val ch = sheetH * fitScale(vs) * z + 2 * pad
+        val mx = max(0f, (cw - vs.width) / 2f)
+        val my = max(0f, (ch - vs.height) / 2f)
+        return Offset(p.x.coerceIn(-mx, mx), p.y.coerceIn(-my, my))
+    }
+
+    // The sheet is an English drawing: lay it out left to right even inside the Arabic (RTL) screens.
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+    ) {
+    BoxWithConstraints(modifier = modifier.clipToBounds()) {
+    // The canvas is only as tall as the fitted sheet (never taller than the card), pinned to the top of the card, so the
+    // sheet is not centred in a card that runs below the screen.
+    val canvasH = min(maxHeight.value, maxWidth.value * sheetH / sheetW + 24f + 64f).dp
+    Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(canvasH).clipToBounds()) {
+    Canvas(
+        modifier = Modifier.fillMaxSize()
+            .clipToBounds()
+            .onSizeChanged { viewSize = it }
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero })
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val ev = awaitPointerEvent(PointerEventPass.Main)
+                        val multi = ev.changes.count { it.pressed } > 1
+                        // Only take the gesture for two fingers, or one finger while zoomed in. A one-finger drag at 1x keeps scrolling the page.
+                        if (viewSize.width > 0 && (multi || zoom > 1.001f)) {
+                            val zc = ev.calculateZoom()
+                            val pc = ev.calculatePan()
+                            if (zc != 1f || pc != Offset.Zero) {
+                                val newZoom = (zoom * zc).coerceIn(1f, 8f)
+                                val applied = newZoom / zoom
+                                val c = ev.changes.fold(Offset.Zero) { a, ch -> a + ch.position } / ev.changes.size.toFloat() -
+                                    Offset(viewSize.width / 2f, viewSize.height / 2f)
+                                val moved = c - (c - pan) * applied + pc
+                                zoom = newZoom
+                                pan = clampPan(moved, newZoom, viewSize)
+                                ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        }
+                    } while (ev.changes.any { it.pressed })
+                }
+            }
+    ) {
+        if (entities.isEmpty() || !valid) return@Canvas
+        val sc = fitScale(IntSize(size.width.toInt(), size.height.toInt())) * zoom
+        val p = clampPan(pan, zoom, IntSize(size.width.toInt(), size.height.toInt()))
+        val ox = (size.width - sheetW * sc) / 2f + p.x
+        val oy = (size.height - sheetH * sc) / 2f + p.y
+        fun px(x: Double) = ox + ((x - bounds[0]).toFloat()) * sc
+        fun py(y: Double) = size.height - oy - ((y - bounds[1]).toFloat()) * sc
+        val stroke = max(1.2f, 0.6f * density)
+        val minText = 2f * density
+        val paint = android.graphics.Paint().apply { isAntiAlias = true; typeface = android.graphics.Typeface.MONOSPACE }
+        for (e in entities) {
+            val color = layerColor(e.layer)
+            when (e.kind) {
+                'L' -> {
+                    val path = androidx.compose.ui.graphics.Path()
+                    for (k in e.xs.indices) {
+                        if (k == 0) path.moveTo(px(e.xs[k]), py(e.ys[k])) else path.lineTo(px(e.xs[k]), py(e.ys[k]))
+                    }
+                    if (e.closed) path.close()
+                    drawPath(path, color, style = Stroke(width = if (e.layer.contains("DOWEL")) stroke * 2.6f else stroke))
+                }
+                'C' -> drawCircle(color, radius = max(1.2f * density, (e.r * sc).toFloat()), center = Offset(px(e.xs[0]), py(e.ys[0])), style = Stroke(width = if (e.layer.contains("DOWEL")) stroke * 2.6f else stroke))
+                'A' -> {
+                    var a1 = e.a1
+                    if (a1 < e.a0) a1 += 360.0
+                    val path = androidx.compose.ui.graphics.Path()
+                    val steps = 24
+                    for (k in 0..steps) {
+                        val a = (e.a0 + (a1 - e.a0) * k / steps) * PI / 180.0
+                        val x = px(e.xs[0] + e.r * cos(a)); val y = py(e.ys[0] + e.r * sin(a))
+                        if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    drawPath(path, color, style = Stroke(width = stroke))
+                }
+                'T' -> {
+                    val textPx = max(minText, (e.height * sc * TEXT_SCALE).toFloat())
+                    paint.color = color.toArgb()
+                    paint.textSize = textPx
+                    var tx = px(e.xs[0]); val ty = py(e.ys[0])
+                    // The minimum text size can be wider than its slot at 1x; pull an unrotated line back inside the frame
+                    // (only at 1x, so zoomed views keep text at its anchor).
+                    if (zoom <= 1.001f && e.rotation == 0.0) {
+                        val tw = paint.measureText(e.text)
+                        tx = min(tx, size.width - pad - tw).coerceAtLeast(pad / 2f)
+                        // A line longer than the whole frame is shrunk to fit it at 1x (zoom in to read it).
+                        if (tw > size.width - pad) paint.textSize = textPx * (size.width - pad) / tw
+                    }
+                    val nc = drawContext.canvas.nativeCanvas
+                    nc.save()
+                    nc.rotate(-e.rotation.toFloat(), tx, ty)
+                    nc.drawText(e.text, tx, ty, paint)
+                    nc.restore()
+                }
+            }
+        }
+    }
+    // Buttons for zoom without a pinch (also used by the launch evidence): zoom in, zoom out, reset.
+    if (!DxfSheetControls.hidden.value) Row(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
+        listOf("+", "-", "1:1").forEach { label ->
+            Text(
+                text = label, color = Color.White, fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                modifier = Modifier.padding(start = 6.dp).background(Color(0xCC1E2A38), RoundedCornerShape(6.dp))
+                    .clickable {
+                        val nz = when (label) { "+" -> (zoom * 1.6f).coerceAtMost(8f); "-" -> (zoom / 1.6f).coerceAtLeast(1f); else -> 1f }
+                        zoom = nz
+                        pan = if (nz <= 1.001f) Offset.Zero else clampPan(pan, nz, viewSize)
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+    }
+    }
+    }
+    }
+}
+
+/** Draw size of sheet text in px per sheet unit of text height at scale 1 (also used to measure the bounds). */
+private const val TEXT_SCALE = 1.2
+
+/** Set while a screen is captured for a PDF, so the zoom buttons are not printed into the report. */
+object DxfSheetControls {
+    val hidden = mutableStateOf(false)
+}

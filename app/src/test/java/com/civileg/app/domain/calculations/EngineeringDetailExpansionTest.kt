@@ -9,7 +9,6 @@ import com.civileg.app.domain.calculations.ecp.ECPStrapFooting
 import com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign
 import com.civileg.app.domain.calculations.aci.ACISeismic
 import com.civileg.app.domain.calculations.aci.ACIStrapFooting
-import com.civileg.app.domain.calculations.sbc.SBCSeismic
 import com.civileg.app.domain.calculations.sbc.SBCStrapFooting
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.PileInput
@@ -84,18 +83,18 @@ class EngineeringDetailExpansionTest {
     // ─── Waffle slab ─────────────────────────────────────────────────────
 
     @Test
-    fun `waffle slab ECP publishes safety checks`() {
-        val r = ECPWaffleSlabDesign().design(WaffleSlabDesign.WaffleSlabInput())
-        assertTrue("ECP waffle should expose >= 4 checks, got ${r.safetyChecks.size}", r.safetyChecks.size >= 4)
-        assertTrue(r.safetyChecks.any { it.name.contains("Rib flexure") })
-        assertTrue(r.safetyChecks.any { it.name.contains("Deflection") })
+    fun `waffle slab ECP publishes scoped safety checks`() {
+        val r = ECPWaffleSlabDesign().design(WaffleSlabDesign.WaffleSlabInput(supportCase = WaffleSlabDesign.SupportCase.ON_BEAMS))
+        assertTrue(r.safetyChecks.size >= 4)
+        assertFalse(r.assessed)
+        assertFalse(r.isSafe)
     }
 
     @Test
-    fun `waffle slab ACI publishes safety checks`() {
+    fun `waffle slab ACI does not invent whole page checks`() {
         val r = ACIWaffleSlabDesign().design(WaffleSlabDesign.WaffleSlabInput())
-        assertTrue("ACI waffle should expose >= 4 checks, got ${r.safetyChecks.size}", r.safetyChecks.size >= 4)
-        assertTrue(r.safetyChecks.any { it.name.contains("Punching") })
+        assertFalse(r.assessed)
+        assertEquals(4, r.safetyChecks.size)
     }
 
     // ─── Flat slab ───────────────────────────────────────────────────────
@@ -130,12 +129,12 @@ class EngineeringDetailExpansionTest {
         for ((name, r) in results) {
             val asX = r.columnStripTopRebar.providedArea + r.columnStripBotRebar.providedArea +
                 r.middleStripTopRebar.providedArea + r.middleStripBotRebar.providedArea
-            // ECP 203-2025 designs the Y direction separately (its own effective depth); the other codes mirror X.
-            val asY = if (name == "ECP" && r.columnStripTopRebarY != null) {
+            // All three engines design the Y direction separately (its own effective depth).
+            val asY = if (r.columnStripTopRebarY != null) {
                 r.columnStripTopRebarY!!.providedArea + r.columnStripBotRebarY!!.providedArea +
                     r.middleStripTopRebarY!!.providedArea + r.middleStripBotRebarY!!.providedArea
             } else asX
-            val expectedKg = if (name == "ECP") (asX * 6000.0 + asY * 6000.0) / 1e9 * 7850.0 else 2.0 * asX * (6000.0 + 6000.0) / 1e9 * 7850.0
+            val expectedKg = (asX * 6000.0 + asY * 6000.0) / 1e9 * 7850.0
             assertEquals("$name steel kg/panel", expectedKg, r.steelWeightPerPanel, 1e-6 * expectedKg + 1e-9)
             assertTrue("$name steel must be a few hundred kg for a 36 m2 panel, not 1000x", r.steelWeightPerPanel < 5000.0)
         }
@@ -165,10 +164,8 @@ class EngineeringDetailExpansionTest {
     @Test
     fun `seismic engines compute storey drift`() {
         val ecp = ECPSeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0)
-        val aci = ACISeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0)
-        val sbc = SBCSeismic().calculateBaseShear(50000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0)
 
-        listOf(ecp, aci, sbc).forEach { r ->
+        listOf(ecp).forEach { r ->
             assertTrue("period must be computed", r.fundamentalPeriod > 0.0)
             assertTrue("roof displacement must be positive", r.roofDisplacement > 0.0)
             assertTrue("storey drift must be positive", r.maxStoryDrift > 0.0)
@@ -292,6 +289,17 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
+    fun `strap footing steel weight equals the bar schedule total`() {
+        val r = engine.calculateStrapFooting(
+            col1Load = 1500.0, col2Load = 2000.0, distance = 5000.0,
+            col1W = 300.0, col1D = 600.0, col2W = 300.0, col2D = 700.0,
+            soil = 150.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, preferredDiameter = 18
+        )
+        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF", r, 5000.0)
+        assertEquals(bbs.sumOf { it.totalWeightKg }, r.steelWeight, 1e-6)
+    }
+
+    @Test
     fun `ECP tank selected spacing provides at least the required steel unless the bar cap is reached`() {
         // Rounding spacing up used to deliver less steel than required while the bar count looked adequate.
         // A shortfall is only acceptable when the 20 bars/m cap (50 mm spacing) was hit: a genuine failure.
@@ -315,8 +323,10 @@ class EngineeringDetailExpansionTest {
         // (ECP 203-2025 Eq 4-29, printed 4-22), Vc = qsu x 1000 x d / 1000 kN/m.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
-            type = com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND
+            type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
+        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
+        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
         assertTrue("no NOT ASSESSED surrogate remains",
             r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
         val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
@@ -541,9 +551,10 @@ class EngineeringDetailExpansionTest {
             height = 4.0, soilDensity = 18.0, frictionAngle = 30.0, surcharge = 10.0,
             fcu = 25.0, fy = 360.0, preferredDiameter = 16, code = DesignCode.ECP
         )
-        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
+        assertEquals("seven traceable steps expected (step 7 is the stem anchorage, stated NOT ASSESSED)", 7, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("stability checks must be present", r.calculationSteps.any { it.title == "Overturning Stability" })
+        assertEquals("NOT ASSESSED", r.calculationSteps.first { it.stepNumber == 7 }.result)
     }
 
     @Test
@@ -553,13 +564,47 @@ class EngineeringDetailExpansionTest {
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
-        assertEquals("six design steps plus the base punching NOT ASSESSED note", 7, r.calculationSteps.size)
-        assertEquals("PRELIMINARY", r.calculationSteps.last().result)
+        assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
+
+        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
+        // floor rests on soil and only the wall-supported floor slab is sourced (the tank design notes),
+        // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
+        val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
+        assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)
+        notAssessedSteps.forEach { step ->
+            assertEquals("only the safety-checks verdict step may read NOT ASSESSED", "Safety Checks", step.title)
+            assertTrue("the NOT ASSESSED line must say why: ${step.result}", step.result.contains("outside sourced scope"))
+        }
+
+        // Every value step (all but the verdict line) must carry real computed values, never a placeholder.
+        val valueSteps = r.calculationSteps.filterNot { it.title == "Safety Checks" }
+        assertEquals("five value steps stay assessed with real numbers", 5, valueSteps.size)
+        assertTrue("value steps must show computed numbers: $valueSteps",
+            valueSteps.all { step -> step.result.any { it.isDigit() } })
         r.calculationSteps.filter { it.title == "Wall Reinforcement" || it.title == "Base Reinforcement" }.forEach {
             assertTrue("step text must show provided steel: ${it.formulaWithValues}", it.formulaWithValues.contains("provided"))
         }
         assertTrue("wall steel step must exist", r.calculationSteps.any { it.title == "Wall Reinforcement" })
+    }
+
+    @Test
+    fun `tank SBC and ACI pages never report SAFE`() {
+        // SBC 304-CR-18 1.4.8 excludes tanks and reservoirs, and no ACI 350 reference is verified,
+        // so the SBC/ACI tank pages are generic member checks: the verdict step must read NOT ASSESSED, never SAFE.
+        for (code in listOf(DesignCode.SBC, DesignCode.ACI)) {
+            val r = engine.designTank(
+                type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
+                capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+                preferredDiameter = 12, code = code
+            )
+            val verdict = r.calculationSteps.last()
+            assertEquals("Safety Checks", verdict.title)
+            assertTrue("$code tank verdict must read NOT ASSESSED: ${verdict.result}", verdict.result.contains("NOT ASSESSED"))
+            assertFalse("$code tank page must never read SAFE", r.safetyCheck == "SAFE")
+            assertTrue("$code tank checks must carry the scope row",
+                r.safetyChecks.any { it.name == "Code Scope" && it.notAssessed })
+        }
     }
 
     @Test

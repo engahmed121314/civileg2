@@ -79,7 +79,8 @@ class PileFoundationViewModel @Inject constructor(
         capConcreteCover: Double,
         columnWidth: Double,
         columnLength: Double,
-        code: DesignCode = DesignCode.ECP
+        code: DesignCode = DesignCode.ECP,
+        loadCase: com.civileg.app.domain.PileLoadCase = com.civileg.app.domain.PileLoadCase.NORMAL
     ) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -127,7 +128,8 @@ class PileFoundationViewModel @Inject constructor(
                     scourDepth = scourDepth,
                     capConcreteCover = capConcreteCover,
                     columnWidth = columnWidth,
-                    columnLength = columnLength
+                    columnLength = columnLength,
+                    loadCase = loadCase
                 )
 
                 val res = designEngine.designPile(input)
@@ -219,19 +221,56 @@ class PileFoundationViewModel @Inject constructor(
                     "Settlement" to "${"%.2f".format(settlement.totalSettlement)} mm",
                     "Lateral Capacity" to "${"%.1f".format(res.lateralCapacity)} kN",
                     "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
+                    "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
+                    "Cap Steel" to "${"%.1f".format(cap.steelWeight)} kg",
                     "Pile Rebar" to reinf.barString,
+                    "Warnings" to (if (res.warnings.isEmpty()) "none" else res.warnings.joinToString("; ")),
                     "Qualification" to res.qualificationNotes.joinToString(" ")
                 )
 
-                val safetyChecks = res.warnings.map { w ->
+                // PILE-CHK-1: engine warnings (spacing, diameter, dragload) are notes, not failed checks with 0/0 values.
+                // The rows below are the real demand/capacity checks the engine uses for its verdict.
+                val safetyChecks = mutableListOf<GenericSafetyCheck>()
+                val loadPerPileKn = res.axialLoad / res.numberOfPiles
+                val axialDemandKn = loadPerPileKn + res.negativeSkinFriction
+                val axialCapKn = capacity.allowableCapacity * group.efficiencyFactor
+                safetyChecks.add(
                     GenericSafetyCheck(
-                        name = w, passed = false, calculated = 0.0, limit = 0.0, unit = ""
+                        name = "Axial capacity per pile (load + dragload)",
+                        // PILE-NA-1: rock/mixed capacity has no sourced method: never a pass, never a failure
+                        passed = !res.capacityNotAssessed && axialDemandKn <= axialCapKn,
+                        calculated = axialDemandKn,
+                        limit = axialCapKn,
+                        unit = "kN",
+                        notAssessed = res.capacityNotAssessed
                     )
-                }.toMutableList()
+                )
+                if (res.lateralLoad > 0.0) {
+                    safetyChecks.add(
+                        GenericSafetyCheck(
+                            name = "Lateral load (Broms)",
+                            passed = res.lateralLoad <= res.lateralCapacity,
+                            calculated = res.lateralLoad,
+                            limit = res.lateralCapacity,
+                            unit = "kN"
+                        )
+                    )
+                }
+                safetyChecks.add(
+                    GenericSafetyCheck(
+                        name = "Pile longitudinal steel",
+                        passed = !res.capChecksNotAssessed && res.pileReinforcement.isSafe,
+                        notAssessed = res.capChecksNotAssessed,
+                        calculated = 0.0,
+                        limit = 0.0,
+                        unit = ""
+                    )
+                )
                 safetyChecks.add(
                     GenericSafetyCheck(
                         name = "Punching Shear",
-                        passed = cap.punchingShearOk,
+                        passed = !res.capChecksNotAssessed && cap.punchingShearOk,
+                        notAssessed = res.capChecksNotAssessed,
                         calculated = cap.punchingShearStress,
                         limit = cap.punchingShearCapacity,
                         unit = "MPa"
@@ -240,7 +279,8 @@ class PileFoundationViewModel @Inject constructor(
                 safetyChecks.add(
                     GenericSafetyCheck(
                         name = "Beam Shear",
-                        passed = cap.beamShearOk,
+                        passed = !res.capChecksNotAssessed && cap.beamShearOk,
+                        notAssessed = res.capChecksNotAssessed,
                         calculated = cap.beamShearStress,
                         limit = cap.beamShearCapacity,
                         unit = "MPa"
@@ -258,7 +298,7 @@ class PileFoundationViewModel @Inject constructor(
 
                 val composeBitmap = pendingDrawingBitmap
                 pendingDrawingBitmap = null
-                val drawingBitmap = composeBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: composeBitmap ?: try {
                     PdfDrawingGenerator.generatePileDrawing(
                         pileDiameter = res.pileDiameterMm,
                         pileLength = res.pileLengthM,
@@ -296,7 +336,6 @@ class PileFoundationViewModel @Inject constructor(
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.pileRows(res, "PG1", excavationDepthM, workingSpaceM, blindingThicknessM),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

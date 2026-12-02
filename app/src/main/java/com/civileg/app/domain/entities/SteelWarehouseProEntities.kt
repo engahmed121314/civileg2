@@ -10,7 +10,8 @@ data class BOMItem(
     val quantity: Double,
     val unit: String,
     val weightKg: Double,
-    val totalCost: Double
+    /** null = NOT ISSUED (no verified unit rate). Never 0.0. */
+    val totalCost: Double?
 ) : Parcelable
 
 @Parcelize
@@ -29,7 +30,6 @@ data class SteelWarehouseProResult(
     val tensionZone: String,
     val notes: List<String>,
     val billOfMaterials: List<BOMItem> = emptyList(),
-    val totalCost: Double = 0.0,
-    val durationWeeks: Int = 0,
-    val safetyScore: Double = 0.0
+    /** null = NOT ISSUED (no verified unit rate). Duration and safety score were invented values and are removed. */
+    val totalCost: Double? = null
 ) : Parcelable

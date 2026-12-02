@@ -61,7 +61,8 @@ fun ProfessionalCombinedFootingDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    val codeLabel = designCode.version
+    val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps
+    val codeStatus = foundationCodeStatus(designCode)
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
@@ -133,8 +134,8 @@ fun ProfessionalCombinedFootingDrawing(
 
         // ── Responsive section separators & zone labels ───────
         if (viewMode == 0) {
-            drawCombinedSectionLabel(h * 0.015f, w, listOf("Plan", "Section", "Pressure", "Table"), cfg)
-            drawSectionSeparator(planTop - h * 0.01f, w, "PLAN / SECTION", cfg)
+            // (combined bracket label and separator pills removed: they overprinted the zone headings)
+            drawSectionSeparator(planTop - h * 0.01f, w, "", cfg)
         } else if (viewMode == 1) {
             drawZoneLabel(margin, planTop + 4f, "PLAN", cfg)
         } else if (viewMode == 2) {
@@ -239,7 +240,7 @@ fun ProfessionalCombinedFootingDrawing(
 
         // ── Section separator: plan → section ─────────────────
         if (viewMode == 0) {
-            drawSectionSeparator(secTop - h * 0.01f, w, "SECTION / PRESSURE", cfg)
+            drawSectionSeparator(secTop - h * 0.01f, w, "", cfg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -303,10 +304,11 @@ fun ProfessionalCombinedFootingDrawing(
 
             // Top reinforcement (if any)
             if (longTopCount > 0) {
-                val topBarCount = longTopCount.coerceIn(3, 14)
-                val topStep = (secSpanPx - 16f) / (topBarCount - 1)
+                // The engine's own bar count, no clamp (a clamp drew bars the design does not have).
+                val topBarCount = longTopCount
+                val topStep = if (topBarCount > 1) (secSpanPx - 16f) / (topBarCount - 1) else 0f
                 for (i in 0 until topBarCount) {
-                    val bx = sLeft + 8f + i * topStep
+                    val bx = if (topBarCount > 1) sLeft + 8f + i * topStep else sLeft + secSpanPx / 2f
                     drawRebarCircle(bx, sTop + 5f, longTopDia.toFloat(), secScale / 2f, barTopColor)
                 }
                 drawTextAnnotated("\u2462", sLeft + secSpanPx / 2f, sTop - 8f, barTopColor, cfg.dimTextSize, center = true, bold = true)
@@ -316,12 +318,15 @@ fun ProfessionalCombinedFootingDrawing(
             drawRect(color = concreteStroke, topLeft = Offset(sLeft, sTop), size = Size(secSpanPx, thickPx), style = Stroke(width = 2.5f))
 
             // Thickness dimension
-            drawVerticalDimension(sTop, sBottom, sRight, "t=${safeThick.toInt()}", dimColor, cfg.valueLabelTextSize, offset = 16f)
+            // line only; the value is drawn unrotated beside it (the helper's rotated text sat on the line)
+            drawVerticalDimension(sTop, sBottom, sRight, "", dimColor, cfg.valueLabelTextSize, offset = 10f)
+            drawTextAnnotated("t=${safeThick.toInt()}", sRight + 10f + 8f, (sTop + sBottom) / 2f + cfg.valueLabelTextSize * 0.35f, dimColor, cfg.valueLabelTextSize)
 
             // Cover
             val coverPx = (cover * secScale).toFloat().coerceIn(3f, 10f)
             drawLine(C.SafeGreen, Offset(sLeft + 15f, sBottom), Offset(sLeft + 15f, sBottom - coverPx), strokeWidth = 1f)
-            drawTextAnnotated("c=${cover.toInt()}", sLeft + 30f, sBottom - coverPx / 2f + 3f, C.SafeGreen, cfg.annotationTextSmall)
+            // left of the section, clear of the first bars and the bubble
+            drawTextAnnotated("c=${cover.toInt()}", sLeft - 10f - cfg.annotationTextSmall * 3.2f, sBottom - coverPx / 2f + 3f, C.SafeGreen, cfg.annotationTextSmall)
 
             // ══════════════════════════════════════════════════════════
             //  SOIL PRESSURE DIAGRAM (Trapezoidal)
@@ -336,7 +341,8 @@ fun ProfessionalCombinedFootingDrawing(
 
                 val maxP = if (soilPressureMax > 0) soilPressureMax.toFloat() else 250f
                 val minP = if (soilPressureMin > 0) soilPressureMin.toFloat() else 120f
-                val pressureScaleVal = if (maxP > 0) (pressH - 12f) / maxP else 0f
+                // leave room under the heading for the q_max label
+                val pressureScaleVal = if (maxP > 0) (pressH - 12f - cfg.valueLabelTextSize * 2f).coerceAtLeast(4f) / maxP else 0f
                 val maxBarH = maxP * pressureScaleVal
                 val minBarH = minP * pressureScaleVal
 
@@ -372,55 +378,89 @@ fun ProfessionalCombinedFootingDrawing(
         // ══════════════════════════════════════════════════════════
         //  REINFORCEMENT TABLE
         // ══════════════════════════════════════════════════════════
+        // ── Responsive title block ─────────────────────────────
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
+            drawingTitle = "Combined Footing Detail",
+            designCode = codeStatus,
+            right = w - cfg.margin * 0.3f,
+            bottom = h - cfg.margin * 0.3f,
+            cfg = cfg
+        )
         if (viewMode == 0 || viewMode == 3) {
             val tblLeft = margin
-            val tblWidth = w - 2 * margin
+            // the sheet block sits bottom-right: when the table would run under it, the table stops at the block's left edge
+            val tblRows = 2 + (if (longTopCount > 0) 1 else 0)
+            val tblBottomEst = tblTop + cfg.sectionLabelTextSize * 0.8f + maxOf(cfg.tableHeaderHeight, cfg.tableTextSize * 2.3f) + tblRows * maxOf(cfg.tableRowHeight, cfg.tableTextSize * 2.0f)
+            val tblWidth = if (tblBottomEst > blockTopLeft.y && blockTopLeft.x > margin * 3) blockTopLeft.x - margin * 2 else w - 2 * margin
 
-            val longSpacing = if (longBottomCount > 1) (widMm / (longBottomCount - 1)).toInt() else widMm.toInt()
-            val transSpacing = if (transBottomCount > 1) (lenMm / (transBottomCount - 1)).toInt() else lenMm.toInt()
-            val topSpacing = if (longTopCount > 1) (widMm / (longTopCount - 1)).toInt() else widMm.toInt()
+            // Centre spacing of n bars laid cover to cover: (dimension - 2 cover) / (n - 1), the same span the length column uses. The old
+            // dimension / (n - 1) over-stated it (131 mm for 17 bars over 2100 mm where the design is 125 mm, i.e. less steel than required).
+            fun spanSpacing(dimMm: Double, n: Int): Int = if (n > 1) ((dimMm - 2.0 * cover) / (n - 1)).toInt() else (dimMm - 2.0 * cover).toInt()
+            val longSpacing = spanSpacing(widMm, longBottomCount)
+            val transSpacing = spanSpacing(lenMm, transBottomCount)
+            val topSpacing = spanSpacing(widMm, longTopCount)
 
-            val headers = listOf("Mark", "Direction", "Dia (mm)", "Count", "Spacing (mm)", "Length (mm)")
+            val headers = listOf("No.", "Dir.", "Dia", "Qty", "Spc", "Len. mm")  // short headers: the table is narrowed beside the sheet block; Dia and Spc are in mm
             val colWidths = listOf(
                 tblWidth * 0.08f, tblWidth * cfg.tableHeightFraction, tblWidth * 0.14f,
                 tblWidth * 0.14f, tblWidth * 0.20f, tblWidth * cfg.tableHeightFraction
             )
+            val topLenMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover)
+            val topHookMm = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(longTopDia, footingThickness, cover)
+            val topLengthText = topLenMm.toInt().toString() + if (topHookMm > 0.0) "+" + topHookMm.toInt() else ""
             val rows = buildList {
-                add(listOf("\u2460", "Long. bottom", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), lenMm.toInt().toString()))
-                add(listOf("\u2461", "Trans. bottom", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), widMm.toInt().toString()))
+                add(listOf("\u2460", "Long.bot", longBottomDia.toInt().toString(), longBottomCount.toString(), longSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lenMm, cover).toInt().toString()))
+                add(listOf("\u2461", "Trans.bot", transBottomDia.toInt().toString(), transBottomCount.toString(), transSpacing.toString(), com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widMm, cover).toInt().toString()))
                 if (longTopCount > 0) {
-                    add(listOf("\u2462", "Long. top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), lenMm.toInt().toString()))
+                    add(listOf("\u2462", "Long.top", longTopDia.toInt().toString(), longTopCount.toString(), topSpacing.toString(), topLengthText))  // cover to cover + one hook: CombinedTopBar sources
                 }
             }
 
+            // sizes follow the text size (text is density-scaled, cfg row heights are not)
+            val tblRowH = maxOf(cfg.tableRowHeight, cfg.tableTextSize * 2.0f)
+            val tblHeadH = maxOf(cfg.tableHeaderHeight, cfg.tableTextSize * 2.3f)
             drawReinforcementTable(
-                x = tblLeft, y = tblTop,
+                x = tblLeft, y = tblTop + cfg.sectionLabelTextSize * 0.8f,
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
-                rowHeight = cfg.tableRowHeight,
-                headerHeight = cfg.tableHeaderHeight,
+                rowHeight = tblRowH,
+                headerHeight = tblHeadH,
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = cfg.dimTextSize
+                textSize = cfg.tableTextSize
             )
+            if (longTopCount > 0) {
+                // Source and bend statement for the top length (same text family as the PDF footnote and the DXF sheet).
+                val noteY = tblTop + cfg.sectionLabelTextSize * 0.8f + tblHeadH + rows.size * tblRowH + cfg.tableTextSize * 1.6f
+                // wrap to the table width so the notes never run under the sheet block (about 0.52 em per character)
+                val maxChars = maxOf(12, (tblWidth / (cfg.tableTextSize * 0.52f)).toInt())
+                val noteLines = wrapNote("\u2462 = cover to cover + one 90\u00b0 hook (12\u03c6, length after the +), no cut-off. Src: ECP 203-2025 Table 4-7; the design reference. No bend arc; not for fabrication.", maxChars)
+                noteLines.forEachIndexed { i, line ->
+                    drawTextAnnotated(line, tblLeft, noteY + i * cfg.tableTextSize * 1.3f, textColor, cfg.tableTextSize)
+                }
+            }
         } // end reinforcement table
 
-        // ── Responsive title block ─────────────────────────────
-        drawSheetAnnotations(
-            x = w - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = h - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
-
-            summary = resultSummary
-        )
-        drawResponsiveTitleBlock(
-            x = w - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = h - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
-            drawingTitle = "Combined Footing Detail",
-            designCode = codeLabel
+        drawNorthArrow(
+            x = w - cfg.margin * 2.5f,  // above the sheet block, right of the table (it used to sit on the last table cell)
+            y = blockTopLeft.y - cfg.annotationTextSmall * 2.4f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
+}
+
+/** Greedy word wrap by character count (pure, unit-tested). */
+internal fun wrapNote(text: String, maxChars: Int): List<String> {
+    val out = mutableListOf<String>()
+    var cur = StringBuilder()
+    for (word in text.split(' ')) {
+        if (cur.isNotEmpty() && cur.length + 1 + word.length > maxChars) { out.add(cur.toString()); cur = StringBuilder() }
+        if (cur.isNotEmpty()) cur.append(' ')
+        cur.append(word)
+    }
+    if (cur.isNotEmpty()) out.add(cur.toString())
+    return out
 }

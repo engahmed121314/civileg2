@@ -48,6 +48,8 @@ fun InteractionDiagramChart(
     val chartColors = ThemeColors.chartColors()
     val safeColor = ThemeColors.safeColor()
     val unsafeColor = ThemeColors.unsafeColor()
+    val txtAxisM = stringResource(R.string.chart_axis_moment)
+    val txtAxisP = stringResource(R.string.chart_axis_axial)
     
     Card(
         modifier = modifier,
@@ -57,7 +59,7 @@ fun InteractionDiagramChart(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(
-                "P-M Interaction Diagram",
+                stringResource(R.string.chart_pm_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -118,11 +120,11 @@ fun InteractionDiagramChart(
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
                     
-                    drawText("Moment (kN.m)", canvasWidth / 2, canvasHeight - 10f, textPaint)
+                    drawText(txtAxisM, canvasWidth / 2, canvasHeight - 10f, textPaint)
                     
                     save()
                     rotate(-90f, 20f, canvasHeight / 2)
-                    drawText("Axial Load (kN)", 20f, canvasHeight / 2, textPaint)
+                    drawText(txtAxisP, 20f, canvasHeight / 2, textPaint)
                     restore()
                 }
                 
@@ -184,9 +186,9 @@ fun InteractionDiagramChart(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                LegendItem(color = chartColors.firstOrNull() ?: Color.Blue, label = "Capacity")
-                LegendItem(color = safeColor, label = "Safe Zone")
-                LegendItem(color = Color.Red, label = "Current Load")
+                LegendItem(color = chartColors.firstOrNull() ?: Color.Blue, label = stringResource(R.string.chart_legend_capacity))
+                LegendItem(color = safeColor, label = stringResource(R.string.chart_legend_safe_zone))
+                LegendItem(color = Color.Red, label = stringResource(R.string.chart_legend_current_load))
             }
         }
     }
@@ -251,16 +253,16 @@ private fun InteractionPointDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { AppText("تفاصيل نقطة التحميل") },
+        title = { AppText(stringResource(R.string.chart_point_title)) },
         text = {
             Column {
-                AppText("الحمل المحوري: ${"%.1f".format(point.axialLoad)} kN")
-                AppText("العزم: ${"%.1f".format(point.moment)} kN.m")
-                AppText("الحالة: ${if (point.isSafe) "آمن" else "غير آمن"}")
+                AppText(stringResource(R.string.chart_point_axial, "%.1f".format(point.axialLoad)))
+                AppText(stringResource(R.string.chart_point_moment, "%.1f".format(point.moment)))
+                AppText(stringResource(R.string.chart_point_status, stringResource(if (point.isSafe) R.string.safe else R.string.unsafe)))
             }
         },
         confirmButton = {
-            AppButton(label = "Close", style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
+            AppButton(label = stringResource(R.string.close), style = AppButtonStyle.Text, fillMaxWidth = false, onClick = onDismiss)
         }
     )
 }

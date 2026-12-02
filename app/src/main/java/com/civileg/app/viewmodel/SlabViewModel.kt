@@ -70,7 +70,9 @@ class SlabViewModel @Inject constructor(
         val code: DesignCode, val type: CalculatorEngine.SlabType,
         val prestressForce: Double, val dropPanelThickness: Double, val columnSize: Double,
         val openingWidth: Double, val openingLength: Double,
-        val ribWidth: Double, val ribSpacing: Double
+        val ribWidth: Double, val ribSpacing: Double,
+        val exposureClass: Int = 1,
+        val deflectionConditionsConfirmed: Boolean = false
     )
 
     fun calculateSlabPro(
@@ -90,7 +92,11 @@ class SlabViewModel @Inject constructor(
         openingWidth: Double,
         openingLength: Double,
         ribWidth: Double,
-        ribSpacing: Double
+        ribSpacing: Double,
+        exposureClass: Int = 1,
+        deflectionConditionsConfirmed: Boolean = false,
+        unitPriceConcrete: Double? = null,
+        unitPriceSteel: Double? = null
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -109,7 +115,7 @@ class SlabViewModel @Inject constructor(
                 val stored = SlabStoredInputs(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,
                     code, type, prestressForce, dropPanelThickness, columnSize,
-                    openingWidth, openingLength, ribWidth, ribSpacing
+                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass, deflectionConditionsConfirmed
                 )
 
                 val res = calculatorEngine.designSlab(
@@ -118,7 +124,9 @@ class SlabViewModel @Inject constructor(
                     code = code, type = type, prestressForce = prestressForce,
                     dropPanelThickness = dropPanelThickness, columnSize = columnSize,
                     openingWidth = openingWidth, openingLength = openingLength,
-                    ribWidth = ribWidth, ribSpacing = ribSpacing
+                    ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
+                    deflectionConditionsConfirmed = deflectionConditionsConfirmed,
+                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel
                 )
                 
                 // Validate consistency & Dead Load logic
@@ -157,8 +165,44 @@ class SlabViewModel @Inject constructor(
         val res = _result.value ?: return null
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) return null
         val inputs = lastInputs ?: return null
+        if (res.type == CalculatorEngine.SlabType.SOLID && inputs.lx > 0.0 && inputs.ly > 0.0 && res.reinforcementMain.spacing > 0.0) {
+            // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
+            val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
+            val coverNote = if (res.code == DesignCode.ECP)
+                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass}), chosen on the page"
+            else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
+            return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
+                title = "SLAB ${inputs.type.displayNameEn}",
+                // The calc designs the SHORT span as the main direction whatever order the user typed the spans in.
+                lxMm = minOf(inputs.lx, inputs.ly) * 1000.0,
+                lyMm = maxOf(inputs.lx, inputs.ly) * 1000.0,
+                thicknessMm = res.thickness,
+                coverMm = engineCover,
+                mainDiaMm = res.reinforcementMain.diameter.toDouble(),
+                mainSpacingMm = res.reinforcementMain.spacing,
+                secDiaMm = res.reinforcementSecondary.diameter.toDouble(),
+                secSpacingMm = res.reinforcementSecondary.spacing,
+                fyMpa = inputs.fy,
+                fcuMpa = inputs.fcu,
+                fcCylMpa = if (res.code == DesignCode.ECP) 0.0 else inputs.fcu,   // ECP: no cube-to-cylinder factor, so no lap lengths
+                // A result reloaded from an older save has no top mesh field (Gson leaves it null), hence the nullable view.
+                topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
+                topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
+                sbcMinSteelNote = res.code != DesignCode.ECP,
+                reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
+                    "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
+                    coverNote,
+                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; lap splices are not computed (a bar longer than the 12 m stock length (assumed) is shown without laps)"
+                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1",
+                    // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
+                    if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
+                        "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"
+                    else "Steel cost NOT ISSUED"
+                )
+            )
+        }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(
-            title = "SLAB ${inputs.type.displayName}",
+            title = "SLAB ${inputs.type.displayNameEn}",
             spanMm = inputs.lx * 1000.0,
             thicknessMm = res.thickness.toDouble(),
             coverMm = 25.0,
@@ -200,7 +244,7 @@ class SlabViewModel @Inject constructor(
 
                 // Generate drawing bitmap (bilingual, type-aware)
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = inputs.type,
                         spanX = inputs.lx, spanY = inputs.ly, thickness = res.thickness,
@@ -220,25 +264,25 @@ class SlabViewModel @Inject constructor(
                 // Language fix (2026-08-04): ProfessionalEnglishPdfReporter uses Helvetica (English-only).
                 // Always pass English keys — Arabic keys would appear garbled.
                 val codeName = when(inputs.code) {
-                    DesignCode.ACI -> "ACI 318"
+                    DesignCode.ACI -> "ACI 318-14 evaluated from SBC 304-CR-18 text"
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
                 }
                 val inputsMap = mapOf(
-                    "Slab Type" to inputs.type.displayName,
+                    "Slab Type" to inputs.type.displayNameEn,
                     "Design Code" to codeName,
                     "Short Span Lx" to "${inputs.lx} m",
                     "Long Span Ly" to "${inputs.ly} m",
                     "Dead Load" to "${inputs.deadLoad} kN/m²",
                     "Live Load" to "${inputs.liveLoad} kN/m²",
-                    "f'cu" to "${inputs.fcu} MPa",
+                    (if (res.code == DesignCode.ECP) "f'cu" else "f'c (cylinder)") to "${inputs.fcu} MPa",
                     "fy" to "${inputs.fy} MPa",
                     "Thickness" to "${res.thickness} mm",
                     "Bar Diameter" to "${inputs.preferredDiameter} mm"
                 )
                 val resultsMap = mutableMapOf(
                     "Moment Mx" to "${String.format("%.2f", res.momentX)} kN.m",
-                    "Moment My" to "${String.format("%.2f", res.momentY)} kN.m",
+                    "Moment My" to (if (res.longAsMinGoverns) "As,min governs" else if (res.momentY <= 0.0) "-" else "${String.format("%.2f", res.momentY)} kN.m"),
                     "Main Reinforcement" to res.reinforcementMain.barString,
                     "Secondary Reinforcement" to res.reinforcementSecondary.barString,
                     "Min Thickness" to "${String.format("%.0f", res.minThickness)} mm",
@@ -256,26 +300,27 @@ class SlabViewModel @Inject constructor(
                         calculated = chk.value,
                         limit = chk.limit,
                         unit = chk.unit,
-                        passed = chk.isSafe
+                        passed = chk.isSafe,
+                        notAssessed = chk.notAssessed   // a not-assessed row is not a failure: the PDF banner must say PRELIMINARY, not UNSAFE
                     )
                 }
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? - ${inputs.type.displayName}",
-                    titleEn = "Slab Design Report - ${inputs.type.displayName}",
+                    titleAr = "تقرير تصميم البلاطة - ${inputs.type.displayNameAr}",
+                    titleEn = "Slab Design Report - ${inputs.type.displayNameEn}",
                     subtitle = "Code: $codeName    Lx=${inputs.lx}m, Ly=${inputs.ly}m",
-                    designType = inputs.type.displayName,
+                    designType = inputs.type.displayNameEn,
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    assessmentPending = safetyChecks.any { it.notAssessed },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs("S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0)
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 

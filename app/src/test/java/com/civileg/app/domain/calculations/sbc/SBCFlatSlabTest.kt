@@ -288,7 +288,8 @@ class SBCFlatSlabTest {
             serviceMoment = 80.0, effectiveDepth = 210.0,
             providedAs = 1200.0
         )
-        assertTrue("Allowable deflection should be positive", result.allowable > 0)
+        // The stand-alone check is not implemented (design() carries the 24.2 estimate): it must never return a pass.
+        assertFalse("Stand-alone deflection must not pass", result.isSafe)
     }
 
     // ══════════════════════════════════════════════════════════════════════

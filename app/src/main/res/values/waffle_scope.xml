@@ -1,0 +1,36 @@
+<resources>
+    <string name="wfs_support">Support case</string>
+    <string name="wfs_select">Select support case</string>
+    <string name="wfs_beams">Simply supported on beams</string>
+    <string name="wfs_columns">On columns (not assessed)</string>
+    <string name="wfs_review">Waffle slab scoped review</string>
+    <string name="wfs_status">Status</string>
+    <string name="wfs_geometry">Trial geometry only</string>
+    <string name="wfs_concrete">Concrete volume, not complete BOQ</string>
+    <string name="wfs_y">Internal ribs along Y</string>
+    <string name="wfs_flex">Calculated flexure steel only</string>
+    <string name="wfs_util">Utilization</string>
+    <string name="wfs_util_flexure_only">(flexure only, shear not assessed)</string>
+    <string name="wfs_shear">Rib shear, concrete only</string>
+    <string name="wfs_vu">Design shear Vu</string>
+    <string name="wfs_shear_not_assessed">NOT ASSESSED: concrete-only shear not permitted at this depth, rib links required</string>
+    <string name="wfs_as">As provided / required</string>
+    <string name="wfs_d">Effective depth d</string>
+    <string name="wfs_check">Rib check</string>
+    <string name="wfs_spacing">Rib spacing (mm)</string>
+    <string name="wfs_width">Rib width (mm)</string>
+    <string name="wfs_height">Rib height below topping (mm)</string>
+    <string name="wfs_topping">Topping thickness (mm)</string>
+    <string name="wfs_dead">Superimposed dead load (kN/m²)</string>
+    <string name="wfs_live">Live load (kN/m²)</string>
+    <string name="wfs_cover">Clear cover to longitudinal bars (mm)</string>
+    <string name="wfs_lx">Lx (mm)</string>
+    <string name="wfs_span_c2c">Span centre-to-centre</string>
+    <string name="wfs_span_clear">Span clear, use support width</string>
+    <string name="wfs_support_width">Support width each side (mm), used for a clear span</string>
+    <string name="wfs_ly">Ly (mm)</string>
+    <string name="wfs_fail">FAIL: a calculated check failed; full design incomplete</string>
+    <string name="wfs_pass">PASS, scoped check only</string>
+    <string name="wfs_incomplete">NOT ASSESSED: full design incomplete</string>
+    <string name="wfs_x">Internal ribs along X</string>
+</resources>

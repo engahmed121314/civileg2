@@ -49,7 +49,13 @@ class ECPStrapFooting : StrapFootingDesign {
                 if (k > ECP2025Flexure.kLimit(fy)) Double.NaN  // Eq 4-4 / Table 4-1
                 else mu * 1e6 / (fy / GAMMA_S * ECP2025Flexure.leverArm(k, d))
             },
-            beamQcu = 0.12 * sqrt(inputs.fcu / ECP2025ConcreteShear.GAMMA_C)
+            beamQcu = 0.12 * sqrt(inputs.fcu / ECP2025ConcreteShear.GAMMA_C),
+            beamRnMax = ECP2025Flexure.kLimit(inputs.fy) * inputs.fcu,  // Eq 4-4 / Table 4-1 (ECP 203-2025 printed 4-5..4-6)
+            // ECP 203-2025 6-7-1 items 2 and 5: footing min steel on b*t (0.25% mild, 0.15%-0.18% high grade), at least 5 phi 12 per metre,
+            // and a thickness of at least 300 mm and not less than the smaller column dimension. Replaces the unsourced 0.0015*b*h for the footing slabs.
+            footingMinSteelRatio = ECP2025FootingRules.minSteelSectionRatio(inputs.fcu, inputs.fy),
+            footingMinSteelAreaPerM = ECP2025FootingRules.MIN_BARS_AS_PER_M,
+            footingNotThinnerThanColumn = true
         )
 
         val result = StrapFootingDesignEngine.design(codeInputs)
@@ -57,6 +63,7 @@ class ECPStrapFooting : StrapFootingDesign {
         // ── إضافة ملاحظات الكود ──
         val notes = result.codeNotes.toMutableList()
         notes.add("ECP 203 §2.3: γD=${LF_DEAD}, γL=${LF_LIVE}")
+        notes.add("Cover: ECP 203-2025 durability minima are Tables 2-21..2-23 (printed..2-34) by exposure class; no single cast-against-earth value was located, so the cover is a design input")
         notes.add("ECP 203 §7: Strap Footing Design")
         notes.add(CodeReference.ECP.FOOTING_BEARING)
         notes.add(CodeReference.ECP.FOOTING_REINFORCEMENT)

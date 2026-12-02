@@ -432,12 +432,12 @@ class BbsGeneratorTest {
         val vertical = entries.first { it.barMark == "01" }
         // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
         assertEquals(134, vertical.count)
-        // 4000 + 40d anchorage + 12d top hook
-        assertEquals((4000.0 + 40 * 16 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
+        // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7)
+        assertEquals((4000.0 - 100.0 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
         val transverse = entries.first { it.barMark == "03" }
         // ((10000 - 100) / 200) + 1 = 50
         assertEquals(50, transverse.count)
-        assertEquals((2500.0 - 100.0 + 2 * 40 * 16).toInt(), transverse.totalLengthPerBar.toInt())
+        assertEquals((2500.0 - 100.0).toInt(), transverse.totalLengthPerBar.toInt())   // straight, base width - 2 cover
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
@@ -478,13 +478,18 @@ class BbsGeneratorTest {
             steelWeightPerPanel = 700.0
         )
 
-        val entries = BbsGenerator.generateFlatSlabBbs("FS1", result, lxMm = 6000.0, lyMm = 7500.0)
+        val entries = BbsGenerator.generateFlatSlabBbs("FS1", result, lxMm = 6000.0, lyMm = 7500.0,
+            columnWidthMm = 400.0, columnDepthMm = 400.0, hasDrop = false)
 
+        // 4 bottom rows (continuous 0.5 As only) + 4 top rows (0.30 Ln / 0.22 Ln extensions), the design reference
         assertEquals(8, entries.size)
         assertEquals(listOf("01", "02", "03", "04", "05", "06", "07", "08"), entries.map { it.barMark })
-        // ((3750 - 50) / 150) + 1 = 25 bars in the column strip
-        assertEquals(25, entries.first { it.barMark == "01" }.count)
-        assertEquals((6000.0 - 50.0 + 2 * 9 * 16).toInt(), entries.first().totalLengthPerBar.toInt())
+        // ((3750 - 50) / 150) + 1 = 25 bars in the column strip; continuous half = ceil(12.5) = 13
+        assertEquals(13, entries.first { it.barMark == "01" }.count)
+        // straight length, no hooks: 6000 - 2 x 25
+        assertEquals(5950, entries.first().totalLengthPerBar.toInt())
+        // column-strip top, x: 400 + 2 x 0.30 x (6000 - 400) = 3760
+        assertEquals(3760, entries.first { it.barMark == "05" }.totalLengthPerBar.toInt())
         assertTrue(entries.all { it.count > 0 && it.totalWeightKg > 0.0 })
     }
 
@@ -609,40 +614,11 @@ class BbsGeneratorTest {
     }
 
     @Test
-    fun `waffle slab bbs schedules ribs both ways and solid head`() {
-        val rebar = com.civileg.app.domain.RebarResult(
-            bars = 0, diameter = 16, spacing = 150,
-            providedArea = 1340.0, requiredArea = 1200.0, ratio = 0.9
-        )
-        val result = com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult(
-            isSafe = true,
-            utilizationRatio = 0.9,
-            ribDesign = com.civileg.app.domain.calculations.base.WaffleSlabDesign.RibDesignResult(
-                flexureReinforcement = rebar,
-                shearReinforcement = com.civileg.app.domain.entities.ShearReinforcementResult(),
-                isSafe = true,
-                utilizationRatio = 0.9
-            ),
-            solidHeadDesign = com.civileg.app.domain.calculations.base.WaffleSlabDesign.SolidHeadDesignResult(
-                flexureReinforcement = rebar,
-                punchingShear = com.civileg.app.domain.calculations.base.WaffleSlabDesign.PunchingShearCheck(
-                    vu = 300.0, vc = 400.0, isSafe = true, utilizationRatio = 0.75
-                ),
-                isSafe = true
-            )
-        )
-
-        val entries = BbsGenerator.generateWaffleSlabBbs(
-            mark = "WS1", result = result,
-            lxMm = 6000.0, lyMm = 7500.0, ribSpacingMm = 600.0, solidHeadSizeMm = 1000.0
-        )
-
-        assertEquals(4, entries.size)
-        // ((7500 - 50) / 600).toInt() + 1 = 13 ribs in X
-        assertEquals(13, entries.first { it.barMark == "01" }.count)
-        // ((6000 - 50) / 600).toInt() + 1 = 10 ribs in Y
-        assertEquals(10, entries.first { it.barMark == "02" }.count)
-        assertTrue(entries.all { it.totalWeightKg > 0.0 })
+    fun `waffle slab bbs withheld for incomplete page`() {
+        val result = com.civileg.app.domain.calculations.ecp.ECPWaffleSlabDesign().design(
+            com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput(
+                supportCase = com.civileg.app.domain.calculations.base.WaffleSlabDesign.SupportCase.ON_BEAMS))
+        assertTrue(BbsGenerator.generateWaffleSlabBbs("WS1", result, 6000.0, 7500.0, 600.0, 1000.0).isEmpty())
     }
 
     @Test
@@ -680,13 +656,19 @@ class BbsGeneratorTest {
 
         val entries = BbsGenerator.generateCombinedFootingBbs("CF1", result)
 
+        // Marks 01 bottom long., 02 top (6O16, cover to cover + ONE 12 phi hook, no 9d ends), 03 transverse.
         assertEquals(3, entries.size)
         assertEquals(listOf(8, 6, 12), entries.map { it.count })
         assertEquals(listOf(16, 16, 16), entries.map { it.diameter })
-        // longitudinal: 5200 - 2*75 + 2*9*16
-        assertEquals(5200.0 - 2 * 75.0 + 2 * 9 * 16, entries[0].totalLengthPerBar, 1e-6)
-        // transverse: 2400 - 2*75 + 2*9*16
-        assertEquals(2400.0 - 2 * 75.0 + 2 * 9 * 16, entries[2].totalLengthPerBar, 1e-6)
+        // longitudinal: 5200 - 2*75 (straight, no hooks)
+        assertEquals(5200.0 - 2 * 75.0, entries[0].totalLengthPerBar, 1e-6)  // straight bar as placed, no 9d hooks
+        // top: 5200 - 150 = 5050 straight + 12*16 = 192 hook = 5242 mm; weight 6 x 5.242 x 256/162 = 49.70 kg
+        assertEquals(5050.0, entries[1].lengthA, 1e-6)
+        assertEquals(192.0, entries[1].lengthB, 1e-6)
+        assertEquals(5242.0, entries[1].totalLengthPerBar, 1e-6)
+        assertEquals(49.70, entries[1].totalWeightKg, 0.01)
+        // transverse: 2400 - 2*75
+        assertEquals(2400.0 - 2 * 75.0, entries[2].totalLengthPerBar, 1e-6)
         assertTrue(entries.all { it.totalWeightKg > 0.0 })
     }
 }

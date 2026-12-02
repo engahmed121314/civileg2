@@ -16,7 +16,9 @@ data class SteelWarehouseInputs(
     val code: DesignCode = DesignCode.ECP,
     val deadLoad: Double = 0.2,    // kN/m2
     val liveLoad: Double = 0.5,    // kN/m2
-    val windLoad: Double = 0.6,    // kN/m2
+    // Entered basic wind speed, km/h. NOT used by any calculation: wind is not designed (SBC 301-CR-2018 Ch.26-28 not implemented).
+    // Never store a speed in a pressure field.
+    val windSpeedKmh: Double? = null,
     val snowLoad: Double = 0.0,    // kN/m2
     val claddingWeight: Double = 0.15, // kN/m2
     val usePurlins: Boolean = true,
@@ -32,6 +34,8 @@ data class SteelWarehouseInputs(
     val overrideColumnSection: SteelSectionType? = null,
     val overrideRafterSection: SteelSectionType? = null,
     val overridePurlinSection: SteelSectionType? = null,
+    // Brace section entered by the user. No default: null means bracing is NOT ISSUED (nothing sizes the brace).
+    val overrideBraceSection: SteelSectionType? = null,
 
     // Allowable soil bearing, kN/m2. Required for the footing plan size; no default is assumed.
     val allowableSoilBearingKnM2: Double? = null,
@@ -60,18 +64,20 @@ data class SteelWarehouseAnalysisResult(
     val materialTakeoff: Map<String, Double>, // Section Name to Quantity/Weight
     val loadDiagram: LoadDiagramData? = null,
     
-    // Feasibility Data
-    val estimatedTotalCost: Double = 0.0,
-    val costPerM2: Double = 0.0,
-    val roi: Double = 0.0,         // Percentage
-    val netProfit: Double = 0.0,
+    // Cost: null = NOT ISSUED (no verified unit rate). Never 0.0, which would read as a free structure. ROI and net profit are removed.
+    val estimatedTotalCost: Double? = null,
+    val costPerM2: Double? = null,
     
     // Mezzanine Result
     val mezzanineArea: Double = 0.0,
     val mezzanineSteelWeight: Double = 0.0,
     val calculationTrace: @RawValue List<String> = emptyList(),
     val footingPreliminary: FootingPlanPreliminary? = null,
-    val bracing: BracingPreliminary? = null
+    val bracing: BracingPreliminary? = null,
+    /** Everything this result does NOT design or check. A pass is never a complete structural design while this is non-empty. */
+    val notDesigned: List<String> = emptyList(),
+    /** Which members the totalWeight / weightPerM2 / claddingless figures cover. PARTIAL: never a complete-project total. */
+    val weightBasis: String = ""
 ) : Parcelable
 
 @Parcelize
@@ -84,7 +90,8 @@ data class LoadDiagramData(
 
 @Parcelize
 data class MainFrameResult(
-    val columnSection: SteelSectionType,
+    /** Null when the user entered no column section: no default is assumed, the column is not designed. */
+    val columnSection: SteelSectionType?,
     val rafterSection: SteelSectionType,
     val maxMoment: Double,         // kN.m
     val maxShear: Double,          // kN
@@ -95,8 +102,6 @@ data class MainFrameResult(
     val utilizationMoment: Double = 0.0,
     val utilizationShear: Double = 0.0,
     val utilizationAxial: Double = 0.0,
-    val basePlateThickness: Double = 20.0,
-    val basePlateBoltsCount: Int = 4,
     val floorBeamSection: SteelSectionType? = null,
     val floorBeamMaxMoment: Double = 0.0,
     val floorBeamIsSafe: Boolean = true
@@ -104,11 +109,11 @@ data class MainFrameResult(
 
 @Parcelize
 data class SecondaryMembersResult(
-    val purlinSection: SteelSectionType,
-    val girtSection: SteelSectionType,
-    val bracingSection: SteelSectionType,
-    val purlinCount: Int,
-    val isSafe: Boolean
+    /** Entered sections only (null = none entered, not designed). An entered section is not a checked design. */
+    val purlinSection: SteelSectionType?,
+    val bracingSection: SteelSectionType?,
+    /** Geometry only: purlin lines from the purlin spacing input, times bays. */
+    val purlinCount: Int
 ) : Parcelable
 
 @Parcelize

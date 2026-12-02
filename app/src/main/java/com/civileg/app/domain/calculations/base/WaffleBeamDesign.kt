@@ -1,0 +1,190 @@
+package com.civileg.app.domain.calculations.base
+
+import com.civileg.app.domain.SafetyCheckItem
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabInput
+import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Waffle slab carried on beams (the design reference case 1: designed as a two-way hollow-block slab without blocks,
+ * steps). Not used for slabs carried directly on columns (: flat-slab analysis with a drop panel, not implemented).
+ *
+ * Layout: X = solid part at each beam, n voids of e = S - bw between ribs of width bw: L = 2X + n e + (n-1) bw.
+ * Trial layout uses the 0.25 m minimum in, not an accepted solid-zone design. No fabrication schedule is issued.
+ * Concrete volume is the trial slab volume minus voids. The analysis uses a separate full-solid load envelope.
+ */
+object WaffleBeamLayout {
+    const val MIN_SOLID_MM = 250.0
+
+    data class Layout(val nx: Int, val ny: Int, val eMm: Double, val xxMm: Double, val xyMm: Double)
+
+    /** n = floor((L - 2 X + bw) / (e + bw)); the final X comes out of L = 2X + n e + (n-1) bw. */
+    fun layout(lxMm: Double, lyMm: Double, spacingMm: Double, ribWidthMm: Double, xReqMm: Double): Layout? {
+        val e = spacingMm - ribWidthMm
+        if (e <= 0.0) return null
+        val nx = floor((lxMm - 2.0 * xReqMm + ribWidthMm) / (e + ribWidthMm)).toInt()
+        val ny = floor((lyMm - 2.0 * xReqMm + ribWidthMm) / (e + ribWidthMm)).toInt()
+        if (nx < 1 || ny < 1) return null
+        return Layout(nx, ny, e, (lxMm - nx * e - (nx - 1) * ribWidthMm) / 2.0, (lyMm - ny * e - (ny - 1) * ribWidthMm) / 2.0)
+    }
+
+
+}
+
+object WaffleBeamDesign {
+
+    /**
+     * Rib span used in the analysis: the entered centre-to-centre dimension, or the effective span of a clear span,
+     * min(clear + h, 1.05 clear, centre-to-centre) of ECP 203-2025 6-2-1-1-1(a). Null when a clear span is entered
+     * without a support width, because the effective span cannot be established without it.
+     */
+    fun ribSpanMm(panelMm: Double, basis: WaffleSlabDesign.SpanBasis, supportWidthMm: Double, totalDepthMm: Double): Double? = when (basis) {
+        WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE -> panelMm
+        WaffleSlabDesign.SpanBasis.CLEAR ->
+            if (supportWidthMm > 0.0)
+                com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
+                    .simpleRibEffectiveSpanMm(panelMm, totalDepthMm, supportWidthMm, supportWidthMm)
+            else null
+    }
+
+    fun run(d: WaffleSlabDesign, input: WaffleSlabInput): WaffleSlabResult {
+        val warnings = mutableListOf<String>()
+        val notes = mutableListOf<String>()
+        val checks = mutableListOf<SafetyCheckItem>()
+        val spacing = input.ribSpacing
+        val bw = input.ribWidth
+        val e = spacing - bw
+        if (e <= 0.0) return WaffleSlabDesign.notAssessed("rib spacing ${spacing.toInt()} mm must exceed the rib width ${bw.toInt()} mm")
+
+        notes.add("Support case: slab carried on beams (the design reference case 1); designed as a two-way hollow-block slab without blocks. Beam design is not part of this page.")
+
+        // ── Loads ──
+        val sw = 25.0 * (input.toppingThickness + input.ribHeight) / 1000.0
+        val wu = 1.4 * (input.deadLoad + sw) + 1.6 * input.liveLoad
+        notes.add("Self weight envelope (full solid slab, including all support concrete) = 25 (ts + h) = ${"%.2f".format(sw)} kN/m2 (the design reference); the entered dead load is the superimposed part (flooring etc.)")
+        notes.add("Envelope scope: used for both rib directions in flexure and concrete-only shear. It is not the concrete takeoff and does not verify support-strip, anchorage or serviceability checks.")
+        notes.add("Wu = 1.4 x (DL + self weight) + 1.6 x LL = ${"%.2f".format(wu)} kN/m2 (ECP 203-2025)")
+
+        // ── Two-way sharing ──
+        val aSpan = min(input.lx, input.ly)
+        val bSpan = max(input.lx, input.ly)
+        val r = bSpan / aSpan
+        var shareX = 1.0
+        var shareY = 1.0
+        run {
+            if (input.liveLoad > 5.0) return WaffleSlabDesign.notAssessed("live load ${"%.1f".format(input.liveLoad)} kN/m2 > 5: ECP 203-2025 sends this case to its Table 6-2(b), which has not yet been verified (the design reference gives Grashoff alpha = r^4/(1+r^4), not adopted without the code table)")
+            if (r > 2.0) return WaffleSlabDesign.notAssessed("long/short span ratio ${"%.2f".format(r)} > 2: the two-way coefficients (ECP 203-2025 item 1, Table 6-2) do not apply")
+            val (alpha, beta, src) = WaffleHeadCalc.loadShare(r, input.liveLoad)
+            shareX = if (input.lx <= input.ly) alpha else beta
+            shareY = if (input.lx <= input.ly) beta else alpha
+            notes.add("Load share: r = ${"%.2f".format(r)}, alpha = ${"%.3f".format(alpha)} (ribs along the short span), beta = ${"%.3f".format(beta)} (ribs along the long span); Mu = share x wu x S x L^2/8, simply supported (the design reference): $src")
+            notes.add("Table applicability: ECP 203-2025 lists Table 6-2(a) for slabs on masonry walls and for ribbed slabs in two directions; the design reference uses the same values for hollow-block and waffle slabs on beams.")
+        }
+
+        // ── Rib span: asked, not assumed (ECP 203-2025 6-2-1-1-1(a)) ──
+        val totalDepthMm = input.ribHeight + input.toppingThickness
+        val spanX = ribSpanMm(input.lx, input.spanBasis, input.supportWidthMm, totalDepthMm)
+            ?: return WaffleSlabDesign.notAssessed("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
+        val spanY = ribSpanMm(input.ly, input.spanBasis, input.supportWidthMm, totalDepthMm)
+            ?: return WaffleSlabDesign.notAssessed("clear span entered without a support width: the effective span of ECP 203-2025 6-2-1-1-1(a) cannot be established, so no moment or shear is computed")
+        notes.add(
+            if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE)
+                "Rib span: the entered dimensions are centre-to-centre, so L = ${"%.0f".format(spanX)} / ${"%.0f".format(spanY)} mm. Enter a clear span together with its support width to have the effective span computed instead."
+            else
+                "Rib span: clear ${"%.0f".format(input.lx)} / ${"%.0f".format(input.ly)} mm on ${"%.0f".format(input.supportWidthMm)} mm supports gives the effective span min(clear + h, 1.05 clear, centre-to-centre) = ${"%.1f".format(spanX)} / ${"%.1f".format(spanY)} mm (ECP 203-2025 6-2-1-1-1(a), h = ${"%.0f".format(totalDepthMm)} mm)"
+        )
+
+        // ── Ribs ──
+        val ribX = d.designRib(input.fcu, input.fy, bw, input.ribHeight, spacing, spanX, shareX * wu, com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, input.clearCover, input.toppingThickness)
+        val ribY = d.designRib(input.fcu, input.fy, bw, input.ribHeight, spacing, spanY, shareY * wu, com.civileg.app.domain.entities.LoadCombination.DEAD_LIVE, input.clearCover, input.toppingThickness)
+
+        // ── Concrete-only shear eligibility, ECP 203-2025 4-2-2-1-6(د)(2) ──
+        // Half the stem (rib web) width, as printed: عرض الجذع.
+        val shearLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
+            .concreteOnlyDepthLimitMm(input.toppingThickness, bw)
+        val shearEligible = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
+            .concreteOnlyGeometryEligible(input.ribHeight, input.toppingThickness, bw)
+        if (!shearEligible) {
+            notes.add("Concrete-only rib shear is not permitted here: h = ${"%.0f".format(input.ribHeight)} mm > limit ${"%.0f".format(shearLimitMm)} mm = max(250 mm, 2.5 ts = ${"%.0f".format(2.5 * input.toppingThickness)} mm, stem/2 = ${"%.0f".format(bw / 2.0)} mm) (ECP 203-2025 4-2-2-1-6(د)(2)). Next step: design shear links for the ribs, or reduce the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(input.ribHeight)} mm. No links are designed on this page.")
+        }
+        warnings.addAll(ribY.warnings.map { "Ribs along Y: $it" })
+        warnings.addAll(ribX.warnings)
+        notes.addAll(ribX.codeNotes.map { "X: $it" })
+        notes.addAll(ribY.codeNotes.map { "Y: $it" })
+        notes.add("Rib flexure is computed on the ${"%.0f".format(bw)} mm rectangular web alone; the ${"%.0f".format(input.toppingThickness)} mm topping flange is ignored, which is conservative: a T-section would resist more than the printed capacity.")
+
+        // ── Solid part and void layout (the design reference) ──
+        val xReq = WaffleBeamLayout.MIN_SOLID_MM
+        val lay = WaffleBeamLayout.layout(input.lx, input.ly, spacing, bw, xReq)
+            ?: return WaffleSlabDesign.notAssessed("no void fits between solid parts of ${"%.0f".format(xReq)} mm each side").copy(
+                ribDesign = ribX, ribDesignY = ribY,
+                safetyChecks = listOf(
+                    SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", ribX.isSafe),
+                    SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", ribY.isSafe)))
+        notes.add("Trial geometry only: minimum solid part 250 mm (the design reference), rounded up to fit whole voids. ${lay.nx} x ${lay.ny} voids of ${lay.eMm} mm; actual solid edges ${lay.xxMm} / ${lay.xyMm} mm. Solid-zone shear, support-strip steel and anchorage have not been designed. No overstressed rib is accepted by enlarging its solid part.")
+
+        // ── Thickness ──
+        val tTotal = input.ribHeight + input.toppingThickness
+        val tsMin = max(50.0, e / 10.0)
+        val tsOk = input.toppingThickness >= tsMin
+        checks.add(SafetyCheckItem("Topping ts >= max(50, e/10)", input.toppingThickness, tsMin, "mm", passed = tsOk))
+        if (!tsOk) warnings.add("Topping ${"%.0f".format(input.toppingThickness)} mm < max(50 mm, e/10 = ${"%.0f".format(e / 10.0)} mm) (the design reference)")
+        var thicknessOk = true
+        run {
+            val tMin = aSpan / 35.0
+            thicknessOk = tTotal >= tMin
+            checks.add(SafetyCheckItem("Thickness a/35 (deflection control)", tTotal, tMin, "mm", passed = thicknessOk))
+            notes.add("Thickness (deflection control): t = ${"%.0f".format(tTotal)} mm ${if (thicknessOk) ">=" else "<"} a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a, simply supported; the design reference)")
+            if (!thicknessOk) warnings.add("Thickness ${"%.0f".format(tTotal)} mm < a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a)")
+        }
+
+        // ── Rib geometry, ECP 203-2025 6-2-3 printed / ──
+        // The printed limits are: rib spacing <= 1500 mm (item 1), topping >= max(e/12, 50 mm) (item 2), and
+        // rib width >= max(t/4, 100 mm) (item 3). Item 2 is already governed by the stricter max(50, e/10) row
+        // above (the design reference), so only the two limits nothing else checks get a row, and only when they fail.
+        val spacingLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleRibSpacingLimitMm()
+        val ribWidthLimitMm = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.waffleRibWidthLimitMm(tTotal)
+        var geometryOk = true
+        if (input.ribSpacing > spacingLimitMm) {
+            geometryOk = false
+            checks.add(SafetyCheckItem("Rib spacing <= 1500 mm (ECP 203-2025 6-2-3 item 1)", input.ribSpacing, spacingLimitMm, "mm", passed = false))
+            warnings.add("Rib spacing ${"%.0f".format(input.ribSpacing)} mm > 1500 mm (ECP 203-2025 6-2-3 item 1): reduce the rib spacing to 1500 mm or less, or design the slab as a solid or flat slab. The ribs are still designed at this spacing; the row is the code's geometry limit, not a strength check.")
+        }
+        if (bw < ribWidthLimitMm) {
+            geometryOk = false
+            checks.add(SafetyCheckItem("Rib width >= max(t/4, 100 mm) (ECP 203-2025 6-2-3 item 3)", bw, ribWidthLimitMm, "mm", passed = false))
+            warnings.add("Rib width ${"%.0f".format(bw)} mm < max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm) (ECP 203-2025 6-2-3 item 3): widen the rib to ${"%.1f".format(ribWidthLimitMm)} mm or more, or reduce the slab thickness.")
+        }
+        notes.add("Rib geometry (ECP 203-2025 6-2-3 /): spacing ${"%.0f".format(input.ribSpacing)} mm against 1500 mm; rib width ${"%.0f".format(bw)} mm against max(t/4 = ${"%.1f".format(tTotal / 4.0)} mm, 100 mm); topping ${"%.0f".format(input.toppingThickness)} mm against max(e/12 = ${"%.1f".format(e / 12.0)} mm, 50 mm), which the stricter e/10 row above already governs. A limit gets a row only when it fails.")
+
+
+        // ── Quantities ──
+        val t = tTotal
+        val concrete = (input.lx * input.ly * t - lay.nx * lay.ny * lay.eMm * lay.eMm * input.ribHeight) / 1e9
+        notes.add("Concrete takeoff (geometry only): slab volume minus ${lay.nx} x ${lay.ny} voids = ${"%.3f".format(concrete)} m3. Loads use the full-solid thickness envelope, not the lighter volume average.")
+        warnings.add("Whole-page design NOT ASSESSED: support-strip reinforcement, anchorage and fabrication lengths are not established. BBS, steel BOQ and DXF are withheld. The listed checks apply only to simply supported internal ribs and thickness.")
+        checks.add(0, SafetyCheckItem("Ribs along X: flexure and shear", ribX.utilizationRatio, 1.0, "", passed = ribX.isSafe))
+        checks.add(1, SafetyCheckItem("Ribs along Y: flexure and shear", ribY.utilizationRatio, 1.0, "", passed = ribY.isSafe))
+        if (!shearEligible) {
+            checks.add(2, SafetyCheckItem(
+                "Rib shear: concrete-only design permitted, h <= max(250, 2.5 ts, stem width/2) (ECP 203-2025 4-2-2-1-6(د)(2))",
+                input.ribHeight, shearLimitMm, "mm", passed = false))
+        }
+        val safe = ribX.isSafe && ribY.isSafe && tsOk && thicknessOk && geometryOk
+        // Demand over resistance only. Topping and thickness are minimum checks: their ratios are compliance, not demand,
+        // and mixing them in made the page read exactly 100.0 percent whenever the topping sat on its minimum.
+        val util = maxOf(ribX.utilizationRatio, ribY.utilizationRatio)
+        if (!safe) warnings.add("⚠ Waffle slab is not accepted: a ECP 203-2025 check failed")
+
+        return WaffleSlabResult(
+            isSafe = false, utilizationRatio = util, // real demand over resistance; a failure is carried by the status and the checks, never by a raised ratio
+            warnings = warnings, codeNotes = notes, safetyChecks = checks,
+            ribDesign = ribX, ribDesignY = ribY,
+            concreteVolume = concrete, steelWeight = 0.0, cost = 0.0, assessed = false,
+            voidsAlongX = lay.nx, voidsAlongY = lay.ny, voidSizeMm = lay.eMm, solidPartXMm = lay.xxMm, solidPartYMm = lay.xyMm,
+            utilizationIsFailureMarker = !util.isFinite() || ribX.utilizationIsFailureMarker || ribY.utilizationIsFailureMarker
+        )
+    }
+}

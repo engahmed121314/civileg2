@@ -31,9 +31,9 @@ data class BuildingLoadTakedown(
  * footing self-weight.
  *
  * The result axialLoad is the SERVICE load D + L in kN (unfactored). Factored loads are produced by [com.civileg.app.domain.calculations.sbc.SbcLoadCombinations301]
- * (Eq 2-1, SBC 301-CR-2018 p.13) from the dead and live parts returned here: no "average" factor is applied.
+ * (Eq 2-1, SBC 301-CR-2018) from the dead and live parts returned here: no "average" factor is applied.
  *
- * @param concreteUnitWeight kN/m3 of reinforced concrete. Default 24.0 is the stone-aggregate value of SBC 301-CR-2018 Table 3-2 (printed p.22);
+ * @param concreteUnitWeight kN/m3 of reinforced concrete. Default 24.0 is the stone-aggregate value of SBC 301-CR-2018 Table 3-2;
  *        ECP 201 is not in hand, so no other value is assumed.
  */
 object BuildingLoadDistributionEngine {

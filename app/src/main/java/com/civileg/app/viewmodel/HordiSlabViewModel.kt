@@ -98,6 +98,7 @@ class HordiSlabViewModel @Inject constructor(
                 InputGuard.positive("span", span)
                 InputGuard.nonNegative("designMoment", designMoment)
                 InputGuard.nonNegative("designShear", designShear)
+                require(!coverMm.isNaN()) { "Enter the actual cover to the outermost reinforcement (mm), 10 to 75 / أدخل الغطاء الفعلي للتسليح الخارجي (مم) من 10 إلى 75" }
                 InputGuard.inRange("cover", coverMm, 10.0, 75.0)
                 val bindingConflicts = com.civileg.app.domain.calculations.utils.HordiCaseBinding.conflicts(
                     detailCase, span, designMoment, designShear, coverMm)
@@ -110,7 +111,7 @@ class HordiSlabViewModel @Inject constructor(
                     loadCombination = loadCombination, designCode = designCode, coverMm = coverMm, barBondClass = barBondClass, supportCondition = supportCondition, loadingApplicability = loadingApplicability, detailCase = detailCase
                 )
 
-                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) {
+                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
                     val geometry = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(
                         ribWidth, ribSpacing, totalThickness, toppingThickness
                     )
@@ -118,11 +119,25 @@ class HordiSlabViewModel @Inject constructor(
                         geometry.filterNot { it.passed }.joinToString("; ") { "${it.clause}: ${it.requirement}" }
                     }
                 }
-                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) {
+                if (input.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) {
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
                         detailCase, fcu, fy, ribWidth, ribSpacing, totalThickness, toppingThickness
                     )
                 }
+                // ONE input path for bar sizes: the joist review card's link and main diameters feed the engine too.
+                // Entered diameters apply even while the seismic choice (and with it the detailing review block)
+                // is unanswered; the detailing block's own copy is the fallback for cases built without it.
+                // When the card leaves one empty or zero, the interface default is used and the result says so.
+                val cardLink = detailCase.enteredLinkDiameterMm?.takeIf { it.isFinite() && it > 0.0 }
+                    ?: detailCase.detailing?.linkDiameterMm?.takeIf { it.isFinite() && it > 0.0 }
+                val cardMain = detailCase.enteredMainBarDiameterMm?.takeIf { it > 0 }?.toDouble()
+                    ?: detailCase.detailing?.mainBarDiameterMm?.takeIf { it > 0 }?.toDouble()
+                val linkDia = cardLink ?: HordiSlabDesign.DEFAULT_LINK_DIA_MM
+                val mainDia = cardMain ?: HordiSlabDesign.DEFAULT_MAIN_BAR_DIA_MM
+                val diaNote = "Bar sizes used by the calculation: link ${linkDia.toInt()} mm " +
+                    (if (cardLink != null) "(joist review input)" else "(default, no link diameter entered)") +
+                    ", main bar ${mainDia.toInt()} mm " +
+                    (if (cardMain != null) "(joist review input)" else "(default, no main bar diameter entered)")
                 val designer: HordiSlabDesign = CalculationFactory.getHordiSlabDesign(code)
                 val result = designer.designHordiSlab(
                     fcu = fcu,
@@ -136,11 +151,13 @@ class HordiSlabViewModel @Inject constructor(
                     designShear = designShear,
                     loadCombination = loadCombination,
                     coverMm = coverMm,
+                    linkDiaMm = linkDia,
+                    mainBarDiaMm = mainDia,
                     barBondClass = barBondClass,
                     supportCondition = supportCondition,
                     loadingApplicability = loadingApplicability
                 )
-                val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList())
+                val frozenResult = result.copy(warnings = result.warnings.toList(), codeNotes = result.codeNotes.toList() + diaNote)
                 if (calculatedCase.complete(ticket, input, frozenResult)) _result.value = frozenResult
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -156,17 +173,41 @@ class HordiSlabViewModel @Inject constructor(
      * Export results to PDF report.
      */
     /** Standalone DXF sheet for the current hordi slab design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? = null
+    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+        val snapshot = calculatedCase.snapshot ?: return null
+        val p = snapshot.input
+        // Only an explicit case with adopted main bars that passed the review draws; never legacy or assumed bars.
+        if (scheduleFor(snapshot) == null) return null
+        val det = p.detailCase.detailing ?: return null
+        if (det.barsPerRib <= 0 || det.mainBarDiameterMm <= 0) return null
+        val span = p.detailCase.clearSpanMm ?: p.span
+        val ribs = (p.detailCase.actualRibCount ?: 0).coerceIn(1, 12)
+        return com.civileg.app.utils.ElementDxfDrawings.ribSheet(
+            title = "HORDI SLAB",
+            lxMm = span, lyMm = ribs * p.ribSpacing,
+            ribSpacingMm = p.ribSpacing, ribWidthMm = p.ribWidth,
+            ribHeightMm = p.totalThickness - p.toppingThickness,
+            toppingMm = p.toppingThickness, solidHeadMm = 0.0, columnMm = 0.0,
+            coverMm = det.coverToLinkOutsideMm,
+            bottomDiaMm = det.mainBarDiameterMm.toDouble(), bottomCount = det.barsPerRib,
+            stirrupDiaMm = det.linkDiameterMm, stirrupSpacingMm = 0.0,
+            code = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP else com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI,
+            fyMpa = p.fy, fcuMpa = p.fcu,
+            reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; link spacing is not computed, so no links are drawn"),
+            oneWay = true, ribCount = ribs
+        )
+    }
 
     /** Explicit main-bar-body review takeoff, not a complete adopted layout. */
     private fun scheduleFor(snapshot: com.civileg.app.domain.calculations.utils.CalculatedCaseState.Snapshot<HordiSlabInputParams, SlabDesignResult>): com.civileg.app.domain.calculations.utils.AdoptedReinforcementSchedule? {
         val p = snapshot.input
-        val caseReview = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+        val caseReview = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
             com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
                 p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
             ) else null
         // Never issue adopted body quantities from a failed section/shear case.
-        if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020 &&
+        if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025 &&
             (caseReview == null || !com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.permitsPartialBodyTakeoff(caseReview))) return null
         val specific = caseReview?.section
         val source = specific?.let { check ->
@@ -182,16 +223,34 @@ class HordiSlabViewModel @Inject constructor(
 
     fun reviewSchedule() = calculatedCase.snapshot?.let { scheduleFor(it) }
 
+    /**
+     * One verdict per page. A failed computed check outranks any "incomplete"
+     * label: FAIL when the engine flag is false or the ECP section / shear
+     * threshold check fails; otherwise INCOMPLETE (detailing not adopted).
+     */
+    fun verdictFailReasons(): List<String> {
+        val res = calculatedCase.snapshot?.result ?: return emptyList()
+        val review = codeSpecificReview()
+        val extra = com.civileg.app.domain.calculations.utils.HordiVerdict.reviewFailures(review)
+        return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res, extra).failReasons
+    }
+
+    /** Inputs/conditions still missing for an acceptance (shown on the INCOMPLETE card). */
+    fun missingForAcceptance(): List<String> {
+        val res = calculatedCase.snapshot?.result ?: return emptyList()
+        return com.civileg.app.domain.calculations.utils.HordiVerdict.classify(res).inputsNeeded
+    }
+
     fun codeSpecificReview(): com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result? {
         val p = calculatedInput ?: return null
-        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
+        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) return null
         return com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(
             p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
         )
     }
 
     private fun panelBottomTakeoffFor(p: HordiSlabInputParams): com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.Result? {
-        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020) return null
+        if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) return null
         return com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.build(
             p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
         )
@@ -235,7 +294,6 @@ class HordiSlabViewModel @Inject constructor(
         val params = snapshot.input
         val capturedDrawing = pendingDrawingBitmap?.takeIf { it.first === snapshot }?.second
         pendingDrawingBitmap = null
-        val dxfDrawing = buildDxfDrawing()
         viewModelScope.launch(Dispatchers.IO) {
             kotlinx.coroutines.withContext(Dispatchers.Main) { _isExporting.value = true }
             try {
@@ -256,51 +314,50 @@ class HordiSlabViewModel @Inject constructor(
                     "f'cu" to "${params.fcu} MPa",
                     "fy" to "${params.fy} MPa",
                     "Load Combination" to params.loadCombination.description,
-                    "Selected Reference Basis" to params.referenceBasis.edition,
-                    "Method Status" to "Legacy calculation pending rebuild to selected supplied reference"
+                    "Selected Reference Basis" to params.referenceBasis.edition
                 )
 
                 val resultsMap = mapOf(
-                    "Legacy Engine Required As (unverified)" to com.civileg.app.utils.DesignNumberFormat.areaMm2(res.requiredReinforcement, 2),
-                    "Legacy Engine Provided As (unverified)" to "${"%.2f".format(res.providedReinforcement)} mm²",
+                    "Required As" to com.civileg.app.utils.DesignNumberFormat.areaMm2(res.requiredReinforcement, 2),
+                    "Provided As" to "${"%.2f".format(res.providedReinforcement)} mm²",
                     "Bar Diameter" to "${res.barDiameter} mm",
                     "Rib Pitch (not bar spacing)" to "${params.ribSpacing} mm",
                     "Min Thickness" to "${res.minThickness} mm",
-                    "Legacy Engine Shear Capacity (unverified)" to "${"%.1f".format(res.shearCapacity)} kN",
-                    "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
-                    "Engine Check Flag (unverified)" to if (res.isSafe) "PASS (unverified method)" else "FAIL",
+                    "Shear Capacity (concrete only)" to (if (res.shearCapacity.isFinite()) "${"%.1f".format(res.shearCapacity)} kN" else "NOT ASSESSED"),
+                    "Utilization" to (if (!res.shearCapacity.isFinite()) "NOT ASSESSED - shear capacity has no sourced formula for the selected code" else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))),
+                    "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
                     "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
-                    "Engineering Approval" to "NOT ISSUED - selected edition and adopted detailing not verified"
+                    "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
                 )
 
-                val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2020)
+                val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
                     com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.review(params.detailCase,
                         params.fcu, params.fy, params.ribWidth, params.ribSpacing, params.totalThickness, params.toppingThickness)
                     else null
                 val partialPanelBottom = panelBottomTakeoffFor(params)
                 val mainBodySchedule = scheduleFor(snapshot)
                 val reviewInputRows = mapOf(
-                    "Actual Rib Count" to (params.detailCase.actualRibCount?.toString() ?: "Missing"),
-                    "Effective Flange Width" to (params.detailCase.effectiveFlangeWidthMm?.let { "$it mm, explicit input, code-width validation pending" } ?: "Missing"),
-                    "Left Support Input" to (params.detailCase.leftSupport?.toString() ?: "Missing"),
-                    "Right Support Input" to (params.detailCase.rightSupport?.toString() ?: "Missing"),
-                    "Load Decomposition Input" to (params.detailCase.loadBasis?.toString() ?: "Missing"),
-                    "Serviceability Input" to (params.detailCase.serviceability?.toString() ?: "Missing"),
-                    "Detailing Input" to (params.detailCase.detailing?.toString() ?: "Missing"),
+                    "Actual Rib Count" to (params.detailCase.actualRibCount?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Actual panel rib count")),
+                    "Effective Flange Width" to (params.detailCase.effectiveFlangeWidthMm?.let { "$it mm, explicit input, code-width validation pending" } ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Effective flange width and its code basis")),
+                    "Left Support Input" to (params.detailCase.leftSupport?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Left support condition, material, width, moment and anchorage space")),
+                    "Right Support Input" to (params.detailCase.rightSupport?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Right support condition, material, width, moment and anchorage space")),
+                    "Load Decomposition Input" to (params.detailCase.loadBasis?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Dead/live load decomposition and ultimate/service demand")),
+                    "Serviceability Input" to (params.detailCase.serviceability?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Exposure, sustained loading, duration and partition sensitivity")),
+                    "Detailing Input" to (params.detailCase.detailing?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Actual cover, link/main bars, aggregate, stock length, seismic and solid zones")),
                     "Quantity Basis" to if (partialPanelBottom?.schedule != null)
                         "PARTIAL PANEL bottom straight bars with full straight development; concrete separately per periodic 1 m width, NOT same basis"
                         else "If issued: straight bodies over clear span for ONE RIB, no anchorage; concrete separately per periodic 1 m width",
                     "Main-Body Bar Source" to when {
                         specificReview != null && mainBodySchedule != null -> "Explicit case main-bar diameter/count, partial body review only"
                         specificReview != null -> "WITHHELD: explicit ECP case is incomplete, unsupported or failed section/shear checks; no legacy-bar fallback"
-                        else -> "Legacy engine adopted diameter/count, unverified"
+                        else -> "Engine adopted diameter/count"
                     }
                 )
                 fun reviewNumber(value: Double) = String.format(java.util.Locale.US, "%.2f", value)
                 val specificRows = specificReview?.let { review -> buildMap<String, String> {
                     put("ECP 2020 Review Scope", "Partial case review only. No construction approval")
                     put("Unverified Design Requirements", review.limitations)
-                    put("Missing Case Inputs", review.missingInputs.joinToString("; ").ifBlank { "None in input contract" })
+                    put("Missing Case Inputs", com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs).ifBlank { "None in input contract" })
                     put("Unsupported Case Conditions", review.unsupported.joinToString("; ").ifBlank { "None in bounded strategy" })
                     review.section?.let { check ->
                         put("ECP2020 Section Required Area incl Minimum", check.requiredAreaWithMinimumMm2?.let { "${reviewNumber(it)} mm2" } ?: "No singly reinforced solution")
@@ -338,7 +395,7 @@ class HordiSlabViewModel @Inject constructor(
                 val codeName = params.referenceBasis.edition
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "",
-                    titleEn = "Hordi Slab Calculation Review - Incomplete Detailing",
+                    titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Incomplete Detailing" else "Hordi Slab Calculation Review - FAILED CHECKS",
                     subtitle = "Code: $codeName | Span=${params.span/1000.0}m",
                     designType = "Hordi Slab",
                     inputs = inputsMap + reviewInputRows,
@@ -361,7 +418,6 @@ class HordiSlabViewModel @Inject constructor(
                         params.ribWidth, params.ribSpacing, mainBodiesWeightKg, partialPanelBottom?.schedule?.totalWeightKg
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = dxfDrawing,
                     outputPath = file.absolutePath
                 ).pdfFile
 

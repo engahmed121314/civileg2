@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
+import com.civileg.app.domain.calculations.fsT
 import android.os.Parcelable
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PileDesignResult
@@ -397,8 +398,10 @@ object BbsGenerator {
         mark: String,
         result: RetainingWallResult,
         wallLengthM: Double = 1.0,
-        coverMm: Double = 50.0
+        // 0 = use the cover the wall was designed with (result.coverMm: ECP 50, ACI/SBC 75), so the schedule cannot disagree with the calc.
+        coverMmOverride: Double = 0.0
     ): List<BbsEntry> {
+        val coverMm = if (coverMmOverride > 0.0) coverMmOverride else result.coverMm.takeIf { it > 0.0 } ?: 50.0
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("wallLength", wallLengthM)
         InputGuard.positive("wallHeight", result.height)
@@ -422,13 +425,15 @@ object BbsGenerator {
         // 01 - Stem vertical bars, inner + outer face
         val vertPerFace = (((lengthMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
         val vertCount = vertPerFace * 2
-        val vertLength = heightMm + 40 * stemDia + 12 * stemDia
+        // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed, L hook:
+        // leg 12 phi, bend arc not added). The old "+ 40 d anchorage" was an unsourced constant that also double-counted the base depth already inside H.
+        val vertStraight = heightMm - 2 * coverMm
+        val vertLength = vertStraight + 12 * stemDia
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = stemDia, shapeCode = 0, count = vertCount,
-                lengthA = heightMm,
-                lengthB = 40.0 * stemDia,
+                lengthA = vertStraight,
                 lengthC = 12.0 * stemDia,
                 totalLengthPerBar = vertLength,
                 totalWeightKg = vertCount * vertLength / 1000.0 * (stemDia.toDouble().pow(2) / 162.0)
@@ -438,7 +443,7 @@ object BbsGenerator {
         // 02 - Stem horizontal bars, inner + outer face
         val horizLayers = (((heightMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
         val horizCount = horizLayers * 2
-        val horizLength = (lengthMm - 2 * coverMm) + 2 * 9 * stemDia
+        val horizLength = lengthMm - 2 * coverMm   // straight, no end hooks: none is required by the calc (one bar length, one source)
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "02",
@@ -454,7 +459,7 @@ object BbsGenerator {
 
         // 03 - Base transverse bars (toe to heel)
         val transverseCount = (((lengthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val transverseLength = (baseWidthMm - 2 * coverMm) + 2 * 40 * baseDia
+        val transverseLength = baseWidthMm - 2 * coverMm   // straight base to base; the old "+ 2 x 40 d" made a 2000 mm base carry 4140 mm bars
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "03",
@@ -467,7 +472,7 @@ object BbsGenerator {
 
         // 04 - Base longitudinal distribution bars
         val distCount = (((baseWidthMm - 2 * coverMm) / baseSpacing).toInt() + 1).coerceAtLeast(1)
-        val distLength = (lengthMm - 2 * coverMm) + 2 * 9 * baseDia
+        val distLength = lengthMm - 2 * coverMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "04",
@@ -481,19 +486,31 @@ object BbsGenerator {
     }
 
     /**
-     * Generates a Bar Bending Schedule for a flat slab panel.
+     * Bar Bending Schedule for a flat slab panel, SOURCE-SUPPORTED ROWS ONLY.
      *
-     * Column-strip and middle-strip bars are scheduled top and bottom in both
-     * directions. Strip widths come from the design result; the middle strip is
-     * the remainder of the panel. Bars carry 9d end hooks.
+     * Sources (the design reference notes no drop with drop):
+     *  - bottom steel: 0.5 As runs continuous over the full span (scheduled here); the other 0.5 As is bent up at 0.125 L
+     *    (bent length not established: withheld, see [flatSlabBbsWithheld]);
+     *  - top steel over the column, no drop: column strip 0.30 Ln and field strip 0.22 Ln each side of the column face,
+     *    bar length = column dimension + 2 x extension (+ the 9d end hooks used throughout this schedule);
+     *  - with a drop panel: top-bar extension, the min 0.5 As U-bars and the column-strip bottom detail have no stated
+     *    length, so every column-strip row is withheld.
+     * Rows whose length is not established are never emitted with the no-drop geometry.
+     * [columnWidthMm] / [columnDepthMm] = 0 means unknown: top rows are withheld.
      */
     fun generateFlatSlabBbs(
         mark: String,
         result: FlatSlabResult,
         lxMm: Double,
         lyMm: Double,
-        coverMm: Double = 25.0
+        coverMm: Double = 25.0,
+        columnWidthMm: Double = 0.0,
+        columnDepthMm: Double = 0.0,
+        hasDrop: Boolean = false,
+        /** false for SBC / ACI: the lengths below are the design reference (ECP) detailing; no SBC 304 bar-cutoff rule (8.7.4.1.3) is implemented, so no schedule is issued. */
+        sourceSupported: Boolean = true
     ): List<BbsEntry> {
+        if (!sourceSupported) return emptyList()
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("panelLength", lxMm)
         InputGuard.positive("panelWidth", lyMm)
@@ -515,13 +532,15 @@ object BbsGenerator {
         fun addStrip(
             barLengthMm: Double,
             stripWidthMm: Double,
-            rebar: RebarResult
+            rebar: RebarResult,
+            countFraction: Double = 1.0
         ) {
             val dia = rebar.diameter
             val spacing = rebar.spacing.toDouble()
-            if (dia <= 0 || spacing <= 0.0) return
-            val count = (((stripWidthMm - 2 * coverMm) / spacing).toInt() + 1).coerceAtLeast(1)
-            val barLength = barLengthMm + 2 * 9 * dia
+            if (dia <= 0 || spacing <= 0.0 || barLengthMm <= 0.0) return
+            val full = (((stripWidthMm - 2 * coverMm) / spacing).toInt() + 1).coerceAtLeast(1)
+            val count = Math.ceil(full * countFraction).toInt().coerceAtLeast(1)
+            val barLength = barLengthMm // straight length only: no source gives the end-hook length for this detail
             entries.add(
                 BbsEntry(
                     memberMark = mark,
@@ -536,15 +555,35 @@ object BbsGenerator {
 
         val xBar = lxMm - 2 * coverMm
         val yBar = lyMm - 2 * coverMm
-        addStrip(xBar, colStripX, result.columnStripBotRebar)
-        addStrip(xBar, midStripX, result.middleStripBotRebar)
-        addStrip(xBar, colStripX, result.columnStripTopRebar)
-        addStrip(xBar, midStripX, result.middleStripTopRebar)
-        addStrip(yBar, colStripY, result.columnStripBotRebar)
-        addStrip(yBar, midStripY, result.middleStripBotRebar)
-        addStrip(yBar, colStripY, result.columnStripTopRebar)
-        addStrip(yBar, midStripY, result.middleStripTopRebar)
+        // Bottom: only the continuous half (0.5 As) is scheduled.
+        if (!hasDrop) addStrip(xBar, colStripX, result.columnStripBotRebar, 0.5)
+        addStrip(xBar, midStripX, result.middleStripBotRebar, 0.5)
+        if (!hasDrop) addStrip(yBar, colStripY, result.columnStripBotRebar, 0.5)
+        addStrip(yBar, midStripY, result.middleStripBotRebar, 0.5)
+        // Top over the column.
+        if (columnWidthMm > 0 && columnDepthMm > 0) {
+            val lnX = lxMm - columnWidthMm
+            val lnY = lyMm - columnDepthMm
+            if (!hasDrop) {
+                addStrip(columnWidthMm + 2 * 0.30 * lnX, colStripX, result.columnStripTopRebar)
+                addStrip(columnDepthMm + 2 * 0.30 * lnY, colStripY, result.columnStripTopRebar)
+            }
+            addStrip(columnWidthMm + 2 * 0.22 * lnX, midStripX, result.middleStripTopRebar)
+            addStrip(columnDepthMm + 2 * 0.22 * lnY, midStripY, result.middleStripTopRebar)
+        }
         return entries
+    }
+
+    /** What [generateFlatSlabBbs] leaves out because no source gives the length. Non-empty = the schedule is INCOMPLETE. */
+    fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean, sourceSupported: Boolean = true): List<String> {
+        if (!sourceSupported) return listOf(fsT("جميع القضبان: الأطوال المستقيمة من تفصيل المرجع التصميمي (ECP)؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the straight lengths are the design reference (ECP) detailing; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
+        val out = mutableListOf(fsT("خطاطيف نهايات جميع القضبان: طول الخطاف غير مثبت (أطوال مستقيمة فقط)", "End hooks of all bars: hook length not established (straight lengths only)"), fsT("النصف المكسّح (0.5 As عند 0.125 L) من القضبان السفلية: طول الكسح غير مثبت", "Bent-up half (0.5 As at 0.125 L) of the bottom bars: bent length not established"))
+        if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
+        if (hasDrop) {
+            out.add(fsT("القضبان العلوية والسفلية لشريط العمود مع لوحة السقوط: أطوال الامتداد والتثبيت غير مثبتة (المرجع التصميمي لا تعطي أطوالًا)", "Column-strip top and bottom bars with a drop panel: extension and anchorage lengths not established (the design reference give no lengths)"))
+            out.add(fsT("قضبان U بمقدار 0.5 As كحد أدنى في لوحة السقوط: الطول غير مثبت", "Min 0.5 As U-bars in the drop panel: length not established"))
+        }
+        return out
     }
 
     /**
@@ -656,8 +695,9 @@ object BbsGenerator {
         InputGuard.positive("footing1Length", result.footing1.length)
 
         val entries = mutableListOf<BbsEntry>()
-        entries.addAll(generateFootingBbs("$mark-F1", result.footing1))
-        entries.addAll(generateFootingBbs("$mark-F2", result.footing2))
+        // Bar marks must be unique across the whole schedule: pad 1 = 11, 12; pad 2 = 21, 22; strap = 01, 02.
+        entries.addAll(generateFootingBbs("$mark-F1", result.footing1).mapIndexed { i, e -> e.copy(barMark = "1${i + 1}") })
+        entries.addAll(generateFootingBbs("$mark-F2", result.footing2).mapIndexed { i, e -> e.copy(barMark = "2${i + 1}") })
 
         val strapLength = distanceMm +
             2 * 40 * result.strapBottomReinforcement.diameter
@@ -713,6 +753,7 @@ object BbsGenerator {
         InputGuard.positive("ribSpacing", ribSpacingMm)
         InputGuard.inRange("cover", coverMm, 10.0, 75.0)
 
+        if (!result.assessed) return emptyList()
         val rib = result.ribDesign ?: return emptyList()
         val dia = rib.flexureReinforcement.diameter
         val spacing = rib.flexureReinforcement.spacing
@@ -722,58 +763,33 @@ object BbsGenerator {
         val entries = mutableListOf<BbsEntry>()
 
         // 01 - Ribs spanning the short direction (bars run along lx)
-        val ribsX = ((lyMm - 2 * cover) / ribSpacingMm).toInt().coerceAtLeast(1) + 1
-        val xBarLength = (lxMm - 2 * cover) + 2 * 9 * dia
+        val ribsX = (lyMm / ribSpacingMm).toInt().coerceAtLeast(1) * rib.flexureReinforcement.bars  // ribs x bars per rib, as the engine steel weight
+        val xBarLength = lxMm  // span length, hooks and laps are not computed
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "01",
                 diameter = dia, shapeCode = 0, count = ribsX,
-                lengthA = lxMm - 2 * cover,
+                lengthA = lxMm,
                 totalLengthPerBar = xBarLength,
                 totalWeightKg = ribsX * xBarLength / 1000.0 * (dia.toDouble().pow(2) / 162.0)
             )
         )
 
         // 02 - Ribs spanning the long direction (bars run along ly)
-        val ribsY = ((lxMm - 2 * cover) / ribSpacingMm).toInt().coerceAtLeast(1) + 1
-        val yBarLength = (lyMm - 2 * cover) + 2 * 9 * dia
+        val ribY = result.ribDesignY ?: rib
+        val diaY = ribY.flexureReinforcement.diameter
+        val ribsY = (lxMm / ribSpacingMm).toInt().coerceAtLeast(1) * ribY.flexureReinforcement.bars
+        val yBarLength = lyMm
         entries.add(
             BbsEntry(
                 memberMark = mark, barMark = "02",
-                diameter = dia, shapeCode = 0, count = ribsY,
-                lengthA = lyMm - 2 * cover,
+                diameter = diaY, shapeCode = 0, count = ribsY,
+                lengthA = lyMm,
                 totalLengthPerBar = yBarLength,
-                totalWeightKg = ribsY * yBarLength / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                totalWeightKg = ribsY * yBarLength / 1000.0 * (diaY.toDouble().pow(2) / 162.0)
             )
         )
 
-        val head = result.solidHeadDesign ?: return entries
-        val headDia = head.flexureReinforcement.diameter
-        val headSpacing = head.flexureReinforcement.spacing
-        if (headDia <= 0 || headSpacing <= 0) return entries
-
-        val headCount = ((solidHeadSizeMm - 2 * cover) / headSpacing).toInt().coerceAtLeast(1) + 1
-        val headBarLength = (solidHeadSizeMm - 2 * cover) + 2 * 9 * headDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "03",
-                diameter = headDia, shapeCode = 0, count = headCount,
-                lengthA = solidHeadSizeMm - 2 * cover,
-                totalLengthPerBar = headBarLength,
-                totalWeightKg = headCount * headBarLength / 1000.0 *
-                    (headDia.toDouble().pow(2) / 162.0)
-            )
-        )
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "04",
-                diameter = headDia, shapeCode = 0, count = headCount,
-                lengthA = solidHeadSizeMm - 2 * cover,
-                totalLengthPerBar = headBarLength,
-                totalWeightKg = headCount * headBarLength / 1000.0 *
-                    (headDia.toDouble().pow(2) / 162.0)
-            )
-        )
         return entries
     }
 
@@ -831,8 +847,9 @@ object BbsGenerator {
      * Generates a Bar Bending Schedule for a combined footing from its bar
      * designation strings (for example `8O16`).
      *
-     * Longitudinal bottom and top bars run the full footing length; transverse
-     * bottom bars run the footing width. Bars carry 9d end hooks.
+     * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bottom and transverse bars are straight, L or B minus 2 cover (no hooks).
+     * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (the design reference
+     * the design reference, ECP 203-2025 Table 4-7). lengthA = straight length, lengthB = hook tail.
      */
     fun generateCombinedFootingBbs(
         mark: String,
@@ -854,7 +871,7 @@ object BbsGenerator {
             val count = match.groupValues[1].toIntOrNull() ?: return
             val dia = match.groupValues[2].toIntOrNull() ?: return
             if (count <= 0 || dia <= 0 || barLengthMm <= 0.0) return
-            val total = barLengthMm + 2 * 9 * dia
+            val total = barLengthMm  // straight bar as placed (L or B minus 2 cover); no hook: the design reference draws these bars without one
             entries.add(
                 BbsEntry(
                     memberMark = mark,
@@ -867,9 +884,28 @@ object BbsGenerator {
             )
         }
 
-        addRow(result.longBottomBars, lengthMm - 2 * coverMm)
-        addRow(result.longTopBars, lengthMm - 2 * coverMm)
-        addRow(result.transBottomBars, widthMm - 2 * coverMm)
+        addRow(result.longBottomBars, CombinedTopBar.straightMm(lengthMm, coverMm))
+        run {
+            val match = Regex("(\\d+)\\s*[ØOΦφ]?\\s*(\\d+)").find(result.longTopBars) ?: return@run
+            val count = match.groupValues[1].toIntOrNull() ?: return@run
+            val dia = match.groupValues[2].toIntOrNull() ?: return@run
+            if (count <= 0 || dia <= 0) return@run
+            val straight = CombinedTopBar.straightMm(lengthMm, coverMm)
+            val hook = CombinedTopBar.hookMm(dia.toDouble(), result.footingThickness, coverMm)
+            if (straight <= 0.0) return@run
+            val total = straight + hook
+            entries.add(
+                BbsEntry(
+                    memberMark = mark,
+                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
+                    diameter = dia, shapeCode = 0, count = count,
+                    lengthA = straight, lengthB = hook,
+                    totalLengthPerBar = total,
+                    totalWeightKg = count * total / 1000.0 * (dia.toDouble().pow(2) / 162.0)
+                )
+            )
+        }
+        addRow(result.transBottomBars, CombinedTopBar.straightMm(widthMm, coverMm))
         return entries
     }
 

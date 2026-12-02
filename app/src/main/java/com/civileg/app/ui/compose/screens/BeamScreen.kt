@@ -1,10 +1,13 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
+import com.civileg.app.ui.theme.AppFontSize
 
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +46,7 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.drawings.beamDrawingSummary
 import com.civileg.app.ui.compose.components.drawings.ProfessionalBeamDrawing
+import androidx.compose.foundation.layout.fillMaxSize
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.MomentShearForceDiagram
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -352,13 +356,13 @@ fun BeamScreen(
                                         progress = { animatedRatio },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = ecoColor,
+                                        color = if (res.isSafe && !res.codeAcceptanceComplete) Color(0xFF757575) else ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
                                         "${(res.utilizationRatio * 100).toInt()}%",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
+                                        fontSize = AppFontSize.Small
                                     )
                                 }
                             }
@@ -410,12 +414,31 @@ fun BeamScreen(
 
                 item {
                     var selectedViewMode by remember { mutableStateOf(0) }
-                    val drawingHeightDp = when (selectedViewMode) {
+                    val baseHeightDp = when (selectedViewMode) {
                         1 -> 400
                         2 -> 350
                         3 -> 300
                         else -> 780
                     }
+                    // The sheet is the same in every view mode; size the card to the fitted sheet so no empty dark area is left below it.
+                    val cardWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 32f
+                    // View modes: all = full sheet, elevation = side view, section = cross-section (stepped through the distinct
+                    // sections of the beam), reinforcement = bar shapes and schedule. Only the full sheet is the export sheet.
+                    val sheetPart = when (selectedViewMode) {
+                        1 -> com.civileg.app.utils.BeamSheetPart.ELEVATION
+                        2 -> com.civileg.app.utils.BeamSheetPart.SECTION
+                        3 -> com.civileg.app.utils.BeamSheetPart.REBAR
+                        else -> com.civileg.app.utils.BeamSheetPart.ALL
+                    }
+                    val sectionCuts = remember(res) { viewModel.drawingSectionCuts() }
+                    var selectedCutIndex by remember(res) { mutableStateOf(0) }
+                    val sectionCut = sectionCuts.getOrElse(selectedCutIndex) { com.civileg.app.utils.BeamSectionCut.A }
+                    val viewSheet = remember(res, sheetPart, sectionCut) { viewModel.buildDxfDrawing(true, sheetPart, sectionCut) }
+                    val showCutChips = sheetPart == com.civileg.app.utils.BeamSheetPart.SECTION && sectionCuts.size > 1 && viewSheet != null
+                    val chipBarDp = if (showCutChips) 76 else 0
+                    val drawingHeightDp = remember(viewSheet, cardWidthDp) {
+                        (viewSheet?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, cardWidthDp, 780) } ?: baseHeightDp)
+                    } + chipBarDp
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.column_drawing_title),
@@ -425,7 +448,45 @@ fun BeamScreen(
                         onViewModeChanged = { selectedViewMode = it },
                         drawingHeightDp = drawingHeightDp,
                         drawingContent = {
-                            ProfessionalBeamDrawing(
+                            run {
+                val sheet = viewSheet
+                if (sheet != null) Column(Modifier.fillMaxSize()) {
+                    if (showCutChips) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            sectionCuts.forEachIndexed { i, cut ->
+                                FilterChip(
+                                    selected = i == selectedCutIndex,
+                                    onClick = { selectedCutIndex = i },
+                                    label = {
+                                        AppText(
+                                            when (cut) {
+                                                com.civileg.app.utils.BeamSectionCut.SUPPORT -> stringResource(R.string.beam_cut_support)
+                                                com.civileg.app.utils.BeamSectionCut.MID -> stringResource(R.string.beam_cut_mid)
+                                                com.civileg.app.utils.BeamSectionCut.A -> stringResource(R.string.beam_cut_single)
+                                            },
+                                            fontSize = AppFontSize.Small
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        AppText(
+                            stringResource(R.string.beam_cut_same_bars),
+                            fontSize = AppFontSize.Tiny,
+                            color = androidx.compose.ui.graphics.Color(0xAAFFFFFF),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                    androidx.compose.runtime.key(sheetPart, sectionCut) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                        }
+                    }
+                }
+                else ProfessionalBeamDrawing(
                                 beamWidth = res.width.toDouble(),
                                 beamDepth = res.depth.toDouble(),
                                 span = res.span * 1000.0,
@@ -446,6 +507,7 @@ fun BeamScreen(
                                 resultSummary = beamDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
+            }
                         }
                     )
                 }
@@ -489,7 +551,10 @@ fun BeamScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalBeamDrawing(
+                    run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing(true) }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalBeamDrawing(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
                         span = res.span * 1000.0,
@@ -510,6 +575,7 @@ fun BeamScreen(
                         resultSummary = beamDrawingSummary(res),
                         modifier = Modifier.fillMaxWidth()
                     )
+            }
                 }
             }
         }
@@ -533,7 +599,7 @@ fun BeamScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText("Calculating...", fontSize = AppFontSize.Body, color = Color.Gray)
                     }
                 }
             }
@@ -556,7 +622,7 @@ fun BeamScreen(
                     
                     AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
                     if (projects.isEmpty()) {
-                        AppText(stringResource(R.string.no_projects_available), color = Color.Gray, fontSize = 12.sp)
+                        AppText(stringResource(R.string.no_projects_available), color = Color.Gray, fontSize = AppFontSize.Small)
                     } else {
                         projects.forEach { project ->
                             Row(
@@ -626,15 +692,14 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow("Shear Capacity", "${"%.1f".format(result.shearCapacity)} kN")
             ResultRow("Deflection", "${"%.2f".format(result.deflection)} mm")
             ResultRow("Allowable Deflection", "${"%.2f".format(result.allowableDeflection)} mm")
-            ResultRow("Concrete Volume", "${"%.3f".format(result.concreteVolume)} m³")
+            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow("Steel Weight", "${"%.1f".format(result.steelWeight)} kg")
-            ResultRow("Cost", "${"%.2f".format(result.cost)}")
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    AppText(check.name, fontSize = 12.sp)
-                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    AppText(check.name, fontSize = AppFontSize.Small)
+                    AppText(if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check), color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small)
                 }
             }
 
@@ -642,26 +707,26 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 AppText("فحوص القص - ${review.basis}", fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText("${if(check.passed) "PASS" else "FAIL"}: ${check.name} [${check.clause}]", fontSize = 12.sp,
+                    AppText("${if(check.passed) "PASS" else "FAIL"}: ${check.name} [${check.clause}]", fontSize = AppFontSize.Small,
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-                    if (!check.passed) AppText(check.redesign, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    if (!check.passed) AppText(check.redesign, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
-                if (!result.codeAcceptanceComplete) AppText("هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                if (!result.codeAcceptanceComplete) AppText("هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
 
             if (result.warnings.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText("Warnings", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                AppText("Warnings", fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                 result.warnings.forEach { warning ->
-                    AppTextBlock("• $warning", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
             }
 
             if (result.codeNotes.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText("Code Notes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                AppText("Code Notes", fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 result.codeNotes.forEach { note ->
-                    AppTextBlock("• $note", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -672,11 +737,11 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
 private fun BeamFormulasCard() {
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))) {
         Column(modifier = Modifier.padding(12.dp)) {
-            FormulaItem("1. Mu = (w_ult * L²) / Factor (Structural Analysis)")
-            FormulaItem("2. d = h - Concrete Cover")
-            FormulaItem("3. R = Mu / (fcu/gamma_c * b * d²)")
-            FormulaItem("4. As = Mu / (fy/gamma_s * j * d)")
-            FormulaItem("5. Check Shear: q_u = Vu / (b * d) < q_cu_limit")
+            FormulaItem(stringResource(R.string.beam_eq_1))
+            FormulaItem(stringResource(R.string.beam_eq_2))
+            FormulaItem(stringResource(R.string.beam_eq_3))
+            FormulaItem(stringResource(R.string.beam_eq_4))
+            FormulaItem(stringResource(R.string.beam_eq_5))
         }
     }
 }
@@ -706,8 +771,8 @@ private fun BeamInputField(value: String, label: String, onValueChange: (String)
 private fun ResultRow(label: String, value: String) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        AppText(label, fontSize = 14.sp)
-        AppText(value, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        AppText(label, fontSize = AppFontSize.Body)
+        AppText(value, fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body)
     }
 }
 }
@@ -717,7 +782,7 @@ private fun FormulaItem(formula: String) {
     com.civileg.app.ui.components.AppTextBlock(
         text = formula,
         fontFamily = FontFamily.Monospace,
-        fontSize = 12.sp,
+        fontSize = AppFontSize.Small,
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )

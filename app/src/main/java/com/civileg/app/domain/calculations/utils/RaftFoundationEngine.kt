@@ -1,0 +1,287 @@
+package com.civileg.app.domain.calculations.utils
+
+import com.civileg.app.domain.calculations.CalculationFactory
+import com.civileg.app.domain.calculations.base.FootingDirection
+import com.civileg.app.domain.calculations.ecp.ECP2025ConcreteShear
+import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.ReinforcementResult
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Raft (mat) foundation by the conventional (rigid) strip method, for a rectangular raft under a list of columns.
+ *
+ * Units: mm, kN, kPa, MPa. Raft width B runs along x, length L along y; coordinates are from the bottom-left corner.
+ *
+ * Method (statics only, no soil model):
+ *  1. Service pressure: linear distribution from the column resultant (R, eccentricities) on the raft area, checked against the
+ *     allowable bearing net of the raft self-weight (25 kN/m3 x thickness). q_min < 0 means contact is lost: FAIL.
+ *  2. Strength pressure: the same linear distribution from the factored column loads (ACI 318M-14 13.3.4.3: pressure consistent
+ *     with the factored loads). The raft self-weight is not in it (it is carried by the soil directly).
+ *  3. Strips: columns are grouped into lines per direction; band edges are the mid-lines between lines (raft edge at the ends).
+ *     Each band is a free-free beam: upward pressure of the band centre-line scaled by alpha = sum(Pu)/(pressure resultant) so
+ *     the band is in equilibrium, and the column loads of the band. M(x) and V(x) are exact for that loading.
+ *     Moment tension at the bottom (under columns) designs the bottom mat, tension at the top (between columns) the top mat.
+ *  4. Punching at every column, critical section d/2 from the column faces, clipped by the raft edges (edge: 3 sides, corner:
+ *     2 sides). Net force = Pu - qu(column) x area inside the critical section.
+ *  5. One-way shear in each strip at d from the column faces.
+ *
+ * Code-dependent parts: ECP 203-2025 Eq 4-46 (punching, through ECP2025ConcreteShear), Eq 4-29 (one-way), reinforcement from
+ * the selected code's footing engine; ACI 318M-14 Table 22.6.5.2 (punching, phi 0.75, f'c = 0.8 fcu as in the rest of the app),
+ * 22.5.5.1 (one-way), moments at the column face (Table 13.2.7.1). SBC uses the same equations as the app's SBC footing engine.
+ * ECP and SBC strip moments are taken at the column centre line (conservative). No ECP 203-2025 raft-specific clause is cited:
+ * the app has no verified text for one, so none is assumed.
+ */
+object RaftFoundationEngine {
+    private const val CONCRETE_UNIT_WEIGHT = 25.0 // kN/m3
+    private const val ASSUMED_BAR_MM = 20.0       // d is taken with this bar; the result states it
+    private const val LINE_TOLERANCE_MM = 500.0   // columns closer than this in one direction are one column line
+
+    data class Column(
+        val xMm: Double, val yMm: Double,
+        val widthMm: Double, val depthMm: Double,
+        val puKn: Double, val psKn: Double
+    )
+
+    data class Input(
+        val raftWidthMm: Double, val raftLengthMm: Double, val thicknessMm: Double,
+        val columns: List<Column>,
+        val soilAllowableKpa: Double,
+        val fcu: Double, val fy: Double,
+        val code: DesignCode,
+        val coverMm: Double? = null
+    )
+
+    enum class Axis { X, Y }
+
+    data class StripResult(
+        val axis: Axis, val index: Int,
+        val bandStartMm: Double, val bandWidthMm: Double,
+        val pressureScale: Double,
+        /** Largest tension-at-bottom moment, kN.m (whole band), after the column-face reduction where the code allows it. */
+        val mBottomKnM: Double,
+        /** Largest tension-at-top moment magnitude between columns, kN.m (whole band). */
+        val mTopKnM: Double,
+        val vMaxKn: Double,
+        val oneWayCapacityKn: Double,
+        val oneWayOk: Boolean,
+        val bottom: ReinforcementResult,
+        val top: ReinforcementResult,
+        val effectiveDepthMm: Double
+    )
+
+    data class PunchingResult(
+        val columnIndex: Int, val sidesCritical: Int,
+        val perimeterMm: Double, val netForceKn: Double,
+        val appliedMpa: Double, val capacityMpa: Double, val ok: Boolean
+    )
+
+    data class Result(
+        val code: DesignCode,
+        val thicknessMm: Double, val coverMm: Double, val effectiveDepthMm: Double,
+        val serviceCornerPressuresKpa: List<Double>, // (0,0), (B,0), (B,L), (0,L)
+        val factoredCornerPressuresKpa: List<Double>,
+        val allowableNetKpa: Double,
+        val bearingOk: Boolean, val contactOk: Boolean,
+        val strips: List<StripResult>,
+        val punching: List<PunchingResult>,
+        val thicknessOk: Boolean, val minThicknessMm: Double,
+        val concreteVolumeM3: Double, val steelWeightKg: Double,
+        val isSafe: Boolean,
+        val notes: List<String>
+    )
+
+    private class Plane(loads: List<Triple<Double, Double, Double>>, val b: Double, val l: Double) {
+        val r = loads.sumOf { it.first }
+        private val ex = (loads.sumOf { it.first * it.second } / r - b / 2.0) / 1000.0 // m
+        private val ey = (loads.sumOf { it.first * it.third } / r - l / 2.0) / 1000.0
+        private val area = b * l / 1e6
+        private val ix = b * l * l * l / 12.0 / 1e12
+        private val iy = l * b * b * b / 12.0 / 1e12
+        fun q(xMm: Double, yMm: Double): Double =
+            r / area + r * ey * (yMm - l / 2.0) / 1000.0 / ix + r * ex * (xMm - b / 2.0) / 1000.0 / iy
+    }
+
+    fun design(input: Input): Result {
+        val b = input.raftWidthMm
+        val l = input.raftLengthMm
+        val h = input.thicknessMm
+        require(b > 0 && l > 0) { "Raft width and length must be greater than zero." }
+        require(h > 0) { "Raft thickness must be greater than zero." }
+        require(input.columns.isNotEmpty()) { "Add at least one column." }
+        require(input.fcu > 0 && input.fy > 0) { "fcu and fy must be greater than zero." }
+        require(input.soilAllowableKpa > 0) { "Allowable soil bearing must be greater than zero." }
+        input.columns.forEachIndexed { i, c ->
+            require(c.widthMm > 0 && c.depthMm > 0) { "Column ${i + 1}: size must be greater than zero." }
+            require(c.puKn > 0 && c.psKn > 0) { "Column ${i + 1}: factored load Pu and service load Ps must both be greater than zero." }
+            require(c.xMm - c.widthMm / 2.0 >= 0 && c.xMm + c.widthMm / 2.0 <= b && c.yMm - c.depthMm / 2.0 >= 0 && c.yMm + c.depthMm / 2.0 <= l) {
+                "Column ${i + 1} is not inside the raft outline."
+            }
+        }
+        val engine = CalculationFactory.getFootingDesign(input.code)
+        val cover = input.coverMm ?: engine.getMinCover()
+        val dPunch = h - cover - ASSUMED_BAR_MM
+        require(dPunch > 0) { "Raft thickness is not larger than cover plus bar allowance; increase the thickness." }
+        val notes = ArrayList<String>()
+        notes += "Method: conventional (rigid) strip method, statics only; d uses bar D${ASSUMED_BAR_MM.toInt()} (X bars outer layer, Y bars inner layer)."
+
+        // 1. Service pressure
+        val netAllow = input.soilAllowableKpa - CONCRETE_UNIT_WEIGHT * h / 1000.0
+        require(netAllow > 0) { "Allowable bearing is not larger than the raft self-weight pressure; enter a larger allowable bearing or a smaller thickness." }
+        val service = Plane(input.columns.map { Triple(it.psKn, it.xMm, it.yMm) }, b, l)
+        val factored = Plane(input.columns.map { Triple(it.puKn, it.xMm, it.yMm) }, b, l)
+        fun corners(p: Plane) = listOf(p.q(0.0, 0.0), p.q(b, 0.0), p.q(b, l), p.q(0.0, l))
+        val sc = corners(service)
+        val fc = corners(factored)
+        val bearingOk = sc.max() <= netAllow
+        val contactOk = sc.min() >= 0.0 && fc.min() >= 0.0
+        if (!contactOk) notes += "Contact lost: the load resultant is outside the middle third of the raft, part of the raft would lift off. The strip design below assumes full contact and is not valid until the layout is changed."
+
+        val fcPrime = 0.8 * input.fcu
+        val punching = input.columns.mapIndexed { i, c ->
+            val x0 = c.xMm - c.widthMm / 2.0 - dPunch / 2.0
+            val x1 = c.xMm + c.widthMm / 2.0 + dPunch / 2.0
+            val y0 = c.yMm - c.depthMm / 2.0 - dPunch / 2.0
+            val y1 = c.yMm + c.depthMm / 2.0 + dPunch / 2.0
+            val cx0 = max(x0, 0.0); val cx1 = min(x1, b); val cy0 = max(y0, 0.0); val cy1 = min(y1, l)
+            val missing = listOf(x0 < 0, x1 > b, y0 < 0, y1 > l).count { it }
+            require(missing <= 2) { "Column ${i + 1}: the punching section is cut by more than two raft edges; the raft is too small around this column." }
+            val w = cx1 - cx0
+            val hh = cy1 - cy0
+            var bo = 0.0
+            if (x0 >= 0) bo += hh
+            if (x1 <= b) bo += hh
+            if (y0 >= 0) bo += w
+            if (y1 <= l) bo += w
+            val net = c.puKn - factored.q(c.xMm, c.yMm) * (w * hh / 1e6)
+            val applied = max(net, 0.0) * 1000.0 / (bo * dPunch)
+            val cap = when (input.code) {
+                DesignCode.ECP -> ECP2025ConcreteShear.punchingQcup(
+                    input.fcu, dPunch, bo, c.widthMm, c.depthMm,
+                    when (missing) { 0 -> ECP2025ConcreteShear.ColumnPosition.INTERIOR; 1 -> ECP2025ConcreteShear.ColumnPosition.EDGE; else -> ECP2025ConcreteShear.ColumnPosition.CORNER }
+                )
+                else -> {
+                    val beta = max(c.widthMm, c.depthMm) / min(c.widthMm, c.depthMm)
+                    val alphaS = when (missing) { 0 -> 40.0; 1 -> 30.0; else -> 20.0 }
+                    0.75 * minOf(
+                        0.33 * sqrt(fcPrime),
+                        0.17 * (1.0 + 2.0 / beta) * sqrt(fcPrime),
+                        0.083 * (2.0 + alphaS * dPunch / bo) * sqrt(fcPrime)
+                    )
+                }
+            }
+            PunchingResult(i + 1, missing, bo, net, applied, cap, applied <= cap)
+        }
+
+        // 3 and 5. Strips in both directions
+        val strips = ArrayList<StripResult>()
+        var steelKg = 0.0
+        for (axis in Axis.entries) {
+            val coord = { c: Column -> if (axis == Axis.X) c.yMm else c.xMm }       // position across the band
+            val along = { c: Column -> if (axis == Axis.X) c.xMm else c.yMm }       // position along the band
+            val alongSize = { c: Column -> if (axis == Axis.X) c.widthMm else c.depthMm }
+            val total = if (axis == Axis.X) b else l      // strip length
+            val cross = if (axis == Axis.X) l else b      // raft extent across the bands
+            val lines = groupLines(input.columns.map { coord(it) })
+            val edges = ArrayList<Double>()
+            edges += 0.0
+            for (k in 0 until lines.size - 1) edges += (lines[k] + lines[k + 1]) / 2.0
+            edges += cross
+            val d = if (axis == Axis.X) h - cover - ASSUMED_BAR_MM / 2.0 else h - cover - ASSUMED_BAR_MM * 1.5
+            for (k in 0 until edges.size - 1) {
+                val s0 = edges[k]; val s1 = edges[k + 1]
+                val bw = s1 - s0
+                val inBand = input.columns.filter { coord(it) >= s0 && (coord(it) < s1 || (k == edges.size - 2 && coord(it) <= s1)) }
+                if (inBand.isEmpty()) continue
+                val yc = (s0 + s1) / 2.0
+                fun qAt(s: Double) = if (axis == Axis.X) factored.q(s, yc) else factored.q(yc, s)
+                val q0 = qAt(0.0)
+                val q1 = qAt(total)
+                val bwM = bw / 1000.0
+                val totalM = total / 1000.0
+                val resultant = (q0 + q1) / 2.0 * totalM * bwM
+                val pSum = inBand.sumOf { it.puKn }
+                val alpha = if (resultant > 0) pSum / resultant else 1.0
+                val wa = alpha * q0 * bwM                       // kN/m at s = 0
+                val wb = alpha * (q1 - q0) / totalM * bwM       // kN/m per m
+                val pts = inBand.map { Triple(along(it) / 1000.0, it.puKn, alongSize(it)) }
+                fun moment(xm: Double): Double {
+                    var m = wa * xm * xm / 2.0 + wb * xm * xm * xm / 6.0
+                    pts.forEach { if (xm > it.first) m -= it.second * (xm - it.first) }
+                    return m
+                }
+                fun shear(xm: Double): Double {
+                    var v = wa * xm + wb * xm * xm / 2.0
+                    pts.forEach { if (xm >= it.first) v -= it.second }
+                    return v
+                }
+                val faceCut = input.code == DesignCode.ACI
+                var mBot = 0.0
+                var mTop = 0.0
+                val n = 2000
+                for (i in 0..n) {
+                    val m = moment(totalM * i / n)
+                    if (-m > mTop) mTop = -m
+                }
+                pts.forEach { p ->
+                    val half = if (faceCut) p.third / 2000.0 else 0.0
+                    mBot = max(mBot, max(moment(p.first - half), moment(p.first + half)))
+                }
+                var vMax = 0.0
+                pts.forEach { p ->
+                    val off = p.third / 2000.0 + d / 1000.0
+                    for (xs in listOf(p.first - off, p.first + off)) {
+                        if (xs > 0 && xs < totalM) vMax = max(vMax, abs(shear(xs)))
+                    }
+                }
+                val capKn = when (input.code) {
+                    DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * bw * d / 1000.0
+                    else -> 0.75 * 0.17 * sqrt(fcPrime) * bw * d / 1000.0
+                }
+                val dir = if (axis == Axis.X) FootingDirection.SHORT else FootingDirection.LONG
+                val bottom = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, d, mBot / bwM, dir)
+                val top = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, d, mTop / bwM, dir)
+                strips += StripResult(axis, k + 1, s0, bw, alpha, mBot, mTop, vMax, capKn, vMax <= capKn, bottom, top, d)
+                val barLenM = (total - 2.0 * cover) / 1000.0
+                steelKg += (barCount(bottom, bw) * barAreaM2(bottom) + barCount(top, bw) * barAreaM2(top)) * barLenM * 7850.0
+            }
+        }
+
+        notes += "Rigid method: valid only when the raft is stiff compared with the soil; no soil spring or settlement is computed. No punching steel, no edge-strip or cantilever design."
+        when (input.code) {
+            DesignCode.ECP -> notes += "Not computed: the ECP 203-2025 raft-specific method and raft minimum thickness (no verified clause text in the app references); the minimum thickness used is the footing minimum of the ECP footing engine."
+            DesignCode.SBC -> notes += "Not computed: SBC 304 raft-specific clauses and the SBC minimum-steel formula are not verified against the SBC text; the numbers follow the app's SBC footing engine and ACI-form shear equations."
+            else -> {}
+        }
+        val minT = engine.getMinFootingThickness()
+        val thicknessOk = h >= minT
+        val volume = b * l * h / 1e9
+        val safe = bearingOk && contactOk && thicknessOk && punching.all { it.ok } && strips.all { it.oneWayOk && it.bottom.isSafe && it.top.isSafe }
+        return Result(
+            input.code, h, cover, dPunch, sc, fc, netAllow, bearingOk, contactOk,
+            strips, punching, thicknessOk, minT, volume, steelKg, safe, notes
+        )
+    }
+
+    /** Number of bars of one layer across a band of [bandWidthMm]: the per-metre bar count scaled to the band, or from the spacing. */
+    fun barCount(r: ReinforcementResult, bandWidthMm: Double): Int = when {
+        r.numberOfBars > 0 -> kotlin.math.ceil(r.numberOfBars * bandWidthMm / 1000.0).toInt().coerceAtLeast(2)
+        r.spacing > 0.0 -> (kotlin.math.floor(bandWidthMm / r.spacing).toInt() + 1).coerceAtLeast(2)
+        else -> 0
+    }
+
+    private fun barAreaM2(r: ReinforcementResult): Double = Math.PI * r.barDiameter * r.barDiameter / 4.0 / 1e6
+
+    /** Groups coordinates closer than [LINE_TOLERANCE_MM] into lines (mean of each group), sorted ascending. */
+    internal fun groupLines(values: List<Double>): List<Double> {
+        val sorted = values.sorted()
+        val groups = ArrayList<MutableList<Double>>()
+        sorted.forEach { v ->
+            val last = groups.lastOrNull()
+            if (last != null && v - last.last() < LINE_TOLERANCE_MM) last += v else groups += mutableListOf(v)
+        }
+        return groups.map { it.average() }
+    }
+}

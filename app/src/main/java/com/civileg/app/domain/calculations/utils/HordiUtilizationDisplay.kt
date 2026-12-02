@@ -1,0 +1,36 @@
+package com.civileg.app.domain.calculations.utils
+
+import com.civileg.app.domain.entities.SlabDesignResult
+
+/** Display rule for the hordi utilisation row. The ECP engine raises its
+ * utilizationRatio to 2.0 when the flexure/layout check fails even though the
+ * real shear and steel-area ratios are below 1 (for example a bar layout that
+ * does not fit the rib). That 2.0 is a failure marker, not a measured ratio, so
+ * the page must not print it as "200%". The engine value is left unchanged for
+ * other consumers; the engines set SlabDesignResult.utilizationIsFailureMarker, and this reads
+ * only structured fields, never warning text.
+ */
+object HordiUtilizationDisplay {
+    /** Real ratio from the result's own numbers: max(shear demand / Vc, As req / As prov). */
+    fun measuredRatio(result: SlabDesignResult, designShearKn: Double): Double {
+        val shear = if (result.shearCapacity > 0) designShearKn / result.shearCapacity else Double.POSITIVE_INFINITY
+        val area = if (result.providedReinforcement > 0) result.requiredReinforcement / result.providedReinforcement
+        else Double.POSITIVE_INFINITY
+        return maxOf(shear, area)
+    }
+
+    /** Ratio to print: the engine ratio normally; for a failure marker the measured ratio when it
+     * is >= 1.0 (a genuine overload keeps its percentage); NULL means print "n/a (a check failed)". */
+    fun displayRatio(result: SlabDesignResult): Double? {
+        if (!result.utilizationIsFailureMarker) return result.utilizationRatio
+        val measured = result.utilizationMeasuredRatio
+        return if (measured != null && measured.isFinite() && measured >= 1.0) measured else null
+    }
+
+    /** Failed-check name and clause to print next to an n/a (null when none was named). */
+    fun markerCheckName(result: SlabDesignResult): String? = result.utilizationMarkerCheck?.takeIf { it.isNotBlank() }
+
+    /** True when the engine value is the failure marker (structured flag set by the engine). */
+    fun isFailureMarker(result: SlabDesignResult, @Suppress("UNUSED_PARAMETER") designShearKn: Double = Double.NaN): Boolean =
+        result.utilizationIsFailureMarker
+}

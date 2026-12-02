@@ -21,7 +21,7 @@ import kotlin.math.*
 // ============================================================================
 // PROFESSIONAL HORDI (ONE-WAY RIBBED) SLAB ENGINEERING DRAWING
 // v2.0 — Comprehensive Multi-View Structural Detailing
-// Codes: ECP 203-2020 Ch. 6, ACI 318-19 Ch. 8, SBC 304-2018
+// Codes: ECP 203-2025 Ch. 6, ACI 318-19 Ch. 8, SBC 304-2018
 // ============================================================================
 
 /**
@@ -56,13 +56,13 @@ fun ProfessionalHordiSlabDrawing(
     stirrupSpacing: Double,
     cover: Double,
     // Expanded engineering parameters with safe defaults
-    solidPartWidthMm: Double = 300.0,
+    solidPartWidthMm: Double = 0.0, // unsourced: 0 = not drawn
     hasCrossRib: Boolean = false,
     crossRibWidthMm: Double = 150.0,
-    toppingMeshDia: Double = 6.0,
-    toppingMeshSpacing: Double = 200.0,
-    topRebarDia: Double = 10.0,
-    topRebarCount: Int = 2,
+    toppingMeshDia: Double = 0.0, // unsourced: 0 = not drawn
+    toppingMeshSpacing: Double = 0.0,
+    topRebarDia: Double = 0.0, // unsourced: 0 = not drawn
+    topRebarCount: Int = 0,
     slabWidthM: Double = 4.0,
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
@@ -94,7 +94,7 @@ fun ProfessionalHordiSlabDrawing(
         val safeTopping = toppingThickness.coerceAtLeast(40.0)
         val ribHeight = (safeTotalThick - safeTopping).coerceAtLeast(100.0)
         val blockWidth = (safeRibSpacing - safeRibWidth).coerceAtLeast(200.0)
-        val safeSolidPart = solidPartWidthMm.coerceInMin(200.0, safeSpan * 0.25)
+        val safeSolidPart = if (solidPartWidthMm > 0.0) solidPartWidthMm.coerceInMin(200.0, safeSpan * 0.25) else 0.0
         val needCrossRib = hasCrossRib || (safeSpan >= 5000.0) // ECP/ACI rule: cross-rib if L >= 5m
 
         // ── Color Palette ──────────────────────────────────────────────────
@@ -239,18 +239,18 @@ fun ProfessionalHordiSlabDrawing(
         }
 
         // ── Responsive Title Block & Annotations ───────────────────────────
-        drawSheetAnnotations(
-            x = W - cfg.titleBlockWidth - margin * 0.3f,
-            y = H - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
-            summary = resultSummary
-        )
-        drawResponsiveTitleBlock(
-            x = W - cfg.titleBlockWidth - margin * 0.3f,
-            y = H - cfg.titleBlockHeight - margin * 0.3f,
-            cfg = cfg,
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
             drawingTitle = "Hordi Ribbed Slab",
-            designCode = codeLabel
+            designCode = codeLabel,
+            right = W - margin * 0.3f,
+            bottom = H - margin * 0.3f,
+            cfg = cfg
+        )
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
         drawScaleBar(
             x = margin, y = H - cfg.margin * 0.8f,
@@ -309,22 +309,25 @@ private fun DrawScope.drawHordiPlanView(
 
     val pX = left + pad + (avW - drawSpan) / 2f
     val pY = top + pad + (avH - drawWidth) / 2f
-    val solidPartPx = (solidPartMm * scale).toFloat().coerceInMin(20f, drawSpan * 0.25f)
+    val solidPartPx = if (solidPartMm > 0.0) (solidPartMm * scale).toFloat().coerceInMin(20f, drawSpan * 0.25f) else 0f
 
     // Base slab outline (concrete backing)
     drawRect(color = concreteFill, topLeft = Offset(pX, pY), size = Size(drawSpan, drawWidth))
 
+    val rightSolidX = pX + drawSpan - solidPartPx
+    if (solidPartPx > 0f) {
     // ── Solid Parts at Left & Right Supports (no blocks, solid concrete for shear) ──
     drawRect(color = solidPartFill, topLeft = Offset(pX, pY), size = Size(solidPartPx, drawWidth))
     drawHatchPattern(pX, pY, solidPartPx, drawWidth, cfg.hatchSpacing, 45f, concreteStroke.copy(alpha = 0.4f))
     drawTextAnnotated("Solid Part", pX + solidPartPx / 2f, pY + drawWidth / 2f,
         textColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.75f, center = true, rotation = -90f)
 
-    val rightSolidX = pX + drawSpan - solidPartPx
     drawRect(color = solidPartFill, topLeft = Offset(rightSolidX, pY), size = Size(solidPartPx, drawWidth))
     drawHatchPattern(rightSolidX, pY, solidPartPx, drawWidth, cfg.hatchSpacing, 45f, concreteStroke.copy(alpha = 0.4f))
     drawTextAnnotated("Solid Part", rightSolidX + solidPartPx / 2f, pY + drawWidth / 2f,
         textColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.75f, center = true, rotation = 90f)
+
+    }
 
     // ── Ribs and Hollow Blocks Zone (between solid parts) ─────────────────
     val blockZoneLeft = pX + solidPartPx
@@ -388,17 +391,14 @@ private fun DrawScope.drawHordiPlanView(
 
     // ── Rebar Callout Tag ─────────────────────────────────────────────────
     val tagY = pY + drawWidth * 0.75f
-    drawTextAnnotated("Ribs: ${ribBottomCount}Ø${ribBottomDia.toInt()} Bottom  |  Mesh: Ø${toppingMeshDia.toInt()}@${toppingMeshSpacing.toInt()}",
-        pX + drawSpan / 2f, pY + drawWidth + 24f,
+    drawTextAnnotated("Ribs: ${ribBottomCount}Ø${ribBottomDia.toInt()} Bottom",
+        pX + drawSpan / 2f, pY + drawWidth + 40f,
         barBottomColor, cfg.annotationTextSmall, center = true, bold = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────
     drawHorizontalDimension(pX, pX + drawSpan, pY + drawWidth + 4f,
         "L = ${safeSpanMm.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
-    drawVerticalDimension(pY, pY + drawWidth, pX + drawSpan + 6f,
-        "W = ${safeWidthMm.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 18f, cfg)
-    drawHorizontalDimension(pX, pX + solidPartPx, pY - 6f,
-        "bs=${solidPartMm.toInt()}", dimColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.8f, -14f, cfg)
+    // Slab width and solid-part width are not calc outputs: no dimension drawn.
 }
 
 // ============================================================================
@@ -439,17 +439,7 @@ private fun DrawScope.drawHordiSectionAA(
     drawRect(color = concreteStroke, topLeft = Offset(secL, secY), size = Size(totalDrawW, toppingPx),
         style = Stroke(1.5f))
 
-    // ── Topping Welded Wire Mesh (Shrinkage Steel) ─────────────────────────
-    val meshY = secY + toppingPx / 2f
-    drawLine(meshColor, Offset(secL + 10f, meshY), Offset(secL + totalDrawW - 10f, meshY), 1.5f)
-    // Transverse dots of the mesh
-    val meshDotStep = moduleSpacingPx / 3f
-    for (i in 0..((totalDrawW - 20f) / meshDotStep).toInt()) {
-        val mx = secL + 10f + i * meshDotStep
-        drawCircle(color = meshColor, radius = 2f, center = Offset(mx, meshY - 2f))
-    }
-    drawTextAnnotated("Mesh: Ø${toppingMeshDia.toInt()}/200", secL + totalDrawW * 0.5f, secY - 6f,
-        meshColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
+    // Topping mesh not drawn: no sourced mesh from the calc.
 
     // ── Ribs & Blocks Loop ────────────────────────────────────────────────
     for (m in 0 until numModules) {
@@ -462,16 +452,7 @@ private fun DrawScope.drawHordiSectionAA(
         drawRect(color = concreteStroke, topLeft = Offset(ribLeft, toppingBotY), size = Size(ribWPx, ribHPx),
             style = Stroke(1.5f))
 
-        // Stirrup Link inside Rib
-        val stirL = ribLeft + 4f
-        val stirW = ribWPx - 8f
-        val stirT = toppingBotY + 2f
-        val stirH = ribHPx - 6f
-        drawRect(color = stirrupColor, topLeft = Offset(stirL, stirT), size = Size(stirW, stirH),
-            style = Stroke(1.2f))
-        // 135° hook at top of stirrup into flange
-        drawLine(stirrupColor, Offset(stirL, stirT), Offset(stirL - 4f, stirT - 6f), 1.2f, cap = StrokeCap.Round)
-        drawLine(stirrupColor, Offset(stirL + stirW, stirT), Offset(stirL + stirW + 4f, stirT - 6f), 1.2f, cap = StrokeCap.Round)
+        // Stirrups not drawn: rib stirrups are not sourced/adopted.
 
         // Bottom Rebar (Circles)
         val barR = (ribBottomDia * scale * 0.45).toFloat().coerceIn(3f, 7f)
@@ -481,14 +462,6 @@ private fun DrawScope.drawHordiSectionAA(
             val bx = ribLeft + b * step
             drawCircle(color = barBottomColor, radius = barR, center = Offset(bx, barY))
             drawCircle(color = Color.White, radius = barR * 0.3f, center = Offset(bx, barY))
-        }
-
-        // Top Hanger Bars (in flange above rib)
-        val topBarR = (topRebarDia * scale * 0.40).toFloat().coerceIn(2.5f, 5.5f)
-        val tby = secY + toppingPx * 0.35f
-        for (tb in 1..topRebarCount.coerceAtMost(2)) {
-            val tbx = ribLeft + tb * (ribWPx / (topRebarCount + 1).toFloat())
-            drawCircle(color = barTopColor, radius = topBarR, center = Offset(tbx, tby))
         }
 
         // Hollow Block between this rib and next
@@ -512,7 +485,7 @@ private fun DrawScope.drawHordiSectionAA(
 
     // ── Labels & Dimensions ───────────────────────────────────────────────
     val midRibX = secL + moduleSpacingPx / 2f
-    drawTextAnnotated("${ribBottomCount}Ø${ribBottomDia.toInt()}", midRibX, secBotY + 12f,
+    drawTextAnnotated("${ribBottomCount}Ø${ribBottomDia.toInt()}", midRibX, secBotY + 38f,
         barBottomColor, cfg.annotationTextSmall, center = true, bold = true)
 
     // Overall height dimension
@@ -554,7 +527,7 @@ private fun DrawScope.drawHordiSectionBB(
     val secR = secL + drawSpan
     val secBotY = secY + totalHPx
 
-    val solidPartPx = (solidPartMm * scale).toFloat().coerceInMin(18f, drawSpan * 0.25f)
+    val solidPartPx = if (solidPartMm > 0.0) (solidPartMm * scale).toFloat().coerceInMin(18f, drawSpan * 0.25f) else 0f
     val supportW = 35f
 
     // ── Supporting Beams at Left & Right ──────────────────────────────────
@@ -570,6 +543,7 @@ private fun DrawScope.drawHordiSectionBB(
     drawTextAnnotated("Beam", secR + supportW / 2f, secY + totalHPx / 2f,
         textColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.75f, center = true, rotation = 90f)
 
+    if (solidPartPx > 0f) {
     // ── Solid Concrete Parts (Left & Right adjacent to support) ───────────
     drawRect(color = solidPartFill, topLeft = Offset(secL, secY), size = Size(solidPartPx, totalHPx))
     drawHatchPattern(secL, secY, solidPartPx, totalHPx, cfg.hatchSpacing, 45f, hatchColor)
@@ -578,6 +552,8 @@ private fun DrawScope.drawHordiSectionBB(
     drawRect(color = solidPartFill, topLeft = Offset(secR - solidPartPx, secY), size = Size(solidPartPx, totalHPx))
     drawHatchPattern(secR - solidPartPx, secY, solidPartPx, totalHPx, cfg.hatchSpacing, 45f, hatchColor)
     drawRect(color = concreteStroke, topLeft = Offset(secR - solidPartPx, secY), size = Size(solidPartPx, totalHPx), style = Stroke(1.5f))
+
+    }
 
     // ── Topping Flange across span ────────────────────────────────────────
     drawRect(color = toppingFill, topLeft = Offset(secL, secY), size = Size(drawSpan, toppingHPx))
@@ -599,59 +575,19 @@ private fun DrawScope.drawHordiSectionBB(
         drawRect(color = Color(0xFF3949AB), topLeft = Offset(crX, secY), size = Size(crWPx, totalHPx), style = Stroke(1.5f))
     }
 
-    // ── Bottom Continuous Reinforcement (anchored into support beam) ─────
+    // ── Bottom bars: straight body over the span, no hooks or anchorage (unsourced) ──
     val botBarY = secBotY - 6f
     drawLine(color = barBottomColor,
-        start = Offset(secL - supportW * 0.7f, botBarY),
-        end   = Offset(secR + supportW * 0.7f, botBarY),
-        strokeWidth = 3f, cap = StrokeCap.Round)
-    // 90° anchor hooks at support ends
-    drawLine(color = barBottomColor,
-        start = Offset(secL - supportW * 0.7f, botBarY),
-        end   = Offset(secL - supportW * 0.7f, botBarY - totalHPx * 0.5f),
-        strokeWidth = 3f, cap = StrokeCap.Round)
-    drawLine(color = barBottomColor,
-        start = Offset(secR + supportW * 0.7f, botBarY),
-        end   = Offset(secR + supportW * 0.7f, botBarY - totalHPx * 0.5f),
-        strokeWidth = 3f, cap = StrokeCap.Round)
-
-    drawTextAnnotated("Bottom: ${ribBottomCount}Ø${ribBottomDia.toInt()} (Continuous)",
-        secL + drawSpan / 2f, botBarY + 14f,
+        start = Offset(secL, botBarY),
+        end   = Offset(secR, botBarY),
+        strokeWidth = 3f, cap = StrokeCap.Butt)
+    drawTextAnnotated("Bottom: ${ribBottomCount}Ø${ribBottomDia.toInt()}",
+        secL + drawSpan / 2f, botBarY - 10f,
         barBottomColor, cfg.annotationTextSmall, center = true, bold = true)
 
-    // ── Top Negative Reinforcement (curtailed at 0.25 Ln per ECP/ACI) ──────
-    val topBarY = secY + 6f
-    val curtailPx = drawSpan * 0.25f
-
-    // Left negative bar
-    drawLine(color = barTopColor,
-        start = Offset(secL - supportW * 0.7f, topBarY),
-        end   = Offset(secL + curtailPx, topBarY),
-        strokeWidth = 2.5f, cap = StrokeCap.Round)
-    drawLine(color = barTopColor,
-        start = Offset(secL - supportW * 0.7f, topBarY),
-        end   = Offset(secL - supportW * 0.7f, topBarY + totalHPx * 0.6f),
-        strokeWidth = 2.5f, cap = StrokeCap.Round)
-
-    // Right negative bar
-    drawLine(color = barTopColor,
-        start = Offset(secR - curtailPx, topBarY),
-        end   = Offset(secR + supportW * 0.7f, topBarY),
-        strokeWidth = 2.5f, cap = StrokeCap.Round)
-    drawLine(color = barTopColor,
-        start = Offset(secR + supportW * 0.7f, topBarY),
-        end   = Offset(secR + supportW * 0.7f, topBarY + totalHPx * 0.6f),
-        strokeWidth = 2.5f, cap = StrokeCap.Round)
-
-    drawTextAnnotated("Top: ${topRebarCount}Ø${topRebarDia.toInt()} (0.25 Ln)",
-        secL + curtailPx / 2f, topBarY - 8f,
-        barTopColor, cfg.annotationTextSmall * 0.85f, center = true)
-
     // ── Dimensions ────────────────────────────────────────────────────────
-    drawHorizontalDimension(secL, secR, secBotY + 22f,
+    drawHorizontalDimension(secL, secR, secBotY + 30f,
         "L = ${safeSpanMm.toInt()} mm", dimColor, cfg.dimTextSize * 0.85f, 14f, cfg)
-    drawHorizontalDimension(secL, secL + solidPartPx, secY - 6f,
-        "bs=${solidPartMm.toInt()}", dimColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.8f, -14f, cfg)
 }
 
 // ============================================================================
@@ -666,33 +602,13 @@ private fun DrawScope.drawHordiBBSTable(
     barBottomColor: Color, barTopColor: Color, stirrupColor: Color, meshColor: Color,
     dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
 ) {
-    val numRibs = ((safeWidthMm / ribSpacingMm).toInt() + 1).coerceAtLeast(3)
-
-    // Bar cut lengths
-    val botCutLenM = (safeSpanMm + 600.0) / 1000.0 // + hooks
-    val topCutLenM = (safeSpanMm * 0.25 + 400.0) / 1000.0
-    val stirPerimeterM = (2.0 * (ribWidthMm - 40.0) + 2.0 * (totalThickMm - 50.0) + 200.0) / 1000.0
-    val stirCountPerRib = ((safeSpanMm / stirrupSpacing) + 1).toInt()
-    val totalStirCount = stirCountPerRib * numRibs
-
-    // Weights (kg = count * length * dia^2 * 0.00617)
-    val totalBotCount = ribBottomCount * numRibs
-    val totalTopCount = topRebarCount * numRibs * 2 // two ends
-    val wBot = totalBotCount * botCutLenM * ribBottomDia * ribBottomDia * 0.00617
-    val wTop = totalTopCount * topCutLenM * topRebarDia * topRebarDia * 0.00617
-    val wStir = totalStirCount * stirPerimeterM * stirrupDia * stirrupDia * 0.00617
-
-    // Mesh weight for slab area
-    val slabAreaM2 = (safeSpanMm * safeWidthMm) / 1e6
-    val wMesh = slabAreaM2 * 2.22 // ~2.22 kg/m2 for 5Ø6 mesh
-    val totalWeight = wBot + wTop + wStir + wMesh
+    // ONE RIB, straight bodies over the span, no hooks/anchorage, no stirrups/mesh/top bars (unsourced).
+    val botCutLenM = safeSpanMm / 1000.0
+    val wBot = ribBottomCount * botCutLenM * ribBottomDia * ribBottomDia * 0.00617 // d^2/162
 
     val headers = listOf("Mark", "Component", "Rebar Size", "Cut Length", "Total No.", "Weight (kg)")
     val rows = listOf(
-        listOf("RB-B", "Rib Bottom", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(botCutLenM * 1000).toInt()} mm", "$totalBotCount", "%.1f".format(wBot)),
-        listOf("RB-T", "Rib Top Hanger", "${topRebarCount}Ø${topRebarDia.toInt()}", "${(topCutLenM * 1000).toInt()} mm", "$totalTopCount", "%.1f".format(wTop)),
-        listOf("ST-1", "Rib Stirrup", "Ø${stirrupDia.toInt()}@${stirrupSpacing.toInt()}", "${(stirPerimeterM * 1000).toInt()} mm", "$totalStirCount", "%.1f".format(wStir)),
-        listOf("MSH", "Topping Mesh", "Ø${toppingMeshDia.toInt()}@${toppingMeshSpacing.toInt()}", "Mesh Rolls", "Both Ways", "%.1f".format(wMesh))
+        listOf("RB-B", "Rib Bottom (1 rib)", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(botCutLenM * 1000).toInt()} mm", "$ribBottomCount", "%.1f".format(wBot))
     )
 
     val colFracs = listOf(0.10f, 0.24f, 0.22f, 0.16f, 0.14f, 0.14f)
@@ -710,7 +626,7 @@ private fun DrawScope.drawHordiBBSTable(
     )
 
     val sumY = top + cfg.tableHeaderHeight + cfg.tableRowHeight * rows.size + 14f
-    drawTextAnnotated("Total Steel: ${String.format("%.1f", totalWeight)} kg  (≈ ${String.format("%.1f", totalWeight / slabAreaM2)} kg/m² for ${String.format("%.1f", slabAreaM2)} m² slab)",
+    drawTextAnnotated("One rib, main bar bodies only. Anchorage, stirrups, top steel and mesh not issued.",
         left + width / 2f, sumY,
-        DrawingColorDefaults.SafeGreen, cfg.annotationTextSmall, center = true, bold = true)
+        DrawingColorDefaults.DimensionWhite, cfg.annotationTextSmall, center = true, bold = false)
 }

@@ -36,11 +36,13 @@ class ECPShearWallTest {
         fcu: Double = 30.0,
         fy: Double = 400.0,
         fyv: Double = 250.0,
-        clearCover: Double = 25.0
+        clearCover: Double = 25.0,
+        clearHeight: Double? = null
     ) = ShearWallInput(
         wallType, wallLength, wallThickness, wallHeight, numberOfStories,
         axialLoad, shearForce, bendingMoment,
-        fcu, fy, fyv, clearCover
+        fcu, fy, fyv, clearCover,
+        clearHeight = clearHeight
     )
 
     // ═══════════════════════════════════════════════════════════════
@@ -107,8 +109,10 @@ class ECPShearWallTest {
 
     @Test
     fun `designWall_slendernessRatioIsPositive`() {
-        val result = wall.designWall(defaultInput())
-        assertTrue("Slenderness ratio > 0", result.slendernessRatio > 0)
+        // hu/bw = 3000/300 = 10.0; without hu the ratio is 0.0 by design (not assessed)
+        val result = wall.designWall(defaultInput(clearHeight = 3000.0))
+        assertEquals(10.0, result.slendernessRatio, 1e-9)
+        assertEquals(0.0, wall.designWall(defaultInput()).slendernessRatio, 0.0)
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -200,14 +204,14 @@ class ECPShearWallTest {
 
     @Test
     fun `checkSlenderness_returnsValidResult`() {
-        val (ok, ratio) = wall.checkSlenderness(defaultInput())
-        assertTrue("Slenderness ratio should be > 0", ratio > 0)
+        val (ok, ratio) = wall.checkSlenderness(defaultInput(clearHeight = 3000.0))  // 3000/300 = 10.0
+        assertEquals(10.0, ratio, 1e-9)
     }
 
     @Test
     fun `checkSlenderness_thickWall_betterRatio`() {
-        val thin = wall.checkSlenderness(defaultInput(wallThickness = 200.0))
-        val thick = wall.checkSlenderness(defaultInput(wallThickness = 500.0))
+        val thin = wall.checkSlenderness(defaultInput(wallThickness = 200.0, clearHeight = 3000.0))   // 15.0
+        val thick = wall.checkSlenderness(defaultInput(wallThickness = 500.0, clearHeight = 3000.0)) // 6.0
         assertTrue("Thicker wall should have lower slenderness ratio", thick.second < thin.second)
     }
 

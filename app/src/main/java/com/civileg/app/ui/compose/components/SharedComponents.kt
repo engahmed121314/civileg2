@@ -92,7 +92,13 @@ fun DesignCodeSelectorRow(
                     onClick = { onCodeSelected(code) },
                     label = {
                         AppText(
-                            code.displayName,
+                            stringResource(
+                                when (code) {
+                                    DesignCode.ECP -> R.string.design_code_ecp
+                                    DesignCode.ACI -> R.string.design_code_aci
+                                    DesignCode.SBC -> R.string.design_code_sbc
+                                }
+                            ),
                             fontSize = 13.sp,
                             fontWeight = if (code == selectedCode) FontWeight.Bold else FontWeight.Normal
                         )
@@ -122,11 +128,13 @@ fun UtilizationGauge(
     ratio: Float,
     modifier: Modifier = Modifier,
     size: Int = 64,
-    strokeWidth: Int = 6
+    strokeWidth: Int = 6,
+    ratioAssessed: Boolean = false
 ) {
-    val color = DesignSystem.statusColor(ratio)
+    val ratioAvailable = ratio.isFinite()
+    val color = DesignSystem.statusColor(ratio, ratioAssessed)
     val animatedRatio by animateFloatAsState(
-        targetValue = ratio.coerceIn(0f, 1.2f),
+        targetValue = if (ratioAvailable) ratio.coerceIn(0f, 1.2f) else 0f,
         animationSpec = tween(1000),
         label = "util_ratio"
     )
@@ -140,7 +148,7 @@ fun UtilizationGauge(
             trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         AppText(
-            "${(ratio * 100).toInt()}%",
+            if (ratioAvailable) "${(ratio * 100).toInt()}%" else "--",
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
             color = color
@@ -221,16 +229,16 @@ fun DesignResultRow(
 fun DesignStatusBanner(
     ratio: Float,
     isSafe: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ratioAssessed: Boolean = false
 ) {
-    val color = DesignSystem.statusColor(ratio)
-    val statusText = statusTextComposable(ratio)
-    val statusIcon = when {
-        ratio > 1.0f -> Icons.Default.Dangerous
-        ratio > 0.9f -> Icons.Default.Warning
-        ratio > 0.4f -> Icons.Default.Verified
-        else -> Icons.Default.Info
-    }
+    val color = DesignSystem.statusColor(ratio, ratioAssessed)
+    // Only a known numerical failure is shown: the caller states the ratio is assessed/applicable (ratioAssessed)
+    // AND it is a finite utilization above 1.0. Default is neutral until an owner sets ratioAssessed.
+    // The caller's isSafe is NOT used to derive "unsafe": false can also mean incomplete / not assessed.
+    // No "ideal / high / uneconomical" bands: they have no code source. isSafe stays in the signature for callers.
+    val failed = ratioAssessed && ratio.isFinite() && ratio > 1.0f
+    val statusText = stringResource(R.string.status_unsafe)
 
     Card(
         colors = CardDefaults.cardColors(
@@ -247,18 +255,20 @@ fun DesignStatusBanner(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(statusIcon, contentDescription = null, tint = color)
-                    Spacer(Modifier.width(8.dp))
-                    AppText(statusText, fontWeight = FontWeight.Bold, color = color)
+                if (failed) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Dangerous, contentDescription = null, tint = color)
+                        Spacer(Modifier.width(8.dp))
+                        AppText(statusText, fontWeight = FontWeight.Bold, color = color)
+                    }
                 }
                 AppText(
-                    "Utilization Ratio",
+                    stringResource(R.string.lbl_utilization),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            UtilizationGauge(ratio = ratio)
+            UtilizationGauge(ratio = ratio, ratioAssessed = ratioAssessed)
         }
     }
 }
@@ -317,7 +327,7 @@ fun DetailedResultsCard(
     title: String = "",
     modifier: Modifier = Modifier
 ) {
-    val resolvedTitle = title.ifEmpty { "Detailed Results" }
+    val resolvedTitle = title.ifEmpty { stringResource(R.string.sc_detailed_results) }
     var expanded by remember { mutableStateOf(true) }
 
     Card(
@@ -390,7 +400,7 @@ fun BeamAnalysisResultsCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(
-                "Analysis",
+                stringResource(R.string.msf_analysis),
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.primary
@@ -447,27 +457,8 @@ fun BeamAnalysisResultsCard(
 // ============================================================================
 
 object DesignSystem {
-    fun statusColor(ratio: Float): Color = when {
-        ratio > 1.0f -> Color(0xFFE53935)  // Red - unsafe
-        ratio > 0.9f -> Color(0xFFFF9800)  // Orange - high
-        ratio > 0.4f -> Color(0xFF2E7D32)  // Green - safe
-        else -> Color(0xFF1976D2)           // Blue - uneconomical
-    }
-
-    fun statusText(ratio: Float): String = when {
-        ratio > 1.0f -> "غير آمن"
-        ratio > 0.9f -> "تحميل عالي"
-        ratio > 0.4f -> "آمن ومقبول"
-        else -> "غير اقتصادي"
-    }
-}
-
-@Composable
-fun statusTextComposable(ratio: Float): String = when {
-    ratio > 1.0f -> stringResource(R.string.status_unsafe)
-    ratio > 0.9f -> "High Load"
-    ratio > 0.4f -> "Safe - Ideal"
-    else -> "Uneconomical"
+    /** Red only when the caller marks the ratio assessed and it exceeds 1.0; otherwise a neutral colour (no invented safe/ideal bands). */
+    fun statusColor(ratio: Float, ratioAssessed: Boolean = false): Color = if (ratioAssessed && ratio.isFinite() && ratio > 1.0f) Color(0xFFE53935) else Color(0xFF546E7A)
 }
 
 // ============================================================================
@@ -571,7 +562,7 @@ fun FormulaCard(
     formulas: List<Pair<String, String>>,
     modifier: Modifier = Modifier
 ) {
-    val resolvedTitle = title.ifEmpty { "Design Equations" }
+    val resolvedTitle = title.ifEmpty { stringResource(R.string.sc_design_equations) }
     var expanded by remember { mutableStateOf(false) }
 
     Card(

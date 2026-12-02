@@ -24,7 +24,9 @@ class WallOpeningValidationTest {
         wallLengthMm: String = "5000",
         fcu: String = "25",
         fy: String = "360",
-        loadAboveOpeningKNm: String = "20"
+        loadAboveOpeningKNm: String = "20",
+        openingOffsetLeftMm: String = "",
+        coverMm: String = "25"
     ) = validateWallOpeningInputs(
         wallHeightMm = wallHeightMm,
         wallThicknessMm = wallThicknessMm,
@@ -35,6 +37,8 @@ class WallOpeningValidationTest {
         fcu = fcu,
         fy = fy,
         loadAboveOpeningKNm = loadAboveOpeningKNm,
+        openingOffsetLeftMm = openingOffsetLeftMm,
+        coverMm = coverMm,
         numberMessage = "number",
         positiveMessage = "positive",
         openingWidthMessage = "width",
@@ -95,5 +99,69 @@ class WallOpeningValidationTest {
 
         assertFalse(result.isValid)
         assertEquals("positive", result.errors[Field.LOAD_ABOVE])
+    }
+
+    @Test
+    fun `blank opening offset means centered and is valid`() {
+        assertTrue(validate(openingOffsetLeftMm = "").isValid)
+    }
+
+    @Test
+    fun `opening offset that pushes the opening past the wall end is rejected`() {
+        val result = validate(openingOffsetLeftMm = "4500", openingWidthMm = "1000", wallLengthMm = "5000")
+        assertEquals("width", result.errors[Field.OFFSET_LEFT])
+    }
+
+    @Test
+    fun `zero load above the opening is allowed`() {
+        assertTrue(validate(loadAboveOpeningKNm = "0").isValid)
+    }
+
+    // ── Stale-result invalidation (the input-change rule) ─────────────────
+
+    private val snapshot = WallOpeningInputSnapshot(
+        wallHeightMm = "3000", wallThicknessMm = "250", openingWidthMm = "1000",
+        openingHeightMm = "2000", openingFromBaseMm = "800", wallLengthMm = "5000",
+        fcu = "25", fy = "360", loadAboveOpeningKNm = "20",
+        openingOffsetLeftMm = "", coverMm = "25",
+        codeName = "ECP", loadBasisConfirmed = true
+    )
+
+    @Test
+    fun `unchanged inputs keep the result`() {
+        assertFalse(shouldInvalidateWallOpeningResult(true, snapshot, snapshot.copy()))
+    }
+
+    @Test
+    fun `editing any input invalidates the result`() {
+        val edits = listOf(
+            snapshot.copy(wallHeightMm = "3100"),
+            snapshot.copy(wallThicknessMm = "300"),
+            snapshot.copy(openingWidthMm = "1200"),
+            snapshot.copy(openingHeightMm = "1800"),
+            snapshot.copy(openingFromBaseMm = "900"),
+            snapshot.copy(wallLengthMm = "4500"),
+            snapshot.copy(fcu = "30"),
+            snapshot.copy(fy = "400"),
+            snapshot.copy(loadAboveOpeningKNm = "50"),
+            snapshot.copy(openingOffsetLeftMm = "100"),
+            snapshot.copy(coverMm = "30"),
+            snapshot.copy(codeName = "ACI"),
+            snapshot.copy(loadBasisConfirmed = false)
+        )
+        edits.forEach { edited ->
+            assertTrue("edit must invalidate: $edited",
+                shouldInvalidateWallOpeningResult(true, snapshot, edited))
+        }
+    }
+
+    @Test
+    fun `no result means nothing to invalidate`() {
+        assertFalse(shouldInvalidateWallOpeningResult(false, snapshot, snapshot.copy(fcu = "30")))
+    }
+
+    @Test
+    fun `result without a recorded snapshot is left alone`() {
+        assertFalse(shouldInvalidateWallOpeningResult(true, null, snapshot.copy(fcu = "30")))
     }
 }

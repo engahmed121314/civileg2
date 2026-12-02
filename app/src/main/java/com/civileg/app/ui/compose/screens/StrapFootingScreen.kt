@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -81,6 +82,14 @@ fun StrapFootingScreen(
     val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     var selectedViewMode by remember { mutableStateOf(0) }
+    // Card height per view. "All" stacks plan, section, detail and a 5-row table; in 400 dp the table was clipped.
+    val wRatio = config.screenWidthDp / 360f
+    val drawingHeight = when (selectedViewMode) {
+        1 -> (350 * wRatio).toInt().coerceIn(250, 450)
+        2 -> (320 * wRatio).toInt().coerceIn(220, 420)
+        3 -> (400 * wRatio).toInt().coerceIn(300, 520)
+        else -> (640 * wRatio).toInt().coerceIn(560, 900)
+    }
 
     var col1Load by remember { mutableStateOf("1200") }
     var col2Load by remember { mutableStateOf("1800") }
@@ -130,35 +139,35 @@ fun StrapFootingScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(col1Load, "P1 (Edge) kN", { col1Load = it }, Modifier.weight(1f))
-                    StrapInputField(col2Load, "P2 (Int) kN", { col2Load = it }, Modifier.weight(1f))
+                    StrapInputField(col1Load, stringResource(R.string.lbl_p1_edge), { col1Load = it }, Modifier.weight(1f))
+                    StrapInputField(col2Load, stringResource(R.string.lbl_p2_int), { col2Load = it }, Modifier.weight(1f))
                 }
             }
 
             item {
-                StrapInputField(distance, "Distance C/C (m)", { distance = it }, Modifier.fillMaxWidth())
+                StrapInputField(distance, stringResource(R.string.lbl_distance_cc), { distance = it }, Modifier.fillMaxWidth())
             }
 
             item {
-                AppText("Column 1 (Edge) Dimensions (mm)", style = MaterialTheme.typography.labelMedium)
+                AppText(stringResource(R.string.lbl_col1_dims), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(col1W, "Width (b1)", { col1W = it }, Modifier.weight(1f))
-                    StrapInputField(col1D, "Depth (a1)", { col1D = it }, Modifier.weight(1f))
+                    StrapInputField(col1W, stringResource(R.string.lbl_width_b1), { col1W = it }, Modifier.weight(1f))
+                    StrapInputField(col1D, stringResource(R.string.lbl_depth_a1), { col1D = it }, Modifier.weight(1f))
                 }
             }
 
             item {
-                AppText("Column 2 (Internal) Dimensions (mm)", style = MaterialTheme.typography.labelMedium)
+                AppText(stringResource(R.string.lbl_col2_dims), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(col2W, "Width (b2)", { col2W = it }, Modifier.weight(1f))
-                    StrapInputField(col2D, "Depth (a2)", { col2D = it }, Modifier.weight(1f))
+                    StrapInputField(col2W, stringResource(R.string.lbl_width_b2), { col2W = it }, Modifier.weight(1f))
+                    StrapInputField(col2D, stringResource(R.string.lbl_depth_a2), { col2D = it }, Modifier.weight(1f))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(soil, "Soil Capacity (kPa)", { soil = it }, Modifier.weight(1f))
-                    StrapInputField(strapWidth, "Strap Beam Width (mm)", { strapWidth = it }, Modifier.weight(1f))
+                    StrapInputField(soil, stringResource(R.string.lbl_soil_capacity), { soil = it }, Modifier.weight(1f))
+                    StrapInputField(strapWidth, stringResource(R.string.lbl_strap_width), { strapWidth = it }, Modifier.weight(1f))
                 }
             }
 
@@ -170,11 +179,11 @@ fun StrapFootingScreen(
             }
 
             item {
-                StrapInputField(barDia, "Main Bar Diameter (mm)", { barDia = it }, Modifier.fillMaxWidth())
+                StrapInputField(barDia, stringResource(R.string.lbl_main_bar_dia), { barDia = it }, Modifier.fillMaxWidth())
             }
 
             item {
-                StrapInputField(cover, "Cover (mm)", { cover = it }, Modifier.fillMaxWidth())
+                StrapInputField(cover, stringResource(R.string.lbl_cover_mm), { cover = it }, Modifier.fillMaxWidth())
             }
 
             item {
@@ -259,11 +268,13 @@ fun StrapFootingScreen(
                                 rebar2Count = res.footing2.reinforcementBottom.numBars,
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
+                                strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
+                                strapTopCount = res.strapTopReinforcement.numBars,
                                 cover = cover.toDoubleOrNull() ?: 75.0,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
-                                modifier = Modifier.fillMaxWidth().height(400.dp)
+                                modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
                             )
                         }
                     }
@@ -295,11 +306,13 @@ fun StrapFootingScreen(
                                 rebar2Count = res.footing2.reinforcementBottom.numBars,
                                 strapDia = res.strapBottomReinforcement.diameter.toDouble(),
                                 strapCount = res.strapBottomReinforcement.numBars,
+                                strapTopDia = res.strapTopReinforcement.diameter.toDouble(),
+                                strapTopCount = res.strapTopReinforcement.numBars,
                                 cover = 75.0,
                                 viewMode = selectedViewMode,
                                 resultSummary = strapFootingDrawingSummary(res),
                                 designCode = selectedCode,
-                                modifier = Modifier.fillMaxWidth().height(400.dp)
+                                modifier = Modifier.fillMaxWidth().height(drawingHeight.dp)
                             )
                         }
                     }
@@ -310,7 +323,7 @@ fun StrapFootingScreen(
                 }
 
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = "Strap Footing Calculation Steps") }
+                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.strap_steps_title)) }
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generateStrapFootingBbs(
@@ -318,7 +331,7 @@ fun StrapFootingScreen(
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Strap Footing Bar Bending Schedule") }
+                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.strap_bbs_title)) }
                     }
 
                     val boqRows = runCatching {
@@ -327,7 +340,7 @@ fun StrapFootingScreen(
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Strap Footing Bill of Quantities") }
+                        item { BoqTableCard(boqRows, title = stringResource(R.string.strap_boq_title)) }
                     }
                 }
                 
@@ -434,33 +447,33 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppText("Design Results", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            AppText(stringResource(R.string.lbl_design_results), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             
             HorizontalDivider()
             
-            ResultRow("Footing 1 (Edge)", "${res.footing1.width.toInt()} x ${res.footing1.length.toInt()} x ${res.footing1.thickness.toInt()} mm")
-            ResultRow("Reinforcement 1", res.footing1.reinforcementBottom.barString)
+            ResultRow(stringResource(R.string.lbl_footing1_edge), "${res.footing1.width.toInt()} x ${res.footing1.length.toInt()} x ${res.footing1.thickness.toInt()} mm")
+            ResultRow(stringResource(R.string.lbl_reinf1), res.footing1.reinforcementBottom.barString)
             
             Spacer(Modifier.height(8.dp))
             
-            ResultRow("Footing 2 (Internal)", "${res.footing2.width.toInt()} x ${res.footing2.length.toInt()} x ${res.footing2.thickness.toInt()} mm")
-            ResultRow("Reinforcement 2", res.footing2.reinforcementBottom.barString)
+            ResultRow(stringResource(R.string.lbl_footing2_int), "${res.footing2.width.toInt()} x ${res.footing2.length.toInt()} x ${res.footing2.thickness.toInt()} mm")
+            ResultRow(stringResource(R.string.lbl_reinf2), res.footing2.reinforcementBottom.barString)
             
             Spacer(Modifier.height(8.dp))
             
-            ResultRow("Strap Beam", "${res.strapBeamWidth.toInt()} x ${res.strapBeamDepth.toInt()} mm")
-            ResultRow("Top Rebar", res.strapTopReinforcement.barString)
-            ResultRow("Bottom Rebar", res.strapBottomReinforcement.barString)
+            ResultRow(stringResource(R.string.lbl_strap_beam), "${res.strapBeamWidth.toInt()} x ${res.strapBeamDepth.toInt()} mm")
+            ResultRow(stringResource(R.string.lbl_top_rebar), res.strapTopReinforcement.barString)
+            ResultRow(stringResource(R.string.lbl_bottom_rebar), res.strapBottomReinforcement.barString)
             
             Spacer(Modifier.height(8.dp))
             
-            ResultRow("Reactions (R1, R2)", "${res.reactions.first.toInt()}, ${res.reactions.second.toInt()} kN")
+            ResultRow(stringResource(R.string.strap_reactions_label), "${res.reactions.first.toInt()}, ${res.reactions.second.toInt()} kN")
             
             Spacer(Modifier.height(8.dp))
             
-            ResultRow("Utilization Ratio", "${"%.1f".format(res.utilizationRatio * 100)}%")
-            ResultRow("Concrete Volume", "${"%.3f".format(res.concreteVolume)} m³")
-            ResultRow("Steel Weight", "${"%.1f".format(res.steelWeight)} kg")
+            ResultRow(stringResource(R.string.lbl_utilization), "${"%.1f".format(res.utilizationRatio * 100)}%")
+            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
+            ResultRow(stringResource(R.string.lbl_steel_weight), "${"%.1f".format(res.steelWeight)} kg")
             
             if (!res.isSafe) {
                 AppText("⚠ Design Unsafe - Check dimensions", color = Color.Red, fontWeight = FontWeight.Bold)
@@ -494,9 +507,9 @@ fun StrapFootingResultCard(res: CalculatorEngine.StrapFootingResult) {
                             fontSize = 14.sp
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        AppText(check.name, modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
+                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
                         AppText(
-                            "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
+                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red

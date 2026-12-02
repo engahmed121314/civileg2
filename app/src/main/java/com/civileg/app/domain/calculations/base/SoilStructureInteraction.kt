@@ -20,7 +20,8 @@ interface SoilStructureInteraction {
         val frictionAngleDeg: Double,    // زاوية الاحتكاك الداخلية للتربة (degrees)
         val fcu: Double,                 // مقاومة الخرسانة (MPa)
         val fy: Double,                  // إجهاد دخوب الحديد (MPa)
-        val embedmentDepthMm: Double     // عمق دفن الأساس (mm)
+        val embedmentDepthMm: Double,    // عمق دفن الأساس (mm)
+        val horizontalForceKN: Double = 0.0 // القوة الأفقية عند القاعدة (kN)، 0 = لا يوجد فحص انزلاق
     )
 
     data class BearingResult(
@@ -40,7 +41,7 @@ interface SoilStructureInteraction {
     data class StabilityResult(
         val factorOfSafetyOverturning: Double,  // معامل الأمان ضد الانقلاب
         val factorOfSafetySliding: Double,      // معامل الأمان ضد الانزلاق
-        val factorOfSafetyBearing: Double,      // معامل الأمان ضد تحمل التربة
+        val factorOfSafetyBearing: Double,      // نسبة الضغط المسموح إلى أقصى ضغط
         val isSafe: Boolean
     )
 
@@ -51,6 +52,8 @@ interface SoilStructureInteraction {
         val maxSoilPressureKpa: Double,
         val minSoilPressureKpa: Double,
         val isSafe: Boolean,
+        val bearingChecksPass: Boolean = false,
+        val verdict: String = "",
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList()

@@ -60,7 +60,8 @@ class TankViewModel @Inject constructor(
         fcu: Double,
         fy: Double,
         preferredDiameter: Int,
-        code: DesignCode
+        code: DesignCode,
+        floorSupportConfirmed: Boolean = false
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
@@ -72,7 +73,7 @@ class TankViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code)
+                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code, floorSupportConfirmed)
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)
@@ -117,14 +118,21 @@ class TankViewModel @Inject constructor(
     /** Standalone DXF sheet for the current tank design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        if (res.coverMm <= 0.0) return null  // cover not recorded: no sheet, the screen keeps its fallback
+        val base = res.baseReinforcement
+        val baseCount = if (base.spacing > 0.0) Math.round(1000.0 / base.spacing).toInt() else base.numBars
         return com.civileg.app.utils.ElementDxfDrawings.tankSection(
-            title = "TANK ${res.type.displayName}",
+            title = "TANK ${res.type.displayNameEn}",
             widthMm = res.width * 1000.0,
             heightMm = res.height * 1000.0,
             wallThicknessMm = res.wallThickness,
-            coverMm = 40.0,
-            barDiaMm = res.wallReinforcement.diameter.toDouble(),
-            barSpacingMm = res.wallReinforcement.spacing.toDouble()
+            coverMm = res.coverMm,
+            barDiaMm = res.wallVerticalBar.diameter.toDouble(),
+            barSpacingMm = res.wallVerticalBar.spacing,
+            baseThicknessMm = res.baseThickness,
+            baseBars = if (baseCount > 0) com.civileg.app.utils.ElementDxfDrawings.BarsPerM(base.diameter.toDouble(), baseCount) else null,
+            wallHDiaMm = res.wallHorizontalBar.diameter.toDouble().takeIf { it > 0.0 },
+            wallHSpacingMm = res.wallHorizontalBar.spacing.takeIf { it > 0.0 }
         )
     }
 
@@ -152,18 +160,18 @@ class TankViewModel @Inject constructor(
                 val file = File(directory, fileName)
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateTankDrawing(
-                        tankType = res.type.displayName,
+                        tankType = res.type.displayNameEn,
                         length = res.length,
                         width = res.width,
                         height = res.height,
                         wallThickness = res.wallThickness,
                         baseThickness = res.baseThickness,
-                        verticalRebarDia = res.wallReinforcement.diameter.toDouble(),
-                        verticalRebarSpacing = res.wallReinforcement.spacing.toDouble(),
-                        horizontalRebarDia = res.baseReinforcement.diameter.toDouble(),
-                        horizontalRebarSpacing = res.baseReinforcement.spacing.toDouble(),
+                        verticalRebarDia = res.wallVerticalBar.diameter.toDouble(),
+                        verticalRebarSpacing = res.wallVerticalBar.spacing.toDouble(),
+                        horizontalRebarDia = res.wallHorizontalBar.diameter.toDouble(),
+                        horizontalRebarSpacing = res.wallHorizontalBar.spacing.toDouble(),
                         waterLevel = res.height * 0.85,
                         foundationDepth = if (res.type == CalculatorEngine.TankType.UNDERGROUND || res.type == CalculatorEngine.TankType.CIRCULAR_UNDERGROUND) res.height * 0.3 else 0.0
                     )
@@ -175,13 +183,17 @@ class TankViewModel @Inject constructor(
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
                 }
+                // ADR-009: the PDF is English-only. displayName follows the device locale; on an
+                // Arabic device it put Arabic into the EN-only PDF, whose font drops the glyphs
+                // and prints just the hyphen. Always use displayNameEn here.
+                val tankTypeEn = res.type.displayNameEn
                 val inputsMap = mapOf(
-                    "Tank Type" to res.type.displayName,
-                    "Length" to "${res.length} m",
-                    "Width" to "${res.width} m",
-                    "Height" to "${res.height} m",
-                    "Wall Thickness" to "${res.wallThickness} mm",
-                    "Base Thickness" to "${res.baseThickness} mm",
+                    "Tank Type" to tankTypeEn,
+                    "Length" to "${String.format("%.2f", res.length)} m",
+                    "Width" to "${String.format("%.2f", res.width)} m",
+                    "Height" to "${String.format("%.2f", res.height)} m",
+                    "Wall Thickness" to "${String.format("%.0f", res.wallThickness)} mm",
+                    "Base Thickness" to "${String.format("%.0f", res.baseThickness)} mm",
                     "Design Code" to codeName,
                     "fcu" to "${res.fcu} MPa",
                     "fy" to "${res.fy} MPa",
@@ -191,10 +203,11 @@ class TankViewModel @Inject constructor(
                 val resultsMap = mutableMapOf(
                     "Capacity" to "${String.format("%.2f", res.capacity)} m³",
                     "Water Pressure" to "${String.format("%.2f", res.waterPressure)} kN/m²",
-                    "Soil Pressure" to "${String.format("%.1f", res.soilPressure)} kPa",
                     "Design Moment" to "${String.format("%.1f", res.mu)} kN.m/m",
                     "Wall Reinforcement" to res.wallReinforcement.barString,
+                    "Wall Horizontal Steel (each face)" to res.wallHorizontalBar.barString,
                     "Base Reinforcement" to res.baseReinforcement.barString,
+                    "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
                     "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
@@ -202,20 +215,22 @@ class TankViewModel @Inject constructor(
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,
-                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe
+                        limit = chk.limit, unit = chk.unit, passed = chk.isSafe, notAssessed = chk.notAssessed
                     )
                 }
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "تقرير تصميم خزان - ${res.type.displayName}",
-                    titleEn = "Tank Design Report — ${res.type.displayName}",
-                    subtitle = "Code: $codeName  •  ${res.length}×${res.width}×${res.height}m",
-                    designType = "Tank (${res.type.displayName})",
+                    titleAr = "تقرير تصميم خزان - $tankTypeEn",
+                    titleEn = "Tank Design Report — $tankTypeEn",
+                    subtitle = "Code: $codeName  •  ${String.format("%.2f", res.length)}×${String.format("%.2f", res.width)}×${String.format("%.2f", res.height)}m",
+                    designType = "Tank ($tankTypeEn)",
                     inputs = inputsMap,
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    // NOT ASSESSED prints as PRELIMINARY - NOT FULLY CHECKED; a real failed check still prints UNSAFE
+                    assessmentPending = res.isSafe && !res.codeAcceptanceComplete,
                     calculationSteps = res.calculationSteps,
                     // Tank bar schedule not issued: the generator schedules only vertical wall bars and one base mat
                     // (no horizontal wall bars, no top base layer), so it is not a designed-bar schedule.
@@ -232,7 +247,9 @@ class TankViewModel @Inject constructor(
                         } else 0.0
                     ),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
+                    // No `drawing` here: the PDF used to also write a sibling DXF next to the PDF,
+                    // duplicating the DXF from the Tank Drawing card (exportToDxf). One DXF per
+                    // export - the card's export action is the single DXF writer.
                     outputPath = file.absolutePath
                 ).pdfFile
 

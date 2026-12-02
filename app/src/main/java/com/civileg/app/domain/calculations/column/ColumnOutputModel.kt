@@ -67,9 +67,9 @@ data class ColumnOutputModel(
             bbsStatusText = bbsStatus(r)
         )
 
-        /** Net steel only. Lap, hook and tie-hook allowances have no verified clause source: no schedule is issued. */
+        /** The card quantity is net steel; the drawing schedule adds the foot hook, lap and tie hooks (PRELIMINARY). */
         fun bbsStatus(r: ColumnResult): String =
-            "Bar bending schedule NOT ISSUED: lap, hook and tie-hook allowances have no verified basis in the supplied editions. " +
-                "Steel quantity " + f("%.1f", r.steelWeight) + " kg is net (main bars and ties over the clear height, no laps or hooks)."
+            "Bar bending schedule PRELIMINARY: the drawing lists cut lengths with the foot hook, lap and 135 deg tie hooks per SBC 304-CR-2018 Table 25.3.1, Table 25.3.2.5.1(a). " +
+                "This card's steel quantity " + f("%.1f", r.steelWeight) + " kg is net (main bars and ties over the clear height, no laps or hooks)."
     }
 }

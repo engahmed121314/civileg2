@@ -86,11 +86,16 @@ class ECPFlatSlabTest {
     }
 
     @Test
-    fun `design_deflectionIsReallyAssessed`() {
-        // C-62: ECP flat-slab deflection is now implemented (ECP 203-2025 §4-3-1,
-        // printed pp.4-60..4-66); C-63 removed the dead NOT ASSESSED presentation.
+    fun `design_deflectionIsAnAssessedEstimate`() {
+        // ECP 203-2025 Eq 4-70/4-72 (Ie), 4-73 (long term, xi = 2.0), 4-74 (L/250). Hand check, default input (Ec = 24100, fctr = 0.6 sqrt(fcu) = 3.286):
+        // X strip (6 m span, b = 7.5 m, M0 = 503.9 kN.m): Mcr = 256.7 > Ma(D+L) = 208 so uncracked; d(D) = 1.13, d(D+L) = 1.55, total = 1.55 + 2 x 1.13 = 3.8 mm.
+        // Y strip (7.5 m span, b = 6 m, M0 = 641.5 kN.m): Mcr = 205.4 < M-(D+L) = 264.8 so the negative zones crack (Icr/Ig ~ 0.57);
+        // d(D) = 2.82, d(D+L) = 4.42, total = 4.42 + 2 x 2.82 = 10.06 mm. The Y strip governs (engine takes the larger), limit L/250 = 7500/250 = 30 mm.
         val result = flatSlab.design(defaultInput())
-        assertTrue("Deflection is assessed by a real check", result.deflectionAssessed)
+        assertTrue(result.deflectionAssessed)
+        assertTrue(result.deflectionOk)
+        assertEquals(10.06, result.deflection, 0.3)
+        assertEquals(30.0, result.allowableDeflection, 0.5)
         assertTrue(result.warnings.none { it.contains("NOT ASSESSED") })
     }
 
@@ -99,7 +104,7 @@ class ECPFlatSlabTest {
 
     @Test
     fun `eq618_totalMoment_matchesHandValue`() {
-        // M0X = (16.35 x 7.5 / 8)(6 - 2 x 0.4 / 3)^2 = 503.9 kN.m (Eq 6-18, p.6-24)
+        // M0X = (16.35 x 7.5 / 8)(6 - 2 x 0.4 / 3)^2 = 503.9 kN.m (Eq 6-18)
         val r = flatSlab.design(defaultInput())
         assertEquals(503.9, r.panelMomentX, 0.5)
         // M0Y = (16.35 x 6 / 8)(7.5 - 0.2667)^2 = 641.6
@@ -108,7 +113,7 @@ class ECPFlatSlabTest {
 
     @Test
     fun `table65_interiorBay_columnStripMoments`() {
-        // col strip +0.25 M0, -0.45 M0 (Table 6-5, p.6-25)
+        // col strip +0.25 M0, -0.45 M0 (Table 6-5)
         val r = flatSlab.design(defaultInput())
         assertEquals(0.25 * r.panelMomentX, r.columnStripMomentPos, 0.01)
         assertEquals(0.45 * r.panelMomentX, r.columnStripMomentNeg, 0.01)

@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.charts
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,6 +29,8 @@ fun SeismicResponseChart(
     modifier: Modifier = Modifier
 ) {
     val chartColors = ThemeColors.chartColors()
+    val txtAxisT = stringResource(R.string.chart_axis_period)
+    val txtAxisSa = stringResource(R.string.chart_axis_sa)
     
     Card(
         modifier = modifier,
@@ -36,7 +40,7 @@ fun SeismicResponseChart(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(
-                "Response Spectrum Analysis", 
+                stringResource(R.string.chart_response_spectrum),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -142,11 +146,11 @@ fun SeismicResponseChart(
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
                     
-                    drawText("Time Period T (sec)", canvasWidth / 2, canvasHeight - 10f, textPaint)
+                    drawText(txtAxisT, canvasWidth / 2, canvasHeight - 10f, textPaint)
                     
                     save()
                     rotate(-90f, 20f, canvasHeight / 2)
-                    drawText("Spectral Accel. Sa/g", 20f, canvasHeight / 2, textPaint)
+                    drawText(txtAxisSa, 20f, canvasHeight / 2, textPaint)
                     restore()
                 }
             }
@@ -157,8 +161,8 @@ fun SeismicResponseChart(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                InfoBox(label = "Design Period", value = "${"%.2f".format(designPeriod)} s")
-                InfoBox(label = "Design Sa/g", value = "${"%.3f".format(spectrumValues.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0)}")
+                InfoBox(label = stringResource(R.string.chart_design_period), value = "${"%.2f".format(designPeriod)} s")
+                InfoBox(label = stringResource(R.string.chart_design_sa), value = "${"%.3f".format(spectrumValues.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0)}")
             }
         }
     }

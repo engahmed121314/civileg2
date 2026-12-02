@@ -82,7 +82,8 @@ class ECP2020JoistSectionTest {
     @Test fun `zero moment still retains the independent gross web minimum`() {
         val r = ECP2020JoistSection.check(p.copy(ultimatePositiveMomentKnM = 0.0))
         assertEquals(0.0, r.requiredFlexuralAreaMm2!!, 1e-8)
-        assertEquals(81.0, r.requiredAreaWithMinimumMm2!!, 1e-8)
+        // fcu 30 high-grade: ECP 203-2025 floor 0.15% x (web 150 x depth 300 = 45000 mm2) = 67.5 mm2 (0.18% applies from fcu 40).
+        assertEquals(67.5, r.requiredAreaWithMinimumMm2!!, 1e-8)
     }
     @Test fun `increasing demand cannot decrease required steel within the singly reinforced range`() {
         var last = 0.0

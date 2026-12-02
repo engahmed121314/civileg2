@@ -124,7 +124,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
             val ref = when (sel) {
                 com.civileg.app.domain.entities.DesignCode.ECP.displayName -> "steel reference ECP 205 LRFD 2008 (tension and slenderness of bracing only)"
                 com.civileg.app.domain.entities.DesignCode.ACI.displayName -> "steel reference AISC 360-10 (14th ed. Manual) D2 (bracing tension only)"
-                else -> "no sourced steel code text available: code checks not included"
+                else -> "no sourced steel code text: code checks not computed"
             }
             addRow("Design Code", "$sel, $ref")
         }
@@ -133,13 +133,14 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         addRow("Report Date", SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date()))
         document.add(info)
 
-        // safetyStatus currently reflects the deflection check only (see CalculatorEngine);
-        // member capacity is not confirmed, so a pass must not read as an overall approval.
+        // safetyStatus = deflection AND rafter flexure/shear AND column axial/shear (see CalculatorEngine).
+        // A failing check outranks any "preliminary" wording: one verdict only.
         val statusColor = if (result.safetyStatus) DeviceRgb(239, 108, 0) else ERROR
         document.add(Paragraph("\n"))
-        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - deflection check passes; member capacity not checked" else "STATUS: REVIEW REQUIRED")
+        document.add(Paragraph(if (result.safetyStatus) "STATUS: PRELIMINARY - the checks that were run pass; the structural design is NOT complete (see the list of items not designed)" else "STATUS: REVIEW REQUIRED")
             .setFont(helvetica(true)).setFontSize(12f).setFontColor(statusColor).setTextAlignment(TextAlignment.CENTER)
             .setPadding(10f).setBorder(SolidBorder(statusColor, 1f)))
+        result.notDesigned.forEach { document.add(Paragraph("- $it").setFontSize(8f).setFontColor(MUTED)) }
     }
 
     private fun addProjectSummary(document: Document, inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult) {
@@ -239,37 +240,36 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         val table = Table(UnitValue.createPercentArray(floatArrayOf(8f, 20f, 27f, 23f, 22f))).useAllAvailableWidth()
         table.addHeaderCell(headerCell("MARK")).addHeaderCell(headerCell("MEMBER")).addHeaderCell(headerCell("SECTION")).addHeaderCell(headerCell("QTY / COUNT")).addHeaderCell(headerCell("WEIGHT (kg)"))
 
-        val numBays = (inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1)
-        val members = mutableListOf(Triple("C1", "Main Columns", result.mainFrame.columnSection), Triple("R1", "Main Rafters", result.mainFrame.rafterSection))
+        val numBays = Math.round(inputs.length / inputs.baySpacing).toInt().coerceAtLeast(1) // same rule as the engine
+        val members = mutableListOf<Triple<String, String, com.civileg.app.domain.entities.SteelSectionType?>>(Triple("C1", "Main Columns", result.mainFrame.columnSection), Triple("R1", "Main Rafters", result.mainFrame.rafterSection))
         result.mainFrame.floorBeamSection?.let { members.add(Triple("FB1", "Floor Beams", it)) }
         members.add(Triple("P1", "Roof Purlins", result.secondaryMembers.purlinSection))
-        members.add(Triple("G1", "Side Girts", result.secondaryMembers.girtSection))
         members.add(Triple("B1", "X-Bracing System", result.secondaryMembers.bracingSection))
 
         members.forEachIndexed { i, m ->
             val bg = if (i % 2 != 0) ROW_ALT else null
             table.addCell(dataCell(m.first, true, bg))
             table.addCell(dataCell(m.second, false, bg))
-            table.addCell(dataCell(m.third.sectionName, true, bg))
+            table.addCell(dataCell(m.third?.sectionName ?: "not designed", true, bg))
             
             val qtyText = when(m.first) {
-                "C1" -> "${(numBays + 1) * 2} Units"
+                "C1" -> if (m.third == null) "not designed" else "${(numBays + 1) * 2} Units"
                 "R1" -> "${(numBays + 1) * 2} Units"
                 "FB1" -> "${numBays + 1} Units"
-                "P1" -> "${result.secondaryMembers.purlinCount} Lines"
+                "P1" -> if (m.third == null) "not designed" else "${result.secondaryMembers.purlinCount} Lines"
                 "G1" -> "${(inputs.length / inputs.baySpacing).toInt() * 4} Units"
                 else -> result.bracing?.takeIf { it.issued }?.let { "${it.braceCount} diagonals" } ?: "not issued"
             }
             table.addCell(dataCell(qtyText, false, bg))
             // Weights come from the design takeoff (section area x length x 7850, tons). A member without a computed weight
-            // shows a dash. No per-member capacity check backs this schedule; do not print SAFE.
+            // reads "not computed". No per-member capacity check backs this schedule; do not print SAFE.
             val tons = result.materialTakeoff.entries.firstOrNull { e ->
                 when (m.first) { "C1" -> e.key.startsWith("Columns"); "R1" -> e.key.startsWith("Rafters"); "P1" -> e.key.startsWith("Purlins"); else -> false }
             }?.value
             val bracing = if (m.first == "B1") result.bracing?.takeIf { it.issued } else null
             if (bracing != null) table.addCell(dataCell("${bracing.totalWeightKg.fmt(0)} (geometry only)", true, bg))
             else if (tons != null) table.addCell(dataCell((tons * 1000.0).fmt(0), true, bg))
-            else table.addCell(dataCell("-", true, bg, NOT_ASSESSED_GRAY))
+            else table.addCell(dataCell("not computed", true, bg, NOT_ASSESSED_GRAY))
         }
         document.add(table)
     }

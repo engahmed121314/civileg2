@@ -150,19 +150,11 @@ class ACIFooting : FootingDesign {
         // في الاتجاه الطويل يتم وضع تسليح توزيعي = 20% من As الرئيسي
         val mainAs = max(reinfX.astRequired, reinfY.astRequired)
         val distAs = 0.20 * mainAs
-        val distBarDia = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0).firstOrNull { dia ->
-            val area = PI * dia * dia / 4.0
-            val bars = ceil(distAs / area).toInt()
-            bars in 5..20
-        } ?: 12.0
-        val distBarArea = PI * distBarDia * distBarDia / 4.0
-        val distBarsPerMeter = if (distAs > 0) ceil(distAs / distBarArea).toInt() else 0
-        val distSpacing = if (distBarsPerMeter > 0) {
-            val maxSp = min(450.0, min(3.0 * d, 750.0))
-            floor(1000.0 / distBarsPerMeter).coerceIn(100.0, maxSp)
-        } else {
-            200.0
-        }
+        // DIST-STEEL-1: spacing is never clamped below what distAs needs (see DistributionSteel)
+        val distSel = DistributionSteel.select(distAs, d)
+        val distBarDia = distSel.diameter
+        val distBarsPerMeter = if (distAs > 0) distSel.barsPerMeter else 0
+        val distSpacing = if (distAs > 0) distSel.spacing else 200.0
 
         codeNotes.add("ACI 318: Isolated Footing Design")
         codeNotes.add(CodeReference.ACI.FOOTING_BEARING)
@@ -255,7 +247,7 @@ class ACIFooting : FootingDesign {
      * ACI 318M-14 flexure per meter width: Rn–ρ strength plus the minimum of
      * Table 7.6.1.1 on the GROSS area (As,min = 0.0020·b·h for fy < 420 MPa;
      * max(0.0018·420/fy, 0.0014)·b·h for fy ≥ 420). Table verified against the
-     * ACI 318M-14, printed p.143 — CLAUSE_LOG F-01.
+     * ACI 318M-14, printed — CLAUSE_LOG F-01.
      */
     internal fun flexurePerMeter(
         fcu: Double,
@@ -303,8 +295,10 @@ class ACIFooting : FootingDesign {
         
         // اختيار القضبان
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
-        // A diameter is accepted only if the area provided at the coerced spacing (100 mm minimum
-        // pitch, maximum per ACI 318 below) is at least the required area.
+        // A diameter is accepted only if the area provided at the final spacing is at least the required area
+        // (ACI-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than required whenever more than
+        // 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m). Spacing is held to 100 mm minimum pitch and to the
+        // ACI 318 maximum, min(3h, 450 mm); a cap on the spacing only adds steel.
         val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
@@ -402,9 +396,12 @@ class ACIFooting : FootingDesign {
         val a2 = a1 + distanceBetweenColumns / 1000.0          // m, col2 center
         val lengthM = footingLength / 1000.0
 
+        // Sagging-positive: M(x) = w*x^2/2 - P1*(x-a1) - P2*(x-a2). The old NEGATED
+        // form swapped the designations: overhang (bottom-tension) steel was designed
+        // as top steel and the between-columns hogging peak as bottom steel (COMB-6).
         fun momentAt(xi: Double) =
-            -wLin * xi * xi / 2.0 +
-            axialLoad1 * maxOf(0.0, xi - a1) +
+            wLin * xi * xi / 2.0 -
+            axialLoad1 * maxOf(0.0, xi - a1) -
             axialLoad2 * maxOf(0.0, xi - a2)
 
         val xStar = axialLoad1 / wLin   // zero-shear point between columns

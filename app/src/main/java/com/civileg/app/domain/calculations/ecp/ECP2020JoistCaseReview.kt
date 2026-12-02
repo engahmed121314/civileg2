@@ -70,10 +70,10 @@ object ECP2020JoistCaseReview {
                 add("Rib geometry is outside the concrete-only beam exception in 4-2-2-1-6(d)(2); web reinforcement design is required")
             if (!ECP2020JoistRules.individualBarsFit(webWidthMm, d.coverToLinkOutsideMm, d.linkDiameterMm,
                     d.mainBarDiameterMm, d.barsPerRib, d.aggregateSizeMm))
-                add("Individual main bars fail minimum clear spacing or one-layer fit per 7-3-3-1")
+                add("Individual main bars fail minimum clear spacing or one-layer fit per ECP 203-2025 7-3-1")
             if (d.coverToLinkOutsideMm < ECP2020JoistRules.minimumCrackControlRibCoverMm(fcuMpa,
                     requireNotNull(case.serviceability).exposure, maxOf(d.mainBarDiameterMm.toDouble(), d.linkDiameterMm)))
-                add("Rib cover is below Table4-13 crack-control general-elements branch or largest-bar floor")
+                add("Rib cover is below ECP 203-2025 Table4-13 crack-control general-elements branch or largest-bar floor")
             if (requireNotNull(case.effectiveFlangeWidthMm) > ribPitchMm)
                 add("Effective flange width exceeds tributary rib pitch; full code-width validation remains pending")
             if ((left.material == JoistDetailCase.SupportMaterial.MASONRY && left.widthMm < 200) ||

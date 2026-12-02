@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.screens
 
+import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.domain.entities.DesignCode
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -243,6 +244,17 @@ fun RetainingWallScreen(
             result?.let { res ->
                 item { Spacer(modifier = Modifier.height(24.dp)) }
 
+                // One steel total on the page: the bar schedule (whole wall), the same number the BOQ table and the PDF print. res.steelWeight is only
+                // the per-metre stem-main-bar estimate, shown with its own label when no schedule can be built.
+                val bbsEntries = runCatching {
+                    BbsGenerator.generateRetainingWallBbs(
+                        mark = "RW1",
+                        result = res,
+                        wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
+                    )
+                }.getOrDefault(emptyList())
+                val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
+
                 val ecoColor = when {
                     res.utilizationRatio > 1.0 -> Color.Red
                     res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
@@ -312,26 +324,19 @@ fun RetainingWallScreen(
                             ResultRow(stringResource(R.string.rw_base_width), "${"%.2f".format(res.baseWidth / 1000.0)} m")
                             ResultRow(stringResource(R.string.rw_stem_reinforcement), res.stemReinforcement.barString)
                             ResultRow(stringResource(R.string.rw_base_reinforcement), res.baseReinforcement.barString)
-                            ResultRow("FOS Overturning", "${"%.2f".format(res.factorOfSafetyOverturning)}")
-                            ResultRow("FOS Sliding", "${"%.2f".format(res.factorOfSafetySliding)}")
-                            ResultRow("Concrete Volume", "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow("Steel Weight", "${"%.1f".format(res.steelWeight)} kg")
-                            ResultRow("Cost", "${"%.2f".format(res.cost)}")
+                            ResultRow(stringResource(R.string.lbl_fos_overturning), "${"%.2f".format(res.factorOfSafetyOverturning)}")
+                            ResultRow(stringResource(R.string.lbl_fos_sliding), "${"%.2f".format(res.factorOfSafetySliding)}")
+                            ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
+                            if (scheduleSteelKg != null) ResultRow(stringResource(R.string.rw_steel_schedule), "${"%.2f".format(scheduleSteelKg)} kg")
+                            else ResultRow(stringResource(R.string.rw_steel_per_m), "${"%.1f".format(res.steelWeight)} kg")
                         }
                     }
                 }
 
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = "Retaining Wall Calculation Steps") }
+                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.rw_steps_title)) }
                 }
 
-                val bbsEntries = runCatching {
-                    BbsGenerator.generateRetainingWallBbs(
-                        mark = "RW1",
-                        result = res,
-                        wallLengthM = wallLength.toDoubleOrNull() ?: 10.0
-                    )
-                }.getOrDefault(emptyList())
                 if (bbsEntries.isNotEmpty()) {
                     item { BbsTableCard(bbsEntries, title = "Retaining Wall Bar Bending Schedule") }
                 }
@@ -341,11 +346,12 @@ fun RetainingWallScreen(
                     BoqEstimator.retainingWallRows(
                         res, wallLengthM, "RW1",
                         viewModel.excavationDepthM, viewModel.backfillWidthM,
-                        waterproofingAreaM2 = res.height * wallLengthM
+                        waterproofingAreaM2 = res.height * wallLengthM,
+                        scheduleSteelKg = scheduleSteelKg
                     )
                 }.getOrDefault(emptyList())
                 if (boqRows.isNotEmpty()) {
-                    item { BoqTableCard(boqRows, title = "Retaining Wall Bill of Quantities") }
+                    item { BoqTableCard(boqRows, title = stringResource(R.string.rw_boq_title)) }
                 }
 
                 if (res.safetyChecks.isNotEmpty()) {
@@ -378,9 +384,9 @@ fun RetainingWallScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(check.name, modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
+                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
                                         AppText(
-                                            "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
+                                            "\u2066actual ${"%.2f".format(check.value)} / limit ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
@@ -434,6 +440,9 @@ fun RetainingWallScreen(
                         3 -> (580 * wRatio).toInt().coerceIn(380, 750)
                         else -> (780 * wRatio).toInt().coerceIn(500, 1000)
                     }
+                    val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
+                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.rw_drawing_title),
@@ -441,8 +450,15 @@ fun RetainingWallScreen(
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_section), stringResource(R.string.rw_view_soil_pressure), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
-                        drawingHeightDp = drawingHeight,
+                        drawingHeightDp = fittedHeight ?: drawingHeight,
                         drawingContent = {
+                            // The sheet is the same drawing the PDF and the DXF export use.
+                            val rwSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                            if (rwSheet != null) {
+                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                    rwSheet, Modifier.fillMaxSize()
+                                )
+                            } else {
                             val stemTopT = kotlin.math.max(200.0, res.stemThickness * 0.5)
                             val baseWm = res.baseWidth / 1000.0
                             val toeW = baseWm / 3.0
@@ -477,6 +493,7 @@ fun RetainingWallScreen(
                                 resultSummary = retainingWallDrawingSummary(res),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            }
                         }
                     )
                 }

@@ -1,5 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
+import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -80,8 +82,17 @@ fun SlabScreen(
     var liveLoad by remember { mutableStateOf("3.0") }
     var thickness by remember { mutableStateOf("150") }
     var fcu by remember { mutableStateOf("25") }
+    /** (previous code was ECP, the cleared number, new code): set when a code switch clears the strength field, dropped on the next edit of it. */
+    var strengthNotice by remember { mutableStateOf<Triple<Boolean, String, DesignCode>?>(null) }
     var fy by remember { mutableStateOf("360") }
+    // Optional unit prices typed by the user. Empty = unpriced; there is no built-in rate.
+    var priceConcrete by remember { mutableStateOf("") }
+    var priceSteel by remember { mutableStateOf("") }
     var preferredDiameter by remember { mutableStateOf("12") }
+    // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
+    var exposureClass by remember { mutableStateOf(1) }
+    // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed keeps the check "NOT ASSESSED".
+    var deflectionConditionsConfirmed by remember { mutableStateOf(false) }
 
     var prestressForce by remember { mutableStateOf("0.0") }
     var dropPanelThickness by remember { mutableStateOf("0.0") }
@@ -217,7 +228,16 @@ fun SlabScreen(
                                 DropdownMenuItem(
                                     text = { AppText(code.displayName) },
                                     onClick = {
-                                        if (selectedCode != code) viewModel.clearResult()
+                                        if (selectedCode != code) {
+                                            viewModel.clearResult()
+                                            // The strength entry changes meaning between ECP (fcu, cube) and SBC/ACI (f'c, cylinder). No conversion factor is printed in either code,
+                                            // so none is applied: the field is cleared and the notice below keeps the old number visible.
+                                            if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
+                                                strengthNotice = Triple(selectedCode == DesignCode.ECP, fcu, code)
+                                                fcu = ""
+                                                form.clear("fcu")
+                                            }
+                                        }
                                         selectedCode = code
                                         expandedCode = false
                                     }
@@ -277,18 +297,79 @@ fun SlabScreen(
             reg("fcu", "fy")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    ValidatedNumberField(form, "fcu", fcu, stringResource(R.string.fcu_label), { fcu = it; touch("fcu") }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "fcu", fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.fcu_label) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null; touch("fcu") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "fy", fy, stringResource(R.string.fy_label), { fy = it; touch("fy") }, Modifier.weight(1f))
                 }
             }
             
+            strengthNotice?.let { n ->
+                item {
+                    AppText(
+                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
+
+            reg("priceConcrete", "priceSteel")
+            item {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    ValidatedNumberField(form, "priceConcrete", priceConcrete, stringResource(R.string.slab_price_concrete), { priceConcrete = it; touch("priceConcrete") }, Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    ValidatedNumberField(form, "priceSteel", priceSteel, stringResource(R.string.slab_price_steel), { priceSteel = it; touch("priceSteel") }, Modifier.weight(1f))
+                }
+            }
+
             reg("thickness", "preferredDiameter")
             item {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     ValidatedNumberField(form, "thickness", thickness, stringResource(R.string.slab_thickness_mm), { thickness = it; touch("thickness") }, Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     ValidatedNumberField(form, "preferredDiameter", preferredDiameter, stringResource(R.string.slab_bar_diameter_mm), { preferredDiameter = it; touch("preferredDiameter") }, Modifier.weight(1f))
+                }
+            }
+
+            if (selectedType == CalculatorEngine.SlabType.SOLID) {
+                reg()
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (selectedCode == DesignCode.ECP) {
+                            val fcuNow = fcu.toDoubleOrNull() ?: 25.0
+                            val coverNow = com.civileg.app.domain.calculations.ecp.ECPSlab.slabCover(exposureClass, fcuNow)
+                            AppText(stringResource(R.string.slab_exposure_cover, "%.0f".format(java.util.Locale.US, coverNow)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                (1..4).forEach { c ->
+                                    FilterChip(
+                                        selected = exposureClass == c,
+                                        onClick = { exposureClass = c; viewModel.clearResult() },
+                                        label = { AppText("$c") }
+                                    )
+                                }
+                            }
+                        }
+                        run {  // all codes: the user answer feeds the ECP 4-3-1-3-1 and the SBC/ACI 7.3.1.1 deflection exemptions
+                            AppText(stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc), style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !deflectionConditionsConfirmed,
+                                    onClick = { deflectionConditionsConfirmed = false; viewModel.clearResult() },
+                                    label = { AppText(stringResource(R.string.slab_not_confirmed)) }
+                                )
+                                FilterChip(
+                                    selected = deflectionConditionsConfirmed,
+                                    onClick = { deflectionConditionsConfirmed = true; viewModel.clearResult() },
+                                    label = { AppText(stringResource(R.string.slab_confirmed)) }
+                                )
+                            }
+                        }
+                        AppText(
+                            "Supports: all edges simply supported. Continuous or fixed edges are not supported on this page.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE65100)
+                        )
+                    }
                 }
             }
 
@@ -383,6 +464,10 @@ fun SlabScreen(
                                 FieldSpec("ribSpacing", ribSpacing, FieldKind.POSITIVE, group = "rib"),
                                 FieldSpec("ribSpacingY", ribSpacingY, FieldKind.POSITIVE, group = "waffle"),
                                 FieldSpec("columnSize", columnSize, FieldKind.POSITIVE, group = "waffle")
+                            ) + listOfNotNull(
+                                // Optional: validated only when something is typed.
+                                if (priceConcrete.isNotBlank()) FieldSpec("priceConcrete", priceConcrete, FieldKind.POSITIVE) else null,
+                                if (priceSteel.isNotBlank()) FieldSpec("priceSteel", priceSteel, FieldKind.POSITIVE) else null
                             ),
                             activeGroups = groups
                         )
@@ -413,7 +498,11 @@ fun SlabScreen(
                             openingWidth = checked.valueOrNull("openingWidth") ?: 0.0,
                             openingLength = checked.valueOrNull("openingLength") ?: 0.0,
                             ribWidth = checked.valueOrNull("ribWidth") ?: 0.0,
-                            ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0
+                            ribSpacing = checked.valueOrNull("ribSpacing") ?: 0.0,
+                            exposureClass = exposureClass,
+                            deflectionConditionsConfirmed = deflectionConditionsConfirmed,
+                            unitPriceConcrete = checked.valueOrNull("priceConcrete"),
+                            unitPriceSteel = checked.valueOrNull("priceSteel")
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -427,10 +516,18 @@ fun SlabScreen(
                 val sol = solved ?: return@let
                 item { SectionHeader(stringResource(R.string.slab_results), R.drawable.ic_calculator) }
                 
+                if (res.code == DesignCode.ACI) {
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(12.dp))
+                        }
+                    }
+                }
+
                 item { SlabResultCard(res) }
 
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = "Slab Calculation Steps") }
+                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.stp_slab_title)) }
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs(
@@ -441,7 +538,7 @@ fun SlabScreen(
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Slab Bar Bending Schedule") }
+                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }
                     }
 
                     val boqRows = runCatching {
@@ -453,7 +550,7 @@ fun SlabScreen(
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Slab Bill of Quantities") }
+                        item { BoqTableCard(boqRows, title = stringResource(R.string.slab_boq_title)) }
                     }
                 }
 
@@ -486,10 +583,10 @@ fun SlabScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText("Material assessment (bar surface/bond)", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                        AppText(stringResource(R.string.slab_material_assessment), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-                                            if (res.bondClassAssessed) "declared" else "pending input - declare bar surface/bond class",
-                                            fontSize = 12.sp,
+                                            if (res.bondClassAssessed) stringResource(R.string.slab_status_declared) else stringResource(R.string.slab_status_unassessed_estimate),
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.bondClassAssessed) Color(0xFF2E7D32) else Color.Red
                                         )
@@ -507,10 +604,10 @@ fun SlabScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText("Serviceability (deflection)", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                        AppText(stringResource(R.string.slab_serviceability_deflection), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-                                            if (res.serviceabilityAssessed) "assessed" else "pending input - declare support + loading to run the deemed deflection check",
-                                            fontSize = 12.sp,
+                                            if (res.serviceabilityAssessed) stringResource(R.string.slab_status_assessed) else stringResource(R.string.slab_status_not_computed),
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.serviceabilityAssessed) Color(0xFF2E7D32) else Color.Red
                                         )
@@ -528,16 +625,16 @@ fun SlabScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText("Engineering acceptance", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                                        AppText(stringResource(R.string.slab_engineering_acceptance), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-                                            if (res.engineeringAcceptance) "ACCEPTED" else "NO - qualification incomplete",
-                                            fontSize = 12.sp,
+                                            if (res.engineeringAcceptance) stringResource(R.string.slab_status_accepted) else stringResource(R.string.slab_status_not_accepted),
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.engineeringAcceptance) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
-                                res.safetyChecks.forEach { check ->
+                                res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -551,12 +648,12 @@ fun SlabScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(check.name, modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = 13.sp)
+                                        AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-                                            "${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}",
-                                            fontSize = 12.sp,
+                                            if (check.notAssessed) stringResource(R.string.slab_status_not_assessed) else "\u2066${"%.2f".format(java.util.Locale.US, check.value)} / ${"%.2f".format(java.util.Locale.US, check.limit)} ${check.unit}\u2069",
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = if (check.notAssessed) Color(0xFFE65100) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
@@ -565,10 +662,7 @@ fun SlabScreen(
                     }
                 }
 
-                item {
-                    AppText(stringResource(R.string.slab_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    SlabFormulasCard()
-                }
+                // The generic equation card was placeholder text, not the method of the selected code edition; the engine steps card above is the record.
 
                 item {
                     val pdfErrorMsg = stringResource(R.string.beam_pdf_error)
@@ -615,7 +709,7 @@ fun SlabScreen(
                         title = stringResource(R.string.slab_drawing_title),
                         subtitle = stringResource(R.string.slab_reinforcement_subtitle),
                         viewModes = when (sol.type) {
-                            CalculatorEngine.SlabType.WAFFLE, CalculatorEngine.SlabType.HOLLOW_BLOCK -> listOf("All", "Plan", "Section", "Detail")
+                            CalculatorEngine.SlabType.WAFFLE, CalculatorEngine.SlabType.HOLLOW_BLOCK -> listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.slab_view_detail))
                             else -> listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement))
                         },
                         selectedViewMode = selectedViewMode,
@@ -663,8 +757,11 @@ fun SlabScreen(
                                     )
                                 }
                                 else -> {
-                                    ProfessionalSlabDrawing(
-                                        slabType = sol.type.displayName,
+                                    run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalSlabDrawing(
+                                        slabType = sol.type.displayNameEn,
                                         slabThickness = res.thickness.toDouble(),
                                         spanX = sol.lx,
                                         spanY = sol.ly,
@@ -672,7 +769,7 @@ fun SlabScreen(
                                         mainRebarSpacing = res.reinforcementMain.spacing.toDouble(),
                                         distRebarDia = res.reinforcementSecondary.diameter.toDouble(),
                                         distRebarSpacing = res.reinforcementSecondary.spacing.toDouble(),
-                                        cover = 25.0,
+                                        cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                                         dropPanelSize = 0.0, // thickness is not a plan size; the slab screen has no plan-size input
                                         ribWidth = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribWidth else 0.0,
                                         ribSpacing = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribSpacing else 0.0,
@@ -685,8 +782,15 @@ fun SlabScreen(
                                         fcu = sol.fcu,
                                         fy = sol.fy,
                                         isSafe = res.isSafe,
-                                        utilizationRatio = res.utilizationRatio
+                                        incomplete = res.isSafe && !res.serviceabilityAssessed,
+                                        utilizationRatio = res.utilizationRatio,
+                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
+                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit,
+                                topMeshDia = if (res.topMeshRequired > 0.0) res.topMeshBar.diameter.toDouble() else 0.0,
+                                topMeshSpacing = if (res.topMeshRequired > 0.0) res.topMeshBar.spacing.toDouble() else 0.0,
+                                topMeshAsReqFromEngine = if (res.topMeshRequired > 0.0) res.topMeshRequired else null
                                     )
+            }
                                 }
                             }
                         }
@@ -744,8 +848,11 @@ fun SlabScreen(
                             )
                         }
                         else -> {
-                            ProfessionalSlabDrawing(
-                                slabType = sol.type.displayName,
+                            run {
+                val sheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalSlabDrawing(
+                                slabType = sol.type.displayNameEn,
                                 slabThickness = res.thickness.toDouble(),
                                 spanX = sol.lx,
                                 spanY = sol.ly,
@@ -753,7 +860,7 @@ fun SlabScreen(
                                 mainRebarSpacing = res.reinforcementMain.spacing.toDouble(),
                                 distRebarDia = res.reinforcementSecondary.diameter.toDouble(),
                                 distRebarSpacing = res.reinforcementSecondary.spacing.toDouble(),
-                                cover = 25.0,
+                                cover = if (res.coverMm > 0.0) res.coverMm else 25.0,
                                 dropPanelSize = 0.0, // thickness is not a plan size; the slab screen has no plan-size input
                                 ribWidth = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribWidth else 0.0,
                                 ribSpacing = if (sol.type == CalculatorEngine.SlabType.HOLLOW_BLOCK || sol.type == CalculatorEngine.SlabType.WAFFLE) sol.ribSpacing else 0.0,
@@ -766,8 +873,15 @@ fun SlabScreen(
                                 fcu = sol.fcu,
                                 fy = sol.fy,
                                 isSafe = res.isSafe,
-                                utilizationRatio = res.utilizationRatio
+                                        incomplete = res.isSafe && !res.serviceabilityAssessed,
+                                utilizationRatio = res.utilizationRatio,
+                                mainAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (main)" }?.limit,
+                                distAsReqFromEngine = res.safetyChecks.firstOrNull { it.name == "Flexure (secondary)" }?.limit,
+                                topMeshDia = if (res.topMeshRequired > 0.0) res.topMeshBar.diameter.toDouble() else 0.0,
+                                topMeshSpacing = if (res.topMeshRequired > 0.0) res.topMeshBar.spacing.toDouble() else 0.0,
+                                topMeshAsReqFromEngine = if (res.topMeshRequired > 0.0) res.topMeshRequired else null
                             )
+            }
                         }
                     }
                 }
@@ -793,7 +907,7 @@ fun SlabScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.slab_calculating), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
                     }
                 }
             }
@@ -818,7 +932,7 @@ fun SlabScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.slab_calculating), style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
                     }
                 }
             }
@@ -841,7 +955,7 @@ fun SlabScreen(
                     
                     AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
                     if (projects.isEmpty()) {
-                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     } else {
                         projects.forEach { project ->
                             Row(
@@ -908,19 +1022,47 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // One verdict. Hollow block keeps its own rule; every other type: a failing check is FAIL and outranks INCOMPLETE; SAFE only when serviceability is assessed too.
+                    val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
+                    // First line: Arabic status word (resource). Second line: the exact English engineering detail, unchanged.
+                    val verdictText = when {
+                        hollow && !res.engineeringAcceptance -> stringResource(R.string.slab_verdict_incomplete)
+                        hollow -> stringResource(R.string.slab_verdict_preliminary)
+                        !res.isSafe -> stringResource(R.string.slab_unsafe)
+                        !res.serviceabilityAssessed -> stringResource(R.string.slab_verdict_incomplete)
+                        else -> stringResource(R.string.slab_verdict_safe)
+                    }
+                    val verdictDetail: String? = when {
+                        hollow && !res.engineeringAcceptance -> "INCOMPLETE - not accepted"
+                        hollow -> "PRELIMINARY - computed checks pass, not a full safety verdict"
+                        !res.isSafe -> null
+                        !res.serviceabilityAssessed -> "INCOMPLETE - computed checks pass, deflection/cracking not assessed"
+                        else -> "SAFE - all checks pass (simply supported edges)"
+                    }
+                    val verdictColor = when {
+                        hollow -> if (res.engineeringAcceptance) Color(0xFFE65100) else Color.Red
+                        !res.isSafe -> Color.Red
+                        !res.serviceabilityAssessed -> Color(0xFFE65100)
+                        else -> Color(0xFF2E7D32)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            if (res.type != CalculatorEngine.SlabType.HOLLOW_BLOCK && res.isSafe || res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && res.engineeringAcceptance) Icons.Default.CheckCircle else Icons.Default.Warning,
+                            if (verdictColor == Color(0xFF2E7D32)) Icons.Default.CheckCircle else Icons.Default.Warning,
                             contentDescription = null,
-                            tint = if (if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) res.engineeringAcceptance else res.isSafe) Color(0xFF2E7D32) else Color.Red,
+                            tint = verdictColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        AppText(
-                            if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) "INCOMPLETE - not accepted" else if (res.isSafe) stringResource(R.string.slab_safe) else stringResource(R.string.slab_unsafe),
-                            fontWeight = FontWeight.Bold,
-                            color = if (if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) res.engineeringAcceptance else res.isSafe) Color(0xFF2E7D32) else Color.Red
-                        )
+                        Column {
+                            AppText(
+                                verdictText,
+                                fontWeight = FontWeight.Bold,
+                                color = verdictColor
+                            )
+                            if (verdictDetail != null) {
+                                AppText(verdictDetail, style = MaterialTheme.typography.labelSmall, color = verdictColor)
+                            }
+                        }
                     }
                 }
 
@@ -933,13 +1075,13 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         progress = { animatedRatio },
                         modifier = Modifier.size(54.dp),
                         strokeWidth = 5.dp,
-                        color = utilizationColor,
+                        color = if (res.isSafe && (!res.serviceabilityAssessed || (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance))) Color(0xFF757575) else utilizationColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     AppText(
                         com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio),
                         fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
@@ -948,31 +1090,32 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 ResultItem(stringResource(R.string.slab_thickness_label2), "${res.thickness} mm")
-                ResultItem(stringResource(R.string.slab_moment_mx), "${"%.1f".format(res.momentX)} kN.m")
+                ResultItem(stringResource(R.string.slab_moment_mx), "${"%.1f".format(java.util.Locale.US, res.momentX)} kN.m")
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem("Moment My", "${"%.1f".format(res.momentY)} kN.m")
-                ResultItem("Punching", if (res.punchingSafe) "SAFE ✓" else "UNSAFE ✗")
+                ResultItem(stringResource(R.string.slab_moment_my), if (res.longAsMinGoverns) stringResource(R.string.slab_asmin_governs) else if (res.momentY <= 0.0) "\u2014" else "${"%.1f".format(java.util.Locale.US, res.momentY)} kN.m")
+                ResultItem(stringResource(R.string.slab_punching_label), if (res.punchingSafe) stringResource(R.string.slab_punching_safe) else stringResource(R.string.slab_punching_unsafe))
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ResultItem("Concrete Volume", "${"%.3f".format(res.concreteVolume)} m³")
-                ResultItem("Steel Weight", "${"%.1f".format(res.steelWeight)} kg")
+                ResultItem(stringResource(R.string.slab_concrete_volume), "${"%.3f".format(java.util.Locale.US, res.concreteVolume)} m³")
+                ResultItem(stringResource(R.string.slab_steel_weight), "${"%.1f".format(java.util.Locale.US, res.steelWeight)} kg")
             }
 
-            ResultItem("Cost", "${"%.2f".format(res.cost)}")
+            // Cost is the user's own number (their unit prices x the quantities above). Without both prices the design is unpriced.
+            ResultItem(stringResource(R.string.slab_cost_label), if (res.unitPriceConcrete != null && res.unitPriceSteel != null) "${"%,.2f".format(java.util.Locale.US, res.cost)}" else stringResource(R.string.slab_cost_enter_prices))
 
             if (res.trimmerReinforcement.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                AppText("Slab Opening Support", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                AppText(stringResource(R.string.slab_opening_support), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                 AppText(res.trimmerReinforcement, fontWeight = FontWeight.Bold)
             }
             
             if (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
                 Spacer(Modifier.height(8.dp))
-                AppText("Rib Reinforcement", style = MaterialTheme.typography.labelMedium)
-                AppText("${res.reinforcementMain.numBars} Ø ${res.reinforcementMain.diameter} per rib", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                AppText(stringResource(R.string.slab_rib_reinforcement), style = MaterialTheme.typography.labelMedium)
+                AppText(stringResource(R.string.slab_per_rib, "\u2066${res.reinforcementMain.numBars} Ø ${res.reinforcementMain.diameter}\u2069"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             } else {
                 Spacer(Modifier.height(8.dp))
                 AppText(stringResource(R.string.slab_main_steel_lx), style = MaterialTheme.typography.labelMedium)
@@ -996,19 +1139,6 @@ private fun ResultItem(label: String, value: String) {
 }
 
 @Composable
-private fun SlabFormulasCard() {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            FormulaItem("1. Wu = 1.4 * DL + 1.6 * LL")
-            FormulaItem("2. Mx = Wu * Lx² / 8 (or Code Alpha/Beta Factors)")
-            FormulaItem("3. ts_min = L / Factor (Deflection check)")
-            FormulaItem("4. As = Mu / (fy/gamma_s * j * d)")
-            FormulaItem("5. Check Punching: q_p = Wu * (Area) / (Perimeter * d) < q_p_limit")
-        }
-    }
-}
-
-@Composable
 private fun SectionHeader(title: String, iconRes: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
         Icon(painterResource(id = iconRes), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
@@ -1022,7 +1152,7 @@ private fun FormulaItem(formula: String) {
     AppText(
         text = formula,
         fontFamily = FontFamily.Monospace,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )

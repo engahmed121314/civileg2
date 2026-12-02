@@ -18,10 +18,9 @@ class ECPHordiRibEstimateTest {
 
     private fun design(
         t: Double = 250.0, topping: Double = 50.0, moment: Double, shear: Double = 5.0,
-        // span never enters the flexure/shear arithmetic; 4500 keeps Ln/t = 18 <=
-        // 19.43 (Table 4-10 ribbed, simply supported, Eq. 4-81 factor 0.97143 for
-        // fy=400) so the flexure-focused tests stay on the passing side.
-        span: Double = 4500.0,
+        // span never enters the flexure/shear arithmetic; 4000 keeps Ln/t = 16.0 <=
+        // 16.47 (Table 4-10 ribbed, simply supported: 20 / (0.4+400/700) = 20.59 per note b, times delta 0.80 for b/B = 150/600 = 0.25 per note هـ, Fig 4-32) so the flexure-focused tests stay on the passing side.
+        span: Double = 4000.0,
         support: com.civileg.app.domain.calculations.base.SlabSupportCondition =
             com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
         loading: com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability =
@@ -40,7 +39,7 @@ class ECPHordiRibEstimateTest {
     fun `reference case matches hand-computed Eq 4-1 4-2 4-9 and 4-29 values`() {
         // d = 211, blockK = 2010 N/mm, fyd = 347.826
         // disc = (2010·211)² − 2·2010·1e7 → asCalc = 144.86 mm²
-        // Eq 4-9: μ-eq 97.51 < calc; floor 0.0018·150·250 = 67.5 → AsReq = 144.86
+        // Eq 4-9: μ-eq 97.51 < calc; floor 0.0015·150·250 = 56.25 (fcu 30, ECP 203-2025) → AsReq = 144.86
         // bars: ceil(144.86/113.097) = 2 → 226.19 mm²
         // Vc = 0.16·√20·150·211/1000 = 22.65 kN (concrete-only, eligible: 250 ≤ 250)
         val r = design(moment = 10.0,
@@ -52,7 +51,7 @@ class ECPHordiRibEstimateTest {
         assertTrue(r.isSafe)
         assertTrue(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.DEFORMED, r.barBondClass)
-        // span 4500/250 = 18 <= 20x0.97143 = 19.43: deemed-to-satisfy PASS (Table 4-10)
+        // span 4000/250 = 16.0 <= 20.59 x 0.80 = 16.47: deemed-to-satisfy PASS (Table 4-10 with the T-section delta)
         assertTrue(r.serviceabilityAssessed)
         assertTrue(r.codeNotes.any { it.contains("Table 4-10") })
         assertTrue(r.engineeringAcceptance) // all three dimensions now qualified
@@ -69,10 +68,10 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `rib outside shallow exception cannot be qualified by concrete-only engine`() {
-        // t = 300 > max(250, 2.5·50, 75) = 250 → ECP 203-2025 §4-2-4-1-6-د-2 (printed p.4-23) not met
+        // t = 300 > max(250, 2.5·50, 75) = 250 → ECP 203-2025 §4-2-2-1-6-د-2 not met
         val r = design(t = 300.0, moment = 10.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("4-2-4-1-6") })
+        assertTrue(r.warnings.any { it.contains("4-2-2-1-6") })
     }
 
     @Test
@@ -98,12 +97,8 @@ class ECPHordiRibEstimateTest {
         // blockK = 2550 and asCalc = 114.4 — distinct from the ECP 144.86 above.
         val r = design(moment = 10.0)
         assertEquals(144.86, r.requiredReinforcement, 0.5)
-        // The ECP path cites ECP throughout (rib rules verified from the 2020 scan;
-        // the deemed-deflection gate cites ECP 203-2025 Table 4-10, printed p.4-65,
-        // refreshed in C-64) and never ACI phi factors.
-        assertTrue(r.codeNotes.any { it.contains("ECP 203-2020") })
-        assertTrue(r.codeNotes.any { it.contains("ECP 203-2025 Table 4-10") })
-        assertFalse(r.codeNotes.any { it.contains("ACI") })
+        assertTrue(r.codeNotes.any { it.contains("ECP 203-2025") })
+        assertTrue(r.codeNotes.any { it.startsWith("ECP 203-2025 limit-state rib estimate") }) // the engine note is no longer the hardcoded 2020 constant
     }
 
     @Test
@@ -122,7 +117,7 @@ class ECPHordiRibEstimateTest {
         // disc = (2010·201)² − 2·2010·1e7 → asCalc = 153.13 mm²
         val r = ECPHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 400.0, ribWidth = 150.0, ribSpacing = 600.0,
-            totalThickness = 250.0, toppingThickness = 50.0, span = 4500.0,
+            totalThickness = 250.0, toppingThickness = 50.0, span = 4000.0,
             designMoment = 10.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
             coverMm = 35.0,
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
@@ -136,12 +131,12 @@ class ECPHordiRibEstimateTest {
     fun `minimum steel Eq 4-9 governs very small moments with conservative UNKNOWN bond floor`() {
         // M = 1 kN·m: capped asCalc = 14.3 < min; Eq 4-9 min(1.3·14.3, 97.5)=18.6.
         // Default barBondClass = UNKNOWN → conservative plain-bar floor
-        // 0.0025·150·250 = 93.75 (not the deformed 67.5) → AsReq = 93.75, 1 bar.
+        // 0.0025·150·250 = 93.75 (not the deformed 56.25) → AsReq = 93.75 -> 1 bar by area, raised to the design reference minimum of 2 bars.
         // Regression (lead): UNKNOWN is unassessed — isSafe MUST be false and
         // bondClassAssessed false even though every numeric check passed.
         val r = design(moment = 1.0)
         assertEquals(93.75, r.requiredReinforcement, 0.5)
-        assertEquals(113.10, r.providedReinforcement, 0.01)
+        assertEquals(226.19, r.providedReinforcement, 0.01) // 2 x 113.097 (was 1 bar = 113.10)
         assertFalse(r.isSafe)
         assertFalse(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.UNKNOWN, r.barBondClass)
@@ -152,16 +147,16 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `declared DEFORMED bond class applies the deformed Eq 4-9 floor explicitly`() {
-        // Same case with an explicit declaration: floor 0.0018·150·250 = 67.5.
+        // Same case with an explicit declaration: floor 0.0015·150·250 = 56.25 (fcu 30 gives 0.15%, ECP 203-2025).
         val r = ECPHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 400.0, ribWidth = 150.0, ribSpacing = 600.0,
-            totalThickness = 250.0, toppingThickness = 50.0, span = 4500.0,
+            totalThickness = 250.0, toppingThickness = 50.0, span = 4000.0,
             designMoment = 1.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
             barBondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED,
             supportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED,
             loadingApplicability = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
         )
-        assertEquals(67.5, r.requiredReinforcement, 0.5)
+        assertEquals(56.25, r.requiredReinforcement, 0.5)
         assertTrue(r.isSafe)
         assertTrue(r.bondClassAssessed)
         assertEquals(com.civileg.app.domain.entities.BarBondClass.DEFORMED, r.barBondClass)
@@ -173,7 +168,7 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `Table 4-10 deemed-to-satisfy failure gates isSafe`() {
-        // span 6000/250 = 24 > 20x(0.4+400/700) = 19.43 (ribbed, simply supported)
+        // span 6000/250 = 24 > 20/(0.4+400/700) = 20.59 (ribbed, simply supported)
         val r = design(moment = 10.0, span = 6000.0,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(r.serviceabilityAssessed)
@@ -189,21 +184,23 @@ class ECPHordiRibEstimateTest {
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.engineeringAcceptance)
-        assertTrue(r.isSafe) // flexure/shear/bond pass; serviceability is open, not failed
-        assertTrue(r.codeNotes.any { it.contains("detailed deflection") })
+        assertFalse(r.isSafe) // deflection not assessed can never be SAFE
+        assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
+        assertTrue(r.warnings.any { it.contains("detailed deflection") })
     }
 
     @Test
     fun `cantilever deemed limit uses the 8 base ratio`() {
-        // Eq. 4-81 (printed p.4-65) DIVIDES the Table 4-10 value by (0.40 + fy/700).
+        // Note ب of Table 4-10 DIVIDES the Table 4-10 value by (0.40 + fy/700).
         // fy = 400: factor = 0.40 + 0.571429 = 0.971429; cantilever limit = 8 / 0.971429 = 8.235.
-        // t = 250, span 2000: 2000/250 = 8.0 <= 8.235 -> deemed-to-satisfy passes.
-        val ok = design(moment = 10.0, span = 2000.0,
+        // The rib is a T-section (note هـ, Fig 4-32): b/B = 150/600 = 0.25 <= 0.30 -> delta 0.80, limit = 6.588.
+        // t = 250, span 1500: 1500/250 = 6.0 <= 6.588 -> deemed-to-satisfy passes.
+        val ok = design(moment = 10.0, span = 1500.0,
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(ok.serviceabilityAssessed)
         assertFalse(ok.warnings.any { it.contains("Table 4-10") })
-        // t = 200, span 2000: 2000/200 = 10.0 > 8.235 -> fail (d = 161 still carries 10 kN·m and 5 kN)
+        // t = 200, span 2000: 2000/200 = 10.0 > 6.588 -> fail (d = 161 still carries 10 kN·m and 5 kN)
         val r = design(t = 200.0, moment = 10.0, span = 2000.0,
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
@@ -225,21 +222,46 @@ class ECPHordiRibEstimateTest {
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(noSupport.serviceabilityAssessed)
         assertFalse(noSupport.engineeringAcceptance)
-        assertTrue(noSupport.isSafe)
-        assertTrue(noSupport.codeNotes.any { it.contains("support condition not specified") })
+        assertFalse(noSupport.isSafe)
+        assertTrue(noSupport.warnings.any { it.contains("support condition not specified") })
         // Support selected but loading applicability UNDECLARED: still no check.
         val noLoading = design(moment = 10.0,
             loading = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(noLoading.serviceabilityAssessed)
         assertFalse(noLoading.engineeringAcceptance)
-        assertTrue(noLoading.codeNotes.any { it.contains("not declared") })
+        assertTrue(noLoading.warnings.any { it.contains("not declared") })
         // Declared sensitive/irregular: table inapplicable, detailed calc required.
         val sensitive = design(moment = 10.0,
             loading = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertFalse(sensitive.serviceabilityAssessed)
         assertFalse(sensitive.engineeringAcceptance)
-        assertTrue(sensitive.codeNotes.any { it.contains("detailed deflection calculation required") })
+        assertTrue(sensitive.warnings.any { it.contains("detailed deflection calculation required") })
+    }
+
+    @Test
+    fun `adopted steel is at least 2 bars per the design reference p3 and the declared minimum-steel rib passes`() {
+        // Hand: AsReq = 56.25 mm2 (Eq 4-9, deformed, fcu 30); one 12 mm bar = pi*144/4 = 113.10 -> ceil = 1 -> raised to 2:
+        // As,prov = 2 x 113.097 = 226.19 mm2 >= 56.25. c/d = 226.19*347.83/2010/(0.8*211) = 0.232 <= 0.42 (Table 4-1, fy 400).
+        val r = design(moment = 1.0, bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
+        assertEquals(56.25, r.requiredReinforcement, 0.5)
+        assertEquals(226.19, r.providedReinforcement, 0.01)
+        assertTrue(r.isSafe)
+        assertTrue(r.warnings.none { it.contains("At least 2 bars") })
+    }
+
+    @Test
+    fun `T-section delta follows Fig 4-32 and the summary shows base and adjusted limits`() {
+        val d = com.civileg.app.domain.calculations.base.HordiDeemedToSatisfy
+        assertEquals(0.80, d.ecpTSectionDelta(150.0, 600.0), 1e-9)   // b/B 0.25
+        assertEquals(0.80, d.ecpTSectionDelta(150.0, 500.0), 1e-9)   // b/B 0.30
+        assertEquals(0.80 + 0.20 * 0.2 / 0.7, d.ecpTSectionDelta(200.0, 400.0), 1e-9) // b/B 0.50
+        assertEquals(1.0, d.ecpTSectionDelta(500.0, 500.0), 1e-9)
+        val ss = com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED
+        val ok = com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
+        val r = d.ecp(4200.0, 250.0, 400.0, ss, ok, 150.0, 500.0) // 16.8 > 16.47
+        assertTrue(r.assessed); assertFalse(r.safe)
+        assertTrue(r.summary.contains("base limit 20.59") && r.summary.contains("delta 0.800") && r.summary.contains("adjusted limit 16.47"))
     }
 }

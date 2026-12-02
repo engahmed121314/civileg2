@@ -64,7 +64,8 @@ class SteelWarehouseFootingTest {
 class SteelWarehouseBracingTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
     private fun inp(h: Double?, bays: List<Int>? = null) = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0,
-        ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5, bracedBays = bays, bracingLateralLoadKn = h)
+        ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5, bracedBays = bays, bracingLateralLoadKn = h,
+        overrideBraceSection = SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160"))
 
     @Test fun geometryWeightAndForceFollowHandValues() {
         val b = engine.designSteelWarehouse(inp(30.0)).bracing!!
@@ -118,13 +119,92 @@ class SteelWarehouseBracingTest {
     @Test fun ecp205LrfdTensionAndSlendernessFollowHandValues() {
         val ecp = com.civileg.app.domain.entities.DesignCode.ECP
         val b = engine.designSteelWarehouse(aci(30.0, 250.0, 400.0, 1500.0, ecp)).bracing!!
-        // ECP 205 LRFD 2008 3.1.1 (p.3-1): phi 0.85 yield = 0.85 x 250 x 1772.5 / 1000 = 376.65625 kN; phi 0.70 fracture = 0.70 x 400 x 1500 / 1000 = 420 kN
+        // ECP 205 LRFD 2008 3.1.1: phi 0.85 yield = 0.85 x 250 x 1772.5 / 1000 = 376.65625 kN; phi 0.70 fracture = 0.70 x 400 x 1500 / 1000 = 420 kN
         assertEquals("PASS", b.tensionCheck)
         assertEquals(42.42640687 / 376.65625, b.tensionUtilisation!!, 1e-9)
         // fracture governs with a small net area: 0.70 x 400 x 1000 / 1000 = 280 kN
         assertEquals(42.42640687 / 280.0, engine.designSteelWarehouse(aci(30.0, 250.0, 400.0, 1000.0, ecp)).bracing!!.tensionUtilisation!!, 1e-9)
-        // Table 2.3 (p.2-8): tension members 300; L/r = 8485.28 / 13.96 = 607.9 -> FAIL
+        // Table 2.3: tension members 300; L/r = 8485.28 / 13.96 = 607.9 -> FAIL
         assertEquals("FAIL", b.slendernessCheck)
         assertNull(engine.designSteelWarehouse(aci(30.0, 250.0, 400.0, 1500.0)).bracing!!.slendernessCheck)   // American selection: no slenderness limit compared
+    }
+}
+
+class SteelWarehouseHonestStateTest {
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private fun base() = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 7.0, baySpacing = 6.0, deadLoad = 0.25, liveLoad = 0.5)
+
+    @Test fun noDefaultColumnPurlinOrBraceSection() {
+        val r = engine.designSteelWarehouse(base())
+        assertNull(r.mainFrame.columnSection)
+        assertNull(r.secondaryMembers.purlinSection)
+        assertNull(r.secondaryMembers.bracingSection)
+        assertFalse(r.bracing!!.issued)
+        assertTrue(r.materialTakeoff.keys.none { it.startsWith("Columns") || it.startsWith("Purlins") })
+    }
+
+    @Test fun windIsAlwaysListedAsNotDesignedAndSpeedIsNotUsed() {
+        val a = engine.designSteelWarehouse(base())
+        val b = engine.designSteelWarehouse(base().copy(windSpeedKmh = 200.0))
+        assertTrue(a.notDesigned.any { it.startsWith("Wind: NOT DESIGNED") })
+        assertEquals(a.mainFrame.maxMoment, b.mainFrame.maxMoment, 0.0)
+        assertEquals(a.totalWeight, b.totalWeight, 0.0)
+    }
+
+    @Test fun failingCheckGivesFailVerdictEvenWithNotDesignedItems() {
+        val r = engine.designSteelWarehouse(base().copy(span = 40.0, liveLoad = 20.0))
+        assertFalse(r.safetyStatus)
+        assertTrue(r.notDesigned.isNotEmpty())
+    }
+}
+
+class SteelWarehouseBraceIssueTest {
+    private val engine = CalculatorEngine(mockk(relaxed = true))
+    private val c160 = SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160")
+    private fun inp(code: DesignCode, h: Double?, fy: Double?, fu: Double?, ae: Double?) = SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0,
+        ridgeHeight = 7.0, baySpacing = 6.0, code = code, overrideBraceSection = c160, bracingLateralLoadKn = h, braceFyMpa = fy, braceFuMpa = fu, braceNetAreaMm2 = ae)
+
+    @Test fun selectingASectionAloneDoesNotIssue() {
+        val b = engine.designSteelWarehouse(inp(DesignCode.ACI, null, null, null, null)).bracing!!
+        assertFalse(b.issued); assertNotNull(b.reason)
+    }
+    @Test fun aiscPassIssuesAndFailDoesNot() {
+        assertTrue(engine.designSteelWarehouse(inp(DesignCode.ACI, 30.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+        assertFalse(engine.designSteelWarehouse(inp(DesignCode.ACI, 400.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+    }
+    @Test fun ecpNeedsTensionAndSlendernessAndSbcNeverIssues() {
+        // C 160 slenderness L/r = 607.9 > 300 -> not issued even though tension passes
+        assertFalse(engine.designSteelWarehouse(inp(DesignCode.ECP, 30.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+        assertFalse(engine.designSteelWarehouse(inp(DesignCode.SBC, 30.0, 250.0, 400.0, 1500.0)).bracing!!.issued)
+    }
+    @Test fun weightIsLabelledPartialAndCostNotIssued() {
+        val r = engine.designSteelWarehouse(inp(DesignCode.ACI, null, null, null, null))
+        assertEquals("rafters only", r.weightBasis)
+        assertNull(r.estimatedTotalCost); assertNull(r.costPerM2)
+        assertTrue(r.notDesigned.any { it.startsWith("Cost: NOT ISSUED") })
+    }
+    @Test fun snowNoteIsScopedToCode() {
+        val sbc = engine.designSteelWarehouse(inp(DesignCode.SBC, null, null, null, null).copy(snowLoad = 1.0)).notDesigned
+        val ecp = engine.designSteelWarehouse(inp(DesignCode.ECP, null, null, null, null).copy(snowLoad = 1.0)).notDesigned
+        assertTrue(sbc.any { it.contains("not applicable to KSA") })
+        assertTrue(ecp.none { it.contains("not applicable to KSA") } && ecp.any { it.startsWith("Snow: NOT DESIGNED") })
+    }
+}
+
+class SteelWarehouseAngleBraceTest {
+    @Test fun angleMinPrincipalRMatchesHandAndCatalog() {
+        // hand (two-rectangle model, L100x100x10): A = 1900 mm2, Ix = Iy = 1,800,044 mm4, Ixy = -1,065,789 mm4,
+        // Imin = 1,800,044 - 1,065,789 = 734,254 mm4, r = sqrt(734254 / 1900) = 19.658 mm (catalog 1.95 cm)
+        assertEquals(19.6583, com.civileg.app.domain.calculations.steel.WarehouseBracing.angleMinPrincipalR(100.0, 100.0, 10.0), 1e-3)
+    }
+
+    @Test fun angleBraceSlendernessUsesPrincipalAxis() {
+        val engine = CalculatorEngine(mockk(relaxed = true))
+        val l = SteelSectionType.LSection(legA = 100.0, legB = 100.0, thickness = 10.0, grade = SteelGrade.ST37, customName = "L 100x100x10")
+        val b = engine.designSteelWarehouse(SteelWarehouseInputs(span = 20.0, length = 60.0, eaveHeight = 6.0, ridgeHeight = 7.0, baySpacing = 6.0,
+            code = DesignCode.ECP, overrideBraceSection = l)).bracing!!
+        // L = 8485.281 mm, r = 19.6583 mm -> 431.65 (the x-axis r of 30.78 mm would wrongly give 275.7 and PASS)
+        assertEquals(8485.281374 / 19.6583, b.slenderness!!, 1e-2)
+        assertEquals("FAIL", b.slendernessCheck)
     }
 }

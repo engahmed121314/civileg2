@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ECPHordiFlexureConsistencyTest {
-    // span 4500 (was 6000): Ln/t = 15 <= 19.43 (Table 4-10 SS fy400) so the
+    // span 4500 (was 6000): Ln/t = 15 <= 20.59 (Table 4-10 SS fy400, divided by Eq. 4-81) so the
     // deemed-to-satisfy deflection check passes and flexure stays the focus.
     private fun design(moment: Double) = ECPHordiSlabDesign().designHordiSlab(
         30.0, 400.0, 150.0, 600.0, 300.0, 50.0, 4500.0,

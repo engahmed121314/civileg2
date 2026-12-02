@@ -71,6 +71,8 @@ fun MomentShearForceDiagram(
     // Note: load factors are already applied via designCode.getDeadLoadFactor/getLiveLoadFactor
     val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
 
+    val txtBendingTitle = stringResource(R.string.msf_bending_title)
+    val txtShearTitle = stringResource(R.string.msf_shear_title)
     var selectedPoint by remember { mutableStateOf<Offset?>(null) }
     var selectedMoment by remember { mutableStateOf(0f) }
     var selectedShear by remember { mutableStateOf(0f) }
@@ -97,28 +99,28 @@ fun MomentShearForceDiagram(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    AppText("Analysis", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    AppText("Moment & Shear Force Diagrams", color = Color(0xAAFFFFFF), fontSize = 10.sp)
+                    AppText(stringResource(R.string.msf_analysis), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    AppText(stringResource(R.string.msf_subtitle), color = Color(0xAAFFFFFF), fontSize = 10.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Legend
-                    if (showMoment) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Canvas(modifier = Modifier.size(12.dp)) {
-                                drawLine(Color(0xFF4A90D9), Offset(0f, 6f), Offset(12f, 6f), 3f)
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            AppText("M (kN.m)", color = Color(0xFF4A90D9), fontSize = 10.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                // Legend
+                if (showMoment) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Canvas(modifier = Modifier.size(12.dp)) {
+                            drawLine(Color(0xFF4A90D9), Offset(0f, 6f), Offset(12f, 6f), 3f)
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        AppText("M (kN.m)  max ${"%.1f".format(appliedMoment)}", color = Color(0xFF4A90D9), fontSize = 10.sp, maxLines = 1, softWrap = false)
                     }
-                    if (showShear) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Canvas(modifier = Modifier.size(12.dp)) {
-                                drawLine(Color(0xFFE74C3C), Offset(0f, 6f), Offset(12f, 6f), 3f)
-                            }
-                            Spacer(modifier = Modifier.width(4.dp))
-                            AppText("V (kN)", color = Color(0xFFE74C3C), fontSize = 10.sp)
+                }
+                if (showShear) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Canvas(modifier = Modifier.size(12.dp)) {
+                            drawLine(Color(0xFFE74C3C), Offset(0f, 6f), Offset(12f, 6f), 3f)
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        AppText("V (kN)  max ${"%.1f".format(appliedShear)}", color = Color(0xFFE74C3C), fontSize = 10.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -158,7 +160,7 @@ fun MomentShearForceDiagram(
                             isAntiAlias = true
                             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                         }
-                        drawText("Bending Moment Diagram (M)", marginL, marginT - 2f, paint)
+                        drawText(txtBendingTitle, marginL, marginT - 2f, paint)
                     }
 
                     // Baseline
@@ -219,7 +221,7 @@ fun MomentShearForceDiagram(
                             isAntiAlias = true
                             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                         }
-                        drawText("Shear Force Diagram (V)", marginL, shearLayoutTop - 2f, paint)
+                        drawText(txtShearTitle, marginL, shearLayoutTop - 2f, paint)
                     }
 
                     // Baseline
@@ -299,8 +301,8 @@ fun MomentShearForceDiagram(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
-                ValueChip("Max M", "${"%.1f".format(appliedMoment)} kN.m", Color(0xFF4A90D9))
-                ValueChip("Max V", "${"%.1f".format(appliedShear)} kN", Color(0xFFE74C3C))
+                ValueChip(stringResource(R.string.msf_max_m), "${"%.1f".format(appliedMoment)} kN.m", Color(0xFF4A90D9))
+                ValueChip(stringResource(R.string.msf_max_v), "${"%.1f".format(appliedShear)} kN", Color(0xFFE74C3C))
                 ValueChip("Wu", "${"%.1f".format(wu)} kN/m", Color(0xFF9B59B6))
             }
         }

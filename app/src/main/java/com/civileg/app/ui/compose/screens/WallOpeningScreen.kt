@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,7 +32,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,10 +45,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.compose.components.DesignInputField
 import com.civileg.app.ui.compose.components.DesignResultRow
@@ -88,7 +91,30 @@ fun WallOpeningScreen(
     var fcu by rememberSaveable { mutableStateOf("25") }
     var fy by rememberSaveable { mutableStateOf("360") }
     var loadAboveOpeningKNm by rememberSaveable { mutableStateOf("20") }
+    // Blank = opening centered along the wall. Cover per ECP 203-2025 Table 2-21.
+    var openingOffsetLeftMm by rememberSaveable { mutableStateOf("") }
+    var coverMm by rememberSaveable { mutableStateOf("25") }
+    // Explicit basis confirmation: no PASS verdict until the user ticks this.
+    var loadBasisConfirmed by rememberSaveable { mutableStateOf(false) }
     var selectedCode by rememberSaveable { mutableStateOf(defaultDesignCode()) }
+
+    // Stale-result invalidation: the shown result is only valid for the exact
+    // inputs it was calculated from. Any later edit clears it (same rule as BeamScreen.touch).
+    var calculatedInputs by remember { mutableStateOf<WallOpeningInputSnapshot?>(null) }
+    val currentInputs = WallOpeningInputSnapshot(
+        wallHeightMm = wallHeightMm, wallThicknessMm = wallThicknessMm,
+        openingWidthMm = openingWidthMm, openingHeightMm = openingHeightMm,
+        openingFromBaseMm = openingFromBaseMm, wallLengthMm = wallLengthMm,
+        fcu = fcu, fy = fy, loadAboveOpeningKNm = loadAboveOpeningKNm,
+        openingOffsetLeftMm = openingOffsetLeftMm, coverMm = coverMm,
+        codeName = selectedCode.name, loadBasisConfirmed = loadBasisConfirmed
+    )
+    LaunchedEffect(currentInputs) {
+        if (shouldInvalidateWallOpeningResult(viewModel.result.value != null, calculatedInputs, currentInputs)) {
+            viewModel.reset()
+            calculatedInputs = null
+        }
+    }
 
     val validation = validateWallOpeningInputs(
         wallHeightMm = wallHeightMm,
@@ -100,6 +126,8 @@ fun WallOpeningScreen(
         fcu = fcu,
         fy = fy,
         loadAboveOpeningKNm = loadAboveOpeningKNm,
+        openingOffsetLeftMm = openingOffsetLeftMm,
+        coverMm = coverMm,
         numberMessage = stringResource(R.string.wo_error_number),
         positiveMessage = stringResource(R.string.wo_error_positive),
         openingWidthMessage = stringResource(R.string.wo_error_opening_width),
@@ -208,7 +236,9 @@ fun WallOpeningScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DesignInputField(
                         value = fcu,
-                        label = stringResource(R.string.sw_fcu),
+                        // The strength field is labeled per code family: ECP designs on f'cu (cube),
+                        // ACI/SBC design on f'c (cylinder). Same variable, honest label - no invented conversion.
+                        label = stringResource(if (selectedCode == DesignCode.ECP) R.string.sw_fcu else R.string.wo_fc_cylinder),
                         onValueChange = { fcu = it },
                         modifier = Modifier.weight(1f),
                         isError = validation.errors.containsKey(Field.FCU),
@@ -234,6 +264,37 @@ fun WallOpeningScreen(
                     isError = validation.errors.containsKey(Field.LOAD_ABOVE),
                     supportingText = validation.errors[Field.LOAD_ABOVE]
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = loadBasisConfirmed,
+                        onCheckedChange = { loadBasisConfirmed = it }
+                    )
+                    AppText(
+                        text = stringResource(R.string.wo_load_basis_confirm),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DesignInputField(
+                        value = openingOffsetLeftMm,
+                        label = stringResource(R.string.wo_opening_offset_left),
+                        onValueChange = { openingOffsetLeftMm = it },
+                        modifier = Modifier.weight(1f),
+                        isError = validation.errors.containsKey(Field.OFFSET_LEFT),
+                        supportingText = validation.errors[Field.OFFSET_LEFT]
+                    )
+                    DesignInputField(
+                        value = coverMm,
+                        label = stringResource(R.string.wo_cover),
+                        onValueChange = { coverMm = it },
+                        modifier = Modifier.weight(1f),
+                        isError = validation.errors.containsKey(Field.COVER),
+                        supportingText = validation.errors[Field.COVER]
+                    )
+                }
             }
 
             if (validation.errors.isNotEmpty()) {
@@ -249,7 +310,7 @@ fun WallOpeningScreen(
                             text = stringResource(R.string.wo_error_fix_inputs),
                             modifier = Modifier.padding(12.dp),
                             color = MaterialTheme.colorScheme.error,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -275,8 +336,12 @@ fun WallOpeningScreen(
                                 fcu = fcu.toDoubleOrNull() ?: return@AppButton,
                                 fy = fy.toDoubleOrNull() ?: return@AppButton,
                                 loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: return@AppButton,
-                                code = selectedCode
+                                code = selectedCode,
+                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
+                                coverMm = coverMm.toDoubleOrNull() ?: return@AppButton,
+                                loadBasisConfirmed = loadBasisConfirmed
                             )
+                            calculatedInputs = currentInputs
                         },
                         modifier = Modifier.weight(1f),
                         enabled = validation.isValid && !isLoading,
@@ -311,7 +376,8 @@ fun WallOpeningScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         AppText(
-                            text = err,
+                            text = if (err.isBlank()) stringResource(R.string.wo_error_calc_failed)
+                                else stringResource(R.string.wo_error_calc_failed) + ": " + err,
                             modifier = Modifier.padding(12.dp),
                             color = MaterialTheme.colorScheme.error
                         )
@@ -320,7 +386,32 @@ fun WallOpeningScreen(
             }
 
             uiState?.let { res ->
-                item { DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = res.isSafe) }
+                item {
+                    when (res.status) {
+                        WallOpeningDesign.Status.PASS ->
+                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                        else -> {
+                            val failed = res.status == WallOpeningDesign.Status.FAIL
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (failed)
+                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                                    else
+                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                AppText(
+                                    text = stringResource(if (failed) R.string.wo_status_fail else R.string.wo_status_not_assessed),
+                                    modifier = Modifier.padding(12.dp),
+                                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onTertiaryContainer,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
 
                 res.warnings.forEach { warningText ->
                     item {
@@ -335,7 +426,7 @@ fun WallOpeningScreen(
                                 text = warningText,
                                 modifier = Modifier.padding(12.dp),
                                 color = MaterialTheme.colorScheme.error,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
@@ -360,11 +451,15 @@ fun WallOpeningScreen(
                             wallLengthMm = wallLengthMm.toDoubleOrNull() ?: 5000.0,
                             headerBarDia = res.headerBeamReinforcement.barDiameterMm,
                             headerBarCount = res.headerBeamReinforcement.numberOfBars,
-                            sillBarDia = res.sillReinforcement.barDiameterMm,
-                            sillBarCount = res.sillReinforcement.numberOfBars,
-                            verticalBarDia = res.verticalReinforcementEachSide.barDiameterMm,
-                            verticalBarCount = res.verticalReinforcementEachSide.numberOfBars,
-                            cover = 25.0,
+                            verticalBarDia = res.lintel?.verticalMeshDiaMm ?: 0.0,
+                            cover = coverMm.toDoubleOrNull() ?: 25.0,
+                            openingOffsetLeftMm = res.lintel?.openingOffsetLeftMm ?: openingOffsetLeftMm.trim().toDoubleOrNull(),
+                            stirrupDia = res.lintel?.stirrupDiaMm ?: 0.0,
+                            stirrupLegs = res.lintel?.stirrupLegs ?: 0,
+                            stirrupSpacing = res.lintel?.stirrupSpacingMm ?: 0.0,
+                            verticalMeshSpacing = res.lintel?.verticalMeshSpacingMm ?: 0.0,
+                            horizontalMeshDia = res.lintel?.horizontalMeshDiaMm ?: 0.0,
+                            horizontalMeshSpacing = res.lintel?.horizontalMeshSpacingMm ?: 0.0,
                             viewMode = 0,
                             designCode = selectedCode,
                             modifier = Modifier.fillMaxSize()
@@ -387,7 +482,9 @@ fun WallOpeningScreen(
                                 fcu = fcu.toDoubleOrNull() ?: 25.0,
                                 fy = fy.toDoubleOrNull() ?: 360.0,
                                 loadAboveOpeningKNm = loadAboveOpeningKNm.toDoubleOrNull() ?: 0.0,
-                                code = selectedCode
+                                code = selectedCode,
+                                openingOffsetFromLeftMm = openingOffsetLeftMm.trim().toDoubleOrNull(),
+                                coverMm = coverMm.toDoubleOrNull() ?: 25.0
                             )
                         },
                         modifier = Modifier
@@ -411,26 +508,40 @@ fun WallOpeningScreen(
                         )
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            DesignResultRow(
-                                label = stringResource(R.string.wo_max_stress),
-                                value = "${"%.2f".format(res.maxStressMpa)} MPa"
-                            )
-                            DesignResultRow(
-                                label = stringResource(R.string.wo_opening_rebar),
-                                value = "${"%.0f".format(res.openingReinforcement.areaProvidedMm2)}"
-                            )
-                            DesignResultRow(
-                                label = stringResource(R.string.wo_header_rebar),
-                                value = "${"%.0f".format(res.headerBeamReinforcement.areaProvidedMm2)}"
-                            )
-                            DesignResultRow(
-                                label = stringResource(R.string.wo_sill_rebar),
-                                value = "${"%.0f".format(res.sillReinforcement.areaProvidedMm2)}"
-                            )
-                            DesignResultRow(
-                                label = stringResource(R.string.wo_vertical_rebar),
-                                value = "${"%.0f".format(res.verticalReinforcementEachSide.areaProvidedMm2)}"
-                            )
+                            res.lintel?.let { l ->
+                                DesignResultRow(
+                                    label = stringResource(R.string.wo_span_depth),
+                                    value = "L/d = ${"%.2f".format(l.spanToDepth)}  (h = ${"%.0f".format(l.depthMm)} mm, d = ${"%.0f".format(l.effectiveDepthMm)} mm)"
+                                )
+                                if (l.shearStressLimitMpa > 0.0) {
+                                    DesignResultRow(
+                                        label = stringResource(R.string.wo_shear_stress),
+                                        value = "${"%.2f".format(l.shearStressMpa)} / ${"%.2f".format(l.shearStressLimitMpa)} MPa"
+                                    )
+                                }
+                            }
+                            if (res.headerBeamReinforcement.numberOfBars > 0) {
+                                DesignResultRow(
+                                    label = stringResource(R.string.wo_header_rebar),
+                                    value = "${res.headerBeamReinforcement.numberOfBars}T${"%.0f".format(res.headerBeamReinforcement.barDiameterMm)}  (${"%.0f".format(res.headerBeamReinforcement.areaProvidedMm2)} / ${"%.0f".format(res.headerBeamReinforcement.areaRequiredMm2)} mm²)"
+                                )
+                            }
+                            res.lintel?.takeIf { it.stirrupSpacingMm > 0.0 }?.let { l ->
+                                DesignResultRow(
+                                    label = stringResource(R.string.wo_stirrups),
+                                    value = "T${"%.0f".format(l.stirrupDiaMm)} x ${l.stirrupLegs} @ ${"%.0f".format(l.stirrupSpacingMm)} mm"
+                                )
+                            }
+                            res.lintel?.let { l ->
+                                DesignResultRow(
+                                    label = stringResource(R.string.wo_wall_v_mesh),
+                                    value = "T${"%.0f".format(l.verticalMeshDiaMm)} @ ${"%.0f".format(l.verticalMeshSpacingMm)} mm"
+                                )
+                                DesignResultRow(
+                                    label = stringResource(R.string.wo_wall_h_mesh),
+                                    value = "T${"%.0f".format(l.horizontalMeshDiaMm)} @ ${"%.0f".format(l.horizontalMeshSpacingMm)} mm"
+                                )
+                            }
                             DesignResultRow(
                                 label = stringResource(R.string.sw_design_code),
                                 value = selectedCode.displayName
@@ -474,7 +585,7 @@ fun WallOpeningScreen(
 internal enum class Field {
     WALL_HEIGHT, WALL_THICKNESS, WALL_LENGTH,
     OPENING_WIDTH, OPENING_HEIGHT, OPENING_FROM_BASE,
-    FCU, FY, LOAD_ABOVE
+    FCU, FY, LOAD_ABOVE, OFFSET_LEFT, COVER
 }
 
 internal data class WallOpeningValidation(
@@ -492,6 +603,8 @@ internal fun validateWallOpeningInputs(
     fcu: String,
     fy: String,
     loadAboveOpeningKNm: String,
+    openingOffsetLeftMm: String,
+    coverMm: String,
     numberMessage: String,
     positiveMessage: String,
     openingWidthMessage: String,
@@ -535,7 +648,21 @@ internal fun validateWallOpeningInputs(
         errors[Field.LOAD_ABOVE] = positiveMessage
     }
 
-    if (openingWidth != null && wallLength != null && openingWidth > wallLength) {
+    // Offset from the left wall end: optional (blank = centered), must keep the opening inside the wall.
+    val offsetRaw = openingOffsetLeftMm.trim()
+    if (offsetRaw.isNotEmpty()) {
+        val offsetLeft = offsetRaw.toDoubleOrNull()
+        if (offsetLeft == null) {
+            errors[Field.OFFSET_LEFT] = numberMessage
+        } else if (offsetLeft < 0.0) {
+            errors[Field.OFFSET_LEFT] = positiveMessage
+        } else if (openingWidth != null && wallLength != null && offsetLeft + openingWidth > wallLength) {
+            errors[Field.OFFSET_LEFT] = openingWidthMessage
+        }
+    }
+    requirePositive(Field.COVER, coverMm)
+
+    if (openingWidth != null && wallLength != null && openingWidth >= wallLength) {
         errors[Field.OPENING_WIDTH] = openingWidthMessage
     }
     if (openingHeight != null && wallHeight != null && openingFromBase != null &&
@@ -553,6 +680,8 @@ internal fun validateWallOpeningInputs(
  * four reinforcement groups is used for the status banner.
  */
 private fun WallOpeningDesign.Result.steelUtilization(): Double {
+    // ECP engine: worst of flexure, shear and steel demand/capacity (WallOpeningDesign.LintelDetail.utilization).
+    lintel?.let { return it.utilization }
     val groups = listOf(
         openingReinforcement,
         headerBeamReinforcement,
@@ -563,3 +692,34 @@ private fun WallOpeningDesign.Result.steelUtilization(): Double {
         if (group.areaProvidedMm2 > 0.0) group.areaRequiredMm2 / group.areaProvidedMm2 else 0.0
     } ?: 0.0
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// Stale-result invalidation
+// ═══════════════════════════════════════════════════════════════════════
+
+internal data class WallOpeningInputSnapshot(
+    val wallHeightMm: String,
+    val wallThicknessMm: String,
+    val openingWidthMm: String,
+    val openingHeightMm: String,
+    val openingFromBaseMm: String,
+    val wallLengthMm: String,
+    val fcu: String,
+    val fy: String,
+    val loadAboveOpeningKNm: String,
+    val openingOffsetLeftMm: String,
+    val coverMm: String,
+    val codeName: String,
+    val loadBasisConfirmed: Boolean
+)
+
+/**
+ * A displayed result is valid only for the exact inputs it was calculated from.
+ * Any later edit (dimensions, materials, load, offset, cover, code, load-basis
+ * confirmation) must clear it so a stale verdict never survives an input change.
+ */
+internal fun shouldInvalidateWallOpeningResult(
+    hasResult: Boolean,
+    calculatedInputs: WallOpeningInputSnapshot?,
+    currentInputs: WallOpeningInputSnapshot
+): Boolean = hasResult && calculatedInputs != null && calculatedInputs != currentInputs

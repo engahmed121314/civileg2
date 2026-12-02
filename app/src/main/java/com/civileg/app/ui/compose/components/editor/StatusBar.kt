@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import com.civileg.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,11 +51,11 @@ fun StatusBar(
                 "${mapper.gridSpacing} m"
             }
             AppText(
-                text = "Zoom: ${String.format(Locale.ROOT, "%.1f", mapper.cameraScale)}× | Grid: $gridLabel",
+                text = stringResource(R.string.ed_status_zoom, String.format(Locale.ROOT, "%.1f", mapper.cameraScale), gridLabel),
                 style = MaterialTheme.typography.labelSmall
             )
             AppText(
-                text = "Joints: $nodesCount | Members: $membersCount | ${editorState.activeTool.displayName}",
+                text = stringResource(R.string.ed_status_counts, nodesCount, membersCount, editorState.activeTool.displayName),
                 style = MaterialTheme.typography.labelSmall
             )
         }

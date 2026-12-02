@@ -115,6 +115,7 @@ fun PileFoundationScreen(
     var waterTableDepth by remember { mutableStateOf("5") }
     var embedmentDepth by remember { mutableStateOf("1.5") }
     var safetyFactor by remember { mutableStateOf("3") }
+    var selectedLoadCase by remember { mutableStateOf(com.civileg.app.domain.PileLoadCase.NORMAL) }
     var scourDepth by remember { mutableStateOf("0") }
 
     // Site quantities (cap excavation / blinding)
@@ -413,6 +414,29 @@ fun PileFoundationScreen(
                                 PileInputField(embedmentDepth, stringResource(R.string.pile_embedment), { embedmentDepth = it }, Modifier.weight(1f))
                                 PileInputField(safetyFactor, stringResource(R.string.pile_fos), { safetyFactor = it }, Modifier.weight(1f))
                             }
+                            Spacer(Modifier.height(8.dp))
+                            // PILE-FOS-UI-1: load case sets the factor of safety, the design reference
+                            AppText(stringResource(R.string.pile_load_case), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                com.civileg.app.domain.PileLoadCase.values().forEach { lc ->
+                                    FilterChip(
+                                        selected = selectedLoadCase == lc,
+                                        onClick = { selectedLoadCase = lc },
+                                        label = {
+                                            AppText(
+                                                when (lc) {
+                                                    com.civileg.app.domain.PileLoadCase.NORMAL -> stringResource(R.string.pile_lc_normal)
+                                                    com.civileg.app.domain.PileLoadCase.WIND -> stringResource(R.string.pile_lc_wind)
+                                                    com.civileg.app.domain.PileLoadCase.SEISMIC -> stringResource(R.string.pile_lc_seismic)
+                                                } + " (FS " + lc.fos + ")"
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                            if (selectedLoadCase != com.civileg.app.domain.PileLoadCase.NORMAL) {
+                                AppText(stringResource(R.string.pile_lc_note), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
@@ -576,6 +600,7 @@ fun PileFoundationScreen(
                             waterTableDepth = waterTableDepth.toDoubleOrNull() ?: 5.0,
                             embedmentDepth = embedmentDepth.toDoubleOrNull() ?: 1.5,
                             safetyFactor = safetyFactor.toDoubleOrNull() ?: 3.0,
+                            loadCase = selectedLoadCase,
                             pileGroupPattern = selectedPattern,
                             eccentricityX = eccentricityX.toDoubleOrNull() ?: 0.0,
                             eccentricityY = eccentricityY.toDoubleOrNull() ?: 0.0,
@@ -603,13 +628,13 @@ fun PileFoundationScreen(
 
                 // ── Status Card ──
                 if (res.calculationSteps.isNotEmpty()) {
-                    item { CalculationStepsCard(res.calculationSteps, title = "Pile Calculation Steps") }
+                    item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.pile_calc_steps_title)) }
 
                     val bbsEntries = runCatching {
                         BbsGenerator.generatePileBbs("PG1", res)
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Pile Bar Bending Schedule") }
+                        item { BbsTableCard(bbsEntries, title = stringResource(R.string.pile_bbs_title)) }
                     }
 
                     val boqRows = runCatching {
@@ -619,7 +644,7 @@ fun PileFoundationScreen(
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Pile Bill of Quantities") }
+                        item { BoqTableCard(boqRows, title = stringResource(R.string.pile_boq_title)) }
                     }
                 }
                 item {
@@ -651,8 +676,8 @@ fun PileFoundationScreen(
                                         AppText(
                                             when (pileStatus) {
                                                 com.civileg.app.domain.PileStatus.ACCEPTED -> stringResource(R.string.pile_safe)
-                                                com.civileg.app.domain.PileStatus.PRELIMINARY -> "PRELIMINARY: estimates pass, not a code-accepted design"
-                                                com.civileg.app.domain.PileStatus.CHECKS_FAILED -> "CHECK FAILED (approximate estimate): resolve inputs and soil data; not a final engineering verdict"
+                                                com.civileg.app.domain.PileStatus.PRELIMINARY -> stringResource(R.string.pile_status_preliminary)
+                                                com.civileg.app.domain.PileStatus.CHECKS_FAILED -> stringResource(R.string.pile_status_failed)
                                             },
                                             fontWeight = FontWeight.Bold,
                                             color = statusColor
@@ -728,6 +753,10 @@ fun PileFoundationScreen(
                         ResultRow(stringResource(R.string.pile_end_bearing), "${"%.1f".format(capacity.endBearingResistance)} kN")
                         ResultRow(stringResource(R.string.pile_fos), "${"%.1f".format(capacity.fs)}")
                         ResultRow(stringResource(R.string.pile_load_per_pile), "${"%.1f".format(res.axialLoad / res.numberOfPiles)} kN")
+                        if (res.negativeSkinFriction > 0.01) {
+                            ResultRow(stringResource(R.string.pile_dragload), "${"%.1f".format(res.negativeSkinFriction)} kN")
+                            ResultRow(stringResource(R.string.pile_design_axial), "${"%.1f".format(res.axialLoad / res.numberOfPiles + res.negativeSkinFriction)} kN")
+                        }
                     }
                 }
 
@@ -803,23 +832,38 @@ fun PileFoundationScreen(
                         AppText(stringResource(R.string.pile_shear_checks), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        ShearCheckRow(
-                            stringResource(R.string.pile_punching_shear),
-                            cap.punchingShearStress, cap.punchingShearCapacity, "MPa",
-                            cap.punchingShearOk
-                        )
-                        ShearCheckRow(
-                            stringResource(R.string.pile_beam_shear),
-                            cap.beamShearStress, cap.beamShearCapacity, "MPa",
-                            cap.beamShearOk
-                        )
+                        // Nov 29 rule: when the load case is not computed the rows are left out; the plain note shows in the warnings.
+                        if (!res.capChecksNotAssessed) {
+                            ShearCheckRow(
+                                stringResource(R.string.pile_punching_shear),
+                                cap.punchingShearStress, cap.punchingShearCapacity, "MPa",
+                                cap.punchingShearOk
+                            )
+                            if (cap.pilePunchingCapacity > 0.0) {
+                                ShearCheckRow(
+                                    stringResource(R.string.pile_pile_punching_shear),
+                                    cap.pilePunchingStress, cap.pilePunchingCapacity, "MPa",
+                                    cap.pilePunchingOk
+                                )
+                            }
+                            ShearCheckRow(
+                                stringResource(R.string.pile_beam_shear),
+                                cap.beamShearStress, cap.beamShearCapacity, "MPa",
+                                cap.beamShearOk
+                            )
+                        }
 
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                         AppText(stringResource(R.string.pile_reinforcement), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         ResultRow(stringResource(R.string.pile_flexural), cap.flexuralReinforcement.barString)
+                        cap.reinforcementAlongX?.let { ResultRow(stringResource(R.string.pile_flexural_x), it.barString) }
+                        cap.reinforcementAlongY?.let { ResultRow(stringResource(R.string.pile_flexural_y), it.barString) }
                         if (cap.punchingReinforcement != null) {
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
+                        }
+                        cap.notes.forEach { n ->
+                            AppText(n, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -832,9 +876,15 @@ fun PileFoundationScreen(
                     ) {
                         ResultRow(stringResource(R.string.pile_longitudinal), reinf.barString)
                         ResultRow(stringResource(R.string.pile_steel_ratio), "${"%.3f".format(reinf.ratio)} (${"%.2f".format(reinf.ratio * 100)}%)")
-                        ResultRow(stringResource(R.string.pile_status),
-                            if (reinf.isSafe) stringResource(R.string.pile_adequate) else stringResource(R.string.pile_increase_bars),
-                            if (reinf.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828)
+                        // One verdict on the page: a section that passes never shows green while the overall design check has failed.
+                        val sectionOk = reinf.isSafe && res.isSafe
+                        ResultRow("${stringResource(R.string.pile_reinforcement)}: ${stringResource(R.string.pile_status)}",
+                            when {
+                                !reinf.isSafe -> stringResource(R.string.pile_increase_bars)
+                                !res.isSafe -> stringResource(R.string.pile_ratio_ok_overall_failed)
+                                else -> stringResource(R.string.pile_adequate)
+                            },
+                            if (sectionOk) Color(0xFF2E7D32) else Color(0xFFC62828)
                         )
                     }
                 }
@@ -870,7 +920,7 @@ fun PileFoundationScreen(
                         title = stringResource(R.string.pile_detail_drawing),
                         subtitle = stringResource(R.string.pile_drawing_sub),
                         drawingHeightDp = drawingHeight,
-                        viewModes = listOf("All", "Plan", "Section", "Elevation"),
+                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.view_section), stringResource(R.string.view_elevation)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
@@ -964,7 +1014,7 @@ fun PileFoundationScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.pile_calculating), fontSize = 14.sp, color = Color.Gray)
                     }
                 }
             }

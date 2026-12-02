@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.theme.AppFontSize
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.launch
 import com.civileg.app.ui.defaultDesignCode
 import com.civileg.app.ui.components.AppButton
+import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
@@ -155,7 +157,7 @@ fun FlatSlabScreen(
                                         type.name,
                                         color = if (selected) MaterialTheme.colorScheme.onPrimary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 11.sp,
+                                        fontSize = AppFontSize.Caption,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(horizontal = 4.dp)
@@ -184,14 +186,14 @@ item {
                     ) {
                         OutlinedTextField(
                             value = lx, onValueChange = { lx = it },
-                            label = { AppText(stringResource(R.string.fs_lx), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.fs_lx), fontSize = AppFontSize.Small) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             shape = PremiumDesignSystem.InputShape, singleLine = true
                         )
                         OutlinedTextField(
                             value = ly, onValueChange = { ly = it },
-                            label = { AppText(stringResource(R.string.fs_ly), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.fs_ly), fontSize = AppFontSize.Small) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             shape = PremiumDesignSystem.InputShape, singleLine = true
@@ -227,7 +229,7 @@ item {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        AppText(stringResource(R.string.fs_drop_panel), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        AppText(stringResource(R.string.fs_drop_panel), fontWeight = FontWeight.Medium, fontSize = AppFontSize.Body)
                         Switch(checked = showDropInputs, onCheckedChange = { showDropInputs = it })
                     }
                 }
@@ -262,7 +264,7 @@ item {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, stringResource(R.string.fs_fcu), { fcu = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, stringResource(if (designCode == "ECP") R.string.fs_fcu else R.string.fs_fc), { fcu = it }, modifier = Modifier.weight(1f))
                         PremiumInputField(fy, stringResource(R.string.fs_fy), { fy = it }, modifier = Modifier.weight(1f))
                     }
                 }
@@ -343,7 +345,7 @@ item {
                             Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Error, stringResource(R.string.error), tint = Color(0xFFE53935))
                                 Spacer(modifier = Modifier.width(10.dp))
-                                AppText(err, fontSize = 13.sp, color = Color(0xFFE53935))
+                                AppText(err, fontSize = AppFontSize.Medium, color = Color(0xFFE53935))
                             }
                         }
                     }
@@ -351,9 +353,22 @@ item {
 
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
+                    if (designCode == "ACI") item {
+                        AppText(stringResource(R.string.fs_aci_from_sbc_note), fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
+                            modifier = Modifier.padding(horizontal = 4.dp))
+                    }
                     // Utilization Gauge
                     item {
-                        SafetyStatusCard(
+                        if (res.notAssessedReason != null) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
+                                shape = PremiumDesignSystem.CardShape
+                            ) {
+                                AppText(res.notAssessedReason, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
+                                    modifier = Modifier.padding(14.dp))
+                            }
+                        } else SafetyStatusCard(
                             utilizationRatio = res.utilizationRatio, isSafe = res.isSafe,
                             title = "${stringResource(R.string.home_flat_slab)} — ${panelType.displayName}"
                         )
@@ -361,18 +376,32 @@ item {
 
                     // Calculation Steps
                     if (res.calculationSteps.isNotEmpty()) {
-                        item { CalculationStepsCard(res.calculationSteps, title = "Flat Slab Calculation Steps") }
+                        item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.fs_calc_steps_title)) }
 
                         val bbsEntries = runCatching {
                             BbsGenerator.generateFlatSlabBbs(
                                 mark = "FS1",
                                 result = res,
                                 lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
-                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0
+                                lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
+                                columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
+                                hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
+                                sourceSupported = designCode == "ECP"
                             )
                         }.getOrDefault(emptyList())
+                        if (designCode != "ECP") item {
+                            AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
+                                fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                        }
                         if (bbsEntries.isNotEmpty()) {
-                            item { BbsTableCard(bbsEntries, title = "Flat Slab Bar Bending Schedule") }
+                            item { BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title)) }
+                            item {
+                                val withheld = BbsGenerator.flatSlabBbsWithheld(
+                                    hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true)
+                                AppText(stringResource(R.string.fs_bbs_incomplete_exclusions, withheld.joinToString("; ")),
+                                    fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
+                            }
                         }
 
                         val boqRows = runCatching {
@@ -384,7 +413,7 @@ item {
                             )
                         }.getOrDefault(emptyList())
                         if (boqRows.isNotEmpty()) {
-                            item { BoqTableCard(boqRows, title = "Flat Slab Bill of Quantities") }
+                            item { BoqTableCard(boqRows, title = stringResource(R.string.fs_boq_title)) }
                         }
                     }
 
@@ -438,10 +467,10 @@ item {
                         ResultDataCard(
                             stringResource(R.string.fs_punching_shear),
                             listOf(
-                                "Vu" to String.format("%.1f kN", res.punchingShearVu),
-                                "Vc" to String.format("%.1f kN", res.punchingShearVc),
+                                stringResource(R.string.fs_vu) to String.format("%.1f kN", res.punchingShearVu),
+                                stringResource(R.string.fs_vc) to String.format("%.1f kN", res.punchingShearVc),
                                 stringResource(R.string.fs_perimeter) to String.format("%.0f mm", res.punchingPerimeter),
-                                stringResource(R.string.status) to if (res.punchingShearOk) "PASS ✓" else "FAIL ✗"
+                                stringResource(R.string.status) to if (res.punchingShearOk) stringResource(R.string.pass) + " ✓" else stringResource(R.string.fail) + " ✗"
                             ),
                             icon = Icons.Default.Shield,
                             accentColor = if (res.punchingShearOk) Color(0xFF2E7D32) else Color(0xFFE53935)
@@ -454,10 +483,10 @@ item {
                             ResultDataCard(
                                 stringResource(R.string.fs_shear_reinf),
                                 listOf(
-                                    stringResource(R.string.type) to "Shear Studs",
+                                    stringResource(R.string.type) to stringResource(R.string.fs_shear_studs),
                                     stringResource(R.string.rebar_dia_label) to "φ${pr.diameter} mm",
                                     stringResource(R.string.rebar_bar_spacing_label) to "@${pr.spacing} mm",
-                                    stringResource(R.string.total) to "${pr.bars} studs"
+                                    stringResource(R.string.total) to stringResource(R.string.fs_studs_count, pr.bars)
                                 ),
                                 icon = Icons.Default.Build, accentColor = Color(0xFFF57C00)
                             )
@@ -471,7 +500,7 @@ item {
                             listOf(
                                 stringResource(R.string.fs_long_term_delta) to String.format("%.2f mm", res.deflection),
                                 stringResource(R.string.pile_allowable_set) to String.format("%.2f mm", res.allowableDeflection),
-                                stringResource(R.string.status) to if (res.deflectionOk) "PASS ✓" else "FAIL ✗"
+                                stringResource(R.string.status) to if (res.deflectionOk) stringResource(R.string.pass) + " ✓" else stringResource(R.string.fail) + " ✗"
                             ),
                             icon = Icons.Default.Straighten,
                             accentColor = if (res.deflectionOk) Color(0xFF2E7D32) else Color(0xFFE53935)
@@ -483,8 +512,8 @@ item {
                         ResultDataCard(
                             stringResource(R.string.fs_drop_panel),
                             listOf(
-                                "Required" to if (res.dropRequired) "Yes" else "No",
-                                "Recommended" to String.format("%.0f mm", res.dropThickness)
+                                stringResource(R.string.fs_required) to if (res.dropRequired) stringResource(R.string.fs_yes) else stringResource(R.string.fs_no),
+                                stringResource(R.string.fs_recommended) to String.format("%.0f mm", res.dropThickness)
                             ),
                             icon = Icons.Default.Dashboard,
                             accentColor = if (res.dropRequired) Color(0xFFF57C00) else Color(0xFF2E7D32)
@@ -505,8 +534,8 @@ item {
 
                     // Safety Checks
                     item {
-                        SafetyCheckList(res.safetyChecks.map {
-                            Triple(it.name, String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed)
+                        SafetyCheckListRows(res.safetyChecks.map {
+                            SafetyCheckRow(localizedCheckName(it.name), String.format("%.1f / %.1f %s", it.calculated, it.limit, it.unit), it.passed, it.informational)
                         })
                     }
 
@@ -521,11 +550,11 @@ item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Warning, "", tint = Color(0xFFFF9800))
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        AppText("Warnings", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFFFF9800))
+                                        AppText(stringResource(R.string.fs_warnings_title), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = Color(0xFFFF9800))
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     res.warnings.forEach { w ->
-                                        AppTextBlock("• $w", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                        AppTextBlock("• $w", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                 }
                             }
@@ -539,9 +568,9 @@ item {
                         InteractiveDrawingScreen(
                             onExportDxf = { viewModel.exportToDxf(context) },
                             title = stringResource(R.string.fs_title),
-                            subtitle = "Flat Slab Panel Plan",
+                            subtitle = stringResource(R.string.fs_panel_plan_subtitle),
                             drawingHeightDp = drawingHeight,
-                            viewModes = listOf("All", "Plan", "Sec A-A", "Sec B-B", "BBS Table"),
+                            viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
                             selectedViewMode = selectedViewMode,
                             onViewModeChanged = { selectedViewMode = it },
                             drawingContent = {
@@ -559,7 +588,7 @@ item {
                                     colBotRebar = res.columnStripBotRebar,
                                     midTopRebar = res.middleStripTopRebar,
                                     midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, panelType = panelType,
+                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     viewMode = selectedViewMode,
                                     resultSummary = flatSlabDrawingSummary(res),
                                     modifier = Modifier.fillMaxSize()
@@ -590,7 +619,7 @@ item {
                                     colBotRebar = res.columnStripBotRebar,
                                     midTopRebar = res.middleStripTopRebar,
                                     midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, panelType = panelType,
+                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     resultSummary = flatSlabDrawingSummary(res),
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -600,7 +629,7 @@ item {
 
                     // Code Notes
                     if (res.codeNotes.isNotEmpty()) {
-                        item { FormulaCard(res.codeNotes, title = "Design Calculations") }
+                        item { FormulaCard(res.codeNotes, title = stringResource(R.string.fs_design_calcs_title)) }
                     }
 
                     // Export
@@ -642,7 +671,7 @@ item {
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.fs_calculating), fontSize = AppFontSize.Body, color = Color.Gray)
                     }
                 }
             }

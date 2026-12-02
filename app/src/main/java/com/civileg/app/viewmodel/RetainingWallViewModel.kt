@@ -130,15 +130,24 @@ class RetainingWallViewModel @Inject constructor(
     /** Standalone DXF sheet for the current retaining wall design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
+        // Results without the engine's own base geometry cannot be drawn truthfully: no sheet, the screen keeps its fallback.
+        if (currentResult.baseThicknessMm <= 0.0 || currentResult.coverMm <= 0.0) return null
+        fun perM(b: com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementBar?) =
+            b?.takeIf { it.numBars > 0 }?.let { com.civileg.app.utils.ElementDxfDrawings.BarsPerM(it.diameter.toDouble(), it.numBars) }
         return com.civileg.app.utils.ElementDxfDrawings.retainingWallSection(
             title = "RETAINING WALL",
             baseWidthMm = currentResult.baseWidth,
-            baseThicknessMm = currentResult.stemThickness * 1.2,
+            baseThicknessMm = currentResult.baseThicknessMm,
             stemHeightMm = currentResult.height * 1000.0,
             stemThicknessMm = currentResult.stemThickness,
-            coverMm = 50.0,
+            coverMm = currentResult.coverMm,
             barDiaMm = currentResult.stemReinforcement.diameter.toDouble(),
-            barSpacingMm = currentResult.stemReinforcement.spacing.toDouble()
+            barSpacingMm = currentResult.stemReinforcement.spacing,
+            stemTopThicknessMm = currentResult.stemTopThicknessMm,
+            toeLengthMm = currentResult.toeLengthMm,
+            toeBars = perM(currentResult.baseReinforcement),
+            heelBars = perM(currentResult.heelReinforcement),
+            distBars = perM(currentResult.stemDistribution)
         )
     }
 
@@ -167,15 +176,17 @@ class RetainingWallViewModel @Inject constructor(
                     val file = java.io.File(directory, fileName)
 
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                    val drawingBitmap = pendingDrawingBitmap ?: try {
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                        val toeMm = if (currentResult.toeLengthMm > 0.0) currentResult.toeLengthMm else currentResult.baseWidth * 0.3
+                        val heelMm = if (currentResult.heelLengthMm > 0.0) currentResult.heelLengthMm else (currentResult.baseWidth - toeMm - currentResult.stemThickness).coerceAtLeast(0.0)
                         PdfDrawingGenerator.generateRetainingWallDrawing(
                             wallHeight = currentResult.height,
-                            wallTopThickness = currentResult.stemThickness * 0.6,
+                            wallTopThickness = if (currentResult.stemTopThicknessMm > 0.0) currentResult.stemTopThicknessMm else currentResult.stemThickness * 0.6,
                             wallBottomThickness = currentResult.stemThickness,
                             baseWidth = currentResult.baseWidth,
-                            baseThickness = currentResult.stemThickness * 1.2,
-                            toeLength = currentResult.baseWidth * 0.25,
-                            heelLength = currentResult.baseWidth * 0.6,
+                            baseThickness = if (currentResult.baseThicknessMm > 0.0) currentResult.baseThicknessMm else currentResult.stemThickness,
+                            toeLength = toeMm,
+                            heelLength = heelMm,
                             mainRebarDia = currentResult.stemReinforcement.diameter.toDouble(),
                             mainRebarSpacing = currentResult.stemReinforcement.spacing.toDouble(),
                             distRebarDia = currentResult.stemReinforcement.diameter.toDouble() * 0.7,
@@ -212,8 +223,14 @@ class RetainingWallViewModel @Inject constructor(
                         "Trench Width" to "$backfillWidthM m",
                         "Design Code" to codeName
                     )
+                    // One steel total for the whole report: the bar schedule (whole wall). The result's own steelWeight is the per-metre stem-main-bar
+                    // estimate (75.8 kg for the 4 m case) and is printed only when no schedule could be built.
+                    val bbsEntries = runCatching {
+                        BbsGenerator.generateRetainingWallBbs("RW1", currentResult, wallLengthM)
+                    }.getOrDefault(emptyList())
+                    val scheduleSteelKg = bbsEntries.sumOf { it.totalWeightKg }.takeIf { bbsEntries.isNotEmpty() }
                     val resultsMap = mutableMapOf(
-                        "Active Pressure Pa" to "${String.format("%.2f", currentResult.pa)} kN/m",
+                        "Active Pressure Pa (soil + surcharge)" to "${String.format("%.2f", currentResult.pa)} kN/m",
                         "Stem Moment" to "${String.format("%.2f", currentResult.muStem)} kN.m/m",
                         "Stem Reinforcement" to currentResult.stemReinforcement.barString,
                         "Base Reinforcement" to currentResult.baseReinforcement.barString,
@@ -222,9 +239,10 @@ class RetainingWallViewModel @Inject constructor(
                         "Max Bearing Pressure" to "${String.format("%.1f", currentResult.maxBearingPressure)} kPa",
                         "Min Bearing Pressure" to "${String.format("%.1f", currentResult.minBearingPressure)} kPa",
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
-                        "Utilization" to String.format("%.2f", currentResult.utilizationRatio),
+                        "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
-                        "Steel Weight" to "${String.format("%.1f", currentResult.steelWeight)} kg"
+                        (if (scheduleSteelKg != null) "Steel Weight (bar schedule, whole $wallLengthM m wall)" else "Steel Weight (stem main bars, per m run)") to
+                            "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg"
                     )
                     val safetyChecks = currentResult.safetyChecks.map { chk ->
                         GenericSafetyCheck(
@@ -244,16 +262,14 @@ class RetainingWallViewModel @Inject constructor(
                         safetyChecks = safetyChecks,
                         isSafe = currentResult.isSafe,
                         calculationSteps = currentResult.calculationSteps,
-                        bbsEntries = runCatching {
-                            BbsGenerator.generateRetainingWallBbs("RW1", currentResult, wallLengthM)
-                        }.getOrDefault(emptyList()),
+                        bbsEntries = bbsEntries,
                         boqRows = BoqEstimator.retainingWallRows(
                             currentResult, wallLengthM, "RW1",
                             excavationDepthM, backfillWidthM,
-                            waterproofingAreaM2 = currentResult.height * wallLengthM
+                            waterproofingAreaM2 = currentResult.height * wallLengthM,
+                            scheduleSteelKg = scheduleSteelKg
                         ),
                         drawingBitmap = drawingBitmap,
-                        drawing = buildDxfDrawing(),
                         outputPath = file.absolutePath
                     ).pdfFile
                     generated

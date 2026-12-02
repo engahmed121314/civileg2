@@ -51,10 +51,10 @@ fun ProfessionalWarehouseDrawing(
         drawZoneLabel(cfg.margin, cfg.headerHeight + cfg.margin, when(viewMode) { 0 -> "FRONT"; 1 -> "PLAN"; 2 -> "SIDE"; 3 -> "3D"; else -> "WH" }, cfg, Color.White, Color(0x55333333))
 
         when (viewMode) {
-            0 -> drawWarehouseFront(inputs, result)
-            1 -> drawWarehousePlan(inputs, result)
-            2 -> drawWarehouseSide(inputs, result)
-            3 -> drawWarehouse3D(inputs, result)
+            0 -> drawWarehouseFront(inputs, result, cfg)
+            1 -> drawWarehousePlan(inputs, result, cfg)
+            2 -> drawWarehouseSide(inputs, result, cfg)
+            3 -> drawWarehouse3D(inputs, result, cfg)
         }
 
         // ── Responsive title block ────────────────────────────────
@@ -69,224 +69,215 @@ fun ProfessionalWarehouseDrawing(
     }
 }
 
-private fun DrawScope.drawWarehouseFront(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult) {
+private fun fmtM(v: Double): String = String.format(Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
+
+/** Same bay count the calc engine uses (CalculatorEngine.designSteelWarehouse), so drawing and calc agree. */
+private fun engineBays(inputs: SteelWarehouseInputs): Int = max(1, (inputs.length / max(inputs.baySpacing, 0.01)).roundToInt())
+
+private fun ridgeOf(inputs: SteelWarehouseInputs): Double {
+    val eave = max(inputs.eaveHeight, 1.0)
+    return if (inputs.ridgeHeight > eave) inputs.ridgeHeight else eave + inputs.span * inputs.slope
+}
+
+/** Member legend stacked under the zone badge: one row per line, fixed row pitch, so rows cannot overprint. */
+private fun DrawScope.drawLegend(rows: List<String>, cfg: DrawingDimensionsConfig) {
+    val ts = cfg.annotationTextSmall
+    var y = cfg.headerHeight + cfg.margin + ts * 4f
+    rows.forEach {
+        drawWarehouseText(it, cfg.margin, y, Color.White.copy(alpha = 0.85f), ts)
+        y += ts * 1.4f
+    }
+}
+
+private fun DrawScope.drawWarehouseFront(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult, cfg: DrawingDimensionsConfig) {
     val w = size.width
     val h = size.height
     val pad = 60f
-    
+    val ts = cfg.annotationTextSmall
+
     val span = max(inputs.span, 1.0)
     val eaveH = max(inputs.eaveHeight, 1.0)
-    val ridgeH = if (inputs.ridgeHeight > eaveH) inputs.ridgeHeight else (eaveH + span * inputs.slope)
-    
-    val scaleX = (w - 2 * pad) / span.toFloat()
-    val scaleY = (h - 2 * pad) / ridgeH.toFloat()
-    val scale = min(scaleX, scaleY)
-    
+    val ridgeH = ridgeOf(inputs)
+    val rafterLen = sqrt((span / 2.0).pow(2) + (ridgeH - eaveH).pow(2))
+
+    val scale = min((w - 2 * pad) / span.toFloat(), (h - 2 * pad - ts * 6f) / ridgeH.toFloat())
     val drawSpan = span.toFloat() * scale
     val drawEave = eaveH.toFloat() * scale
     val drawRidge = ridgeH.toFloat() * scale
-    
-    val x1 = pad
-    val x2 = pad + drawSpan
-    val xMid = pad + drawSpan / 2
-    val yBase = h - pad
+
+    val x1 = (w - drawSpan) / 2f
+    val x2 = x1 + drawSpan
+    val xMid = (x1 + x2) / 2f
+    val yBase = h - pad - ts * 2f
     val yEave = yBase - drawEave
     val yRidge = yBase - drawRidge
-    
-    // Draw Frame
-    val mainColor = Color.White
-    val framePath = Path().apply {
-        moveTo(x1, yBase)
-        lineTo(x1, yEave)
-        lineTo(xMid, yRidge)
-        lineTo(x2, yEave)
-        lineTo(x2, yBase)
-    }
-    drawPath(framePath, mainColor, style = Stroke(3f))
-    
-    // Multi-Story / Mezzanine Floor Beam
-    if (inputs.numberOfStories == 2) {
-        val yFloor = yBase - drawEave / 2
-        drawLine(Color.Green, Offset(x1, yFloor), Offset(x2, yFloor), 3f)
-        drawWarehouseText("Floor Beam: ${result.mainFrame.floorBeamSection?.sectionName ?: "IPE 300"}", xMid, yFloor - 10f, Color.Green.copy(alpha = 0.9f), 11f, center = true)
-        
-        // Floor Bracings
-        drawLine(Color.Yellow.copy(alpha = 0.6f), Offset(x1, yBase), Offset(x1 + drawSpan/4, yFloor), 1.5f)
-        drawLine(Color.Yellow.copy(alpha = 0.6f), Offset(x2, yBase), Offset(x2 - drawSpan/4, yFloor), 1.5f)
-    }
 
-    // Draw Detailed Base Plates with Bolt Callouts
-    val tp = result.mainFrame.basePlateThickness
-    val bolts = result.mainFrame.basePlateBoltsCount
-    
-    // Left Base Plate
-    drawRect(Color.Yellow, Offset(x1 - 15f, yBase - 4f), Size(30f, 8f))
-    drawCircle(Color.Red, radius = 3f, center = Offset(x1 - 8f, yBase))
-    drawCircle(Color.Red, radius = 3f, center = Offset(x1 + 8f, yBase))
-    
-    // Right Base Plate
-    drawRect(Color.Yellow, Offset(x2 - 15f, yBase - 4f), Size(30f, 8f))
-    drawCircle(Color.Red, radius = 3f, center = Offset(x2 - 8f, yBase))
-    drawCircle(Color.Red, radius = 3f, center = Offset(x2 + 8f, yBase))
-    
-    // Base Plate text callouts
-    drawWarehouseText("Base Plate: tp=${tp.toInt()}mm, Bolts: ${bolts}xM24", x1 + 20f, yBase - 10f, Color.Yellow, 10f)
-    
-    // Roof Bracing (Schematic in front view)
-    drawLine(Color(0xFFFFA500).copy(alpha = 0.5f), Offset(x1, yEave), Offset(xMid, yRidge), 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f)))
-    drawLine(Color(0xFFFFA500).copy(alpha = 0.5f), Offset(x2, yEave), Offset(xMid, yRidge), 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f)))
-
-    // Draw Purlins in Front View (Schematic dots/small rects)
-    val numPurlinEachSide = 4
-    for (i in 0..numPurlinEachSide) {
-        val f = i.toFloat() / numPurlinEachSide
-        // Left side
-        val pxL = x1 + (xMid - x1) * f
-        val pyL = yEave + (yRidge - yEave) * f
-        drawRect(Color.Gray, Offset(pxL - 4f, pyL - 8f), Size(8f, 8f))
-        
-        // Right side
-        val pxR = xMid + (x2 - xMid) * f
-        val pyR = yRidge + (yEave - yRidge) * f
-        drawRect(Color.Gray, Offset(pxR - 4f, pyR - 8f), Size(8f, 8f))
-    }
-    
-    // Draw Ground
     drawLine(Color.Gray, Offset(0f, yBase), Offset(w, yBase), 2f)
-    
-    // Annotations
-    drawWarehouseText("${span}m", xMid, yBase + 35f, Color.Cyan, 14f, center = true)
-    drawWarehouseText("${eaveH}m", x1 - 25f, yEave + drawEave / 2, Color.Cyan, 12f, center = true, rotation = -90f)
-    
-    // Member Labels
-    drawWarehouseText("Column: ${result.mainFrame.columnSection.sectionName}", x1 + 10f, yBase - 20f, Color.White.copy(alpha = 0.7f), 10f)
-    drawWarehouseText("Rafter: ${result.mainFrame.rafterSection.sectionName}", xMid - 50f, yRidge + 30f, Color.White.copy(alpha = 0.7f), 10f)
-    
-    // The view title is drawn once, by the section separator above.
+    drawPath(Path().apply {
+        moveTo(x1, yBase); lineTo(x1, yEave); lineTo(xMid, yRidge); lineTo(x2, yEave); lineTo(x2, yBase)
+    }, Color.White, style = Stroke(3f))
+
+    // Mezzanine level: drawn at the input mezzanine height (not half the eave height). Not designed by the engine, so no section label.
+    if (inputs.numberOfStories == 2 && inputs.mezzanineHeight > 0.0 && inputs.mezzanineHeight < eaveH) {
+        val yFloor = yBase - inputs.mezzanineHeight.toFloat() * scale
+        drawLine(Color.Green, Offset(x1, yFloor), Offset(x2, yFloor), 3f)
+        drawWarehouseText("Mezzanine level +${fmtM(inputs.mezzanineHeight)} m", xMid, yFloor - ts * 0.4f, Color.Green.copy(alpha = 0.9f), ts, center = true)
+    }
+
+    // Purlins: positions from the purlin spacing input, measured along the slope from the eave (same spacing the engine uses for the count).
+    val sp = inputs.purlinSpacing.takeIf { it > 0 } ?: 1.5
+    if (inputs.usePurlins) {
+        var d = 0.0
+        while (d <= rafterLen + 1e-9) {
+            val f = (d / rafterLen).toFloat()
+            val xl = x1 + (xMid - x1) * f
+            val yl = yEave + (yRidge - yEave) * f
+            val xr = x2 - (x2 - xMid) * f
+            drawCircle(Color.Gray, 3.5f, Offset(xl, yl))
+            drawCircle(Color.Gray, 3.5f, Offset(xr, yl))
+            d += sp
+        }
+    }
+
+    // Supports: neutral symbol only. Base plate size and bolts are not designed by the engine, so none are drawn or labelled.
+    drawRect(Color.Gray, Offset(x1 - 12f, yBase), Size(24f, 4f))
+    drawRect(Color.Gray, Offset(x2 - 12f, yBase), Size(24f, 4f))
+
+    // Dimensions, each in its own free band: span below the ground line, eave left, ridge right.
+    drawWarehouseText("${fmtM(span)} m", xMid, yBase + ts * 2.2f, Color.Cyan, ts * 1.2f, center = true)
+    drawWarehouseText("${fmtM(eaveH)} m", x1 - 14f, yEave + drawEave / 2, Color.Cyan, ts * 1.1f, center = true, rotation = -90f)
+    drawWarehouseText("${fmtM(ridgeH)} m", x2 + 20f, yRidge + drawRidge / 2, Color.Cyan, ts * 1.1f, center = true, rotation = -90f)
+
+    val rows = mutableListOf(
+        "Column: ${result.mainFrame.columnSection?.sectionName ?: "not designed"}",
+        "Rafter: ${result.mainFrame.rafterSection.sectionName}"
+    )
+    if (inputs.usePurlins) rows += "Purlin: ${result.secondaryMembers.purlinSection?.sectionName ?: "not designed"} @ ${fmtM(sp)} m along slope"
+    drawLegend(rows, cfg)
 }
 
-private fun DrawScope.drawWarehousePlan(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult) {
+private fun DrawScope.drawWarehousePlan(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult, cfg: DrawingDimensionsConfig) {
     val w = size.width
     val h = size.height
     val pad = 60f
-    
-    val length = inputs.length
-    val span = inputs.span
-    val bay = inputs.baySpacing
-    
-    val scale = min((w - 2 * pad) / length.toFloat(), (h - 2 * pad) / span.toFloat())
+    val ts = cfg.annotationTextSmall
+
+    val length = max(inputs.length, 1.0)
+    val span = max(inputs.span, 1.0)
+    val numBays = engineBays(inputs)
+
+    val scale = min((w - 2 * pad) / length.toFloat(), (h - 2 * pad - ts * 6f) / span.toFloat())
     val drawL = length.toFloat() * scale
     val drawS = span.toFloat() * scale
-    val drawB = bay.toFloat() * scale
-    
-    val xStart = (w - drawL) / 2
-    val yStart = (h - drawS) / 2
-    
-    // Boundary
+    val xStart = (w - drawL) / 2f
+    val yStart = (h - drawS) / 2f + ts * 2f
+
     drawRect(Color.Gray.copy(alpha = 0.3f), Offset(xStart, yStart), Size(drawL, drawS))
     drawRect(Color.White, Offset(xStart, yStart), Size(drawL, drawS), style = Stroke(2f))
-    
-    // Bays
-    val numBays = (length / bay).toInt()
+
+    // Frame lines: numBays + 1 frames, as in the engine; bay width = length / numBays.
     for (i in 0..numBays) {
-        val x = xStart + i * drawB
+        val x = xStart + drawL * i / numBays
         drawLine(Color.White.copy(alpha = 0.6f), Offset(x, yStart), Offset(x, yStart + drawS), 1.5f)
+        drawRect(Color.White, Offset(x - 3f, yStart - 3f), Size(6f, 6f))
+        drawRect(Color.White, Offset(x - 3f, yStart + drawS - 3f), Size(6f, 6f))
     }
-    
-    // Purlins (Schematic)
-    val numPurlins = 6
-    for (j in 0..numPurlins) {
-        val y = yStart + j * (drawS / numPurlins)
-        drawLine(Color.DarkGray, Offset(xStart, y), Offset(xStart + drawL, y), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
+
+    // Purlin lines along the length, at the spacing input measured along the slope, mirrored about the ridge.
+    if (inputs.usePurlins) {
+        val ridgeH = ridgeOf(inputs)
+        val eaveH = max(inputs.eaveHeight, 1.0)
+        val rafterLen = sqrt((span / 2.0).pow(2) + (ridgeH - eaveH).pow(2))
+        val sp = inputs.purlinSpacing.takeIf { it > 0 } ?: 1.5
+        var d = sp
+        while (d < rafterLen - 1e-9) {
+            val runM = d * (span / 2.0) / rafterLen
+            val off = runM.toFloat() * scale
+            drawLine(Color.Gray, Offset(xStart, yStart + off), Offset(xStart + drawL, yStart + off), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
+            drawLine(Color.Gray, Offset(xStart, yStart + drawS - off), Offset(xStart + drawL, yStart + drawS - off), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
+            d += sp
+        }
+        drawLine(Color.Gray, Offset(xStart, yStart + drawS / 2), Offset(xStart + drawL, yStart + drawS / 2), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
     }
-    
-    drawWarehouseText("PLAN VIEW", w/2, pad/2, Color.White, 16f, center = true, bold = true)
+
+    drawWarehouseText("${fmtM(length)} m (${numBays} bays x ${fmtM(length / numBays)} m)", xStart + drawL / 2, yStart + drawS + ts * 2.2f, Color.Cyan, ts * 1.1f, center = true)
+    drawWarehouseText("${fmtM(span)} m", xStart - 14f, yStart + drawS / 2, Color.Cyan, ts * 1.1f, center = true, rotation = -90f)
 }
 
-private fun DrawScope.drawWarehouseSide(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult) {
+private fun DrawScope.drawWarehouseSide(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult, cfg: DrawingDimensionsConfig) {
     val w = size.width
     val h = size.height
     val pad = 60f
-    
+    val ts = cfg.annotationTextSmall
+
     val length = max(inputs.length, 1.0)
     val eaveH = max(inputs.eaveHeight, 1.0)
-    val bay = max(inputs.baySpacing, 1.0)
-    
-    val scaleX = (w - 2 * pad) / length.toFloat()
-    val scaleY = (h - 2 * pad) / eaveH.toFloat()
-    val scale = min(scaleX, scaleY)
+    val numBays = engineBays(inputs)
+
+    val scale = min((w - 2 * pad) / length.toFloat(), (h - 2 * pad - ts * 6f) / eaveH.toFloat())
     val drawL = length.toFloat() * scale
     val drawE = eaveH.toFloat() * scale
-    val drawB = bay.toFloat() * scale
-    
-    val xStart = pad
-    val yBase = h - pad
+    val drawB = drawL / numBays
+
+    val xStart = (w - drawL) / 2f
+    val yBase = h - pad - ts * 2f
     val yEave = yBase - drawE
 
-    // Columns
-    val numBays = (length / bay).toInt()
+    drawLine(Color.Gray, Offset(0f, yBase), Offset(w, yBase), 2f)
     for (i in 0..numBays) {
         val x = xStart + i * drawB
         drawLine(Color.White, Offset(x, yBase), Offset(x, yEave), 2f)
     }
-    
-    // Eave and Base lines
     drawLine(Color.White, Offset(xStart, yEave), Offset(xStart + drawL, yEave), 3f)
-    
-    // Side Girts (Schematic)
-    val numGirts = 3
-    for (j in 1..numGirts) {
-        val y = yBase - j * (drawE / (numGirts + 1))
-        drawLine(Color.Gray.copy(alpha = 0.5f), Offset(xStart, y), Offset(xStart + drawL, y), 1f)
+
+    // X-bracing only in the bays the calc engine braced (1-based), and only when bracing is on and issued.
+    val br = result.bracing
+    if (inputs.useBracing && br != null && br.issued) {
+        br.bracedBays.forEach { bayNo ->
+            if (bayNo in 1..numBays) {
+                val x1 = xStart + (bayNo - 1) * drawB
+                val x2 = x1 + drawB
+                drawLine(Color.Yellow.copy(alpha = 0.7f), Offset(x1, yBase), Offset(x2, yEave), 1.5f)
+                drawLine(Color.Yellow.copy(alpha = 0.7f), Offset(x2, yBase), Offset(x1, yEave), 1.5f)
+            }
+        }
     }
-    
-    drawLine(Color.Gray, Offset(0f, yBase), Offset(w, yBase), 2f)
-    
-    // Bracing (X-Bracing in first and last bay)
-    val bays = if (numBays >= 1) listOf(0, numBays - 1) else listOf(0)
-    bays.forEach { i ->
-        val x1 = xStart + i * drawB
-        val x2 = xStart + (i + 1) * drawB
-        drawLine(Color.Yellow.copy(alpha = 0.4f), Offset(x1, yBase), Offset(x2, yEave), 1.5f)
-        drawLine(Color.Yellow.copy(alpha = 0.4f), Offset(x2, yBase), Offset(x1, yEave), 1.5f)
-    }
-    
-    // Annotations
-    drawWarehouseText("${length}m Total", xStart + drawL / 2, yBase + 30f, Color.Cyan, 12f, center = true)
-    drawWarehouseText("${bay}m Bays", xStart + drawB / 2, yBase + 50f, Color.Cyan, 10f, center = true)
-    
-    drawWarehouseText("SIDE ELEVATION", w/2, pad/2, Color.White, 16f, center = true, bold = true)
+
+    drawWarehouseText("${fmtM(length)} m (${numBays} bays x ${fmtM(length / numBays)} m)", xStart + drawL / 2, yBase + ts * 2.2f, Color.Cyan, ts * 1.1f, center = true)
+    drawWarehouseText("${fmtM(eaveH)} m", xStart - 14f, yEave + drawE / 2, Color.Cyan, ts * 1.1f, center = true, rotation = -90f)
+
+    val rows = mutableListOf("Column: ${result.mainFrame.columnSection?.sectionName ?: "not designed"}")
+    if (inputs.useBracing && br != null && br.issued) rows += "X-bracing: ${br.sectionName}, bays ${br.bracedBays.joinToString(",")}"
+    drawLegend(rows, cfg)
 }
 
-private fun DrawScope.drawWarehouse3D(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult) {
+private fun DrawScope.drawWarehouse3D(inputs: SteelWarehouseInputs, result: SteelWarehouseAnalysisResult, cfg: DrawingDimensionsConfig) {
     val w = size.width
     val h = size.height
-    
+
     val centerX = w / 2
     val centerY = h / 2 + 80f
     val eaveH = max(inputs.eaveHeight, 1.0)
-    val ridgeH = if (inputs.ridgeHeight > eaveH) inputs.ridgeHeight else (eaveH + inputs.span * inputs.slope)
+    val ridgeH = ridgeOf(inputs)
     val scale = min(w / inputs.span.toFloat(), h / ridgeH.toFloat()) * 0.45f
-    
+
     val s = inputs.span.toFloat() * scale
     val eh = eaveH.toFloat() * scale
     val rh = ridgeH.toFloat() * scale
     val l = inputs.length.toFloat() * scale * 0.35f
-    
+
     val ang = Math.toRadians(25.0)
     val dx = (cos(ang) * s).toFloat()
     val dy = (sin(ang) * s).toFloat()
     val dzx = (cos(ang) * l).toFloat()
     val dzy = (sin(ang) * l).toFloat()
-    
-    // Front Frame Points
-    val p1 = Offset(centerX - dx/2, centerY + dy/2)      // Base L
-    val p2 = Offset(centerX + dx/2, centerY - dy/2)      // Base R
-    val p3 = Offset(p1.x, p1.y - eh)                     // Eave L
-    val p4 = Offset(p2.x, p2.y - eh)                     // Eave R
-    val p5 = Offset(centerX, (p3.y + p4.y)/2 - (rh - eh)) // Ridge
-    
-    // Back Frame Points (Projected)
+
+    val p1 = Offset(centerX - dx/2, centerY + dy/2)
+    val p2 = Offset(centerX + dx/2, centerY - dy/2)
+    val p3 = Offset(p1.x, p1.y - eh)
+    val p4 = Offset(p2.x, p2.y - eh)
+    val p5 = Offset(centerX, (p3.y + p4.y)/2 - (rh - eh))
+
     val b1 = Offset(p1.x - dzx, p1.y - dzy)
     val b2 = Offset(p2.x - dzx, p2.y - dzy)
     val b3 = Offset(p3.x - dzx, p3.y - dzy)
@@ -296,33 +287,28 @@ private fun DrawScope.drawWarehouse3D(inputs: SteelWarehouseInputs, result: Stee
     val colorWall = Color(0xFF1A237E).copy(alpha = 0.4f)
     val colorRoof = Color(0xFF3F51B5).copy(alpha = 0.5f)
     val colorFrame = Color.White
-    val colorBracing = Color(0xFFFFD600).copy(alpha = 0.7f)
 
-    // 1. Draw Rear Wall (Fill)
     drawPath(Path().apply {
         moveTo(b1.x, b1.y); lineTo(b2.x, b2.y)
         lineTo(b4.x, b4.y); lineTo(b5.x, b5.y)
         lineTo(b3.x, b3.y); close()
     }, colorWall)
-
-    // 2. Draw Side Walls (Fill)
     drawPath(Path().apply {
         moveTo(p1.x, p1.y); lineTo(b1.x, b1.y)
         lineTo(b3.x, b3.y); lineTo(p3.x, p3.y); close()
     }, colorWall.copy(alpha = 0.6f))
-    
     drawPath(Path().apply {
         moveTo(p2.x, p2.y); lineTo(b2.x, b2.y)
         lineTo(b4.x, b4.y); lineTo(p4.x, p4.y); close()
     }, colorWall.copy(alpha = 0.3f))
 
-    // 3. Draw Floor / Mezzanine if 2 stories
-    if (inputs.numberOfStories == 2) {
-        val f3 = Offset(p3.x, p3.y + eh/2)
-        val f4 = Offset(p4.x, p4.y + eh/2)
-        val fb3 = Offset(b3.x, b3.y + eh/2)
-        val fb4 = Offset(b4.x, b4.y + eh/2)
-        
+    // Mezzanine at the input mezzanine height.
+    if (inputs.numberOfStories == 2 && inputs.mezzanineHeight > 0.0 && inputs.mezzanineHeight < eaveH) {
+        val mz = inputs.mezzanineHeight.toFloat() * scale
+        val f3 = Offset(p1.x, p1.y - mz)
+        val f4 = Offset(p2.x, p2.y - mz)
+        val fb3 = Offset(b1.x, b1.y - mz)
+        val fb4 = Offset(b2.x, b2.y - mz)
         drawPath(Path().apply {
             moveTo(f3.x, f3.y); lineTo(f4.x, f4.y)
             lineTo(fb4.x, fb4.y); lineTo(fb3.x, fb3.y); close()
@@ -330,7 +316,6 @@ private fun DrawScope.drawWarehouse3D(inputs: SteelWarehouseInputs, result: Stee
         drawLine(Color.Green, f3, f4, 4f)
     }
 
-    // 4. Draw Roof (Fill)
     drawPath(Path().apply {
         moveTo(p3.x, p3.y); lineTo(b3.x, b3.y)
         lineTo(b5.x, b5.y); lineTo(p5.x, p5.y); close()
@@ -340,26 +325,17 @@ private fun DrawScope.drawWarehouse3D(inputs: SteelWarehouseInputs, result: Stee
         lineTo(b5.x, b5.y); lineTo(p5.x, p5.y); close()
     }, colorRoof.copy(alpha = 0.7f))
 
-    // 5. Draw Main Frame Outlines (Thick for volume)
     fun drawSolidFrame(bl: Offset, br: Offset, el: Offset, er: Offset, rd: Offset) {
         drawLine(colorFrame, bl, el, 6f)
         drawLine(colorFrame, br, er, 6f)
         drawLine(colorFrame, el, rd, 5f)
         drawLine(colorFrame, er, rd, 5f)
     }
-    drawSolidFrame(b1, b2, b3, b4, b5) // Back
-    drawSolidFrame(p1, p2, p3, p4, p5) // Front
+    drawSolidFrame(b1, b2, b3, b4, b5)
+    drawSolidFrame(p1, p2, p3, p4, p5)
 
-    // 6. Bracing (X-Bracing on side walls)
-    drawLine(colorBracing, p1, b3, 2f)
-    drawLine(colorBracing, b1, p3, 2f)
-    
-    // 7. Base Plates
-    drawRect(Color.Yellow, Offset(p1.x - 8f, p1.y - 3f), Size(16f, 6f))
-    drawRect(Color.Yellow, Offset(p2.x - 8f, p2.y - 3f), Size(16f, 6f))
-
-    drawWarehouseText("3D VOLUMETRIC MODEL", w/2, 50f, Color.White, 18f, center = true, bold = true)
-    drawWarehouseText("Steel: ${String.format(Locale.US, "%.1f", result.totalWeight)} Tons", 20f, h - 30f, Color.Cyan, 14f)
+    // The 3D view is schematic (length is foreshortened); it shows no bracing or base plate detail because those are not drawn from the calc here.
+    drawWarehouseText("Steel: ${String.format(Locale.US, "%.1f", result.totalWeight)} t (designed members only)", 20f, h - 30f, Color.Cyan, cfg.annotationTextSmall * 1.2f)
 }
 
 private fun DrawScope.drawWarehouseText(

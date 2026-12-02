@@ -1,9 +1,6 @@
 package com.civileg.app.domain.calculations.wallopenings
 
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
-import com.civileg.app.domain.calculations.wallopenings.ACIWallOpening
-import com.civileg.app.domain.calculations.wallopenings.ECPWallOpening
-import com.civileg.app.domain.calculations.wallopenings.SBCWallOpening
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,7 +8,8 @@ import org.junit.Test
 
 /**
  * اختبار شامل لتصميم فتحات الحوائط (Wall Opening Test).
- * يغطي: ECP/ACI/SBC، تسليح الكرم العلوي، العتبة، التسليح الرأسي، فحص الإجهاد، InputGuard.
+ * يغطي: ECP (انحناء/قص/بحر فعال)، الحكم ثلاثي الحالات PASS/FAIL/NOT_ASSESSED،
+ * بوابة عدم التحقق لمساري ACI/SBC، وInputGuard.
  */
 class WallOpeningTest {
 
@@ -24,72 +22,146 @@ class WallOpeningTest {
         wallLengthMm = 4000.0,
         fcu = 25.0,
         fy = 360.0,
-        loadAboveOpeningKNm = 50.0
+        loadAboveOpeningKNm = 50.0,
+        loadBasisConfirmed = true
     )
 
+    // Hand calculation, ECP 203-2025: h = 3000-900-1200 = 900, b = 200, w = 50 kN/m.
+    // Supports are the wall piers (1500/1500 mm), c/c = 1000+750+750 = 2500 mm (6-3-1-2).
+    // d = 900-25-8-12/2 = 861 (first trial: stirrup 8, bar 12).
+    // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam.
+    // Mu = 50*1.05^2/8 = 6.89 kN.m; yα = min(0.86*1050, 0.87*861) = 749.1 mm (Eq. 6-30a).
+    // As = 6.89e6/(360/1.15*749.1) = 29.4 mm2; Eq. 4-9: 0.225*5/360 = 0.003125 -> As,min = 538 mm2 > 1.3*29.4,
+    // so As = min(538, 38.2) = 38.2 -> 2 bars minimum -> 2 phi 12 = 226 mm2.
     @Test
-    fun allCodesProduceSafeResultsForNormalInputs() {
-        val engines = listOf(ECPWallOpening(), ACIWallOpening(), SBCWallOpening())
-        engines.forEach { engine ->
+    fun ecpDeepLintelHandCalc() {
+        val res = ECPWallOpening().design(baseInputs)
+        val l = res.lintel!!
+        assertEquals("DEEP", l.mode)
+        assertEquals(900.0, l.depthMm, 1e-9)
+        assertEquals(861.0, l.effectiveDepthMm, 1e-9)
+        assertEquals(1050.0, l.spanMm, 1e-9)
+        assertEquals(1000.0, l.clearSpanMm, 1e-9)
+        assertEquals(6.89, l.designMomentKNm, 0.01)
+        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+        assertTrue(res.isSafe)
+        assertEquals(2, res.headerBeamReinforcement.numberOfBars)
+        // Table 6-14: vertical 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
+        assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
+    }
+
+    // Effective span (6-3-1-2): centre-to-centre governs only when the piers are very narrow.
+    // wall 1090, opening 1000, offset 45 -> piers 45/45, c/c = 1045 < 1.05*1000 = 1050 -> Le = 1045.
+    @Test
+    fun ecpEffectiveSpanUsesCentreToCentreWhenPiersAreNarrow() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            wallLengthMm = 1090.0, openingOffsetFromLeftMm = 45.0))
+        val l = res.lintel!!
+        assertEquals(1045.0, l.spanMm, 1e-9)
+        assertEquals(1000.0, l.clearSpanMm, 1e-9)
+        assertEquals("DEEP", l.mode)
+        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+    }
+
+    // Hand calculation: h = 200 mm lintel (3000-800-2000), t = 250, w = 20, Le = 1050.
+    // d = 200-25-8-12/2 = 161, Le/d = 6.52 > 4 -> ordinary beam (6-3-1-1).
+    // Mu = 20*1.05^2/8 = 2.76 kN.m; a = d - sqrt(d^2 - 2Mu/(0.67fcu/1.5*b)) = 6.25 mm;
+    // As = 11.17*250*6.25/313.0 = 55.8 mm2 -> Eq. 4-9 minimum governs (125.8 > 1.3*55.8) -> 72.5 -> 2 phi 12.
+    @Test
+    fun ecpShallowLintelIsOrdinaryBeam() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            wallThicknessMm = 250.0, openingHeightMm = 2000.0, openingFromBaseMm = 800.0,
+            loadAboveOpeningKNm = 20.0))
+        val l = res.lintel!!
+        assertEquals("BEAM", l.mode)
+        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+        assertTrue(res.isSafe)
+    }
+
+    // Intermediate band 1.25 < Le/d <= 4 has no prescriptive design method in ECP (6-3-1-1;
+    // strut-and-tie per 4-2-2-7-2 / 6-3-2-3). The verdict must be NOT_ASSESSED, never a fabricated FAIL.
+    @Test
+    fun ecpIntermediateRatioIsNotAssessedNotFailed() {
+        // h = 500 -> d ~ 461 -> Le/d = 1050/461 = 2.28 (between 1.25 and 4).
+        val res = ECPWallOpening().design(baseInputs.copy(openingHeightMm = 1600.0))
+        val l = res.lintel!!
+        assertEquals("STRUT_AND_TIE", l.mode)
+        assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
+        assertFalse(res.isSafe)
+        assertTrue("a strut-and-tie warning must be shown",
+            res.warnings.any { it.contains("الضغط والشد") })
+    }
+
+    // Without an explicit confirmation that the load is factored and includes self-weight,
+    // no PASS may be issued even when every check succeeds.
+    @Test
+    fun ecpUnconfirmedLoadBasisWithholdsPass() {
+        val res = ECPWallOpening().design(baseInputs.copy(loadBasisConfirmed = false))
+        assertEquals("DEEP", res.lintel!!.mode)
+        assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
+        assertFalse(res.isSafe)
+        assertEquals(2, res.headerBeamReinforcement.numberOfBars) // design rows still computed
+        assertTrue(res.warnings.any { it.contains("الوزن الذاتي") })
+    }
+
+    // A real failing check outranks the incomplete label: overloaded shallow lintel.
+    // Mu = 200*1.05^2/8 = 27.56 kN.m > Mu,max = 0.196*25*250*161^2/1.5 = 21.17 kN.m (Eq. 4-4, Table 4-1).
+    @Test
+    fun ecpRealFailureOutranksUnconfirmedBasis() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            wallThicknessMm = 250.0, openingHeightMm = 2000.0, openingFromBaseMm = 800.0,
+            loadAboveOpeningKNm = 200.0, loadBasisConfirmed = false))
+        assertEquals("BEAM", res.lintel!!.mode)
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
+        assertFalse(res.isSafe)
+        assertTrue(res.warnings.any { it.contains("Mu,max") })
+    }
+
+    // A lintel strip too shallow to hold cover + stirrup + bar is a real failure, not "unverified".
+    @Test
+    fun ecpImpossibleSectionFails() {
+        val res = ECPWallOpening().design(baseInputs.copy(
+            openingHeightMm = 2940.0, openingFromBaseMm = 50.0)) // h = 10 mm < cover + stirrup + bar
+        assertEquals("NO_SECTION", res.lintel!!.mode)
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
+        assertFalse(res.isSafe)
+    }
+
+    // The ACI/SBC lanes are now sourced implementations (ACI 318M-14 / SBC 304-CR-18,
+    // every row cited to a printed page). The default test geometry is a deep beam for
+    // them (clear span 1000 mm <= 4h), so the verdict is NOT_ASSESSED via the
+    // strut-and-tie mode - and the gating placeholder warning is gone.
+    @Test
+    fun aciAndSbcAreSourcedNotGated() {
+        listOf(ACIWallOpening(), SBCWallOpening()).forEach { engine ->
             val res = engine.design(baseInputs)
-            assertTrue(" must be safe", res.isSafe)
-            assertTrue("opening reinforcement area > 0", res.openingReinforcement.areaProvidedMm2 > 0.0)
-            assertTrue("header beam reinforcement area > 0", res.headerBeamReinforcement.areaProvidedMm2 > 0.0)
-            assertTrue("sill reinforcement area > 0", res.sillReinforcement.areaProvidedMm2 > 0.0)
-            assertTrue("vertical reinforcement area > 0", res.verticalReinforcementEachSide.areaProvidedMm2 > 0.0)
-            assertTrue("max stress > 0", res.maxStressMpa > 0.0)
+            assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
+            assertFalse("deep-beam STM mode must never report safe", res.isSafe)
+            assertTrue("no legacy gating warning", res.warnings.none { it.contains("غير مُتحقق منه في هذه النسخة") })
+            assertTrue("strut-and-tie note cites 9.9.1", res.warnings.any { it.contains("9.9.1.1") })
             assertTrue("calculation steps not empty", res.calculationSteps.isNotEmpty())
-            assertTrue("code notes not empty", res.codeNotes.isNotEmpty())
         }
     }
 
     @Test
-    fun reinforcementRatioMeetsMinimum() {
-        val lostArea = baseInputs.openingWidthMm * baseInputs.openingHeightMm
-        val ecpRes = ECPWallOpening().design(baseInputs)
-        val aciRes = ACIWallOpening().design(baseInputs)
-        val sbcRes = SBCWallOpening().design(baseInputs)
-
-        val ecpMinRequired = lostArea * 0.002
-        assertTrue("ECP opening reinforcement >= 0.2% of lost area",
-            ecpRes.openingReinforcement.areaProvidedMm2 >= ecpMinRequired)
-
-        val aciMinRequired = lostArea * 0.0025
-        assertTrue("ACI opening reinforcement >= 0.25% of lost area",
-            aciRes.openingReinforcement.areaProvidedMm2 >= aciMinRequired)
-
-        val sbcMinRequired = lostArea * 0.0022
-        assertTrue("SBC opening reinforcement >= 0.22% of lost area",
-            sbcRes.openingReinforcement.areaProvidedMm2 >= sbcMinRequired)
+    fun ecpZeroLoadIsAllowed() {
+        val res = ECPWallOpening().design(baseInputs.copy(loadAboveOpeningKNm = 0.0))
+        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+        assertTrue(res.isSafe)
     }
 
     @Test
-    fun aciIsMoreConservativeThanEcp() {
-        val ecpRes = ECPWallOpening().design(baseInputs)
-        val aciRes = ACIWallOpening().design(baseInputs)
-        assertTrue("ACI max stress >= ECP max stress",
-            aciRes.maxStressMpa >= ecpRes.maxStressMpa)
-    }
-
-    @Test
-    fun largerOpeningRequiresMoreReinforcement() {
-        val smallOpening = baseInputs.copy(openingWidthMm = 600.0, openingHeightMm = 600.0)
-        val largeOpening = baseInputs.copy(openingWidthMm = 1500.0, openingHeightMm = 1800.0)
-        val smallRes = ECPWallOpening().design(smallOpening)
-        val largeRes = ECPWallOpening().design(largeOpening)
-        assertTrue("Larger opening requires more opening steel",
-            largeRes.openingReinforcement.areaProvidedMm2 >= smallRes.openingReinforcement.areaProvidedMm2)
-        assertTrue("Larger opening requires more header steel",
-            largeRes.headerBeamReinforcement.areaProvidedMm2 >= smallRes.headerBeamReinforcement.areaProvidedMm2)
+    fun largerOpeningRequiresNoLessLintelSteel() {
+        val smallRes = ECPWallOpening().design(baseInputs.copy(openingWidthMm = 600.0))
+        val largeRes = ECPWallOpening().design(baseInputs.copy(openingWidthMm = 1000.0))
+        assertTrue(largeRes.lintel!!.designMomentKNm > smallRes.lintel!!.designMomentKNm)
     }
 
     @Test
     fun higherLoadRequiresMoreHeaderSteel() {
-        val lowLoad = baseInputs.copy(loadAboveOpeningKNm = 20.0)
-        val highLoad = baseInputs.copy(loadAboveOpeningKNm = 100.0)
-        val lowRes = ECPWallOpening().design(lowLoad)
-        val highRes = ECPWallOpening().design(highLoad)
-        assertTrue("Higher load requires more header steel",
+        val lowRes = ECPWallOpening().design(baseInputs.copy(loadAboveOpeningKNm = 20.0))
+        val highRes = ECPWallOpening().design(baseInputs.copy(loadAboveOpeningKNm = 100.0))
+        assertTrue("Higher load requires no less header steel",
             highRes.headerBeamReinforcement.areaProvidedMm2 >= lowRes.headerBeamReinforcement.areaProvidedMm2)
     }
 
@@ -135,8 +207,8 @@ class WallOpeningTest {
     fun calculationStepsContainKeyInfo() {
         val res = ECPWallOpening().design(baseInputs)
         val stepsText = res.calculationSteps.joinToString(" ")
-        assertTrue("steps must mention lost area", stepsText.contains("مفقودة") || stepsText.contains("lost"))
-        assertTrue("steps must mention header beam", stepsText.contains("كمر") || stepsText.contains("header"))
-        assertTrue("steps must mention stress", stepsText.contains("إجهاد") || stepsText.contains("stress"))
+        assertTrue("steps must mention lintel depth", stepsText.contains("ارتفاع العتب"))
+        assertTrue("steps must mention shear", stepsText.contains("القص"))
+        assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
     }
 }

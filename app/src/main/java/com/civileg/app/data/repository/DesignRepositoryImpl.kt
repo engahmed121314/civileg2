@@ -129,8 +129,17 @@ class DesignRepositoryImpl(
 
     override suspend fun saveSlabDesign(projectId: Long, name: String, result: Any, codeUsed: String) {
         val f = extractFields(result)
-        saveGeneralDesign(projectId, DesignType.SLAB, name, f.isSafe, f.utilizationRatio,
-            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed)
+        val hordi = com.civileg.app.domain.calculations.utils.HordiVerdict
+        val assessment = when {
+            result is com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabResult &&
+                result.type == com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.HOLLOW_BLOCK ->
+                hordi.label(hordi.classifySlab(result))
+            else -> null
+        }
+        val hollowComplete = assessment == null || assessment == "COMPLETE"
+        saveGeneralDesign(projectId, DesignType.SLAB, name, f.isSafe && hollowComplete, f.utilizationRatio,
+            f.concreteVolume, f.steelWeight, f.cost, result, codeUsed,
+            inputData = if (assessment != null) org.json.JSONObject().put(hordi.KEY, assessment).toString() else "{}")
         val slab = Slab(
             projectId = projectId, type = f.type.ifEmpty { "Solid" }, spanX = 4.0, spanY = 5.0,
             thickness = f.thickness, load = f.totalLoad, fcu = 25.0, fy = 360.0,
@@ -215,7 +224,15 @@ class DesignRepositoryImpl(
             steelWeight = result.totalWeight * 1000.0,
             totalCost = 0.0, // NOT ISSUED: no verified steel unit rate; the BOQ shows NOT ISSUED for this design
             result = result,
-            codeUsed = "Steel Code"
+            codeUsed = "Steel Code",
+            inputData = org.json.JSONObject().apply {
+                put("weightIsPartial", true)
+                put("weightBasis", result.weightBasis)
+                put("weightIsApproximate", true)
+                put("costIssued", false)
+                put("designComplete", false)
+                put("notDesigned", org.json.JSONArray(result.notDesigned))
+            }.toString()
         )
     }
 
@@ -223,10 +240,11 @@ class DesignRepositoryImpl(
 
     private suspend fun saveGeneralDesign(
         projectId: Long, type: DesignType, name: String, isSafe: Boolean, utilizationRatio: Double,
-        concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String
+        concreteVolume: Double, steelWeight: Double, totalCost: Double, result: Any, codeUsed: String,
+        inputData: String = "{}"
     ) {
         val design = Design(
-            projectId = projectId, type = type, name = name, inputData = "{}",
+            projectId = projectId, type = type, name = name, inputData = inputData,
             results = gson.toJson(result), isSafe = isSafe, utilizationRatio = utilizationRatio, codeUsed = codeUsed,
             concreteVolume = concreteVolume, steelWeight = steelWeight, totalCost = totalCost
         )

@@ -15,15 +15,15 @@ import kotlin.math.PI
 import kotlin.math.sqrt
 
 /**
- * ECP 203 Hordi/Ribbed/Joist slab rib estimate (supplied ECP 203-2025 scan; the app labels the edition "ECP 203-2020" in displayed notes).
+ * ECP 203-2025 Hordi/Ribbed/Joist slab rib estimate (supplied primary scan).
  *
  * Limit-state format with embedded material factors (γc, γs) — no ACI φ factors.
- *  - Flexure: §4-2-1-2-4-أ Eq. 4-1/4-2 (printed pp.4-4/4-5), equivalent block on the rectangular WEB
+ *  - Flexure: §4-2-1-2-أ Eq. 4-1/4-2, equivalent block on the rectangular WEB
  *    (no T-flange credit in this estimate), lever-arm cap y ≤ 0.95d (doc 4-5),
  *    ductility c/d ≤ Table 4-1 (doc 4-5/4-6).
- *  - Minimum steel: §4-2-1-2-4-ج Eq. 4-9 (printed p.4-10) via EcpMinSteel.
- *  - Shear: §4-2-4-1 concrete-only basis Eq. 4-29 (printed p.4-19) through
- *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-4-1-6-د-2 (printed p.4-23)
+ *  - Minimum steel: §4-2-1-2-ج Eq. 4-9 via ECP2020JoistRules (doc 4-9).
+ *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 (doc 4-18) through
+ *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2
  *    (doc 4-22). The exception only waives the link requirement when eligible;
  *    the code does not prohibit links. Shear reinforcement DESIGN is outside
  *    this engine's scope, so ribs outside the exception or beyond the
@@ -80,7 +80,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
 
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        codeNotes.add("${ECP2020JoistRules.EDITION} limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
+        // Edition named by the printed pages this engine implements (Eq 4-1/4-2, 4-9, 4-29, Tables 4-1 and 4-10 of ECP 203-2025), not the 2020 case-review constant.
+        codeNotes.add("ECP 203-2025 limit-state rib estimate; γc=$GAMMA_C, γs=$GAMMA_S embedded, no φ factors")
         codeNotes.add("Geometry inputs: cover ${coverMm.toInt()} mm to link outside, ${linkDiaMm.toInt()} mm link, ${mainBarDiaMm.toInt()} mm main bars — caller inputs or interface defaults, not code minima")
 
         // Bar surface/bond classification is an explicit input. fy alone does
@@ -103,14 +104,16 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val fc = fcu / GAMMA_C
         val fyd = min(fy, 500.0) / GAMMA_S
 
-        // ── Flexure — §4-2-1-2-4-أ, Eq. 4-1/4-2 (printed pp.4-4/4-5; rectangular web, no flange credit) ──
+        // ── Flexure — §4-2-1-2-أ, Eq. 4-1/4-2 (rectangular web, no flange credit) ──
         val Mu = designMoment * 1e6 // N.mm
         val blockK = 0.67 * fc * ribWidth // 0.67·(fcu/γc)·b  [N/mm]
         val disc = blockK * d * blockK * d - 2.0 * blockK * Mu
         var flexureSafe = true
+        var flexureFailedCheck: String? = null // first failed flexure/layout check, named with its clause for the utilisation display
         val asCalc: Double
         if (disc < 0.0) {
             flexureSafe = false
+            flexureFailedCheck = "flexure, applied moment exceeds the web resistance, ECP 203-2025 Eq. 4-1/4-2"
             asCalc = Double.POSITIVE_INFINITY
             warnings.add("Flexure inadequate: applied Mu exceeds the singly reinforced web resistance per Eq. 4-1/4-2 — enlarge rib")
         } else {
@@ -121,7 +124,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             asCalc = solved
         }
 
-        // ── Minimum flexural steel — §4-2-1-2-4-ج, Eq. 4-9 (printed p.4-10) ──
+        // ── Minimum flexural steel — §4-2-1-2-ج, Eq. 4-9 (doc 4-9) ──
         val asMin = if (asCalc.isFinite()) {
             ECP2020JoistRules.minimumFlexuralSteelMm2(fcu, fy, ribWidth, totalThickness, d, asCalc, deformed)
         } else Double.POSITIVE_INFINITY
@@ -133,13 +136,17 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             fy <= 350.0 -> 0.45
             fy <= 400.0 -> 0.42
             fy <= 420.0 -> 0.41
-            else -> 0.39
+            fy <= 500.0 -> 0.39 // fy between listed grades takes the next-higher grade value (conservative)
+            fy <= 600.0 -> 0.36 // ECP 203-2025 Table 4-1, printed
+            fy <= 700.0 -> 0.33
+            else -> 0.33
         }
         if (asRequired.isFinite()) {
             val cOverD = asRequired * fyd / blockK / (0.8 * d)
             if (cOverD > cMaxOverD) {
                 flexureSafe = false
-                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2020 Table 4-1) — enlarge rib")
+                flexureFailedCheck = "ductility c/d ${String.format("%.3f", cOverD)} > $cMaxOverD, ECP 203-2025 Table 4-1"
+                warnings.add("Rib exceeds the ductility neutral-axis limit: c/d = ${String.format("%.3f", cOverD)} > $cMaxOverD (ECP 203-2025 Table 4-1) — enlarge rib")
             }
         }
 
@@ -148,7 +155,8 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val nBars: Int
         val asProvided: Double
         if (asRequired.isFinite()) {
-            nBars = ceil(asRequired / barArea).toInt().coerceAtLeast(1)
+            // at least 2 bars: the design reference (a rib row holds >= 2 bars), the same rule BeamBarLayout enforces below
+            nBars = ceil(asRequired / barArea).toInt().coerceAtLeast(com.civileg.app.domain.calculations.beam.BeamBarLayout.MIN_BARS_PER_ROW)
             asProvided = nBars * barArea
         } else {
             nBars = 0
@@ -162,34 +170,46 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             val cOverDAdopted = asProvided * fyd / blockK / (0.8 * d)
             if (cOverDAdopted > cMaxOverD) {
                 flexureSafe = false
-                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2020 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
+                flexureFailedCheck = "adopted layout ductility c/d ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD, ECP 203-2025 Table 4-1"
+                warnings.add("Adopted layout $nBars × ${mainBarDiaMm.toInt()} mm raises c/d to ${String.format("%.3f", cOverDAdopted)} > $cMaxOverD (ECP 203-2025 Table 4-1) although the required area passed — enlarge rib; compression reinforcement not modelled")
             }
         }
 
-        // ── One-layer bar fit inside the adopted link — §7-3-3-1 bar-diameter term only ──
+        // ── Bars by rib width — the design reference (n = (b - 25)/(dia + 25), at most 3 rows,
+        //    at least 2 bars per row); more than one row moves the steel centroid up, so d is reduced and flexure re-checked ──
         if (asRequired.isFinite() && flexureSafe) {
-            val insideWidth = ribWidth - 2.0 * (coverMm + linkDiaMm)
-            val requiredWidth = nBars * mainBarDiaMm + (nBars - 1) * mainBarDiaMm
-            if (requiredWidth > insideWidth) {
+            val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, ribWidth, mainBarDiaMm.toInt(), nBars, coverMm, linkDiaMm)
+            codeNotes.add("Rib bar layout: ${lay.sentence}")
+            if (!lay.ok) {
                 flexureSafe = false
-                warnings.add("$nBars × ${mainBarDiaMm.toInt()} mm bars need ${String.format("%.0f", requiredWidth)} mm > ${String.format("%.0f", insideWidth)} mm inside a ${ribWidth.toInt()} mm rib (clear spacing ≥ bar dia, §7-3-3-1) — multi-layer detailing not modelled")
-            } else {
-                codeNotes.add("One-layer bar fit checked against clear spacing ≥ bar dia only (§7-3-3-1); the 1.5×aggregate term is unchecked (no aggregate input)")
+                flexureFailedCheck = "bar layout, ${lay.problem ?: "bars do not fit the rib"}${if (lay.problem?.contains("the design reference") == true) "" else " (the design reference)"}"
+                warnings.add(lay.problem ?: "Bars do not fit the rib")
+            } else if (lay.rows.size > 1) {
+                val dRows = d - (lay.centroidMm - lay.rowCentroidMm[0])
+                val aBlock = asProvided * fyd / blockK
+                val mCap = asProvided * fyd * (dRows - aBlock / 2.0)
+                codeNotes.add("Effective depth reduced from ${String.format("%.0f", d)} to ${String.format("%.0f", dRows)} mm (${lay.rows.size} rows); flexural resistance with it ${String.format("%.1f", mCap / 1e6)} kN.m per rib against ${String.format("%.1f", designMoment)} kN.m")
+                if (mCap < Mu - 1e-6) {
+                    flexureSafe = false
+                    flexureFailedCheck = "multi-row flexure, d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m (the design reference)"
+                    warnings.add("With ${lay.rows.size} rows d falls to ${String.format("%.0f", dRows)} mm and the rib resists ${String.format("%.1f", mCap / 1e6)} kN.m < ${String.format("%.1f", designMoment)} kN.m — enlarge the rib or use larger bars")
+                }
             }
         }
 
-        // ── Shear — §4-2-4-1 concrete-only basis (Eq. 4-29, printed p.4-19), shallow-rib exception §4-2-4-1-6-د-2 ──
+        // ── Shear — §4-2-2-1 concrete-only basis, shallow-rib exception §4-2-2-1-6-د-2 ──
         val concreteOnlyEligible = ECP2020JoistRules.concreteOnlyGeometryEligible(totalThickness, toppingThickness, ribWidth)
         val vc = ECP2020JoistRules.concreteOnlyShearKn(fcu, ribWidth, d) // Eq. 4-29
         var shearSafe = true
         if (!concreteOnlyEligible) {
             shearSafe = false
-            warnings.add("Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-4-1-6-د-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
+            warnings.add("Rib depth ${totalThickness.toInt()} mm exceeds the concrete-only exception of §4-2-2-1-6-د-2 (max(250, 2.5×topping, bw/2)); the exception only waives links when eligible — the code does not prohibit them, but shear reinforcement design is outside this engine's scope, so the rib cannot be qualified here")
         } else if (designShear > vc) {
             shearSafe = false
-            warnings.add("Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-4-1-6-د-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
+            warnings.add("Shear demand ${String.format("%.1f", designShear)} kN exceeds the concrete-only capacity ${String.format("%.1f", vc)} kN (Eq. 4-29); §4-2-2-1-6-د-2 does not prohibit links, but designing them is outside this engine's scope — enlarge rib")
         } else {
-            codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-4-1-6-د-2 shallow-rib exception (printed p.4-23)")
+            codeNotes.add("Concrete-only shear basis (Eq. 4-29) under §4-2-2-1-6-د-2 shallow-rib exception")
         }
 
         val areaSufficient = com.civileg.app.domain.calculations.utils.HordiBarAdoption
@@ -204,20 +224,21 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             warnings.add("Bar surface/bond class UNKNOWN — result is a conservative estimate and cannot be accepted; declare barBondClass to qualify")
         }
         // ── Serviceability — Table 4-10 deemed-to-satisfy Ln/t (ribbed slabs) ──
-        val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability)
+        val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing)
         if (!serv.assessed) {
-            codeNotes.add(serv.summary)
+            // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
+            warnings.add("Deflection not assessed: ${serv.summary}")
         } else if (!serv.safe) {
-            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-3-1-1, printed p.4-60)")
+            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
 
-        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && (!serv.assessed || serv.safe)
+        val isSafe = flexureSafe && shearSafe && areaSufficient && bondAssessed && serv.assessed && serv.safe
 
         if (!areaSufficient) warnings.add("Adopted main bars provide less than the calculated required steel area")
         codeNotes.add("Estimate scope: positive-moment rectangular-web rib section + concrete-only shear. Anchorage, T-flange credit, negative moment and adopted detailing are outside this estimate — see ECP2020JoistCaseReview for declared cases.")
-        if (!serv.assessed) codeNotes.add("Deemed deflection check pending input: declare support condition and loading applicability (ECP 203-2025 Table 4-10 gate, printed p.4-65)")
+        if (!serv.assessed) codeNotes.add("Deflection is not computed here (serviceabilityAssessed=false); this is not a pass")
 
         return SlabDesignResult(
             requiredReinforcement = if (asRequired.isFinite()) asRequired else Double.POSITIVE_INFINITY,
@@ -232,7 +253,12 @@ class ECPHordiSlabDesign : HordiSlabDesign {
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass,
-            serviceabilityAssessed = serv.assessed
+            serviceabilityAssessed = serv.assessed,
+            assessedFailure = !(flexureSafe && shearSafe && areaSufficient) || (serv.assessed && !serv.safe),
+            // the 2.0 at the utilizationRatio line is a marker only when it is the value actually chosen
+            utilizationIsFailureMarker = !flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0,
+            utilizationMarkerCheck = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) flexureFailedCheck else null,
+            utilizationMeasuredRatio = if (!flexureSafe && maxOf(shearUtilization, areaUtilization) < 2.0) maxOf(shearUtilization, areaUtilization) else null
         )
     }
 }

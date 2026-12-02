@@ -61,13 +61,13 @@ fun HordiSlabScreen(
     var designCode by remember { mutableStateOf(defaultDesignCode().name) }
     var fcu by remember { mutableStateOf("30") }
     var fy by remember { mutableStateOf("400") }
-    var ribWidth by remember { mutableStateOf("120") }
+    var ribWidth by remember { mutableStateOf("150") }
     var ribSpacing by remember { mutableStateOf("500") }
-    var totalThickness by remember { mutableStateOf("350") }
+    var totalThickness by remember { mutableStateOf("250") }
     var toppingThickness by remember { mutableStateOf("50") }
-    var span by remember { mutableStateOf("6000") }
-    var designMoment by remember { mutableStateOf("80") }
-    var designShear by remember { mutableStateOf("30") }
+    var span by remember { mutableStateOf("4000") }
+    var designMoment by remember { mutableStateOf("10") }
+    var designShear by remember { mutableStateOf("10") }
     var loadCombination by remember { mutableStateOf(LoadCombination.DEAD_LIVE) }
     var loadCombinationExpanded by remember { mutableStateOf(false) }
     var cover by remember { mutableStateOf("") }
@@ -152,8 +152,8 @@ fun HordiSlabScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        PremiumInputField(fcu, "fcu (MPa)", { viewModel.clearResult(); fcu = it }, modifier = Modifier.weight(1f))
-                        PremiumInputField(fy, "fy (MPa)", { viewModel.clearResult(); fy = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fcu, stringResource(R.string.hordi_in_fcu), { viewModel.clearResult(); fcu = it }, modifier = Modifier.weight(1f))
+                        PremiumInputField(fy, stringResource(R.string.hordi_in_fy), { viewModel.clearResult(); fy = it }, modifier = Modifier.weight(1f))
                     }
                 }
 
@@ -165,11 +165,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            ribWidth, "Rib Width (mm)", { viewModel.clearResult(); ribWidth = it },
+                            ribWidth, stringResource(R.string.hordi_in_rib_width), { viewModel.clearResult(); ribWidth = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            ribSpacing, "Rib Spacing (mm)", { viewModel.clearResult(); ribSpacing = it },
+                            ribSpacing, stringResource(R.string.hordi_in_rib_spacing), { viewModel.clearResult(); ribSpacing = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -180,11 +180,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            totalThickness, "Total Thickness (mm)", { viewModel.clearResult(); totalThickness = it },
+                            totalThickness, stringResource(R.string.hordi_in_total_thickness), { viewModel.clearResult(); totalThickness = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            toppingThickness, "Topping Thk (mm)", { viewModel.clearResult(); toppingThickness = it },
+                            toppingThickness, stringResource(R.string.hordi_in_topping), { viewModel.clearResult(); toppingThickness = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -204,11 +204,11 @@ fun HordiSlabScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PremiumInputField(
-                            designMoment, "Moment (kN.m/rib)", { viewModel.clearResult(); designMoment = it },
+                            designMoment, stringResource(R.string.hordi_in_moment), { viewModel.clearResult(); designMoment = it },
                             modifier = Modifier.weight(1f)
                         )
                         PremiumInputField(
-                            designShear, "Shear (kN/rib)", { viewModel.clearResult(); designShear = it },
+                            designShear, stringResource(R.string.hordi_in_shear), { viewModel.clearResult(); designShear = it },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -216,7 +216,7 @@ fun HordiSlabScreen(
 
                 item {
                     PremiumInputField(
-                        cover, "Actual cover to outermost reinforcement (mm)", { viewModel.clearResult(); cover = it },
+                        cover, stringResource(R.string.hordi_in_cover), { viewModel.clearResult(); cover = it },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -231,13 +231,13 @@ fun HordiSlabScreen(
                     ) {
                         OutlinedTextField(
                             value = when (barBondClass) {
-                                com.civileg.app.domain.entities.BarBondClass.DEFORMED -> "Deformed (ribbed) bars"
-                                com.civileg.app.domain.entities.BarBondClass.PLAIN -> "Plain (smooth) bars"
-                                com.civileg.app.domain.entities.BarBondClass.UNKNOWN -> "Unknown — estimate only"
+                                com.civileg.app.domain.entities.BarBondClass.DEFORMED -> stringResource(R.string.hordi_bond_deformed)
+                                com.civileg.app.domain.entities.BarBondClass.PLAIN -> stringResource(R.string.hordi_bond_plain)
+                                com.civileg.app.domain.entities.BarBondClass.UNKNOWN -> stringResource(R.string.hordi_bond_unknown)
                             },
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText("Bar Surface / Bond Class", fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_bond_label), fontSize = 12.sp) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = bondClassExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
@@ -251,9 +251,9 @@ fun HordiSlabScreen(
                                 DropdownMenuItem(
                                     text = {
                                         AppText(when (option) {
-                                            com.civileg.app.domain.entities.BarBondClass.DEFORMED -> "Deformed (ribbed) bars"
-                                            com.civileg.app.domain.entities.BarBondClass.PLAIN -> "Plain (smooth) bars"
-                                            com.civileg.app.domain.entities.BarBondClass.UNKNOWN -> "Unknown — estimate only"
+                                            com.civileg.app.domain.entities.BarBondClass.DEFORMED -> stringResource(R.string.hordi_bond_deformed)
+                                            com.civileg.app.domain.entities.BarBondClass.PLAIN -> stringResource(R.string.hordi_bond_plain)
+                                            com.civileg.app.domain.entities.BarBondClass.UNKNOWN -> stringResource(R.string.hordi_bond_unknown)
                                         }, fontSize = 13.sp)
                                     },
                                     onClick = {
@@ -276,19 +276,20 @@ fun HordiSlabScreen(
                     ) {
                         OutlinedTextField(
                             value = when (supportCondition) {
-                                com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED -> "غير محدد - لم يتم تقييم الترخيم"
-                                com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED -> "بسيط الارتكاز"
-                                com.civileg.app.domain.calculations.base.SlabSupportCondition.ONE_END_CONTINUOUS -> "مستمر من طرف واحد"
-                                com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> "مستمر من الطرفين"
-                                com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER -> "كابولي"
+                                com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED -> stringResource(R.string.hordi_support_unspecified)
+                                com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED -> stringResource(R.string.hordi_support_simple)
+                                com.civileg.app.domain.calculations.base.SlabSupportCondition.ONE_END_CONTINUOUS -> stringResource(R.string.hordi_support_one_end)
+                                com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> stringResource(R.string.hordi_support_both_ends)
+                                com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER -> stringResource(R.string.hordi_support_cantilever)
                             },
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText("حالة الارتكاز (فحص الترخيم)", fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_support_label), fontSize = 12.sp) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supportExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
-                            singleLine = true
+                            singleLine = false,
+                            maxLines = 2
                         )
                         ExposedDropdownMenu(
                             expanded = supportExpanded,
@@ -298,11 +299,11 @@ fun HordiSlabScreen(
                                 DropdownMenuItem(
                                     text = {
                                         AppText(when (option) {
-                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED -> "غير محدد - لم يتم تقييم الترخيم"
-                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED -> "بسيط الارتكاز"
-                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.ONE_END_CONTINUOUS -> "مستمر من طرف واحد"
-                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> "مستمر من الطرفين"
-                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER -> "كابولي"
+                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED -> stringResource(R.string.hordi_support_unspecified)
+                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.SIMPLY_SUPPORTED -> stringResource(R.string.hordi_support_simple)
+                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.ONE_END_CONTINUOUS -> stringResource(R.string.hordi_support_one_end)
+                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> stringResource(R.string.hordi_support_both_ends)
+                                            com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER -> stringResource(R.string.hordi_support_cantilever)
                                         }, fontSize = 13.sp)
                                     },
                                     onClick = {
@@ -325,17 +326,18 @@ fun HordiSlabScreen(
                     ) {
                         OutlinedTextField(
                             value = when (loadingApplicability) {
-                                com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED -> "غير مُعلن - لم يتم تقييم الترخيم"
-                                com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS -> "أحمال عادية، خرسانة طبيعية الوزن، بدون عناصر حساسة للتلف"
-                                com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR -> "عناصر حساسة أو غير منتظمة - يلزم حساب ترخيم تفصيلي"
+                                com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED -> stringResource(R.string.hordi_loading_undeclared)
+                                com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS -> stringResource(R.string.hordi_loading_ordinary)
+                                com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR -> stringResource(R.string.hordi_loading_sensitive)
                             },
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText("الأحمال / العناصر المحمولة (فحص الترخيم)", fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_loading_label), fontSize = 12.sp) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = loadingExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
-                            singleLine = true
+                            singleLine = false,
+                            maxLines = 2
                         )
                         ExposedDropdownMenu(
                             expanded = loadingExpanded,
@@ -345,9 +347,9 @@ fun HordiSlabScreen(
                                 DropdownMenuItem(
                                     text = {
                                         AppText(when (option) {
-                                            com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED -> "غير مُعلن - لم يتم تقييم الترخيم"
-                                            com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS -> "أحمال عادية، خرسانة طبيعية الوزن، بدون عناصر حساسة للتلف"
-                                            com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR -> "عناصر حساسة أو غير منتظمة - يلزم حساب ترخيم تفصيلي"
+                                            com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED -> stringResource(R.string.hordi_loading_undeclared)
+                                            com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS -> stringResource(R.string.hordi_loading_ordinary)
+                                            com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR -> stringResource(R.string.hordi_loading_sensitive)
                                         }, fontSize = 13.sp)
                                     },
                                     onClick = {
@@ -371,7 +373,7 @@ fun HordiSlabScreen(
                             value = loadCombination.description,
                             onValueChange = {},
                             readOnly = true,
-                            label = { AppText("Load Combination", fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.hordi_load_combination_label), fontSize = 12.sp) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = loadCombinationExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                             shape = PremiumDesignSystem.InputShape,
@@ -461,12 +463,22 @@ fun HordiSlabScreen(
                     val params = viewModel.calculatedInput ?: return@let
                     val bbsEntries = viewModel.reviewBbsEntries()
                     item {
-                        ResultDataCard(
-                            "غير مكتمل للتنفيذ / INCOMPLETE FOR CONSTRUCTION",
-                            listOf("Status" to "${params.referenceBasis.edition}: method rebuild and complete adopted detailing pending",
-                                "Takeoff basis" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION),
-                            icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)
-                        )
+                        val failReasons = viewModel.verdictFailReasons()
+                        if (failReasons.isNotEmpty()) {
+                            ResultDataCard(
+                                "غير آمن / FAIL",
+                                failReasons.map { stringResource(R.string.hordi_row_failed_check) to it },
+                                icon = Icons.Default.Error, accentColor = Color(0xFFE53935)
+                            )
+                        } else {
+                            ResultDataCard(
+                                "غير مكتمل للتنفيذ / INCOMPLETE FOR CONSTRUCTION",
+                                listOf(stringResource(R.string.hordi_row_status) to "${params.referenceBasis.edition}: computed checks pass; adopted detailing not issued",
+                                    *viewModel.missingForAcceptance().map { stringResource(R.string.hordi_row_input_needed) to it }.toTypedArray(),
+                                    stringResource(R.string.hordi_row_takeoff_basis) to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION),
+                                icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)
+                            )
+                        }
                     }
                     val codeReview = viewModel.codeSpecificReview()
                     codeReview?.let { review ->
@@ -474,7 +486,7 @@ fun HordiSlabScreen(
                             val rows = buildList {
                                 add("Engineering status" to "NOT ISSUED. Bounded section review only")
                                 add("Unverified requirements" to review.limitations)
-                                if (review.missingInputs.isNotEmpty()) add("Missing inputs" to review.missingInputs.joinToString("; "))
+                                if (review.missingInputs.isNotEmpty()) add("Missing inputs" to com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs))
                                 if (review.unsupported.isNotEmpty()) add("Unsupported" to review.unsupported.joinToString("; "))
                                 review.section?.let { check ->
                                     add("Effective depth" to "${check.effectiveDepthMm} mm")
@@ -494,7 +506,7 @@ fun HordiSlabScreen(
                                     add("Cross-rib top steel rule" to "As top >= 0.5 x ACTUAL cross-rib bottom As. Cross-rib demand, bars and anchorage NOT designed or counted")
                                 }
                             }
-                            ResultDataCard("ECP 203-2020 partial case review", rows,
+                            ResultDataCard(stringResource(R.string.hordi_review_card_title), rows,
                                 icon = Icons.Default.Warning, accentColor = Color(0xFFE53935))
                         }
                     }
@@ -502,11 +514,11 @@ fun HordiSlabScreen(
                     val panelEntries = viewModel.panelBottomEntries()
                     if (panelEntries.isNotEmpty()) {
                         item { ResultDataCard("Partial panel bottom steel only",
-                            listOf("Limitations" to com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.LIMITATION),
+                            listOf(stringResource(R.string.hordi_row_limitations) to com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.LIMITATION),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)) }
                         item { BbsTableCard(panelEntries, title = "Partial panel bottom bars incl straight development, NOT complete BBS") }
                     } else if (panelBottom != null && panelBottom.reasons.isNotEmpty()) {
-                        item { ResultDataCard("Partial panel takeoff not available", listOf("Reason" to panelBottom.reasons.joinToString("; ")),
+                        item { ResultDataCard(stringResource(R.string.hordi_card_panel_takeoff_na), listOf(stringResource(R.string.hordi_row_reason) to panelBottom.reasons.joinToString("; ")),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)) }
                     }
                     if (bbsEntries.isNotEmpty() && panelEntries.isEmpty()) {
@@ -520,13 +532,13 @@ fun HordiSlabScreen(
                     // Reinforcement Result
                     item {
                         ResultDataCard(
-                            "Legacy engine reinforcement - NOT selected-edition design",
+                            stringResource(R.string.hordi_card_rib_reinforcement),
                             listOf(
                                 stringResource(R.string.hordi_slab_required_as) to com.civileg.app.utils.DesignNumberFormat.areaMm2(res.requiredReinforcement),
                                 stringResource(R.string.hordi_slab_provided_as) to String.format("%.1f mm²", res.providedReinforcement),
-                                "Bar Diameter" to String.format("φ%.0f mm", res.barDiameter),
-                                "Bars per rib (review)" to (com.civileg.app.domain.calculations.utils.HordiBarAdoption.adoptedCount(res.providedReinforcement, res.barDiameter)?.toString() ?: "Not resolved"),
-                                "Rib pitch (not bar spacing)" to String.format("%.0f mm", params.ribSpacing)
+                                stringResource(R.string.hordi_row_bar_diameter) to String.format("φ%.0f mm", res.barDiameter),
+                                stringResource(R.string.hordi_row_bars_per_rib) to (com.civileg.app.domain.calculations.utils.HordiBarAdoption.adoptedCount(res.providedReinforcement, res.barDiameter)?.toString() ?: stringResource(R.string.hordi_val_not_resolved)),
+                                stringResource(R.string.hordi_row_rib_pitch) to String.format("%.0f mm", params.ribSpacing)
                             ),
                             icon = Icons.Default.Build,
                             accentColor = Color(0xFF1565C0)
@@ -536,18 +548,12 @@ fun HordiSlabScreen(
                     // Shear Check
                     item {
                         ResultDataCard(
-                            "Legacy engine shear - NOT selected-edition design",
+                            stringResource(R.string.hordi_card_shear),
                             listOf(
-                                "Shear Capacity" to String.format("%.1f kN", res.shearCapacity),
-                                "Min Thickness" to String.format("%.0f mm", res.minThickness),
-                                "Utilization" to com.civileg.app.utils.DesignNumberFormat.percent(res.utilizationRatio, 1),
-                                "Engine Check (unverified)" to when {
-                                    !res.bondClassAssessed -> "ESTIMATE ONLY - bar surface undeclared, cannot be accepted"
-                                    res.isSafe -> "PASS - method not verified"
-                                    else -> "FAIL"
-                                },
-                                "Serviceability (deflection)" to if (res.serviceabilityAssessed) "assessed" else "pending input - declare support + loading applicability (Table 4-10 gate)",
-                                "Engineering acceptance" to if (res.engineeringAcceptance) "ACCEPTED" else "NO - qualification incomplete"
+                                stringResource(R.string.hordi_row_shear_capacity) to (if (res.shearCapacity.isFinite()) String.format("%.1f kN", res.shearCapacity) else stringResource(R.string.hordi_val_not_assessed)),
+                                stringResource(R.string.hordi_row_min_thickness) to String.format("%.0f mm", res.minThickness),
+                                stringResource(R.string.hordi_row_utilization) to (if (!res.shearCapacity.isFinite()) stringResource(R.string.hordi_val_util_not_assessed) else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: (stringResource(R.string.hordi_val_util_check_failed) + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res)?.let { ": \u2066" + it + "\u2069" } ?: "")))),
+                                stringResource(R.string.hordi_row_serviceability) to if (res.serviceabilityAssessed) stringResource(R.string.hordi_val_assessed) else stringResource(R.string.hordi_val_deflection_not_computed)
                             ),
                             icon = Icons.Default.Shield,
                             accentColor = Color(0xFFE53935)
@@ -579,8 +585,8 @@ fun HordiSlabScreen(
                     // No default mesh, stirrups or support bars are presented
                     // as adopted design. The shared drawing awaits a real layout.
                     item {
-                        ResultDataCard("Reinforcement drawing not issued",
-                            listOf("Reason" to "Anchorage, topping steel, stirrups, supports and cross ribs are not adopted by this engine"),
+                        ResultDataCard(stringResource(R.string.hordi_card_drawing_not_issued),
+                            listOf(stringResource(R.string.hordi_row_reason) to "Anchorage, topping steel, stirrups, supports and cross ribs are not adopted by this engine"),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935))
                     }
 
@@ -593,7 +599,7 @@ fun HordiSlabScreen(
                     item {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppButton(
-                                label = "Export PDF",
+                                label = stringResource(R.string.hordi_btn_export_pdf),
                                 onClick = { viewModel.exportToPdf(context) { } },
                                 modifier = Modifier.weight(1f),
                                 enabled = !isExporting,
@@ -603,7 +609,7 @@ fun HordiSlabScreen(
                                 icon = Icons.Default.PictureAsPdf
                             )
                             AppButton(
-                                label = "Save",
+                                label = stringResource(R.string.hordi_btn_save),
                                 onClick = { /* save */ },
                                 modifier = Modifier.weight(1f),
                                 enabled = false,

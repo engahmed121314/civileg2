@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.components.editor
 
 import androidx.compose.foundation.layout.Arrangement
+import com.civileg.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,12 +78,12 @@ fun PropertyPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppText(
-                    text = if (node != null) "خصائص العقدة ${node.id}" else "خصائص العضو ${member?.id}",
+                    text = if (node != null) stringResource(R.string.ed_node_props, node.id) else stringResource(R.string.ed_member_props, member?.id.toString()),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 IconButton(onClick = { editorState.clearSelection() }) {
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
                 }
             }
 
@@ -118,7 +120,7 @@ fun PropertyPanel(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                AppText("نوع الارتكاز:", style = MaterialTheme.typography.labelMedium)
+                AppText(stringResource(R.string.ed_support_type), style = MaterialTheme.typography.labelMedium)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SupportType.entries.forEach { st ->
                         FilterChip(
@@ -133,7 +135,7 @@ fun PropertyPanel(
                 }
 
                 AppButton(
-                    label = "حذف العقدة",
+                    label = stringResource(R.string.ed_delete_node),
                     icon = Icons.Default.Delete,
                     style = AppButtonStyle.Danger,
                     onClick = {
@@ -145,12 +147,12 @@ fun PropertyPanel(
                 )
             } else if (member != null) {
                 val length = member.getLength(nodes)
-                AppText(text = "العقد: ${member.nodeI} -> ${member.nodeJ}", style = MaterialTheme.typography.bodySmall)
-                AppText(text = "الطول: ${String.format(java.util.Locale.ROOT, "%.3f", length)} m", style = MaterialTheme.typography.bodySmall)
-                AppText(text = "المادة: ${member.materialType.displayName}", style = MaterialTheme.typography.bodySmall)
+                AppText(text = stringResource(R.string.ed_nodes_fmt, member.nodeI, member.nodeJ), style = MaterialTheme.typography.bodySmall)
+                AppText(text = stringResource(R.string.ed_length_fmt, String.format(java.util.Locale.ROOT, "%.3f", length)), style = MaterialTheme.typography.bodySmall)
+                AppText(text = stringResource(R.string.ed_material_fmt, member.materialType.displayName), style = MaterialTheme.typography.bodySmall)
 
                 AppButton(
-                    label = "حذف العضو",
+                    label = stringResource(R.string.ed_delete_member),
                     icon = Icons.Default.Delete,
                     style = AppButtonStyle.Danger,
                     onClick = {

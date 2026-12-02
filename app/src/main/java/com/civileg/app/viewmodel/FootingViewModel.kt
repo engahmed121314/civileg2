@@ -42,8 +42,6 @@ class FootingViewModel @Inject constructor(
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
-    private val _errorMessage = MutableLiveData<String?>()
-    val errorMessage: LiveData<String?> = _errorMessage
     
     private val _validationReport = MutableLiveData<CalculationValidator.ValidationReport?>()
     val validationReport: LiveData<CalculationValidator.ValidationReport?> = _validationReport
@@ -62,7 +60,9 @@ class FootingViewModel @Inject constructor(
         val code: DesignCode,
         val preferredDiameter: Int, val preferredSpacing: Double,
         val maxLeftMm: Double?, val maxRightMm: Double?,
-        val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double
+        val excavationDepthM: Double, val workingSpaceM: Double, val blindingThicknessM: Double,
+        /** Column dowel, tie and height data the user entered for the drawing; null = none entered. Not used by the design. */
+        val column: com.civileg.app.utils.ColumnStarterData? = null
     )
     private val _solvedInputs = MutableLiveData<FootingSolvedInputs?>()
     val solvedInputs: LiveData<FootingSolvedInputs?> = _solvedInputs
@@ -85,7 +85,10 @@ class FootingViewModel @Inject constructor(
         maxRight: Double?,
         excavationDepthM: Double,
         workingSpaceM: Double,
-        blindingThicknessM: Double
+        blindingThicknessM: Double,
+        column: com.civileg.app.utils.ColumnStarterData? = null,
+        /** Combined footing depth, mm, from the screen's thickness field. */
+        combinedThickness: Double = 600.0
     ) {
         InputGuard.positive("p", p)
         InputGuard.positive("fcu", fcu)
@@ -118,7 +121,8 @@ class FootingViewModel @Inject constructor(
                     p2 = p2,
                     distance = distance,
                     maxLeft = maxLeft,
-                    maxRight = maxRight
+                    maxRight = maxRight,
+                    combinedThickness = combinedThickness
                 )
                 
                 // Validate Footing
@@ -131,13 +135,12 @@ class FootingViewModel @Inject constructor(
                 _solvedInputs.value = FootingSolvedInputs(
                     type, p, ps, p2, distance, fcu, fy, soil, colB, colT, code,
                     preferredDiameter, preferredSpacing, maxLeft, maxRight,
-                    excavationDepthM, workingSpaceM, blindingThicknessM
+                    excavationDepthM, workingSpaceM, blindingThicknessM, column
                 )
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
-                _error.value = "Error: ${e.message}"
-                _errorMessage.value = "Calculation error / خطأ في الحساب: ${e.message}"
+                _error.value = com.civileg.app.domain.calculations.fsT("خطأ في الحساب: ", "Calculation error: ") + (e.message ?: "")
             } finally {
                 _isLoading.value = false
             }
@@ -156,7 +159,7 @@ class FootingViewModel @Inject constructor(
     fun saveFooting(projectId: Long, name: String, result: CalculatorEngine.FootingResult) {
         val solved = _solvedInputs.value
         if (solved == null) {
-            _errorMessage.value = "No solved inputs for this result; design again before saving / أعد التصميم قبل الحفظ"
+            _error.value = com.civileg.app.domain.calculations.fsT("أعد التصميم قبل الحفظ", "No solved inputs for this result; design again before saving")
             return
         }
         viewModelScope.launch {
@@ -167,6 +170,54 @@ class FootingViewModel @Inject constructor(
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
+        if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
+            val solved = _solvedInputs.value
+            return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
+                title = "FOOTING ${res.type.displayNameEn}",
+                widthMm = res.width,
+                lengthMm = res.length,
+                thicknessMm = res.thickness,
+                coverMm = res.coverMm,
+                barDiaMm = res.barDiameter.toDouble(),
+                barSpacingMm = res.reinforcementBottom.spacing,
+                columnWidthMm = res.column1Size.first,
+                columnDepthMm = res.column1Size.second,
+                fyMpa = solved?.fy ?: 0.0,
+                fcuMpa = solved?.fcu ?: 0.0,
+                code = if (solved?.code == DesignCode.ECP) "ECP" else "SBC",
+                column = solved?.column,
+                soilPressureKpa = res.soilPressure,
+                codeLabel = when (solved?.code) { DesignCode.ECP -> "ECP"; DesignCode.ACI -> "ACI"; DesignCode.SBC -> "SBC"; else -> res.code.name },
+                reviewNotes = listOf(
+                    "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                    "Cover ${res.coverMm.toInt()} mm from the calc",
+                    "Bar values: SBC 304-CR-2018 Table 25.3.1 (90 deg hook 12 db, bend 6 db)",
+                    "Same bars both directions (the calc gives one spacing)",
+                    "Pile and footing calcs, bearing and punching are assessed on the result page, not by this drawing. Cut lengths PRELIMINARY; steel cost NOT ISSUED"
+                )
+            )
+        }
+        if (res.type == CalculatorEngine.FootingType.COMBINED && res.length > 0.0 && res.distanceBetweenColumns > 0.0) {
+            // Same geometry and bar counts as the screen drawing (column positions from combinedColumnPositions; both columns use column 1's size, as the screen does).
+            val (c1, c2) = com.civileg.app.ui.compose.screens.combinedColumnPositions(res.column1Size.first, res.distanceBetweenColumns / 1000.0)
+            return com.civileg.app.utils.ElementDxfDrawings.combinedFootingSection(
+                title = "FOOTING ${res.type.displayNameEn}",
+                lengthMm = res.length,
+                thicknessMm = res.thickness,
+                coverMm = res.coverMm,
+                barDiaMm = res.barDiameter.toDouble(),
+                barSpacingMm = res.reinforcementBottom.spacing,
+                columnWidthMm = res.column1Size.first,
+                columnPositionsMm = listOf(c1, c2),
+                widthMm = res.width,
+                longBottomCount = res.barsX,
+                transCount = res.barsY,
+                transDiaMm = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
+                topCount = res.reinforcementTopX,
+                topDiaMm = res.topBarDiameter.toDouble(),
+                columnDepthMm = res.column1Size.second
+            )
+        }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
             title = "FOOTING ${res.type.displayNameEn}",
             widthMm = res.width.toDouble(),
@@ -193,7 +244,7 @@ class FootingViewModel @Inject constructor(
         val res = _result.value ?: return
         val solved = _solvedInputs.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            withContext(Dispatchers.Main) { _isExporting.value = true }
+            withContext(Dispatchers.Main) { _error.value = null; _isExporting.value = true }
             try {
                 // PDF + DXF via ExportManager.exportReportAndDxf (iText, EN-only per ADR-005/009).
                 val fileName = "Footing_Report_${System.currentTimeMillis()}.pdf"
@@ -204,7 +255,7 @@ class FootingViewModel @Inject constructor(
 
                 // Generate drawing for PDF
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateFootingDrawing(
                         footingLX = res.length,
                         footingLY = res.width,
@@ -230,13 +281,16 @@ class FootingViewModel @Inject constructor(
                     DesignCode.SBC -> "SBC 304"
                     else -> "ECP 203"
                 }
+                val isCombined = res.type == CalculatorEngine.FootingType.COMBINED
                 val inputsMap = mapOf(
                     "Footing Type" to res.type.displayNameEn, // the English-only PDF printed a blank for the Arabic name
                     "Width" to "${res.width} mm",
                     "Length" to "${res.length} mm",
                     "Thickness" to "${res.thickness} mm",
                     "Column Size" to "${res.column1Size.first}×${res.column1Size.second} mm",
-                    "Soil Pressure" to "${String.format("%.2f", res.soilPressure)} kN/m²",
+                    // res.soilPressure is the SERVICE pressure on every path (the ECP combined engine's ultimate q is divided by the factor it used),
+                    // and it is the number compared with the allowable below it. Say so.
+                    "Soil Pressure (service)" to "${String.format("%.2f", res.soilPressure)} kN/m²",
                     "Allowable Pressure" to "${String.format("%.2f", res.allowablePressure)} kN/m²",
                     "Design Code" to codeName,
                     "fcu" to "${solved.fcu} MPa",
@@ -246,9 +300,16 @@ class FootingViewModel @Inject constructor(
                     "Blinding Thickness" to "${solved.blindingThicknessM} m",
                     // Entered load from the solved snapshot. The old line printed soil pressure x area,
                     // a derived service load, under the label "Applied Load".
-                    "Entered axial load Pu" to "${String.format("%.1f", solved.pu)} kN",
-                    "Entered service load Ps" to (solved.ps?.let { "${String.format("%.1f", it)} kN" } ?: "not entered (combined or legacy record: basis unknown)")
-                )
+                    // Basis, stated because the number alone misdescribes itself: the entered Pu is the FACTORED load on every type. The single
+                    // footing uses it for strength and takes Ps for the plan and bearing; the combined footing now hands it to the engine as
+                    // factored too (before that change the combined design multiplied it by 1.5 a second time). Ps stays the unfactored load.
+                    (if (isCombined) "Entered axial load Pu1 (factored)" else "Entered axial load Pu (factored)")
+                        to "${String.format("%.1f", solved.pu)} kN",
+                    "Entered service load Ps (service)" to (solved.ps?.let { "${String.format("%.1f", it)} kN" } ?: "not entered (combined or legacy record: basis unknown)")
+                ) + (if (isCombined) mapOf(
+                    // The second column load drives the combined design (resultant position, plan length, hogging moment) and was never printed.
+                    "Entered axial load Pu2 (factored)" to "${String.format("%.1f", solved.pu2)} kN"
+                ) else emptyMap())
                 val resultsMap = mapOf(
                     "Reinforcement" to res.reinforcementBottom.barString,
                     "Bars X" to "${res.barsX} Ø${res.barDiameter}",
@@ -258,7 +319,7 @@ class FootingViewModel @Inject constructor(
                     "Net bar lengths" to com.civileg.app.domain.calculations.utils.BbsGenerator.footingNetLengthNote(res),
                     "Steel Weight (plan dimensions, no cover, laps, hooks or bends)" to "${String.format("%.1f", res.steelWeight)} kg",
                     // Efficiency and Optimal were unassessed defaults (100% / Yes) printed beside an UNSAFE verdict
-                )
+                ) + (if (res.assessmentIncomplete.orEmpty().isNotEmpty()) mapOf("Not assessed" to res.assessmentIncomplete.orEmpty().joinToString("; ")) else emptyMap())
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم قاعدة - ${res.type.displayName}",
@@ -269,17 +330,17 @@ class FootingViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = res.safetyChecks.map {
                         GenericSafetyCheck(
-                            it.name, it.value, it.limit, it.unit, it.isSafe
+                            it.name, it.value, it.limit, it.unit, it.isSafe, notAssessed = it.notAssessed
                         )
                     },
                     isSafe = res.isSafe,
-                    // Passing checks do not make a complete assessment (punching demand model, constants and layer order are unverified)
-                    assessmentPending = res.isSafe,
+                    // Passing checks do not make a complete assessment (punching demand model, constants and layer order are unverified).
+                    // Unassessed checks (res.assessmentIncomplete) keep this pending too; a computed failure has isSafe = false and still reads UNSAFE.
+                    assessmentPending = res.isSafe || res.assessmentIncomplete.orEmpty().isNotEmpty() && res.safetyChecks.none { !it.isSafe && !it.notAssessed },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = emptyList(), // bar bending schedule NOT ISSUED, see the results table
                     boqRows = BoqEstimator.footingRows(res, "F1", solved.excavationDepthM, solved.workingSpaceM, solved.blindingThicknessM),
                     drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
                     outputPath = file.absolutePath
                 ).pdfFile
 
@@ -290,8 +351,7 @@ class FootingViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    _error.value = "PDF export failed: ${e.message ?: ""}"
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message ?: ""}"
+                    _error.value = com.civileg.app.domain.calculations.fsT("فشل تصدير PDF: ", "PDF export failed: ") + (e.message ?: "")
                     _isExporting.value = false
                     onComplete(null)
                 }

@@ -65,25 +65,29 @@ class WaffleSlabViewModel @Inject constructor(
         liveLoad: Double,         // kN/m2
         deadLoad: Double,         // kN/m2
         clearCover: Double,       // mm
-        designCode: String = "ECP"
+        designCode: String = "ECP",
+        supportCase: WaffleSlabDesign.SupportCase = WaffleSlabDesign.SupportCase.UNSPECIFIED,
+        spanBasis: WaffleSlabDesign.SpanBasis = WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE,
+        supportWidthMm: Double = 0.0
     ) {
-        InputGuard.positive("lx", lx)
-        InputGuard.positive("ly", ly)
-        InputGuard.positive("ribSpacing", ribSpacing)
-        InputGuard.positive("ribWidth", ribWidth)
-        InputGuard.positive("ribHeight", ribHeight)
-        InputGuard.positive("toppingThickness", toppingThickness)
-        InputGuard.positive("solidHeadSize", solidHeadSize)
-        InputGuard.positive("fcu", fcu)
-        InputGuard.positive("fy", fy)
-        InputGuard.nonNegative("liveLoad", liveLoad)
-        InputGuard.nonNegative("deadLoad", deadLoad)
-        InputGuard.positive("clearCover", clearCover)
-
+        clearResult()
         viewModelScope.launch {
             _isLoading.value = true
             _error.value = null
             try {
+                InputGuard.positive("lx", lx)
+                InputGuard.positive("ly", ly)
+                InputGuard.positive("ribSpacing", ribSpacing)
+                InputGuard.positive("ribWidth", ribWidth)
+                InputGuard.positive("ribHeight", ribHeight)
+                InputGuard.positive("toppingThickness", toppingThickness)
+                InputGuard.positive("fcu", fcu)
+                InputGuard.positive("fy", fy)
+                InputGuard.nonNegative("liveLoad", liveLoad)
+                InputGuard.nonNegative("deadLoad", deadLoad)
+                InputGuard.positive("clearCover", clearCover)
+                InputGuard.nonNegative("supportWidthMm", supportWidthMm)
+
                 val code = DesignCode.valueOf(designCode)
                 val input = WaffleSlabDesign.WaffleSlabInput(
                     lx = lx,
@@ -100,7 +104,10 @@ class WaffleSlabViewModel @Inject constructor(
                     liveLoad = liveLoad,
                     deadLoad = deadLoad,
                     clearCover = clearCover,
-                    designCode = code
+                    spanBasis = spanBasis,
+                    supportWidthMm = supportWidthMm,
+                    designCode = code,
+                    supportCase = supportCase
                 )
                 lastInput = input
 
@@ -120,18 +127,8 @@ class WaffleSlabViewModel @Inject constructor(
      */
     /** Standalone DXF sheet for the current waffle slab design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
-        val res = _result.value ?: return null
-        val input = lastInput ?: return null
-        // No adopted rib flexure steel means no drawing: never draw assumed bars.
-        val ribBars = res.ribDesign?.flexureReinforcement ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.slabSection(
-            title = "WAFFLE SLAB",
-            spanMm = input.lx,
-            thicknessMm = input.ribHeight + input.toppingThickness,
-            coverMm = input.clearCover,
-            mainBarDiaMm = ribBars.diameter.toDouble(),
-            mainSpacingMm = ribBars.spacing.toDouble()
-        )
+        // No supported geometry/anchorage/fabrication schedule for the current page.
+        return null
     }
 
     /** Export just the CAD drawing (no PDF) for the current design. */
@@ -167,34 +164,39 @@ class WaffleSlabViewModel @Inject constructor(
                     "Rib Width" to "${input.ribWidth} mm",
                     "Rib Height" to "${input.ribHeight} mm",
                     "Topping Thickness" to "${input.toppingThickness} mm",
-                    "Solid Head Size" to "${input.solidHeadSize} mm",
-                    "Column" to "${input.columnWidth}×${input.columnDepth} mm",
-                    "f'cu" to "${input.fcu} MPa",
+                    "Support case" to input.supportCase.name,
+                    (if (input.designCode == DesignCode.ECP) "fcu cube" else "f'c cylinder, entered directly") to "${input.fcu} MPa",
                     "fy" to "${input.fy} MPa",
-                    "Dead Load" to "${input.deadLoad} kN/m²",
+                    "Superimposed Dead Load" to "${input.deadLoad} kN/m²",
                     "Live Load" to "${input.liveLoad} kN/m²",
                     "Clear Cover" to "${input.clearCover} mm",
-                    "Design Code" to input.designCode.displayName
+                    "Design Code" to if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName,
+                    // The rib span drives every moment and shear on the page, so the basis is printed with the inputs.
+                    "Span basis" to if (input.spanBasis == WaffleSlabDesign.SpanBasis.CENTRE_TO_CENTRE) "centre-to-centre, as entered" else "clear, effective span per ECP 203-2025 6-2-1-1-1(a)",
+                    "Support width each side" to "${input.supportWidthMm} mm"
                 )
 
-                val resultsMap = mutableMapOf(
-                    "Utilization" to "${(res.utilizationRatio * 100).toInt()}%",
-                    "Is Safe" to if (res.isSafe) "YES" else "NO",
-                    "Concrete Volume" to "${"%.3f".format(res.concreteVolume)} m³",
-                    "Steel Weight" to "${"%.1f".format(res.steelWeight)} kg"
-                )
+                val resultsMap = mutableMapOf("Status" to res.verdict)
                 res.ribDesign?.let { rib ->
-                    resultsMap["Rib Flexure Rebar"] = rib.flexureReinforcement.barString
-                    resultsMap["Rib Shear Rebar"] = "φ${rib.shearReinforcement.stirrupDiameter.toInt()}@${rib.shearReinforcement.stirrupSpacing.toInt()} mm"
-                    resultsMap["Rib Utilization"] = "${(rib.utilizationRatio * 100).toInt()}%"
+                    resultsMap["Internal rib X, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
+                    resultsMap["Rib X utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not assessed)"
+                    resultsMap["Rib X As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
+                    resultsMap["Rib X effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
+                    resultsMap["Rib X shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not assessed"
+                    resultsMap["Rib X concrete shear capacity Vc, kN"] = if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "%.1f".format(rib.shearReinforcement.concreteShearCapacity) else "not assessed"
                 }
-                res.punchingShearCheck?.let { punch ->
-                    resultsMap["Punching Vu"] = "${"%.1f".format(punch.vu)} kN"
-                    resultsMap["Punching Vc"] = "${"%.1f".format(punch.vc)} kN"
+                res.ribDesignY?.let { rib ->
+                    resultsMap["Internal rib Y, calculated flexure only"] = WaffleSlabDesign.ribBarText(rib)
+                    resultsMap["Rib Y utilization"] = "${(rib.utilizationRatio * 100).toInt()}%" + if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "" else " (flexure only, shear not assessed)"
+                    resultsMap["Rib Y As provided / required, mm2"] = "${"%.0f".format(rib.flexureReinforcement.providedArea)} / ${"%.0f".format(rib.flexureReinforcement.requiredArea)}"
+                    resultsMap["Rib Y effective depth d, mm"] = "%.1f".format(rib.ribEffectiveDepthMm)
+                    resultsMap["Rib Y shear demand Vu, kN"] = if (rib.shearDemandKn.isFinite()) "%.1f".format(rib.shearDemandKn) else "not assessed"
+                    resultsMap["Rib Y concrete shear capacity Vc, kN"] = if (rib.shearReinforcement.concreteShearCapacity.isFinite()) "%.1f".format(rib.shearReinforcement.concreteShearCapacity) else "not assessed"
                 }
-                res.deflectionCheck?.let { defl ->
-                    resultsMap["Deflection Check"] = if (defl.isSafe) "PASS" else "FAIL"
-                }
+                if (res.concreteVolume > 0.0) resultsMap["Actual geometry concrete volume, not a complete BOQ"] = "${"%.3f".format(res.concreteVolume)} m3"
+                res.safetyChecks.forEach { resultsMap[it.name] = "${it.calculated} / ${it.limit} ${it.unit}: ${if (it.passed) "PASS" else "FAIL"}" }
+                res.warnings.forEachIndexed { i, text -> resultsMap["Scope ${i + 1}"] = text }
+                res.codeNotes.forEachIndexed { i, text -> resultsMap["Calculation ${i + 1}"] = text }
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
@@ -203,26 +205,11 @@ class WaffleSlabViewModel @Inject constructor(
                     )
                 }
 
-                val drawingBitmap = pendingDrawingBitmap ?: res.ribDesign?.flexureReinforcement?.let { ribBars ->
-                    runCatching {
-                        com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
-                            slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.WAFFLE,
-                            spanX = input.lx, spanY = input.ly, spansInMm = true,
-                            thickness = input.ribHeight + input.toppingThickness,
-                            mainDia = ribBars.diameter.toDouble(),
-                            mainSpacing = ribBars.spacing.toDouble(),
-                            // No top-flange steel is adopted by the engine; 0 renders "not designed".
-                            distDia = 0.0, distSpacing = 0.0,
-                            cover = input.clearCover,
-                            ribWidth = input.ribWidth, ribSpacing = input.ribSpacing
-                        )
-                    }.getOrNull()
-                }
-                pendingDrawingBitmap = null  // consume after use
+                pendingDrawingBitmap = null
 
-                val codeName = input.designCode.displayName
+                val codeName = if (input.designCode == DesignCode.ACI) com.civileg.app.domain.calculations.base.SBCWaffleReview.ACI_LABEL else input.designCode.displayName
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? ?? ??",
+                    titleAr = "تقرير فحص أعصاب بلاطة وافل",
                     titleEn = "Waffle Slab Design Report",
                     subtitle = "Code: $codeName    Lx=${input.lx/1000.0}m x Ly=${input.ly/1000.0}m",
                     designType = "Waffle Slab",
@@ -230,6 +217,8 @@ class WaffleSlabViewModel @Inject constructor(
                     results = resultsMap,
                     safetyChecks = safetyChecks,
                     isSafe = res.isSafe,
+                    incompleteReview = !res.assessed,
+                    assessmentPending = !res.assessed && !res.hasFailedChecks,
                     bbsEntries = runCatching {
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateWaffleSlabBbs(
                             "WS1", res, input.lx, input.ly, input.ribSpacing,
@@ -239,8 +228,7 @@ class WaffleSlabViewModel @Inject constructor(
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.waffleSlabRows(
                         res, input.lx / 1000.0, input.ly / 1000.0, "WS1"
                     ),
-                    drawingBitmap = drawingBitmap,
-                    drawing = buildDxfDrawing(),
+                    drawingBitmap = null,
                     outputPath = file.absolutePath
                 ).pdfFile
 
@@ -262,24 +250,15 @@ class WaffleSlabViewModel @Inject constructor(
 
     fun clearResult() {
         _result.value = null
+        lastInput = null
+        pendingDrawingBitmap = null
         _error.value = null
     }
 
     fun saveDesign(projectId: Long, name: String) {
         val res = _result.value ?: return
         viewModelScope.launch {
-            val engineCode = lastInput?.designCode ?: DesignCode.ECP
-            // FIX: Use total thickness (topping + rib) instead of corrupted concreteVolume
-            val totalThickness = (lastInput?.toppingThickness ?: 0.0) + (lastInput?.ribHeight ?: 0.0)
-            repository.saveSlabDesign(projectId, name, com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabResult(
-                type = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.WAFFLE,
-                thickness = totalThickness,
-                isSafe = res.isSafe,
-                concreteVolume = res.concreteVolume,
-                steelWeight = res.steelWeight,
-                code = engineCode,
-                utilizationRatio = res.utilizationRatio
-            ))
+            repository.saveWaffleSlabDesign(projectId, name, res)
         }
     }
 }

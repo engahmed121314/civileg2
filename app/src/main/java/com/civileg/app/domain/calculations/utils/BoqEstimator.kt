@@ -106,11 +106,14 @@ object BoqEstimator {
         mark: String = "Retaining wall",
         excavationDepthM: Double = 0.0,
         backfillWidthM: Double = 1.0,
-        waterproofingAreaM2: Double = 0.0
+        waterproofingAreaM2: Double = 0.0,
+        // Whole-wall steel from the bar schedule. When given, the BOQ row is that total, so the BOQ and the schedule print one number.
+        // Without it the row falls back to the per-metre stem-steel estimate x length (an estimate, not the schedule).
+        scheduleSteelKg: Double? = null
     ): List<BoqRow> {
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume * wallLengthM),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight * wallLengthM),
+            item(2, "Reinforcement steel - $mark", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
             item(3, "Formwork - $mark (both faces)", "m2", 2 * result.height * wallLengthM),
             item(4, "Formwork - $mark (base soffit)", "m2", result.baseWidth / 1000.0 * wallLengthM)
         )
@@ -205,7 +208,7 @@ object BoqEstimator {
         lxM: Double,
         lyM: Double,
         mark: String = "Waffle slab"
-    ): List<BoqRow> = listOf(
+    ): List<BoqRow> = if (!result.assessed) emptyList() else listOf(
         item(1, "Concrete - $mark", "m3", result.concreteVolume),
         item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
@@ -288,7 +291,8 @@ object BoqEstimator {
         mark: String = "Flat slab panel"
     ): List<BoqRow> = listOf(
         item(1, "Concrete - $mark", "m3", result.concreteVolumePerPanel),
-        item(2, "Reinforcement steel - $mark", "kg", result.steelWeightPerPanel),
+        // Steel NOT AVAILABLE: the engine value is an upper bound and the flat-slab bar schedule is incomplete (bent bars, hooks, drop detailing not established).
+        item(2, "Reinforcement steel - $mark: NOT AVAILABLE (bar schedule incomplete; engine upper bound not used)", "n/a", 0.0),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
     )
 }

@@ -649,8 +649,14 @@ object PdfDrawingGenerator {
                 listOf("Mark", "Dia", "No.", "Spacing", "Length"),
                 listOf("B1", "${mainRebarDia.toInt()}mm", "$mainRebarCount", "-", "${span.toInt()}mm"),
                 listOf("S1", "${stirrupDia.toInt()}mm", "-", "${stirrupSpacing.toInt()}mm", "-")
-            ) + if (hasTopSteel && topRebarCount > 0) listOf(listOf("T1", "${topRebarDia.toInt()}mm", "$topRebarCount", "-", "${(span*0.3).toInt()}mm")) else emptyList()
+            ) + if (hasTopSteel && topRebarCount > 0) listOf(listOf("T1", "${topRebarDia.toInt()}mm", "$topRebarCount", "-", "${span.toInt()}mm")) else emptyList()
         )
+        // No computed moment envelope exists, so no honest top-bar cut-off can be drawn or
+        // scheduled: T1 runs the full span (drawn and scheduled) until an envelope-based
+        // cut-off is implemented (drawing todo).
+        if (hasTopSteel && topRebarCount > 0) {
+            canvas.drawText("Cut-off not computed, bar drawn full length", W * 0.5f, H * 0.60f + 32f + 3 * 28f + 16f, textPaint(DIM_TEXT, 12f))
+        }
 
         // Title block
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Beam Detail")
@@ -1583,7 +1589,11 @@ object PdfDrawingGenerator {
             x = 80f, y = H * 0.6f,
             data = listOf(
                 listOf("Mark", "Type", "Direction", "Spacing", "Dia"),
-                listOf("PT1", "Tendon", "X-direction", "@ ${mainSpacing.toInt()} mm", "Ø${mainDia.toInt()}mm (15.2mm strand)"),
+                // No tendon design reaches this generator (SlabInputs and generateSlabDrawingByType carry
+                // no tendon field; mainDia/mainSpacing are the mild-steel main bar values), and the plan's
+                // X-direction tendon banding is a fixed drawing convention, not a designed layout, so the
+                // whole PT1 tendon spec honestly reads "not designed" until PT design data is piped through.
+                listOf("PT1", "Tendon", "not designed", "not designed", "not designed"),
                 listOf("R1", "Mild steel", "Y-direction", "@ ${distSpacing.toInt()} mm", "Ø${distDia.toInt()}mm")
             )
         )
@@ -1689,7 +1699,8 @@ object PdfDrawingGenerator {
         longBarCount: Int, longBarDia: Double, longBarSpacing: Double,
         transBarCount: Int, transBarDia: Double, transBarSpacing: Double,
         cover: Double = 75.0,
-        soilPressureMax: Double = 0.0
+        soilPressureMax: Double = 0.0,
+        topBarCount: Int = 0, topBarDia: Double = 0.0   // engine's top (hogging) mat across the width; 0 = none. Its length is not assessed, so it is not drawn in plan
     ): Bitmap {
         val W = 1200; val H = 750
         val (bitmap, canvas) = createCanvas(W, H)
@@ -1722,7 +1733,7 @@ object PdfDrawingGenerator {
 
         // Longitudinal bars (along length)
         val barP = createPaint(REBAR_BLUE, 2f)
-        for (i in 0 until longBarCount.coerceAtMost(12)) {
+        for (i in 0 until longBarCount) {   // the engine's count, no clamp
             val by = planT + 20f + i * (fW - 40f) / maxOf(longBarCount - 1, 1)
             canvas.drawLine(planL + 5f, by, planL + fL - 5f, by, barP)
         }
@@ -1771,9 +1782,17 @@ object PdfDrawingGenerator {
 
         // Bottom bars
         val bR = maxOf(longBarDia.toFloat() * 0.3f, 3f)
-        for (i in 0 until longBarCount.coerceAtMost(8)) {
+        for (i in 0 until longBarCount) {
             val bx = secL + 12f + i * (secW - 24f) / maxOf(longBarCount - 1, 1)
             canvas.drawRebar(bx, secT + secH - 12f, bR, REBAR_BLUE)
+        }
+        // Top mat (mark 3) with the engine's count and diameter, same as the screen section
+        if (topBarCount > 0) {
+            val tR = maxOf(topBarDia.toFloat() * 0.3f, 3f)
+            for (i in 0 until topBarCount) {
+                val bx = if (topBarCount > 1) secL + 12f + i * (secW - 24f) / (topBarCount - 1) else secL + secW / 2f
+                canvas.drawRebar(bx, secT + 12f, tR, Color.parseColor("#4CAF50"))
+            }
         }
 
         canvas.drawTextCentered("SECTION A-A", secL + secW / 2f, secT - 50f, textPaint(DIM_TEXT, 18f, true))
@@ -1785,8 +1804,11 @@ object PdfDrawingGenerator {
                 listOf("Mark", "Dia", "No.", "Spacing", "Dir"),
                 listOf("L1", "${longBarDia.toInt()}mm", "$longBarCount", "${longBarSpacing.toInt()}mm", "Long"),
                 listOf("T1", "${transBarDia.toInt()}mm", "$transBarCount", "${transBarSpacing.toInt()}mm", "Trans")
-            )
+            ) + (if (topBarCount > 0) listOf(listOf("L3", "${topBarDia.toInt()}mm", "$topBarCount",
+                "${if (topBarCount > 1) ((footingWidth - 2 * cover) / (topBarCount - 1)).toInt() else footingWidth.toInt()}mm", "Top, ${com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(footingLength, cover).toInt()}" +
+                    com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topBarDia, footingThickness, cover).let { if (it > 0.0) "+${it.toInt()} hk" else "" })) else emptyList())
         )
+        if (topBarCount > 0) canvas.drawText("Top bars L3: length in mm, cover to cover + one 90 deg hook (12 phi), no cut-off. " + com.civileg.app.domain.calculations.utils.CombinedTopBar.SHORT + ". " + com.civileg.app.domain.calculations.utils.CombinedTopBar.BEND_NOTE, 80f, H * 0.58f + 32f + 3 * 28f + 24f, textPaint(DIM_TEXT, 13f, false))
 
         // Soil pressure info
         if (soilPressureMax > 0) {
@@ -3540,7 +3562,9 @@ object PdfDrawingGenerator {
     }
 
     // ========== GENERATE WALL OPENING DRAWING ==========
-    // 3 Views: 1) Wall Elevation with Opening  2) Corner Diagonal Rebar Detail  3) Lintel Cross Section
+    // Every element is driven by the calc result: opening position (offset input), lintel depth, bottom bars,
+    // stirrups and wall mesh. A row is drawn only when the engine supplied it (value > 0); nothing is invented.
+    // Views: 1) Wall elevation to scale  2) Lintel section A-A to scale  3) Schedule from the engine values.
     fun generateWallOpeningDrawing(
         wallHeight: Double,
         wallThickness: Double,
@@ -3550,60 +3574,124 @@ object PdfDrawingGenerator {
         wallLength: Double,
         fcu: Double,
         fy: Double,
-        isSafe: Boolean
+        isSafe: Boolean,
+        /** Single page verdict. Defaults derive from [isSafe]; callers pass the tri-state text. */
+        verdict: String = if (isSafe) "Result: PASS" else "Result: FAIL (see warnings in the app)",
+        openingOffsetLeft: Double? = null,
+        cover: Double = 25.0,
+        lintelDepth: Double = 0.0,
+        lintelBarDia: Double = 0.0,
+        lintelBarCount: Int = 0,
+        stirrupDia: Double = 0.0,
+        stirrupLegs: Int = 0,
+        stirrupSpacing: Double = 0.0,
+        vMeshDia: Double = 0.0,
+        vMeshSpacing: Double = 0.0,
+        hMeshDia: Double = 0.0,
+        hMeshSpacing: Double = 0.0,
+        spanToDepth: Double = 0.0,
+        codeLabel: String = "ECP 203-2025",
+        /** Strength label for the schedule: "f'cu" on ECP, "f'c" on ACI/SBC. */
+        fcLabel: String = "f'cu"
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
         val outlineP = createPaint(Color.WHITE, 2f)
         val fillConc = fillPaint(CONCRETE)
-        val rebarP = createPaint(REBAR_BLUE, 2.5f)
+        val rebarP = createPaint(REBAR_BLUE, 3f)
+        val stirrupP = createPaint(STIRRUP, 1.5f)
         val titleP = textPaint(Color.CYAN, 18f, true)
-        val dimP = textPaint(Color.WHITE, 12f, false)
+        val textP = textPaint(Color.WHITE, 14f, false)
 
-        // View 1: Wall Elevation (Top Half)
-        val elevL = 60f; val elevT = 60f; val elevW = 420f; val elevH = 340f
-        canvas.drawRect(elevL, elevT, elevL + elevW, elevT + elevH, fillConc)
-        canvas.drawRect(elevL, elevT, elevL + elevW, elevT + elevH, outlineP)
+        // Title and the single verdict for the page.
+        // Vertical budget: title baseline 34 (18f -> bottom ~39), verdict baseline 62 (16f -> bottom ~66),
+        // view-1 label baseline 96 (18f -> top ~78, bottom ~100), wall box top 112: nothing touches.
+        canvas.drawText("Wall Opening Detail  |  $codeLabel", 40f, 34f, titleP)
+        val verdictColor = when {
+            verdict.contains("PASS") -> Color.parseColor("#2ECC71")
+            verdict.contains("FAIL") -> Color.parseColor("#E74C3C")
+            else -> Color.parseColor("#F39C12") // NOT ASSESSED: neutral amber
+        }
+        val verdictP = textPaint(verdictColor, 16f, true)
+        canvas.drawText(verdict, 40f, 62f, verdictP)
 
-        // Opening Hole
-        val opW = (openingWidth / wallLength * elevW).toFloat().coerceIn(60f, elevW * 0.6f)
-        val opH = (openingHeight / wallHeight * elevH).toFloat().coerceIn(50f, elevH * 0.6f)
-        val opL = elevL + (elevW - opW) / 2f
-        val opT = elevT + elevH - (openingFromBase / wallHeight * elevH).toFloat() - opH
-        canvas.drawRect(opL, opT, opL + opW, opT + opH, fillPaint(BG_COLOR))
-        canvas.drawRect(opL, opT, opL + opW, opT + opH, createPaint(Color.YELLOW, 2f))
+        // ── View 1: elevation to scale ─────────────────────────────────────
+        val boxL = 60f; val boxT = 112f; val boxW = 560f; val boxH = 238f
+        val sc = minOf(boxW / wallLength, boxH / wallHeight).toFloat()
+        val wW = (wallLength * sc).toFloat(); val wH = (wallHeight * sc).toFloat()
+        val wL = boxL + (boxW - wW) / 2f; val wT = boxT
+        canvas.drawRect(wL, wT, wL + wW, wT + wH, fillConc)
+        val offset = openingOffsetLeft ?: ((wallLength - openingWidth) / 2.0)
+        val oL = wL + (offset * sc).toFloat()
+        val oW = (openingWidth * sc).toFloat()
+        val oH = (openingHeight * sc).toFloat()
+        val oT = wT + wH - ((openingFromBase + openingHeight) * sc).toFloat()
+        canvas.drawRect(oL, oT, oL + oW, oT + oH, fillPaint(BG_COLOR))
+        canvas.drawRect(oL, oT, oL + oW, oT + oH, createPaint(Color.YELLOW, 2f))
+        canvas.drawRect(wL, wT, wL + wW, wT + wH, outlineP)
 
-        // Diagonal Rebar at corners
-        val diagL = 25f
-        canvas.drawLine(opL, opT, opL - diagL, opT - diagL, rebarP)
-        canvas.drawLine(opL + opW, opT, opL + opW + diagL, opT - diagL, rebarP)
-        canvas.drawLine(opL, opT + opH, opL - diagL, opT + opH + diagL, rebarP)
-        canvas.drawLine(opL + opW, opT + opH, opL + opW + diagL, opT + opH + diagL, rebarP)
+        // Lintel zone: the wall strip above the opening, from the opening head to the wall top
+        val lintelH = if (lintelDepth > 0.0) lintelDepth else (wallHeight - openingFromBase - openingHeight)
+        if (lintelBarCount > 0 && lintelBarDia > 0.0) {
+            val barY = oT - ((cover + maxOf(stirrupDia, 0.0) + lintelBarDia / 2.0) * sc).toFloat().coerceAtLeast(0f)
+            // stirrups at the engine spacing over the opening width
+            if (stirrupSpacing > 0.0) {
+                val step = (stirrupSpacing * sc).toFloat().coerceAtLeast(3f)
+                var x = oL + (cover * sc).toFloat()
+                val top = wT + (cover * sc).toFloat()
+                while (x <= oL + oW - (cover * sc).toFloat() + 0.1f) {
+                    canvas.drawLine(x, top, x, oT - (cover * sc).toFloat(), stirrupP)
+                    x += step
+                }
+            }
+            canvas.drawLine(oL, barY, oL + oW, barY, rebarP)
+        }
 
-        canvas.drawText("View 1: Wall Elevation & Opening", elevL, elevT - 15f, titleP)
+        // Dimensions: two rows below the wall (offset, then overall length); sizes inside/right so nothing overprints
+        if (oL - wL > 60f) canvas.drawHDim(wL, oL, wT + wH, "${offset.toInt()}", 18f)
+        canvas.drawHDim(wL, wL + wW, wT + wH, "L = ${wallLength.toInt()} mm", 70f)
+        canvas.drawVDim(wT, wT + wH, wL + wW, "H = ${wallHeight.toInt()} mm", 30f)
+        if (oW > 120f && oH > 40f) {
+            canvas.drawText("${openingWidth.toInt()} x ${openingHeight.toInt()}", oL + 8f, oT + oH / 2f, textP)
+        }
+        canvas.drawText("View 1: Wall Elevation (opening offset ${offset.toInt()} mm from left end)", 60f, 96f, titleP)
 
-        // View 2: Corner Detail Section A-A (Bottom Left)
-        val sec1L = 60f; val sec1T = 460f; val sec1W = 320f; val sec1H = 280f
-        canvas.drawRect(sec1L, sec1T, sec1L + sec1W, sec1T + sec1H, fillConc)
-        canvas.drawRect(sec1L, sec1T, sec1L + sec1W, sec1T + sec1H, outlineP)
-        val cX = sec1L + 80f; val cY = sec1T + 80f
-        canvas.drawRect(sec1L, sec1T, cX, cY, fillPaint(BG_COLOR))
-        canvas.drawRect(sec1L, sec1T, cX, cY, createPaint(Color.YELLOW, 2f))
-        canvas.drawLine(cX, cY, cX + 80f, cY + 80f, createPaint(SECONDARY_RED, 3.5f))
-        canvas.drawText("View 2: Corner Diagonal Bar (Section A-A)", sec1L, sec1T - 15f, titleP)
+        // ── View 2: lintel section to scale ───────────────────────────────
+        val secL = 70f; val secT = 480f; val secBoxW = 260f; val secBoxH = 230f
+        canvas.drawText("View 2: Lintel Section", secL, secT - 14f, titleP)
+        val sc2 = minOf(secBoxW / wallThickness, secBoxH / lintelH).toFloat()
+        val bW2 = (wallThickness * sc2).toFloat(); val hH2 = (lintelH * sc2).toFloat()
+        val bx = secL + (secBoxW - bW2) / 2f
+        canvas.drawRect(bx, secT, bx + bW2, secT + hH2, fillConc)
+        canvas.drawRect(bx, secT, bx + bW2, secT + hH2, outlineP)
+        val cv = (cover * sc2).toFloat()
+        if (stirrupDia > 0.0) {
+            canvas.drawRect(bx + cv, secT + cv, bx + bW2 - cv, secT + hH2 - cv, createPaint(STIRRUP, 2f))
+        }
+        if (lintelBarCount > 0 && lintelBarDia > 0.0) {
+            val r = (lintelBarDia / 2.0 * sc2).toFloat().coerceAtLeast(3f)
+            val inset = cv + (stirrupDia * sc2).toFloat() + r
+            val y = secT + hH2 - inset
+            val x0 = bx + inset; val x1 = bx + bW2 - inset
+            for (i in 0 until lintelBarCount) {
+                val x = if (lintelBarCount == 1) (x0 + x1) / 2f else x0 + (x1 - x0) * i / (lintelBarCount - 1)
+                canvas.drawRebar(x, y, r, REBAR_BLUE)
+            }
+        }
+        canvas.drawHDim(bx, bx + bW2, secT + hH2, "b = ${wallThickness.toInt()}", 16f)
+        canvas.drawVDim(secT, secT + hH2, bx + bW2, "h = ${lintelH.toInt()}", 12f)
 
-        // View 3: Lintel Beam Section B-B (Bottom Right)
-        val sec2L = 440f; val sec2T = 460f; val sec2W = 300f; val sec2H = 280f
-        canvas.drawRect(sec2L, sec2T, sec2L + sec2W, sec2T + sec2H, fillConc)
-        canvas.drawRect(sec2L, sec2T, sec2L + sec2W, sec2T + sec2H, outlineP)
-        // Stirrup
-        canvas.drawRect(sec2L + 30f, sec2T + 30f, sec2L + sec2W - 30f, sec2T + sec2H - 30f, createPaint(STIRRUP, 2f))
-        // Rebar dots
-        canvas.drawRebar(sec2L + 40f, sec2T + 40f, 6f, REBAR_BLUE)
-        canvas.drawRebar(sec2L + sec2W - 40f, sec2T + 40f, 6f, REBAR_BLUE)
-        canvas.drawRebar(sec2L + 40f, sec2T + sec2H - 40f, 6f, REBAR_BLUE)
-        canvas.drawRebar(sec2L + sec2W - 40f, sec2T + sec2H - 40f, 6f, REBAR_BLUE)
-        canvas.drawText("View 3: Lintel Section B-B", sec2L, sec2T - 15f, titleP)
+        // ── View 3: schedule (engine values only) ─────────────────────────
+        val tx = 430f; var ty = secT + 6f
+        canvas.drawText("View 3: Schedule", tx, secT - 14f, titleP)
+        fun row(text: String) { canvas.drawText(text, tx, ty, textP); ty += 22f }
+        row("$fcLabel = ${"%.0f".format(fcu)} MPa,  fy = ${"%.0f".format(fy)} MPa")
+        if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
+        if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
+        if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
+        if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
+        if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
+        if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Wall Opening Detail")
         return bitmap
@@ -3684,6 +3772,7 @@ object PdfDrawingGenerator {
         phi: Double,
         qUlt: Double,
         qAllow: Double,
+        qMin: Double = Double.NaN,
         gwt: Double,
         isSafe: Boolean
     ): Bitmap {
@@ -3694,12 +3783,23 @@ object PdfDrawingGenerator {
         val labelP = textPaint(Color.WHITE, 13f, false)
 
         // View 1: Foundation Plan View (Top Left)
+        // Same convention as the in-app sheet (ProfessionalSoilStructureDrawing): L horizontal, B vertical,
+        // rectangle scaled to the real L:B proportions inside the 320px box, column block centred.
         val pL = 60f; val pT = 60f; val pW = 320f; val pH = 320f
-        canvas.drawRect(pL, pT, pL + pW, pT + pH, fillPaint(CONCRETE))
-        canvas.drawRect(pL, pT, pL + pW, pT + pH, outlineP)
-        canvas.drawRect(pL + 100f, pT + 100f, pL + 220f, pT + 220f, fillPaint(CONCRETE_SIDE))
-        canvas.drawHDim(pL, pL + pW, pT + pH + 20f, "B = ${"%.2f".format(width)} m")
-        canvas.drawVDim(pL - 20f, pT, pT + pH, "L = ${"%.2f".format(length)} m")
+        val safeL = if (length > 0.0) length else 1.0
+        val safeB = if (width > 0.0) width else 1.0
+        val planScale = pW / maxOf(safeL, safeB).toFloat()
+        val drawL = (safeL * planScale).toFloat()
+        val drawB = (safeB * planScale).toFloat()
+        val planX = pL + (pW - drawL) / 2f
+        val planY = pT + (pH - drawB) / 2f
+        canvas.drawRect(planX, planY, planX + drawL, planY + drawB, fillPaint(CONCRETE))
+        canvas.drawRect(planX, planY, planX + drawL, planY + drawB, outlineP)
+        val colW = minOf(120f, drawL * 0.4f); val colH = minOf(120f, drawB * 0.4f)
+        canvas.drawRect(planX + (drawL - colW) / 2f, planY + (drawB - colH) / 2f,
+            planX + (drawL + colW) / 2f, planY + (drawB + colH) / 2f, fillPaint(CONCRETE_SIDE))
+        canvas.drawHDim(planX, planX + drawL, pT + pH + 20f, "L = ${"%.2f".format(length)} m")
+        canvas.drawVDim(pL - 20f, planY, planY + drawB, "B = ${"%.2f".format(width)} m")
         canvas.drawText("View 1: Foundation Plan", pL, pT - 20f, titleP)
 
         // View 2: Soil Profile & Water Table (Top Right)
@@ -3709,29 +3809,53 @@ object PdfDrawingGenerator {
         // Foundation block embedded
         canvas.drawRect(sL + 80f, sT + 80f, sL + 240f, sT + 160f, fillPaint(CONCRETE))
         canvas.drawRect(sL + 80f, sT + 80f, sL + 240f, sT + 160f, outlineP)
-        // Water Table Line
-        val gwtY = sT + 200f
-        canvas.drawLine(sL, gwtY, sL + sW, gwtY, createPaint(WATER_BLUE, 3f))
-        canvas.drawText("▼ GWT", sL + 20f, gwtY - 10f, textPaint(Color.CYAN, 14f, true))
+        // Water Table Line - drawn only when the caller supplies a depth (NaN/blank: omitted, never invented).
+        // Placed by the gwt argument against the embedment depth: the foundation block spans ground (sT+80) to base (sT+160) over `depth` metres.
+        if (!gwt.isNaN() && gwt > 0.0 && depth > 0.0) {
+            val gwtY = sT + 80f + (gwt / depth).toFloat() * 80f
+            if (gwtY in sT + 10f..sT + sH - 10f) {
+                canvas.drawLine(sL, gwtY, sL + sW, gwtY, createPaint(WATER_BLUE, 3f))
+                canvas.drawText("▼ GWT = ${"%.1f".format(gwt)} m", sL + 20f, gwtY - 10f, textPaint(Color.CYAN, 14f, true))
+            }
+        }
         canvas.drawText("View 2: Soil Profile & GWT", sL, sT - 20f, titleP)
 
         // View 3: Contact Pressure Diagram (Bottom)
         val qL = 60f; val qT = 460f; val qW = 700f; val qH = 260f
         canvas.drawRect(qL, qT, qL + qW, qT + qH, fillPaint(BG_COLOR))
         canvas.drawRect(qL, qT, qL + qW, qT + qH, outlineP)
-        // Trapezoid Pressure
+        canvas.drawText("View 3: Contact Pressure & Capacity", qL, qT - 15f, titleP)
+        // Scaled pressure diagram: heights are proportional to the pressures. q_allow is the
+        // reference line at 100px above the baseline; q_max/q_min scale against it. The engine
+        // reports a maximum contact pressure, not an ultimate capacity: labels read q_max/q_min.
+        // q_min < 0 (uplift) dips below the baseline - drawn as computed, never clamped.
+        val baseY = qT + 200f
+        val diagL = qL + 100f; val diagR = qL + 600f
+        canvas.drawLine(diagL - 20f, baseY, diagR + 20f, baseY, createPaint(Color.WHITE, 2f))
+        val hasAllow = !qAllow.isNaN() && qAllow > 0.0
+        val pxPerKpa = if (hasAllow) (100f / qAllow).toFloat() else (100f / maxOf(qUlt, 1.0)).toFloat()
+        val qMinVal = if (qMin.isNaN()) qUlt else qMin
+        if (hasAllow) {
+            val allowY = baseY - 100f
+            val dashP = createPaint(Color.YELLOW, 2f)
+            dashP.pathEffect = android.graphics.DashPathEffect(floatArrayOf(12f, 8f), 0f)
+            canvas.drawLine(diagL - 20f, allowY, diagR + 20f, allowY, dashP)
+        }
+        val yMax = baseY - (qUlt * pxPerKpa).toFloat()
+        val yMin = baseY - (qMinVal * pxPerKpa).toFloat()
         val qPath = Path().apply {
-            moveTo(qL + 100f, qT + 60f)
-            lineTo(qL + 600f, qT + 60f)
-            lineTo(qL + 600f, qT + 180f)
-            lineTo(qL + 100f, qT + 180f)
+            moveTo(diagL, baseY)
+            lineTo(diagR, baseY)
+            lineTo(diagR, yMax)
+            lineTo(diagL, yMin)
             close()
         }
         canvas.drawPath(qPath, fillPaint(Color.argb(120, 74, 144, 217)))
         canvas.drawPath(qPath, createPaint(REBAR_BLUE, 2.5f))
-        canvas.drawText("View 3: Contact Pressure & Capacity", qL, qT - 15f, titleP)
-        canvas.drawText("q_ult = ${"%.1f".format(qUlt)} kN/m²", qL + 120f, qT + 100f, labelP)
-        canvas.drawText("q_allow = ${"%.1f".format(qAllow)} kN/m²", qL + 120f, qT + 140f, labelP)
+        canvas.drawText("q_max = ${"%.1f".format(qUlt)} kN/m²", diagR + 10f, yMax + 5f, labelP)
+        if (!qMin.isNaN()) canvas.drawText("q_min = ${"%.1f".format(qMinVal)} kN/m²", qL + 10f, yMin + 5f, labelP)
+        if (hasAllow) canvas.drawText("q_allow = ${"%.1f".format(qAllow)} kN/m²", diagR + 10f, baseY - 100f - 6f, labelP)
+        else canvas.drawText("q_allow not entered", diagR + 10f, baseY - 100f, labelP)
 
         drawTitleBlock(canvas, W - 280f, H - 60f, 280f, 60f, "Soil Bearing Detail")
         return bitmap

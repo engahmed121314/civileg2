@@ -53,7 +53,11 @@ sealed class SlabType(val displayName: String, val codeReference: String) : Parc
         val ribSpacing: Double,
         val shortSpan: Double,
         val longSpan: Double,
-        val supportConditions: @RawValue SlabSupportConditions
+        val supportConditions: @RawValue SlabSupportConditions,
+        /** Optional positive strip moment kNm/m and adopted web section data. All three or none. */
+        val analysisMomentKnMPerM: Double? = null,
+        val adoptedEffectiveDepthMm: Double? = null,
+        val adoptedSteelAreaMm2PerRib: Double? = null
     ) : SlabType("Waffle Slab", "ACI 318-8.4 / ECP 203-6.4")
     
     @Parcelize
@@ -141,8 +145,24 @@ data class SlabDesignResult(
      * hordi engine performs a deflection check. The absence is explicit, not
      * a silent pass — even with a declared bond class. */
     val serviceabilityAssessed: Boolean = false,
+    /** Structured: TRUE when an actually assessed check failed (flexure, shear, geometry,
+     * adopted steel, or a declared deflection check). FALSE when every assessed check passed
+     * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */
+    val assessedFailure: Boolean? = null,
+    /** TRUE when utilizationRatio holds the engine's fixed marker value (2.0) instead of a measured
+     * ratio: the result failed a check that has no ratio (for example a bar layout that does not fit
+     * the rib) or a ratio could not be formed. The numeric value is unchanged for existing consumers;
+     * displays must show "n/a" for it, not a percentage. Default FALSE: every other result carries a
+     * measured ratio. */
+    val utilizationIsFailureMarker: Boolean = false,
+    /** With utilizationIsFailureMarker: the real max(shear, steel-area) ratio when the engine could
+     * form one (a genuine overload still reads as its percentage), else null. NULL elsewhere. */
+    val utilizationMeasuredRatio: Double? = null,
+    /** With utilizationIsFailureMarker: the failed check by name with its clause or reference, so the
+     * n/a display is never anonymous. NULL when no marker or the engine could not name one. */
+    val utilizationMarkerCheck: String? = null,
     /** Secondary/distribution reinforcement perpendicular to the main steel of a
-     * one-way slab, ECP 203-2025 6-2-1-2-3 item 7 (printed p.6-7): not less than
+     * one-way slab, ECP 203-2025 6-2-1-2-3 item 7: not less than
      * 1/5 of the main steel and not fewer than 4 bars/m. 0.0 when not applicable
      * (two-way strips: both directions are main steel) or not implemented. */
     val secondaryReinforcement: Double = 0.0,
@@ -170,7 +190,8 @@ data class AdvancedSlabResult(
     val inventoryAnalysis: InventoryAnalysisResult?,
     val postTensionCalculations: PostTensionCalculations?,
     val warnings: List<String>,
-    val codeNotes: List<String>
+    val codeNotes: List<String>,
+    val waffleReview: WaffleCodeReview? = null
 ) : Parcelable
 
 @Parcelize
@@ -192,3 +213,34 @@ data class BarLayout(
 
 @Parcelize
 enum class BarDirection : Parcelable { SHORT, LONG, BOTH, DIAGONAL }
+
+/** Sourced partial two-way-joist review, never a complete panel design or fabrication schedule. */
+@Parcelize
+data class WaffleReviewCheck(val name: String, val actual: Double, val limit: Double, val unit: String, val passed: Boolean, val source: String) : Parcelable
+
+@Parcelize
+data class WaffleSectionReview(
+    val momentPerRibKnM: Double,
+    val effectiveDepthMm: Double,
+    val steelAreaMm2: Double,
+    val beta1: Double,
+    val compressionBlockMm: Double,
+    val neutralAxisMm: Double,
+    val tensileStrain: Double,
+    val phi: Double,
+    val phiMnKnM: Double,
+    val passed: Boolean
+) : Parcelable
+
+@Parcelize
+data class WaffleCodeReview(
+    val referenceLabel: String,
+    val geometryChecks: List<WaffleReviewCheck>,
+    val toppingTemperatureMinimumMm2PerM: Double,
+    val toppingTemperatureMaxSpacingMm: Double,
+    val section: WaffleSectionReview? = null,
+    val notes: List<String> = emptyList()
+) : Parcelable {
+    val hasFailure: Boolean get() = geometryChecks.any { !it.passed } || section?.passed == false
+    val assessment: String get() = if (hasFailure) "FAIL" else "INCOMPLETE"
+}

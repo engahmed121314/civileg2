@@ -120,12 +120,18 @@ data class FootingDesignResult(
     val maxSoilPressure: Double,        // kPa (مع العزم)
     val reinforcement: ReinforcementResult,
     val punchingShearCheck: ShearCheckResult,
+    /** One-way shear at d/2 from the column face, when the engine computes it (ECP combined today). Null = the engine does not expose it,
+     *  and the screen must not invent a row for it. */
+    val oneWayShearCheck: ShearCheckResult? = null,
     val isSafe: Boolean,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
     // Combined footings: hogging (top) steel at columns and per-column transverse strips
     val topReinforcement: ReinforcementResult? = null,
-    val transverseReinforcement: List<ReinforcementResult> = emptyList()
+    val transverseReinforcement: List<ReinforcementResult> = emptyList(),
+    /** Required checks that could not be computed (no verified method). Non-empty = preliminary result: isSafe covers only the
+     *  computed checks, a computed failure still gives isSafe = false and outranks this list. */
+    val assessmentIncomplete: List<String> = emptyList()
 )
 
 enum class FootingDirection { SHORT, LONG }

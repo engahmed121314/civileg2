@@ -2,6 +2,8 @@ package com.civileg.app.domain.calculations.sbc
 
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.usecases.AnalyzeRebarInventory
 import kotlin.math.*
@@ -43,6 +45,7 @@ class SBCAdvancedBeam {
         private const val EC_COEFFICIENT = 4700.0  // معامل مرونة الخرسانة - SBC 304 §19.2.2.1
 
         // أقطار الأسياخ المتاحة حسب SBC (النظام المتري المعتمد في السعودية)
+        // Available bar sizes (app list), NOT a code value. Single place: edit here to set the sizes sold in the user market.
         private val SBC_BAR_DIAMETERS = listOf(10.0, 12.0, 16.0, 20.0, 25.0, 28.0, 32.0, 36.0, 40.0)
 
         // معاملات عزم الانحناء للمقاطع الحرجة - SBC 304 §6.5 / ACI 318-6.5
@@ -286,7 +289,10 @@ class SBCAdvancedBeam {
         liveLoad: Double,
         span: Double,
         inventory: RebarInventory?,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
+        dShiftMm: Double = 0.0,
+        fitPass: Int = 0
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("loadCombination", loadCombination)
@@ -315,7 +321,7 @@ class SBCAdvancedBeam {
 
         // === حساب الأبعاد الإجمالية للمقطع تي ===
         val totalDepth = webDepth + flangeThickness  // mm
-        val effectiveDepth = totalDepth - SBC_COVER_CORROSIVE - 10.0 - 12.0  // mm
+        val effectiveDepth = totalDepth - SBC_COVER_CORROSIVE - 10.0 - 12.0 - dShiftMm  // mm (dShiftMm: steel centroid shift when the bars need >1 row)
 
         // === تحويل مقاومة المكعب إلى أسطوانة ===
         val fcPrime = 0.8 * fcu
@@ -365,7 +371,8 @@ class SBCAdvancedBeam {
                 totalDepth = totalDepth,
                 designMoment = maxMoment,
                 loadCombination = loadCombination,
-                astRequired = astRequired
+                astRequired = astRequired,
+                layoutWidth = webWidth
             )
         } else {
             // المحور المحايد في الكورسة - تصميم كمرة تي حقيقي
@@ -407,9 +414,21 @@ class SBCAdvancedBeam {
                 isTrueTBeam = true,
                 flangeWidth = effectiveFlangeWidth,
                 flangeThickness = flangeThickness,
-                flangeForce = flangeForce
+                flangeForce = flangeForce,
+                layoutWidth = webWidth
             )
         }
+
+        // Bars sit in the web, in rows (BeamBarLayout). More than one row moves the steel centroid: d is reduced by that
+        // shift and the whole design is run again with it, until the shift stops changing.
+        val fitLayout = BeamRowFit.layout(BeamBarLayout.Code.SBC_ACI, webWidth, flexureResult.barDiameter.toInt(), flexureResult.numberOfBars, SBC_COVER_CORROSIVE + 10.0)
+        val rowShift = BeamRowFit.shiftMm(fitLayout)
+        if (kotlin.math.abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
+            return designTBeam(flangeWidth, flangeThickness, webWidth, webDepth, fcu, fy, deadLoad, liveLoad, span, inventory, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
+        }
+        val fitConverged = kotlin.math.abs(rowShift - dShiftMm) <= 0.5
+        if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
+        if (dShiftMm > 0.5) codeNotes.add("Bars need ${fitLayout.rows.size} rows: d reduced by ${"%.0f".format(dShiftMm)} mm to the steel centroid and the design repeated with it")
 
         // === تصميم القص ===
         val shearResult = baseBeam.calculateShearReinforcement(
@@ -464,7 +483,7 @@ class SBCAdvancedBeam {
             developmentLengthCheck = devLength,
             warnings = warnings + flexureResult.warnings,
             codeNotes = codeNotes + flexureResult.codeNotes
-        )
+        ).let { r -> if (fitConverged) r else r.copy(flexureResult = r.flexureResult.copy(isSafe = false)) }
     }
 
     /**
@@ -483,22 +502,22 @@ class SBCAdvancedBeam {
         isTrueTBeam: Boolean = false,
         flangeWidth: Double = 0.0,
         flangeThickness: Double = 0.0,
-        flangeForce: Double = 0.0
+        flangeForce: Double = 0.0,
+        /** Width the bars are laid out in: the web width (the bars sit in the web, not in the flange). */
+        layoutWidth: Double = width
     ): ReinforcementResult {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         val fcPrime = 0.8 * fcu
 
-        // اختيار القطر المناسب
-        val availableBars = SBC_BAR_DIAMETERS
-        var selectedBarDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            ceil(astRequired / area) <= 8
-        } ?: 20.0
-
+        // Bars by the web width in rows: clear spacing and layer gap per SBC 304-CR 2018 25.2.1 and 25.2.2 (BeamBarLayout).
+        // No count cap (the old coerceIn(2, 12) could provide less steel than required).
+        val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, layoutWidth, astRequired, SBC_COVER_CORROSIVE + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 8)
+        val selectedBarDia = pick.dia.toDouble()
         val barArea = PI * selectedBarDia * selectedBarDia / 4
-        val numberOfBars = ceil(astRequired / barArea).toInt().coerceIn(2, 12)
+        val numberOfBars = pick.count
         val astProvided = numberOfBars * barArea
+        pick.layout.problem?.let { warnings.add(it) } ?: codeNotes.add("Bar layout: ${pick.layout.sentence}")
 
         // حساب السعة الفعلية
         val aActual = if (fcPrime > 0 && (if (isTrueTBeam) width else flangeWidth) > 0) {
@@ -544,7 +563,7 @@ class SBCAdvancedBeam {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0,
+            isSafe = utilizationRatio <= 1.0 && pick.layout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes
@@ -584,7 +603,10 @@ class SBCAdvancedBeam {
         fy: Double,
         deadLoad: Double,
         liveLoad: Double,
-        loadCombination: LoadCombination
+        loadCombination: LoadCombination,
+        /** Steel-centroid shift from a multi-row layout (mm); set by the function itself when it runs again. */
+        dShiftMm: Double = 0.0,
+        fitPass: Int = 0
     ): AdvancedBeamResult {
         // ── InputGuard (ADR-010) — SBC 304 ──
         InputGuard.notNull("loadCombination", loadCombination)
@@ -600,7 +622,7 @@ class SBCAdvancedBeam {
         val codeNotes = mutableListOf<String>()
 
         val fcPrime = 0.8 * fcu
-        val effectiveDepth = depth - SBC_COVER_CORROSIVE - 10.0 - 12.0
+        val effectiveDepth = depth - SBC_COVER_CORROSIVE - 10.0 - 12.0 - dShiftMm   // dShiftMm: steel centroid shift when the bars need >1 row
 
         // === فحص معايير الكمرة العميقة - SBC 304 §18.10.1 ===
         val deepBeamCheck = checkDeepBeamCriteria(span, depth, effectiveDepth)
@@ -652,13 +674,22 @@ class SBCAdvancedBeam {
         codeNotes.add("SBC 304 §18.10.4: Min vertical reinf = ${"%.0f".format(minVertReinfPerFace)} mm²/m per face")
 
         // اختيار سيخ الشد الرئيسي
-        val selectedDia = SBC_BAR_DIAMETERS.firstOrNull {
-            val area = PI * it * it / 4
-            ceil(astRequired / area) <= 6
-        } ?: 20.0
-
+        // Bars by the beam width in rows (BeamBarLayout, SBC 304-CR 2018 25.2.1 and 25.2.2); no count cap
+        // (the old coerceIn(2, 8) could provide less steel than required). More than one row moves the steel centroid:
+        // d is reduced by that shift and the design is run again with it.
+        val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, astRequired, SBC_COVER_CORROSIVE + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 6)
+        val rowShift = BeamRowFit.shiftMm(pick.layout)
+        if (kotlin.math.abs(rowShift - dShiftMm) > 0.5 && fitPass < 5) {
+            return designDeepBeam(span, width, depth, fcu, fy, deadLoad, liveLoad, loadCombination, dShiftMm = rowShift, fitPass = fitPass + 1)
+        }
+        val fitConverged = kotlin.math.abs(rowShift - dShiftMm) <= 0.5
+        val layoutOk = fitConverged && pick.layout.ok
+        pick.layout.problem?.let { warnings.add(it) } ?: codeNotes.add("Bar layout: ${pick.layout.sentence}")
+        if (!fitConverged) warnings.add("The bar rows and the effective depth do not settle: more steel needs more rows, which lowers d. The section is too small for this moment; the numbers shown are not a design.")
+        if (dShiftMm > 0.5) codeNotes.add("Bars need ${pick.layout.rows.size} rows: d reduced by ${"%.0f".format(dShiftMm)} mm to the steel centroid and the design repeated with it")
+        val selectedDia = pick.dia.toDouble()
         val barArea = PI * selectedDia * selectedDia / 4
-        val numberOfBars = ceil(astRequired / barArea).toInt().coerceIn(2, 8)
+        val numberOfBars = pick.count
         val astProvided = numberOfBars * barArea
 
         // حساب السعة
@@ -719,7 +750,7 @@ class SBCAdvancedBeam {
             numberOfBars = numberOfBars,
             tiesDiameter = stirrupDia,
             tiesSpacing = stirrupSpacing,
-            isSafe = utilizationRatio <= 1.0,
+            isSafe = utilizationRatio <= 1.0 && layoutOk,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes
@@ -1705,28 +1736,23 @@ class SBCAdvancedBeam {
             if (dia == selectedDia) continue
 
             val area = PI * dia * dia / 4.0
-            val numBars = ceil(astRequired / area).toInt().coerceIn(2, 12)
+            // Laid out by the width: SBC 304-CR 2018 25.2.1 and 25.2.2 (BeamBarLayout); no count cap.
+            // More than one row moves the steel centroid, so d for this alternative is reduced by that shift.
+            val numBars = ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
             val asProv = numBars * area
-
-            // التحقق من التباعد
-            val clearSpacing = if (numBars > 1) {
-                (width - 2 * SBC_COVER_CORROSIVE - numBars * dia) / (numBars - 1)
-            } else {
-                width - 2 * SBC_COVER_CORROSIVE
-            }
-
-            val minSpacing = maxOf(25.0, dia)
-            if (clearSpacing < minSpacing) continue
+            val lay = BeamRowFit.layout(BeamBarLayout.Code.SBC_ACI, width, dia.toInt(), numBars, SBC_COVER_CORROSIVE + 10.0)
+            if (!lay.ok) continue
+            val dAlt = effectiveDepth - BeamRowFit.shiftMm(lay)
 
             // حساب السعة
             val aBlock = if (fcPrime > 0) asProv * fy / (0.85 * fcPrime * width) else 0.0
-            val Mn = asProv * fy * (effectiveDepth - aBlock / 2.0)
+            val Mn = asProv * fy * (dAlt - aBlock / 2.0)
             val capacity = PHI_FLEXURE * Mn / 1e6  // kN.m
             val utilization = if (capacity > 0) designMoment / capacity else 2.0
 
             // التحقق من النسبة القصوى
             val beta1 = calculateBeta1(fcPrime)
-            val rhoProv = asProv / (width * effectiveDepth)
+            val rhoProv = asProv / (width * dAlt)
             val rhoMax = 0.85 * beta1 * (fcPrime / fy) * 0.375
             if (rhoProv > rhoMax) continue
 

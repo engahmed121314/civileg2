@@ -231,14 +231,11 @@ class ACIStaircase : StaircaseDesign {
         // Required steel area
         var astRequired = rho * b * d
 
-        // Minimum steel per ACI 318 Table 24.4.3.2 (Shrinkage & Temp)
-        // - fy < 420 MPa: 0.0020
-        // - fy ≥ 420 MPa: max(0.0018 * 420 / fy, 0.0014)
-        val minSteelRatio = if (input.fy < 420.0) {
-            0.0020
-        } else {
-            max(0.0018 * 420.0 / input.fy, 0.0014)
-        }
+        // Minimum flexural steel, ACI 318-14 Table 7.6.1.1, As,min for nonprestressed one-way slabs
+        // (Ag = b x h):
+        // - deformed bars, fy < 420 MPa: 0.0020 Ag
+        // - deformed bars, fy >= 420 MPa: greater of 0.0018 x 420 / fy and 0.0014, times Ag
+        val minSteelRatio = minSteelRatioFor(input.fy)
         val minSteelArea = minSteelRatio * b * waistThickness
 
         if (astRequired < minSteelArea) {
@@ -261,29 +258,32 @@ class ACIStaircase : StaircaseDesign {
         run {
             val ag = b * waistThickness
             val providedRatioAg = mainRebarArea / ag
-            val tableRatio = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
             safetyChecks.add(StairSafetyCheck(
                 name = "Minimum main steel (ACI Table 7.6.1.1)",
-                value = tableRatio, limit = providedRatioAg, unit = "",
-                isSafe = providedRatioAg >= tableRatio - 1e-9,
-                description = "ACI 318M-14 Table 7.6.1.1: As,min = ${"%.4f".format(tableRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(tableRatio * 100)}%"
+                value = minSteelRatio, limit = providedRatioAg, unit = "",
+                isSafe = providedRatioAg >= minSteelRatio - 1e-9,
+                description = "ACI 318M-14 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
             ))
         }
 
-        // حديد التوزيع = 20% من الرئيسي (ACI)
-        val distAreaRequired = 0.2 * mainRebarArea
-        val distAreaMin = 0.0018 * b * waistThickness
-        val distAreaFinal = max(distAreaRequired, distAreaMin)
-        val distributionRebar = selectDistBars(distAreaFinal, input.stairWidth)
-        val distributionRebarArea = parseDistBarArea(distributionRebar, input.stairWidth)
+        // Distribution bars are shrinkage and temperature steel only: ACI 318-14 7.6.4.1 (one-way slabs) sends to
+        // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-3-2 item 7); no ACI
+        // clause supplies it, so it is not used.
+        // ACI 318-14 Table 24.4.3.2: same ratios as Table 7.6.1.1,
+        // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
+        val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
+        // distAreaFinal is mm2 per metre of flight length; the bars run across the width and are spaced along the flight.
+        val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
+        val distributionRebarArea = parseDistBarArea(distributionRebar)
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
-        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²)")
+        codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
+        codeNotes.add("Deflection check is not computed; this result is not a full verification")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
         // Vc per ACI 22.5.5.1: Vc = 0.17λ√(f'c) × b × d
-        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N (λ = 1.0 for normal weight)
+        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N, ACI 318-14 Eq. 22.5.5.1 (lambda = 1.0 normal weight)
         val phiVc = PHI_SHEAR * Vc / 1000.0  // kN
 
         // Maximum shear per ACI 22.5.1.2
@@ -346,12 +346,12 @@ class ACIStaircase : StaircaseDesign {
         }
 
         // ========== 7. فحص الانحراف ==========
-        // Source: ACI 318M-14 Table 7.3.1.1 and 7.3.1.1.1 (reference-volume-1: table on printed p.137, PDF 146; clause 7.3.1.1.1 on printed p.138, PDF 147), cross-checked against SBC 304-CR-18 ch. 7.
+        // Source: ACI 318M-14 Table 7.3.1.1 and 7.3.1.1.1 (reference-volume-1: table on printed; clause 7.3.1.1.1 on printed), cross-checked against SBC 304-CR-18 ch. 7.
         // Table 7.3.1.1 (solid nonprestressed one-way slab, simply supported): minimum h = l/20 for fy = 420 MPa,
         // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). Applied by treating the inclined waist as a solid
         // one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
         // not met the code requires a computed deflection (7.3.2), which is NOT implemented, so the check is
-        // reported as a failed span/depth check.
+        // reported as a span/depth row; computed deflection is not performed.
         val fyFactor = 0.4 + input.fy / 700.0
         val actualRatio = (span * 1000) / waistThickness
         val allowableRatio = 20.0 / fyFactor
@@ -469,18 +469,28 @@ class ACIStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    private fun selectDistBars(requiredAreaTotal: Double, stairWidthM: Double): String {
-        val availableBars = listOf(10.0, 12.0, 16.0)
-        val barDia = availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            val numBars = ceil(requiredAreaTotal / area).toInt()
-            numBars in 3..20
-        } ?: 10.0
+    /** ACI 318-14 Table 7.6.1.1 / Table 24.4.3.2: 0.0020 below fy 420, else greater of 0.0018x420/fy and 0.0014. */
+    internal fun minSteelRatioFor(fy: Double): Double =
+        if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
 
-        val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredAreaTotal / barArea).toInt().coerceAtLeast(4)
-        val spacing = (stairWidthM * 1000.0 / numBars)
-        return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
+    /** Required distribution steel, mm2 per metre of flight length: ratio x 1000 x h. Does not depend on the main steel. */
+    internal fun distributionAreaPerM(fy: Double, hMm: Double): Double = minSteelRatioFor(fy) * 1000.0 * hMm
+
+    /**
+     * Distribution (shrinkage and temperature) bars. [requiredAreaPerM] is mm2 per metre of flight length;
+     * the bars run across the stair width and the stated spacing is along the flight (same convention as
+     * ECP and as the quantity review). Spacing may not exceed the lesser of 5h and 450 mm,
+     * ACI 318-14 24.4.3.3 (printed 636 of the supplied translation). The earlier "at least 4 bars" floor was
+     * an ECP rule (6-2-1-3-2 item 7), not ACI, and the earlier spacing of width/count was across the width.
+     */
+    internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {
+        val maxSpacing = min(5.0 * hMm, 450.0)
+        for (d in listOf(10.0, 12.0, 16.0)) {
+            val area = PI * d * d / 4
+            val spacing = min(floor(area * 1000.0 / requiredAreaPerM / 10.0) * 10.0, floor(maxSpacing / 10.0) * 10.0)
+            if (spacing >= 100.0) return "Ø${d.toInt()} @ ${spacing.toInt()} mm c/c"
+        }
+        return "Ø16 @ 100 mm c/c"
     }
 
     private fun parseBarArea(barString: String): Double {
@@ -497,18 +507,6 @@ class ACIStaircase : StaircaseDesign {
         return 0.0
     }
 
-    private fun parseDistBarArea(barString: String, stairWidthM: Double): Double {
-        if (barString.contains("None")) return 0.0
-        try {
-            val parts = barString.split("Ø", " @ ")
-            if (parts.size >= 3) {
-                val dia = parts[1].trim().split(" ")[0].toDouble()
-                val spacing = parts[2].trim().split(" ")[0].toDouble()
-                val barArea = PI * dia * dia / 4.0
-                val numBars = (stairWidthM * 1000.0 / spacing).toInt().coerceAtLeast(1)
-                return numBars * barArea
-            }
-        } catch (e: Exception) { /* fall through */ }
-        return 0.0
-    }
+    /** mm2 per metre of flight length from "Ø10 @ 150 mm c/c". */
+    private fun parseDistBarArea(barString: String): Double = parseBarArea(barString)
 }

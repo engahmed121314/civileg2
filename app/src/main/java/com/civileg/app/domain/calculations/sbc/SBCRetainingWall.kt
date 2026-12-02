@@ -46,7 +46,7 @@ class SBCRetainingWall : RetainingWallDesign {
         // ── معاملات أمان الاستقرار ──
         // ملاحظة: SBC 304 كود خرسانة ولا يحدد معاملات اتزان الحوائط؛ القيم حسب المراجع
         // الجيوتقنية: رملي 1.5/1.5 - طيني (متماسك) 2.0/2.0
-        // (Analysis and Proportioning of Retaining Walls, ص 11-12)
+        // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val MIN_STEEL_RATIO = 0.002
         private const val OT_FS_GRANULAR = 1.5
         private const val SLIDE_FS_GRANULAR = 1.5
@@ -121,9 +121,12 @@ class SBCRetainingWall : RetainingWallDesign {
         val totalW = stemW + baseW + soilW
 
         // أذرع القوى من مقدمة القاعدة
-        val stemArm = toe + (tBase * (H + 2 * tTop)) / (3 * (tBase + tTop))
+        // Lever arms from the toe edge (same trapezoid-centroid fix as ECPRetainingWall):
+        // stem x_c = (tBase^2 + tBase*tTop + tTop^2) / (3*(tBase + tTop)) from its vertical
+        // front face at the toe junction; heel soil block spans [B - heel, B], centroid B - heel/2.
+        val stemArm = toe + (tBase * tBase + tBase * tTop + tTop * tTop) / (3.0 * (tBase + tTop))
         val baseArm = B / 2.0
-        val heelArm = toe + tBase / 2.0 + heel / 2.0
+        val heelArm = B - heel / 2.0
 
         val momentR = stemW * stemArm + baseW * baseArm + soilW * heelArm
 
@@ -257,12 +260,12 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         val checks = listOf(
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
-                "SBC 304: FS=${"%.2f".format(otFS)} >= ${otLimit}"),
+                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
-                "SBC 304: FS=${"%.2f".format(slideFS)} >= ${slideLimit}"),
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
-            WallSafetyCheck("Stem Flexure", AsProv >= As * 0.95, AsProv, As,
+            WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
                 "\u03C1=${"%.4f".format(rhoFinal)} (min=${rhoMin})"),
             WallSafetyCheck("Shear", shearOk, qu, phiVc / (b * d),
                 "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2")
@@ -281,7 +284,7 @@ class SBCRetainingWall : RetainingWallDesign {
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (تلامس التربة — SBC §4)",
             "Min \u03C1 = ${MIN_STEEL_RATIO} (مناخ حار — متانة)",
-            "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (SBC §13)"
+            "FS_OT ≥ ${otLimit}, FS_Slide ≥ ${slideLimit} (${soilLabel}; geotechnical practice values, not code values)"
         )
 
         if (hWater > 0) {

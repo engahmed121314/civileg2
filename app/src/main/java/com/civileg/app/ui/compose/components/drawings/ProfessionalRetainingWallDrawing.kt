@@ -122,8 +122,11 @@ fun ProfessionalRetainingWallDrawing(
         val tanAngle = tan(Math.toRadians(backfillAngle)).toFloat()
 
         // ── Positioning ──
-        val stemTopLeftX = mainLeft + (mainRight - mainLeft - drawBaseW) / 2f + drawToe - drawBotT / 2f + (drawBotT - drawTopT) / 2f
-        val baseLeft = stemTopLeftX + drawTopT / 2f - drawToe
+        // Stem front (toe-side) face is vertical and starts at the toe junction, so the stem
+        // spans [toe, toe + stem base thickness] and the heel soil starts at its back face;
+        // toe + tBase + heel then equals the base width, matching the engines.
+        val baseLeft = mainLeft + (mainRight - mainLeft - drawBaseW) / 2f
+        val stemTopLeftX = baseLeft + drawToe
         val baseRight = baseLeft + drawBaseW
         val stemTop = mainTop + cfg.margin * 0.5f
         val baseTop = stemTop + drawH
@@ -218,21 +221,18 @@ fun ProfessionalRetainingWallDrawing(
         }
 
         // ── Responsive title block ──
-        drawSheetAnnotations(
-            x = cw - cfg.titleBlockWidth - cfg.margin,
-            y = ch - cfg.titleBlockHeight - cfg.margin,
-            cfg = cfg,
-            summary = resultSummary
-        )
-        drawResponsiveTitleBlock(
-            x = cw - cfg.titleBlockWidth - cfg.margin,
-            y = ch - cfg.titleBlockHeight - cfg.margin,
-            cfg = cfg,
-            projectName = "CivilEG",
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
             drawingTitle = "Retaining Wall Detail",
-            scale = "NTS",
-            drawingNo = "1",
-            designCode = codeLabel
+            designCode = codeLabel,
+            right = cw - cfg.margin,
+            bottom = ch - cfg.margin,
+            cfg = cfg
+        )
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
 }

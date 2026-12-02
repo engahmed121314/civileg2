@@ -1,0 +1,71 @@
+package com.civileg.app.domain.calculations.utils
+
+import com.civileg.app.domain.entities.SlabDesignResult
+
+/**
+ * One verdict per hordi page. A genuine failed check (FAIL) always outranks missing
+ * inputs (INCOMPLETE). An unassessed deflection check or undeclared bar surface is
+ * INCOMPLETE, never SAFE and never FAIL by itself.
+ */
+object HordiVerdict {
+    enum class Kind { FAIL, INCOMPLETE, COMPLETE }
+
+    data class Verdict(val kind: Kind, val failReasons: List<String>, val inputsNeeded: List<String>)
+
+    /** Warnings that mean "an input or condition is missing", never a failed check. */
+    fun isMissingInputWarning(w: String) =
+        w.startsWith("Bar surface/bond class UNKNOWN") || w.startsWith("Deflection not assessed") || w.startsWith("Shear capacity NOT ASSESSED") ||
+            w.startsWith("ASSUMED INPUT") || w.contains("NOT MET with the assumed 50 mm topping")
+
+    /**
+     * Structured: uses [SlabDesignResult.assessedFailure], never warning text, to decide FAIL.
+     * Legacy results (flag null): isSafe=false with bond AND deflection both assessed can only be a
+     * failed check, so FAIL; otherwise INCOMPLETE. Warning text is used only to LIST reasons.
+     */
+    fun classify(res: SlabDesignResult, extraFailReasons: List<String> = emptyList()): Verdict {
+        val failed = res.assessedFailure ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed)
+        val fails = buildList {
+            if (failed) addAll(res.warnings.filterNot { isMissingInputWarning(it) })
+            addAll(extraFailReasons)
+        }.distinct()
+        val needed = buildList {
+            if (!res.bondClassAssessed) add("Declare the bar surface/bond class (plain or deformed)")
+            if (!res.serviceabilityAssessed) add("Declare support condition and ordinary loading for the deflection check, or compute deflection")
+        }
+        val kind = when {
+            failed || extraFailReasons.isNotEmpty() -> Kind.FAIL
+            needed.isNotEmpty() || !res.isSafe -> Kind.INCOMPLETE
+            else -> Kind.COMPLETE
+        }
+        return Verdict(kind, fails, needed)
+    }
+
+    /**
+     * The single source of the ECP case-review failures (rib section, concrete-only shear threshold).
+     * Used by the screen verdict AND by the persisted assessment so they cannot drift.
+     */
+    fun reviewFailures(review: com.civileg.app.domain.calculations.ecp.ECP2020JoistCaseReview.Result?): List<String> =
+        buildList {
+            review?.section?.let { if (!it.sectionPasses) add("Section check failed (ECP rib section)") }
+            review?.shearDemandWithinConcreteThreshold?.let { if (!it) add("Shear demand exceeds the concrete-only threshold") }
+        }
+
+    /** Persisted key/value contract: Design.inputData.assessment = COMPLETE | INCOMPLETE | FAIL. */
+    const val KEY = "assessment"
+
+    fun label(kind: Kind): String = kind.name
+
+    /**
+     * Generic slab result of the hollow-block path (CalculatorEngine.SlabResult).
+     * Structured: a flagged assessed failure wins; missing bond / deflection / assumed topping is
+     * INCOMPLETE; COMPLETE only when engineeringAcceptance holds. No warning text is parsed.
+     */
+    fun classifySlab(res: com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabResult): Kind {
+        val failed = res.assessedFailure ?: (!res.isSafe && res.bondClassAssessed && res.serviceabilityAssessed)
+        return when {
+            failed -> Kind.FAIL
+            res.engineeringAcceptance -> Kind.COMPLETE
+            else -> Kind.INCOMPLETE
+        }
+    }
+}

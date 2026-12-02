@@ -54,6 +54,10 @@ data class PileDesignResult(
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
     /** Never true yet: capacity/group/settlement/lateral/negative-friction rows are geotechnical estimates and the cap/pile-steel rules are not verified clause by clause. */
     val codeAcceptanceComplete: Boolean = false,
+    /** PILE-NA-1: true for ROCK and MIXED soil, whose axial capacity has no sourced method. */
+    val capacityNotAssessed: Boolean = false,
+    /** PILE-LF-1: true for the wind and seismic load cases, whose factored load combination (cap checks and shaft steel) has no cited input (W, E). */
+    val capChecksNotAssessed: Boolean = false,
     val qualificationNotes: List<String> = PileQualification.NOTES
 )
 

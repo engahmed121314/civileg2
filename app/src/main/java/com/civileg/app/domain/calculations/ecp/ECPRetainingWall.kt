@@ -17,7 +17,7 @@ class ECPRetainingWall : RetainingWallDesign {
         // Lower bound only; actual minimum includes 0.26√fcu/fy term (applied at usage sites)
         private const val MIN_STEEL_RATIO = 0.0013
         // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
-        // (مرجع: Analysis and Proportioning of Retaining Walls, ص 11-12)
+        // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val OT_FS_GRANULAR = 1.5
         private const val SLIDE_FS_GRANULAR = 1.5
         private const val OT_FS_COHESIVE = 2.0
@@ -53,7 +53,9 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val phiRad = Math.toRadians(phi)
         val Ka = tan(Math.PI / 4 - phiRad / 2).pow(2)
-        val KaSurcharge = Ka
+        // Uniform surcharge: Rankine gives a CONSTANT horizontal stress sigma_h = Ka*q over the
+        // full height (rectangular diagram) -> resultant Ka*q*H acting at H/2. No separate
+        // "surcharge Ka" exists; the old KaSurcharge = Ka alias is removed.
 
         // Earth pressures at base of wall
         val hSoil = if (zwt >= H) H else zwt
@@ -62,7 +64,7 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
         val paWater = 0.5 * 9.81 * hWater.pow(2)
-        val paSurcharge = KaSurcharge * q * H
+        val paSurcharge = Ka * q * H  // Rankine rectangular surcharge diagram, at H/2
         val totalPa = paSoil + paWater + paSurcharge
         val paHeight = H / 3.0
         val surchargeHeight = H / 2.0
@@ -76,15 +78,26 @@ class ECPRetainingWall : RetainingWallDesign {
         val totalWeight = stemWeight + baseWeight + soilOnHeel
 
         // Lever arms from toe
-        val stemArm = toe + (tBase * (H + 2 * tTop)) / (3 * (tBase + tTop))
+        // Lever arms from the toe edge. Stem: trapezoid centroid measured from its
+        // vertical front (toe-side) face at the toe junction:
+        // x_c = (tBase^2 + tBase*tTop + tTop^2) / (3*(tBase + tTop)) - reduces to t/2 for
+        // a uniform stem and tBase/3 for a triangular one. The old expression
+        // tBase*(H + 2*tTop)/(3*(tBase+tTop)) grew with H and could land outside the stem.
+        // Heel soil block spans [B - heel, B]; its centroid is at B - heel/2.
+        val stemArm = toe + (tBase * tBase + tBase * tTop + tTop * tTop) / (3.0 * (tBase + tTop))
         val baseArm = B / 2.0
-        val heelSoilArm = toe + tBase / 2.0 + heel / 2.0
+        val heelSoilArm = B - heel / 2.0
 
         val momentResisting = stemWeight * stemArm + baseWeight * baseArm + soilOnHeel * heelSoilArm
         val overturningFS = momentResisting / momentOverturning
 
-        // Sliding check
-        val passivePressure = 0.5 * gamma * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
+        // Sliding check. Passive resistance in front of the toe: Rankine Pp = 0.5*Kp*gamma*d^2
+        // with Kp = tan^2(45+phi/2), d = footing thickness (embedment in front of toe).
+        // The 0.5 factor is an APP VALUE: FS = 2.0 on passive resistance (conservative practice;
+        // many designs ignore passive entirely since the soil in front may later be excavated).
+        // Submerged unit weight when the water table is above base level.
+        val gammaPassive = if (zwt < H) gammaSub else gamma
+        val passivePressure = 0.5 * gammaPassive * tFooting.pow(2) * tan(Math.PI / 4 + phiRad / 2).pow(2)
         val slidingFS = (mu * totalWeight + passivePressure * 0.5) / totalPa
 
         // حدود معامل الأمان حسب نوع الردم (رملي 1.5 / طيني 2.0)
@@ -185,12 +198,15 @@ class ECPRetainingWall : RetainingWallDesign {
         // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
         val qAvg = (maxBearing + minBearing) / 2.0
         val deltaQ = maxBearing - minBearing
+        // Factored design toe moment/shear: 1.6 on the service bearing pressure (ECP 203-2025 Eq 3-3 lateral earth E at 1.6;
+        // 1.4 dead, so 1.6 is conservative for every component). The reinforcement below is designed on the factored value.
         val toeMoment = LOAD_FACTOR_LIVE * max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        val toeMomentU = toeMoment
         val toeShear = LOAD_FACTOR_LIVE * max(0.0, (maxBearing + minBearing) / 2 * toe)
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0
-        val toeK = toeMoment * 1e6 / (fcu * b * toeD * toeD)
+        val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
-        val toeAs = toeMoment * 1e6 / (fy / GAMMA_S * toeZ)
+        val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
         val toeAsFinal = max(toeAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * toeD)
         val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
@@ -213,15 +229,15 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val checks = listOf(
             WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
-                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel})"),
+                "Overturning: ${"%.2f".format(overturningFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Sliding FS", slidingFS >= slideLimit, slidingFS, slideLimit,
-                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel})"),
-            WallSafetyCheck("Bearing", bearingFS >= 1.0, bearingFS, input.soilBearingCapacity,
+                "Sliding: ${"%.2f".format(slidingFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value; includes halved passive = FS 2.0 on Rankine Pp)"),
+            WallSafetyCheck("Bearing", bearingFS >= 1.0, maxBearing, input.soilBearingCapacity,
                 "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(input.soilBearingCapacity)}"),
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m"),
             WallSafetyCheck("Shear", !needStirrups, qu, qcu,
-                "qu=${"%.2f".format(qu)} <= ${"%.2f".format(qcu)}")
+                "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2")
         )
 
         val isSafe = checks.all { it.isSafe }
@@ -242,7 +258,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMoment = Mu, stemShear = Vu,
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
-            toeMoment = toeMoment, toeShear = toeShear, toeRebar = toeRebarStr,
+            toeMoment = toeMomentU, toeShear = toeShear, toeRebar = toeRebarStr,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             safetyChecks = checks, codeNotes = notes
         )

@@ -6,42 +6,78 @@ import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
 
-class ECPSeismic : SeismicDesign {
-    
+/**
+ * التصميم الزلزالي حسب الكود المصري للأحمال ECP 201-2012 — طريقة الحمل الاستاتيكي المكافئ.
+ *
+ * المصدر: مذكرات المحاضرة التي تعرض جداول ومعادلات
+ * ECP 201-2012 (الكود نفسه غير متوفر بصيغة PDF؛ الجداول في المذكرة منقولة عن الكود بأرقامها):
+ *  - المناطق الزلزالية وعجلة الأرض ag (Table 8-1): المذكرة
+ *  - فئات التربة A-D ومعاملات طيف النوع (1) S, TB, TC, TD (Table 8-3): المذكرة
+ *  - معامل الأهمية γI (فئات I..IV = 1.40/1.20/1.00/0.80): المذكرة
+ *  - Fb = Sd(T1) × λ × W/g والدور T1 = Ct H^(3/4) وجدول Ct: المذكرة
+ *  - معامل التصحيح λ = 0.85 عند T1 < 2TC وعدد الأدوار > 2 وإلا 1.00 (شرط الأدوار من مصدر ثانوي: 17WCEE 2b-0064 §4.2؛ المذكرة تذكر شرط الدور فقط)
+ *  - توزيع القوى Fi = Fb × wiHi / ΣwiHi: المذكرة
+ *  - حد الإزاحة الكلية المسموح H/500 إلى H/600 (اشتراطات الاستعمالية): المذكرة
+ *  - المثال المحلول (أسوان، 8 أدوار، Fb = 960.85 kN): المذكرة — متجه اختبار ذهبي
+ *
+ * ملاحظات النطاق:
+ *  - فئات التربة في ECP 201 هي A..D فقط؛ لا توجد فئة E (رفض الإدخال بدل اختراع معاملات).
+ *  - Ct يُمرَّر من الشاشة حسب النظام الإنشائي (0.075 إطارات خرسانية، 0.050 حوائط قص وأنظمة أخرى،
+ *    0.085 إطارات فولاذية) — المذكرة.
+ *  - الإزاحة المقدرة هي إزاحة القمة من الطيف التصميمي بنموذج المذبذب المكافئ (تقدير إرشادي فقط، وليس تحققاً من الانحراف الطابقي لإطار متعدد الأدوار) (نفس نموذج
+ *    الطريقة الاستاتيكية المكافئة): Δ = Sd(T1) × g × (T1/2π)². لا يوجد ضرب إضافي في R لأن
+ *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
+ */
+class ECPSeismic(
+    /** Ct of T1 = Ct × H^0.75 by structural system (the lecture notes). Default: RC moment frames. */
+    private val ct: Double = 0.075,
     /**
-     * معاملات التربة حسب الكود المصري للمنشآت الخرسانية (ECP 201)
-     * s: Soil Factor, tb: بداية مرحلة الثبات، tc: نهاية مرحلة الثبات، td: بداية مرحلة الانتقال للإزاحة
+     * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
+     * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
+     * the lecture notes show only the period test). null = unknown: lambda = 1.00 (conservative).
+     */
+    private val storeys: Int? = null
+) : SeismicDesign {
+
+    /**
+     * معاملات التربة حسب ECP 201 — طيف النوع (1)، فئات A..D فقط
+     * s: Soil Factor, tb: بداية مرحلة الثبات، tc: نهاية مرحلة الثبات، td: بداية مرحلة الإزاحة
      */
     private data class SoilParameters(val s: Double, val tb: Double, val tc: Double, val td: Double)
 
     companion object {
-        // عجلة الأرض التصميمية (ag/g) - الخريطة الزلزالية المصرية الحديثة
+        // عجلة الأرض التصميمية ag (بنسبة من g) — ECP 201 Table 8-1 (المذكرة)
         private val ZONE_FACTORS = mapOf(
             SeismicZone.ZONE_1 to 0.10,
             SeismicZone.ZONE_2 to 0.125,
             SeismicZone.ZONE_3 to 0.15,
             SeismicZone.ZONE_4 to 0.20,
-            SeismicZone.ZONE_5 to 0.25
+            SeismicZone.ZONE_5 to 0.25,
+            SeismicZone.ZONE_5B to 0.30
         )
-        
-        // معاملات التربة (طيف النوع الأول - يستخدم لمعظم مناطق الجمهورية)
+
+        // معاملات التربة — طيف النوع (1) Table 8-3 (المذكرة)
         private val SOIL_PARAMS = mapOf(
             SoilType.A to SoilParameters(1.0, 0.05, 0.25, 1.2),
             SoilType.B to SoilParameters(1.35, 0.05, 0.25, 1.2),
             SoilType.C to SoilParameters(1.5, 0.10, 0.25, 1.2),
-            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2),
-            SoilType.E to SoilParameters(1.6, 0.10, 0.25, 1.2)
+            SoilType.D to SoilParameters(1.8, 0.10, 0.30, 1.2)
         )
+
+        /** حد الإزاحة الكلية المسموح = H/500 (الطرف المحافظ من H/500→H/600) — المذكرة */
+        private const val ALLOWABLE_TOTAL_DRIFT_RATIO = 1.0 / 500.0
     }
+
+    private fun soilParams(soilType: SoilType): SoilParameters =
+        SOIL_PARAMS[soilType]
+            ?: throw IllegalArgumentException(
+                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, the lecture notes); " +
+                    "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
+            )
 
     /**
      * حساب القص القاعدي (Base Shear) وفقاً لطيف الاستجابة التصميمي Sd(T)
-     * V = Sd(T1) * W
-     * @param totalWeight الوزن الكلي للمنشأ (W)
-     * @param seismicZone المنطقة الزلزالية حسب الخريطة
-     * @param soilType نوع التربة بالموقع
-     * @param importanceFactor معامل الأهمية (I)
-     * @param responseModificationFactor معامل تعديل الاستجابة (R)
+     * Fb = Sd(T1) × λ × W/g مع Sd بوحدات g (ECP 201 Eq. 8-13)
      */
     override fun calculateBaseShear(
         totalWeight: Double,
@@ -57,77 +93,93 @@ class ECPSeismic : SeismicDesign {
         InputGuard.notNull("soilType", soilType)
         InputGuard.positive("importanceFactor", importanceFactor)
         InputGuard.positive("responseModificationFactor", responseModificationFactor)
+        InputGuard.positive("buildingHeight", buildingHeight)
+        InputGuard.positive("ct", ct)
 
         val warnings = mutableListOf<String>()
-        
-        // ارتفاع المنشأ - يُقدر من الوزن إذا لم يُحدد
-        // تقدير: W ≈ 12 kN/m² × A_floor × n_floors, H ≈ 3m × n_floors
-        val h = if (buildingHeight > 0) buildingHeight else {
-            val estimatedFloors = max(1.0, totalWeight / 500.0).coerceAtMost(30.0)
-            val h_est = 3.0 * estimatedFloors
-            warnings.add(String.format("Estimated building height: %.1fm (from weight %.0f kN). Pass buildingHeight for accuracy.", h_est, totalWeight))
-            h_est
-        }
-        
+
+        val h = buildingHeight
         val ag = ZONE_FACTORS[seismicZone] ?: 0.15
-        val params = SOIL_PARAMS[soilType] ?: SOIL_PARAMS[SoilType.C]!!
-        
-        // حساب T1 = Ct * H^0.75 (حسب الكود المصري للمنشآت الإطارية)
-        val period = 0.075 * h.pow(0.75) 
-        
-        // حساب قيمة طيف الاستجابة التصميمي Sd(T)
+        val params = soilParams(soilType)
+
+        // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
+        val period = ct * h.pow(0.75)
+
+        // Sd(T1) بوحدات g — Eq. 8-13
         val sdValue = calculateSd(period, ag, importanceFactor, params, responseModificationFactor)
-        
-        val baseShear = sdValue * totalWeight
-        val minBaseShear = 0.02 * totalWeight
-        
-        if (baseShear < minBaseShear) {
-            warnings.add("Base shear increased to minimum (2% of weight) per ECP")
+
+        // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
+        val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
+        if (storeys == null && period < 2.0 * params.tc) {
+            warnings.add("Number of storeys not supplied: lambda = 1.00 is an unreduced fallback, not a verified applicability finding (0.85 needs T1 < 2TC and more than 2 storeys)")
         }
 
-        // ── Story-drift estimate (equivalent SDOF, ECP 201 inter-storey limit) ──
+        // lambda 1.00 with T1 < 2TC means the 0.85 reduction was NOT applied because the storey count
+        // is unknown or <= 2: an unreduced fallback, not a verified applicability finding.
+        val lambdaNote = if (lambda == 1.00 && period < 2.0 * params.tc) " unreduced fallback, storeys unknown or <= 2; applicability not verified" else ""
+        val baseShear = sdValue * lambda * totalWeight
+
+        // ── الإزاحة الكلية المقدرة (نموذج المذبذب المكافئ من الطيف التصميمي) ──
+        // Δ = Sd(T1) × g × (T1/2π)² — Sd يتضمن 1/R فلا ضرب إضافي في R
         val g = 9.81
         val omega = 2.0 * PI / period
-        val deltaElastic = sdValue * g / (omega * omega)                                  // m
-        val deltaDesign = responseModificationFactor * deltaElastic / importanceFactor    // m
-        val nStories = max(1.0, (h / 3.0).roundToInt().toDouble())
-        val storyH = h / nStories
-        val avgDrift = deltaDesign / nStories                                             // m
-        val allowRatio = 0.005                                                            // ECP 201 Δ/h limit
-        val allowDrift = allowRatio * storyH                                              // m
-        val driftRatio = if (storyH > 0) avgDrift / storyH else 0.0
-        if (driftRatio > allowRatio) {
-            warnings.add("Inter-storey drift exceeds ECP 201 limit (Δ/h = ${"%.4f".format(driftRatio)} > $allowRatio)")
+        val deltaRoof = sdValue * g / (omega * omega)                                  // m
+        val allowDrift = ALLOWABLE_TOTAL_DRIFT_RATIO * h                               // m
+        val driftRatio = deltaRoof / h
+        if (driftRatio > ALLOWABLE_TOTAL_DRIFT_RATIO) {
+            warnings.add(
+                "Equivalent-SDOF roof displacement estimate exceeds H/500 (indicative; multi-storey drift check not assessed) " +
+                    "(Δ = ${"%.1f".format(deltaRoof * 1000.0)} mm > H/500 = ${"%.1f".format(allowDrift * 1000.0)} mm)"
+            )
         }
 
         return SeismicBaseShearResult(
-            baseShear = max(baseShear, minBaseShear),
+            baseShear = baseShear,
             zoneFactor = ag,
             soilFactor = params.s,
             importanceFactor = importanceFactor,
             responseModification = responseModificationFactor,
-            calculationFormula = "V = Sd(T1) × W",
+            calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
             warnings = warnings,
             fundamentalPeriod = period,
-            roofDisplacement = deltaDesign * 1000.0,
-            maxStoryDrift = avgDrift * 1000.0,
+            roofDisplacement = deltaRoof * 1000.0,
+            // ECP 201 limits the TOTAL drift (H/500), not an inter-storey value:
+            // maxStoryDrift carries the roof (total) drift estimate in mm.
+            maxStoryDrift = deltaRoof * 1000.0,
             allowableDrift = allowDrift * 1000.0,
             driftRatio = driftRatio,
-            driftIsSafe = driftRatio <= allowRatio
+            driftIsSafe = driftRatio <= ALLOWABLE_TOTAL_DRIFT_RATIO
         )
     }
 
+    /** الطيف التصميمي Sd(T) بوحدات g — Eq. 8-13 (المذكرة). */
     private fun calculateSd(t: Double, ag: Double, i: Double, p: SoilParameters, r: Double): Double {
         val common = ag * i * p.s
         val rEff = r.coerceAtLeast(1.0)
-        
+
         return when {
             t <= p.tb -> common * ((2.0 / 3.0) + (t / p.tb) * (2.5 / rEff - 2.0 / 3.0))
             t <= p.tc -> common * (2.5 / rEff)
             t <= p.td -> max(common * (2.5 / rEff) * (p.tc / t), 0.2 * ag * i)
             else -> max(common * (2.5 / rEff) * (p.tc * p.td / (t * t)), 0.2 * ag * i)
         }
+    }
+
+    /**
+     * الطيف التصميمي Sd(T) عند دور معطى — نفس معادلة القص القاعدي (Eq. 8-13)،
+     * حتى يطابق المنحنى المعروض الرقم المستخدم في الحساب.
+     */
+    fun designSpectrumSd(
+        period: Double,
+        seismicZone: SeismicZone,
+        soilType: SoilType,
+        importanceFactor: Double,
+        responseModificationFactor: Double
+    ): Double {
+        InputGuard.positive("period", period)
+        val ag = ZONE_FACTORS[seismicZone] ?: 0.15
+        return calculateSd(period, ag, importanceFactor, soilParams(soilType), responseModificationFactor)
     }
 
     override fun getResponseSpectrum(
@@ -139,23 +191,23 @@ class ECPSeismic : SeismicDesign {
     ): SpectrumValue {
         val ag = if (peakGroundAcceleration > 0) peakGroundAcceleration else 0.15
         val i = importanceFactor
-        val p = SOIL_PARAMS[soilType] ?: SOIL_PARAMS[SoilType.C]!!
+        val p = soilParams(soilType)
         val eta = sqrt(10.0 / (5.0 + dampingRatio * 100.0)).coerceAtLeast(0.55)
-        
+
         val spectralAcceleration = when {
             period <= p.tb -> ag * i * p.s * (1.0 + (period / p.tb) * (2.5 * eta - 1.0))
             period <= p.tc -> ag * i * p.s * 2.5 * eta
             period <= p.td -> ag * i * p.s * 2.5 * eta * (p.tc / period)
             else -> ag * i * p.s * 2.5 * eta * (p.tc * p.td / (period * period))
         }
-        
+
         val usingDefaults = peakGroundAcceleration <= 0
         val desc = if (usingDefaults) {
-            String.format("ECP 201 Response Spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
+            String.format("ECP 201-2012 elastic spectrum [default ag=0.15, I=%.1f, %s]", i, soilType.displayName)
         } else {
-            String.format("ECP 201 Response Spectrum [ag=%.2f, I=%.1f, %s]", ag, i, soilType.displayName)
+            String.format("ECP 201-2012 elastic spectrum [ag=%.3f, I=%.1f, %s]", ag, i, soilType.displayName)
         }
-        
+
         return SpectrumValue(
             spectralAcceleration = spectralAcceleration,
             period = period,
@@ -171,45 +223,42 @@ class ECPSeismic : SeismicDesign {
     ): List<SeismicForceDistribution> {
         val n = floorWeights.size
         if (n == 0 || n != floorHeights.size) return emptyList()
-        
-        // Fi = (Wi * hi) / Σ(Wj * hj) * V
+
+        // Fi = Fb × wiHi / Σ(wjHj) — المذكرة
         val whSum = floorWeights.zip(floorHeights).sumOf { it.first * it.second }
-        
+
         val results = mutableListOf<SeismicForceDistribution>()
-        var currentStoryShear = baseShear
-        
-        // حساب Fi أولاً
+
         val forces = DoubleArray(n) { i -> if (whSum > 0) (floorWeights[i] * floorHeights[i] / whSum) * baseShear else 0.0 }
         // storyShear[i] = مجموع Fi من i إلى الأعلى, overturningMoment[i] = Σ_{j=i..n-1} Fj*Hj
         for (i in n - 1 downTo 0) {
             val lateralForce = forces[i]
-            // story shear عند الطابق i
             var storyShear = 0.0
             var mot = 0.0
             for (j in i until n) {
                 storyShear += forces[j]
                 mot += forces[j] * floorHeights[j]
             }
-            val distribution = SeismicForceDistribution(
-                floorIndex = i,
-                floorWeight = floorWeights[i],
-                floorHeight = floorHeights[i],
-                lateralForce = lateralForce,
-                storyShear = storyShear,
-                overturningMoment = mot
+            results.add(
+                SeismicForceDistribution(
+                    floorIndex = i,
+                    floorWeight = floorWeights[i],
+                    floorHeight = floorHeights[i],
+                    lateralForce = lateralForce,
+                    storyShear = storyShear,
+                    overturningMoment = mot
+                )
             )
-            results.add(distribution)
-            currentStoryShear = storyShear
         }
-        
+
         return results.reversed()
     }
 
     override fun getCodeName(): DesignCode = DesignCode.ECP
-    
+
     override fun getSeismicZones(): List<SeismicZone> = SeismicZone.entries.toList()
-    
+
     override fun getZoneFactors(): Map<SeismicZone, Double> = ZONE_FACTORS
-    
+
     override fun getSoilFactors(): Map<SoilType, Double> = SOIL_PARAMS.mapValues { it.value.s }
 }

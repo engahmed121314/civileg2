@@ -30,7 +30,11 @@ data class ShearCheckResult(
     val utilizationRatio: Double = 0.0,
     val criticalSection: Double = 0.0,
     val criticalPerimeter: Double = 0.0,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** false = the check could not be computed for this geometry (no verified method). isSafe is then true only in the sense
+     *  that nothing failed; it is NOT a pass. Consumers must show NOT ASSESSED / preliminary, never PASS or FAIL. */
+    val assessed: Boolean = true,
+    val notAssessedReason: String? = null
 ) : Parcelable
 
 @Parcelize
@@ -168,6 +172,10 @@ data class ProjectSummary(
     val designCount: Int = 0,
     /** Designs whose saved totalCost is > 0. Designs without a cost estimate are not priced, not free. */
     val pricedDesignCount: Int = 0,
+    /** Designs whose quantities are provisional; their steel is left out of totalSteel. */
+    val provisionalDesignCount: Int = 0,
     val costEfficiencyIndex: Double = 1.0,
-    val costBreakdown: Map<String, Double> = emptyMap()
+    val costBreakdown: Map<String, Double> = emptyMap(),
+    /** Non-null = totals exclude withheld quantities/costs (e.g. flat-slab steel); show as a partial known subtotal, not a project total. */
+    val partialCostNote: String? = null
 ) : Parcelable

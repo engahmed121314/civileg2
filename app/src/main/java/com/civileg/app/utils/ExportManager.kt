@@ -106,7 +106,7 @@ class ExportManager(private val context: Context) {
         reportType: ProfessionalEnglishPdfReporter.ReportType,
         title: String,
         subtitle: String = "",
-        designCode: String = "ECP 203 (edition not verified)",
+        designCode: String = "ECP 203-2025",
         inputs: Map<String, String> = emptyMap(),
         results: Map<String, String> = emptyMap(),
         safetyChecks: List<ProfessionalEnglishPdfReporter.SafetyCheck> = emptyList(),
@@ -284,7 +284,8 @@ class ExportManager(private val context: Context) {
                         description = step.title,
                         equation = step.formulaWithValues.ifBlank { step.formula },
                         reference = step.codeReference.ifBlank { null },
-                        result = listOf(step.result, step.unit)
+                        // Many step results already end with their unit, and status words (OK) or bar notations (3Ø10) take no unit.
+                        result = listOf(step.result, step.unit.takeUnless { u -> u.isNotBlank() && (step.result.trimEnd().endsWith(u.trim()) || step.result.none { c -> c.isDigit() } || step.result.contains('Ø')) } ?: "")
                             .filter { it.isNotBlank() }
                             .joinToString(" ")
                     )

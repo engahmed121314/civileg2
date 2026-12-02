@@ -20,13 +20,11 @@ class SeismicViewModelTest {
     // ── Shared test fixtures ────────────────────────────────────────────────
     private lateinit var ecpSeismic: SeismicDesign
     private lateinit var aciSeismic: SeismicDesign
-    private lateinit var sbcSeismic: SeismicDesign
 
     @Before
     fun setUp() {
         ecpSeismic = CalculationFactory.getSeismicDesign(DesignCode.ECP)
         aciSeismic = CalculationFactory.getSeismicDesign(DesignCode.ACI)
-        sbcSeismic = CalculationFactory.getSeismicDesign(DesignCode.SBC)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -49,33 +47,20 @@ class SeismicViewModelTest {
     // 2. calculate() with valid ACI inputs → result has baseShear > 0
     // ═══════════════════════════════════════════════════════════════════════
     @Test
-    fun `calculate with valid ACI inputs produces positive base shear`() {
-        val result = aciSeismic.calculateBaseShear(
+    fun `ACI base shear is withheld, no invented zone-to-SDS number`() {
+        try { aciSeismic.calculateBaseShear(
             totalWeight = 50000.0,
             seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.C,
             importanceFactor = 1.0,
             responseModificationFactor = 5.0,
             buildingHeight = 30.0
-        )
-        assertTrue("Base shear should be positive for ACI", result.baseShear > 0)
+        ); fail("ACI must not produce a base shear from invented SDS") } catch (e: UnsupportedOperationException) { }
     }
 
     // ═══════════════════════════════════════════════════════════════════════
     // 3. calculate() with valid SBC inputs → result has baseShear > 0
     // ═══════════════════════════════════════════════════════════════════════
-    @Test
-    fun `calculate with valid SBC inputs produces positive base shear`() {
-        val result = sbcSeismic.calculateBaseShear(
-            totalWeight = 50000.0,
-            seismicZone = SeismicZone.ZONE_3,
-            soilType = SoilType.C,
-            importanceFactor = 1.0,
-            responseModificationFactor = 5.0,
-            buildingHeight = 30.0
-        )
-        assertTrue("Base shear should be positive for SBC", result.baseShear > 0)
-    }
 
     // ═══════════════════════════════════════════════════════════════════════
     // 4. calculate() with zero weight → error state (InputGuard throws)
@@ -93,22 +78,20 @@ class SeismicViewModelTest {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // 5. calculate() with negative height → handled (height estimated from weight)
-    //     Negative buildingHeight is unusual but InputGuard does not guard it
-    //     directly; the engine estimates height when h <= 0
+    // 5. calculate() with zero height → rejected
+    //     T1 = Ct x H^0.75 needs the real height; the old weight-based height
+    //     estimate was unsourced and was removed (ECP 201, the lecture notes).
     // ═══════════════════════════════════════════════════════════════════════
-    @Test
-    fun `calculate with zero height estimates from weight`() {
-        val result = ecpSeismic.calculateBaseShear(
+    @Test(expected = IllegalArgumentException::class)
+    fun `calculate with zero height is rejected, no weight-based estimate`() {
+        ecpSeismic.calculateBaseShear(
             totalWeight = 50000.0,
             seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.C,
             importanceFactor = 1.0,
             responseModificationFactor = 5.0,
-            buildingHeight = 0.0 // should auto-estimate
+            buildingHeight = 0.0
         )
-        // With estimated height, result should still be valid
-        assertTrue("Base shear should still be positive with estimated height", result.baseShear > 0)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -120,17 +103,18 @@ class SeismicViewModelTest {
         assertEquals("Should return ACI code", DesignCode.ACI, designer.getCodeName())
     }
 
+    // SBC 301-CR-2018 has no seismic zones: the factory refuses the legacy zone engine; the screen uses SbcSeismic301 (Ss, S1, TL).
+    @Test(expected = UnsupportedOperationException::class)
+    fun `SBC has no zone based seismic engine`() {
+        CalculationFactory.getSeismicDesign(DesignCode.SBC)
+    }
+
     @Test
     fun `design code ECP routes to ECP seismic engine`() {
         val designer = CalculationFactory.getSeismicDesign(DesignCode.ECP)
         assertEquals("Should return ECP code", DesignCode.ECP, designer.getCodeName())
     }
 
-    @Test
-    fun `design code SBC routes to SBC seismic engine`() {
-        val designer = CalculationFactory.getSeismicDesign(DesignCode.SBC)
-        assertEquals("Should return SBC code", DesignCode.SBC, designer.getCodeName())
-    }
 
     // ═══════════════════════════════════════════════════════════════════════
     // 7. calculate() populates spectrumValues (20 points)
@@ -244,17 +228,6 @@ class SeismicViewModelTest {
     // ═══════════════════════════════════════════════════════════════════════
     // 12. SBC zone factors are different from ECP
     // ═══════════════════════════════════════════════════════════════════════
-    @Test
-    fun `SBC zone factors differ from ECP zone factors`() {
-        val ecpFactors = ecpSeismic.getZoneFactors()
-        val sbcFactors = sbcSeismic.getZoneFactors()
-
-        // At least one zone should have different factors between SBC and ECP
-        val hasDifference = SeismicZone.entries.any { zone ->
-            ecpFactors[zone] != sbcFactors[zone]
-        }
-        assertTrue("SBC and ECP should have different zone factors for at least one zone", hasDifference)
-    }
 
     // ── Additional coverage tests ──────────────────────────────────────────
 
@@ -291,18 +264,18 @@ class SeismicViewModelTest {
     }
 
     @Test
-    fun `soil type E produces larger base shear than soil type A for same inputs`() {
+    fun `soil type D produces larger base shear than soil type A for same inputs`() {
         val resultA = ecpSeismic.calculateBaseShear(
             totalWeight = 50000.0, seismicZone = SeismicZone.ZONE_3,
             soilType = SoilType.A, importanceFactor = 1.0,
             responseModificationFactor = 5.0, buildingHeight = 30.0
         )
-        val resultE = ecpSeismic.calculateBaseShear(
+        val resultD = ecpSeismic.calculateBaseShear(
             totalWeight = 50000.0, seismicZone = SeismicZone.ZONE_3,
-            soilType = SoilType.E, importanceFactor = 1.0,
+            soilType = SoilType.D, importanceFactor = 1.0,
             responseModificationFactor = 5.0, buildingHeight = 30.0
         )
-        assertTrue("Soil E should produce larger base shear than Soil A", resultE.baseShear > resultA.baseShear)
+        assertTrue("Soil D should produce larger base shear than Soil A", resultD.baseShear > resultA.baseShear)
     }
 
     @Test
@@ -328,17 +301,19 @@ class SeismicViewModelTest {
     }
 
     @Test
-    fun `ECP provides all 5 seismic zones`() {
+    fun `ECP provides all 6 seismic zones`() {
+        // ECP 201 Table 8-1 (the lecture notes): Zones 1-4, 5A, 5B
         val zones = ecpSeismic.getSeismicZones()
-        assertEquals("ECP should define 5 seismic zones", 5, zones.size)
+        assertEquals("ECP should define 6 seismic zones", 6, zones.size)
         assertTrue("Should contain ZONE_1", zones.contains(SeismicZone.ZONE_1))
-        assertTrue("Should contain ZONE_5", zones.contains(SeismicZone.ZONE_5))
+        assertTrue("Should contain ZONE_5B", zones.contains(SeismicZone.ZONE_5B))
     }
 
     @Test
-    fun `ECP provides soil factors for all 5 soil types`() {
+    fun `ECP provides soil factors for classes A to D only`() {
+        // ECP 201 Type (1) spectrum (the lecture notes): classes A-D, no E
         val soilFactors = ecpSeismic.getSoilFactors()
-        assertEquals("Should have 5 soil types", 5, soilFactors.size)
+        assertEquals("Should have 4 soil classes", 4, soilFactors.size)
         assertTrue("Soil A factor should be >= 1.0", soilFactors[SoilType.A]!! >= 1.0)
     }
 }

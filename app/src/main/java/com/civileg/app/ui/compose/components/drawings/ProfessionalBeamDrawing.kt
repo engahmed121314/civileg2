@@ -296,18 +296,18 @@ fun ProfessionalBeamDrawing(
             cfg = cfg
         )
         // Responsive title block (bottom-right)
-        drawSheetAnnotations(
-            x = cw - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = ch - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
-            summary = resultSummary
-        )
-        drawResponsiveTitleBlock(
-            x = cw - cfg.titleBlockWidth - cfg.margin * 0.3f,
-            y = ch - cfg.titleBlockHeight - cfg.margin * 0.3f,
-            cfg = cfg,
+        val blockTopLeft = drawMeasuredSheetBlock(
+            summary = resultSummary,
             drawingTitle = "Beam Detail",
-            designCode = codeLabel
+            designCode = codeLabel,
+            right = cw - cfg.margin * 0.3f,
+            bottom = ch - cfg.margin * 0.3f,
+            cfg = cfg
+        )
+        drawNorthArrow(
+            x = blockTopLeft.x - cfg.annotationTextSmall * 2.6f,
+            y = blockTopLeft.y + cfg.annotationTextSmall * 2.2f,
+            size = cfg.annotationTextSmall * 1.4f
         )
     }
 }
@@ -912,7 +912,7 @@ private fun DrawScope.drawDevelopmentAndLap(
     )
     // Label
     drawTextAnnotated(
-        text = "La: unverified",
+        text = "La = ${developmentLength.toInt()} mm",
         x = beamLeft, y = beamBottom + 112f,
         color = DevLengthColor, size = 22f
     )
@@ -971,7 +971,7 @@ private fun DrawScope.drawDevelopmentAndLap(
 
     // Label
     drawTextAnnotated(
-        text = "Lap: unverified",
+        text = "Lap = ${lapLength.toInt()} mm",
         x = beamRight - 180f, y = lapBracketY + 20f,
         color = LapSpliceColor, size = 22f
     )
@@ -1351,10 +1351,10 @@ private fun DrawScope.drawReinforcementSchedule(
 
     // Cutting length pending a qualified anchorage/shape contract.
     val row1Data = arrayOf(
-        "T1",
+        "T1 bot",
         "Ø${mainRebarDia.toInt()}",
         "${mainRebarCount}",
-        "Pending",
+        "NOT ISSUED",
         "—"
     )
     cx = tableLeft
@@ -1389,7 +1389,7 @@ private fun DrawScope.drawReinforcementSchedule(
         "S1",
         "Ø${stirrupDia.toInt()}",
         "${stirrupCount}",
-        "Pending",
+        "NOT ISSUED",
         "@ ${stirrupSpacing.toInt()} mm"
     )
     cx = tableLeft
@@ -1419,10 +1419,10 @@ private fun DrawScope.drawReinforcementSchedule(
         )
         // No arbitrary fraction-of-span cutting length.
         val row3Data = arrayOf(
-            "T2",
+            "T2 top",
             "Ø${topRebarDia.toInt()}",
             "${topRebarCount}",
-            "Pending",
+            "NOT ISSUED",
             "—"
         )
         cx = tableLeft

@@ -35,7 +35,7 @@ class StairCheckSemanticsTest {
     )
 
     @Test
-    fun `deflection is never a pass because partition applicability is not verified`() {
+    fun `deflection and minimum-steel rows with no applicability source are deleted from all stair lanes`() {
         for ((name, lane) in lanes) for (support in listOf(StairSupportCondition.UNSPECIFIED, StairSupportCondition.SIMPLY_SUPPORTED)) {
             val row = lane.designStaircase(input(support)).safetyChecks.single { it.name.startsWith("Deflection") }
             run {
@@ -73,10 +73,13 @@ class StairCheckSemanticsTest {
     }
 
     @Test
-    fun `result is never all clear while deflection applicability is unverified`() {
+    fun `result carries the not-computed note and has no deflection row`() {
+        // The NOT ASSESSED rows were deleted (commit 226d9194); the engine result can be all-safe, so the
+        // incomplete state is carried by this note and by the screen/PDF/save incomplete flags.
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED))
             assertTrue(name, r.safetyChecks.none { it.name.contains("Deflection") && it.notAssessed })
+            assertTrue(name, r.codeNotes.contains("Deflection check is not computed; this result is not a full verification"))
         }
     }
 
@@ -147,7 +150,7 @@ class StairFlexureRatioTest {
     }
 
     @Test
-fun `ACI minimum main steel follows Table 7-6-1-1 as a real check`() {
+    fun `ACI minimum main steel follows Table 7-6-1-1 as a real check`() {
         // hand values: Table 7.6.1.1 ratio of Ag: fy 300 -> 0.0020; fy 420 -> max(0.0018, 0.0014) = 0.0018; fy 500 -> 0.0018 x 420 / 500 = 0.001512
         val expected = mapOf(300.0 to 0.0020, 420.0 to 0.0018, 500.0 to 0.001512)
         for ((fy, ratio) in expected) {

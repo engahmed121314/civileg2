@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.aci
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.beam.BeamBarLayout
+import com.civileg.app.domain.calculations.beam.BeamRowFit
 import com.civileg.app.domain.calculations.base.*
 import com.civileg.app.domain.entities.*
 import kotlin.math.*
@@ -74,49 +76,38 @@ class ACIBeam : BeamDesign {
         
         // Choose bar diameter مع بدائل اقتصادية وآمنة
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)  // No.4 to No.10
-        var selectedBarDia = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(astRequired / area) <= 6
-        } ?: 19.0
-        
-        // حساب البدائل (اقتصادية + آمنة إضافية)
+        // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
+        val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
+        fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
+            val aC = if (fc > 0) ast * fy / (0.85 * fc * width) else 0.0
+            PHI_FLEXURE * ast * fy * (d - aC / 2) / 1e6
+        }
+        val cands = availableBars.map { candidate(it) }
+        val chosen = BL.choose(cands, designMoment)
+        val selectedBarDia = chosen.dia
+        val barArea = PI * selectedBarDia * selectedBarDia / 4
+        val numberOfBars = chosen.n
+        val astProvided = numberOfBars * barArea
+        val barDiameter = selectedBarDia
+        val dCap = chosen.dUsed
+        codeNotes.add("Bar layout: ${chosen.layout.sentence}")
+        if (dCap < effectiveDepth - 0.5) codeNotes.add("Effective depth reduced from ${"%.0f".format(effectiveDepth)} to ${"%.0f".format(dCap)} mm because the bars need ${chosen.layout.rows.size} rows; capacity uses the reduced d")
+        chosen.layout.problem?.let { warnings.add(it) }
+
         val alternatives = mutableListOf<String>()
         for (dia in availableBars) {
-            val area = PI * dia * dia / 4
-            val numBars = ceil(astRequired / area).toInt().coerceIn(2, 12)
-            val asProv = numBars * area
-            val a_calc = if (fc > 0) asProv * fy / (0.85 * fc * width) else 0.0
-            val Mn_calc = asProv * fy * (effectiveDepth - a_calc / 2)
-            val cap = PHI_FLEXURE * Mn_calc / 1e6
-            val util = if (cap > 0) designMoment / cap else 2.0
-            if (util in 0.5..1.0 && dia != selectedBarDia) {
-                alternatives.add("${numBars}Ø${dia.toInt()} (${(util*100).toInt()}%)")
-            }
+            val alt = cands[availableBars.indexOf(dia)]
+            val util = if (alt.cap > 0) designMoment / alt.cap else 2.0
+            if (alt.layout.ok && util in 0.5..1.0 && dia != selectedBarDia) alternatives.add("${alt.n}Ø${dia.toInt()} (${(util * 100).toInt()}%)")
         }
         if (alternatives.size >= 2) {
             codeNotes.add("Economical: ${alternatives.first()}")
             codeNotes.add("Safest: ${alternatives.last()}")
         }
-        
-        val barArea = PI * selectedBarDia * selectedBarDia / 4
-        val numberOfBars = ceil(astRequired / barArea).toInt().coerceIn(2, 12)
-        val astProvided = numberOfBars * barArea
-        val barDiameter = selectedBarDia
-        
-        // Check spacing
-        val clearSpacing = if (numberOfBars > 1) {
-            (width - 2 * getMinCover() - 2 * 10 - numberOfBars * barDiameter) / (numberOfBars - 1)
-        } else {
-            width - 2 * getMinCover()
-        }
-        
-        if (clearSpacing < max(25.0, barDiameter)) {
-            warnings.add("Consider two layers for bar spacing")
-        }
-        
+
         // Calculate actual moment capacity for verification
         val a = if (fc > 0) astProvided * fy / (0.85 * fc * width) else 0.0
-        val Mn = astProvided * fy * (effectiveDepth - a / 2)
+        val Mn = astProvided * fy * (dCap - a / 2)
         val capacity = PHI_FLEXURE * Mn / 1e6  // kN.m
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         
@@ -134,7 +125,7 @@ class ACIBeam : BeamDesign {
             numberOfBars = numberOfBars,
             tiesDiameter = 0.0,
             tiesSpacing = 0.0,
-            isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc,
+            isSafe = utilizationRatio <= 1.0 && rho <= rhoMaxTc && chosen.layout.ok,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes,
@@ -340,6 +331,48 @@ class ACIBeam : BeamDesign {
         compressionSteelDia: Double = 16.0,
         d_prime: Double = 50.0 // mm - المسافة من وجه الضغط لمركز حديد الضغط
     ): DoublyReinforcedResult {
+        // Bars are laid out by the width in rows via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 clear spacing; 3-row cap is an app limit). More than one row moves the
+        // steel centroid: d and d' change and the design is repeated until the counts settle (same method as the doubly engines).
+        val code = BeamBarLayout.Code.SBC_ACI
+        var dShift = 0.0
+        var dpShift = 0.0
+        var res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift)
+        fun lays(r: DoublyReinforcedResult): Pair<BeamBarLayout.Layout?, BeamBarLayout.Layout?> {
+            val t = parseACIBarAreaCount(r.tensionBars)?.let { (c, dia) -> BeamRowFit.layout(code, width, dia, c, 60.0 - dia / 2.0) }
+            val cm = parseACIBarAreaCount(r.compressionBars)?.let { (c, dia) -> BeamRowFit.layout(code, width, dia, c, d_prime + dpShift - dia / 2.0) }
+            return t to cm
+        }
+        var (tl, cl) = lays(res)
+        var converged = false
+        for (i in 0 until 6) {
+            val nt = tl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
+            val nc = cl?.let { BeamRowFit.shiftMm(it) } ?: 0.0
+            if (kotlin.math.abs(nt - dShift) < 0.01 && kotlin.math.abs(nc - dpShift) < 0.01) { converged = true; break }
+            dShift = nt; dpShift = nc
+            res = doublyAt(designMoment, width, depth, fcu, fy, compressionSteelDia, d_prime, dShift, dpShift)
+            val p = lays(res); tl = p.first; cl = p.second
+        }
+        val extra = mutableListOf<String>()
+        tl?.let { extra.add("Tension bars: ${it.sentence}") }
+        cl?.let { extra.add("Compression bars: ${it.sentence}") }
+        if (dShift > 0.5) extra.add("Tension steel needs ${tl?.rows?.size} rows: d reduced by ${"%.0f".format(dShift)} mm to the steel centroid and the design repeated with it")
+        if (dpShift > 0.5) extra.add("Compression steel needs ${cl?.rows?.size} rows: d' increased by ${"%.0f".format(dpShift)} mm and the design repeated with it")
+        if (!converged) extra.add("The bar rows and the effective depth do not settle: the section is too small for this moment. Enlarge it; the numbers shown are not a design.")
+        val layoutOk = converged && (tl?.ok ?: true) && (cl?.ok ?: true)
+        return res.copy(isSafe = res.isSafe && layoutOk, codeNotes = (listOf(res.codeNotes) + extra).joinToString("\n"))
+    }
+
+    private fun doublyAt(
+        designMoment: Double,  // kN.m
+        width: Double,         // mm
+        depth: Double,         // mm (العمق الكلي h)
+        fcu: Double,           // MPa
+        fy: Double,            // MPa
+        compressionSteelDia: Double = 16.0,
+        d_prime: Double = 50.0, // mm - المسافة من وجه الضغط لمركز حديد الضغط
+        dShift: Double,
+        dpShift: Double
+    ): DoublyReinforcedResult {
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
         InputGuard.positive("fcu", fcu)
@@ -347,7 +380,7 @@ class ACIBeam : BeamDesign {
         val notes = mutableListOf<String>()
         
         // العمق الفعال
-        val d = depth - 60.0
+        val d = depth - 60.0 - dShift   // dShift: steel centroid shift when the bars need >1 row
         val b = width
         
         // تحويل العزم إلى نيوتن.مم
@@ -405,7 +438,7 @@ class ACIBeam : BeamDesign {
                 excessMoment = 0.0,
                 tensionSteelArea = asFinal,
                 compressionSteelArea = 0.0,
-                tensionBars = selectACIBars(asFinal),
+                tensionBars = selectACIBars(asFinal, width, 60.0),
                 compressionBars = "None",
                 leverArm = leverArm,
                 neutralAxisDepth = neutralAxisDepth,
@@ -419,10 +452,34 @@ class ACIBeam : BeamDesign {
         val RnExcess = Rn - RnBal
         
         // As' = Rn_excess × b × d² / (fy × (d - d'))
-        val leverArmExcess = d - d_prime
+        val leverArmExcess = d - (d_prime + dpShift)
         val AsPrime = if (leverArmExcess > 0) {
             RnExcess * b * d * d / (fy * leverArmExcess)
         } else 0.0
+
+        // Compression steel that cannot reach half its design stress at the limiting neutral axis (d' too close to c) is not a design:
+        // As' would grow without limit. Show a plain "not a design" line instead of a bar string (app rule: fs' < fs/2).
+        run {
+            val dPr = d_prime + dpShift
+            val fsPr = if (neutralAxisDepth > 0) (200000.0 * 0.003 * (neutralAxisDepth - dPr) / neutralAxisDepth).coerceIn(0.0, fy) else 0.0
+            if (AsPrime > 0 && fsPr < fy / 2.0) {
+                notes.add("Section too small, not a design: compression steel stress ${"%.0f".format(fsPr)} MPa is under half of ${"%.0f".format(fy)} MPa at c = ${"%.0f".format(neutralAxisDepth)} mm (d' = ${"%.0f".format(dPr)} mm). Make the section deeper or d' smaller.")
+                return DoublyReinforcedResult(
+                    needsCompressionSteel = true,
+                    balancedMoment = PHI_FLEXURE * RnBal * b * d * d / 1e6,
+                    excessMoment = PHI_FLEXURE * RnExcess * b * d * d / 1e6,
+                    tensionSteelArea = 0.0,
+                    compressionSteelArea = 0.0,
+                    tensionBars = "Section too small, not a design",
+                    compressionBars = "Section too small, not a design",
+                    leverArm = d,
+                    neutralAxisDepth = neutralAxisDepth,
+                    isSafe = false,
+                    utilizationRatio = 2.0,
+                    codeNotes = notes.joinToString("\n")
+                )
+            }
+        }
         
         // As1 = ρ_bal × b × d (tension steel for balanced portion)
         val As1 = rhoBal * b * d
@@ -435,8 +492,8 @@ class ACIBeam : BeamDesign {
         val asFinal = max(AsTotal, minSteel)
         
         // Select bars
-        val tensionBars = selectACIBars(asFinal)
-        val compressionBars = if (AsPrime > 0) selectACIBars(AsPrime, compressionSteelDia) else "None"
+        val tensionBars = selectACIBars(asFinal, width, 60.0)
+        val compressionBars = if (AsPrime > 0) selectACIBars(AsPrime, width, d_prime + dpShift, compressionSteelDia) else "None"
         
         // Calculate provided areas for capacity verification
         val tensionBarArea = parseACIBarArea(tensionBars)
@@ -444,7 +501,14 @@ class ACIBeam : BeamDesign {
         
         // Capacity: φMn = φ × [As1_prov × fy × (d - a1/2) + As'_prov × fy × (d - d')]
         val a1 = if (fc > 0) As1 * fy / (0.85 * fc * b) else 0.0
-        val Mn = tensionBarArea * fy * (d - a1 / 2) + compressionBarArea * fy * leverArmExcess
+        // The compression bars balance part of the PROVIDED tension steel: As2 = As' fs'/fy. Only the rest (limited to As1) works with the concrete block.
+        // The old line used the whole tension area with the block AND the compression area with the couple (double count, utilization too low = false SAFE).
+        // fs' = min(fy, Es eps_cu (c - d')/c), c = a1/beta1 (strain compatibility; plain statics, not a printed-page citation: unverified).
+        val cBlock = a1 / beta1
+        val fsComp = if (cBlock > 0) (200000.0 * 0.003 * (cBlock - (leverArmExcess.let { d - it })) / cBlock).coerceIn(0.0, fy) else 0.0
+        val as2Eff = minOf(compressionBarArea * fsComp / fy, tensionBarArea)
+        val as1Eff = minOf(tensionBarArea - as2Eff, As1)
+        val Mn = as1Eff * fy * (d - a1 / 2) + as2Eff * fy * leverArmExcess
         val capacity = PHI_FLEXURE * Mn / 1e6
         val utilizationRatio = if (capacity > 0) designMoment / capacity else 2.0
         
@@ -477,15 +541,18 @@ class ACIBeam : BeamDesign {
     /**
      * اختيار أسياخ مناسبة حسب المساحة المطلوبة (ACI - مقاسات أمريكية)
      */
-    private fun selectACIBars(requiredArea: Double, preferredDia: Double? = null): String {
-        val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
-        val barDia = preferredDia ?: availableBars.firstOrNull {
-            val area = PI * it * it / 4
-            ceil(requiredArea / area) <= 6
-        } ?: 19.0
-        val barArea = PI * barDia * barDia / 4
-        val numBars = ceil(requiredArea / barArea).toInt().coerceIn(2, 12)
-        return "${numBars}Ø${barDia.toInt()}"
+    private fun selectACIBars(requiredArea: Double, width: Double, firstCentreMm: Double, preferredDia: Double? = null): String {
+        // Available bar sizes (app list), NOT a code value. Bars go by the section width in rows (BeamBarLayout), no count cap;
+        // when nothing fits in 3 rows the fewest-bar choice is returned and the caller's layout check fails it ("section too small").
+        val dias: List<Int> = preferredDia?.let { listOf(it.toInt()) } ?: listOf(12, 16, 19, 22, 25, 29, 32)
+        val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, requiredArea, 0.0, dias, 6, firstCentreMm)
+        return "${pick.count}Ø${pick.dia}"
+    }
+
+    /** Count and diameter from a bar string like "5Ø20"; null for "None". */
+    private fun parseACIBarAreaCount(barString: String): Pair<Int, Int>? {
+        if (!barString.contains("Ø")) return null
+        return try { val p = barString.split("Ø"); p[0].trim().toInt() to p[1].trim().toInt() } catch (e: Exception) { null }
     }
 
     /**

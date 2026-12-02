@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ECP 203-2025 Table 4-10 (printed p.4-65): solid slab, simply supported, Ln/t <= 25 / (0.40 + fy/700) for fy other than 420 (ECP 203-2025 Table 4-10 note b, Eq 4-81, printed p.4-65). */
+/** ECP 203-2025 Table 4-10: solid slab, simply supported, Ln/t <= 25 / (0.40 + fy/700) for fy other than 420 (ECP 203-2025 Table 4-10 note b, Eq 4-81). */
 class ECPStairTable410Test {
 
     private fun run(span: Double, t: Double, fy: Double = 420.0) =

@@ -17,7 +17,7 @@ class ACIRetainingWall : RetainingWallDesign {
         private const val COVER_EARTH = 75.0
         private const val MIN_STEEL_RATIO = 0.0018
         // رملي: انقلاب 2.0 / انزلاق 1.5 - طيني (متماسك): 2.0 / 2.0
-        // (Analysis and Proportioning of Retaining Walls, ص 11-12)
+        // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val OT_FS_GRANULAR = 2.0
         private const val SLIDE_FS_GRANULAR = 1.5
         private const val OT_FS_COHESIVE = 2.0
@@ -74,9 +74,12 @@ class ACIRetainingWall : RetainingWallDesign {
         val soilW = heel * (H - tFooting) * gamma
         val totalW = stemW + baseW + soilW
 
-        val stemArm = toe + (tBase * (H + 2 * tTop)) / (3 * (tBase + tTop))
+        // Lever arms from the toe edge (same trapezoid-centroid fix as ECPRetainingWall):
+        // stem x_c = (tBase^2 + tBase*tTop + tTop^2) / (3*(tBase + tTop)) from its vertical
+        // front face at the toe junction; heel soil block spans [B - heel, B], centroid B - heel/2.
+        val stemArm = toe + (tBase * tBase + tBase * tTop + tTop * tTop) / (3.0 * (tBase + tTop))
         val baseArm = B / 2.0
-        val heelArm = toe + tBase / 2.0 + heel / 2.0
+        val heelArm = B - heel / 2.0
 
         val momentR = stemW * stemArm + baseW * baseArm + soilW * heelArm
         val otFS = momentR / momentOT
@@ -184,12 +187,12 @@ class ACIRetainingWall : RetainingWallDesign {
 
         val checks = listOf(
             WallSafetyCheck("OT FS", otFS >= otLimit, otFS, otLimit,
-                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel})"),
+                "FS=${"%.2f".format(otFS)} >= $otLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Sliding FS", slideFS >= slideLimit, slideFS, slideLimit,
-                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel})"),
+                "FS=${"%.2f".format(slideFS)} >= $slideLimit (${soilLabel}; geotechnical practice value, not a code value)"),
             WallSafetyCheck("Bearing", maxBP <= input.soilBearingCapacity, maxBP, input.soilBearingCapacity,
                 "${"%.1f".format(maxBP)} <= ${"%.1f".format(input.soilBearingCapacity)} kN/m\u00B2"),
-            WallSafetyCheck("Stem Flexure", AsProv >= As * 0.95, AsProv, As,
+            WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
                 "\u03C1=${"%.4f".format(rhoFinal)} (min=${rhoMin})"),
             WallSafetyCheck("Shear", shearOk, qu, phiVc / (b * d),
                 "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2")

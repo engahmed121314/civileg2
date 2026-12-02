@@ -40,75 +40,40 @@ class ACIPileFoundationTest {
     }
 
     // ---------------------------------------------------------------
-    // 1. VERIFIED: single pile in clay, alpha method (P-01, P-02)
+    // 1. Clay and sand: the design reference method (PILE-GEO-1, commit 906f7053).
+    //    The earlier API-alpha / beta tests described the engine before that commit and were
+    //    deleted: the API psi curve, "bored = 0.7 x driven" and the legacy water-table factor on
+    //    clay/sand no longer exist in the engine (clay/sand take the water table through the effective stress).
+    //    Table values (4-4 Ca for driven piles, alpha 0.35 bored, Nq table 4-5, K_HC table 4-6) are the
+    //    values already in BookPileGeotech; the printed pages were NOT re-read by this reviewer
+    //    (the reference was not supplied), only the arithmetic below was re-done by hand.
+    //    Embedment factor min(embedmentDepth / 5D, 1) is an app value (default embedment 1.5 m).
     // ---------------------------------------------------------------
 
     @Test
-    fun `verified clay driven pile alpha band 1 shaft and Nc9 end bearing`() {
-        // cu = 20 kPa -> alpha = 1.0 (soft-clay band, consistent with the API
-        // cap alpha <= 1.0). D = 0.45 m, L = 12 m, water table at pile toe
-        // (no correction). Hand computation:
-        //   Qs = 1.0 * 20 * pi * 0.45 * 12 = 339.292 kN
-        //   Qb = 9 * 20 * pi * 0.45^2 / 4 = 28.628 kN  (Skempton Nc = 9, P-01)
-        //   Qu = 367.920 kN; Qa = Qu / 2.5 = 147.168 kN
+    fun `clay driven pile Ca from table 4-4 shaft and Nc9 end bearing`() {
+        // cu = 20 kPa, table 4-4 between (12.5, 12.5) and (25, 24): Ca = 12.5 + 11.5 * 7.5/12.5 = 19.4 kPa
+        // D = 0.45, L = 12: perimeter 1.413717 m, area 0.159043 m2, embedment factor min(1.5/2.25,1) = 0.66667
+        //   Qs = 19.4 * 1.413717 * 12 = 329.113 kN
+        //   Qb = 9 * 20 * 0.159043 * 0.66667 = 19.085 kN
+        //   Qu = 348.198 kN; Qa = Qu / 2.5 = 139.279 kN; utilisation = 100 / 139.279 = 0.71798
         val input = PileInput(
             pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
             soilType = SoilType.CLAY, cu = 20.0, waterTableDepth = 12.0,
             safetyFactor = 2.5, axialLoad = 100.0
         )
         val r = engine.calculatePileCapacity(input)
-        assertClose(339.292, r.shaftResistance, "Qs")
-        assertClose(28.628, r.endBearingResistance, "Qb")
-        assertClose(367.920, r.ultimateCapacity, "Qu")
-        assertClose(147.168, r.allowableCapacity, "Qa")
-        assertClose(100.0 / 147.168, r.utilizationRatio, "utilization")
+        assertClose(329.113, r.shaftResistance, "Qs")
+        assertClose(19.085, r.endBearingResistance, "Qb")
+        assertClose(348.198, r.ultimateCapacity, "Qu")
+        assertClose(139.279, r.allowableCapacity, "Qa")
+        assertClose(100.0 / 139.279, r.utilizationRatio, "utilization")
     }
 
     @Test
-    fun `verified clay alpha high-strength band matches API psi^-0p25 form`() {
-        // P-02/P-06: for cu > 100 kPa (psi > 1) the API RP 2A-WSD 6.4.2 form is
-        // alpha = 0.5*psi^-0.25 with p'0 = 100 kPa.
-        // cu = 150 -> alpha = 0.5 * 1.5^-0.25 = 0.451801
-        val input = PileInput(
-            pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
-            soilType = SoilType.CLAY, cu = 150.0, waterTableDepth = 12.0,
-            safetyFactor = 2.5, axialLoad = 0.0
-        )
-        val r = engine.calculatePileCapacity(input)
-        val alpha = 0.5 * Math.pow(1.5, -0.25)
-        val expectedQs = alpha * 150.0 * PI * 0.45 * 12.0
-        assertClose(expectedQs, r.shaftResistance, "Qs high band")
-        assertClose(0.451801, r.shaftResistance / (150.0 * PI * 0.45 * 12.0), "alpha")
-    }
-
-    @Test
-    fun `verified bored pile alpha is 0p7 of driven`() {
-        // Pile-type installation factor, engine constant (characterized factor,
-        // verified dispatch): BORED applies 0.7 x the DRIVEN alpha.
-        val base = PileInput(
-            pileDiameter = 450.0, pileLength = 12.0, soilType = SoilType.CLAY,
-            cu = 20.0, waterTableDepth = 12.0, safetyFactor = 2.5, axialLoad = 0.0
-        )
-        val driven = engine.calculatePileCapacity(base.copy(pileType = PileType.DRIVEN))
-        val bored = engine.calculatePileCapacity(base.copy(pileType = PileType.BORED))
-        assertClose(driven.shaftResistance * 0.7, bored.shaftResistance, "bored Qs")
-        assertClose(driven.endBearingResistance, bored.endBearingResistance, "Qb unchanged")
-    }
-
-    // ---------------------------------------------------------------
-    // 2. CHARACTERIZATION: alpha middle band + the cu = 50 kPa jump
-    // ---------------------------------------------------------------
-
-    @Test
-    fun `verified alpha is the continuous API RP 2A curve`() {
-        // Owner decision 2026-11-21 (CLAUSE_LOG P-06): continuous API RP
-        // 2A-WSD 6.4.2 curve with p'0 = 100 kPa, replacing the old banded
-        // curve that dropped alpha 0.75 -> 0.5 at cu = 50 kPa.
-        //   cu = 25  -> alpha = 1.0 (cap)
-        //   cu = 50  -> 0.5 * 0.5^-0.5 = 0.707107
-        //   cu = 100 -> 0.5 (both branches agree; continuity)
-        //   cu = 200 -> 0.5 * 2^-0.25 = 0.420448 (psi > 1 branch)
-        fun alphaAt(cu: Double): Double {
+    fun `clay driven Ca interpolation points of table 4-4`() {
+        // Ca (kPa) at cu = 12.5, 25, 50, 100, 200 is 12.5, 24, 37.5, 47.5, 65; cu = 150 -> 47.5 + 17.5 * 0.5 = 56.25
+        fun ca(cu: Double): Double {
             val r = engine.calculatePileCapacity(
                 PileInput(
                     pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
@@ -116,37 +81,64 @@ class ACIPileFoundationTest {
                     safetyFactor = 2.5, axialLoad = 0.0
                 )
             )
-            return r.shaftResistance / (cu * PI * 0.45 * 12.0)
+            return r.shaftResistance / (PI * 0.45 * 12.0)
         }
-        assertClose(1.0, alphaAt(25.0), "alpha(25)")
-        assertClose(0.707107, alphaAt(50.0), "alpha(50)")
-        assertClose(0.5, alphaAt(100.0), "alpha(100)")
-        assertClose(0.5, alphaAt(100.5), "alpha continuity at 100")
-        assertClose(0.420448, alphaAt(200.0), "alpha(200)")
+        assertClose(12.5, ca(12.5), "Ca(12.5)")
+        assertClose(24.0, ca(25.0), "Ca(25)")
+        assertClose(37.5, ca(50.0), "Ca(50)")
+        assertClose(47.5, ca(100.0), "Ca(100)")
+        assertClose(56.25, ca(150.0), "Ca(150)")
+        assertClose(65.0, ca(200.0), "Ca(200)")
     }
 
-    // ---------------------------------------------------------------
-    // 3. CHARACTERIZATION: sand beta method with Berezantzev Nq
-    // ---------------------------------------------------------------
+    @Test
+    fun `clay bored pile uses alpha 0p35 with the 100 kPa cap`() {
+        // alpha = 0.35 (bored, clay); unit shaft = min(0.35 cu, 100 kPa)
+        //   cu = 20:  7.0 kPa -> Qs = 7 * 1.413717 * 12 = 118.752 kN
+        //   cu = 400: 140 -> capped to 100 kPa -> Qs = 100 * 1.413717 * 12 = 1696.460 kN
+        fun qs(cu: Double) = engine.calculatePileCapacity(
+            PileInput(
+                pileType = PileType.BORED, pileDiameter = 450.0, pileLength = 12.0,
+                soilType = SoilType.CLAY, cu = cu, waterTableDepth = 12.0,
+                safetyFactor = 2.5, axialLoad = 0.0
+            )
+        ).shaftResistance
+        assertClose(118.752, qs(20.0), "Qs bored cu 20")
+        assertClose(1696.460, qs(400.0), "Qs bored cu 400 (capped)")
+    }
 
     @Test
-    fun `characterization sand driven pile beta method`() {
-        // K = 1.0 (driven), beta = tan(32 deg), avg effective stress = gamma*L/2
-        // Nq = exp(pi*tan(phi)) * tan(45 + phi/2)^2 (Berezantzev)
-        val phi = 32.0
+    fun `sand driven pile K_HC sigma tan(3 over 4 phi) and Nq table 4-5`() {
+        // phi = 32, gamma = 18, L = 10 m above the water table, D = 0.4 (perimeter 1.256637, area 0.125664)
+        // driven: K_HC = 1.0; sigma' at mid length = 18 * 5 = 90 kPa; delta = 0.75 * 32 = 24 deg, tan = 0.445229
+        //   fs = 1.0 * 90 * 0.445229 = 40.0706 kPa; Qs = 40.0706 * 1.256637 * 10 = 503.542 kN
+        // phi' = (32 + 40)/2 = 36 deg; Nq (table 4-5, 35 -> 75, 40 -> 150) = 75 + 75 * 1/5 = 90
+        //   sigma'(L) = 180 kPa; embedment factor min(1.5/2.0, 1) = 0.75
+        //   Qb = 90 * 180 * 0.125664 * 0.75 = 1526.814 kN; Qa = (503.542 + 1526.814) / 3 = 676.785 kN
         val input = PileInput(
             pileType = PileType.DRIVEN, pileDiameter = 400.0, pileLength = 10.0,
-            soilType = SoilType.SAND, phi = phi, gammaSoil = 18.0,
+            soilType = SoilType.SAND, phi = 32.0, gammaSoil = 18.0,
             waterTableDepth = 10.0, safetyFactor = 3.0, axialLoad = 0.0
         )
         val r = engine.calculatePileCapacity(input)
-        val beta = tan(phi * PI / 180.0)
-        val expectedQs = beta * (18.0 * 10.0 / 2.0) * PI * 0.4 * 10.0
-        val nq = exp(PI * tan(phi * PI / 180.0)) * tan(PI / 4 + phi * PI / 360.0).pow(2)
-        val expectedQb = nq * 18.0 * 10.0 * PI * 0.4 * 0.4 / 4.0
-        assertClose(expectedQs, r.shaftResistance, "Qs sand")
-        assertClose(expectedQb, r.endBearingResistance, "Qb sand")
-        assertClose((expectedQs + expectedQb) / 3.0, r.allowableCapacity, "Qa sand")
+        assertClose(503.542, r.shaftResistance, "Qs sand")
+        assertClose(1526.814, r.endBearingResistance, "Qb sand")
+        assertClose(676.785, r.allowableCapacity, "Qa sand")
+    }
+
+    @Test
+    fun `sand water table enters through effective stress`() {
+        // Same pile, water table at 5 m (gamma_sub = 18 - 9.81 = 8.19): sigma'(5) = 90 (unchanged),
+        // sigma'(10) = 90 + 8.19 * 5 = 130.95 instead of 180 -> Qs unchanged, Qb x 130.95/180 = 0.7275
+        val base = PileInput(
+            pileType = PileType.DRIVEN, pileDiameter = 400.0, pileLength = 10.0,
+            soilType = SoilType.SAND, phi = 32.0, gammaSoil = 18.0,
+            waterTableDepth = 10.0, safetyFactor = 3.0, axialLoad = 0.0
+        )
+        val dry = engine.calculatePileCapacity(base)
+        val wet = engine.calculatePileCapacity(base.copy(waterTableDepth = 5.0))
+        assertClose(dry.shaftResistance, wet.shaftResistance, "Qs unchanged")
+        assertClose(dry.endBearingResistance * 130.95 / 180.0, wet.endBearingResistance, "Qb wet")
     }
 
     // ---------------------------------------------------------------
@@ -166,51 +158,31 @@ class ACIPileFoundationTest {
         assertClose(2000.0 * 5.0 * PI * 0.36 / 4.0, r.endBearingResistance, "Qb rock")
     }
 
-    @Test
-    fun `characterization water table correction factors`() {
-        // submerged ratio 0.5 -> Qs x (1-0.5*0.5)=0.75, Qb x (1-0.5)=0.5
-        val dry = engine.calculatePileCapacity(
-            PileInput(
-                pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
-                soilType = SoilType.CLAY, cu = 20.0, waterTableDepth = 12.0,
-                safetyFactor = 2.5, axialLoad = 0.0
-            )
-        )
-        val wet = engine.calculatePileCapacity(
-            PileInput(
-                pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
-                soilType = SoilType.CLAY, cu = 20.0, waterTableDepth = 6.0,
-                safetyFactor = 2.5, axialLoad = 0.0
-            )
-        )
-        assertClose(dry.shaftResistance * 0.75, wet.shaftResistance, "Qs wet")
-        assertClose(dry.endBearingResistance * 0.5, wet.endBearingResistance, "Qb wet")
-    }
-
     // ---------------------------------------------------------------
     // 5. VERIFIED: pile cap structural design (P-04 + ACI 22.5.5 + Rn-rho)
     // ---------------------------------------------------------------
 
     @Test
     fun `verified pile cap geometry punching beam shear and flexure`() {
-        // Hand computation (spreadsheet-checked):
-        // minOverhang = max(600*0.3, 150) = 180; n > 2 ->
-        //   capWidth = capLength = 400 + 2*180 + 1800 = 2560 mm
-        //   capThickness = max(300, 300+150) = 450; dCap = 450-75-20 = 355
-        //   fc = 30*0.8 = 24 MPa; sqrt(fc) = 4.89898
-        // Punching (Table 22.6.5.2, beta = 1, alpha_s = 40):
-        //   bo = 4*755 = 3020; vc = min(1.61666, 2.49847, 2.72527) = 1.61666 MPa
-        //   phi*vc = 1.21250 MPa; Vc = 1.21250*3020*355/1000 = 1299.92 kN
-        //   Vu = 2000 kN > Vc -> punching FAILS (studs are added)
-        //   vu = 2000*1000/(3020*355) = 1.86550 MPa
-        // Beam shear: span = (2560-400)/2 - 300 = 780; Vu = 1000 kN
-        //   phi*0.17*sqrt(fc) = 0.62462 MPa; Vc = 0.62462*2560*355/1000 = 567.65 kN -> FAILS
-        //   vu = 1000*1000/(2560*355) = 1.10035 MPa
-        // Flexure (finding 12, full pile line to the pile centroid, 13.4.2.2):
-        //   2 piles x 500 kN beyond the column face, arm = 1800/2 - 400/2 = 700 mm
-        //   Mu = 1000*0.7 = 700 kN.m; Rn = 700e6/(0.9*2560*355^2) = 2.411; m = 19.6078
-        //   rho = 0.006434 > rhoMin; As = 0.006434*2560*355 = 5847 mm2
-        //   (the earlier single-pile value 390 kN.m / 3180.8 mm2 is superseded)
+        // Hand computation on the FACTORED load. The engine factors the service load by 1.6 (ACI 318-14 5.3,
+        // max(1.2, 1.6), unknown D/L split), so Vu = 2000 * 1.6 = 3200 kN, reaction per pile 800 kN.
+        // minOverhang = max(600*0.3, 150) = 180; capWidth = capLength = 1800 + 600 + 2*180 = 2760 mm (pile edge + overhang)
+        // fc = 30*0.8 = 24 MPa; sqrt(fc) = 4.89898. Thickness search from 450 mm in 50 mm steps until punching,
+        // one-way shear and rho <= 0.025 pass: first passing thickness 750 mm, d = 750 - 75 - 20 = 655.
+        // Punching (Table 22.6.5.2, beta = 1, alpha_s = 40): bo = 4*(400+655) = 4220;
+        //   vc = min(1.61666, 2.49847, 0.083*(2+40*655/4220)*4.89898 = 3.2832) = 1.61666 MPa; phi*vc = 1.21250 MPa
+        //   vu = 3200*1000/(4220*655) = 1.15770 MPa -> passes
+        // Beam shear: section at 200+655 = 855 from the centre, pile centres at 900 -> (900-855+300)/600 = 0.575 each side
+        //   Vu = 800 * 2 rows * 0.575 = 920 kN; vu = 920*1000/(2760*655) = 0.50891 MPa; phi*0.17*sqrt(fc) = 0.62462 MPa
+        // Flexure: lever arm 900 - 200 = 700 mm, 2 piles per side: Mu = 2*800*0.7 = 1120 kN.m each way;
+        //   Rn = 1120e6/(0.9*2760*655^2) = 1.0509; m = 400/(0.85*24) = 19.6078; rhoReq = 0.0026988
+        //   -> As,flexure = 0.0026988*2760*655 = 4878.9 mm2 (bars along x, lower layer)
+        //   The bars along y sit in the upper layer, LAYER_OFFSET = 25 mm higher: d = 630, Rn = 1120e6/(0.9*2760*630^2) = 1.1360,
+        //   rhoReq = 0.0029237 -> As = 0.0029237*2760*630 = 5084.0 mm2; this larger one is the reported flexural steel
+        //   As,min on the gross section, Table 7.6.1.1 (fy < 420: 0.0020 Ag) = 0.0020*2760*750 = 4140 mm2 < 4878.9, so flexure governs
+        //   bar selection on 5084.0: T12 and T14 cannot reach it at 100 mm; T16: n = ceil(5084.0/201.06) = 26,
+        //   spacing floor(2760/26) = 106 mm, AsProv = 26 * 201.06 = 5227.6 mm2
+        // NOTE: the 1.6 load factor is an app assumption (no D/L split in PileInput), not a cited page.
         val r = engine.designPileCap(
             PileCapInput(
                 axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0,
@@ -218,26 +190,29 @@ class ACIPileFoundationTest {
                 fcu = 30.0, fy = 400.0, cover = 75.0
             )
         )
-        assertClose(2560.0, r.capWidth, "capWidth")
-        assertClose(2560.0, r.capLength, "capLength")
-        assertClose(450.0, r.capThickness, "capThickness")
+        assertClose(2760.0, r.capWidth, "capWidth")
+        assertClose(2760.0, r.capLength, "capLength")
+        assertClose(750.0, r.capThickness, "capThickness")
 
-        assertFalse("punching must fail for this vector", r.punchingShearOk)
-        assertClose(1.86550, r.punchingShearStress, "punching stress")
+        assertTrue("punching passes at the selected thickness", r.punchingShearOk)
+        assertClose(1.15770, r.punchingShearStress, "punching stress")
         assertClose(1.21250, r.punchingShearCapacity, "punching capacity")
-        assertNotNull("punching studs must be added when punching fails", r.punchingReinforcement)
 
-        assertFalse("beam shear must fail for this vector", r.beamShearOk)
-        assertClose(1.10035, r.beamShearStress, "beam shear stress")
+        assertTrue("beam shear passes at the selected thickness", r.beamShearOk)
+        assertClose(0.50891, r.beamShearStress, "beam shear stress")
         assertClose(0.62462, r.beamShearCapacity, "beam shear capacity")
 
-        assertClose(5847.0, r.flexuralReinforcement.requiredArea, "As required")
+        assertClose(5084.0, r.flexuralReinforcement.requiredArea, "As required")
+        assertEquals(16, r.flexuralReinforcement.diameter)
+        assertEquals(106, r.flexuralReinforcement.spacing)
+        assertEquals(26, r.flexuralReinforcement.bars)
+        assertClose(5227.6, r.flexuralReinforcement.area, "As provided")
         assertTrue(
             "provided steel must never fall below required",
             r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea
         )
 
-        assertClose(2.94912, r.concreteVolume, "concrete volume")
+        assertClose(5.7132, r.concreteVolume, "concrete volume")
     }
 
     @Test

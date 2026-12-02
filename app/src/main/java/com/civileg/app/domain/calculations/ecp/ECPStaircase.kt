@@ -155,7 +155,7 @@ class ECPStaircase : StaircaseDesign {
             "waistThickness must be a positive thickness in mm (was ${input.waistThickness})"
         }
         val waistThickness = input.waistThickness
-        // Cover 25 mm: ECP 203-2025 Table 21-2 (carbonation, printed 2-32 / scan PDF 60) —
+        // Cover 25 mm: ECP 203-2025 Table 21-2 (carbonation, printed 2-32) —
         // elements inside buildings protected from rain, moderate humidity. Exterior
         // wet/dry exposure needs 40 mm; exposure is not an app input.
         val cover = COVER_INTERIOR
@@ -251,7 +251,7 @@ class ECPStaircase : StaircaseDesign {
         val Mu = adjustedMoment * 1e6
 
         // ECP 203-2025 §4-2-1-2, Table 4-1 (no redistribution, printed 4-6/4-7, scan
-        // PDF 86-87): the ductility cap is Rmax by steel grade with
+        //): the ductility cap is Rmax by steel grade with
         // Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4) — i.e. K = Mu/(fcu·b·d²) ≤ Rmax/γc.
         // The previous "K_bal" (a/d = 0.9·εcu/(εcu+εy)) allowed K up to ~0.180 for
         // fy=420 where Table 4-1 caps K at 0.186/1.5 = 0.124 — about 45% unconservative.
@@ -334,7 +334,7 @@ class ECPStaircase : StaircaseDesign {
             }
         ))
 
-        // Minimum main steel — ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6, scan PDF 197):
+        // Minimum main steel — ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6):
         // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
         // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
         // Steel class follows the grade implied by fy (≤ 280 mild, higher = high-strength).
@@ -356,11 +356,12 @@ class ECPStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-3-2 item 7, printed 6-6)")
+        codeNotes.add("Deflection check is not computed; this result is not a full verification")
         codeNotes.add("Detailing per §6-2-1-3-2 (printed 6-6): bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
         // ========== 5ب. حديد علوي عند الركائز ==========
         // Support top steel — two grounded code minimums:
-        //  (a) ECP 203-2025 §6-2-1-2 item 4 / Eq. 6-2 (printed 6-5, scan PDF 196): for
+        //  (a) ECP 203-2025 §6-2-1-2 item 4 / Eq. 6-2 (printed 6-5): for
         //      slabs cast into walls or beams that give partial end fixity, the negative
         //      support moment taken into account is at least M = −w·L²/16. Stair flights
         //      are cast monolithic with the landing and floor beams, so this minimum top
@@ -457,7 +458,7 @@ class ECPStaircase : StaircaseDesign {
         }
 
         // ========== 7. فحص الانحراف ==========
-        // ECP 203-2025 §4-3-1-3 and Table 4-10 (printed 4-65, scan PDF 145): deflection
+        // ECP 203-2025 §4-3-1-3 and Table 4-10 (printed 4-65): deflection
         // computation may be skipped for one-way slabs of span <= 6 m when Ln/t does not
         // exceed the tabulated value: solid slab 25 simply supported, 28 continuous one end,
         // 31 continuous both ends, 10 cantilever; for fy other than 420 N/mm2 (not above 500) the
@@ -482,14 +483,14 @@ class ECPStaircase : StaircaseDesign {
             value = actualRatio, limit = allowableRatio, unit = "",
             isSafe = deflectionOk,
             description = if (!spanWithinTable) {
-                "ECP 203-2025 Table 4-10 applies to spans up to 6 m (printed 4-65); this span is outside it, so a computed deflection (ECP 4-3) is required"
+                "ECP 203-2025 Table 4-10 applies to spans up to 6 m; this span is outside it, so a computed deflection (ECP 4-3) is required"
             } else if (deflectionOk) {
-                "ECP 203-2025 Table 4-10 (printed 4-65): Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
+                "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
             } else {
-                "ECP 203-2025 Table 4-10 (printed 4-65): Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (ECP 4-3) is required"
+                "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (ECP 4-3) is required"
             }
         ))
-        // ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7, scan PDF 198): in any case the slab
+        // ECP 203-2025 §6-2-1-6, Eq. 6-6a: in any case the slab
         // thickness is not less than a/35 simply supported (a/40 continuous one side,
         // a/45 continuous both sides), a = effective span. Slab analogy; the analysis span
         // is used as a (conservative vs the code's smaller effective span).
@@ -572,7 +573,7 @@ class ECPStaircase : StaircaseDesign {
     // ========== دوال مساعدة ==========
 
     /**
-     * ECP 203-2025 جدول (4-1) — بدون إعادة توزيع العزوم (printed 4-6/4-7, scan PDF 86-87):
+     * ECP 203-2025 جدول (4-1) — بدون إعادة توزيع العزوم (printed 4-6/4-7):
      * the ductility cap Rmax by steel grade, with Mumax = Rmax·fcu·b·d²/γc (Eq. 4-4).
      * Linear interpolation between tabulated grades; clamped at the table ends.
      */
@@ -592,7 +593,7 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-     * ECP 203-2025 6-2-1-3-2 item 1 (printed p.6-6): one-way slab main steel ratio not less
+     * ECP 203-2025 6-2-1-3-2 item 1: one-way slab main steel ratio not less
      * than 0.6/fy of the actual concrete area, and not less than 0.25% for mild steel, or
      * 0.15% (fcu <= 30 N/mm2) / 0.18% (fcu >= 40 N/mm2) for high-grade ribbed steel, with
      * linear interpolation between. Steel class follows the grade implied by fy: <= 280 MPa
@@ -600,76 +601,6 @@ class ECPStaircase : StaircaseDesign {
      * The rule lives in [EcpMinSteel] so the slab and stair engines share it.
      */
     private fun minMainSteelRatioSlab(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
-
-    /**
-     * Gooseneck (حبة البط) detail calculation per ECP 203 §4-2
-     * The gooseneck is the re-entrant corner at the junction of the waist slab
-     * and the landing slab where significant tension and stress concentration occurs.
-     *
-     * Key checks:
-     * 1. Minimum gooseneck radius ≥ 50mm to prevent stress concentration cracking
-     * 2. Additional reinforcement at the re-entrant corner (typically 50% extra)
-     * 3. Development length check for bars terminating at gooseneck
-     *
-     * NOTE: the 50 mm radius, 0.3·riser recommendation, bar counts and the
-     * 0.6·√fcu bond strength are app detailing assumptions; the cited clauses
-     * have NOT been verified against the ECP 203-2025 scan.
-     *
-     * @param riserMm riser height (mm)
-     * @param goingMm tread going (mm)
-     * @param waistThickness waist slab thickness (mm)
-     * @param fy steel yield strength (MPa)
-     * @param fcu concrete cube strength (MPa)
-     * @return GooseneckDetailResult with reinforcement and geometry
-     */
-    fun calculateGooseneckDetail(
-        riserMm: Double,
-        goingMm: Double,
-        waistThickness: Double,
-        fy: Double,
-        fcu: Double
-    ): GooseneckDetailResult {
-        InputGuard.positive("riserMm", riserMm)
-        InputGuard.positive("goingMm", goingMm)
-        InputGuard.positive("waistThickness", waistThickness)
-        InputGuard.positive("fy", fy)
-        InputGuard.positive("fcu", fcu)
-
-        // Minimum radius at re-entrant corner (app detailing assumption, clause not verified)
-        val minGooseneckRadius = 50.0  // mm
-        val recommendedRadius = max(minGooseneckRadius, riserMm * 0.3)
-
-        // Additional reinforcement at gooseneck (app detailing assumption, clause not verified)
-        val fbd = 0.6 * sqrt(fcu)  // Bond strength, cited §5-2-2 — not verified against the 2025 scan
-        val barDia = 10.0  // mm — typical gooseneck bar
-        val barArea = PI * barDia * barDia / 4.0
-        val fs = fy / GAMMA_S
-        val Ld = (fs * barDia / (4 * fbd.coerceAtLeast(0.1))).coerceAtLeast(100.0)
-        val LdRounded = ceil(Ld / 25.0) * 25.0  // Round to 25mm
-
-        // Number of additional gooseneck bars (typically 2-3)
-        // For steep stairs (riser > 170mm), use 3 bars
-        val numGooseneckBars = if (riserMm > 170.0) 3 else 2
-
-        // Angle of the gooseneck (half-angle at re-entrant corner)
-        val slopeAngleRad = atan2(riserMm, goingMm)
-        val gooseneckAngle = Math.toDegrees(slopeAngleRad)
-
-        // Extended length along waist slab (minimum 1/4 span from support)
-        val extensionMin = max(LdRounded, 300.0)  // mm — at least 300mm or Ld
-
-        return GooseneckDetailResult(
-            gooseneckRadius = recommendedRadius,
-            minRadius = minGooseneckRadius,
-            additionalBars = numGooseneckBars,
-            additionalBarDia = barDia,
-            additionalBarArea = numGooseneckBars * barArea,
-            developmentLength = LdRounded,
-            extensionLength = extensionMin,
-            gooseneckAngle = gooseneckAngle,
-            codeNote = "Gooseneck detail (app assumption, clauses not verified): ${numGooseneckBars}Ø${barDia.toInt()} at gooseneck, extend min ${extensionMin.toInt()}mm each side, r≥${minGooseneckRadius.toInt()}mm"
-        )
-    }
 
     /**
      * اختيار أسياخ رئيسية (مقاسات مترية - ECP)

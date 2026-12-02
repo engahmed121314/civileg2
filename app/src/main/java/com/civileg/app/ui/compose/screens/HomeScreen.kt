@@ -256,12 +256,12 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             AppText(
-                                "Civil Engineer Pro",
+                                stringResource(R.string.app_name),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 18.sp
                             )
                             AppText(
-                                "Professional Suite",
+                                stringResource(R.string.home_topbar_subtitle),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -498,7 +498,15 @@ private fun HeaderSection(isDark: Boolean) {
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     AppText(
-                        stringResource(R.string.home_version_badge),
+                        stringResource(
+                            R.string.home_version_badge,
+                            // single source of truth: the build's versionName (debug suffix stripped)
+                            run {
+                                val ctx = androidx.compose.ui.platform.LocalContext.current
+                                runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
+                                    .getOrNull()?.substringBefore("-") ?: ""
+                            }
+                        ),
                         color = Color.White.copy(alpha = 0.7f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium

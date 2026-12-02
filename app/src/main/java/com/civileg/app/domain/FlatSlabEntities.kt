@@ -82,7 +82,9 @@ data class FlatSlabResult(
     val middleStripTopRebarY: RebarResult? = null,
     val middleStripBotRebarY: RebarResult? = null,
     /** false = deflection was NOT ASSESSED; deflectionOk/deflection/allowableDeflection are then meaningless. */
-    val deflectionAssessed: Boolean = true
+    val deflectionAssessed: Boolean = true,
+    /** Non-null = verdict is NOT ASSESSED (method not applicable and no known failure). isSafe is false then; show this text instead of PASS/FAIL. */
+    val notAssessedReason: String? = null
 )
 
 data class SafetyCheckItem(
@@ -90,5 +92,8 @@ data class SafetyCheckItem(
     val calculated: Double,
     val limit: Double,
     val unit: String,
-    val passed: Boolean
+    val passed: Boolean,
+    /** true = informational comparison row, not a code verdict: it must never count as PASS or FAIL
+     *  in any banner, tally or status line. Keep passed=false on such rows so nothing reads them as a pass. */
+    val informational: Boolean = false
 )

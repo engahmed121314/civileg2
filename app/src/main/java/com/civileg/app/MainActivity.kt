@@ -321,7 +321,13 @@ fun AppNavigation(
                     SlabScreen(onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.FootingDesign.route) {
-                    FootingScreen(onNavigateBack = { navController.popBackStack() })
+                    FootingScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToStrap = { navController.navigate(AppScreen.StrapFooting.route) },
+                        onNavigateToPile = { navController.navigate(AppScreen.PileFoundation.route) },
+                        onNavigateToRaft = { navController.navigate(AppScreen.RaftFoundation.route) },
+                        onNavigateToStrip = { navController.navigate(AppScreen.StripFoundation.route) }
+                    )
                 }
                 composable(AppScreen.StairDesign.route) {
                     StairScreen(onNavigateBack = { navController.popBackStack() })
@@ -340,6 +346,12 @@ fun AppNavigation(
                 }
                 composable(AppScreen.PileFoundation.route) {
                     PileFoundationScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.RaftFoundation.route) {
+                    RaftFoundationScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.StripFoundation.route) {
+                    StripFoundationScreen(onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.StrapFooting.route) {
                     StrapFootingScreen(onNavigateBack = { navController.popBackStack() })
@@ -396,6 +408,9 @@ fun AppNavigation(
                 }
                 composable(AppScreen.Ruler.route) {
                     RulerScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.Plan2D.route) {
+                    Plan2DScreen(onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.RebarTool.route) {
                     RebarToolScreen(onNavigateBack = { navController.popBackStack() })

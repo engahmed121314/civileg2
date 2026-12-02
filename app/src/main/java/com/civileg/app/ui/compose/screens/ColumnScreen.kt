@@ -1,5 +1,8 @@
 package com.civileg.app.ui.compose.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
+import com.civileg.app.ui.theme.AppFontSize
+import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.responsive.dimens
 import com.civileg.app.ui.compose.validation.FormErrorSummary
 import com.civileg.app.ui.compose.validation.ValidatedNumberField
@@ -29,6 +32,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.civileg.app.db.Project
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -168,7 +172,7 @@ fun ColumnScreen(
                         )
                         
                         AppText(
-                            text = uiState.loadCombination.description,
+                            text = loadComboLabel(uiState.loadCombination),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.padding(top = 8.dp)
@@ -204,8 +208,8 @@ fun ColumnScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "mx", uiState.mx, "Moment Mx (kN.m)", { form.clear("mx"); viewModel.updateInputs(mx = it) }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "my", uiState.my, "Moment My (kN.m)", { form.clear("my"); viewModel.updateInputs(my = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "mx", uiState.mx, stringResource(R.string.column_moment_mx), { form.clear("mx"); viewModel.updateInputs(mx = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "my", uiState.my, stringResource(R.string.column_moment_my), { form.clear("my"); viewModel.updateInputs(my = it) }, Modifier.weight(1f))
                 }
             }
 
@@ -220,8 +224,8 @@ fun ColumnScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            AppText("Seismic Confinement", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            AppText("Enable special detailing for earthquake zones", style = MaterialTheme.typography.labelSmall)
+                            AppText(stringResource(R.string.column_seismic_confinement_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            AppText(stringResource(R.string.column_seismic_confinement_sub), style = MaterialTheme.typography.labelSmall)
                         }
                         Switch(
                             checked = uiState.isSeismic,
@@ -240,6 +244,18 @@ fun ColumnScreen(
                     fontWeight = FontWeight.Bold,
                     icon = Icons.Default.Calculate
                 )
+            }
+
+            // Calculation failures that produce no result (e.g. no valid bar layout fits the
+            // section) land in uiState.errors; without this block the tap looked dead.
+            if (uiState.errors.isNotEmpty()) {
+                item {
+                    AppText(
+                        text = uiState.errors.joinToString("\n"),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().testTag("column_calc_errors")
+                    )
+                }
             }
 
             uiState.result?.let { result ->
@@ -298,13 +314,13 @@ fun ColumnScreen(
                                         progress = { animatedRatio },
                                         modifier = Modifier.size(60.dp),
                                         strokeWidth = 6.dp,
-                                        color = ecoColor,
+                                        color = if (result.isSafe && !result.assessmentComplete) Color(0xFF757575) else ecoColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                     AppText(
                                         "${(result.utilizationRatio * 100).toInt()}%",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
+                                        fontSize = AppFontSize.Small
                                     )
                                 }
                             }
@@ -325,12 +341,12 @@ fun ColumnScreen(
                     BoqEstimator.columnRows(result, solvedHeightM, "C1")
                 }.getOrDefault(emptyList())
                 if (boqRows.isNotEmpty()) {
-                    item { BoqTableCard(boqRows, title = "Column Bill of Quantities") }
+                    item { BoqTableCard(boqRows, title = stringResource(R.string.column_boq_title)) }
                 }
 
                 if (result.mx != 0.0 || result.my != 0.0) {
                     item {
-                        AppText("Biaxial Interaction (P-M)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        AppText(stringResource(R.string.column_biaxial_interaction_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         com.civileg.app.ui.compose.components.charts.BiaxialInteractionChart(
                             mxPoints = emptyList(), // Needs wiring to ViewModel for actual curve
                             myPoints = emptyList(),
@@ -353,14 +369,14 @@ fun ColumnScreen(
                             label = stringResource(R.string.column_economy_option),
                             onClick = { viewModel.applyEconomicalDesign() },
                             modifier = Modifier.weight(1f),
-                            fontSize = 12.sp
+                            fontSize = AppFontSize.Small
                         )
                         AppButton(
                             label = stringResource(R.string.column_safest_option),
                             onClick = { viewModel.applySafetyDesign() },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Secondary,
-                            fontSize = 12.sp
+                            fontSize = AppFontSize.Small
                         )
                     }
                 }
@@ -391,6 +407,22 @@ fun ColumnScreen(
                                 )
                                 ValidatedNumberField(form, "preferredDiameter", uiState.preferredDiameter, stringResource(R.string.column_bar_diameter_label), { form.clear("preferredDiameter"); viewModel.updateInputs(preferredDiameter = it) }, Modifier.weight(1f))
                             }
+                            uiState.rebarFit?.let { f ->
+                                Spacer(Modifier.height(8.dp))
+                                f.diameterError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Small) }
+                                f.countError?.let { AppText(it, color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Small) }
+                                AppText(
+                                    "Dia ${f.diameter} mm: ${f.countForArea} bars (even) give ${"%.0f".format(f.countForArea * Math.PI * f.diameter * f.diameter / 4.0)} mm2 for the required steel; " +
+                                        "at most ${f.maxCountThatFits} fit on the perimeter at ${"%.0f".format(f.minClearMm)} mm clear. " +
+                                        "Checked bars: ${f.count} dia ${f.diameter}, ${"%.2f".format(f.ratioPercent)}% of Ag.",
+                                    fontSize = AppFontSize.Small
+                                )
+                                f.notes.forEach { AppText(it, fontSize = AppFontSize.Caption) }
+                            }
+                            if (uiState.rebarChoiceNote.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                AppText(uiState.rebarChoiceNote, fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold)
+                            }
                             if (!uiState.autoOptimize) {
                                 Spacer(Modifier.height(8.dp))
                                 AppButton(
@@ -407,7 +439,7 @@ fun ColumnScreen(
                 item {
                     Column {
                     if (uiState.resultIsStale) {
-                        AppText("Rebar edits not applied. The design shown is the last solved one. Press Update before export or save.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        AppText(stringResource(R.string.column_rebar_edits_not_applied), color = MaterialTheme.colorScheme.error, fontSize = AppFontSize.Small)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton(
@@ -440,9 +472,12 @@ fun ColumnScreen(
                     }
                 }
 
-                item {
-                    AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    EngineeringFormulasCard(uiState.designCode)
+                // Equations are shown only where each line is page-cited from its code edition (ECP 203-2025 scan). SBC/ACI lines are left out until their pages are cited.
+                if (uiState.designCode == DesignCode.ECP) {
+                    item {
+                        AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        EngineeringFormulasCard()
+                    }
                 }
 
                 item {
@@ -456,16 +491,39 @@ fun ColumnScreen(
                         3 -> (400 * wRatio).toInt().coerceIn(250, 550)
                         else -> (700 * wRatio).toInt().coerceIn(450, 1000)
                     }
+                    // View chips on a DXF sheet: الكل = the full sheet, منظور = the elevation with starter hook and lap, قطاع = the cross-section with its mark legend,
+                    // حديد = bar shapes and schedule. Each part is the same drawing code as the full sheet, so every chip equals the calculation.
+                    val views = remember(uiState.result, uiState.resultIsStale) { viewModel.drawingViews() }
+                    // What a chip cannot draw from the data is said in words, not guessed.
+                    val notDrawn: String? = when {
+                        views == null -> null
+                        views.isCircular && (selectedViewMode == 1 || selectedViewMode == 3) -> stringResource(R.string.column_view_circular_not_drawn)
+                        !views.fullSheet && selectedViewMode == 1 -> stringResource(R.string.column_view_side_not_drawn)
+                        !views.fullSheet && selectedViewMode == 3 -> stringResource(R.string.column_view_rebar_not_drawn)
+                        else -> null
+                    }
+                    // Size the card to the fitted part (or the fitted sheet) so no empty dark area is left below it.
+                    val fittedHeight = remember(uiState.result, screenW, selectedViewMode, notDrawn) {
+                        if (notDrawn != null) 260
+                        else viewModel.buildDxfDrawing(selectedViewMode)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    }
+                    Column {
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
                         title = stringResource(R.string.column_drawing_title),
                         subtitle = stringResource(R.string.column_drawing_subtitle),
-                        drawingHeightDp = drawingHeight,
-                        viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_perspective), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
+                        drawingHeightDp = fittedHeight ?: drawingHeight,
+                        viewModes = listOf(stringResource(R.string.column_view_all), stringResource(R.string.column_view_side), stringResource(R.string.column_view_section), stringResource(R.string.column_view_rebar)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
                         drawingContent = {
-                            ProfessionalColumnDrawing(
+                            run {
+                val sheet = androidx.compose.runtime.remember(result, selectedViewMode) { viewModel.buildDxfDrawing(selectedViewMode) }
+                if (notDrawn != null) Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
+                    AppText(notDrawn, color = Color(0xCCFFFFFF), style = MaterialTheme.typography.bodyMedium)
+                }
+                else if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalColumnDrawing(
                                 columnWidth = result.width.toDouble(),
                                 columnDepth = result.depth.toDouble(),
                                 columnHeight = solvedHeightM * 1000.0,
@@ -486,8 +544,14 @@ fun ColumnScreen(
                                 resultSummary = columnDrawingSummary(result),
                                 modifier = Modifier.fillMaxWidth()
                             )
+            }
                         }
                     )
+                    // A part view hides the review notes of the sheet, so say where they are.
+                    if (views != null && selectedViewMode != 0 && notDrawn == null) {
+                        AppText(stringResource(R.string.column_view_part_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    }
                 }
             }
         }
@@ -500,7 +564,10 @@ fun ColumnScreen(
                 heightPx = screenHeightPx
             ) {
                 Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                    ProfessionalColumnDrawing(
+                    run {
+                val sheet = androidx.compose.runtime.remember(result) { viewModel.buildDxfDrawing() }
+                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                else ProfessionalColumnDrawing(
                         columnWidth = result.width.toDouble(),
                         columnDepth = result.depth.toDouble(),
                         columnHeight = solvedHeightM * 1000.0,
@@ -521,6 +588,7 @@ fun ColumnScreen(
                         resultSummary = columnDrawingSummary(result),
                         modifier = Modifier.fillMaxWidth()
                     )
+            }
                 }
             }
         }
@@ -548,7 +616,7 @@ fun ColumnScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     AppText(
                         "Calculating... / جاري الحساب...",
-                        fontSize = 14.sp,
+                        fontSize = AppFontSize.Body,
                         color = Color.Gray
                     )
                 }
@@ -571,7 +639,7 @@ fun ColumnScreen(
                     
                     AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
                     if (projects.isEmpty()) {
-                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                        AppText(stringResource(R.string.no_projects_available), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppFontSize.Small)
                     } else {
                         projects.forEach { project ->
                             Row(
@@ -645,15 +713,15 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
             
-            ResultDataRow("Applied Pu", "${String.format("%.1f", result.appliedAxial)} kN")
-            ResultDataRow("Axial Capacity", result.axialCapacityLabel)
+            ResultDataRow(stringResource(R.string.column_applied_pu), "${String.format("%.1f", result.appliedAxial)} kN")
+            ResultDataRow(stringResource(R.string.column_axial_capacity), result.axialCapacityLabel)
             if (result.isSlender) {
-                ResultDataRow("Slenderness", "${String.format("%.1f", result.slenderness)} (Slender)")
+                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_slender_tag)})")
             } else {
-                ResultDataRow("Slenderness", "${String.format("%.1f", result.slenderness)} (Short)")
+                ResultDataRow(stringResource(R.string.column_slenderness), "${String.format("%.1f", result.slenderness)} (${stringResource(R.string.column_short_tag)})")
             }
             if (result.mx != 0.0 || result.my != 0.0) {
-                ResultDataRow("Applied Mx / My", "${result.mx} / ${result.my} kN.m")
+                ResultDataRow(stringResource(R.string.column_applied_mxmy), "${result.mx} / ${result.my} kN.m")
             }
             ResultDataRow(stringResource(R.string.column_provided_reinforcement), result.reinforcement.barString)
             
@@ -672,7 +740,7 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
             AppText(stringResource(R.string.column_quantities), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ResultDataRow(stringResource(R.string.column_concrete_vol), String.format("%.3f m³", result.concreteVolume))
             ResultDataRow(stringResource(R.string.column_steel_weight), String.format("%.2f kg", result.steelWeight))
-            ResultDataRow(stringResource(R.string.column_estimated_cost), "Unavailable (no price basis)")
+            ResultDataRow(stringResource(R.string.column_estimated_cost), stringResource(R.string.column_cost_unavailable))
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
             
@@ -683,17 +751,17 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
 
             if (result.warnings.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
-                AppText("Warnings", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                AppText(stringResource(R.string.column_warnings_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                 result.warnings.forEach { warning ->
-                    AppTextBlock("• $warning", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    AppTextBlock("• ${localizedEngineNote(warning)}", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
             }
 
             if (result.codeNotes.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f))
-                AppText("Code Notes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AppText(stringResource(R.string.column_code_notes_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 result.codeNotes.forEach { note ->
-                    AppTextBlock("• $note", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    AppTextBlock("• ${localizedEngineNote(note)}", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -712,14 +780,23 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
             if (check.isSafe) stringResource(R.string.safe_check) else stringResource(R.string.unsafe_check),
             color = if (check.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp
+            fontSize = AppFontSize.Body
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            AppText(check.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             AppText(
-                "${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}",
-                fontSize = 11.sp,
+                when (check.name) {
+                    "Axial Capacity" -> stringResource(R.string.column_axial_capacity)
+                    "Biaxial Moment" -> stringResource(R.string.column_check_biaxial)
+                    "Reinforcement Ratio" -> stringResource(R.string.column_check_reinf_ratio)
+                    "Slenderness" -> stringResource(R.string.column_slenderness)
+                    else -> check.name
+                },
+                fontSize = AppFontSize.Body, fontWeight = FontWeight.Medium
+            )
+            AppText(
+                "\u2066${String.format("%.2f", check.value)} / ${String.format("%.2f", check.limit)} ${check.unit}\u2069",
+                fontSize = AppFontSize.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -727,28 +804,18 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
 }
 
 @Composable
-private fun EngineeringFormulasCard(designCode: DesignCode) {
+private fun EngineeringFormulasCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            FormulaItem(
-                when (designCode) {
-                    DesignCode.ACI -> stringResource(R.string.column_formula_aci_pu)
-                    DesignCode.SBC -> stringResource(R.string.column_formula_sbc_pu)
-                    else -> stringResource(R.string.column_formula_ecp_pu)
-                }
-            )
-            FormulaItem(stringResource(R.string.column_formula_shear))
-            FormulaItem(stringResource(R.string.column_formula_punching))
-            FormulaItem(
-                when (designCode) {
-                    DesignCode.ACI -> stringResource(R.string.column_formula_as_min_aci)
-                    DesignCode.SBC -> stringResource(R.string.column_formula_as_min_sbc)
-                    else -> stringResource(R.string.column_formula_as_min_ecp)
-                }
-            )
+        Column(modifier = Modifier.padding(12.dp)) {
+            FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
+            AppText(stringResource(R.string.col_eq_1n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FormulaLtr("2.", "e = max(Mu / Pu, 0.05 t, 20 mm)")
+            AppText(stringResource(R.string.col_eq_2n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FormulaItem(stringResource(R.string.col_eq_3))
+            FormulaItem(stringResource(R.string.col_eq_4))
         }
     }
 }
@@ -772,12 +839,27 @@ private fun ResultDataRow(label: String, value: String) {
 }
 }
 
+/** Number and formula as two separate pieces, so the formula is always laid out left to right and the list number cannot land inside it on an RTL screen. */
+@Composable
+private fun FormulaLtr(number: String, formula: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        AppText(text = number, fontFamily = FontFamily.Monospace, fontSize = AppFontSize.Medium, color = MaterialTheme.colorScheme.secondary)
+        AppText(
+            text = formula,
+            fontFamily = FontFamily.Monospace,
+            fontSize = AppFontSize.Medium,
+            style = MaterialTheme.typography.bodyMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+            color = MaterialTheme.colorScheme.secondary
+        )
+    }
+}
+
 @Composable
 private fun FormulaItem(formula: String) {
     AppText(
         text = formula,
         fontFamily = FontFamily.Monospace,
-        fontSize = 13.sp,
+        fontSize = AppFontSize.Medium,
         modifier = Modifier.padding(vertical = 2.dp),
         color = MaterialTheme.colorScheme.secondary
     )
@@ -808,7 +890,7 @@ private fun DesignCodeSelector(selectedCode: DesignCode, onCodeSelected: (Design
                             DesignCode.ACI -> stringResource(R.string.column_code_aci)
                         },
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp,
+                        fontSize = AppFontSize.Caption,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -820,6 +902,20 @@ private fun DesignCodeSelector(selectedCode: DesignCode, onCodeSelected: (Design
 }
 
 @Composable
+private fun loadComboLabel(combo: LoadCombination): String {
+    val name = when (combo) {
+        LoadCombination.DEAD_ONLY -> stringResource(R.string.column_load_combo_dead_only)
+        LoadCombination.DEAD_LIVE -> stringResource(R.string.column_load_combo_dead_live)
+        LoadCombination.DEAD_LIVE_WIND -> stringResource(R.string.column_load_combo_dead_live_wind)
+        LoadCombination.DEAD_LIVE_EARTHQUAKE -> stringResource(R.string.column_load_combo_dead_live_eq)
+        LoadCombination.DEAD_EARTHQUAKE -> stringResource(R.string.column_load_combo_dead_eq)
+    }
+    // the factor text in brackets is a formula and stays Latin
+    val formula = combo.description.substringAfter("(", "").substringBeforeLast(")", "")
+    return if (formula.isEmpty()) name else "$name ($formula)"
+}
+
+@Composable
 private fun LoadCombinationSelector(selected: LoadCombination, code: com.civileg.app.domain.entities.DesignCode, onSelected: (LoadCombination) -> Unit) {
     AppText(stringResource(R.string.column_load_combo), style = MaterialTheme.typography.labelMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -827,7 +923,9 @@ private fun LoadCombinationSelector(selected: LoadCombination, code: com.civileg
             FilterChip(
                 selected = combo == selected,
                 onClick = { onSelected(combo) },
-                label = { AppText(combo.description, fontSize = 11.sp) }
+                label = {
+                    AppText(loadComboLabel(combo), fontSize = AppFontSize.Caption)
+                }
             )
         }
     }
