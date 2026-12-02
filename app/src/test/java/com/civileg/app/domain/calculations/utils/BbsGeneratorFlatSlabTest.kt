@@ -71,6 +71,20 @@ class BbsGeneratorFlatSlabTest {
         assertTrue(BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0).isEmpty())
     }
 
+    /** Input change: span 7000 (Ln = 6600): bottom 7000 + 150 = 7150; column strip top d: 400 + 2 x 0.30 x 6600 = 4360. Column 500: Ln = 5500, d: 500 + 2 x 1650 = 3800. */
+    @Test
+    fun inputChange_spanAndColumn_changeTheLengths() {
+        val r2 = ECPFlatSlab().design(FlatSlabInput(lx = 7000.0))
+        val e2 = BbsGenerator.generateFlatSlabBbs("FS1", r2, 7000.0, 7500.0, 25.0, 400.0, 400.0)
+        assertTrue(e2.any { Math.abs(it.lengthA - 7150.0) < 0.5 })
+        assertTrue(e2.any { Math.abs(it.lengthA - 4360.0) < 0.5 })
+        assertTrue(e2.none { Math.abs(it.lengthA - 6150.0) < 0.5 })
+        val r3 = ECPFlatSlab().design(FlatSlabInput(columnWidth = 500.0))
+        val e3 = BbsGenerator.generateFlatSlabBbs("FS1", r3, 6000.0, 7500.0, 25.0, 500.0, 400.0)
+        assertTrue(e3.any { Math.abs(it.lengthA - 3800.0) < 0.5 })
+        assertTrue(e3.none { Math.abs(it.lengthA - 3760.0) < 0.5 })
+    }
+
     @Test
     fun exclusions_stateBentBarOptionNotIssued() {
         assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true).any { it.contains("Bent-up") })
