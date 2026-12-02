@@ -585,13 +585,8 @@ fun SlabScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(stringResource(R.string.slab_material_assessment), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-<<<<<<< HEAD
                                             if (res.bondClassAssessed) stringResource(R.string.slab_status_declared) else stringResource(R.string.slab_status_unassessed_estimate),
                                             style = MaterialTheme.typography.bodySmall,
-=======
-                                            if (res.bondClassAssessed) "declared" else "pending input - declare bar surface/bond class",
-                                            fontSize = 12.sp,
->>>>>>> origin/master
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.bondClassAssessed) Color(0xFF2E7D32) else Color.Red
                                         )
@@ -611,13 +606,8 @@ fun SlabScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(stringResource(R.string.slab_serviceability_deflection), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-<<<<<<< HEAD
                                             if (res.serviceabilityAssessed) stringResource(R.string.slab_status_assessed) else stringResource(R.string.slab_status_not_computed),
                                             style = MaterialTheme.typography.bodySmall,
-=======
-                                            if (res.serviceabilityAssessed) "assessed" else "pending input - declare support + loading to run the deemed deflection check",
-                                            fontSize = 12.sp,
->>>>>>> origin/master
                                             fontWeight = FontWeight.Bold,
                                             color = if (res.serviceabilityAssessed) Color(0xFF2E7D32) else Color.Red
                                         )

@@ -95,11 +95,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         designMoment: Double,
         designShear: Double,
         minThickness: Double,
-<<<<<<< HEAD
-        layerOffset: Double = 0.0   // mm: a bar layer placed on top of the bottom layer has d reduced by one bar diameter
-=======
+        layerOffset: Double = 0.0,   // mm: a bar layer placed on top of the bottom layer has d reduced by one bar diameter
         withSecondary: Boolean = true
->>>>>>> origin/master
     ): SlabDesignResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -141,14 +138,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         // As = Mu / (fy/γs × z) حسب ECP 203
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0 // mm²/m
         
-<<<<<<< HEAD
-        // Min. steel on gross area b x h: ECP 203-2025 6-2-1-2-3: max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade)
-        val minSteel = max(0.6 / fy, ECPBeam.muMinFloor(fcu, fy)) * width * slabThickness
-=======
-        // Min. steel on the actual concrete area b x h: ECP 203-2025 6-2-1-3-2 item 1, printed p.6-6,
+        // Min. steel on the actual concrete area b x h: ECP 203-2025 6-2-1-3-2 item 1,
         // max(0.6/fy, 0.25% mild | 0.15-0.18% high grade), in the shared [EcpMinSteel] rule.
         val minSteel = EcpMinSteel.slabArea(fcu, fy, width, slabThickness)
->>>>>>> origin/master
         if (astRequired < minSteel) {
             astRequired = minSteel
             warnings.add("Minimum reinforcement applied")
@@ -177,11 +169,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             warnings.add("Shear capacity exceeded - increase thickness")
         }
         
-<<<<<<< HEAD
         codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1, Eq 4-29)", qcu))
-=======
-        codeNotes.add(String.format("qcu = %.2f MPa (ECP 203-2025 4-2-2-2 Eq 4-29, printed p.4-25: slabs resist shear by concrete only, 0.16 sqrt(fcu/gc))", qcu))
->>>>>>> origin/master
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
@@ -192,7 +180,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         codeNotes.add(String.format("K = %.3f, z = %.0f mm", K, leverArm))
         codeNotes.add(String.format("As_req = %.0f mm²/m, As_prov = %.0f mm²/m", astRequired, astProvided))
 
-        // Secondary (distribution) steel, ECP 203-2025 6-2-1-2-3 item 7 (printed p.6-7):
+        // Secondary (distribution) steel, ECP 203-2025 6-2-1-2-3 item 7:
         // not less than 1/5 of the main steel and not fewer than 4 bars/m.
         var secProvided = 0.0; var secDia = 0.0; var secSpacing = 0.0
         if (withSecondary && astRequired > 0) {
@@ -259,14 +247,11 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val resultLong = designSlabStrip(
             fcu, fy, slabThickness, longSpan,
             MuLong, totalLoad * longSpan / 2000.0, tMinTwo,
-<<<<<<< HEAD
-            layerOffset = barDiaMm   // long-span bars sit on the short-span bars: d is one bar diameter less (the design reference, d = ts-20 / ts-30)
-=======
+            layerOffset = barDiaMm,   // long-span bars sit on the short-span bars: d is one bar diameter less (the design reference, d = ts-20 / ts-30)
             withSecondary = false
->>>>>>> origin/master
         )
 
-        // C-7: negative support moments. ECP 203-2025 Eqs 6-7b/c (printed p.6-8) give
+        // C-7: negative support moments. ECP 203-2025 Eqs 6-7b/c give
         // ±M of equal magnitude at continuous edges; design the top steel for them.
         val MuNegShort = coefficients.negativeShort * totalLoad * shortSpan * shortSpan / 1_000_000.0
         val topShort = if (MuNegShort > 0) designSlabStrip(
@@ -375,13 +360,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
     override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
         // ECP 203-2025 6-2-1-2-1: one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
         // not less than 80 mm (static loads). CONTINUOUS has no end-count here, so L/35 is used (conservative vs L/40).
-<<<<<<< HEAD
         // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1; the old L/10 was unsourced and is removed.
         val ratio: Double = when (supportCondition) {
-=======
-        // CANTILEVER: the clause was not read and the earlier L/10 value has no source, so no cantilever ratio is applied here.
-        val ratio = when (supportCondition) {
->>>>>>> origin/master
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
             SupportCondition.CONTINUOUS -> 35.0
             SupportCondition.CANTILEVER -> throw IllegalArgumentException("Cantilever slab thickness: no ECP 203-2025 clause implemented")
