@@ -46,11 +46,13 @@ class EngineFixRegressionTest {
         assertTrue("Design must be safe (util=${res.utilizationRatio})", res.isSafe)
     }
 
-    // ── SBC doubly-reinforced: K_bal from strain compatibility, not 0.194 ──
+    // ── SBC doubly-reinforced: ACI-style limit (strain compatibility, eps_t = 0.005, phi 0.9), no ECP gammas ──
     @Test
-    fun `SBC doubly reinforced kBal is strain-compatibility based`() {
+    fun `SBC doubly reinforced kBal is the tension-controlled limit`() {
+        // Hand check: f'c = 0.8 fcu; a/d = beta1 x 0.375 = 0.85 x 0.375 = 0.31875;
+        // K = phi x 0.85 x 0.8 x (a/d)(1 - a/2d) = 0.9 x 0.68 x 0.31875 x 0.840625 = 0.1640 (independent of fcu and fy)
         val kBal = SBCDoublyReinforcedBeam().calculateKBal(25.0, 360.0)
-        assertTrue("kBal=$kBal should be ~0.18", kBal in 0.16..0.20)
+        assertEquals(0.1640, kBal, 0.0005)
     }
 
     @Test
@@ -73,11 +75,14 @@ class EngineFixRegressionTest {
     fun `ECP doubly reinforced does not over-trigger compression steel`() {
         val eng = ECPDoublyReinforcedBeam()
 
-        val singly = eng.design(mu = 230.0, b = 300.0, h = 500.0, fcu = 25.0, fy = 360.0)
-        assertFalse("K=0.158 < K_bal=0.186 must be singly reinforced", singly.needsCompressionSteel)
+        // K_bal from ECP 203-2025 Table 4-1 (p.4-6) at fy 360: c_max/d = 0.444 (interpolated between 350: 0.45 and 400: 0.42),
+        // a/d = 0.8 x 0.444 = 0.355, K_bal = (0.67/1.5) x 0.355 x (1 - 0.1776) = 0.1305.
+        // d = 500 - 50 - 10 = 440 (one row). mu = 170: K = 170e6 / (25 x 300 x 440^2) = 0.117 < 0.1305: singly.
+        val singly = eng.design(mu = 170.0, b = 300.0, h = 500.0, fcu = 25.0, fy = 360.0)
+        assertFalse("K=0.117 < K_bal=0.1305 must be singly reinforced", singly.needsCompressionSteel)
 
         val doubly = eng.design(mu = 300.0, b = 300.0, h = 500.0, fcu = 25.0, fy = 360.0)
-        assertTrue("K=0.207 > K_bal must need compression steel", doubly.needsCompressionSteel)
+        assertTrue("K=0.207 > K_bal=0.1305 must need compression steel", doubly.needsCompressionSteel)
     }
 
     // ── ACI doubly-reinforced: lever arm from stress block, sane capacity ──
