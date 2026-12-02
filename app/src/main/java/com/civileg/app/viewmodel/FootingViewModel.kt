@@ -224,7 +224,9 @@ class FootingViewModel @Inject constructor(
             coverMm = res.coverMm,
             barDiaMm = res.barDiameter.toDouble(),
             barSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-            columnWidthMm = res.column1Size.first.toDouble()
+            columnWidthMm = res.column1Size.first.toDouble(),
+            // The screen draws the uniform pressure diagram for a raft only.
+            soilPressureKpa = if (res.type == CalculatorEngine.FootingType.RAFT) res.soilPressure else 0.0
         )
     }
 

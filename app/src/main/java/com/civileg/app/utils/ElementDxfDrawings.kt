@@ -739,10 +739,33 @@ object ElementDxfDrawings {
         barDiaMm: Double,
         barSpacingMm: Double,
         columnWidthMm: Double = 0.0,
-        columnStubHeightMm: Double = thicknessMm
+        columnStubHeightMm: Double = thicknessMm,
+        /** Uniform soil pressure (kPa) under the section, as on screen for a raft; 0 = not drawn. */
+        soilPressureKpa: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, thicknessMm + columnStubHeightMm)
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
+        // Soil under the section, hatched as on screen. Depth stays clear of the outline dimension line.
+        val rSoil = (minOf(widthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
+        val dimOffS = (minOf(widthMm, thicknessMm + columnStubHeightMm) * 0.22).coerceIn(30.0, 180.0)
+        val bandD = minOf(0.5 * rSoil, 0.55 * dimOffS)
+        hatchBand(ex, -0.25 * rSoil, -bandD, widthMm + 0.5 * rSoil, bandD, 0.4 * bandD, "FOOTINGS")
+        var pressBottom = 0.0
+        if (soilPressureKpa > 0.0) {
+            // Under the outline dimension line and its text; notes() gets a topGap that drops the
+            // notes and the frame below the diagram.
+            val py0 = -(dimOffS + 0.25 * rSoil)
+            val pd = 0.5 * rSoil
+            ex.rect(0.0, py0 - pd, widthMm, pd, "TEXT")
+            for (i in 1..8) {
+                val ax = i * widthMm / 8.0
+                ex.addPolyline(listOf(ax to py0, ax to py0 - pd, (ax - 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+                ex.addPolyline(listOf(ax to py0 - pd, (ax + 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+            }
+            val qth = (0.35 * rSoil).coerceIn(30.0, 90.0).coerceAtMost(0.4 * pd)
+            ex.addText(0.1 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa UNIFORM", qth, "TEXT")
+            pressBottom = py0 - pd
+        }
         if (columnWidthMm > 0.0) {
             val cx = (widthMm - columnWidthMm) / 2.0
             ex.rect(cx, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
@@ -754,12 +777,19 @@ object ElementDxfDrawings {
             x += barSpacingMm.coerceAtLeast(50.0)
         }
         dimensionOutline(ex, widthMm, thicknessMm + columnStubHeightMm)
+        // When the pressure diagram is drawn, reserve the room it takes so the notes and the
+        // sheet frame start below it (block height as in addSheetFrame).
+        val pressGap = if (pressBottom < 0.0) {
+            val bw = (widthMm * 0.55).coerceIn(150.0, 2100.0)
+            -pressBottom + 1.6 * bw * 0.28 + rSoil
+        } else 0.0
         ex.notes(
             title,
             widthMm,
             thicknessMm + columnStubHeightMm,
             "BOTTOM Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
-            "T=${fmt(thicknessMm)} mm"
+            "T=${fmt(thicknessMm)} mm",
+            topGap = pressGap
         )
     }
 
