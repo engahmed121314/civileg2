@@ -364,7 +364,7 @@ class ACIStaircaseTest {
 
     // ══════════════════════════════════════════════════════════════════════
     // Distribution steel: ACI 318-14 Table 24.4.3.2 ratio and 24.4.3.3 spacing
-    // (printed 636 of the supplied bilingual translation, unofficial). Per metre of flight length.
+    // Per metre of flight length.
     // ══════════════════════════════════════════════════════════════════════
 
     @Test
@@ -415,7 +415,7 @@ class ACIStaircaseTest {
 
     @Test
     fun distributionArea_isRatioTimesBh_independentOfMainSteel() {
-        // Table 24.4.3.2, printed 636. h = 200: fy 360 and 400 -> 0.0020 -> 400 mm2/m; fy 420 -> 0.0018 -> 360;
+        // Table 24.4.3.2. h = 200: fy 360 and 400 -> 0.0020 -> 400 mm2/m; fy 420 -> 0.0018 -> 360;
         // fy 500 -> max(0.0018x420/500, 0.0014) = 0.001512 -> 302.4. The function takes no main-steel argument.
         assertEquals(400.0, stair.distributionAreaPerM(360.0, 200.0), 1e-9)
         assertEquals(400.0, stair.distributionAreaPerM(400.0, 200.0), 1e-9)

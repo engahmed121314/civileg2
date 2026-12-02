@@ -260,7 +260,7 @@ class SBCStaircaseTest {
         }
     }
 
-    // SBC 304-CR-18 Table 7.6.1.1 (printed 48) and 24.4.3.2/24.4.3.3 (printed 197/194): per metre of flight
+    // SBC 304-CR-18 Table 7.6.1.1 and 24.4.3.2/24.4.3.3: per metre of flight
 
     private fun distSpacing(s: String) = s.substringAfter(" @ ").substringBefore(" mm").trim().toInt()
 
