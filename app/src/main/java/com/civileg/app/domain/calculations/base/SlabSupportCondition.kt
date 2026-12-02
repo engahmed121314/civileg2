@@ -2,11 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
-<<<<<<< HEAD
  * ECP 203-2020 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
-=======
- * ECP 203-2025 Table 4-10 (printed p.4-65) and SBC 304-CR-2018 Table 9.3.1.1.
->>>>>>> origin/master
  * UNSPECIFIED means the caller did not state the support system: the deemed
  * check MUST NOT run (no case is presumed; a simply-supported assumption is
  * NOT conservative against a cantilever, whose limit is far stricter). */
@@ -16,7 +12,7 @@ enum class SlabSupportCondition {
 
 /** User-declared applicability of the deemed-to-satisfy tables with respect to
  * loading and supported elements:
- * ECP 203-2025 Table 4-10 notes (printed p.4-65) ج/د exclude members carrying elements that
+ * ECP 203-2020 Table 4-10 notes ج/د exclude members carrying elements that
  * could be damaged by deflection, spans > 6 m (cantilevers > 2 m), heavy or
  * irregular loads and unusual buildings; SBC 304-CR-2018 §9.3.1.1 excludes
  * members supporting/attached to construction likely to be damaged by large
@@ -60,7 +56,6 @@ object HordiDeemedToSatisfy {
         else -> null
     }
 
-<<<<<<< HEAD
     /** ECP 203-2020 Table 4-10:
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
@@ -78,20 +73,10 @@ object HordiDeemedToSatisfy {
     fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability,
             webWidthMm: Double = Double.NaN, flangeWidthMm: Double = Double.NaN): DeemedToSatisfy {
         gate(cond, loading, "ECP Table 4-10 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
-=======
-    /** ECP 203-2025 Table 4-10 (printed p.4-65, PDF 145 of the supplied scan):
-     * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
-     * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
-     * base steel fy = 420, other grades divided by Eq. 4-81: 0.40 + fy/700.
-     * The span input is treated as the clear span Ln (a center-to-center input
-     * is conservative here). Values verified against the 2025 edition scan. */
-    fun ecp(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {
-        gate(cond, loading, "ECP 203-2025 Table 4-10 notes ج/د")?.let { return DeemedToSatisfy(false, true, it) }
->>>>>>> origin/master
         val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
         if (spanMm > spanCapMm) {
             return DeemedToSatisfy(false, true,
-                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required (§4-3-1-1, printed p.4-60); serviceabilityAssessed=false")
+                "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required (§4-4-9); serviceabilityAssessed=false")
         }
         if (fy > 500.0) {
             // ECP 203-2025 note (b): above fy 500 the table does not apply, deflection must be computed.
@@ -105,27 +90,16 @@ object HordiDeemedToSatisfy {
             SlabSupportCondition.CANTILEVER -> 8.0
             SlabSupportCondition.UNSPECIFIED -> return DeemedToSatisfy(false, true, "unreachable: gated above")
         }
-<<<<<<< HEAD
         val factor = 0.40 + fy / 700.0 // Eq. 4-81
         // ECP 203-2025 note (b): for steel other than fy 420 the table values are DIVIDED by Eq. 4-81 (قسمة), not multiplied.
         val baseLimit = base / factor
         val tSection = webWidthMm.isFinite() && flangeWidthMm.isFinite() && webWidthMm > 0 && flangeWidthMm > 0
         val delta = if (tSection) ecpTSectionDelta(webWidthMm, flangeWidthMm) else 1.0
         val limit = baseLimit * delta
-=======
-        // Eq 4-81, printed p.4-65 note ب: for steel other than fy 420 (and not above 500) the Table 4-10
-        // values are DIVIDED by (0.40 + fy/700). The former code multiplied them, which loosened the limit.
-        val factor = 0.40 + fy / 700.0
-        val limit = base / factor
->>>>>>> origin/master
         val ratio = spanMm / totalThicknessMm
         val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-10 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-<<<<<<< HEAD
             "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
-=======
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, Eq. 4-81 factor ${String.format("%.3f", factor)})")
->>>>>>> origin/master
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
@@ -143,7 +117,7 @@ object HordiDeemedToSatisfy {
             SlabSupportCondition.UNSPECIFIED -> return DeemedToSatisfy(false, true, "unreachable: gated above")
         }
         // 9.3.1.1.1 multiplies the minimum DEPTH h = l/base by (0.4 + fy/700), so the allowed l/h is base / factor.
-        // ECP Eq. 4-81 (printed p.4-65 note ب) divides the Table 4-10 values by the same factor: same direction.
+        // (ECP Eq. 4-81 is the opposite: it multiplies the allowed Ln/t itself.)
         val factor = 0.4 + fy / 700.0
         val limit = base / factor
         val ratio = spanMm / totalThicknessMm

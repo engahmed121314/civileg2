@@ -162,7 +162,7 @@ data class SlabDesignResult(
      * n/a display is never anonymous. NULL when no marker or the engine could not name one. */
     val utilizationMarkerCheck: String? = null,
     /** Secondary/distribution reinforcement perpendicular to the main steel of a
-     * one-way slab, ECP 203-2025 6-2-1-2-3 item 7 (printed p.6-7): not less than
+     * one-way slab, ECP 203-2025 6-2-1-2-3 item 7: not less than
      * 1/5 of the main steel and not fewer than 4 bars/m. 0.0 when not applicable
      * (two-way strips: both directions are main steel) or not implemented. */
     val secondaryReinforcement: Double = 0.0,
