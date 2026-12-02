@@ -255,7 +255,17 @@ class ACIStaircase : StaircaseDesign {
         val mainRebar = selectBars(astRequired)
         val mainRebarArea = parseBarArea(mainRebar)
         val rhoProvided = mainRebarArea / (b * d)
-<<<<<<< HEAD
+        run {
+            val ag = b * waistThickness
+            val providedRatioAg = mainRebarArea / ag
+            safetyChecks.add(StairSafetyCheck(
+                name = "Minimum main steel (ACI Table 7.6.1.1)",
+                value = minSteelRatio, limit = providedRatioAg, unit = "",
+                isSafe = providedRatioAg >= minSteelRatio - 1e-9,
+                description = "ACI 318M-14 Table 7.6.1.1: As,min = ${"%.4f".format(minSteelRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(minSteelRatio * 100)}%"
+            ))
+        }
+
         // Distribution bars are shrinkage and temperature steel only: ACI 318-14 7.6.4.1 (one-way slabs) sends to
         // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-3-2 item 7); no ACI
         // clause supplies it, so it is not used.
@@ -265,26 +275,6 @@ class ACIStaircase : StaircaseDesign {
         // distAreaFinal is mm2 per metre of flight length; the bars run across the width and are spaced along the flight.
         val distributionRebar = selectDistBars(distAreaFinal, waistThickness)
         val distributionRebarArea = parseDistBarArea(distributionRebar)
-=======
-        run {
-            val ag = b * waistThickness
-            val providedRatioAg = mainRebarArea / ag
-            val tableRatio = if (input.fy < 420.0) 0.0020 else max(0.0018 * 420.0 / input.fy, 0.0014)
-            safetyChecks.add(StairSafetyCheck(
-                name = "Minimum main steel (ACI Table 7.6.1.1)",
-                value = tableRatio, limit = providedRatioAg, unit = "",
-                isSafe = providedRatioAg >= tableRatio - 1e-9,
-                description = "ACI 318M-14 Table 7.6.1.1: As,min = ${"%.4f".format(tableRatio)} Ag for fy ${input.fy.toInt()} MPa. Provided ${"%.3f".format(providedRatioAg * 100)}% of b x h; required ${"%.3f".format(tableRatio * 100)}%"
-            ))
-        }
-
-        // حديد التوزيع = 20% من الرئيسي (ACI)
-        val distAreaRequired = 0.2 * mainRebarArea
-        val distAreaMin = 0.0018 * b * waistThickness
-        val distAreaFinal = max(distAreaRequired, distAreaMin)
-        val distributionRebar = selectDistBars(distAreaFinal, input.stairWidth)
-        val distributionRebarArea = parseDistBarArea(distributionRebar, input.stairWidth)
->>>>>>> origin/master
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
@@ -361,11 +351,7 @@ class ACIStaircase : StaircaseDesign {
         // multiplied by (0.4 + fy/700) for other fy (7.3.1.1.1). Applied by treating the inclined waist as a solid
         // one-way slab (analogy, PRELIMINARY); no landing continuity is credited. Deemed-to-satisfy only: when it is
         // not met the code requires a computed deflection (7.3.2), which is NOT implemented, so the check is
-<<<<<<< HEAD
-        // not reported as a row (no source for its applicability to a stair flight, row deleted).
-=======
-        // reported as a failed span/depth check.
->>>>>>> origin/master
+        // reported as a span/depth row; computed deflection is not performed.
         val fyFactor = 0.4 + input.fy / 700.0
         val actualRatio = (span * 1000) / waistThickness
         val allowableRatio = 20.0 / fyFactor
@@ -374,8 +360,6 @@ class ACIStaircase : StaircaseDesign {
         val calculatedDeflection = 0.0     // not computed in this version
         val allowableDeflection = 0.0      // not computed in this version
 
-<<<<<<< HEAD
-=======
         safetyChecks.add(StairSafetyCheck(
             name = "Deflection (ACI Table 7.3.1.1 l/h limit)",
             value = actualRatio, limit = allowableRatio, unit = "",
@@ -387,7 +371,6 @@ class ACIStaircase : StaircaseDesign {
             }
         ))
 
->>>>>>> origin/master
         // ========== 8. فحوصات هندسية (IBC) ==========
         safetyChecks.add(StairSafetyCheck(
             name = "2R + G (Comfort)",

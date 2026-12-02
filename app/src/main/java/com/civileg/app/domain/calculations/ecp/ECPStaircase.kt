@@ -478,23 +478,19 @@ class ECPStaircase : StaircaseDesign {
         val calculatedDeflection = 0.0     // not computed in this version
         val allowableDeflection = 0.0      // not computed in this version
 
-<<<<<<< HEAD
-        // ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7): in any case the slab
-=======
         safetyChecks.add(StairSafetyCheck(
             name = "Deflection (ECP Table 4-10 Ln/t limit)",
             value = actualRatio, limit = allowableRatio, unit = "",
             isSafe = deflectionOk,
             description = if (!spanWithinTable) {
-                "ECP 203-2025 Table 4-10 applies to spans up to 6 m (printed 4-65); this span is outside it, so a computed deflection (ECP 4-3) is required"
+                "ECP 203-2025 Table 4-10 applies to spans up to 6 m; this span is outside it, so a computed deflection (ECP 4-3) is required"
             } else if (deflectionOk) {
-                "ECP 203-2025 Table 4-10 (printed 4-65): Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
+                "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
             } else {
-                "ECP 203-2025 Table 4-10 (printed 4-65): Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (ECP 4-3) is required"
+                "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} > ${"%.1f".format(allowableRatio)}; waist of at least ${"%.0f".format(minThicknessMm)} mm meets the table, otherwise a computed deflection (ECP 4-3) is required"
             }
         ))
-        // ECP 203-2025 §6-2-1-6, Eq. 6-6a (printed 6-7, scan PDF 198): in any case the slab
->>>>>>> origin/master
+        // ECP 203-2025 §6-2-1-6, Eq. 6-6a: in any case the slab
         // thickness is not less than a/35 simply supported (a/40 continuous one side,
         // a/45 continuous both sides), a = effective span. Slab analogy; the analysis span
         // is used as a (conservative vs the code's smaller effective span).
@@ -597,21 +593,12 @@ class ECPStaircase : StaircaseDesign {
     }
 
     /**
-<<<<<<< HEAD
-     * ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6): one-way slab main
-     * steel ratio not less than 0.6/fy of the effective concrete area, and not less
-     * than 0.25% for mild steel, or 0.15% (fcu ≤ 30 N/mm²) / 0.18% (fcu ≥ 40 N/mm²)
-     * for high-strength deformed steel, with linear interpolation between.
-     * Steel class follows the grade implied by fy: ≤ 280 MPa is mild (240/350, 280/450);
-     * higher grades (360/520, 400/600, 500/650) are high-strength.
-=======
-     * ECP 203-2025 6-2-1-3-2 item 1 (printed p.6-6): one-way slab main steel ratio not less
+     * ECP 203-2025 6-2-1-3-2 item 1: one-way slab main steel ratio not less
      * than 0.6/fy of the actual concrete area, and not less than 0.25% for mild steel, or
      * 0.15% (fcu <= 30 N/mm2) / 0.18% (fcu >= 40 N/mm2) for high-grade ribbed steel, with
      * linear interpolation between. Steel class follows the grade implied by fy: <= 280 MPa
      * is mild (240/350, 280/450); higher grades (360/520, 400/600, 500/650) are high-grade.
      * The rule lives in [EcpMinSteel] so the slab and stair engines share it.
->>>>>>> origin/master
      */
     private fun minMainSteelRatioSlab(fcu: Double, fy: Double): Double = EcpMinSteel.ratioSlab(fcu, fy)
 
