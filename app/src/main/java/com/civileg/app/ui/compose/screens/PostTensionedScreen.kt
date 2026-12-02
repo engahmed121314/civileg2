@@ -119,7 +119,7 @@ fun PostTensionedScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 }
             )
@@ -136,7 +136,7 @@ fun PostTensionedScreen(
             ) {
             item {
                 AppText(
-                    "\u2066Post-Tensioned Element / \u2067عنصر مسبق الإجهاد\u2069\u2069",
+                    AdvancedLocale.loc("\u2066Post-Tensioned Element / \u2067عنصر مسبق الإجهاد\u2069\u2069"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -147,7 +147,7 @@ fun PostTensionedScreen(
                     label = "\u2066Element Type / \u2067نوع العنصر\u2069\u2069",
                     options = PostTensionedElementType.entries,
                     selected = elementType,
-                    display = { it.displayName },
+                    display = { AdvancedLocale.loc(it.displayName) },
                     onSelected = { elementType = it }
                 )
             }
@@ -201,7 +201,7 @@ fun PostTensionedScreen(
                     label = "\u2066Support / \u2067الاستناد\u2069\u2069",
                     options = PTSupportType.entries,
                     selected = supportType,
-                    display = { it.displayName },
+                    display = { AdvancedLocale.loc(it.displayName) },
                     onSelected = { supportType = it }
                 )
             }
@@ -210,7 +210,7 @@ fun PostTensionedScreen(
                     label = "\u2066Exposure Class / \u2067فئة التعرض\u2069\u2069",
                     options = PTExposureClass.entries,
                     selected = exposureClass,
-                    display = { it.displayName },
+                    display = { AdvancedLocale.loc(it.displayName) },
                     onSelected = { exposureClass = it }
                 )
             }
@@ -222,7 +222,7 @@ fun PostTensionedScreen(
             }
             item {
                 AppButton(
-                    label = "\u2066Calculate / \u2067احسب\u2069\u2069",
+                    label = AdvancedLocale.loc("\u2066Calculate / \u2067احسب\u2069\u2069"),
                     onClick = {
                         val input = PostTensionedInput(
                             elementType = elementType,
@@ -494,7 +494,7 @@ private fun StatusBanner(isSafe: Boolean) {
                 tint = color
             )
             AppText(
-                if (isSafe) "\u2066PRELIMINARY: checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069" else "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069",
+                AdvancedLocale.loc(if (isSafe) "\u2066PRELIMINARY: checks run passed; assessment not complete / \u2067أولي: الفحوص المنفذة اجتازت والتقييم غير مكتمل\u2069\u2069" else "\u2066A check did not pass / \u2067أحد الفحوص لم يجتز\u2069\u2069"),
                 color = color,
                 fontWeight = FontWeight.Bold
             )
@@ -510,7 +510,7 @@ private fun ResultCard(title: String, content: @Composable () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            AppText(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            AppText(AdvancedLocale.loc(title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             content()
         }
@@ -519,19 +519,21 @@ private fun ResultCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun ResultRow(label: String, value: String, bold: Boolean = false) {
-    com.civileg.app.ui.components.ContentDirection(label) {
+    val locLabel = AdvancedLocale.loc(label)
+    val locValue = AdvancedLocale.loc(value)
+    com.civileg.app.ui.components.ContentDirection(locLabel) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         AppText(
-            label,
+            locLabel,
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
         AppText(
-            value,
+            locValue,
             fontSize = 12.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
         )
@@ -550,7 +552,7 @@ private fun NumberField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { AppText(label, fontSize = 11.sp) },
+        label = { AppText(AdvancedLocale.loc(label), fontSize = 11.sp) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier.fillMaxWidth()
@@ -575,7 +577,7 @@ private fun <T> EnumDropdown(
             value = display(selected),
             onValueChange = {},
             readOnly = true,
-            label = { AppText(label, fontSize = 11.sp) },
+            label = { AppText(AdvancedLocale.loc(label), fontSize = 11.sp) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor()
         )

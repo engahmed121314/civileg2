@@ -25,6 +25,7 @@ fun localizedBoqText(text: String): String {
         "indicative ratio, not designed bars" to stringResource(R.string.bx_indicative),
         "Net flight steel only" to stringResource(R.string.bx_net_flight),
         "excludes anchorage, bends, laps, top and landing steel" to stringResource(R.string.bx_excludes),
+        "Reinforcement Steel" to stringResource(R.string.bx_steel),
         "Reinforcement steel" to stringResource(R.string.bx_steel),
         "Blinding concrete" to stringResource(R.string.bx_blinding),
         "Concrete" to stringResource(R.string.bx_concrete),

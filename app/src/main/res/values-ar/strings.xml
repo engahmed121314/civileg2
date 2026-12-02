@@ -472,6 +472,13 @@
     <string name="boq_construction_duration">مدة التنفيذ</string>
     <string name="boq_duration_months">%d شهر</string>
     <string name="boq_export_report_pdf">تصدير تقرير PDF</string>
+    <string name="boq_export_design">تصدير المقايسة</string>
+    <string name="boq_executive_dashboard">الملخص التنفيذي</string>
+    <string name="boq_master_bbs">جدول حصر الحديد الرئيسي</string>
+    <string name="boq_detailed_title">%1$s — المقايسة التفصيلية</string>
+    <string name="boq_design_default">تصميم</string>
+    <string name="boq_excludes_steel_warehouse">لا يشمل هنجر الصلب: التكلفة NOT ISSUED، ووزن الحديد PARTIAL (ليس إجمالي المشروع)</string>
+    <string name="boq_partial_flat_slab">مجموع جزئي معروف: لا يشمل حديد وتكلفة البلاطة اللاكمرية (NOT ISSUED، جدول التفريد غير مكتمل)</string>
     <string name="boq_total_saved_cost">إجمالي تكلفة التصاميم المحفوظة</string>
     <string name="boq_no_projects_found">لا توجد مشروعات</string>
     <string name="boq_add_first_project">أضف مشروعك الأول للبدء</string>

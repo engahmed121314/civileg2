@@ -475,6 +475,13 @@
     <string name="boq_construction_duration">Construction Duration</string>
     <string name="boq_duration_months">%d months</string>
     <string name="boq_export_report_pdf">Export Report PDF</string>
+    <string name="boq_export_design">Export BOQ</string>
+    <string name="boq_executive_dashboard">Executive Dashboard</string>
+    <string name="boq_master_bbs">Master BBS</string>
+    <string name="boq_detailed_title">%1$s — Detailed BOQ</string>
+    <string name="boq_design_default">Design</string>
+    <string name="boq_excludes_steel_warehouse">Excludes the steel warehouse: cost NOT ISSUED, steel weight PARTIAL (not a project total)</string>
+    <string name="boq_partial_flat_slab">PARTIAL known subtotal: excludes flat-slab steel and cost (NOT ISSUED, bar schedule incomplete)</string>
     <string name="boq_total_saved_cost">Total Cost of Saved Designs</string>
     <string name="boq_no_projects_found">No projects found</string>
     <string name="boq_add_first_project">Add your first project to get started</string>
