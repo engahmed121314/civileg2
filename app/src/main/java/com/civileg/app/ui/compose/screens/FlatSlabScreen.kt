@@ -1,6 +1,7 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.ui.theme.AppFontSize
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -156,7 +157,7 @@ fun FlatSlabScreen(
                                         type.name,
                                         color = if (selected) MaterialTheme.colorScheme.onPrimary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 11.sp,
+                                        fontSize = AppFontSize.Caption,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(horizontal = 4.dp)
@@ -185,14 +186,14 @@ item {
                     ) {
                         OutlinedTextField(
                             value = lx, onValueChange = { lx = it },
-                            label = { AppText(stringResource(R.string.fs_lx), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.fs_lx), fontSize = AppFontSize.Small) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             shape = PremiumDesignSystem.InputShape, singleLine = true
                         )
                         OutlinedTextField(
                             value = ly, onValueChange = { ly = it },
-                            label = { AppText(stringResource(R.string.fs_ly), fontSize = 12.sp) },
+                            label = { AppText(stringResource(R.string.fs_ly), fontSize = AppFontSize.Small) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                             shape = PremiumDesignSystem.InputShape, singleLine = true
@@ -228,7 +229,7 @@ item {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        AppText(stringResource(R.string.fs_drop_panel), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        AppText(stringResource(R.string.fs_drop_panel), fontWeight = FontWeight.Medium, fontSize = AppFontSize.Body)
                         Switch(checked = showDropInputs, onCheckedChange = { showDropInputs = it })
                     }
                 }
@@ -344,7 +345,7 @@ item {
                             Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Error, stringResource(R.string.error), tint = Color(0xFFE53935))
                                 Spacer(modifier = Modifier.width(10.dp))
-                                AppText(err, fontSize = 13.sp, color = Color(0xFFE53935))
+                                AppText(err, fontSize = AppFontSize.Medium, color = Color(0xFFE53935))
                             }
                         }
                     }
@@ -353,7 +354,7 @@ item {
                 // ── Results ───────────────────────────────────────────
                 result?.let { res ->
                     if (designCode == "ACI") item {
-                        AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", fontSize = 13.sp, color = Color(0xFFF57C00),
+                        AppText("ACI 318-14 evaluated from SBC 304-CR-18 text", fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                             modifier = Modifier.padding(horizontal = 4.dp))
                     }
                     // Utilization Gauge
@@ -364,7 +365,7 @@ item {
                                 colors = CardDefaults.cardColors(containerColor = Color(0x1AF57C00)),
                                 shape = PremiumDesignSystem.CardShape
                             ) {
-                                AppText(res.notAssessedReason, fontSize = 13.sp, color = Color(0xFFF57C00),
+                                AppText(res.notAssessedReason, fontSize = AppFontSize.Medium, color = Color(0xFFF57C00),
                                     modifier = Modifier.padding(14.dp))
                             }
                         } else SafetyStatusCard(
@@ -391,7 +392,7 @@ item {
                         }.getOrDefault(emptyList())
                         if (designCode != "ECP") item {
                             AppText(stringResource(R.string.fs_bbs_not_issued, BbsGenerator.flatSlabBbsWithheld(false, true, false).joinToString("; ")),
-                                fontSize = 12.sp, color = Color(0xFFF57C00))
+                                fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                         }
                         if (bbsEntries.isNotEmpty()) {
                             item { BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title)) }
@@ -399,7 +400,7 @@ item {
                                 val withheld = BbsGenerator.flatSlabBbsWithheld(
                                     hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true)
                                 AppText("INCOMPLETE schedule, totals exclude: " + withheld.joinToString("; "),
-                                    fontSize = 12.sp, color = Color(0xFFF57C00))
+                                    fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                             }
                         }
 
@@ -549,11 +550,11 @@ item {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Warning, "", tint = Color(0xFFFF9800))
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        AppText("Warnings", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFFFF9800))
+                                        AppText("Warnings", fontWeight = FontWeight.Bold, fontSize = AppFontSize.Body, color = Color(0xFFFF9800))
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     res.warnings.forEach { w ->
-                                        AppTextBlock("• $w", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                        AppTextBlock("• $w", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                 }
                             }
@@ -670,7 +671,7 @@ item {
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.fs_calculating), fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.fs_calculating), fontSize = AppFontSize.Body, color = Color.Gray)
                     }
                 }
             }
