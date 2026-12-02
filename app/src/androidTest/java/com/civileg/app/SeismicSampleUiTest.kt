@@ -1,0 +1,78 @@
+package com.civileg.app
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Rule
+import org.junit.Test
+
+/** Real seismic page: owner cases A-F with frames after every Analyze and chip tap, text dumps and PDFs. */
+class SeismicSampleUiTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "seismic") }
+
+    private fun analyze(case: String) {
+        k.tapClickable(k.L("Analyze Base Shear"))
+        rule.waitUntil(30000) { k.exists(k.L("Seismic Analysis Results")) || k.exists(hasTestTag("seismic_calc_errors")) }
+        rule.waitForIdle()
+    }
+    private fun building(floors: String, height: String, w: String, i: String?, r: String?) {
+        k.setField("Number of Floors", floors); k.setField("Avg Floor Height (m)", height); k.setField("Total Seismic Weight (kN)", w)
+        if (i != null) k.setField("Importance Factor (I)", i)
+        if (r != null) k.setField("Response Mod. (R)", r)
+    }
+    private fun ecp(zone: String, soil: String, ct: String) {
+        k.tapClickable(hasText("ECP 201 - Egyptian Code"))
+        k.pick("Seismic Zone", zone); k.pick("Soil Category", soil); k.pick("Ct (structural system, ECP 201)", ct)
+    }
+    private fun views(case: String) {
+        for (v in listOf("All", "Elevation", "Spectrum", "Forces")) {
+            k.step("$case-view-$v") { k.tapClickable(hasText(v)); k.shot("$case-view-$v") }
+        }
+        k.tapClickable(hasText("All"))
+    }
+    private fun results(case: String) { k.shot("$case-results"); k.dump("$case-results") }
+
+    @Test fun seismicCases() {
+        k.open("home_seismic")
+        k.step("A-ecp-zone3") {
+            ecp("Zone 3", "Class C", "0.075"); building("5", "3.0", "5000", "1.0", "5.0"); k.shot("A-inputs")
+            analyze("A"); results("A"); k.expect("A", "Base Shear (V)", "Fund. Period (T)", "Vertical Force Distribution", "TOTAL")
+            k.expectAbsent("A", "seismic_calc_errors"); val a = k.lastDump
+            views("A"); k.export("A-ecp", k.L("PDF Report"))
+            java.io.File(k.out, "A-values.txt").writeText(a)
+        }
+        k.step("B-ecp-zone5B") {
+            val a = k.lastDump
+            ecp("Zone 5B", "Class D", "0.050"); building("8", "3.0", "5000", "1.0", "5.0"); analyze("B"); results("B"); views("B")
+            k.export("B-ecp", k.L("PDF Report"))
+            if (a == k.lastDump) k.failures += "EXPECT B: results text identical to case A"
+        }
+        k.step("C-ecp-golden") {
+            ecp("Zone 2", "Class D", "0.075"); building("8", "4.0", "28768", "1.0", "5.0"); analyze("C"); results("C")
+            k.expect("C", "96") // V about 962 kN (hand 960.85); exact figures are in C-results.txt
+        }
+        k.step("D-sbc") {
+            k.tapClickable(hasText("SBC 301 - Saudi Code"))
+            k.setField("Ss (g)", "1.0"); k.setField("S1 (g)", "0.4"); k.setField("TL (s)", "6")
+            k.pick("Site class (SBC 301 Ch. 20)", "D"); k.pick("Risk category (Table 1-3)", "II  (Ie = 1.00)")
+            k.pick("Seismic force-resisting system (Table 12-1)", "B4  ")
+            building("18", "3.0", "50000", null, null); analyze("D"); results("D")
+            k.expect("D", "54", "50"); k.expectAbsent("D", "PASS"); views("D"); k.export("D-sbc", k.L("PDF Report"))
+        }
+        k.step("D2-sbc-15floors") { building("15", "3.0", "50000", null, null); analyze("D2"); results("D2"); k.expect("D2", "PRELIMINARY") }
+        k.step("D3-sbc-C6") {
+            building("18", "3.0", "50000", null, null)
+            k.pick("Seismic force-resisting system (Table 12-1)", "C6  "); analyze("D3"); results("D3"); k.expect("D3", "FAIL")
+        }
+        k.step("E-ecp-floors0") {
+            k.tapClickable(hasText("ECP 201 - Egyptian Code")); building("0", "3.0", "5000", "1.0", "5.0")
+            k.tapClickable(k.L("Analyze Base Shear")); rule.waitUntil(15000) { k.exists(hasTestTag("seismic_calc_errors")) }
+            k.shot("E-floors0"); k.dump("E-floors0")
+        }
+        k.step("F-asce-disabled") {
+            k.scrollTo(hasText("ASCE 7-16 / ACI 318"))
+            rule.onAllNodes(hasText("ASCE 7-16 / ACI 318"))[0].assertIsNotEnabled(); k.shot("F-asce-disabled")
+        }
+        k.finish()
+    }
+}
