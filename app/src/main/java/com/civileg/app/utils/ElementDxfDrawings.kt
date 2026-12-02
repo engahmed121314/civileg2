@@ -630,6 +630,10 @@ object ElementDxfDrawings {
         topDiaMm: Double = 0.0,
         topSpacingMm: Double = 0.0,
         sbcMinSteelNote: Boolean = true,
+        /** True for the one-way support case (short span / long span < 0.5 on the spans as entered, the same
+         *  rule the on-screen Compose drawing applies): the plan then draws a support wall along each short-span
+         *  edge instead of a column square at each corner. */
+        oneWay: Boolean = false,
         reviewNotes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && thicknessMm > 0 && mainDiaMm > 0 && mainSpacingMm > 0)
@@ -648,6 +652,20 @@ object ElementDxfDrawings {
         ex.sheetFrame(panelLeft + panelW, H)
         ex.addText(0.0, planY + lyMm + 150.0, "PLAN", r * 0.9, "TEXT")
         ex.rect(0.0, planY, lxMm, lyMm, "SLABS")
+        // Edge supports of the case, the same set the on-screen Compose drawing shows: a one-way slab gets a
+        // support wall along each short-span edge (outside the edge, overlapping it by a quarter of the wall
+        // thickness), any other solid slab gets a column square inside each corner.
+        if (oneWay) {
+            val wt = 0.6 * r
+            slabSupportWall(ex, -0.75 * wt, planY, wt, lyMm, r)
+            slabSupportWall(ex, lxMm - 0.25 * wt, planY, wt, lyMm, r)
+        } else {
+            val c = 1.5 * r
+            ex.rect(0.0, planY, c, c, "SLABS")
+            ex.rect(lxMm - c, planY, c, c, "SLABS")
+            ex.rect(0.0, planY + lyMm - c, c, c, "SLABS")
+            ex.rect(lxMm - c, planY + lyMm - c, c, c, "SLABS")
+        }
         val shownMain = minOf(nMain, 60)
         for (i in 0 until shownMain) {
             val yy = planY + coverMm + i * (lyMm - 2.0 * coverMm) / maxOf(shownMain - 1, 1)
@@ -2006,6 +2024,11 @@ object ElementDxfDrawings {
     }
 
     // Beam support symbols on the BEAMS layer; s is the symbol unit (scaled with the sheet).
+
+    /** Support wall along a slab edge: a strip wt wide starting at x, overhanging the plan by 0.5r at both ends. */
+    private fun slabSupportWall(ex: DxfExporter, x: Double, planY: Double, wt: Double, lyMm: Double, r: Double) {
+        ex.rect(x, planY - 0.5 * r, wt, lyMm + r, "SLABS")
+    }
 
     /** Ground line with tick hatching under a beam support. */
     private fun beamGroundLine(ex: DxfExporter, x: Double, y: Double, s: Double) {

@@ -189,6 +189,8 @@ class SlabViewModel @Inject constructor(
                 topDiaMm = if ((res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.let { it.spacing > 0.0 } == true) res.topMeshBar.diameter.toDouble() else 0.0,
                 topSpacingMm = (res.topMeshBar as CalculatorEngine.ReinforcementBar?)?.spacing ?: 0.0,
                 sbcMinSteelNote = res.code != DesignCode.ECP,
+                // The one-way rule of the on-screen drawing, on the spans as entered (short/long < 0.5).
+                oneWay = inputs.ly > 0.0 && inputs.lx / inputs.ly < 0.5,
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
