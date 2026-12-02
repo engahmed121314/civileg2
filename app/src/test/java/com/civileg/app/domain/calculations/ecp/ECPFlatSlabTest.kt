@@ -131,6 +131,22 @@ class ECPFlatSlabTest {
         assertEquals(0.40, i.colPos + i.midPos, 1e-9)
     }
 
+    /** Fig 6-7-b: valid drop (t/4 = 62.5 <= 75; lx/3 = 2000 <= 2000; ly/3 = 2500 <= 2500; both <= Lmin/2 = 3000):
+     *  X column strip = dropSizeY = 2500, Y column strip = dropSizeX = 2000; middle X = 7500 - 2500 = 5000, middle Y = 6000 - 2000 = 4000. */
+    @Test
+    fun `stripWidth_withValidDrop_isTheDropWidth`() {
+        val r = flatSlab.design(defaultInput().copy(dropThickness = 75.0, dropSizeX = 2000.0, dropSizeY = 2500.0))
+        assertEquals(2500.0, r.columnStripWidthX, 0.1)
+        assertEquals(2000.0, r.columnStripWidthY, 0.1)
+    }
+
+    @Test
+    fun `stripWidth_withInvalidDrop_staysLminOverTwo`() {
+        val r = flatSlab.design(defaultInput().copy(dropThickness = 75.0, dropSizeX = 1000.0, dropSizeY = 1000.0))
+        assertEquals(3000.0, r.columnStripWidthX, 0.1)
+        assertEquals(3000.0, r.columnStripWidthY, 0.1)
+    }
+
     @Test
     fun `stripWidth_isLminOverTwo_bothDirections`() {
         val r = flatSlab.design(defaultInput())
