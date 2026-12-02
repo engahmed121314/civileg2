@@ -35,7 +35,6 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
-import com.civileg.app.ui.compose.components.drawings.ProfessionalFlatSlabDrawing
 import com.civileg.app.ui.compose.components.drawings.flatSlabDrawingSummary
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.FlatSlabViewModel
@@ -57,6 +56,7 @@ import com.civileg.app.ui.theme.onColorFor
 @Composable
 fun FlatSlabScreen(
     viewModel: FlatSlabViewModel = hiltViewModel(),
+    projectViewModel: com.civileg.app.viewmodel.ProjectViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
@@ -99,6 +99,52 @@ fun FlatSlabScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
+
+    // Save to a project: same dialog pattern as the footing page.
+    val projects by projectViewModel.allProjects.observeAsState(emptyList())
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    val defaultDesignName = stringResource(R.string.home_flat_slab)
+    var designName by remember { mutableStateOf(defaultDesignName) }
+    LaunchedEffect(showSaveDialog, projects) {
+        if (showSaveDialog && projects.isNotEmpty() && projects.none { it.id == selectedProjectId }) selectedProjectId = projects.first().id
+    }
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { AppText(stringResource(R.string.save_design_in_project)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = designName, onValueChange = { designName = it },
+                        label = { AppText(stringResource(R.string.home_flat_slab)) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
+                    if (projects.isEmpty()) {
+                        AppText(stringResource(R.string.no_projects_available), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        projects.forEach { project ->
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = selectedProjectId == project.id, onClick = { selectedProjectId = project.id })
+                                AppText(project.name, modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                AppButton(
+                    label = stringResource(R.string.save), fillMaxWidth = false,
+                    enabled = selectedProjectId != -1L && designName.isNotBlank(),
+                    onClick = { viewModel.saveDesign(selectedProjectId, designName.trim()); showSaveDialog = false }
+                )
+            },
+            dismissButton = {
+                AppButton(label = stringResource(R.string.cancel), onClick = { showSaveDialog = false }, style = AppButtonStyle.Text, fillMaxWidth = false)
+            }
+        )
+    }
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -591,36 +637,15 @@ item {
 
                     // Drawing
                     item {
-                        var selectedViewMode by remember { mutableStateOf(0) }
                         val drawingHeight = if (config.smallestScreenWidthDp >= 600) 580 else 480
                         InteractiveDrawingScreen(
                             onExportDxf = { viewModel.exportToDxf(context) },
                             title = stringResource(R.string.fs_title),
                             subtitle = stringResource(R.string.fs_panel_plan_subtitle),
                             drawingHeightDp = drawingHeight,
-                            viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
-                            selectedViewMode = selectedViewMode,
-                            onViewModeChanged = { selectedViewMode = it },
                             drawingContent = {
-                                ProfessionalFlatSlabDrawing(
-                                    lx = lx.toDoubleOrNull() ?: 6.0,
-                                    ly = ly.toDoubleOrNull() ?: 7.5,
-                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
-                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    colStripWidthX = res.columnStripWidthX,
-                                    colStripWidthY = res.columnStripWidthY,
-                                    colTopRebar = res.columnStripTopRebar,
-                                    colBotRebar = res.columnStripBotRebar,
-                                    midTopRebar = res.middleStripTopRebar,
-                                    midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
-                                    viewMode = selectedViewMode,
-                                    resultSummary = flatSlabDrawingSummary(res),
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                             }
                         )
                     }
@@ -633,24 +658,8 @@ item {
                             heightPx = screenHeightPx
                         ) {
                             Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                                ProfessionalFlatSlabDrawing(
-                                    lx = lx.toDoubleOrNull() ?: 6.0,
-                                    ly = ly.toDoubleOrNull() ?: 7.5,
-                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
-                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
-                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
-                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
-                                    colStripWidthX = res.columnStripWidthX,
-                                    colStripWidthY = res.columnStripWidthY,
-                                    colTopRebar = res.columnStripTopRebar,
-                                    colBotRebar = res.columnStripBotRebar,
-                                    midTopRebar = res.middleStripTopRebar,
-                                    midBotRebar = res.middleStripBotRebar,
-                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
-                                    resultSummary = flatSlabDrawingSummary(res),
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                val sheet = remember(res) { viewModel.buildDxfDrawing() }
+                                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
                             }
                         }
                     }
@@ -672,7 +681,7 @@ item {
                                     viewModel.exportToPdf(context) {}
                                 }
                             },
-                            onSave = {}, isExporting = isExporting
+                            onSave = { showSaveDialog = true }, isExporting = isExporting
                         )
                     }
 
