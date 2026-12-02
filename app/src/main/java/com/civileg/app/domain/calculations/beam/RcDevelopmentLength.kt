@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  * Tension development and lap lengths of deformed bars, transcribed from the primary code texts.
  *
  * Sources (checked against page images / text, not recall):
- *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66] and [4-67], Tables 4-7, 4-8, 4-9 (consistency),
+ *  - ECP 203-2025 (5th update) section 4-2-5-1, Eq. [4-66] and [4-67], Tables 4-7, 4-8, 4-9 (consistency),
  *    item (c) minimum length, and section 4-2-5-4-1 lap splices.
  *  - SBC 304-CR-2018 (text) 25.4.2.1, Table 25.4.2.2, Table 25.4.2.4, 25.4.1.4, 25.4.3.1, Table 25.5.2.1.
  *  - ACI 318M-14: the supplied bilingual volume 4 shows the same 25.4.2.1 (300 mm) and the same Table 25.4.2.2
@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  */
 object RcDevelopmentLength {
 
-    /** ECP 203-2020 material factors used by Eq. [4-66] and [4-67]. */
+    /** ECP 203-2025 material factors used by Eq. [4-66] and [4-67]. */
     const val ECP_GAMMA_S = 1.15
     const val ECP_GAMMA_C = 1.5
 
@@ -36,7 +36,7 @@ object RcDevelopmentLength {
     )
 
     /**
-     * ECP 203-2020 Eq. [4-66]: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with Eq. [4-67]
+     * ECP 203-2025 Eq. [4-66]: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with Eq. [4-67]
      * fbu = 0.30*sqrt(fcu/gammaC).
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
      *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
@@ -58,13 +58,13 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203-2020 Eq. 4-66/4-67: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
+            basis = "ECP 203-2025 Eq. 4-66/4-67: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
         )
     }
 
     /**
-     * ECP 203-2020 section 4-2-5-4-1 tension lap: Ld when the bars are staggered and the provided area is at
+     * ECP 203-2025 section 4-2-5-4-1 tension lap: Ld when the bars are staggered and the provided area is at
      * least twice the required area and not more than 50 percent of the bars are lapped at the section,
      * otherwise 1.3 Ld. [asProvidedOverRequired] is null when the required area at the splice is not known,
      * which takes the 1.3 Ld case.

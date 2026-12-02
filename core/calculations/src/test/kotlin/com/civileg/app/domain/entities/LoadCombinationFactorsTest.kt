@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Audit-D finding: LoadCombination entity carried stale ECP 203-2020 "§2-3-1" combos
+ * Audit-D finding: LoadCombination entity carried stale ECP 203-2025 "§2-3-1" combos
  * and ACI-style SBC factors.
  * Sources: ECP 203-2025 ch.3 Eq[3-1]/[3-4]/[3-5]/[3-7] (printed pp. 2-3, 3-3);
  * SBC 304-CR-2018 Table 5.3.1 + note [1] (printed p.30).
