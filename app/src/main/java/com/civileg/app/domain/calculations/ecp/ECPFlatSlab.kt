@@ -239,36 +239,36 @@ class ECPFlatSlab : FlatSlabDesign {
             t65.colNegExt, t65.colPos, t65.colNegInt, t65.midNegExt, t65.midPos, t65.midNegInt))
 
         // ── 7. Strip widths: column strip = Lmin/4 each side (Fig 6-7) ───
-        val colStripWidth = lMin / 2.0
-        val midStripWidthX = input.ly - colStripWidth   // strips for the X-direction span, width measured along Y
-        val midStripWidthY = input.lx - colStripWidth
-        codeNotes.add(String.format(fsT("شريط العمود = %.0f mm؛ الشريط الأوسط في اتجاه X = %.0f mm، في اتجاه Y = %.0f mm (Fig 6-7)", "Column strip = %.0f mm; middle strip X-dir = %.0f mm, Y-dir = %.0f mm (Fig 6-7)"), colStripWidth, midStripWidthX, midStripWidthY))
-        if (dropOk) codeNotes.add(fsT("مع لوحة السقوط يساوي شريط العمود عرض اللوحة (6-2-5-3): لم يُطبَّق، واستُخدم Lmin/2", "With a drop panel the column strip equals the drop width (6-2-5-3): not applied, Lmin/2 used"))
+        // Fig 6-7-a (no drop): Lmin/4 each side, width Lmin/2. Fig 6-7-b (valid drop panel): the column strip is the drop width,
+        // so the strip of X bars (spread across Y) is dropSizeY wide and the strip of Y bars is dropSizeX wide.
+        val colStripWidthX = if (dropOk) input.dropSizeY else lMin / 2.0
+        val colStripWidthY = if (dropOk) input.dropSizeX else lMin / 2.0
+        val midStripWidthX = input.ly - colStripWidthX   // strips for the X-direction span, width measured along Y
+        val midStripWidthY = input.lx - colStripWidthY
+        codeNotes.add(String.format(fsT("شريط العمود X = %.0f mm وY = %.0f mm؛ الشريط الأوسط في اتجاه X = %.0f mm، في اتجاه Y = %.0f mm (%s)", "Column strip X = %.0f mm, Y = %.0f mm; middle strip X-dir = %.0f mm, Y-dir = %.0f mm (%s)"), colStripWidthX, colStripWidthY, midStripWidthX, midStripWidthY, if (dropOk) "Fig 6-7-b, drop width" else "Fig 6-7-a"))
 
         val overReinf = mutableListOf<String>()
-        fun strips(m0: Double, dp: Double, dn: Double, midW: Double, tag: String): DirResult {
+        fun strips(m0: Double, dp: Double, dn: Double, colW: Double, midW: Double, tag: String): DirResult {
             val cNE = m0 * t65.colNegExt; val cP = m0 * t65.colPos; val cNI = m0 * t65.colNegInt
             val mNE = m0 * t65.midNegExt; val mP = m0 * t65.midPos; val mNI = m0 * t65.midNegInt
             codeNotes.add(String.format(fsT("%s شريط العمود: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f؛ الشريط الأوسط: سالب خارجي=%.1f، موجب=%.1f، سالب داخلي=%.1f kN.m", "%s Col strip: -ext=%.1f, +=%.1f, -int=%.1f; Mid strip: -ext=%.1f, +=%.1f, -int=%.1f kN.m"), tag, cNE, cP, cNI, mNE, mP, mNI))
             val h = input.slabThickness
             return DirResult(
                 cNE, cP, cNI, mNE, mP, mNI,
-                designRebarForResult(max(cNE, cNI), input.fcu, input.fy, dn, colStripWidth, h, input.clearCover, warnings, codeNotes, overReinf, "Col-Top-$tag"),
-                designRebarForResult(cP, input.fcu, input.fy, dp, colStripWidth, h, input.clearCover, warnings, codeNotes, overReinf, "Col-Bot-$tag"),
+                designRebarForResult(max(cNE, cNI), input.fcu, input.fy, dn, colW, h, input.clearCover, warnings, codeNotes, overReinf, "Col-Top-$tag"),
+                designRebarForResult(cP, input.fcu, input.fy, dp, colW, h, input.clearCover, warnings, codeNotes, overReinf, "Col-Bot-$tag"),
                 designRebarForResult(max(mNE, mNI), input.fcu, input.fy, dp, midW, h, input.clearCover, warnings, codeNotes, overReinf, "Mid-Top-$tag"),
                 designRebarForResult(mP, input.fcu, input.fy, dp, midW, h, input.clearCover, warnings, codeNotes, overReinf, "Mid-Bot-$tag")
             )
         }
         // X bars lie in the outer layer; Y bars sit one bar diameter deeper.
-        val dirX = strips(m0X, dPos, dNeg, midStripWidthX, "X")
-        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, midStripWidthY, "Y")
+        val dirX = strips(m0X, dPos, dNeg, colStripWidthX, midStripWidthX, "X")
+        val dirY = strips(m0Y, dPos - ASSUMED_BAR_DIA, dNeg - ASSUMED_BAR_DIA, colStripWidthY, midStripWidthY, "Y")
         // Y mid-strip top uses slab depth minus one bar layer (no drop in the middle strip)
         val colPosX = dirX.cP; val colNegExtX = dirX.cNE; val colNegIntX = dirX.cNI
         val midPosX = dirX.mP; val midNegExtX = dirX.mNE; val midNegIntX = dirX.mNI
         val colTopRebarX = dirX.colTop; val colBotRebarX = dirX.colBot
         val midTopRebarX = dirX.midTop; val midBotRebarX = dirX.midBot
-        val colStripWidthX = colStripWidth
-        val colStripWidthY = colStripWidth
 
         // ── 8. Punching shear (Eq 4-44/4-46, Eq 6-25 for moment transfer) ──
         val share = tributaryShare(input.panelType)
