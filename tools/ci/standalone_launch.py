@@ -37,6 +37,49 @@ def tap_text(words, name, exact=False):
         time.sleep(1)
     return False
 
+def radio_nodes(x):
+    """(bounds, checked) for every checkable node in the dump."""
+    try: r = ET.fromstring(x)
+    except Exception: return []
+    res = []
+    for n in r.iter("node"):
+        if n.get("checkable") != "true": continue
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+        if m: res.append(([int(v) for v in m.groups()], n.get("checked") == "true"))
+    return res
+def tap_radio(label_frag, name):
+    """Select the radio/checkable whose row carries the label containing label_frag.
+    Compose radio rows: the text label is clickable=false; the checkable node sits beside it.
+    Tap the checkable whose y-range contains the label's y-center; verify checked=true."""
+    for _ in range(3):
+        x = dump(name)
+        lab = None
+        for t, b in nodes(x):
+            if label_frag in t and b[2] > b[0] and b[3] > b[1]:
+                lab = b; break
+        if lab is None: time.sleep(1); continue
+        cy = (lab[1] + lab[3]) // 2
+        for b, checked in radio_nodes(x):
+            if b[1] - 10 <= cy <= b[3] + 10:
+                if checked: return True
+                adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2))
+                time.sleep(1.5)
+                x2 = dump(name + "-v")
+                for b2, c2 in radio_nodes(x2):
+                    if abs(((b2[1]+b2[3])//2) - ((b[1]+b[3])//2)) < 30 and c2: return True
+                break
+        time.sleep(1)
+    return False
+def scroll_to_anchor(frags, name, max_swipes=14):
+    """Scroll toward the top until any of frags is on screen, or the page stops moving (top reached)."""
+    last = None
+    for _ in range(max_swipes):
+        x = dump(name)
+        if any(f in x for f in frags): return True
+        if last is not None and x == last: return True  # cannot scroll further: we are at the top
+        last = x
+        scroll_top(2)
+    return False
 def dismiss_tip():
     """The PDF viewer's 'Viewing full screen' tip stays on top and swallows BACK; tap 'Got it'."""
     for t, b in nodes(dump("tip-check")):
@@ -69,13 +112,17 @@ log.append(("beam_card", tap_text(["كمر"], "d-beam"))); shot("beam-open"); du
 def scroll_up(n=3):
     for _ in range(n):
         adb("shell", "input", "swipe", "540", "1900", "540", "700", "300"); time.sleep(0.6)
+def scroll_up_half(n=1):
+    """Half-stride swipe for scroll-SEARCH: a full 1200px swipe can jump a 170px field past the viewport between dumps."""
+    for _ in range(n):
+        adb("shell", "input", "swipe", "540", "1900", "540", "1300", "300"); time.sleep(0.6)
 def scroll_top(n=4):
     for _ in range(n):
         adb("shell", "input", "swipe", "540", "700", "540", "1900", "300"); time.sleep(0.4)
-def edit_field(current, new, name):
+def edit_field(current, new, name, minh=100):
     """Tap the EditText whose text equals `current`, clear it, type `new`."""
     for t, b in nodes(dump(name)):
-        if t == current + "|" and b[3] - b[1] > 100:
+        if t == current + "|" and b[3] - b[1] > minh:
             adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(0.8)
             adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
             for _ in range(12): adb("shell", "input", "keyevent", "KEYCODE_DEL")
@@ -93,6 +140,7 @@ def press_calc(name):
 # Stair: open from the Design tab, design with the defaults, open the drawing's reinforcement tab
 def stair_block():
     ensure_home()
+    tap_text(["ليس الآن"], "stair-donate-dismiss"); time.sleep(1)
     ok = False
     log.append(("stair_design_tab", tap_text(["التصميم"], "stair-d-design", exact=True)))
     scroll_top(3)
@@ -277,6 +325,112 @@ def frame_block():
     log.append(("frame_view_tab", tap_text(["العرض والنتائج"], "fr-viewtab"))); time.sleep(3); shot("frame-view-BMD"); dump("frame-view-BMD")
     for t in ("SFD", "AFD"):
         log.append(("frame_view_" + t, tap_text([t], "fr-view-" + t, exact=True))); time.sleep(2); shot("frame-view-" + t)
+def plan2d_slice0():
+    """Plan2DScreen (PR 183, slice 0) is reached from the Tools hub, not the bottom '2D' tab (that is BuildingDesignerScreen).
+    Open it, add a footing type with the defaults, select it, tap three grid nodes, read the quantities, press the DXF export."""
+    try:
+        sz = adb("shell", "wm", "size").stdout.decode().split()[-1]
+        W, H = [int(v) for v in sz.split("x")]
+        dens = W / 411.0
+        restart_app(); dismiss_not_responding()
+        tap_text(["ليس الآن"], "p2-donate-dismiss"); time.sleep(1)
+        log.append(("p2_tools_tab", tap_text(["صندوق الأدوات"], "p2-tools", exact=True))); time.sleep(2)
+        scroll_top(3); shot("p2-hub"); dump("p2-hub")
+        found = False
+        for _ in range(6):
+            x = dump("p2-hub-find")
+            c = sorted([b for t, b in nodes(x) if t.split("|")[0].strip().startswith("مخطط 2D") and b[2] > b[0] and b[3] < H - 300], key=lambda b: b[1])
+            if c:
+                b = c[0]; adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); found = True; time.sleep(3); break
+            scroll_up(2)
+        log.append(("p2_open", found))
+        shot("p2-open"); dump("p2-open")
+        sweep("p2-page", 6)
+        scroll_top(8)
+        ok = False
+        for _ in range(8):
+            if tap_text(["إضافة نوع قاعدة"], "p2-addft"): ok = True; break
+            scroll_up(1)
+        log.append(("p2_add_footing_type", ok)); time.sleep(3)
+        shot("p2-after-add"); dump("p2-after-add")
+        chip = None
+        for t, b in nodes(dump("p2-chip")):
+            if t.split("|")[0].strip("\u2066\u2069 ").startswith("FT1") and b[2] > b[0]: chip = b
+        log.append(("p2_chip_visible", chip is not None))
+        if chip is None: return
+        adb("shell", "input", "tap", str((chip[0]+chip[2])//2), str((chip[1]+chip[3])//2)); time.sleep(1)
+        cl = int(12 * dens); ch = int(320 * dens); cw = W - 2 * cl
+        def anchors():
+            r = {}
+            for t, bb in nodes(dump("p2-anchor")):
+                if bb[2] <= bb[0] or bb[3] <= bb[1]: continue
+                lab = t.split("|")[0].strip()
+                if lab.strip("\u2066\u2069 ").startswith("FT1") and "chip" not in r: r["chip"] = bb
+                if "إضافة نوع قاعدة" in lab: r["btn"] = bb
+            return r
+        a0 = anchors(); dy = 0
+        ct = a0["chip"][3] + int(10 * dens)
+        if ct + ch > H - 320:
+            adb("shell", "input", "swipe", "540", "1700", "540", "1100", "400"); time.sleep(1.5)
+            a1 = anchors()
+            for k in ("chip", "btn"):
+                if k in a0 and k in a1: dy = a1[k][1] - a0[k][1]; break
+            else: log.append(("p2_anchor_lost", True))
+        log.append(("p2_scroll_dy", dy))
+        ct = a0["chip"][3] + int(10 * dens) + dy
+        scale = min((cw - 48) / 19000.0, (ch - 48) / 12000.0)
+        ox = cl + 24 + 2000 * scale; oy = ct + ch - 24 - 2000 * scale
+        shot("p2-selected")
+        def chip_y():
+            for tt, bb in nodes(dump("p2-chipy")):
+                if tt.split("|")[0].strip("\u2066\u2069 ").startswith("FT1") and bb[2] > bb[0] and bb[3] > bb[1]: return bb[1]
+            return None
+        yref = chip_y()
+        if yref is not None:
+            ct = yref + (a0["chip"][3] - a0["chip"][1]) + int(17.5 * dens)
+            ox = cl + 24 + 2000 * scale; oy = ct + ch - 24 - 2000 * scale
+        for k, (i, j) in enumerate(((0, 0), (1, 0), (2, 1))):
+            yc = chip_y()
+            if yc is not None:
+                ct = yc + (a0["chip"][3] - a0["chip"][1]) + int(17.5 * dens)
+                ox = cl + 24 + 2000 * scale; oy = ct + ch - 24 - 2000 * scale
+            px = int(ox + i * 5000 * scale); py = int(oy - j * 4000 * scale)
+            adb("shell", "input", "tap", str(px), str(py)); time.sleep(2)
+            shot(f"p2-placed-{k}"); dump(f"p2-placed-{k}")
+            adb("shell", "input", "swipe", "540", "1500", "540", "900", "400"); time.sleep(1.5)
+            shot(f"p2-table-after-{k}"); xt = dump(f"p2-table-after-{k}")
+            labs = set()
+            for tt, bb in nodes(xt):
+                for m in re.finditer(r"(?<![A-Za-z0-9])F(\d+)(?![A-Za-z0-9])", tt.replace("\u2066", "").replace("\u2069", "")): labs.add(m.group(1))
+            log.append((f"p2_placed_count_{k}", len(labs), k + 1))
+            if len(labs) != k + 1:
+                log.append(("p2_FAILED_placed_count_mismatch", True)); return
+            adb("shell", "input", "swipe", "540", "900", "540", "1500", "400"); time.sleep(1.5)
+            y1 = chip_y()
+            for _ in range(3):
+                if yref is None or y1 is None or abs(y1 - yref) <= 6: break
+                d = y1 - yref
+                # chip lower than reference (d > 0): drag content up by d; higher (d < 0): drag down by |d|
+                adb("shell", "input", "swipe", "540", "1200", "540", str(1200 - d), "600"); time.sleep(1.5)
+                y1 = chip_y()
+            log.append((f"p2_place_{k}_drift", None if y1 is None or yref is None else y1 - yref))
+        # bring the export button into view, then tap it
+        ok = False
+        for _ in range(8):
+            hit = None
+            for tt, bb in nodes(dump("p2-dxf-find")):
+                if "تصدير AutoCAD" in tt and bb[2] > bb[0] and bb[3] > bb[1]: hit = bb
+            if hit and hit[3] < H - 330 and hit[1] > 300:
+                adb("shell", "input", "tap", str((hit[0]+hit[2])//2), str((hit[1]+hit[3])//2)); ok = True; break
+            adb("shell", "input", "swipe", "540", "1500", "540", "1000", "400"); time.sleep(1.2)
+        log.append(("p2_dxf_tapped", ok))
+        for n, d in enumerate((1.5, 3, 4)):
+            time.sleep(d); shot(f"p2-dxf-{n}"); dump(f"p2-dxf-{n}")
+        r = adb("shell", "run-as", pkg, "ls", "-l", "cache/Plan_2D.dxf")
+        log.append(("p2_dxf_file", (r.stdout.decode() + r.stderr.decode()).strip()))
+    except Exception as e:
+        log.append(("p2_exception", repr(e)))
+
 def stale_block(label, prefix, calc_words, calc_exact, field, newval, badval=None):
     """Open a page, solve with default inputs, edit one input, and prove the old result disappears."""
     try:
@@ -297,15 +451,25 @@ def stale_block(label, prefix, calc_words, calc_exact, field, newval, badval=Non
         shot(prefix + "-solved"); dump(prefix + "-solved")
         for k in (1, 2, 3):
             scroll_up(3); time.sleep(1); shot(prefix + f"-solved-r{k}"); dump(prefix + f"-solved-r{k}")
-        scroll_top(8)
-        log.append((prefix + "_edit", edit_field(field, newval, prefix + "-edit"))); time.sleep(1.5)
+        scroll_top(24)
+        log.append((prefix + "_edit", edit_field(field, newval, prefix + "-edit", 60))); time.sleep(1.5)
         shot(prefix + "-edited-top")
         scroll_up(4); time.sleep(1)
         shot(prefix + "-edited"); dump(prefix + "-edited")
         scroll_up(4); shot(prefix + "-edited-2"); dump(prefix + "-edited-2")
+        # recalculate with the edited input so the result values can be compared with the first solve
+        scroll_top(24)
+        ok2 = False
+        for _ in range(8):
+            if tap_text(calc_words, prefix + "-recalc-find", exact=calc_exact): ok2 = True; break
+            scroll_up(2)
+        log.append((prefix + "_recalc", ok2)); time.sleep(5)
+        shot(prefix + "-recalc"); dump(prefix + "-recalc")
+        for k in (1, 2, 3):
+            scroll_up(3); time.sleep(1); shot(prefix + f"-recalc-r{k}"); dump(prefix + f"-recalc-r{k}")
         if badval is not None:
-            scroll_top(8)
-            log.append((prefix + "_bad_edit", edit_field(newval, badval, prefix + "-bad"))); time.sleep(1)
+            scroll_top(24)
+            log.append((prefix + "_bad_edit", edit_field(newval, badval, prefix + "-bad", 60))); time.sleep(1)
             for _ in range(8):
                 if tap_text(calc_words, prefix + "-bad-calc", exact=calc_exact): break
                 scroll_up(2)
@@ -361,9 +525,25 @@ def pull_exported_pdfs():
     for pth in [l.strip() for l in ls.splitlines() if l.strip().startswith("./")][:4]:
         d = adb("shell", "run-as", pkg, "cat", pth).stdout
         open(f"{out}/exported-" + os.path.basename(pth), "wb").write(d)
+def install_viewer():
+    """Free open-source PDF viewer (Fossify Documents, F-Droid) so the exported PDF can be opened on the emulator."""
+    import urllib.request, hashlib
+    try:
+        d = urllib.request.urlopen("https://f-droid.org/repo/org.fossify.documents_30.apk", timeout=90).read()
+        open("/tmp/viewer.apk", "wb").write(d)
+        r = subprocess.run(["adb", "install", "-r", "/tmp/viewer.apk"], capture_output=True)
+        log.append(("viewer_installed", r.stdout.decode()[:60].strip() + " sha=" + hashlib.sha256(d).hexdigest()[:12]))
+    except Exception as e:
+        log.append(("viewer_install_exception", repr(e)))
+def pdf_pages(prefix):
+    for k in range(5):
+        time.sleep(2); shot(f"{prefix}-p{k}"); dump(f"{prefix}-p{k}")
+        adb("shell", "input", "swipe", "540", "1700", "540", "500", "300")
 def combined_block():
-    """Combined footing: fresh app, Design tab, footing page, pick the type 'مشتركة', calculate (Ps blank shows the error), type Ps, calculate, sweep the sheet."""
+    install_viewer()
+    """Combined footing: fresh app, Design tab, footing page, pick the type 'مشتركة', set Pu1 800, calculate, sweep, export PDF; input-change Pu1 800 -> 1600, recalculate, sweep, export again. The combined form has Pu1/Pu2 (factored loads) and no Ps field."""
     restart_app(); dismiss_not_responding()
+    tap_text(["ليس الآن"], "cb-donate-dismiss"); time.sleep(1)
     tap_text(["التصميم"], "cb-design", exact=True); scroll_top(3)
     ok = False
     for _ in range(6):
@@ -373,11 +553,8 @@ def combined_block():
     log.append(("combined_type_menu", tap_text(["منفصلة"], "cb-type-menu"))); time.sleep(1)
     log.append(("combined_type_pick", tap_text(["مشتركة"], "cb-type-pick"))); time.sleep(1)
     shot("combined-inputs"); dump("combined-inputs")
-    for _ in range(8):
-        if tap_text(["تصميم القاعدة الآن"], "cb-calc-blank"): break
-        scroll_up(2)
-    time.sleep(2); shot("combined-blank"); dump("combined-blank")
-    log.append(("combined_ps", edit_field("", "800", "cb-ps"))); time.sleep(1)
+    log.append(("combined_pu1_800", edit_field("1200", "800", "cb-pu1"))); time.sleep(1)
+    shot("combined-pu1-typed"); dump("combined-pu1-typed")
     for _ in range(8):
         if tap_text(["تصميم القاعدة الآن"], "cb-calc"): log.append(("combined_calc", True)); break
         scroll_up(2)
@@ -385,6 +562,609 @@ def combined_block():
     time.sleep(4)
     for k in range(8):
         scroll_up(2); shot(f"combined-res-{k}"); dump(f"combined-res-{k}")
+    try:
+        scroll_top(8); pdf_ok = False
+        for _ in range(18):
+            if tap_text(["تقرير PDF", "PDF Report"], "cb-pdf-find"): pdf_ok = True; break
+            scroll_up(2)
+        log.append(("combined_pdf_800_tap", pdf_ok)); time.sleep(8); pdf_pages("combined-pdf-800")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
+    except Exception as e:
+        log.append(("combined_pdf_800_exception", repr(e)))
+    scroll_top(8); changed = False
+    for _ in range(20):
+        if edit_field("800", "1600", "cb-pu1-change"): changed = True; break
+        scroll_up(1)
+    log.append(("combined_pu1_changed_1600", changed)); time.sleep(1)
+    shot("combined-pu1-1600"); dump("combined-pu1-1600")
+    for _ in range(8):
+        if tap_text(["تصميم القاعدة الآن"], "cb-calc2"): log.append(("combined_calc2", True)); break
+        scroll_up(2)
+    else: log.append(("combined_calc2", False))
+    time.sleep(4)
+    for k in range(8):
+        scroll_up(2); shot(f"combined-chg-{k}"); dump(f"combined-chg-{k}")
+    try:
+        scroll_top(8); pdf_ok = False
+        for _ in range(18):
+            if tap_text(["تقرير PDF", "PDF Report"], "cb-pdf-find2"): pdf_ok = True; break
+            scroll_up(2)
+        log.append(("combined_pdf_1600_tap", pdf_ok)); time.sleep(8); pdf_pages("combined-pdf-1600")
+        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2)
+    except Exception as e:
+        log.append(("combined_pdf_1600_exception", repr(e)))
+
+def edit_nodes(x):
+    """(text, bounds) for EditText-class nodes (Compose TextFields)."""
+    try: r = ET.fromstring(x)
+    except Exception: return []
+    res = []
+    for n in r.iter("node"):
+        if "EditText" not in (n.get("class") or ""): continue
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+        if m: res.append((n.get("text") or "", [int(v) for v in m.groups()]))
+    return res
+def label_field(x, label_frag):
+    """The EditText belonging to the label containing label_frag: horizontal overlap with the label decides (side-by-side
+    fields share the label row's y, so vertical distance alone crosses pairs - rib height vs topping, 2026-12-01 bR run)."""
+    ns = nodes(x)
+    lab = None
+    for t, b in ns:
+        if label_frag in t and b[2] > b[0] and b[3] > b[1] and "EditText" not in t:
+            lab = b; break
+    if not lab: return None
+    lcy = (lab[1] + lab[3]) // 2
+    best = None
+    for t, b in edit_nodes(x):
+        # the floating label sits ON its field's top border: its centre must be inside the field vertically (small
+        # margin above). A wider window also admits the field a full ROW up (bS: rib-height label tied to the
+        # spacing field and every h/topping set landed one row up while self-verifying).
+        if not (b[1] - 40 <= lcy <= b[3]): continue
+        overlap = max(0, min(b[2], lab[2]) - max(b[0], lab[0]))
+        score = (overlap, -abs(((b[0] + b[2]) // 2) - ((lab[0] + lab[2]) // 2)), -abs(((b[1] + b[3]) // 2) - lcy))
+        if best is None or score > best[0]: best = (score, b)
+    return best[1] if best and best[0][0] > 0 else None
+def waffle_set(label_frag, new, name, top=False):
+    """Set the field at the label containing label_frag to new (digits; empty clears). Scroll-searches from the top at
+    half stride. Taps ONLY the label-associated EditText and verifies THAT field's value afterwards (never any-field)."""
+    top = top or name.startswith("hordi-")
+    if top: scroll_to_anchor(["خواص المواد", "إعدادات"], name + "-top")
+    else: scroll_to_anchor(["حالة الارتكاز", "اختر حالة الارتكاز"], name + "-top")
+    for attempt in range(14 if top else 24):
+        x = dump(name)
+        b = label_field(x, label_frag)
+        if b:
+            adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(0.8)
+            adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+            for _ in range(12): adb("shell", "input", "keyevent", "KEYCODE_DEL")
+            if new: adb("shell", "input", "text", new)
+            if b"mInputShown=true" in adb("shell", "dumpsys", "input_method").stdout:
+                adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8)
+            if True:
+                x2 = dump(name + "-v")
+                b2 = label_field(x2, label_frag)
+                if b2 is None: return False
+                cur = ""
+                for t, bb in edit_nodes(x2):
+                    if bb == b2: cur = t.strip(); break
+                if cur != new:
+                    if attempt < (12 if top else 22):
+                        # value did not land: reset to the top and re-search instead of ratcheting down past the form
+                        if top: scroll_to_anchor(["خواص المواد", "إعدادات"], name + "-retry")
+                        else: scroll_to_anchor(["حالة الارتكاز", "اختر حالة الارتكاز", "إعدادات"], name + "-retry")
+                        continue
+                    return False
+            return True
+        scroll_up_half(1)
+    return False
+def waffle_design(tag):
+    scroll_top(4)
+    for _ in range(8):
+        if tap_text(["تصميم البلاطة"], tag): return True
+        scroll_up(2)
+    return False
+def waffle_capture(tag):
+    scroll_to_anchor(["حالة الارتكاز", "اختر حالة الارتكاز", "تصميم البلاطة"], tag + "-anchor"); time.sleep(2); shot(tag + "-top"); dump(tag + "-top")
+    for k in range(7):
+        scroll_up(1); shot(tag + "-s" + str(k)); dump(tag + "-s" + str(k))
+def waffle_pdf(tag):
+    ok = False
+    for _ in range(20):
+        if tap_text(["Export PDF", "تصدير PDF"], tag + "-pdf"): ok = True; break
+        scroll_up(2)
+    log.append((tag + "_pdf_tap", ok)); time.sleep(8); shot(tag + "-export"); dump(tag + "-export")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2); dismiss_not_responding()
+def waffle_block():
+    """Waffle slab S0-S10 per waffle-device-run-48247142 (13-patch build). Executes the steps and captures frames; the expected numbers are checked at frame review."""
+    restart_app(); dismiss_not_responding()
+    tap_text(["ليس الآن"], "wf-donate"); time.sleep(1)
+    tap_text(["التصميم"], "wf-design", exact=True); scroll_top(3)
+    ok = False
+    for _ in range(8):
+        if tap_text(["بلاطة Waffle"], "wf-find"): ok = True; break
+        scroll_up(2)
+    log.append(("waffle_open", ok)); time.sleep(2)
+    scroll_top(4); shot("wf-S0"); dump("wf-S0")
+    # S1: design with no support case selected
+    log.append(("wf_s1_design", waffle_design("wf-s1"))); time.sleep(4); waffle_capture("wf-S1")
+    # S2: simply supported on beams, defaults - page FAILs on the shear clause
+    scroll_to_anchor(["حالة الارتكاز"], "wf-s2-top"); log.append(("wf_s2_beams_radio", tap_radio("ارتكاز بسيط على كمرات", "wf-s2-beams"))); time.sleep(1)
+    log.append(("wf_s2_design", waffle_design("wf-s2"))); time.sleep(4); waffle_capture("wf-S2")
+    waffle_pdf("wf-S2")
+    # S3: additional dead load 3 -> 4
+    log.append(("wf_s3_dead4", waffle_set("الحمل الدائم الإضافي", "4", "wf-s3-set"))); time.sleep(1)
+    shot("wf-S3a"); dump("wf-S3a")
+    waffle_design("wf-s3b"); time.sleep(4); waffle_capture("wf-S3b")
+    # S4: live 3 -> 6 - NOT ASSESSED (live > 5)
+    log.append(("wf_s4_live6", waffle_set("الحمل الحي", "6", "wf-s4-set"))); time.sleep(1)
+    shot("wf-S4a"); dump("wf-S4a")
+    waffle_design("wf-s4b"); time.sleep(4); waffle_capture("wf-S4b")
+    # S5: live back to 3, on columns - NOT ASSESSED
+    log.append(("wf_s5_live3", waffle_set("الحمل الحي", "3", "wf-s5-set"))); time.sleep(1)
+    scroll_to_anchor(["حالة الارتكاز"], "wf-s5-top"); log.append(("wf_s5_cols_radio", tap_radio("على أعمدة", "wf-s5-cols"))); time.sleep(1)
+    shot("wf-S5a"); dump("wf-S5a")
+    waffle_design("wf-s5b"); time.sleep(4); waffle_capture("wf-S5b")
+    # S6: back on beams, SBC chip - geometry rows only
+    scroll_to_anchor(["حالة الارتكاز"], "wf-s6-top"); log.append(("wf_s6_beams_radio", tap_radio("ارتكاز بسيط على كمرات", "wf-s6-beams"))); time.sleep(1)
+    tap_text(["SBC 304-CR-18"], "wf-s6-sbc"); time.sleep(1)
+    shot("wf-S6a"); dump("wf-S6a")
+    waffle_design("wf-s6b"); time.sleep(4); waffle_capture("wf-S6b")
+    # S7: ECP chip, topping 50 -> 40 - topping row fails too
+    scroll_top(6); tap_text(["ECP 203"], "wf-s7-ecp"); time.sleep(1)
+    log.append(("wf_s7_ts40", waffle_set("سمك الطبقة العلوية", "40", "wf-s7-set"))); time.sleep(1)
+    shot("wf-S7a"); dump("wf-S7a")
+    waffle_design("wf-s7b"); time.sleep(4); waffle_capture("wf-S7b")
+    # S8: topping back 50, rib height 300 -> 350 - shear withheld
+    log.append(("wf_s8_ts50", waffle_set("سمك الطبقة العلوية", "50", "wf-s8-ts"))); time.sleep(1)
+    log.append(("wf_s8_h350", waffle_set("ارتفاع العصب أسفل الطبقة العلوية", "350", "wf-s8-h"))); time.sleep(1)
+    shot("wf-S8a"); dump("wf-S8a")
+    waffle_design("wf-s8b"); time.sleep(4); waffle_capture("wf-S8b")
+    # S9: rib height back 300, confirm S2; clear-span chip with empty support width; then width 250
+    log.append(("wf_s9_h300", waffle_set("ارتفاع العصب أسفل الطبقة العلوية", "300", "wf-s9-h"))); time.sleep(1)
+    waffle_design("wf-s9-confirm"); time.sleep(4); waffle_capture("wf-S9-confirm")
+    scroll_top(6); tap_text(["البحر صافٍ، استخدم عرض الارتكاز"], "wf-s9-clear"); time.sleep(1)
+    shot("wf-S9a"); dump("wf-S9a")
+    waffle_design("wf-s9b"); time.sleep(4); waffle_capture("wf-S9b")
+    log.append(("wf_s9_width250", waffle_set("من كل جانب", "250", "wf-s9-w"))); time.sleep(1)
+    shot("wf-S9c-empty"); dump("wf-S9c-empty")
+    waffle_design("wf-s9c"); time.sleep(4); waffle_capture("wf-S9c")
+    waffle_pdf("wf-S9")
+    # S10: centre-to-centre, clear width, Lx 5000, Ly 6250, h 250 - the passing shear case
+    scroll_top(6); tap_text(["البحر بين المحاور"], "wf-s10-ctr"); time.sleep(1)
+    log.append(("wf_s10_wclear", waffle_set("من كل جانب", "", "wf-s10-w"))); time.sleep(1)
+    log.append(("wf_s10_lx", waffle_set("البحر X (مم)", "5000", "wf-s10-lx"))); time.sleep(1)
+    log.append(("wf_s10_ly", waffle_set("البحر Y (مم)", "6250", "wf-s10-ly"))); time.sleep(1)
+    log.append(("wf_s10_h250", waffle_set("ارتفاع العصب أسفل الطبقة العلوية", "250", "wf-s10-h"))); time.sleep(1)
+    shot("wf-S10a"); dump("wf-S10a")
+    waffle_design("wf-s10b"); time.sleep(4); waffle_capture("wf-S10b")
+    open(f"{out}/wf-logcat.txt", "wb").write(adb("logcat", "-d", "-t", "500").stdout)
+
+def dropdown_set(label_frag, option_frag, name):
+    """Open the ExposedDropdown at the label containing label_frag and pick the option containing option_frag."""
+    scroll_to_anchor(["إعدادات"], name + "-top")
+    for attempt in range(14):
+        x = dump(name)
+        ns = nodes(x)
+        lab = None
+        for t, b in ns:
+            if label_frag in t and b[2] > b[0] and b[3] > b[1]:
+                lab = b; break
+        if lab:
+            lcy = (lab[1] + lab[3]) // 2
+            tgt = None
+            for t, b in edit_nodes(x):
+                if b[1] - 60 <= lcy <= b[3] + 60:
+                    d = abs(((b[1] + b[3]) // 2) - lcy)
+                    if tgt is None or d < tgt[0]: tgt = (d, b)
+            b = (tgt or (0, lab))[1]
+            adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1.5)
+            hit = False
+            for _ in range(3):
+                x2 = dump(name + "-opt")
+                for t, b2 in nodes(x2):
+                    if option_frag in t and b2[2] > b2[0] and b2[3] > b2[1]:
+                        adb("shell", "input", "tap", str((b2[0]+b2[2])//2), str((b2[1]+b2[3])//2)); time.sleep(1.5); hit = True; break
+                if hit: break
+                time.sleep(1)
+            x3 = dump(name + "-v")
+            return hit and (option_frag in x3)
+        scroll_up_half(1)
+    return False
+def chip_set(code, name):
+    """Tap a design-code chip. The chips sit at the page TOP: scroll there first (a mid-form tap finds nothing and the
+    code silently stays on ECP - bS sec5 ran on ECP this way). Frags must be unique to the chip row: 'ACI' also
+    matches the results card text '(SBC 304/ACI conversion)', so a card tap logged ok while the chip never changed
+    (bH sec5). Verifies the chip row (which always carries 'ECP 203-2025') is on screen before tapping."""
+    frags = {"SBC": ["304-CR"], "ACI": ["318M"], "ECP": ["203-2025"]}[code]
+    ok = False
+    for _ in range(4):
+        scroll_top(4); time.sleep(1)
+        if "203-2025" in dump(name + "-row"):
+            ok = tap_text(frags, name, exact=False); break
+    log.append((name + "_chip", ok)); time.sleep(1)
+    return ok
+def hordi_capture(tag):
+    """Frames from the form top down PAST the result card: keep scrolling until the verdict banner/status block is in
+    a dump (or 12 frames), so the results are always captured, not just the form (bR run stopped one scroll short)."""
+    scroll_to_anchor(["خواص المواد", "إعدادات"], tag + "-anchor"); time.sleep(1)
+    verdict = ["الحالة", "INCOMPLETE", "غير مكتمل", "آمن", "FAIL", "لا يصلح", "النتيجة"]
+    shot(tag + "-F0"); x = dump(tag + "-F0")
+    k = 1; past = 0
+    while k < 15:
+        if any(v in x for v in verdict):
+            past += 1
+            if past > 3: break  # 3 frames PAST the banner: the ResultDataCard rows with the numbers sit below it
+        scroll_up(1); shot(tag + "-F" + str(k)); x = dump(tag + "-F" + str(k)); k += 1
+def hordi_block():
+    """Hordi slab per hordi-device-run-script-c43e5d12 (A1 + 2a-2j + joist bar sizes + plain bars + SBC/ACI + PDF + drawing path). Executes and captures; numbers verified at frame review."""
+    restart_app(); dismiss_not_responding()
+    tap_text(["ليس الآن"], "hordi-donate"); time.sleep(1)
+    tap_text(["التصميم"], "hordi-design", exact=True); scroll_top(3)
+    ok = False
+    for _ in range(8):
+        if tap_text(["بلاطة هوردي"], "hordi-find"): ok = True; break
+        scroll_up(2)
+    log.append(("hordi_open", ok)); time.sleep(2)
+    shot("hordi-0-open"); dump("hordi-0-open")
+    tap_text(["ECP"], "hordi-0-ecp"); time.sleep(1)
+    scroll_top(4)
+    waffle_design("hordi-0-nocover"); time.sleep(3)
+    shot("hordi-0-nocover"); dump("hordi-0-nocover")
+    log.append(("hordi_a1_cover", waffle_set("الغطاء الفعلي", "25", "hordi-a1-cover")))
+    log.append(("hordi_a1_bond", dropdown_set("نوع سطح السيخ", "مضلع", "hordi-a1-bond")))
+    log.append(("hordi_a1_support", dropdown_set("حالة الارتكاز", "بسيط الارتكاز", "hordi-a1-support")))
+    log.append(("hordi_a1_loading", dropdown_set("الأحمال / العناصر المحمولة", "أحمال عادية", "hordi-a1-loading")))
+    waffle_design("hordi-a1"); time.sleep(4); hordi_capture("hordi-a1")
+    # 2h re-baseline: A1 inputs only (no failing input persisted), bond unknown -> expect INCOMPLETE not FAIL
+    log.append(("hordi_2h_bond", dropdown_set("نوع سطح السيخ", "غير محدد", "hordi-2h-bond")))
+    log.append(("hordi_2h_design", waffle_design("hordi-2h"))); time.sleep(4); hordi_capture("hordi-2h")
+    log.append(("hordi_2h_restore_bond", dropdown_set("نوع سطح السيخ", "مضلع", "hordi-2h-bond-restore")))
+    if not os.path.exists("tools/ci/HORDI_SHORT"):
+        log.append(("hordi_2a_moment40", waffle_set("العزم", "40", "hordi-2a-m"))); log.append(("hordi_2a_design", waffle_design("hordi-2a"))); time.sleep(4); hordi_capture("hordi-2a")
+        log.append(("hordi_2b_moment12", waffle_set("العزم", "12", "hordi-2b-m"))); log.append(("hordi_2b_design", waffle_design("hordi-2b"))); time.sleep(4); hordi_capture("hordi-2b")
+        log.append(("hordi_2c_moment10", waffle_set("العزم", "10", "hordi-2c-m"))); log.append(("hordi_2c_span4200", waffle_set("البحر الصافي", "4200", "hordi-2c-s")))
+        log.append(("hordi_2c_design", waffle_design("hordi-2c"))); time.sleep(4); hordi_capture("hordi-2c")
+        log.append(("hordi_2d_span4000", waffle_set("البحر الصافي", "4000", "hordi-2d-s"))); log.append(("hordi_2d_shear40", waffle_set("القص", "40", "hordi-2d-v")))
+        log.append(("hordi_2d_design", waffle_design("hordi-2d"))); time.sleep(4); hordi_capture("hordi-2d")
+        log.append(("hordi_2e_shear10", waffle_set("القص", "10", "hordi-2e-v"))); log.append(("hordi_2e_span4800", waffle_set("البحر الصافي", "4800", "hordi-2e-s")))
+        log.append(("hordi_2e_support", dropdown_set("حالة الارتكاز", "مستمر من الطرفين", "hordi-2e-sup")))
+        log.append(("hordi_2e_design", waffle_design("hordi-2e"))); time.sleep(4); hordi_capture("hordi-2e")
+        log.append(("hordi_2f_support", dropdown_set("حالة الارتكاز", "بسيط الارتكاز", "hordi-2f-sup"))); log.append(("hordi_2f_span4000", waffle_set("البحر الصافي", "4000", "hordi-2f-s", top=True)))
+        log.append(("hordi_2f_spacing600", waffle_set("المسافة بين الأعصاب", "600", "hordi-2f-sp", top=True)))
+        log.append(("hordi_2f_design", waffle_design("hordi-2f"))); time.sleep(4); hordi_capture("hordi-2f")
+        log.append(("hordi_2g_width200", waffle_set("عرض الضلع", "200", "hordi-2g-w", top=True))); log.append(("hordi_2g_spacing400", waffle_set("المسافة بين الأعصاب", "400", "hordi-2g-sp", top=True))); log.append(("hordi_2g_span4800", waffle_set("البحر الصافي", "4800", "hordi-2g-s", top=True)))
+        log.append(("hordi_2g_design", waffle_design("hordi-2g"))); time.sleep(4); hordi_capture("hordi-2g")
+        dropdown_set("نوع سطح السيخ", "مضلع", "hordi-2i-bond"); log.append(("hordi_2i_width90", waffle_set("عرض الضلع", "90", "hordi-2i-w", top=True)))
+        shot("hordi-2i-afterset"); dump("hordi-2i-afterset")  # field + any inline error after the 90 attempt, before design
+        log.append(("hordi_2i_design", waffle_design("hordi-2i"))); time.sleep(3); shot("hordi-2i"); dump("hordi-2i")
+        log.append(("hordi_2j_width150", waffle_set("عرض الضلع", "150", "hordi-2j-w", top=True))); log.append(("hordi_2j_spacing500", waffle_set("المسافة بين الأعصاب", "500", "hordi-2j-sp", top=True))); log.append(("hordi_2j_span4000", waffle_set("البحر الصافي", "4000", "hordi-2j-s", top=True)))
+        log.append(("hordi_2j_thick300", waffle_set("السمك الكلي", "300", "hordi-2j-t", top=True)))
+        log.append(("hordi_2j_design", waffle_design("hordi-2j"))); time.sleep(4); hordi_capture("hordi-2j")
+    log.append(("hordi_3_thick250", waffle_set("السمك الكلي", "250", "hordi-3-t")))
+    log.append(("hordi_s3_link", waffle_set("قطر الكانة", "10", "hordi-3-link")))
+    log.append(("hordi_s3_main", waffle_set("قطر السيخ الرئيسي", "16", "hordi-3-main")))
+    scroll_to_anchor(["نسبة الاستغلال", "رسم التسليح"], "hordi-3-cardpre"); dump("hordi-3-cardpre")  # stale-check: card state after edits, BEFORE the design tap
+    log.append(("hordi_3_design", waffle_design("hordi-3"))); time.sleep(4); hordi_capture("hordi-3"); waffle_pdf("hordi-3")
+    log.append(("hordi_3b_linkclr", waffle_set("قطر الكانة", "", "hordi-3b-link"))); log.append(("hordi_3b_mainclr", waffle_set("قطر السيخ الرئيسي", "", "hordi-3b-main")))
+    log.append(("hordi_3b_design", waffle_design("hordi-3b"))); time.sleep(4); hordi_capture("hordi-3b")
+    log.append(("hordi_4_fcu25", waffle_set("مقاومة الخرسانة", "25", "hordi-4-fcu"))); log.append(("hordi_4_fy240", waffle_set("إجهاد الخضوع", "240", "hordi-4-fy")))
+    log.append(("hordi_4_bondplain", dropdown_set("نوع سطح السيخ", "أملس", "hordi-4-bond"))); log.append(("hordi_4_span3000", waffle_set("البحر الصافي", "3000", "hordi-4-s")))
+    scroll_to_anchor(["نسبة الاستغلال", "رسم التسليح"], "hordi-4-cardpre"); dump("hordi-4-cardpre")  # stale-check before design
+    log.append(("hordi_4_design", waffle_design("hordi-4"))); time.sleep(4); hordi_capture("hordi-4"); waffle_pdf("hordi-4")
+    log.append(("hordi_5_fcu30", waffle_set("مقاومة الخرسانة", "30", "hordi-5-fcu"))); log.append(("hordi_5_fy400", waffle_set("إجهاد الخضوع", "400", "hordi-5-fy")))
+    log.append(("hordi_5_span4000", waffle_set("البحر الصافي", "4000", "hordi-5-s"))); log.append(("hordi_5_bond", dropdown_set("نوع سطح السيخ", "مضلع", "hordi-5-bond")))
+    chip_set("SBC", "hordi-5-sbc"); waffle_design("hordi-5-sbc-d"); time.sleep(4); hordi_capture("hordi-5-sbc")
+    chip_set("ACI", "hordi-5-aci"); waffle_design("hordi-5-aci-d"); time.sleep(4); hordi_capture("hordi-5-aci")
+    chip_set("ECP", "hordi-5-ecp")
+    waffle_design("hordi-6"); time.sleep(4)
+    x6 = dump("hordi-6-afterdesign")
+    hordi_capture("hordi-6res")
+    import os as _os
+    for _i in range(15):
+        _p = f"{out}/hordi-6res-F{_i}.xml"
+        if _os.path.exists(_p): x6 += open(_p).read()
+    log.append(("hordi-6_results", any(v in x6 for v in ["الحالة", "INCOMPLETE", "غير مكتمل", "النتيجة"])))
+    waffle_pdf("hordi-6")
+    waffle_set("قطر الكانة", "8", "hordi-7-link"); waffle_set("قطر السيخ الرئيسي", "12", "hordi-7-main")
+    waffle_set("عدد الأسياخ بالعصب", "2", "hordi-7-count"); waffle_set("عرض الشفة الفعال", "500", "hordi-7-fl")
+    waffle_design("hordi-7"); time.sleep(4); hordi_capture("hordi-7")
+    # measured-ratio overload with PDF: span 4000, shear 40 -> expect FAIL with a real ratio (176.6% in bH4)
+    log.append(("hordi_2d_span4000", waffle_set("البحر الصافي", "4000", "hordi-2d-s"))); log.append(("hordi_2d_shear40", waffle_set("القص", "40", "hordi-2d-v")))
+    log.append(("hordi_2d_design", waffle_design("hordi-2d"))); time.sleep(4); hordi_capture("hordi-2d"); waffle_pdf("hordi-2d")
+    open(f"{out}/hordi-logcat.txt", "wb").write(adb("logcat", "-d", "-t", "500").stdout)
+def beam_supports_block():
+    """Beam support symbols (9aa8df7c): per support type, design, DXF export from the drawing card, pull the DXF per case. Entity check runs offline."""
+    restart_app(); dismiss_not_responding()
+    tap_text(["ليس الآن"], "bsup-donate"); time.sleep(1)
+    tap_text(["التصميم"], "bsup-design", exact=True); scroll_top(3)
+    ok = False
+    for _ in range(6):
+        if tap_text(["كمر"], "bsup-find"): ok = True; break
+        scroll_up(2)
+    log.append(("bsup_open", ok)); time.sleep(2)
+    cases = (("hh", "مفصلي - مفصلي"), ("rh", "متدحرج - مفصلي"), ("fh", "تثبيت - مفصلي"), ("ff", "تثبيت - تثبيت"), ("ct", "كابولي"))
+    if os.path.exists("tools/ci/BEAM_CASES"):
+        _only = open("tools/ci/BEAM_CASES").read().split()
+        cases = tuple(c for c in cases if c[0] in _only)
+    for key, label in cases:
+        scroll_top(4)
+        log.append(("bsup_%s_set" % key, dropdown_set("نوع الركيزة", label, "bsup-" + key + "-sel")))
+        if os.path.exists("tools/ci/BEAM_LIGHT"):
+            log.append(("bsup_%s_light_span" % key, waffle_set("الطول الفعال", "2.0", "bsup-" + key + "-span")))
+            log.append(("bsup_%s_light_dead" % key, waffle_set("الحمل الميت", "3", "bsup-" + key + "-dead")))
+            log.append(("bsup_%s_light_live" % key, waffle_set("الحمل الحي", "2", "bsup-" + key + "-live")))
+        scroll_top(4); done = False
+        for _ in range(8):
+            if tap_text(["تصميم الكمرة الآن"], "bsup-" + key + "-calc"): done = True; break
+            scroll_up(2)
+        log.append(("bsup_%s_calc" % key, done)); time.sleep(5)
+        got = False
+        for _ in range(14):
+            if tap_text(["DXF"], "bsup-" + key + "-dxf", exact=True): got = True; break
+            scroll_up(1)
+        log.append(("bsup_%s_dxf_tap" % key, got)); time.sleep(10)
+        shot("bsup-" + key + "-calc-result"); dump("bsup-" + key + "-calc-result")
+        shot("bsup-" + key + "-after"); dump("bsup-" + key + "-after")
+        ls = adb("shell", "run-as", pkg, "find", ".", "-name", "*.dxf").stdout.decode("utf8", "ignore")
+        ls += adb("shell", "find", f"/sdcard/Android/data/{pkg}", "/sdcard/Download", "/sdcard/Documents", "-name", "*.dxf").stdout.decode("utf8", "ignore")
+        open(f"{out}/bsup-{key}-dxf-list.txt", "w").write(ls)
+        for pth in [x.strip() for x in ls.split("\n") if x.strip().endswith(".dxf")]:
+            if pth.startswith("./"):
+                data = adb("shell", "run-as", pkg, "cat", pth).stdout
+                open(f"{out}/bsup-{key}-" + os.path.basename(pth), "wb").write(data)
+                adb("shell", "run-as", pkg, "rm", pth)
+            else:
+                subprocess.run(["adb", "pull", pth, f"{out}/bsup-{key}-" + os.path.basename(pth)], capture_output=True)
+                adb("shell", "rm", pth)
+        scroll_top(4)
+def rtl_strip(tag, rtl=False):
+    """Capture the tab strip: frame + dump, then two horizontal swipes along the selected tab row (strip end), frame + dump each."""
+    shot(tag); x = dump(tag)
+    ys = []
+    try:
+        r = ET.fromstring(x)
+        for n in r.iter("node"):
+            m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+            if m and n.get("selected") == "true" and int(m.group(4)) < 2000 and int(m.group(2)) > 200:
+                ys.append((int(m.group(2)) + int(m.group(4))) // 2)
+    except Exception: pass
+    if ys:
+        y = str(ys[0])
+        for k in range(2):
+            adb("shell", "input", "swipe", *(("150", y, "900", y, "300") if rtl else ("900", y, "150", y, "300"))); time.sleep(1)
+            shot(tag + "-sw" + str(k)); dump(tag + "-sw" + str(k))
+        for k in range(3):
+            adb("shell", "input", "swipe", *(("900", y, "150", y, "300") if rtl else ("150", y, "900", y, "300"))); time.sleep(0.6)
+    log.append((tag + "_selected_row_y", ys[:1]))
+def rtl_set_language(loc, lang_label):
+    """Open Settings, tap the language radio (row label + its radio at the row edge), wait for the activity restart."""
+    tap_text(["Settings", "الإعدادات"], "rtl-%s-settings" % loc); time.sleep(2)
+    ok = False
+    for _ in range(14):
+        x = dump("rtl-%s-langfind" % loc)
+        nn = nodes(x)
+        hit = [b for t, b in nn if t.split("|")[0].strip() == lang_label and b[2] > b[0] and b[3] > b[1]]
+        if hit:
+            b = hit[0]
+            adb("shell", "input", "tap", "934", str((b[1] + b[3]) // 2 + 30)); ok = True; break
+        scroll_up(1)
+    time.sleep(8); dismiss_not_responding(); shot("rtl-%s-after-lang" % loc); dump("rtl-%s-after-lang" % loc)
+    return ok
+def rtl_tap_tabs(tag, y, limit=8):
+    """Tap each labelled node in the tab-row band around y (sub-tab content may expose a second tab row), frame + dump each."""
+    x = dump(tag + "-band")
+    cands = []
+    for t, b in nodes(x):
+        txt = t.split("|")[0].strip()
+        if txt and b[2] > b[0] and abs((b[1] + b[3]) // 2 - y) < 40 and (b[2] - b[0]) < 700: cands.append((b[0], txt, b))
+    for k, (_, txt, b) in enumerate(sorted(cands)[:limit]):
+        adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(2)
+        shot("%s-t%d" % (tag, k)); dump("%s-t%d" % (tag, k))
+    log.append((tag + "_tabs_tapped", min(len(cands), limit)))
+def rtl_block():
+    """RTL tab-language sweep v4: Steel Tables, Frame Analysis (tap each tab), Quick Tools, Quality Engineer; ar then en."""
+    for loc, lang_label, design, tools, pages in (
+            ("ar", "العربية", "التصميم", "صندوق الأدوات",
+             (("p6-steeltables", "tools", "جداول الحديد"), ("p1-frame", "design", "تحليل الإطارات"), ("p3-quick", "design", "أدوات سريعة"), ("p7-quality", "design", "مهندس الجودة"))),
+            ("en", "English", "Design Hub", "Toolbox",
+             (("p6-steeltables", "tools", "Steel Tables"), ("p1-frame", "design", "Frame Analysis"), ("p3-quick", "design", "Quick Tools"), ("p7-quality", "design", "Quality Engineer")))):
+        restart_app(); dismiss_not_responding()
+        tap_text(["ليس الآن", "Not now"], "rtl-donate"); time.sleep(1)
+        log.append(("rtl_%s_lang" % loc, rtl_set_language(loc, lang_label)))
+        for tag, tab, label in pages:
+            opened = False
+            for tb in (tab, "tools" if tab == "design" else "design"):
+                restart_app(); dismiss_not_responding(); tap_text(["ليس الآن", "Not now"], "rtl-donate-" + tag); time.sleep(1)
+                tap_text([design if tb == "design" else tools], "rtl-%s-%s-tab" % (loc, tag), exact=True); time.sleep(2)
+                if find_tap([label], "rtl-%s-%s" % (loc, tag), passes=1, steps=16): opened = True; break
+            log.append(("rtl_%s_%s_open" % (loc, tag), opened)); time.sleep(3)
+            rtl_strip("rtl-%s-%s" % (loc, tag), rtl=(loc == "ar"))
+            x = dump("rtl-%s-%s-full" % (loc, tag))
+            ys = []
+            try:
+                for n in ET.fromstring(x).iter("node"):
+                    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+                    if m and n.get("selected") == "true" and int(m.group(4)) < 2000 and int(m.group(2)) > 200: ys.append((int(m.group(2)) + int(m.group(4))) // 2)
+            except Exception: pass
+            if ys: rtl_tap_tabs("rtl-%s-%s" % (loc, tag), ys[0])
+def rtl2_block():
+    """RTL v5: Settings, Advanced Design title, toolbox tiles (strip + tabs), More Modules, 2D Plan, beam drawing chips; ar then en."""
+    for loc, lang_label, design, tools, more, plan, pages in (
+            ("ar", "العربية", "التصميم", "صندوق الأدوات", "وحدات إضافية", "مخطط 2D",
+             (("p2-advanced", "design", "التصميم المتقدم"), ("q1-sitelayout", "tools", "تخطيط الموقع"), ("q2-siteinv", "tools", "مخزن الموقع"),
+              ("q3-concmix", "tools", "خلطة الخرسانة"), ("q4-wind", "tools", "أحمال الرياح"))),
+            ("en", "English", "Design Hub", "Toolbox", "More Modules", "2D Plan",
+             (("p2-advanced", "design", "Advanced Design"), ("q1-sitelayout", "tools", "Site Layout"), ("q2-siteinv", "tools", "Site Inventory"),
+              ("q3-concmix", "tools", "Concrete Mix"), ("q4-wind", "tools", "Wind Load")))):
+        restart_app(); dismiss_not_responding()
+        tap_text(["ليس الآن", "Not now"], "rtl-donate"); time.sleep(1)
+        log.append(("rtl2_%s_lang" % loc, rtl_set_language(loc, lang_label)))
+        for k in range(4):
+            shot("rtl2-%s-settings-%d" % (loc, k)); dump("rtl2-%s-settings-%d" % (loc, k)); scroll_up(1) if False else adb("shell", "input", "swipe", "540", "1700", "540", "700", "300"); time.sleep(1)
+        for tag, tab, label in pages:
+            opened = False
+            for tb in (tab, "tools" if tab == "design" else "design"):
+                restart_app(); dismiss_not_responding(); tap_text(["ليس الآن", "Not now"], "rtl2-donate-" + tag); time.sleep(1)
+                tap_text([design if tb == "design" else tools], "rtl2-%s-%s-tab" % (loc, tag), exact=True); time.sleep(2)
+                if find_tap([label], "rtl2-%s-%s" % (loc, tag), passes=1, steps=16): opened = True; break
+            log.append(("rtl2_%s_%s_open" % (loc, tag), opened)); time.sleep(3)
+            rtl_strip("rtl2-%s-%s" % (loc, tag), rtl=(loc == "ar"))
+            x = dump("rtl2-%s-%s-full" % (loc, tag))
+            ys = []
+            try:
+                for n in ET.fromstring(x).iter("node"):
+                    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
+                    if m and n.get("selected") == "true" and int(m.group(4)) < 2000 and int(m.group(2)) > 200: ys.append((int(m.group(2)) + int(m.group(4))) // 2)
+            except Exception: pass
+            if ys: rtl_tap_tabs("rtl2-%s-%s" % (loc, tag), ys[0])
+        for tag, nav in (("more", more), ("plan2d", plan)):
+            restart_app(); dismiss_not_responding(); tap_text(["ليس الآن", "Not now"], "rtl2-donate-" + tag); time.sleep(1)
+            log.append(("rtl2_%s_%s_open" % (loc, tag), tap_text([nav], "rtl2-%s-%s-tab" % (loc, tag), exact=True))); time.sleep(3)
+            rtl_strip("rtl2-%s-%s" % (loc, tag), rtl=(loc == "ar")); dump("rtl2-%s-%s-full" % (loc, tag))
+        restart_app(); dismiss_not_responding(); tap_text(["ليس الآن", "Not now"], "rtl2-donate-beam"); time.sleep(1)
+        log.append(("rtl2_%s_beam_open" % loc, tap_text(["كمر", "Beams"], "rtl2-%s-beam" % loc))); time.sleep(3)
+        shot("rtl2-%s-beam-top" % loc); dump("rtl2-%s-beam-top" % loc)
+        log.append(("rtl2_%s_beam_drawing_tab" % loc, tap_text(["رسم", "Drawing"], "rtl2-%s-beam-draw" % loc))); time.sleep(3)
+        shot("rtl2-%s-beam-draw" % loc); dump("rtl2-%s-beam-draw" % loc)
+        for k in range(4):
+            adb("shell", "input", "swipe", "540", "1700", "540", "700", "300"); time.sleep(1)
+            shot("rtl2-%s-beam-draw-s%d" % (loc, k)); dump("rtl2-%s-beam-draw-s%d" % (loc, k))
+def reload_block():
+    """Saved-design reload on the minified build: create project, save a beam design, force-stop, reopen,
+    Master BBS must rebuild the bar schedule from the Gson-stored result (it swallows errors into an empty list)."""
+    def fresh(tag):
+        restart_app(); dismiss_not_responding(); tap_text(["ليس الآن", "Not now"], "rel-donate-" + tag); time.sleep(1)
+    wm = adb("shell", "wm", "size").stdout.decode("utf8", "ignore")
+    mm = re.search(r"(\d+)x(\d+)", wm); W, H = (int(mm.group(1)), int(mm.group(2))) if mm else (1080, 2400)
+    fresh("proj")
+    log.append(("rel_more_tab", tap_text(["وحدات إضافية"], "rel-more", exact=True))); time.sleep(2)
+    log.append(("rel_projects_open", tap_text(["المشاريع"], "rel-proj-find"))); time.sleep(3)
+    shot("rel-projects"); dump("rel-projects")
+    if not tap_text(["إضافة", "Add", "مشروع جديد"], "rel-fab-find", exact=True):
+        adb("shell", "input", "tap", str(W - 130), str(H - 420)); time.sleep(2)
+    x = dump("rel-create-dialog"); shot("rel-create-dialog")
+    log.append(("rel_create_dialog", "إنشاء مشروع جديد" in x))
+    ed = [b for t, b in nodes(x) if "اسم المشروع" in t]
+    if ed:
+        b = ed[0]; adb("shell", "input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(1)
+        adb("shell", "input", "text", "RelProj"); time.sleep(1); adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(1)
+    log.append(("rel_create_tap", tap_text(["إنشاء"], "rel-create-btn", exact=True))); time.sleep(3)
+    x = dump("rel-after-create"); shot("rel-after-create")
+    log.append(("rel_project_listed", "RelProj" in x))
+    fresh("beam")
+    log.append(("rel_beam_open", tap_text(["كمر", "Beams"], "rel-beam"))); time.sleep(3)
+    log.append(("rel_beam_calc", press_calc("rel-beam-calc"))); time.sleep(5)
+    dump("rel-beam-pre"); shot("rel-beam-pre")
+    saved_dlg = False
+    for _ in range(6):
+        if tap_text(["حفظ"], "rel-save-find"):
+            x = dump("rel-save-dialog")
+            if "خزنة المشاريع" in x: saved_dlg = True; break
+        scroll_up(2)
+    log.append(("rel_save_dialog", saved_dlg)); shot("rel-save-dialog")
+    if saved_dlg:
+        log.append(("rel_pick_project", tap_radio("RelProj", "rel-radio")))
+        log.append(("rel_confirm_save", tap_text(["حفظ"], "rel-save-confirm", exact=True))); time.sleep(3)
+    shot("rel-after-save"); dump("rel-after-save")
+    fresh("mbbs")
+    log.append(("rel_tools_tab", tap_text(["صندوق الأدوات"], "rel-tools", exact=True))); time.sleep(2)
+    log.append(("rel_boq_open", find_tap(["كميات الأعمال"], "rel-boq", passes=1, steps=16))); time.sleep(4)
+    shot("rel-boq"); dump("rel-boq")
+    log.append(("rel_mbbs_tap", find_tap(["Master BBS"], "rel-mbbs-find", passes=1, steps=10))); time.sleep(5)
+    x = dump("rel-mbbs"); shot("rel-mbbs")
+    log.append(("rel_mbbs_no_data_text", "لا توجد بيانات تصميم" in x))
+    log.append(("rel_mbbs_has_entries", "العدد" in x and "لا توجد بيانات تصميم" not in x))
+
+def ssi_calc(tag):
+    scroll_top(4)
+    for _ in range(8):
+        if tap_text(["حساب"], tag, exact=True): return True
+        scroll_up(2)
+    return False
+def ssi_capture(tag):
+    """R frames: result rows + notes + warnings; S frames: the sheet card (further down)."""
+    scroll_top(6); time.sleep(2)
+    for _ in range(14):
+        x = dump(tag + "-probe")
+        if "النتيجة النهائية" in x or "q_max" in x or "أدخل" in x: break
+        scroll_up(1)
+    for k in range(6):
+        shot(tag + "-R" + str(k)); dump(tag + "-R" + str(k)); scroll_up(1)
+    for k in range(6):
+        shot(tag + "-S" + str(k)); dump(tag + "-S" + str(k)); scroll_up(1)
+def ssi_block():
+    """Soil-structure page Runs 1-8 per SSI-device-run-script-b5c6a935 (ssi-0006/0007/0008 build). Executes and captures; numbers verified at frame review."""
+    restart_app(); dismiss_not_responding()
+    tap_text(["ليس الآن"], "ssi-donate"); time.sleep(1)
+    tap_text(["الرئيسية"], "ssi-home", exact=True); time.sleep(2)
+    ok = find_tap(["تداخل التربة والمنشأ"], "ssi-find", passes=2, steps=30)
+    log.append(("ssi_open", ok)); time.sleep(2)
+    shot("ssi-open"); dump("ssi-open")
+    def base():
+        waffle_set("سماكة الأساس", "500", "ssi-base-t")
+        waffle_set("الوزن النوعي", "18", "ssi-base-g")
+        waffle_set("زاوية الاحتكاك", "30", "ssi-base-phi")
+        waffle_set("مقاومة الخرسانة", "25", "ssi-base-fcu")
+        waffle_set("إجهاد الخضوع", "360", "ssi-base-fy")
+        waffle_set("عمق الدفن", "1500", "ssi-base-d")
+        waffle_set("عرض العمود", "500", "ssi-base-cw")
+        waffle_set("عمق العمود", "500", "ssi-base-cd")
+    # Run 1: pass case
+    base()
+    waffle_set("طول الأساس", "3000", "ssi-r1-l"); waffle_set("عرض الأساس", "2000", "ssi-r1-b")
+    waffle_set("حمل العمود", "1200", "ssi-r1-p"); waffle_set("العزم", "50", "ssi-r1-m")
+    waffle_set("سعة التربة المسموحة", "300", "ssi-r1-q")
+    waffle_set("القوة الأفقية", "", "ssi-r1-h"); waffle_set("تماسك التربة", "", "ssi-r1-c"); waffle_set("عمق المياه الجوفية", "", "ssi-r1-g")
+    log.append(("ssi_r1_calc", ssi_calc("ssi-r1"))); time.sleep(4); ssi_capture("ssi-r1")
+    # Run 2: qall -> 150
+    waffle_set("سعة التربة المسموحة", "150", "ssi-r2-q")
+    log.append(("ssi_r2_calc", ssi_calc("ssi-r2"))); time.sleep(4); ssi_capture("ssi-r2")
+    # Run 3: qall 300, H 1000, then H cleared
+    waffle_set("سعة التربة المسموحة", "300", "ssi-r3-q"); waffle_set("القوة الأفقية", "1000", "ssi-r3-h")
+    log.append(("ssi_r3_calc", ssi_calc("ssi-r3"))); time.sleep(4); ssi_capture("ssi-r3")
+    waffle_set("القوة الأفقية", "", "ssi-r3b-h")
+    log.append(("ssi_r3b_calc", ssi_calc("ssi-r3b"))); time.sleep(4); ssi_capture("ssi-r3b")
+    # Run 4: P 600, M 420 - partial contact
+    waffle_set("حمل العمود", "600", "ssi-r4-p"); waffle_set("العزم", "420", "ssi-r4-m")
+    log.append(("ssi_r4_calc", ssi_calc("ssi-r4"))); time.sleep(4); ssi_capture("ssi-r4")
+    # Run 5: P 1200, M 600, qall 500 - boundary e = L/6; then M 601
+    waffle_set("حمل العمود", "1200", "ssi-r5-p"); waffle_set("العزم", "600", "ssi-r5-m"); waffle_set("سعة التربة المسموحة", "500", "ssi-r5-q")
+    log.append(("ssi_r5_calc", ssi_calc("ssi-r5"))); time.sleep(4); ssi_capture("ssi-r5")
+    waffle_set("العزم", "601", "ssi-r5b-m")
+    log.append(("ssi_r5b_calc", ssi_calc("ssi-r5b"))); time.sleep(4); ssi_capture("ssi-r5b")
+    # Run 6: L 4000, M 50, qall 300; 6b: column 300 x 700
+    waffle_set("طول الأساس", "4000", "ssi-r6-l"); waffle_set("العزم", "50", "ssi-r6-m"); waffle_set("سعة التربة المسموحة", "300", "ssi-r6-q")
+    log.append(("ssi_r6_calc", ssi_calc("ssi-r6"))); time.sleep(4); ssi_capture("ssi-r6")
+    waffle_set("عرض العمود", "300", "ssi-r6b-cw"); waffle_set("عمق العمود", "700", "ssi-r6b-cd")
+    log.append(("ssi_r6b_calc", ssi_calc("ssi-r6b"))); time.sleep(4); ssi_capture("ssi-r6b")
+    # Run 7: blank P error; P back; blank M allowed; abc cohesion error; cleared
+    waffle_set("حمل العمود", "", "ssi-r7-p0")
+    log.append(("ssi_r7_blankp", ssi_calc("ssi-r7a"))); time.sleep(3); shot("ssi-r7-blankP"); dump("ssi-r7-blankP")
+    waffle_set("حمل العمود", "1200", "ssi-r7-p")
+    log.append(("ssi_r7_pback", ssi_calc("ssi-r7b"))); time.sleep(3); ssi_capture("ssi-r7-pback")
+    waffle_set("العزم", "", "ssi-r7-m0")
+    log.append(("ssi_r7_blankm", ssi_calc("ssi-r7c"))); time.sleep(3); ssi_capture("ssi-r7-blankM")
+    waffle_set("العزم", "50", "ssi-r7-m")
+    waffle_set("تماسك التربة", "abc", "ssi-r7-cabc")
+    log.append(("ssi_r7_abcc", ssi_calc("ssi-r7d"))); time.sleep(3); shot("ssi-r7-abcC"); dump("ssi-r7-abcC")
+    waffle_set("تماسك التربة", "", "ssi-r7-c")
+    log.append(("ssi_r7_cback", ssi_calc("ssi-r7e"))); time.sleep(3); ssi_capture("ssi-r7-cback")
+    # Run 8: Run-1 inputs (L back to 3000), export PDF; qall 150 export; cohesion 25 + gwt 2 export
+    waffle_set("طول الأساس", "3000", "ssi-r8-l")
+    log.append(("ssi_r8_calc", ssi_calc("ssi-r8"))); time.sleep(4); ssi_capture("ssi-r8")
+    for tag, prep in (("ssi-r8-pdf1", None), ("ssi-r8-pdf2", "q150"), ("ssi-r8-pdf3", "cg")):
+        if prep == "q150":
+            waffle_set("سعة التربة المسموحة", "150", "ssi-r8-q150"); ssi_calc("ssi-r8-q150-calc"); time.sleep(4)
+        if prep == "cg":
+            waffle_set("سعة التربة المسموحة", "300", "ssi-r8-q300")
+            waffle_set("تماسك التربة", "25", "ssi-r8-c25"); waffle_set("عمق المياه الجوفية", "2", "ssi-r8-g2")
+            ssi_calc("ssi-r8-cg-calc"); time.sleep(4)
+        scroll_top(8); okp = False
+        for _ in range(20):
+            if tap_text(["تصدير تقرير PDF", "تصدير"], tag + "-find"): okp = True; break
+            scroll_up(2)
+        log.append((tag + "_tap", okp)); time.sleep(8); pdf_pages(tag)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK"); time.sleep(2); dismiss_not_responding()
 
 def footing_block():
     """Footing only: open the isolated footing from the Design tab, design with defaults, sweep the result, export the PDF."""
@@ -595,7 +1375,6 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
         pages += [
             ("المصمتة", "ex-slab", ["تصميم البلاطة الآن"]),
             ("البلاطات المسطحة", "ex-fs", ["تصميم بلاطة مسطحة"]),
-            ("بلاطة Waffle", "ex-waffle", ["تصميم البلاطة", "تحليل وحساب", "احسب"]),
             ("بلاطة هوردي", "ex-hordi", ["تصميم البلاطة"]),
             ("القواعد الشداد", "ex-strap", ["تحليل وحساب"]),
             ("حوائط السند", "ex-rw", ["تحليل"]),
@@ -673,6 +1452,41 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
         except Exception as e:
             log.append((prefix + "_exception", repr(e)))
     if os.path.exists("tools/ci/ALLPAGES_ONLY"):
+        if want("ex-waffle"):
+            try:
+                waffle_block()
+            except Exception as e:
+                log.append(("waffle_exception", repr(e)))
+        if want("ssi"):
+            try:
+                ssi_block()
+            except Exception as e:
+                log.append(("ssi_exception", repr(e)))
+        if want("beam-supports"):
+            try:
+                beam_supports_block()
+            except Exception as e:
+                log.append(("beam_supports_exception", repr(e)))
+        if want("hordi"):
+            try:
+                hordi_block()
+            except Exception as e:
+                log.append(("hordi_exception", repr(e)))
+        if want("rtl"):
+            try:
+                rtl_block()
+            except Exception as e:
+                log.append(("rtl_exception", repr(e)))
+        if want("reload"):
+            try:
+                reload_block()
+            except Exception as e:
+                log.append(("reload_exception", repr(e)))
+        if want("rtl2"):
+            try:
+                rtl2_block()
+            except Exception as e:
+                log.append(("rtl2_exception", repr(e)))
         for blk in (footing_block, combined_block, stair_block, pile_block):
             if not want(blk.__name__.replace("_block", "")): continue
             try:
@@ -692,6 +1506,7 @@ if os.path.exists("tools/ci/EXPORT_ONLY") or os.path.exists("tools/ci/ALLPAGES_O
             restart_app(); dismiss_not_responding()
             log.append(("plan2d_open", tap_text(["مخطط 2D"], "plan2d-find")))
             time.sleep(3); sweep("plan2d", 4)
+            plan2d_slice0()
         except StopIteration:
             pass
         except Exception as e:
