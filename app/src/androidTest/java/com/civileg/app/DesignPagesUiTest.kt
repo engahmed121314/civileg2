@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -66,6 +67,21 @@ class DesignPagesUiTest {
                 }
             }
             rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun scrollToTag(tag: String, timeoutMs: Long = 15_000) {
+        rule.waitUntil(timeoutMs) {
+            runCatching {
+                val scrollables = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
+                for (i in 0 until scrollables) {
+                    runCatching {
+                        rule.onAllNodes(hasScrollAction())[i]
+                            .performScrollToNode(hasTestTag(tag))
+                    }
+                }
+            }
+            rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -158,9 +174,9 @@ class DesignPagesUiTest {
         scrollToText(designNow)
         rule.onNodeWithText(designNow).performClick()
 
-        rule.waitUntil(timeoutMillis = 15_000) {
-            rule.onAllNodesWithTag("column_calc_errors").fetchSemanticsNodes().isNotEmpty()
-        }
+        // The verdict appears right under the design button, below the fold of the long
+        // form, so scroll until it is composed before asserting.
+        scrollToTag("column_calc_errors")
         rule.onNodeWithTag("column_calc_errors").assertIsDisplayed()
     }
 }
