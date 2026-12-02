@@ -14,8 +14,8 @@ class FlatSlabSampleUiTest {
 
     private fun design(case: String) {
         k.tapClickable(k.L("Design Flat Slab"))
-        rule.waitUntil(30000) { k.exists(k.L("Flat Slab Calculation Steps")) || k.exists(hasText("FAIL", substring = true)) }
-        rule.waitForIdle(); k.shot("$case-viewall"); k.dump("$case-result")
+        k.waitVisible(k.L("Flat Slab Calculation Steps") or hasText("FAIL", substring = true), 30000)
+        k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
     @Test fun flatSlabOwnerCases() {
@@ -35,8 +35,8 @@ class FlatSlabSampleUiTest {
                 rule.activityRule.scenario.recreate(); rule.waitForIdle()
                 k.open("home_flat_slab")
                 k.tapClickable(k.L("Design Flat Slab"))
-                rule.waitUntil(30000) { k.exists(k.L("Flat Slab Calculation Steps")) }
-                k.shot("1-ar-viewall"); k.dump("1-ar-result")
+                k.waitVisible(k.L("Flat Slab Calculation Steps"), 30000)
+                k.toTop(); k.shot("1-ar-viewall"); k.dump("1-ar-result")
                 k.tapClickable(k.L("Plan View")); k.shot("1-ar-plan")
             }
             rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }

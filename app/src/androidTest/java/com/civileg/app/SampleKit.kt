@@ -78,7 +78,29 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
-    fun tapClickable(m: SemanticsMatcher) { val mm = m and hasClickAction(); scrollTo(mm); rule.onAllNodes(mm)[0].performClick(); rule.waitForIdle() }
+    fun tapClickable(m: SemanticsMatcher) {
+        scrollTo(m)
+        val merged = m and hasClickAction()
+        when {
+            exists(merged) -> rule.onAllNodes(merged)[0].performClick()
+            else -> {
+                val anc = hasClickAction() and hasAnyDescendant(m)
+                if (exists(anc)) rule.onAllNodes(anc).onLast().performClick() else rule.onAllNodes(m)[0].performClick()
+            }
+        }
+        rule.waitForIdle()
+    }
+    /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
+    fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (exists(m)) { rule.waitForIdle(); return }
+            runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() } }
+            rule.waitForIdle()
+        }
+        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
+    }
+    fun toTop() { repeat(15) { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeDown() } } }; rule.waitForIdle() }
     fun setField(label: String, value: String) {
         val m = L(label) and hasSetTextAction()
         scrollTo(m)
@@ -175,7 +197,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun open(homeStringName: String) {
         declineDonation()
         tap(R_("nav_design_hub"))
-        tap(R_(homeStringName))
+        try { tap(R_(homeStringName)) } catch (t: Throwable) {
+            runCatching { shot("open-failed-" + homeStringName); dump("open-failed-" + homeStringName) }
+            throw t
+        }
         rule.waitForIdle()
     }
 }
