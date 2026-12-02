@@ -12,7 +12,8 @@ import org.junit.Test
 /**
  * ACI and SBC combined footing: bar selection, counts and steel weight, by hand.
  * Same case as ACICombinedFootingHandCheckTest / SBCCombinedFootingHandCheckTest: P1u 1500, P2u 1000 kN, c-c 3000 mm, columns 400x400,
- * SBC 200 kPa, t = 600, fcu 30 (f'c = 0.8 fcu = 24), fy 400, DEAD_LIVE factor 1.4. ACI and SBC use the same formulas, so the numbers are identical.
+ * SBC 200 kPa, t = 600, fcu 30 (f'c = 0.8 fcu = 24), fy 400, DEAD_LIVE factor: ACI 1.4, SBC 1.55 (SBC 304-CR-18 Table 5.3.1b average of 1.4D + 1.7L, LoadCombination fix). The formulas are the same, but the SBC
+ * working load is smaller (2500/1.55 = 1612.9 kN), so its plan is narrower and its numbers differ from the ACI ones below; the SBC values are listed under SBC LANE.
  *
  * GEOMETRY (see the twin tests): L = 4300, B = 2100, q = 197.75 kPa, qu = 2500/9.03 = 276.85 kPa, w = 581.4 kN/m, d = 600 - 75 - 10 = 515.
  *
@@ -37,6 +38,13 @@ import org.junit.Test
  *   weights at 7850 kg/m3, A(phi14) = 153.94 mm2: bottom 17 x 4.15 (L - 2 cover) = 70.55 m -> 85.25 kg; transverse 34 x 1.95 (B - 2 cover) = 66.3 m x A(phi16) 201.06 mm2 -> 104.64 kg; top 19 x 4.318 = 82.04 m -> 99.14 kg.
  *   total 85.25 + 104.64 + 99.14 = 289.04 kg (300.17 with full L and B, 273.76 before delta10 with phi14 transverse, which under-reinforced the col 1 strip: 1231 provided vs 1568 required).
  *
+ * SBC LANE (factor 1.55): working load 1612.9 kN, A = 8.065 m2, L = 4300 (xR is unchanged), B = ceil(8.065e6/4300/50)*50 = 1900 mm, A = 8.17 m2, q = 197.4 kPa,
+ *   qu = 2500/8.17 = 306.0 kPa, w = 581.4 kN/m (same, qu*B), M+ = 163.5, M- = 510.0 kNm, so per metre: bottom 86.1 kNm/m (As,min 1200 governs, 8 phi14 @ 125, 1231.5),
+ *   top 268.4 kNm/m -> rho 0.00290, As = 1490.1 mm2/m -> phi14: ceil(1490.1/153.94) = 10 -> spacing floor(1000/10) = 100 mm (the minimum, allowed), 10 bars, 1539.4 mm2/m.
+ *   Transverse: col 1 pLine = 1500/1.9 = 789.5 kN/m, Mu = 789.5 x 0.85^2/2 = 222.0 kNm -> 242.7 kNm/m, As = 1343.2 -> phi14 @ 111; col 2 Mu = 148.0 -> 161.8 kNm/m -> As,min 1200 -> phi14 @ 125.
+ *   Screen: bottom ceil(1900/125) = 16, transverse governing strip phi14 @ 111 -> max(5, ceil(4200/111)) = 38 phi14 x 1.75 m, top ceil(1900/100) = 19 phi14 x 4.318 m;
+ *   weights 80.24 + 80.36 + 99.14 = 259.74 kg.
+ *
  * NOT SOURCED (stated, not filled in): (a) the whole-width counts (ceil(width/spacing), 34 transverse bars at the bottom spacing) are the app's own derivation;
  * (b) the governing strip applied over the full length is a conservative layout choice, no strip zoning is drawn (the layout of bars outside the strips is not in the references used);
  * (c) the 100 mm minimum spacing used to choose the diameter, and the max-spacing rule min(450, 3d) (SBC 7.7.2.3 gives 3h/450 for one-way slabs; not binding here, 125 << 450).
@@ -50,7 +58,29 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
         else -> SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0, 200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
     }
 
+    private fun checkSbcEngine() {
+        val r = design(DesignCode.SBC)
+        assertEquals(1900.0, r.requiredWidth, 0.1)
+        assertEquals(14.0, r.reinforcement.barDiameter, 1e-9)
+        assertEquals(125.0, r.reinforcement.spacing, 1e-9)
+        assertEquals(8, r.reinforcement.numberOfBars)
+        assertEquals(1231.5, r.reinforcement.astProvided, 0.5)
+        val top = r.topReinforcement!!
+        assertEquals(1490.1, top.astRequired, 2.0)
+        assertEquals(14.0, top.barDiameter, 1e-9)
+        assertEquals(100.0, top.spacing, 1e-9)
+        assertEquals(10, top.numberOfBars)
+        assertEquals(1539.4, top.astProvided, 0.5)
+        assertEquals(2, r.transverseReinforcement.size)
+        assertEquals(1343.2, r.transverseReinforcement[0].astRequired, 2.0)
+        assertEquals(14.0, r.transverseReinforcement[0].barDiameter, 1e-9)
+        assertEquals(111.0, r.transverseReinforcement[0].spacing, 1e-9)
+        assertEquals(1200.0, r.transverseReinforcement[1].astRequired, 0.5)
+        assertEquals(14.0, r.transverseReinforcement[1].barDiameter, 1e-9)
+    }
+
     private fun checkEngine(code: DesignCode) {
+        if (code == DesignCode.SBC) return checkSbcEngine()
         val r = design(code)
         assertEquals(14.0, r.reinforcement.barDiameter, 1e-9)
         assertEquals(125.0, r.reinforcement.spacing, 1e-9)
@@ -74,16 +104,17 @@ class CombinedFootingAciSbcBarCountHandCheckTest {
             CalculatorEngine.FootingType.COMBINED, 1500.0, 30.0, 400.0, 200.0, 400.0, 400.0, code,
             p2 = 1000.0, distance = 3000.0
         )
-        assertEquals(17, s.barsX)
-        assertEquals(34, s.barsY)
+        val sbc = code == DesignCode.SBC  // factor 1.55: B = 1900, see SBC LANE above
+        assertEquals(if (sbc) 16 else 17, s.barsX)
+        assertEquals(if (sbc) 38 else 34, s.barsY)
         assertEquals(14, s.barDiameter)
-        assertEquals(16, s.transverseBarDiameter)
+        assertEquals(if (sbc) 14 else 16, s.transverseBarDiameter)
         assertEquals(19, s.reinforcementTopX)
         assertEquals(14, s.topBarDiameter)
         assertEquals(4150.0, s.topBarLength, 1e-6)
         assertEquals(168.0, s.topBarHookLength, 1e-6)
         assertTrue(s.topLengthSource.contains("the design reference"))
-        assertEquals(289.04, s.steelWeight, 1.0)
+        assertEquals(if (sbc) 259.74 else 289.04, s.steelWeight, 1.0)
     }
 
     @Test fun aciEngineBarSelection() = checkEngine(DesignCode.ACI)

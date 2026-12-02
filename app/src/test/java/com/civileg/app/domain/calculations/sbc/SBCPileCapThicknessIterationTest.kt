@@ -22,7 +22,7 @@ import org.junit.Test
  *     Vu = 3 x 1133.33 x 0.99167 = 3371.7 kN -> 0.6024 vs 0.6246 MPa passes.
  *     Punching governs: t = 1350 mm (d = 1255): punch 10200e3/(4*(500+1255)*1255) = 1.1578 vs 1.2125 MPa; both pass.
  *   Flexure: As req 4245.8 mm2, min steel 0.0020*4460*1350 = 12042 governs (provided 12252.2).
- *   ACI at 1.6 keeps t = 1300 (ACI figures below), flexure rhoMin 0.0035*b*d = 18810.05.
+ *   ACI at 1.6 keeps t = 1300 (ACI figures below), flexure 11935.65 vs As,min 0.0020*4560*1300 = 11856 (Table 7.6.1.1).
  *
  * Small case (4 piles, SBC, P=600 service, D500 @ 1500, col 400): 1.7 x 600 = 1020 kN, reaction 255 kN,
  *   starts at t=400 -> one step to t=450 (d=355): punch 1020e3/(4*(400+355)*355) = 0.9514 vs 1.2125;
@@ -60,8 +60,8 @@ class SBCPileCapThicknessIterationTest {
         assertEquals(1.1681532, r.punchingShearStress, 0.0005)
         assertTrue(r.punchingShearOk)
         assertTrue(r.beamShearOk)
-        assertEquals(19231.80, r.flexuralReinforcement.requiredArea, 1.0)  // rhoMin * 4560 * 1205 governs
-        assertEquals(19634.95, r.flexuralReinforcement.area, 1.0)
+        assertEquals(11935.65, r.flexuralReinforcement.requiredArea, 1.0)  // upper layer d = 1180, 4960 kN.m; As,min 0.0020*4560*1300 = 11856 is just below
+        assertEquals(11938.05, r.flexuralReinforcement.area, 1.0)  // 38 T20 @ 120
     }
 
     @Test fun aciUsesMaxPileReactionWithMoments() {
@@ -69,8 +69,8 @@ class SBCPileCapThicknessIterationTest {
         // Rmax = 800 + 80*0.9/3.24 = 822.2 kN (was the 800 average). With CAP-SHEAR-1 (ACI 318-14
         // 13.4.2.5 = SBC 304-CR-18 13.4.2.5, printed) the pile at 900 mm straddles the moving
         // section: fraction (900-200-d+300)/600. Beam shear still governs: t = 750 (d = 655),
-        // fraction 0.575, Vu = 945.6 kN, beam 0.5639 vs 0.6246 MPa; flexure is rhoMin-governed:
-        // As = 0.0035*2560*655 = 5868.8 mm2. Before CAP-SHEAR-1: t = 1150 with the row in full.
+        // fraction 0.575, Vu = 945.6 kN, beam 0.5639 vs 0.6246 MPa; flexure governs
+        // over As,min 0.0020*2760*750 = 4140 (Table 7.6.1.1): As = 5084.01 mm2 (lower layer d = 655, 1120 kN.m about the face). Before CAP-SHEAR-1: t = 1150 with the row in full.
         val r = ACIPileFoundation().designPileCap(
             PileCapInput(axialLoad = 2000.0, momentX = 50.0, numberOfPiles = 4, pileDiameter = 600.0,
                 pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
@@ -79,7 +79,7 @@ class SBCPileCapThicknessIterationTest {
         assertEquals(0.523042, r.beamShearStress, 0.0005)  // 945.6e3/(2760*655)
         assertEquals(0.624620, r.beamShearCapacity, 0.0005)
         assertTrue(r.beamShearOk)
-        assertEquals(6327.30, r.flexuralReinforcement.requiredArea, 0.5)  // 0.0035*2760*655
+        assertEquals(5084.01, r.flexuralReinforcement.requiredArea, 1.0)  // independent script of the same statics
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
     }
 

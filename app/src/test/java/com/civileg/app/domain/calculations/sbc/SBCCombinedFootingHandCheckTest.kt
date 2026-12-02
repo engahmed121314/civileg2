@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * SBC combined footing, hand case: P1u=1500, P2u=1000 kN, S=3.0m, cols 400x400,
- * depth 600, SBC=200 kPa, DEAD_LIVE (SBC factor 1.4), fcu=30 (f'c=24), fy=400.
+ * depth 600, SBC=200 kPa, DEAD_ONLY (SBC factor 1.4; DEAD_LIVE is 1.55 since the load-combination fix, which would change the hand numbers), fcu=30 (f'c=24), fy=400.
  *   xR = 714.3*3000/1785.7 = 1200mm from col1; overhangs 350/350 -> L = 4300mm
  *   A req = 1785.7/200 = 8.93 m2 -> W = 2100mm; A = 9.03 m2; q = 197.75 kPa
  *   qu = 276.85 kPa, w = 581.4 kN/m; a1 = 0.95m, a2 = 3.95m
@@ -21,7 +21,7 @@ import org.junit.Test
  */
 class SBCCombinedFootingHandCheckTest {
     private val r = SBCFooting().designCombinedFooting(30.0, 400.0, 1500.0, 1000.0, 3000.0,
-        200.0, 600.0, LoadCombination.DEAD_LIVE, 400.0, 400.0, 400.0, 400.0)
+        200.0, 600.0, LoadCombination.DEAD_ONLY, 400.0, 400.0, 400.0, 400.0)
 
     @Test fun geometryAndPressure() {
         assertEquals(4300.0, r.requiredLength, 0.1)
