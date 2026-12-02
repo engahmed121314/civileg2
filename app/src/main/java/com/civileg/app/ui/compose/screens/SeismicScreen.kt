@@ -30,6 +30,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -171,6 +172,8 @@ fun SeismicScreen(
     // ── UI state ────────────────────────────────────────────────────────────
     var result by remember { mutableStateOf<SeismicUiResult?>(null) }
     var isCalculating by remember { mutableStateOf(false) }
+    // Last calculate() failure, kept visible inline (the snackbar alone disappears and left the page looking dead).
+    var calcError by remember { mutableStateOf<String?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var selectedProjectId by remember { mutableLongStateOf(-1L) }
@@ -199,6 +202,7 @@ fun SeismicScreen(
 
     fun calculate() {
         isCalculating = true
+        calcError = null
         try {
             val designer by lazy { getDesigner() }
             val nFloors = numFloors.toIntOrNull()?.takeIf { it in 1..50 }
@@ -318,6 +322,8 @@ fun SeismicScreen(
             // Defensive: ensure isCalculating is reset and show error via snackbar
             showSuccessMsg = false
             errorMessage = e.message ?: "Calculation failed"
+            calcError = e.message ?: "Calculation failed"
+            result = null
         } finally {
             isCalculating = false
         }
@@ -586,6 +592,19 @@ fun SeismicScreen(
                     loading = isCalculating,
                     icon = Icons.Default.Calculate
                 )
+            }
+
+            // Failures that produce no result: calculate() errors and view-model errors (PDF/DXF). Rendered so a
+            // failed or rejected design never looks like a dead button.
+            val shownErrors = listOfNotNull(calcError) + uiState.errors
+            if (shownErrors.isNotEmpty()) {
+                item {
+                    AppText(
+                        text = shownErrors.joinToString("\n"),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().testTag("seismic_calc_errors")
+                    )
+                }
             }
 
             // ═══ Results ══════════════════════════════════════════════════════

@@ -41,6 +41,13 @@ fun MasterBbsScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val beamsWithoutSchedule by viewModel.beamsWithoutSchedule.observeAsState(0)
     val designCount by viewModel.designCount.observeAsState(0)
+    val errorMessage by viewModel.errorMessage.observeAsState()
+
+    // BBS generation failures set errorMessage; without a snackbar they were invisible.
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(errorMessage) {
+        errorMessage?.let { snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Long) }
+    }
 
     LaunchedEffect(projectId) {
         viewModel.loadProjectBbs(projectId)
@@ -50,6 +57,7 @@ fun MasterBbsScreen(
     val optimization = remember(combinedBbs) { BbsGenerator.optimizeCutting(combinedBbs) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { AppText(stringResource(R.string.mbbs_title), fontWeight = FontWeight.Bold) },
