@@ -6,61 +6,109 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import org.junit.Assert.*
 import org.junit.Test
 
-/** the design reference (no drop): top 0.30 Ln (column strip) / 0.22 Ln (field strip) each side of the column face. */
+/**
+ * ECP 203-2025 Figure 7-4-b lengths. Hand calculation, default input 6000 x 7500, column 400 x 400:
+ * X direction Ln = 6000 - 400 = 5600; d = 0.30 Ln = 1680, b = 0.20 Ln = 1120, c = 0.22 Ln = 1232.
+ * column strip top: 400 + 2 x 1680 = 3760 (50%) and 400 + 2 x 1120 = 2640 (50%); middle strip top: 400 + 2 x 1232 = 2864.
+ * bottom: 6000 + 2 x 75 = 6150. Y direction Ln = 7500 - 400 = 7100: 0.30 Ln = 2130 -> 4660; 0.20 Ln = 1420 -> 3240; 0.22 Ln = 1562 -> 3524; bottom 7650.
+ */
 class BbsGeneratorFlatSlabTest {
-    private val input = FlatSlabInput()   // 6 x 7.5 m, 400 x 400 column
+    private val input = FlatSlabInput()
     private val res = ECPFlatSlab().design(input)
 
+    private fun rows(drop: Boolean = false) =
+        BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, drop)
+
     @Test
-    fun noDrop_topBarLengthsFollowBookExtensions() {
-        val e = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false)
-        val colTopX = 400.0 + 2 * 0.30 * (6000.0 - 400.0)   // 400 + 3360 = 3760
-        val midTopX = 400.0 + 2 * 0.22 * (6000.0 - 400.0)   // 400 + 2464 = 2864
-        assertTrue(e.any { Math.abs(it.lengthA - colTopX) < 0.5 })
-        assertTrue(e.any { Math.abs(it.lengthA - midTopX) < 0.5 })
+    fun topBarLengths_followFigure74b() {
+        val e = rows()
+        for (len in listOf(3760.0, 2640.0, 2864.0, 4660.0, 3240.0, 3524.0)) {
+            assertTrue("length $len", e.any { Math.abs(it.lengthA - len) < 0.5 })
+        }
     }
 
     @Test
-    fun bottomContinuousHalf_isHalfTheBarCount() {
-        val e = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false)
-        val dia = res.columnStripBotRebar.diameter
-        val spacing = res.columnStripBotRebar.spacing.toDouble()
-        val full = (((res.columnStripWidthX - 50.0) / spacing).toInt() + 1)
-        val half = Math.ceil(full * 0.5).toInt()
-        val bottomX = e.first { it.diameter == dia && Math.abs(it.lengthA - 5950.0) < 0.5 }
-        assertEquals(half, bottomX.count)
+    fun bottomBars_areAllStraight_fullCount_panelPlus75EachEnd() {
+        val e = rows()
+        val r = res.columnStripBotRebar
+        val full = (((res.columnStripWidthX - 50.0) / r.spacing.toDouble()).toInt() + 1)
+        val row = e.first { it.diameter == r.diameter && Math.abs(it.lengthA - 6150.0) < 0.5 && it.count == full }
+        assertEquals(full, row.count)
+        assertTrue(e.any { Math.abs(it.lengthA - 7650.0) < 0.5 })
     }
 
     @Test
-    fun withDrop_columnStripRowsWithheld_andStatusListsThem() {
-        val e = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, true)
-        val colTopX = 400.0 + 2 * 0.30 * (6000.0 - 400.0)
-        assertTrue(e.none { Math.abs(it.lengthA - colTopX) < 0.5 })
-        val noDrop = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false)
-        assertTrue(e.size < noDrop.size)
-        val w = BbsGenerator.flatSlabBbsWithheld(true, true)
-        assertTrue(w.any { it.contains("U-bars") })
-        assertTrue(w.any { it.contains("Bent-up") })
+    fun columnStripTop_splitsHalfAtD_halfAtB_andCountsAddUp() {
+        val r = res.columnStripTopRebar
+        val full = (((res.columnStripWidthX - 50.0) / r.spacing.toDouble()).toInt() + 1)
+        val d = rows().first { Math.abs(it.lengthA - 3760.0) < 0.5 }
+        assertEquals(Math.ceil(full * 0.5).toInt(), d.count)
+        val bCount = rows().filter { Math.abs(it.lengthA - 2640.0) < 0.5 }.sumOf { it.count }
+        assertEquals(full - d.count, bCount)
     }
 
     @Test
-    fun sbcAci_noScheduleIssued_becauseLengthsAreEcpDetailing() {
+    fun drop_usesSameFigureLengths_noRowsWithheld() {
+        assertEquals(rows(false).map { it.lengthA }, rows(true).map { it.lengthA })
+    }
+
+    @Test
+    fun weight_isCountTimesLengthTimesDiaSquaredOver162() {
+        rows().forEach {
+            assertEquals(it.count * it.lengthA / 1000.0 * it.diameter * it.diameter / 162.0, it.totalWeightKg, 1e-9)
+            assertEquals(it.lengthA, it.totalLengthPerBar, 1e-9)
+        }
+    }
+
+    @Test
+    fun sbcAci_noScheduleIssued_becauseLengthsAreEcpFigure() {
         assertTrue(BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false, sourceSupported = false).isEmpty())
         assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true, false).single().contains("not implemented"))
-        // steel stays unissued in the BOQ for every code
-        assertTrue(BoqEstimator.flatSlabRows(res, 6.0, 7.5, "FS1").any { it.description.contains("NOT AVAILABLE") })
     }
 
     @Test
-    fun unknownColumn_withholdsAllTopRows() {
-        val e = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0)
-        val noDrop = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0, false)
-        assertEquals(4, e.size)
-        assertTrue(noDrop.size > e.size)
+    fun unknownColumn_issuesNoRows() {
+        assertTrue(BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0).isEmpty())
+    }
+
+    /** Input change: span 7000 (Ln = 6600): bottom 7000 + 150 = 7150; column strip top d: 400 + 2 x 0.30 x 6600 = 4360. Column 500: Ln = 5500, d: 500 + 2 x 1650 = 3800. */
+    @Test
+    fun inputChange_spanAndColumn_changeTheLengths() {
+        val r2 = ECPFlatSlab().design(FlatSlabInput(lx = 7000.0))
+        val e2 = BbsGenerator.generateFlatSlabBbs("FS1", r2, 7000.0, 7500.0, 25.0, 400.0, 400.0)
+        assertTrue(e2.any { Math.abs(it.lengthA - 7150.0) < 0.5 })
+        assertTrue(e2.any { Math.abs(it.lengthA - 4360.0) < 0.5 })
+        assertTrue(e2.none { Math.abs(it.lengthA - 6150.0) < 0.5 })
+        val r3 = ECPFlatSlab().design(FlatSlabInput(columnWidth = 500.0))
+        val e3 = BbsGenerator.generateFlatSlabBbs("FS1", r3, 6000.0, 7500.0, 25.0, 500.0, 400.0)
+        assertTrue(e3.any { Math.abs(it.lengthA - 3800.0) < 0.5 })
+        assertTrue(e3.none { Math.abs(it.lengthA - 3760.0) < 0.5 })
+    }
+
+    @Test
+    fun exclusions_stateBentBarOptionNotIssued() {
+        assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true).any { it.contains("Bent-up") })
     }
 }
 
 class FlatSlabBoqGateTest {
+    @Test
+    fun steelRow_withSchedule_isTheScheduleTotal_notTheEngineUpperBound() {
+        val res = ECPFlatSlab().design(FlatSlabInput())
+        val kg = FlatSlabDetailing.scheduleSteelKg(res, 6000.0, 7500.0, 25.0, 400.0, 400.0)!!
+        val sum = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0).sumOf { it.totalWeightKg }
+        assertEquals(sum, kg, 1e-9)
+        val steel = BoqEstimator.flatSlabRows(res, 6.0, 7.5, "FS1", kg).first { it.description.contains("Reinforcement steel") }
+        assertEquals(kg, steel.quantity, 1e-9)
+        assertFalse(steel.description.contains("NOT AVAILABLE"))
+    }
+
+    @Test
+    fun scheduleSteel_isNullWithoutColumnSize() {
+        val res = ECPFlatSlab().design(FlatSlabInput())
+        assertNull(FlatSlabDetailing.scheduleSteelKg(res, 6000.0, 7500.0, 25.0, 0.0, 0.0))
+    }
+
     @Test
     fun steelRow_isUnavailable_notTheEngineUpperBound() {
         val res = ECPFlatSlab().design(FlatSlabInput())

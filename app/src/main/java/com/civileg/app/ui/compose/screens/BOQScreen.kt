@@ -296,7 +296,7 @@ fun DesignsBOQContent(
                     projects.forEach { project -> Tab(selected = project.id == selectedProjectId, onClick = { selectedProjectId = project.id; selectedDesignId = -1L; boqViewModel.clearResult() }, text = { AppText(project.name) }) }
                 }
             }
-            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.pricedCost() }, projectDesigns.none { it.isPriced() }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }, projectDesigns.any { it.type == DesignType.FLAT_SLAB }) }
+            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.pricedCost() }, projectDesigns.none { it.isPriced() }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }, projectDesigns.any { it.type == DesignType.FLAT_SLAB && it.steelWeight <= 0.0 }) }
             item {
                 Column {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -410,10 +410,10 @@ private fun exportProjectBOQPdf(context: Context, name: String, designs: List<co
     try {
         // Steel warehouse designs are excluded from the totals and the per-design cost list: their cost is NOT ISSUED and their steel weight is PARTIAL.
         val priced = designs.filter { it.type != DesignType.STEEL_WAREHOUSE }
-        val flatSlabIn = priced.any { it.type == DesignType.FLAT_SLAB }
+        val flatSlabIn = priced.any { it.type == DesignType.FLAT_SLAB && it.steelWeight <= 0.0 }
         // Steel total leaves out flat-slab steel (withheld) and designs with provisional quantities.
-        val steelKnown = priced.filter { it.type != DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
-        val file = PdfGenerator.generateBOQReport(context, if (flatSlabIn) name + " (PARTIAL: excludes flat-slab steel and cost, NOT ISSUED)" else name, priced.sumOf { it.pricedCost() }, priced.sumOf { it.concreteVolume }, steelKnown, priced.map { (if (it.type == DesignType.FLAT_SLAB) it.name + " (steel/cost NOT ISSUED)" else it.name) to it.pricedCost() })
+        val steelKnown = priced.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
+        val file = PdfGenerator.generateBOQReport(context, if (flatSlabIn) name + " (PARTIAL: excludes flat-slab steel and cost, NOT ISSUED)" else name, priced.sumOf { it.pricedCost() }, priced.sumOf { it.concreteVolume }, steelKnown, priced.map { (if (it.type == DesignType.FLAT_SLAB && it.steelWeight <= 0.0) it.name + " (steel/cost NOT ISSUED)" else it.name) to it.pricedCost() })
         sharePdf(context, file)
     } catch (e: Exception) { Toast.makeText(context, context.getString(R.string.boq_export_failed_title), Toast.LENGTH_SHORT).show() }
 }
@@ -533,7 +533,7 @@ fun DesignBOQCard(design: com.civileg.app.db.Design, isSelected: Boolean = false
                 AppText(design.name, fontWeight = FontWeight.Bold)
                 AppText(design.type.name, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
-            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else if (design.type == DesignType.FLAT_SLAB) "Steel/cost NOT ISSUED" else if (!design.isPriced()) stringResource(R.string.boq_not_priced) else String.format(Locale.US, "%,.0f EGP", design.pricedCost()), fontWeight = FontWeight.Black)
+            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else if (design.type == DesignType.FLAT_SLAB && design.steelWeight <= 0.0) "Steel/cost NOT ISSUED" else if (!design.isPriced()) stringResource(R.string.boq_not_priced) else String.format(Locale.US, "%,.0f EGP", design.pricedCost()), fontWeight = FontWeight.Black)
         }
     }
 }
