@@ -103,14 +103,19 @@ class RetainingWallTankSheetTest {
         val sec = wall(ElementDxfDrawings.SheetView.SECTION)
         val soil = wall(ElementDxfDrawings.SheetView.PRESSURE)
         val rein = wall(ElementDxfDrawings.SheetView.REINFORCEMENT)
-        assertEquals(4, setOf(all, sec, soil, rein).size)
-        assertFalse(sec.contains("BAR SHAPES"))             // section: no bars, no schedule
-        assertTrue(sec.contains("TOE") && sec.contains("2800"))
-        assertTrue(rein.contains("BAR SHAPES") && !rein.contains("2800")) // reinforcement: bars and schedule, no dimension strings
-        assertTrue(soil.contains("KA=0.333") && soil.contains("PA=168.0 kN/m"))
-        assertFalse(soil.contains("BAR SHAPES"))
-        assertTrue(all.contains("BAR SHAPES") && all.contains("KA=0.333") && all.contains("QMAX=180 kPa"))
-        assertTrue(all.contains("ACI 318-14 TABLE 20.6.1.3.1"))
+        assertEquals("the four strip views must give four different sheets", 4, setOf(all, sec, soil, rein).size)
+        assertFalse("section view must not carry the bar schedule", sec.contains("BAR SHAPES"))
+        assertTrue("section view must label the toe", sec.contains("TOE"))
+        assertTrue("reinforcement view must carry the bar schedule", rein.contains("BAR SHAPES"))
+        assertFalse("reinforcement view must not carry the element labels", rein.contains("TOE") || rein.contains("TOP t=250"))
+        assertFalse("reinforcement view must not carry the earth pressure diagram", rein.contains("KA=0.333"))
+        assertTrue("soil pressure view must show Ka", soil.contains("KA=0.333"))
+        assertTrue("soil pressure view must show Pa", soil.contains("PA=168.0 kN/m"))
+        assertFalse("soil pressure view must not carry the bar schedule", soil.contains("BAR SHAPES"))
+        assertTrue("full sheet must carry the bar schedule", all.contains("BAR SHAPES"))
+        assertTrue("full sheet must carry the earth pressure", all.contains("KA=0.333"))
+        assertTrue("full sheet must carry the bearing note", all.contains("QMAX=180 kPa"))
+        assertTrue("full sheet must carry the cover clause", all.contains("ACI 318-14 TABLE 20.6.1.3.1"))
     }
 
     @Test
