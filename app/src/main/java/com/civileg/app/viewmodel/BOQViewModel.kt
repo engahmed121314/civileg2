@@ -5,6 +5,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.entities.*
+import com.civileg.app.db.UserUnitPrices
+import com.civileg.app.db.userUnitPrices
 import com.civileg.app.domain.usecases.CalculateElementBoq
 import com.civileg.app.utils.EstimationEngine
 import com.civileg.app.db.Design
@@ -48,7 +50,7 @@ class BOQViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val items = generateBoqFromDesign(design, prices)
+                val items = boqWithUserPrices(generateBoqFromDesign(design, prices), design.userUnitPrices())
                 _elementBoqItems.value = items
                 _elementBoqTotal.value = items.sumOf { it.total }
             } catch (e: Exception) {
@@ -699,3 +701,17 @@ internal fun steelKgToTons(kg: Double): Double = kg / 1000.0
 /** Beam formwork (two sides plus soffit): b and h in mm, span in m, result in m2. */
 internal fun beamFormworkM2(bMm: Double, hMm: Double, spanM: Double): Double =
     if (bMm > 0 && hMm > 0 && spanM > 0) (2.0 * hMm + bMm) / 1000.0 * spanM else 0.0
+
+/**
+ * Prices a design's BOQ lines only from the unit prices the user entered (concrete per m3, steel per kg).
+ * Without them every line keeps its quantity and carries no price. Lines the user did not price (formwork and the rest) stay unpriced.
+ */
+internal fun boqWithUserPrices(items: List<BoqItem>, prices: UserUnitPrices?): List<BoqItem> = items.map { item ->
+    val unitPrice = when {
+        prices == null -> 0.0
+        item.category == BoqCategory.CONCRETE -> prices.concretePerM3
+        item.category == BoqCategory.REINFORCEMENT && item.unit == "ton" -> prices.steelPerKg * 1000.0
+        else -> 0.0
+    }
+    item.copy(unitPrice = unitPrice, total = item.quantity * unitPrice)
+}

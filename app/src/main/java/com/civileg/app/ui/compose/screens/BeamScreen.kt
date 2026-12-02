@@ -694,7 +694,6 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             ResultRow("Allowable Deflection", "${"%.2f".format(result.allowableDeflection)} mm")
             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(result.concreteVolume)} m³")
             ResultRow("Steel Weight", "${"%.1f".format(result.steelWeight)} kg")
-            ResultRow("Cost", "${"%.2f".format(result.cost)}")
             
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
             result.safetyChecks.forEach { check ->

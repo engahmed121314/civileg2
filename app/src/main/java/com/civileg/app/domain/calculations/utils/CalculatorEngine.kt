@@ -1263,7 +1263,7 @@ class CalculatorEngine @Inject constructor(
             (PI / 4.0 * res.tiesDiameter * res.tiesDiameter) * 7850.0 / 1e9
         val mainSteelWeight = res.astProvided * clearHeight * 7850.0 / 1e9
         val steelWeight = mainSteelWeight + tieWeight
-        val cost = concreteVolume * 120.0 + steelWeight * 1.5
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         // Second-order validity: an unstable column (Pu >= Pcr) has no valid design. ACI 318M-14 / SBC 304
         // 6.2.6 also limit Mu with second-order effects to 1.4 x the first-order Mu.
@@ -1674,7 +1674,7 @@ class CalculatorEngine @Inject constructor(
         val stirrupWeight = numStirrups * singleStirrupWeight
 
         val totalSteelWeight = topBarWeight + bottomBarWeight + stirrupWeight
-        val cost = concreteVolume * 120.0 + totalSteelWeight * 1.5
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
             DesignSafetyCheck("Flexure - Top", topMoment, topCapacity, "kN·m", topMoment <= topCapacity + 1e-6),
@@ -2217,7 +2217,7 @@ class CalculatorEngine @Inject constructor(
             val topAreaSingle = PI / 4.0 * topDiaMm * topDiaMm
             val transAreaSingle = PI / 4.0 * transDia * transDia
             val steelWeight = (totalLengthX * barAreaSingle + totalLengthY * transAreaSingle + totalLengthTop * topAreaSingle) * 7850.0 / 1e6
-            val cost = concreteVolume * 120.0 + steelWeight * 1.5
+            val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
             val safetyChecks = listOf(
                 DesignSafetyCheck("Soil Bearing", combinedRes.soilPressure, soil, "kPa", combinedRes.soilPressure <= soil),
                 // An unsupported punching geometry is listed as not assessed (isSafe false + notAssessed true, the convention
@@ -2287,7 +2287,7 @@ class CalculatorEngine @Inject constructor(
         val totalLengthX = numBarsX * lengthM
         val totalLengthY = numBarsY * widthM
         val steelWeight = (totalLengthX + totalLengthY) * barAreaSingle * 7850.0 / 1e6
-        val cost = concreteVolume * 120.0 + steelWeight * 1.5
+        val cost = 0.0  // not priced: no verified unit rates; a cost exists only from user-entered prices
 
         val safetyChecks = listOf(
             DesignSafetyCheck("Soil Bearing", res.soilPressure, soil, "kPa", res.soilPressure <= soil),
@@ -2447,7 +2447,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing1Safe, code = code, allowablePressure = soil,
                 soilPressure = q1,
-                concreteVolume = vol1, steelWeight = steel1, cost = vol1 * 120.0 + steel1 * 1.5,
+                concreteVolume = vol1, steelWeight = steel1, cost = 0.0,
                 barsX = res.footing1.reinforcement.numberOfBars,
                 barsY = res.footing1.reinforcement.numberOfBars,
                 barDiameter = res.footing1.reinforcement.barDiameter.toInt(),
@@ -2464,7 +2464,7 @@ class CalculatorEngine @Inject constructor(
                 ),
                 isSafe = footing2Safe, code = code, allowablePressure = soil,
                 soilPressure = q2,
-                concreteVolume = vol2, steelWeight = steel2, cost = vol2 * 120.0 + steel2 * 1.5,
+                concreteVolume = vol2, steelWeight = steel2, cost = 0.0,
                 barsX = res.footing2.reinforcement.numberOfBars,
                 barsY = res.footing2.reinforcement.numberOfBars,
                 barDiameter = res.footing2.reinforcement.barDiameter.toInt(),

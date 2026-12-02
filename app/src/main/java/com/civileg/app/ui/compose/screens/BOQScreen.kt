@@ -36,6 +36,8 @@ import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.ecp.TrialRunManager
 import com.civileg.app.db.DesignType
 import com.civileg.app.db.quantitiesProvisional
+import com.civileg.app.db.isPriced
+import com.civileg.app.db.pricedCost
 import com.civileg.app.domain.entities.BoqCategory
 import com.civileg.app.utils.EstimationEngine
 import com.civileg.app.shared.reporting.PdfGenerator
@@ -293,7 +295,7 @@ fun DesignsBOQContent(
                     projects.forEach { project -> Tab(selected = project.id == selectedProjectId, onClick = { selectedProjectId = project.id; selectedDesignId = -1L; boqViewModel.clearResult() }, text = { AppText(project.name) }) }
                 }
             }
-            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.totalCost }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }, projectDesigns.any { it.type == DesignType.FLAT_SLAB }) }
+            item { TotalCostCard(projectDesigns.filter { it.type != DesignType.STEEL_WAREHOUSE }.sumOf { it.pricedCost() }, projectDesigns.none { it.isPriced() }, projectDesigns.any { it.type == DesignType.STEEL_WAREHOUSE }, projectDesigns.any { it.type == DesignType.FLAT_SLAB }) }
             item {
                 Column {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -375,15 +377,15 @@ fun DesignsBOQContent(
                                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             AppText(item.description, style = MaterialTheme.typography.bodySmall)
-                                            AppText("${"%.3f".format(item.quantity)} ${item.unit} × ${"%,.0f".format(item.unitPrice)}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                            AppText(if (item.unitPrice > 0.0) "${"%.3f".format(item.quantity)} ${item.unit} × ${"%,.0f".format(item.unitPrice)}" else "${"%.3f".format(item.quantity)} ${item.unit}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                                         }
-                                        AppText(String.format(Locale.US, "%,.0f EGP", item.total), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                        AppText(if (item.unitPrice > 0.0) String.format(Locale.US, "%,.0f EGP", item.total) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                                     }
                                     HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
                                 }
                                 Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                     AppText("Total", fontWeight = FontWeight.Bold)
-                                    AppText(String.format(Locale.US, "%,.0f EGP", elementBoqTotal), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                                    AppText(if (elementBoqItems.any { it.unitPrice > 0.0 }) String.format(Locale.US, "%,.0f EGP", elementBoqTotal) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -410,7 +412,7 @@ private fun exportProjectBOQPdf(context: Context, name: String, designs: List<co
         val flatSlabIn = priced.any { it.type == DesignType.FLAT_SLAB }
         // Steel total leaves out flat-slab steel (withheld) and designs with provisional quantities.
         val steelKnown = priced.filter { it.type != DesignType.FLAT_SLAB }.filterNot { it.quantitiesProvisional() }.sumOf { it.steelWeight }
-        val file = PdfGenerator.generateBOQReport(context, if (flatSlabIn) name + " (PARTIAL: excludes flat-slab steel and cost, NOT ISSUED)" else name, priced.sumOf { it.totalCost }, priced.sumOf { it.concreteVolume }, steelKnown, priced.map { (if (it.type == DesignType.FLAT_SLAB) it.name + " (steel/cost NOT ISSUED)" else it.name) to it.totalCost })
+        val file = PdfGenerator.generateBOQReport(context, if (flatSlabIn) name + " (PARTIAL: excludes flat-slab steel and cost, NOT ISSUED)" else name, priced.sumOf { it.pricedCost() }, priced.sumOf { it.concreteVolume }, steelKnown, priced.map { (if (it.type == DesignType.FLAT_SLAB) it.name + " (steel/cost NOT ISSUED)" else it.name) to it.pricedCost() })
         sharePdf(context, file)
     } catch (e: Exception) { Toast.makeText(context, context.getString(R.string.boq_export_failed_title), Toast.LENGTH_SHORT).show() }
 }
@@ -530,17 +532,17 @@ fun DesignBOQCard(design: com.civileg.app.db.Design, isSelected: Boolean = false
                 AppText(design.name, fontWeight = FontWeight.Bold)
                 AppText(design.type.name, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
             }
-            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else if (design.type == DesignType.FLAT_SLAB) "Steel/cost NOT ISSUED" else String.format(Locale.US, "%,.0f EGP", design.totalCost), fontWeight = FontWeight.Black)
+            AppText(if (design.type == DesignType.STEEL_WAREHOUSE) "Cost NOT ISSUED" else if (design.type == DesignType.FLAT_SLAB) "Steel/cost NOT ISSUED" else if (!design.isPriced()) stringResource(R.string.boq_not_priced) else String.format(Locale.US, "%,.0f EGP", design.pricedCost()), fontWeight = FontWeight.Black)
         }
     }
 }
 
 @Composable
-fun TotalCostCard(cost: Double, excludesSteelWarehouse: Boolean = false, excludesFlatSlab: Boolean = false) {
+fun TotalCostCard(cost: Double, notPriced: Boolean, excludesSteelWarehouse: Boolean = false, excludesFlatSlab: Boolean = false) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(24.dp)) {
             AppText(stringResource(R.string.boq_total_saved_cost), color = Color.White.copy(alpha = 0.8f))
-            AppText(String.format(Locale.US, "%,.0f EGP", cost), color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+            AppText(if (notPriced) stringResource(R.string.boq_not_priced) else String.format(Locale.US, "%,.0f EGP", cost), color = Color.White, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
             if (excludesSteelWarehouse) AppText("Excludes the steel warehouse: cost NOT ISSUED, steel weight PARTIAL (not a project total)", color = Color.White.copy(alpha = 0.8f))
             if (excludesFlatSlab) AppText("PARTIAL known subtotal: excludes flat-slab steel and cost (NOT ISSUED, bar schedule incomplete)", color = Color.White.copy(alpha = 0.8f))
         }

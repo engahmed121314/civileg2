@@ -26,6 +26,14 @@ class MasterBbsViewModel @Inject constructor(
     private val _bbsEntries = MutableLiveData<List<BbsEntry>>(emptyList())
     val bbsEntries: LiveData<List<BbsEntry>> = _bbsEntries
 
+    /** Saved beams in the project: their bar schedule is not issued, so they never add rows here. */
+    private val _beamsWithoutSchedule = MutableLiveData(0)
+    val beamsWithoutSchedule: LiveData<Int> = _beamsWithoutSchedule
+
+    /** Saved designs of any kind in the project. */
+    private val _designCount = MutableLiveData(0)
+    val designCount: LiveData<Int> = _designCount
+
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -41,6 +49,10 @@ class MasterBbsViewModel @Inject constructor(
             withContext(Dispatchers.Main) { _isLoading.value = true }
             try {
                 val designs = designDao.getDesignsForProjectList(projectId)
+                withContext(Dispatchers.Main) {
+                    _designCount.value = designs.size
+                    _beamsWithoutSchedule.value = designs.count { it.type == DesignType.BEAM }
+                }
                 val allEntries = mutableListOf<List<BbsEntry>>()
                 
                 designs.forEach { design ->
