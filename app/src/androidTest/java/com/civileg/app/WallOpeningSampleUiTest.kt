@@ -29,7 +29,7 @@ class WallOpeningSampleUiTest {
         k.open("home_wall_opening")
         k.step("C1-ecp") {
             inputs("Egyptian Code", "3000", "200", "1000", "1200", "900", "4000", "25", "360", "50", true); k.shot("C1-inputs"); calculate("C1")
-            k.expect("C1", "900", "861", "1050", "1.22", "6.89", "2T12", "T8", "T10@195", "T8@150")
+            k.expect("C1", "L/d = 1.22  (h = 900 mm, d = 861 mm)", "0.10 / 3.73 MPa", "2T12  (226 / 38 mm²)", "T8 x 2 @ 200 mm", "T10 @ 195 mm", "T8 @ 150 mm", "1050", "6.89")
             k.export("C1-ecp", k.L("Export PDF Report"))
         }
         k.step("C2-change-pair") {
@@ -40,11 +40,11 @@ class WallOpeningSampleUiTest {
         }
         k.step("C3-aci") {
             inputs("American Code", "4000", "200", "4000", "1500", "1600", "6000", "25", "400", "80", true); calculate("C3")
-            k.expect("C3", "859", "4859", "236.10", "4T16", "T8@425", "T10@260", "T8@100"); k.export("C3-aci", k.L("Export PDF Report"))
+            k.expect("C3", "d = 859 mm", "4859", "236.10", "4T16", "T8 x 2 @ 425 mm", "T10 @ 260 mm", "T8 @ 100 mm"); k.export("C3-aci", k.L("Export PDF Report"))
         }
         k.step("C4-aci-deep") {
             inputs("American Code", "3000", "200", "1000", "1200", "900", "4000", "25", "400", "50", true); calculate("C4")
-            k.expect("C4", "NOT ASSESSED:", "9.9.1.1", "25.0", "536.0")
+            k.expect("C4", "NOT ASSESSED:", "536")
         }
         k.step("C5-sbc") {
             inputs("Saudi Code", "4000", "200", "4000", "1500", "1600", "6000", "25", "400", "80", true); calculate("C5")

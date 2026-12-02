@@ -57,20 +57,19 @@ class SeismicSampleUiTest {
             k.pick("Site class (SBC 301 Ch. 20)", "D"); k.pick("Risk category (Table 1-3)", "II  (Ie = 1.00)")
             k.pick("Seismic force-resisting system (Table 12-1)", "B4  ")
             building("18", "3.0", "50000", null, null); analyze("D"); results("D")
-            k.expect("D", "54", "50"); k.expectAbsent("D", "PASS"); views("D"); k.export("D-sbc", k.L("PDF Report"))
+            k.expect("D", "Table 12-1 row B4: height limit 50.0 m in SDC D", "exceeds it"); k.expectAbsent("D", "PASS"); views("D"); k.export("D-sbc", k.L("PDF Report"))
         }
-        k.step("D2-sbc-15floors") { building("15", "3.0", "50000", null, null); analyze("D2"); results("D2"); k.expect("D2", "PRELIMINARY") }
+        k.step("D2-sbc-15floors") { building("15", "3.0", "50000", null, null); analyze("D2"); results("D2"); k.expect("D2", "Table 12-1 row B4: height limit 50.0 m in SDC D", "غير مقيَّم"); k.expectAbsent("D2", "exceeds it") }
         k.step("D3-sbc-C6") {
             building("18", "3.0", "50000", null, null)
-            k.pick("Seismic force-resisting system (Table 12-1)", "C6  "); analyze("D3"); results("D3"); k.expect("D3", "FAIL")
+            k.pick("Seismic force-resisting system (Table 12-1)", "C6  "); analyze("D3"); results("D3"); k.expect("D3", "NOT PERMITTED")
         }
         k.step("E-ecp-floors0") {
             k.tapClickable(hasText("ECP 201 - Egyptian Code")); building("0", "3.0", "5000", "1.0", "5.0")
-            k.tapClickable(k.L("Analyze Base Shear")); rule.waitUntil(15000) { k.exists(hasTestTag("seismic_calc_errors")) }
+            k.tapClickable(k.L("Analyze Base Shear")); rule.waitUntil(5000) { k.exists(hasTestTag("seismic_calc_errors")) }
             k.shot("E-floors0"); k.dump("E-floors0")
         }
         k.step("F-asce-disabled") {
-            k.scrollTo(hasText("ASCE 7-16 / ACI 318"))
             rule.onAllNodes(hasText("ASCE 7-16 / ACI 318"))[0].assertIsNotEnabled(); k.shot("F-asce-disabled")
         }
         k.finish()
