@@ -1,8 +1,6 @@
 package com.civileg.app.viewmodel
 
 import android.content.Context
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
@@ -130,14 +128,10 @@ class ShearWallViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ShearWallUiState())
     val uiState: StateFlow<ShearWallUiState> = _uiState.asStateFlow()
 
-    private val _errorMessage = MutableLiveData<String?>()
-    val errorMessage: LiveData<String?> = _errorMessage
 
     // Pending drawing bitmap for PDF export (set by UI before export)
     var pendingDrawingBitmap: android.graphics.Bitmap? = null
 
-    private val _validationReport = MutableLiveData<String?>()
-    val validationReport: LiveData<String?> = _validationReport
 
     fun updateWallType(type: WallType) {
         _uiState.update { it.copy(wallType = type) }
@@ -328,7 +322,6 @@ class ShearWallViewModel @Inject constructor(
                 _uiState.update { it.copy(result = result, resultInput = input, calcSnapshot = state.copy(result = null, resultInput = null, calcSnapshot = null, isLoading = false, isExporting = false, errors = emptyList()), isLoading = false, errors = emptyList()) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
-                _errorMessage.value = "Shear wall calculation error / خطأ في حساب حائط القص: ${e.message}"
             }
         }
     }
@@ -361,12 +354,11 @@ class ShearWallViewModel @Inject constructor(
     private fun blockIfStale(): Boolean {
         val st = _uiState.value
         if (st.result == null || st.calcSnapshot == null) {
-            _errorMessage.value = "Nothing to export: calculate first / لا يوجد ما يمكن تصديره، احسب أولاً"
+            _uiState.update { it.copy(errors = listOf("Nothing to export: calculate first / لا يوجد ما يمكن تصديره، احسب أولاً")) }
             return true
         }
         if (st.inputsChanged()) {
             _uiState.update { it.copy(errors = listOf("Inputs changed since the last calculation: recalculate before exporting / تغيرت المدخلات، أعد الحساب قبل التصدير")) }
-            _errorMessage.value = "Inputs changed since the last calculation: recalculate before exporting / تغيرت المدخلات، أعد الحساب قبل التصدير"
             return true
         }
         return false
@@ -432,7 +424,6 @@ class ShearWallViewModel @Inject constructor(
             } catch (e: Throwable) {
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     _uiState.update { it.copy(isExporting = false, errors = listOf("PDF Error: ${e.message}")) }
-                    _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message}"
                     onComplete(null)
                 }
             }
@@ -449,7 +440,7 @@ class ShearWallViewModel @Inject constructor(
             try {
                 repository.saveShearWallDesign(projectId, name, res)
             } catch (e: Exception) {
-                _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
+                _uiState.update { it.copy(errors = listOf("Save failed / فشل الحفظ: ${e.message}")) }
             }
         }
     }
