@@ -381,7 +381,7 @@ class ACIPileFoundation : PileFoundationDesign {
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.2D + 1.6L (no dead/live split is input)")
         if (PileCapStatics.hasUplift(reactions)) notes.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
-        notes.add("Punching is checked at the column only, interior column assumed")
+        notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
 
         // Section moments at the column faces (ACI 318-14 Table 13.2.7.1); bars along x resist MuX, along y MuY.
         val muX = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.X, colW / 2.0)
@@ -414,6 +414,7 @@ class ACIPileFoundation : PileFoundationDesign {
         var beamShearStress = 0.0
         var beamShearCapacity = 0.0
         var overReinforced = false
+        var pilePunch: PileCapStatics.PilePunch? = null
         var asReqX = 0.0
         var asReqY = 0.0
         var asMinX = 0.0
@@ -442,6 +443,14 @@ class ACIPileFoundation : PileFoundationDesign {
             beamShearCapacity = PHI_SHEAR * 0.17 * sqrt(fc)
             beamOk = beamShearStress <= beamShearCapacity
 
+            // ── Pile punching: governing pile through the cap, section d/2 from the pile (ACI 22.6.4.1), same stress limits ──
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, dPile, dCap, capWidth, capLength) { perim, sides ->
+                val beta1 = 1.0  // equivalent square pile
+                val alphaS = when (sides) { 0 -> 40.0; 1 -> 30.0; else -> 20.0 }
+                PHI_SHEAR * minOf(0.33, 0.17 * (1.0 + 2.0 / beta1), 0.083 * (2.0 + alphaS * dCap / perim)) * sqrt(fc)
+            }
+            val pileOk = pilePunch?.ok ?: true
+
             // ── Flexure (ACI Rn-ρ, φ=0.9), each direction over the full cap dimension across it ──
             fun flex(mu: Double, b: Double, d: Double): Triple<Double, Double, Boolean> {
                 val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d)
@@ -458,7 +467,7 @@ class ACIPileFoundation : PileFoundationDesign {
             asReqY = fy.first; asMinY = fy.second
             overReinforced = fx.third || fy.third
 
-            if ((punchOk && beamOk && !overReinforced) || capThickness >= maxCapThickness) break
+            if ((punchOk && beamOk && pileOk && !overReinforced) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
 
@@ -522,7 +531,10 @@ class ACIPileFoundation : PileFoundationDesign {
             steelWeight = steelWeight,
             reinforcementAlongX = barsX,
             reinforcementAlongY = barsY,
-            notes = notes
+            notes = notes,
+            pilePunchingOk = pilePunch?.ok ?: true,
+            pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
+            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0
         )
     }
 

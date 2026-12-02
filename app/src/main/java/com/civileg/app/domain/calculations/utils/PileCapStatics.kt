@@ -137,4 +137,52 @@ object PileCapStatics {
         }
 
     fun hasUplift(r: List<Double>) = r.any { it < -1e-9 }
+
+    /** Governing punching check of a pile through the cap (the pile pushes up through the cap, reaction = Vu). */
+    data class PilePunch(
+        val pileIndex: Int, val sidesCut: Int, val perimeterMm: Double,
+        val vuKn: Double, val stressMpa: Double, val capacityMpa: Double
+    ) {
+        val ok: Boolean get() = stressMpa <= capacityMpa
+        val ratio: Double get() = if (capacityMpa > 0) stressMpa / capacityMpa else Double.POSITIVE_INFINITY
+    }
+
+    /**
+     * Pile punching: the pile is taken as the square of equal area (side D*sqrt(pi)/2, an app simplification), the critical
+     * section lies d/2 outside its faces (ACI 318M-14 22.6.4.1: perimeter at d/2 from the edges of reaction areas), clipped by the
+     * cap outline of [capW] x [capL] centred on the pile layout's bounding box. Vu = the pile reaction. [capacity] gives the
+     * shear stress capacity in MPa for a perimeter and the number of cut sides (0 interior, 1 edge, 2 or more corner). Three or
+     * more cut sides, or no perimeter left, fail. Returns the governing pile (largest stress/capacity), null when no pile is in compression.
+     */
+    fun pilePunching(
+        l: Layout, r: List<Double>, dPileMm: Double, d: Double, capW: Double, capL: Double,
+        capacity: (perimeter: Double, sides: Int) -> Double
+    ): PilePunch? {
+        val cx = (l.piles.maxOf { it.x } + l.piles.minOf { it.x }) / 2.0
+        val cy = (l.piles.maxOf { it.y } + l.piles.minOf { it.y }) / 2.0
+        val half = dPileMm * sqrt(Math.PI) / 4.0 + d / 2.0
+        var best: PilePunch? = null
+        for (i in l.piles.indices) {
+            val vu = r[i]
+            if (vu <= 0.0) continue
+            val px = l.piles[i].x - cx
+            val py = l.piles[i].y - cy
+            val x0 = px - half; val x1 = px + half; val y0 = py - half; val y1 = py + half
+            val hx = capW / 2.0
+            val hy = capL / 2.0
+            val cx0 = maxOf(x0, -hx); val cx1 = minOf(x1, hx); val cy0 = maxOf(y0, -hy); val cy1 = minOf(y1, hy)
+            val sides = listOf(x0 < -hx, x1 > hx, y0 < -hy, y1 > hy).count { it }
+            val w = cx1 - cx0
+            val hh = cy1 - cy0
+            var bo = 0.0
+            if (x0 >= -hx) bo += hh
+            if (x1 <= hx) bo += hh
+            if (y0 >= -hy) bo += w
+            if (y1 <= hy) bo += w
+            val pp = if (sides > 2 || bo <= 0.0) PilePunch(i, sides, bo, vu, Double.POSITIVE_INFINITY, 0.0)
+            else PilePunch(i, sides, bo, vu, vu * 1000.0 / (bo * d), capacity(bo, sides))
+            if (best == null || pp.ratio > best.ratio) best = pp
+        }
+        return best
+    }
 }

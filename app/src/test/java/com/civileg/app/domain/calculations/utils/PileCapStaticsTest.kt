@@ -1,6 +1,7 @@
 package com.civileg.app.domain.calculations.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -90,5 +91,34 @@ class PileCapStaticsTest {
         val r = PileCapStatics.reactions(l, 5000.0, 0.0, 0.0)
         assertEquals(1000.0, PileCapStatics.reactionInside(l, r, 700.0, 700.0), 1e-9)
         assertEquals(0.0, PileCapStatics.reactionInside(PileCapStatics.layout(4, s, null), r.take(4), 700.0, 700.0), 1e-9)
+    }
+
+    @Test fun cornerPilePunchingSectionIsCutByTheCapOutline() {
+        // 2x2, R = 800, D600, d = 655, cap 2760 x 2760. Equivalent square of the pile: 600 x sqrt(pi)/2 = 531.74 mm, so the
+        // section is 593.37 mm from the pile centre: x from 306.63 to 1493.37, cut at the cap edge 1380 (both directions).
+        // Two sides remain, each 1380 - 306.63 = 1073.37 mm: bo = 2146.74 mm; 800e3/(2146.74 x 655) = 0.5690 MPa.
+        val l = PileCapStatics.layout(4, s, null)
+        val r = PileCapStatics.reactions(l, 3200.0, 0.0, 0.0)
+        val p = PileCapStatics.pilePunching(l, r, 600.0, 655.0, 2760.0, 2760.0) { _, _ -> 1.2125 }!!
+        assertEquals(2, p.sidesCut)
+        assertEquals(2146.74, p.perimeterMm, 0.01)
+        assertEquals(0.5690, p.stressMpa, 0.0005)
+        assertTrue(p.ok)
+    }
+
+    @Test fun interiorPilePunchingHasAFullPerimeter() {
+        val l = PileCapStatics.layout(5, s, null)
+        val r = PileCapStatics.reactions(l, 5000.0, 0.0, 0.0)
+        val p = PileCapStatics.pilePunching(l, r, 600.0, 655.0, 20000.0, 20000.0) { _, _ -> 1.0 }!!
+        assertEquals(0, p.sidesCut)
+        assertEquals(8 * 593.368, p.perimeterMm, 0.01)  // 8 x (265.87 + 327.5)
+    }
+
+    @Test fun pilePunchingFailsWhenThreeSidesAreCutAndSkipsUpliftPiles() {
+        val l = PileCapStatics.layout(1, s, null)
+        val tight = PileCapStatics.pilePunching(l, listOf(500.0), 600.0, 655.0, 700.0, 700.0) { _, _ -> 1.0 }!!
+        assertEquals(4, tight.sidesCut)
+        assertFalse(tight.ok)
+        assertEquals(null, PileCapStatics.pilePunching(l, listOf(-50.0), 600.0, 655.0, 2000.0, 2000.0) { _, _ -> 1.0 })
     }
 }

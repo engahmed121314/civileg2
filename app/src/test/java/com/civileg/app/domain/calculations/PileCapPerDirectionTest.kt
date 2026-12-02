@@ -90,4 +90,21 @@ class PileCapPerDirectionTest {
         assertEquals(600.0 + 360.0, r.capLength, 0.01)
         assertTrue(r.notes.any { it.contains("does not give 2 piles") })
     }
+
+    @Test fun pilePunchingIsReportedForEveryCode() {
+        // 4 piles D600 @1800, no moment, ACI: R = 3200/4 = 800 kN, d = 655: 0.5690 vs 0.75 x 0.33 x sqrt(24) = 1.2125 MPa
+        val four = PileCapInput(axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
+            columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
+        val aci = ACIPileFoundation().designPileCap(four)
+        assertEquals(750.0, aci.capThickness, 0.01)
+        assertEquals(0.5690, aci.pilePunchingStress, 0.0005)
+        assertEquals(1.2125, aci.pilePunchingCapacity, 0.001)
+        assertTrue(aci.pilePunchingOk)
+        val sbc = SBCPileFoundation().designPileCap(four)
+        assertTrue(sbc.pilePunchingOk)
+        assertTrue(sbc.pilePunchingCapacity > 0.0 && sbc.pilePunchingStress > 0.0)
+        val ecp = ECPPileFoundation().designPileCap(four)
+        assertTrue(ecp.pilePunchingOk)
+        assertTrue(ecp.pilePunchingCapacity > 0.0 && ecp.pilePunchingStress > 0.0)
+    }
 }

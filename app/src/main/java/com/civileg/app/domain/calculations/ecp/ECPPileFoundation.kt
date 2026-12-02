@@ -416,7 +416,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
         notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
-        notes.add("Punching is checked at the column only, interior column assumed")
+        notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
         notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
 
         // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
@@ -433,6 +433,7 @@ class ECPPileFoundation : PileFoundationDesign {
         var punchingOk = false
         var beamShearStress = 0.0
         var beamShearOk = false
+        var pilePunch: PileCapStatics.PilePunch? = null
         while (true) {
             d = capThickness - input.cover - 10.0  // effective depth
 
@@ -453,13 +454,24 @@ class ECPPileFoundation : PileFoundationDesign {
             beamShearStress = kotlin.math.max(vuX * 1000.0 / (capLength * d), vuY * 1000.0 / (capWidth * d))
             beamShearOk = beamShearStress <= qcu
 
-            if ((punchingOk && beamShearOk) || capThickness >= maxCapThickness) break
+            // Pile punching: governing pile through the cap, section d/2 from the pile, Eq 4-46 as for the column.
+            val aEq = Dp * sqrt(PI) / 2.0
+            pilePunch = PileCapStatics.pilePunching(layout, reactions, Dp, d, capWidth, capLength) { perim, sides ->
+                ECP2025ConcreteShear.punchingQcup(
+                    input.fcu, d, perim, aEq, aEq,
+                    when (sides) { 0 -> ECP2025ConcreteShear.ColumnPosition.INTERIOR; 1 -> ECP2025ConcreteShear.ColumnPosition.EDGE; else -> ECP2025ConcreteShear.ColumnPosition.CORNER }
+                )
+            }
+            val pileOk = pilePunch?.ok ?: true
+
+            if ((punchingOk && beamShearOk && pileOk) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
 
         if (!punchingOk) {
             warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
         }
+        pilePunch?.let { if (!it.ok) warnings.add("Pile punching ${"%.2f".format(it.stressMpa)} > ${"%.2f".format(it.capacityMpa)} MPa") }
         if (!beamShearOk) {
             warnings.add("Beam shear ${"%.2f".format(beamShearStress)} > ${"%.2f".format(qcu)} MPa")
         }
@@ -521,7 +533,10 @@ class ECPPileFoundation : PileFoundationDesign {
             steelWeight = steelWeight,
             reinforcementAlongX = reinfX,
             reinforcementAlongY = reinfY,
-            notes = notes
+            notes = notes,
+            pilePunchingOk = pilePunch?.ok ?: true,
+            pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
+            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0
         )
     }
 
