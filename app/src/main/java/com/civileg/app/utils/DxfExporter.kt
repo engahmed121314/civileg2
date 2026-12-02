@@ -423,7 +423,12 @@ class DxfExporter {
         val blockHeight = blockWidth * 0.28
         val left = -pad
         val right = contentWidth + pad
-        val bottom = -pad - blockHeight - 40.0 - extraBottom
+        // Content can extend below y=0 (dimension lines and text, soil bands, pressure diagrams).
+        // The frame and its notes must start below the real content bottom, not the nominal one.
+        var bottom = -pad - blockHeight - 40.0 - extraBottom
+        if (minY != Double.POSITIVE_INFINITY) {
+            bottom = minOf(bottom, minY - 1.25 * blockHeight - 0.5 * pad)
+        }
         val top = contentHeight + pad
 
         // Sheet border
