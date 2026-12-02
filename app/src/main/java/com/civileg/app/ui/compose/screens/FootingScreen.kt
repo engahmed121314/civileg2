@@ -46,6 +46,7 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalCombinedFootin
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.viewmodel.ProjectViewModel
 import com.civileg.app.viewmodel.CombinedFootingViewModel
+import com.civileg.app.utils.LocaleHelper
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -71,7 +72,9 @@ import com.civileg.app.ui.theme.onColorFor
 fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onNavigateToStrap: () -> Unit = {},
+    onNavigateToPile: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -205,9 +208,22 @@ fun FootingScreen(
                                 DropdownMenuItem(
                                     text = { AppText(type.displayName) },
                                     onClick = {
-                                        if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
-                                        selectedType = type
                                         expandedType = false
+                                        when (type) {
+                                            CalculatorEngine.FootingType.STRAP -> onNavigateToStrap()
+                                            CalculatorEngine.FootingType.PILE_CAP -> onNavigateToPile()
+                                            CalculatorEngine.FootingType.STRIP, CalculatorEngine.FootingType.RAFT -> scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    if (LocaleHelper.isArabic()) "${type.displayNameAr}: غير مدعوم بعد، لا يصدر تصميم لها"
+                                                    else "${type.displayNameEn}: not supported yet, no design is issued",
+                                                    duration = SnackbarDuration.Long
+                                                )
+                                            }
+                                            else -> {
+                                                if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
+                                                selectedType = type
+                                            }
+                                        }
                                     }
                                 )
                             }
