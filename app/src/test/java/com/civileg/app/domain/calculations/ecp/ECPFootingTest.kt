@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPFooting — ECP 203-2020 footing design engine.
+ * Unit tests for ECPFooting — ECP 203-2025 footing design engine.
  * Covers isolated footing, punching shear, reinforcement,
  * InputGuard validation, and edge cases.
  */

@@ -204,7 +204,7 @@ class FootingViewModel @Inject constructor(
 
                 // Generate drawing for PDF
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateFootingDrawing(
                         footingLX = res.length,
                         footingLY = res.width,

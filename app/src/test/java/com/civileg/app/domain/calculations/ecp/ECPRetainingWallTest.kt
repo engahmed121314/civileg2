@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPRetainingWall — ECP 203-2020 retaining wall design engine.
+ * Unit tests for ECPRetainingWall — ECP 203-2025 retaining wall design engine.
  * Covers stability checks, stem/toe/heel design,
  * InputGuard validation, and edge cases.
  */

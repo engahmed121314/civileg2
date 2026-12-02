@@ -7,10 +7,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Golden vectors for the ECP 203-2020 two-way slab moment method.
+ * Golden vectors for the ECP 203-2025 two-way slab moment method.
  *
  * Clause refs (docs/CLAUSE_LOG.md TW-01..TW-05, VERIFIED from the owner's
- * ECP 203-2020 PDF, printed pages 6-9/6-10):
+ * ECP 203-2025 PDF, printed pages 6-9/6-10):
  *  - §6-1-2-6-3, Eq. 6-7a/b/c: M = coeff·w·L²/d, d = 8 / 10 / 12 by continuity
  *  - Table 6-1 / Eq. 6-8: alpha = 0.5r − 0.15, beta = 0.35/r²
  *

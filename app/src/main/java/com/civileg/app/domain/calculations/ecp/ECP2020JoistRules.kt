@@ -8,7 +8,7 @@ import kotlin.math.sqrt
  * No hook, support length, exposure or load decomposition is assumed.
  */
 object ECP2020JoistRules {
-    const val EDITION = "ECP 203-2020"
+    const val EDITION = "ECP 203-2025"
 
     data class GeometryCheck(val clause: String, val requirement: String, val passed: Boolean)
 

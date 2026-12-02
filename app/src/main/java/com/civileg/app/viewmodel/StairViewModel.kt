@@ -195,7 +195,7 @@ class StairViewModel @Inject constructor(
                     }
                     // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
                     val hasCapturedScreenDrawing = pendingDrawingBitmap != null
-                    val drawingBitmap = pendingDrawingBitmap ?: try {
+                    val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
                         PdfDrawingGenerator.generateStairDrawing(
                             totalHeight = geometry.riseMm,
                             totalLength = geometry.runMm, // mm

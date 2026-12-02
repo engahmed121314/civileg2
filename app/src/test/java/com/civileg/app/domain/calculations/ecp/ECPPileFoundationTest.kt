@@ -13,7 +13,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPPileFoundation — ECP 203-2020 pile foundation design engine.
+ * Unit tests for ECPPileFoundation — ECP 203-2025 pile foundation design engine.
  * Covers pile capacity, pile cap, settlement, group efficiency,
  * lateral capacity, negative skin friction, reinforcement,
  * InputGuard validation, and edge cases.
