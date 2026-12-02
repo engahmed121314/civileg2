@@ -245,17 +245,6 @@ object ColumnDesignEngine {
         var ecpPmSafe = true
         val reinf = when (code) {
             DesignCode.ECP -> {
-<<<<<<< HEAD
-                val fcEff = fcu / GAMMA_C_ECP
-                val fs = fy / GAMMA_S_ECP
-                // Eccentricity-based simplified approach
-                val e = max(eccIn, eccOut) / 1000.0 // m
-                val eRatio = e / d
-                val magnification = 1.0 + 2.0 * eRatio.coerceIn(0.0, 1.0)
-                val Pu_eff = Pu_N * magnification
-                val asReqCalc = ((Pu_eff) - 0.35 * fcu * ag) / (0.67 * fs)
-                // ECP 203-2025. ASSUMPTION: required concrete area = Ag (no calculated area in app).
-=======
                 // Steel from the P-M interaction of the section at the design moments (ECP 203-2025
                 // Table 4-1 stress block, fy/gs inside the diagram; Eq 4-12-a as the axial limit). The
                 // previous expression divided fy by gamma_s inside Eq 4-12-a (0.67 fy already carries it)
@@ -265,7 +254,6 @@ object ColumnDesignEngine {
                 ecpPmSafe = ecpPm.isSafe
                 val asReqCalc = ecpPm.astRequired
                 // ECP 203-2025 p.6-55 (PDF 246). ASSUMPTION: required concrete area = Ag (no calculated area in app).
->>>>>>> origin/master
                 val asMinECP = EcpColumnRules.minSteelArea(ag, ag, classification == "Long", lambdaB = lambdaMax)
                 // Max: 4% middle (no position input yet), 5% edge, 6% corner, 8% only at laps
                 val asMaxECP = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) * ag
@@ -334,13 +322,8 @@ object ColumnDesignEngine {
         // smallest dimension). The former end zones (s/2 over min(dimension, 0.15 H)) had no clause
         // in either code and are removed.
         val sMax = when(code) {
-<<<<<<< HEAD
-            DesignCode.ECP -> EcpColumnRules.tieMaxSpacing(preferredDia.toDouble()) // min(15 db, 200)
-            else -> minOf(16.0 * preferredDia, 48.0 * tieD, min(b, t))
-=======
             DesignCode.ECP -> EcpColumnRules.tieMaxSpacing(preferredDia.toDouble()) // 6-4-7 (ز): min(15 db, 200)
             else -> minOf(16.0 * preferredDia, 48.0 * tieD, min(b, t))              // 25.7.2.1 (b)
->>>>>>> origin/master
         }
         val nTies = ceil(H / sMax).toInt() + 1
         val tieDesc = "${nTies}x${sMax.toInt()}mm c/c"
@@ -348,15 +331,9 @@ object ColumnDesignEngine {
 
         steps_s.add(CalculationStep(
             stepNum, "Tie/Stirrup Design",
-<<<<<<< HEAD
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §7-9-2"; else -> "ACI 318 §25.7" },
-            formula = when(code) { DesignCode.ECP -> "s_max = min(200, 15*db)  [ECP 203-2025]"; else -> "s_max = min(16*db, 48*dt, min(b,t))" },
-            formulaWithValues = "s_max = $sMax mm\nCondensation zone = ${String.format("%.0f", condLen)} mm\nDense: ${nDense}x${sDense.toInt()}mm, Normal: ${nNormal}x${sMax.toInt()}mm\nTie weight = ${String.format("%.1f", tieWeight)} kg",
-=======
             codeReference = when(code) { DesignCode.ECP -> "ECP 203-2025 6-4-7 (ز), printed p.6-55"; else -> "SBC 304-CR-18 25.7.2.1, printed p.206" },
             formula = when(code) { DesignCode.ECP -> "s <= min(200, 15*db)  [ECP 203-2025 6-4-7 (ز)]"; else -> "s <= min(16*db, 48*dt, min(b,t))  [SBC 304 25.7.2.1]" },
             formulaWithValues = "s_max = $sMax mm over the full height\nTies = $nTies\nTie weight = ${String.format("%.1f", tieWeight)} kg",
->>>>>>> origin/master
             result = tieDesc, unit = "-"
         ))
 

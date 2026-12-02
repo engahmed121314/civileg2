@@ -294,45 +294,6 @@ class ECPAdvancedColumn : ColumnDesign {
             is ColumnType.Circular -> type.diameter to type.diameter
             else -> sqrt(type.getGrossArea()).let { it to it }
         }
-<<<<<<< HEAD
-        val b = dimensions.first
-        val h = dimensions.second
-        
-        // نسبة التسليح التقريبية (1%)
-        val Ag = b * h
-        val ast = 0.01 * Ag
-        val d_eff = h - 40.0 - 10.0  // خصم الغطاء والكانة
-        
-        // قدرة العزم التصميمية لكل اتجاه (تقريبي)
-        // Mnx = φ × (fy/γs) × As × (d - d') × 0.8
-        val fs = fy / 1.15
-        val d_prime = 40.0 + 10.0  // cover + stirrup
-        val leverArm = (d_eff - d_prime).coerceAtLeast(d_eff * 0.5)
-        val Mnx = 0.65 * fs * ast * leverArm / 1e6  // kN.m (مع φ=0.65 للضغط)
-        
-        // للمقطع الدائري: Mnx = Mny (تماثل)
-        // للمستطيل: Mny يُحسب بنفس الطريقة لكن b و h يتبدلان
-        val Mny = if (type is ColumnType.Rectangular && abs(b - h) > 10.0) {
-            val d_eff_y = b - d_prime
-            val leverArmY = (d_eff_y - d_prime).coerceAtLeast(d_eff_y * 0.5)
-            0.65 * fs * ast * leverArmY / 1e6
-        } else {
-            Mnx  // للمربع والدائري
-        }
-        
-        // معامل α حسب Bresler المبسط (ECP 203 البند 4-2-6)
-        // α = 1.0 للعزوم المتساوية، يزيد مع عدم التماثل
-        val alpha = if (Mnx > 0 && Mny > 0) {
-            val beta = min(abs(Mx) / Mnx, abs(My) / Mny).coerceAtMost(1.0)
-            // α يتراوح بين 1.0 و 2.0 حسب نسبة الحمل المحوري
-            EcpColumnRules.alphaN(if (Pn > 0) Pu / Pn else 0.0)  // Table 6-12-c
-        } else 1.0
-        
-        val interactionFactor = if (Mnx > 0 && Mny > 0) {
-            (abs(Mx) / Mnx).pow(alpha) + (abs(My) / Mny).pow(alpha)
-        } else 0.0
-        
-=======
         // Mx acts about the x axis (depth h resists), My about the y axis (depth b resists)
         val mx0 = baseDesign.uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu)
         val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu)
@@ -341,7 +302,6 @@ class ECPAdvancedColumn : ColumnDesign {
         val factor = if (mx0 > 0 && my0 > 0) {
             (abs(Mx) / mx0).pow(alpha) + (abs(My) / my0).pow(alpha)
         } else 2.0   // Pu above the capacity of the section: the check fails
->>>>>>> origin/master
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,

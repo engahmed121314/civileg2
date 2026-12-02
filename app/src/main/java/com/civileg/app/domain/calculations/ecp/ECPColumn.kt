@@ -96,14 +96,9 @@ class ECPColumn : ColumnDesign {
 
         // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
         // Use P-M interaction diagram for proper combined axial-flexural check
-<<<<<<< HEAD
-        // Apply minimum eccentricity per ECP 203 §4-2-3: e_min = max(20mm, b/20, h/20)
-        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
-=======
         // Apply minimum eccentricity per ECP 203-2025 Eq 4-11 (printed p.4-11): e_min = max(0.05 t, 20 mm),
         // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
         // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
->>>>>>> origin/master
         val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
         val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
         val designEccentricity = max(eccentricity, if (eccentricity > 0) minEccentricity else 0.0)
@@ -113,44 +108,9 @@ class ECPColumn : ColumnDesign {
             codeNotes.add("ECP 203-2025 Eq 4-11 (printed p.4-11): Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
         }
         
-<<<<<<< HEAD
-        // طريقة مبسطة لحساب التسليح (لأعمدة قصيرة) — P-M interaction
-        // Eq. [4-12-a] coefficients (fy capped at 420 N/mm2)
-        val concreteStress = 0.35 * fcu
-        val steelStress = 0.67 * minOf(fy, 420.0)
-        
-        // Eq. 4-12-a domain: e <= max(0.05 t, 20 mm) (equals e_min here). Outside it the formula
-        // does not apply: no axial estimate, no axial capacity ratio, and no pass.
-        val inEq412Domain = eccentricity <= minEccentricity + 1e-9
-        // Initial As estimate from axial only (only inside the Eq. 4-12-a domain)
-        val numerator = Pu - concreteStress * Ag
-        val denominator = steelStress - concreteStress
-        var requiredSteelArea = if (inEq412Domain && abs(denominator) > 0.1) numerator / denominator else 0.0
-        if (!inEq412Domain) {
-            warnings.add("OUTSIDE FORMULA DOMAIN: e=${"%.1f".format(eccentricity)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(minEccentricity)} mm. ECP 203-2025 Eq. 4-12-a does not apply; axial capacity and required steel not computed (minimum steel shown only). Design by full P-M check.")
-        }
-        InputGuard.finite("requiredSteelArea", requiredSteelArea)
-        if (requiredSteelArea < 0) {
-            requiredSteelArea = 0.0
-            codeNotes.add("Section capacity exceeds demand — minimum reinforcement applied")
-        }
-        
-        // Iterative P-M interaction check: increase As until (Pu, Mu) is inside interaction diagram
-        val h = max(width, depth)
-        if (designMoment > 0) {
-            // Use interaction diagram to find required As for given (Pu, Mu)
-            // Simple approach: scale As by moment demand ratio
-            val momentFactor = max(1.0, 1.0 + designMoment / (Pu * 0.1 * h).coerceAtLeast(1.0))
-            requiredSteelArea *= momentFactor
-            codeNotes.add("ECP 203: P-M interaction design with e=${"%.1f".format(designEccentricity)}mm, moment factor ${"%.2f".format(momentFactor)}")
-        }
-        
-        // تطبيق حدود التسليح
-=======
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
         // Table 4-1 stress block 0.67 fcu/gc over a = 0.8 c, eps_cu 0.003, steel stress fy/gs), at the
         // design moment Pu x max(e, e_min). The previous moment factor 1 + Mu/(Pu 0.1 h) had no source.
->>>>>>> origin/master
         val minSteel = getMinReinforcementRatio() * Ag
         val maxSteel = getMaxReinforcementRatio() * Ag
         // bending dimension t is the depth of the diagram, the other side is the width
@@ -180,14 +140,18 @@ class ECPColumn : ColumnDesign {
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
-<<<<<<< HEAD
-        // the design reference: bars even in number, symmetric, at least 70 mm between consecutive bars,
-        // on the outer perimeter only. Pick the smallest diameter whose even bar count (4 min) fits on the perimeter.
+        // El-Leithy Design of Short Columns p.5 (the design reference): bars even in number, symmetric, at least 70 mm between
+        // consecutive bars, on the outer perimeter only. Pick the smallest diameter whose even bar count fits on the perimeter.
+        // ECP 203-2025 6-4-7 (و), printed p.6-55: not fewer than six longitudinal bars in a circular section;
+        // 6-4-7 (ج): a bar in every corner of a rectangular section (four).
+        val minBars = EcpColumnRules.minLongitudinalBars(circular)
         fun evenCount(dia: Double): Int {
-            val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(4)
+            val n = ceil(requiredSteelArea / (PI * dia * dia / 4)).toInt().coerceAtLeast(minBars)
             return if (n % 2 == 0) n else n + 1
         }
         fun maxFitOnPerimeter(dia: Double): Int {
+            // The 70 mm perimeter rule is the rectangular-section rule; the circular section keeps the earlier 12-bar app limit.
+            if (circular) return 12
             val edge = getMinCover() + 10.0 + dia / 2.0 // cover + tie (10 mm floor) + half bar
             val pitch = 70.0 + dia
             val kx = kotlin.math.floor((width - 2 * edge) / pitch).toInt().coerceAtLeast(1)
@@ -197,27 +161,15 @@ class ECPColumn : ColumnDesign {
         val fitting = availableBars.firstOrNull { evenCount(it) <= maxFitOnPerimeter(it) }
         val barDiameter = fitting ?: availableBars.last()
         val barArea = PI * barDiameter * barDiameter / 4
-        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(4)
+        val barsForArea = ceil(requiredSteelArea / barArea).toInt().coerceAtLeast(minBars)
         val numberOfBars = evenCount(barDiameter)
         if (numberOfBars != barsForArea) {
             codeNotes.add("Bar count rounded from $barsForArea to $numberOfBars: the design reference requires an even number of bars, symmetric about the C.G.")
         }
         val barsFit = fitting != null
         if (!barsFit) {
-            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel with bars at least 70 mm apart on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm (the design reference). Increase the section.")
+            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section.")
         }
-=======
-        val barDiameter = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(requiredSteelArea / area) <= 12 // أقصى 12 سيخ في الوجه
-        } ?: 25.0
-        
-        val barArea = PI * barDiameter * barDiameter / 4
-        // ECP 203-2025 6-4-7 (و) printed p.6-55: not fewer than six longitudinal bars in a circular
-        // section; 6-4-7 (ج): a bar in every corner of a rectangular section (four).
-        val numberOfBars = ceil(requiredSteelArea / barArea).toInt()
-            .coerceAtLeast(EcpColumnRules.minLongitudinalBars(circular))
->>>>>>> origin/master
         val astProvided = numberOfBars * barArea
         
         // حساب الكانات
@@ -233,30 +185,16 @@ class ECPColumn : ColumnDesign {
             )
         }
         
-<<<<<<< HEAD
-        // P-M interaction safety check: generate diagram and verify (Pu, Mu) is inside
-        val interactionDiagram = generateInteractionDiagram(fcu, fy, width, depth, astProvided, numPoints = 30)
-        val pmSafe = checkPMInteraction(axialLoad, momentX, momentY, interactionDiagram, axialLoad * minEccentricity / 1000.0)
-        
-        // Axial capacity as fallback
-=======
         // Final check with the bars actually provided
         val (pmSafe, momentUtilization) = pmCheck(astProvided)
         // Axial limit: Eq 4-12-a is the upper bound of the axial load for any eccentricity
->>>>>>> origin/master
         val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
         InputGuard.finite("axialUtilization", axialUtilization)
         if (astProvided > maxSteel + 1e-9) warnings.add("Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
         
-<<<<<<< HEAD
-        // Overall safety: P-M interaction AND axial capacity AND reinforcement limits
-        val isSafe = barsFit && inEq412Domain && pmSafe && axialUtilization <= 1.0 && requiredSteelArea <= maxSteel
-        val utilizationRatio = axialUtilization
-=======
-        val isSafe = pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
+        val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
         val utilizationRatio = max(axialUtilization, momentUtilization)
->>>>>>> origin/master
         
         // ملاحظات الكود
         codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
@@ -281,14 +219,9 @@ class ECPColumn : ColumnDesign {
     }
 
     private fun calculateTiesSpacing(barDiameter: Double, tiesDiameter: Double, width: Double, depth: Double): Double {
-<<<<<<< HEAD
-        // حسب الكود المصري ECP 203 البند 4-2-6: أقل من (16×قطر السيخ، 48×قطر الكانة، أقل بعد في المقطع، 300 مم)
-        // ECP 203-2025: s <= min(15 x smallest bar dia, 200 mm). 48 dt and min-dimension rules removed (no source).
-=======
         // ECP 203-2025 6-4-7 (ز), printed p.6-55: s <= min(15 x smallest bar dia, 200 mm).
         // The former cite here (ECP 203 4-2-6, with 16 db / 48 dt / least dimension / 300 mm) has no counterpart in the
         // 2025 text; those four limits are not applied.
->>>>>>> origin/master
         return EcpColumnRules.tieMaxSpacing(barDiameter).coerceAtMost(getMaxSpacing())
     }
 
@@ -314,24 +247,14 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
 
-<<<<<<< HEAD
-        // ECP 203 §4-2-3: Radius of gyration for rectangular section
-        // ECP 203-2025 Eq 6-32a: i = 0.30 t
-=======
         // ECP 203-2025 6-4: radius of gyration for a rectangular section
         // ECP 203-2025 Eq 6-32a (p.6-42): i = 0.30 t
->>>>>>> origin/master
         val r = EcpColumnRules.radiusRect(depth)
         val slendernessRatio = effectiveLength / r.coerceAtLeast(1.0)
         InputGuard.finite("slendernessRatio", slendernessRatio)
 
-<<<<<<< HEAD
-        // ECP 203 §4-2-3: Threshold slenderness
-        // Table 6-7: lambda_i limit 50 braced / 35 unbraced (the 15/10 limits apply to He/t, not He/i)
-=======
         // ECP 203-2025 6-4, threshold slenderness
         // Table 6-7 (p.6-43): lambda_i limit 50 braced / 35 unbraced (the 15/10 limits apply to He/t, not He/i)
->>>>>>> origin/master
         val threshold = EcpColumnRules.shortLimitLambdaI(isBraced)
         val isShort = slendernessRatio <= threshold
 
@@ -590,27 +513,6 @@ class ECPColumn : ColumnDesign {
      * Moment capacity (kN.m) of the diagram at axial load pu (kN): the largest moment among the
      * diagram segments that bracket pu. Returns 0 when pu is above the largest axial load of the diagram.
      */
-<<<<<<< HEAD
-    private fun checkPMInteraction(
-        Pu: Double,  // kN
-        Mx: Double,  // kN.m
-        My: Double,  // kN.m
-        diagram: List<Pair<Double, Double>>,  // (Mu_kNm, Pu_kN) points
-        minMomentKNm: Double = 0.0  // Pu x minimum eccentricity (ECP 203-2025 Eq 4-11)
-    ): Boolean {
-        if (diagram.isEmpty()) return true
-
-        // Resultant moment, never below the minimum-eccentricity moment
-        val Mu = max(sqrt(Mx * Mx + My * My), minMomentKNm)
-
-        // Capacity at this moment = highest axial load among diagram points whose moment is at least Mu.
-        // On the compression branch axial capacity falls as moment rises, so the next point past Mu is
-        // the conservative value; at very small Mu every point qualifies and the pure-compression
-        // end of the diagram governs. (The earlier scan only counted points with moment BELOW Mu, so a
-        // purely axial column at M = 0 got a capacity of 0 and was reported UNSAFE.)
-        val maxPuAtMu = diagram.filter { it.first >= Mu }.maxOfOrNull { it.second } ?: 0.0
-        return Pu <= maxPuAtMu * 1.001  // Small tolerance for numerical errors
-=======
     /**
      * Uniaxial design moment capacity (kN.m) of the section with the steel actually provided, at the axial load pu (kN),
      * taken from the P-M interaction diagram of [generateInteractionDiagram]. 0 when pu is above the axial capacity.
@@ -633,6 +535,5 @@ class ECPColumn : ColumnDesign {
         }
         for ((m, p) in diagram) if (p <= pu + 1e-9 && pu <= 1e-9) best = max(best, m)
         return best
->>>>>>> origin/master
     }
 }
