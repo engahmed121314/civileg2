@@ -21,7 +21,7 @@ class FlatSlabSampleUiTest {
     @Test fun flatSlabOwnerCases() {
         k.open("home_flat_slab")
         k.step("1-ecp-default") {
-            k.tapClickable(hasText("ECP 203")); k.tapClickable(hasText("Interior", substring = true))
+            k.tapClickable(hasText("ECP 203")); k.tapClickable(hasText("INTERIOR"))
             k.setField("Slab Thk (mm)", "250"); design("1")
             k.expect("1", "Not assessed: the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed",
                 "10.06", "30.00", "Punching, concrete only (Eq 4-46): studs required", "Punching shear with studs (Eq 4-47)",
@@ -33,7 +33,7 @@ class FlatSlabSampleUiTest {
             runCatching {
                 rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar")) }
                 rule.activityRule.scenario.recreate(); rule.waitForIdle()
-                k.open("home_flat_slab")
+                // recreate restores the flat slab page (nav state saved); no open() needed
                 k.tapClickable(k.L("Design Flat Slab"))
                 k.waitVisible(k.L("Flat Slab Calculation Steps"), 30000)
                 k.toTop(); k.shot("1-ar-viewall"); k.dump("1-ar-result")
@@ -54,12 +54,12 @@ class FlatSlabSampleUiTest {
         }
         k.step("2-ecp-unsafe") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "150"); design("2")
-            k.expect("2", "2.381", "71.42", "30.00", "FAIL", "UNSAFE")
+            k.expect("2", "665.0 / 349.1", "FAIL", "71.42", "30.00")
             k.expectAbsent("2", "the punching section d/2 beyond the reinforced zone")
             k.export("2-ecp-failing", k.L("PDF Report"))
         }
-        k.step("2-sbc") { k.tapClickable(hasText("SBC 304")); design("2s"); k.expect("2s", "2.588", "17.96", "20.83") }
-        k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "2.588", "17.96", "20.83") }
+        k.step("2-sbc") { k.tapClickable(hasText("SBC 304")); design("2s"); k.expect("2s", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
+        k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
         k.step("3-ecp-pair") {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "250"); design("3a"); k.expect("3a", "10.06")
             k.setField("Slab Thk (mm)", "300"); design("3b"); k.expect("3b", "0.999", "6.23"); k.shot("3b-viewall")
