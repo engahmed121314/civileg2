@@ -65,10 +65,11 @@ class SeismicSampleUiTest {
             k.pick("Seismic force-resisting system (Table 12-1)", "C6  "); analyze("D3"); results("D3"); k.expect("D3", "NOT PERMITTED")
         }
         k.step("E-ecp-floors0") {
-            k.tapClickable(hasText("ECP 201 - Egyptian Code")); building("0", "3.0", "5000", "1.0", "5.0")
+            k.tapClickable(hasText("ECP 201 - Egyptian Code"))
             val btn = k.L("Analyze Base Shear")
             rule.mainClock.autoAdvance = false
             try {
+                building("0", "3.0", "5000", "1.0", "5.0")
                 rule.onAllNodes(btn and hasClickAction())[0].performClick()
                 var n = 0
                 while (!k.exists(hasTestTag("seismic_calc_errors")) && n++ < 100) rule.mainClock.advanceTimeBy(100)

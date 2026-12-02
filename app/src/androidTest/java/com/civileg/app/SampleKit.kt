@@ -42,10 +42,18 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     fun res(name: String): Int = R.string::class.java.getField(name).getInt(null)
     /** Matcher for a visible label given in English, also matching its Arabic translation. */
+    /** Labels whose resource-derived Arabic differs from the label shown on the real page (read from dumps). */
+    private val extraAr = mapOf(
+        "Wall Length (mm)" to "الطول Lw (مم)", "Wall Thk (mm)" to "السمك tw (مم)", "Story Height (m)" to "ارتفاع الدور (م)",
+        "No. of Stories" to "عدد الأدوار", "Axial Pu (kN)" to "حمل محوري Pu (kN)", "Shear Vu (kN)" to "قوة القص Vu (kN)",
+        "Moment Mu (kN.m)" to "عزم الانحناء Mu (kN.m)", "Cover (mm)" to "الغطاء (مم)", "f'c cylinder (MPa)" to "f'c أسطوانة (MPa)"
+    )
     fun L(en: String, substring: Boolean = false): SemanticsMatcher {
         val a = enToAr[en] ?: if (substring) enToAr.entries.firstOrNull { it.key.contains(en) }?.value else null
-        val base = hasText(en, substring = substring)
-        return if (a != null && a != en) base or hasText(a, substring = substring) else base
+        var out = hasText(en, substring = substring)
+        if (a != null && a != en) out = out or hasText(a, substring = substring)
+        extraAr[en]?.let { out = out or hasText(it, substring = substring) }
+        return out
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
 
