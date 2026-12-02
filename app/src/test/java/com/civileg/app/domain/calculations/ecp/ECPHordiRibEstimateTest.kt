@@ -68,10 +68,10 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `rib outside shallow exception cannot be qualified by concrete-only engine`() {
-        // t = 300 > max(250, 2.5·50, 75) = 250 → ECP 203-2025 §4-2-4-1-6-د-2 not met
+        // t = 300 > max(250, 2.5·50, 75) = 250 → ECP 203-2025 §4-2-2-1-6-د-2 not met
         val r = design(t = 300.0, moment = 10.0)
         assertFalse(r.isSafe)
-        assertTrue(r.warnings.any { it.contains("4-2-4-1-6") })
+        assertTrue(r.warnings.any { it.contains("4-2-2-1-6") })
     }
 
     @Test
@@ -193,13 +193,14 @@ class ECPHordiRibEstimateTest {
     fun `cantilever deemed limit uses the 8 base ratio`() {
         // Note ب of Table 4-10 DIVIDES the Table 4-10 value by (0.40 + fy/700).
         // fy = 400: factor = 0.40 + 0.571429 = 0.971429; cantilever limit = 8 / 0.971429 = 8.235.
-        // t = 250, span 2000: 2000/250 = 8.0 <= 8.235 -> deemed-to-satisfy passes.
-        val ok = design(moment = 10.0, span = 2000.0,
+        // The rib is a T-section (note هـ, Fig 4-32): b/B = 150/600 = 0.25 <= 0.30 -> delta 0.80, limit = 6.588.
+        // t = 250, span 1500: 1500/250 = 6.0 <= 6.588 -> deemed-to-satisfy passes.
+        val ok = design(moment = 10.0, span = 1500.0,
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
         assertTrue(ok.serviceabilityAssessed)
         assertFalse(ok.warnings.any { it.contains("Table 4-10") })
-        // t = 200, span 2000: 2000/200 = 10.0 > 8.235 -> fail (d = 161 still carries 10 kN·m and 5 kN)
+        // t = 200, span 2000: 2000/200 = 10.0 > 6.588 -> fail (d = 161 still carries 10 kN·m and 5 kN)
         val r = design(t = 200.0, moment = 10.0, span = 2000.0,
             support = com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER,
             bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)
