@@ -576,11 +576,11 @@ object BbsGenerator {
 
     /** What [generateFlatSlabBbs] leaves out because no source gives the length. Non-empty = the schedule is INCOMPLETE. */
     fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean, sourceSupported: Boolean = true): List<String> {
-        if (!sourceSupported) return listOf(fsT("جميع القضبان: الأطوال المستقيمة من تفصيل the design reference (ECP)؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the straight lengths are the design reference (ECP) detailing; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
+        if (!sourceSupported) return listOf(fsT("جميع القضبان: الأطوال المستقيمة من تفصيل المرجع التصميمي (ECP)؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the straight lengths are the design reference (ECP) detailing; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
         val out = mutableListOf(fsT("خطاطيف نهايات جميع القضبان: طول الخطاف غير مثبت (أطوال مستقيمة فقط)", "End hooks of all bars: hook length not established (straight lengths only)"), fsT("النصف المكسّح (0.5 As عند 0.125 L) من القضبان السفلية: طول الكسح غير مثبت", "Bent-up half (0.5 As at 0.125 L) of the bottom bars: bent length not established"))
         if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
         if (hasDrop) {
-            out.add(fsT("القضبان العلوية والسفلية لشريط العمود مع لوحة السقوط: أطوال الامتداد والتثبيت غير مثبتة (the design reference لا تعطي أطوالًا)", "Column-strip top and bottom bars with a drop panel: extension and anchorage lengths not established (the design reference give no lengths)"))
+            out.add(fsT("القضبان العلوية والسفلية لشريط العمود مع لوحة السقوط: أطوال الامتداد والتثبيت غير مثبتة (المرجع التصميمي لا تعطي أطوالًا)", "Column-strip top and bottom bars with a drop panel: extension and anchorage lengths not established (the design reference give no lengths)"))
             out.add(fsT("قضبان U بمقدار 0.5 As كحد أدنى في لوحة السقوط: الطول غير مثبت", "Min 0.5 As U-bars in the drop panel: length not established"))
         }
         return out
