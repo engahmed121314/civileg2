@@ -1154,18 +1154,19 @@ object ElementDxfDrawings {
         val rSoil = (minOf(lengthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
         hatchBand(ex, -0.25 * rSoil, -0.5 * rSoil, lengthMm + 0.5 * rSoil, 0.5 * rSoil, 0.2 * rSoil, "FOOTINGS")
         if (soilPressureKpa > 0.0) {
-            // Below the outline dimension line, which dimensionOutline draws at -dim under the elevation.
+            // Sits under the outline dimension line and its text, above the notes block that notes() lays out.
             val dimOff = (minOf(lengthMm, thicknessMm + columnStubHeightMm) * 0.22).coerceIn(30.0, 180.0)
-            val py0 = -(dimOff + 0.4 * rSoil)
-            val pd = 0.75 * rSoil
+            val py0 = -(dimOff + 0.25 * rSoil)
+            val pd = 0.5 * rSoil
             ex.rect(0.0, py0 - pd, lengthMm, pd, "TEXT")
             for (i in 0..8) {
                 val ax = i * lengthMm / 8.0
                 ex.addPolyline(listOf(ax to py0, ax to py0 - pd, (ax - 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
                 ex.addPolyline(listOf(ax to py0 - pd, (ax + 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
             }
+            // Label right of the diagram, clear of the arrows; the cross-section starts at sectionX.
             val qth = (0.35 * rSoil).coerceIn(30.0, 90.0).coerceAtMost(0.4 * pd)
-            ex.addText(0.15 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa (UNIFORM, THE CALC RESULT)", qth, "TEXT")
+            ex.addText(lengthMm + 0.15 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa UNIFORM", qth, "TEXT")
         }
         val barY = coverMm + barDiaMm / 2.0
         val hasCounts = widthMm > 0.0 && longBottomCount > 0
@@ -1196,19 +1197,27 @@ object ElementDxfDrawings {
                 }
             }
             ex.addText(sectionX, thicknessMm + th * 1.5, "SECTION A-A", th * 1.1, "TEXT")
-            ex.addText(sectionX, -th * 3.0, "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}", th, "TEXT")
-            if (transCount > 0) ex.addText(sectionX, -th * 4.6, "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)", th * 0.8, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 8.4, "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH", th * 0.8, "TEXT")
         }
         dimensionOutline(ex, lengthMm, thicknessMm + columnStubHeightMm)
+        // Mark notes go through notes() so they wrap to the sheet and the border drops clear of them;
+        // drawn loose at the section they ran into the title block.
+        val markNotes = ArrayList<String>(5)
+        if (hasCounts) {
+            markNotes += "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}"
+            if (transCount > 0) markNotes += "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}"
+            if (topCount > 0) {
+                markNotes += "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM"
+                markNotes += "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)"
+                markNotes += "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH"
+            }
+        }
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
             thicknessMm + columnStubHeightMm,
             if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} L=$topLenText MM)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
-            "L=${fmt(lengthMm)} mm"
+            "L=${fmt(lengthMm)} mm",
+            markNotes
         )
     }
 
