@@ -8,6 +8,7 @@ import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.*
 import com.civileg.app.domain.calculations.CalculationFactory
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.InputGuard
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,6 +38,10 @@ class FlatSlabViewModel @Inject constructor(
 
     // Store last input for PDF export
     private var lastInput: FlatSlabInput? = null
+    /** Unit prices typed by the user (null = not entered). There is no built-in rate. */
+    private var unitPriceConcrete: Double? = null
+    private var unitPriceSteel: Double? = null
+    fun setUnitPrices(concrete: Double?, steel: Double?) { unitPriceConcrete = concrete; unitPriceSteel = steel }
     private var lastCode: DesignCode = DesignCode.ECP   // code the shown result was computed with; the PDF header names it
 
     // Pending drawing bitmap for PDF export (set by UI before export)
@@ -133,14 +138,16 @@ class FlatSlabViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val input = lastInput ?: return null
-        return com.civileg.app.utils.ElementDxfDrawings.slabSection(
+        return com.civileg.app.utils.FlatSlabDxfSheet.build(
             title = "FLAT SLAB ${input.panelType.displayName}",
-            spanMm = input.lx,
-            thicknessMm = input.slabThickness,
-            coverMm = input.clearCover,
-            mainBarDiaMm = res.columnStripBotRebar.diameter.toDouble(),
-            mainSpacingMm = res.columnStripBotRebar.spacing.toDouble(),
-            summaryLines = listOf("SECTION ALONG lx: COLUMN STRIP BOTTOM STEEL ONLY. SUPPORT TOP STEEL, MIDDLE STRIP AND DROP PANEL NOT DRAWN.")
+            input = input,
+            result = res,
+            codeLabel = when (lastCode) {
+                DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
+                DesignCode.SBC -> "SBC 304-CR-18"
+                else -> "ECP 203-2025"
+            },
+            scheduleSupported = lastCode == DesignCode.ECP
         )
     }
 
@@ -227,7 +234,7 @@ class FlatSlabViewModel @Inject constructor(
                 }.getOrNull()
 
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? ?????",
+                    titleAr = "تقرير تصميم البلاطة المسطحة",
                     titleEn = "Flat Slab Design Report",
                     subtitle = "${input.panelType.displayName} - ${input.designMethod.displayName}",
                     designType = input.panelType.displayName,
@@ -239,11 +246,9 @@ class FlatSlabViewModel @Inject constructor(
                         res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, sourceSupported = lastCode == DesignCode.ECP)
+                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP)
                     }.getOrDefault(emptyList()),
-                    boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.flatSlabRows(
-                        res, input.lx / 1000.0, input.ly / 1000.0, "FS1"
-                    ),
+                    boqRows = boqRowsWithCost(res, input),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile
@@ -266,6 +271,18 @@ class FlatSlabViewModel @Inject constructor(
         }
     }
 
+    private fun boqRowsWithCost(res: com.civileg.app.domain.FlatSlabResult, input: FlatSlabInput): List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow> {
+        val kg = if (lastCode == DesignCode.ECP)
+            com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth) else null
+        val rows = BoqEstimator.flatSlabRows(res, input.lx / 1000.0, input.ly / 1000.0, "FS1", kg)
+        val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
+        return if (cost == null) rows else rows + com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow(
+            (rows.size + 1).toString(),
+            "Cost from user-entered unit prices (concrete ${"%,.2f".format(java.util.Locale.US, unitPriceConcrete)} per m3, steel ${"%,.2f".format(java.util.Locale.US, unitPriceSteel)} per kg)",
+            "cost", cost
+        )
+    }
+
     /** Surface an input problem found by the screen; no result is shown and nothing is calculated. */
     fun reportInputError(message: String) {
         _result.value = null
@@ -281,7 +298,12 @@ class FlatSlabViewModel @Inject constructor(
         val res = _result.value ?: return
         viewModelScope.launch {
             try {
-                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name)
+                val li = lastInput
+                val kg = if (li != null && lastCode == DesignCode.ECP)
+                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth) else null
+                val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
+                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg,
+                    if (cost != null) unitPriceConcrete else null, if (cost != null) unitPriceSteel else null, cost ?: 0.0)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }
