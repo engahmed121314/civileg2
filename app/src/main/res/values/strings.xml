@@ -683,7 +683,7 @@
     <string name="pile_lc_normal">D+L</string>
     <string name="pile_lc_wind">Wind</string>
     <string name="pile_lc_seismic">Seismic</string>
-    <string name="pile_lc_note">Factor of safety follows the load case (El-Leithy p.39); the Safety Factor field applies to D+L only.</string>
+    <string name="pile_lc_note">Factor of safety follows the load case (the design reference); the Safety Factor field applies to D+L only.</string>
     <string name="pile_cap_col_section">Cap &amp; Column</string>
     <string name="pile_col_width">Col Width (mm)</string>
     <string name="pile_col_length">Col Length (mm)</string>
@@ -1582,7 +1582,7 @@
     <string name="tank_design_unsafe">Unsafe Design</string>
     <string name="tank_not_assessed">Not assessed: outside the sourced scope</string>
     <string name="tank_check_not_assessed">not assessed</string>
-    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to tanks and reservoirs (clause 1.4.8, printed p.1). The checks below are generic member checks, not a tank design; tank-specific requirements are not assessed.</string>
+    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to tanks and reservoirs (clause 1.4.8, printed). The checks below are generic member checks, not a tank design; tank-specific requirements are not assessed.</string>
     <string name="tank_scope_banner_aci">Scope: no ACI tank reference is verified. ACI clauses are checked only as printed in SBC 304-CR-18, which excludes tanks and reservoirs (clause 1.4.8). Generic member checks only; ACI 350 environmental provisions are not assessed.</string>
     <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
@@ -2605,9 +2605,9 @@
     <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
     <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2020 Eq. 4-12-a does not apply; axial capacity and required steel not computed (minimum steel shown only). Design by full P-M check.</string>
     <string name="note_col_axial_ref">ECP 203-2020 Eq. 4-12-a (checked against the supplied edition; valid for e &lt;= max(0.05t, 20 mm))</string>
-    <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a), p.6-55: ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
-    <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b), p.6-55: ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
-    <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h), p.6-55: tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
+    <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
+    <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
+    <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
     <string name="note_col_cover_ref">ECP 203: Section 4-1-4 (Cover ≥ 40mm) (clause not verified)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
@@ -2799,17 +2799,17 @@
     <string name="st_dwg_net_title" formatted="false">Net bar length inside the flight, for review only, not cutting lengths</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
-    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025 p.4-54). Excludes bend arcs, laps, links</string>
+    <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
     <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown: no hook rule is verified for this code (main bar dia %1$d mm, distribution dia %2$d mm)</string>
     <string name="st_dwg_final" formatted="false">Final fabrication schedule not available</string>
     <string name="st_dwg_footer" formatted="false">Stair | %1$s | review only | NTS</string>
     <string name="st_dwg_checks" formatted="false">Implemented checks: %1$s, review required</string>
     <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
-    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a, p.4-11, p.4-12)</string>
+    <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a)</string>
     <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than max(0.05 t, 20 mm)</string>
-    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203-2025 Eq 4-11, p.4-11)</string>
-    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025 p.6-55)</string>
-    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025 p.6-55)</string>
+    <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203-2025 Eq 4-11)</string>
+    <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025)</string>
+    <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025)</string>
 
     <!-- Plan2D (slice0) -->
     <string name="plan2d_title">2D Plan</string>

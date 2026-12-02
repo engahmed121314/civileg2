@@ -47,7 +47,7 @@ data class ShearWallInput(
     /** Coupling-beam design shear (kN). null = not entered (coupling beam not assessed). */
     val couplingBeamShear: Double? = null,
     /** Effective depth d (mm) of the wall section for the shear stress qu = Q/(bw d), ECP 203-2025 Eq 4-24
-     *  (printed p.4-17). The code gives no wall-specific d, so the user enters it. null = wall shear not assessed. */
+     *. The code gives no wall-specific d, so the user enters it. null = wall shear not assessed. */
     val shearDepth: Double? = null
 )
 

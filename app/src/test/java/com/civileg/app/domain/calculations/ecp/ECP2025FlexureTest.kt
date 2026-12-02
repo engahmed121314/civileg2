@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ECP 203-2025 Table 4-1 (PDF p.86) and Eq 4-4 (PDF p.85). */
+/** ECP 203-2025 Table 4-1 (PDF) and Eq 4-4 (PDF). */
 class ECP2025FlexureTest {
     @Test fun tabulatedGradesMatchTable41() {
         assertEquals(0.186, ECP2025Flexure.rMax(420.0), 1e-12)

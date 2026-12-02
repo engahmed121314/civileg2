@@ -10,34 +10,34 @@ object HordiMissingInputClauses {
 
     private val rules: List<Pair<String, String>> = listOf(
         "Actual panel rib count" to "quantity basis for the bar count, $NONE",
-        "Positive clear span" to "ECP 203-2025 §6-2-1-1-1 item أ, p. 6-3 (effective span)",
+        "Positive clear span" to "ECP 203-2025 §6-2-1-1-1 item أ (effective span)",
         "Effective flange width" to "$NONE, flange-width rule still pending",
         "support condition, material, width, moment and anchorage space" to
-            "ECP 203-2025 §6-2-2-4 p. 6-15 (support width), Eq. 4-66/4-67 p. 4-50/4-51 (anchorage)",
-        "support width" to "ECP 203-2025 §6-2-2-4 p. 6-15 (200 mm masonry bearing)",
+            "ECP 203-2025 §6-2-2-4 (support width), Eq. 4-66/4-67 (anchorage)",
+        "support width" to "ECP 203-2025 §6-2-2-4 (200 mm masonry bearing)",
         "negative moment" to "negative-moment design not implemented, $NONE",
-        "available anchorage" to "ECP 203-2025 Eq. 4-66/4-67 p. 4-50/4-51",
-        "load decomposition" to "ECP 203-2025 §6-2-2-2 p. 6-14 (live load sets the cross-rib count), other load inputs $NONE",
-        "dead/live loads" to "ECP 203-2025 §6-2-2-2 p. 6-14 (live load), dead load and demand $NONE",
+        "available anchorage" to "ECP 203-2025 Eq. 4-66/4-67",
+        "load decomposition" to "ECP 203-2025 §6-2-2-2 (live load sets the cross-rib count), other load inputs $NONE",
+        "dead/live loads" to "ECP 203-2025 §6-2-2-2 (live load), dead load and demand $NONE",
         "Exposure, sustained loading, duration and partition sensitivity" to
-            "ECP 203-2025 Table 4-13 p. 4-72 (exposure), Eq. 4-73 p. 4-62 (duration)",
-        "Sustained load fraction" to "ECP 203-2025 Eq. 4-70/4-73 p. 4-60/4-62",
-        "Load duration" to "ECP 203-2025 Eq. 4-73 p. 4-62",
-        "artition installation time" to "ECP 203-2025 Eq. 4-73 p. 4-62",
+            "ECP 203-2025 Table 4-13 (exposure), Eq. 4-73 (duration)",
+        "Sustained load fraction" to "ECP 203-2025 Eq. 4-70/4-73",
+        "Load duration" to "ECP 203-2025 Eq. 4-73",
+        "artition installation time" to "ECP 203-2025 Eq. 4-73",
         "Actual cover, link/main bars, aggregate, stock length, seismic and solid zones" to
-            "cover: ECP 203-2025 Table 4-13 p. 4-72, main bars and aggregate: §7-3-1 p. 7-6, link: §4-2-2-1-6, stock length, seismic and solid zones: $NONE",
-        "cover, link diameter and solid zones" to "cover: ECP 203-2025 Table 4-13 p. 4-72, solid zones: $NONE",
-        "aggregate" to "ECP 203-2025 §7-3-1 p. 7-6 (bar clear spacing, 1.5 x aggregate)",
-        "main-bar diameter" to "ECP 203-2025 §7-3-1 p. 7-6, commercial diameter list $NONE",
+            "cover: ECP 203-2025 Table 4-13, main bars and aggregate: §7-3-1, link: §4-2-2-1-6, stock length, seismic and solid zones: $NONE",
+        "cover, link diameter and solid zones" to "cover: ECP 203-2025 Table 4-13, solid zones: $NONE",
+        "aggregate" to "ECP 203-2025 §7-3-1 (bar clear spacing, 1.5 x aggregate)",
+        "main-bar diameter" to "ECP 203-2025 §7-3-1, commercial diameter list $NONE",
         "Panel bar count" to NONE,
         "Stock-bar length" to NONE,
         "Concrete cube strength" to "implemented range of this engine, not a code clause",
         "Steel grade and concrete strength" to "implemented combinations of this engine, not a code clause",
-        "web width, rib pitch" to "ECP 203-2025 §6-2-2-1 p. 6-14 (rib geometry)",
-        "Rib pitch must exceed" to "ECP 203-2025 §6-2-2-1 p. 6-14",
-        "Topping thickness" to "ECP 203-2025 §6-2-2-1 p. 6-14",
+        "web width, rib pitch" to "ECP 203-2025 §6-2-2-1 (rib geometry)",
+        "Rib pitch must exceed" to "ECP 203-2025 §6-2-2-1",
+        "Topping thickness" to "ECP 203-2025 §6-2-2-1",
         "Effective flange width must not" to NONE,
-        "Actual cover and bar geometry" to "ECP 203-2025 Table 4-13 p. 4-72, §7-3-1 p. 7-6"
+        "Actual cover and bar geometry" to "ECP 203-2025 Table 4-13, §7-3-1"
     )
 
     fun annotate(item: String): String {

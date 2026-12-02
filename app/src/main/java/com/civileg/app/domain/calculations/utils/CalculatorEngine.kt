@@ -333,7 +333,7 @@ class CalculatorEngine @Inject constructor(
         val coverMm: Double = 0.0,
         /** Exposure class (ECP 203-2025 Table 4-13) the cover was taken for; 0 = not applicable/not recorded. */
         val exposureClass: Int = 0,
-        /** Top mesh required for t > 160 mm (ECP 203-2025 6-2-1-2-3 item 9, p.6-7): provided bar, spacing 0 = none. */
+        /** Top mesh required for t > 160 mm (ECP 203-2025 6-2-1-2-3 item 9): provided bar, spacing 0 = none. */
         val topMeshBar: ReinforcementBar = ReinforcementBar(),
         val topMeshRequired: Double = 0.0,
         /** SBC/ACI two-way: the long direction carries no designed moment and As,min governs (Table 8.6.1.1). False for every one-way slab and for ECP, so the page never says "As,min governs" where it is not true. */
@@ -1142,7 +1142,7 @@ class CalculatorEngine @Inject constructor(
         // ── Slenderness: λ = l0 / (h/√12) ──
         // ECP 203 §4-2-3 uses 15 for braced columns; ACI 318 §6.2.5 / SBC 304 use 22.
         val minDimension = if (isCircular) width else min(width, depth)
-        // ECP 203-2025 Eq 6-32 (PDF 233, p.6-42): i = 0.30 b (rect), 0.25 D (circ); Table 6-7 (PDF 234, p.6-43) lambda_i limit 50 braced.
+        // ECP 203-2025 Eq 6-32 (PDF 233): i = 0.30 b (rect), 0.25 D (circ); Table 6-7 (PDF 234) lambda_i limit 50 braced.
         // Bracing is not an input here, so braced is assumed as before. UNTESTED.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) {
             if (isCircular) com.civileg.app.domain.calculations.ecp.EcpColumnRules.radiusCircular(width)
@@ -1186,7 +1186,7 @@ class CalculatorEngine @Inject constructor(
         if (manualBars != null) {
             val chosenArea = manualArea ?: 0.0
             // Ties follow the ENTERED bar diameter with the same rules the automatic design uses per code
-            // (ECP 203-2025 Sec 6-4-7 (g,h) p.6-55; SBC 304-CR-18 25.7.2.1-25.7.2.2 pp.206-207, ACI rule as SBC).
+            // (ECP 203-2025 Sec 6-4-7 (g,h); SBC 304-CR-18 25.7.2.1-25.7.2.2, ACI rule as SBC).
             val barD = preferredDiameter.toDouble()
             val manualTieDia: Double
             val manualTieSpacing: Double
@@ -1210,7 +1210,7 @@ class CalculatorEngine @Inject constructor(
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
         // ECP 203-2020 Eq. 4-12-a only covers e <= max(0.05t, 20 mm): outside it the axial capacity is NOT ASSESSED.
         val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
-        // ECP 203-2025 Eq 4-11 (PDF 91, p.4-11): max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
+        // ECP 203-2025 Eq 4-11 (PDF 91): max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
         val ecpEccentricityLimitMm = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(
             if (isCircular) width else if (abs(designMx) >= abs(designMy)) depth else width)
         val axialAssessed = !(domainCode == DesignCode.ECP && ecpEccentricityMm > ecpEccentricityLimitMm + 1e-9)
@@ -1841,7 +1841,7 @@ class CalculatorEngine @Inject constructor(
                         add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
-                            // ECP 203-2020 6-2-2-1 (printed p. 6-15): the same rules the dedicated Hordi screen enforces.
+                            // ECP 203-2020 6-2-2-1: the same rules the dedicated Hordi screen enforces.
                             if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
                                 com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
                                     .filterNot { it.passed }
@@ -1935,9 +1935,9 @@ class CalculatorEngine @Inject constructor(
             val muX: Double
             val muY: Double
             if (isTwoWay) {
-                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 (p.6-8) apply only for live load <= 5 kN/m2
+                // ECP 203-2025 Table 6-1 / Eq 6-7, 6-8 apply only for live load <= 5 kN/m2
                 require(domainCode != DesignCode.ECP || liveLoad <= 5.0) {
-                    "Two-way ECP coefficient method (Table 6-1, p.6-8) is valid for live load <= 5 kN/m2; live load is $liveLoad kN/m2"
+                    "Two-way ECP coefficient method (Table 6-1) is valid for live load <= 5 kN/m2; live load is $liveLoad kN/m2"
                 }
                 val supports = SlabSupportConditions(
                     EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED,
@@ -1998,7 +1998,7 @@ class CalculatorEngine @Inject constructor(
             val (mainSpacing, mainProvided) = placeBar(mainRequired)
 
             val secondaryRequired = if (secondaryRes != null) secondaryRes.requiredReinforcement
-                else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7 (p.6-7): distribution steel >= 1/5 of main steel area
+                else if (domainCode == DesignCode.ECP) 0.2 * mainProvided  // ECP 203-2025 6-2-1-2-3 item 7: distribution steel >= 1/5 of main steel area
                 else if (sbcAci) sbcSb.asMin(fy, ts)  // SBC 24.4.3.2 / Table 7.6.1.1: shrinkage and temperature steel
                 else slabEngine.getMinReinforcementRatio() * 1000.0 * ts  // one-way temp/shrinkage steel
             val (secondarySpacing, secondaryProvided) = placeBar(secondaryRequired, secondaryMaxSpacing)
@@ -2007,7 +2007,7 @@ class CalculatorEngine @Inject constructor(
             val secondaryBar = ReinforcementBar(spacing = secondarySpacing, diameter = preferredDiameter)
 
             val isEcp = domainCode == DesignCode.ECP
-            // ECP 203-2025 6-2-1-2-3 item 9 (printed p.6-7): slab thicker than 160 mm needs a top mesh of at least 20 % of the main steel and at least 5 bars of 8 mm per m.
+            // ECP 203-2025 6-2-1-2-3 item 9: slab thicker than 160 mm needs a top mesh of at least 20 % of the main steel and at least 5 bars of 8 mm per m.
             val topMeshReq = if (isEcp && ts > 160.0) max(0.2 * mainProvided, 5.0 * PI / 4.0 * 8.0 * 8.0) else 0.0
             val topDia = if (topMeshReq > 0.0 && PI / 4.0 * 64.0 * 1000.0 / 50.0 < topMeshReq) preferredDiameter else 8
             val topSpacing = if (topMeshReq > 0.0) (PI / 4.0 * topDia * topDia * 1000.0 / topMeshReq).coerceIn(50.0, 200.0) else 0.0
@@ -2045,8 +2045,8 @@ class CalculatorEngine @Inject constructor(
                     if (isTwoWay) add("Two-way panel: SBC 304 gives no coefficients for a simply supported panel (direct design 8.10 needs continuous column-supported panels). Per 8.2.1 the short-direction strip carries the full load (wu lx^2/8) and the long direction has As,min (Table 8.6.1.1); conservative, bar spacing at most min(2h, 450) (8.7.2.2)")
                     else add("One-way: bar spacing at most min(3h, 450) (7.7.2.3) and the Table 24.3.2 crack-control limit with fs = 2/3 fy (24.3.2.1); secondary steel As,min with spacing at most min(4h, 300) (24.4.3.3)")
                 }
-                if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13 p.4-72, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (El-Leithy Solid Slabs p.94)")
-                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9 p.6-7): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
+                if (isEcp) add("Effective depth d = t - cover - db/2 with cover ${"%.0f".format(slabCover)} mm (Table 4-13, exposure class $exposureClass) and db = $preferredDiameter mm; long-span layer d lower by one db (the design reference Solid Slabs)")
+                if (topMeshReq > 0.0) add("Top mesh (t > 160 mm, ECP 203-2025 6-2-1-2-3 item 9): required ${"%.0f".format(topMeshReq)} mm2/m each way, provided ${topDia}@${"%.0f".format(topSpacing)} mm")
             }
 
             val ref = if (domainCode == DesignCode.ECP) "ECP 203-2025 (solid slab: Table 4-1 K limit, 6-2-1-2-3 minimum steel, Eq 6-6 minimum thickness; shear Eq 4-29 concrete only; secondary steel 6-2-1-2-3 item 7)" else codeNoteRef(domainCode)
@@ -2208,7 +2208,7 @@ class CalculatorEngine @Inject constructor(
             val coverPlaced = if (code == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.ECPCombinedFooting.MIN_COVER else footingEngine.getMinCover()
             val totalLengthX = numBarsX * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverPlaced) / 1000.0
             val totalLengthY = numBarsY * com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(widthM * 1000.0, coverPlaced) / 1000.0
-            // Top mat: cover to cover + one hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52).
+            // Top mat: cover to cover + one hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
             val topDiaMm = topMat?.barDiameter ?: 0.0
             val coverTopMm = coverPlaced
             val topStraightMm = if (topCount > 0) com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthM * 1000.0, coverTopMm) else 0.0
@@ -2515,7 +2515,7 @@ class CalculatorEngine @Inject constructor(
     /**
      * Preliminary landing (بسطة) bottom steel: one-way strip simply supported over the declared landing length,
      * wu = 1.4*DL + 1.6*LL (the DL input already includes self weight and finishes; this is conservative against
-     * El-Leithy 2013 p.21 wsh = 1.4(ts*gc + FC) + 1.6 LL), M = wu*L^2/8, K-method flexure as in the flight (ECP 203-2025),
+     * the design reference 2013 wsh = 1.4(ts*gc + FC) + 1.6 LL), M = wu*L^2/8, K-method flexure as in the flight (ECP 203-2025),
      * minimum ratio max(0.6/fy, 0.15%). Returns "" when the landing is not declared or the code is not ECP.
      */
     private fun designLanding(code: DesignCode, lenMm: Double?, thkMm: Double?, dl: Double, ll: Double, fcu: Double, fy: Double): String {
@@ -2925,9 +2925,9 @@ class CalculatorEngine @Inject constructor(
             floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
-            // working moment (gamma_w*h^3/6, Mostafa notes p.5), so the 1.4 fluid factor (ECP 203-2025
-            // Eq 3-3, printed p.3-3) is applied here; SBC/ACI engines already store it factored
-            // (SBC 304-CR-18 5.3.7(a), printed p.30). No soil model exists on this page, so
+            // working moment (gamma_w*h^3/6, Mostafa notes), so the 1.4 fluid factor (ECP 203-2025
+            // Eq 3-3, printed) is applied here; SBC/ACI engines already store it factored
+            // (SBC 304-CR-18 5.3.7(a), printed). No soil model exists on this page, so
             // soilPressure stays unset and the PDF does not print a Soil Pressure row.
             mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
             calculationSteps = steps,
@@ -3092,7 +3092,7 @@ class CalculatorEngine @Inject constructor(
                 formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
                 formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
                 result = "NOT ASSESSED", unit = "",
-                codeReference = if (code == DesignCode.ECP) "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9 (pp.4-50 to 4-53)" else ref,
+                codeReference = if (code == DesignCode.ECP) "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9" else ref,
                 status = StepStatus.WARNING
             )
         )

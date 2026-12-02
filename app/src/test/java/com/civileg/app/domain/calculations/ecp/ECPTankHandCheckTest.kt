@@ -9,8 +9,8 @@ import org.junit.Test
 
 /**
  * Rectangular ELEVATED tank hand case: L=B=5 m, H=3.0 m, hW=2.7 m, fcu=30, fy=420.
- * Sources: ECP 203-2025 Eq 3-3 (p.3-3, liquid factor 1.4), Tables 4-13, 4-14/4-15, p.4-75, Eq 4-29;
- *          Mostafa Elevated tanks notes 2008 (printed pp.3-5, 14, 22-23).
+ * Sources: ECP 203-2025 Eq 3-3 (liquid factor 1.4), Tables 4-13, 4-14/4-15, Eq 4-29;
+ *          Mostafa Elevated tanks notes 2008.
  *   Wall: t = max(H/10, 250) = 300 mm; cover 25 mm (Table 4-13, Section 3, fcu > 25)
  *     M = 9.81*2.7^3/6 = 32.18 ; Mu = 1.4*M = 45.05 kNm/m
  *     Φ12: d = 269; K = 45.05e6/(30*1000*269^2) = 0.02075; z = 262.6; betaCr = 0.83 (fy 420, 12 mm)

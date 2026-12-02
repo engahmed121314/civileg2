@@ -547,7 +547,7 @@ class EngineeringDetailExpansionTest {
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
         // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
-        // floor rests on soil and only the wall-supported floor slab is sourced (Mostafa notes p.3-4, 22-23),
+        // floor rests on soil and only the wall-supported floor slab is sourced (Mostafa notes),
         // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
         val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
         assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)
@@ -569,7 +569,7 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `tank SBC and ACI pages never report SAFE`() {
-        // SBC 304-CR-18 1.4.8 (printed p.1) excludes tanks and reservoirs, and no ACI 350 reference is verified,
+        // SBC 304-CR-18 1.4.8 excludes tanks and reservoirs, and no ACI 350 reference is verified,
         // so the SBC/ACI tank pages are generic member checks: the verdict step must read NOT ASSESSED, never SAFE.
         for (code in listOf(DesignCode.SBC, DesignCode.ACI)) {
             val r = engine.designTank(

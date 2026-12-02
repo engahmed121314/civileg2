@@ -275,7 +275,7 @@ class SBCAdvancedColumn : ColumnDesign {
         val Ag = columnType.getGrossArea()
         val minDim = getMinimumDimension(columnType)
 
-        // فحص 1: أقل بُعد للعمود (SBC 21.4.1)
+        // فح: أقل بُعد للعمود (SBC 21.4.1)
         if (minDim < SBC_MIN_DIM_SEISMIC) {
             warnings.add("⚠️ البُعد الأقل للعمود (${String.format("%.0f", minDim)} mm) أقل من الحد الأدنى الزلزالي " +
                     "(${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm) — SBC 21.4.1")
@@ -283,7 +283,7 @@ class SBCAdvancedColumn : ColumnDesign {
             codeNotes.add("SBC 21.4.1: البُعد الأقل = ${String.format("%.0f", minDim)} mm ≥ ${String.format("%.0f", SBC_MIN_DIM_SEISMIC)} mm ✓")
         }
 
-        // فحص 2: نسبة الحمل المحوري الأقصى (SBC 21.4.1)
+        // فح: نسبة الحمل المحوري الأقصى (SBC 21.4.1)
         val maxAxialCapacity = SBC_MAX_AXIAL_RATIO_SEISMIC * Ag * fcPrime / 1000.0 // kN
         if (axialLoad > maxAxialCapacity) {
             warnings.add("⚠️ نسبة الحمل المحوري تتجاوز الحد الزلزالي: " +
@@ -293,16 +293,16 @@ class SBCAdvancedColumn : ColumnDesign {
             codeNotes.add("SBC 21.4.1: Pu/Ag×fc' = ${String.format("%.1f", ratio)}% ≤ 30% ✓")
         }
 
-        // فحص 3: نسبة التسليح الدنيا في المناطق الزلزالية
+        // فح: نسبة التسليح الدنيا في المناطق الزلزالية
         val minReinforcementRatio = 0.01 // 1% per SBC 21
         val minAst = minReinforcementRatio * Ag
         codeNotes.add("SBC 21.4.3: نسبة التسليح الدنيا في المناطق الزلزالية = 1% (As ≥ ${String.format("%.0f", minAst)} mm²)")
 
-        // فحص 4: قيود وصل التراكب في مناطق المفصل اللدن
+        // فح: قيود وصل التراكب في مناطق المفصل اللدن
         codeNotes.add("SBC 21.7.5: يُمنع وصل التراكب في مناطق المفصل اللدن (plastic hinge zone)")
         codeNotes.add("SBC 21.7.5: يُسمح بالوصل فقط في منتصف الطول بعيداً عن المفصل اللدن")
 
-        // فحص 5: قيود التسليح العرضي
+        // فح: قيود التسليح العرضي
         if (isSpiral) {
             codeNotes.add("SBC 21.9.4: تسليح حلزوني في المنطقة الزلزالية — زيادة الحصر")
         } else {

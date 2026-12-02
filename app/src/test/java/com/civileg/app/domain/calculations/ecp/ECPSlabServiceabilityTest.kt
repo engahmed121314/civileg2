@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Hand-checked boundaries, ECP 203-2025 Table 4-10 (printed p.4-65), Eq 4-81, Eq 4-82 (p.4-66), 4-3-2-4 (p.4-72), Table 4-13 (p.4-72).
+ * Hand-checked boundaries, ECP 203-2025 Table 4-10, Eq 4-81, Eq 4-82, 4-3-2-4, Table 4-13.
  */
 class ECPSlabServiceabilityTest {
 
@@ -51,10 +51,10 @@ class ECPSlabServiceabilityTest {
     @Test fun deflection_not_exempt_for_live_load_span_or_fy() {
         assertTrue(ECPSlab.deflectionExemption(true, 3000.0, 3000.0, 200.0, 420.0, 5.0, true).exempt)
         assertFalse(ECPSlab.deflectionExemption(true, 3000.0, 3000.0, 200.0, 420.0, 5.01, true).exempt)
-        // One-way span limit is inclusive of 6.000 m (Table 4-10 title, item d p.4-65): L/t = 6000/400 = 15 <= 25, exempt. Above 6 m: not exempt even for a thick slab.
+        // One-way span limit is inclusive of 6.000 m (Table 4-10 title, item d): L/t = 6000/400 = 15 <= 25, exempt. Above 6 m: not exempt even for a thick slab.
         assertTrue(ECPSlab.deflectionExemption(true, 6000.0, 6000.0, 400.0, 420.0, 3.0, true).exempt)
         assertFalse(ECPSlab.deflectionExemption(true, 6001.0, 6001.0, 400.0, 420.0, 3.0, true).exempt)
-        // Two-way requires span < 6 m (4-3-1-3-2 p.4-66).
+        // Two-way requires span < 6 m (4-3-1-3-2).
         assertFalse(ECPSlab.deflectionExemption(false, 6000.0, 6000.0, 400.0, 420.0, 3.0, true).exempt)
         assertFalse(ECPSlab.deflectionExemption(true, 3000.0, 3000.0, 200.0, 520.0, 3.0, true).exempt)
     }
@@ -76,13 +76,13 @@ class ECPSlabServiceabilityTest {
         assertFalse(ECPSlab.deflectionExemption(false, 4000.0, 5000.0, 300.0, 400.0, 3.0, false).exempt)
     }
 
-    // Span boundary: one-way is exempt up to and including 6.000 m (Table 4-10 title, item d p.4-65): 6000/240 = 25.0 at fy 420.
+    // Span boundary: one-way is exempt up to and including 6.000 m (Table 4-10 title, item d): 6000/240 = 25.0 at fy 420.
     @Test fun oneWay_span_6m_included_above_excluded() {
         assertTrue(ECPSlab.deflectionExemption(true, 6000.0, 6000.0, 240.0, 420.0, 3.0, true).exempt)
         assertFalse(ECPSlab.deflectionExemption(true, 6001.0, 6001.0, 400.0, 420.0, 3.0, true).exempt)
     }
 
-    // Two-way text (4-3-1-3-2, p.4-66) says "less than 6 m": 6000 is excluded, 5999 with a thick slab is exempt.
+    // Two-way text (4-3-1-3-2) says "less than 6 m": 6000 is excluded, 5999 with a thick slab is exempt.
     @Test fun twoWay_span_below_6m_only() {
         assertFalse(ECPSlab.deflectionExemption(false, 6000.0, 6000.0, 400.0, 420.0, 3.0, true).exempt)
         assertTrue(ECPSlab.deflectionExemption(false, 5999.0, 5999.0, 400.0, 420.0, 3.0, true).exempt)

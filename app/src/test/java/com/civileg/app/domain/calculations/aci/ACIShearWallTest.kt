@@ -74,9 +74,9 @@ class ACIShearWallTest {
         val result = wall.designWall(defaultInput())
         assertTrue("Concrete volume > 0", result.concreteVolumePerStory > 0)
         // Rows asserted (ACI 318-14 evaluated from SBC 304-CR-18 text, default ORDINARY wall):
-        //  - "Wall shear Vu <= phi Vn": SBC 304-CR-18 11.5.4, p.84
-        //  - "Flexure Mu <= phi Mn": 22.2 and 22.4 (p.181), phi from Table 21.2.2 (p.180)
-        //  - "Axial Pu <= phi Pn,max": 22.4.2.1 and 22.4.2.2 (Pn,max = 0.80 Po), p.181
+        //  - "Wall shear Vu <= phi Vn": SBC 304-CR-18 11.5.4
+        //  - "Flexure Mu <= phi Mn": 22.2 and 22.4, phi from Table 21.2.2
+        //  - "Axial Pu <= phi Pn,max": 22.4.2.1 and 22.4.2.2 (Pn,max = 0.80 Po)
         val names = result.safetyChecks.map { it.name }
         assertEquals("Exactly three rows: $names", 3, names.size)
         assertTrue(names.any { it.startsWith("Wall shear Vu <= phi Vn") && it.contains("11.5.4") })

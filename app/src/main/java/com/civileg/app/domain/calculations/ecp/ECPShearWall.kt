@@ -51,7 +51,7 @@ class ECPShearWall : ShearWallDesign {
 
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
-        // Distributed bars >= 10 mm: ECP 203-2025 6-8-3-3-1 (b) and 6-8-3-3-2 (b), printed p.6-91
+        // Distributed bars >= 10 mm: ECP 203-2025 6-8-3-3-1 (b) and 6-8-3-3-2 (b), printed
         private val SMALL_BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0)
     }
 
@@ -108,7 +108,7 @@ class ECPShearWall : ShearWallDesign {
 
         // (Removed: "Lw < 5 bw" and "bw < 150 mm" warnings had no printed ECP 203-2025 source.)
 
-        // ── 1-2. Flexure: strain compatibility, ECP 203-2025 4-2-1-1 (printed pp.4-2 to 4-4) ─────────
+        // ── 1-2. Flexure: strain compatibility, ECP 203-2025 4-2-1-1 ─────────
         // Rectangular stress block 0.67 fcu/gamma_c over a = 0.8 c, ecu = 0.003, Es = 200 kN/mm2, steel fy/gamma_s.
         val (flex, flexReason) = flexureFor(input)
         val c = flex?.c ?: Double.NaN
@@ -131,14 +131,14 @@ class ECPShearWall : ShearWallDesign {
 
         // ── 4. Shear design ────────────────────────────────────────
         val (Vc, Vs) = calculateShearStrength(input)
-        val VnMax = maxWallShearKn(input)  // Eq 6-65 cap, ECP 203-2025 PDF p.285
+        val VnMax = maxWallShearKn(input)  // Eq 6-65 cap, ECP 203-2025 PDF
         val Vn = min(Vc + Vs, VnMax)
         val shearOk = input.shearForce <= Vn
         val shearUtilRatio = if (Vn > 0) input.shearForce / Vn else 2.0
-        // Shear is NOT assessed: Eq 6-65 (p.6-92) is a stress limit whose d, hw and mu_st inputs the app does not
+        // Shear is NOT assessed: Eq 6-65 is a stress limit whose d, hw and mu_st inputs the app does not
         // define from a source (d = 0.8 Lw is unsourced), and the ordinary-wall Vc is unverified. Row removed.
 
-        // ── Wall shear, ductile walls: ECP 203-2025 Eq 6-65 (printed p.6-92/6-93) ──
+        // ── Wall shear, ductile walls: ECP 203-2025 Eq 6-65 ──
         val ws = wallShearEval(input)
 
         // Horizontal reinforcement (sized for shear when the Eq 6-65 row runs and qu is within the 0.55 sqrt cap)
@@ -187,7 +187,7 @@ class ECPShearWall : ShearWallDesign {
             val ok = ws.qu <= ws.qumax + 1e-9
             safetyChecks.add(ShearWallSafetyCheck("Wall shear qu <= qumax (Eq 6-65)", ws.qu, ws.qumax, "N/mm2", ok))
             codeNotes.add(String.format(
-                "Wall shear (ECP 203-2025 Eq 6-65, printed p.6-92/6-93), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
+                "Wall shear (ECP 203-2025 Eq 6-65, printed), critical zone: qu = 1.25 Q/(bw d) = %.3f N/mm2; " +
                 "concrete term 0.9 ac sqrt(fcu/gc) = %.3f (ac = %.3f, hw/Lw = %.2f%s); mu_st = %.4f; qumax = %.3f N/mm2. " +
                 "Vu entered is taken as the shear from earthquake loads.",
                 ws.qu, ws.qc, ws.alphaC, ws.hwOverLw,
@@ -202,7 +202,7 @@ class ECPShearWall : ShearWallDesign {
             unassessed.add("End-zone tie diameter: not defined, so the 24 x tie diameter term of s0 is not applied (6-8-3-3-3 d)")
         }
         if (input.wallType == WallType.ORDINARY) {
-            // ECP 203-2025 6-5-1-1 / 6-5-3 (printed pp.6-58, 6-63): wall thickness >= 120 mm.
+            // ECP 203-2025 6-5-1-1 / 6-5-3: wall thickness >= 120 mm.
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
             unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length not implemented")
             if (input.fy != 240.0 && input.fy < 350.0) {
@@ -222,7 +222,7 @@ class ECPShearWall : ShearWallDesign {
                     "Thickness (hu/bw <= 10)", slendernessRatio, 10.0, "ratio", slenderOk
                 ))
                 codeNotes.add(String.format(
-                    "bw >= hu/10 (ECP 203-2025 6-8-3-2, printed p.6-90): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
+                    "bw >= hu/10 (ECP 203-2025 6-8-3-2, printed): hu = %.0f mm, hu/10 = %.0f mm, bw = %.0f mm",
                     hu, hu / 10.0, bw))
             }
         }
@@ -311,7 +311,7 @@ class ECPShearWall : ShearWallDesign {
     internal data class FlexureResult(val c: Double, val mn: Double, val pMax: Double)
 
     /** Distributed bars of the laid-out wall (two curtains, evenly spread between the covers). Ordinary walls only:
-     *  the coordinates of the concentrated end steel of ductile walls are not specified by the code (Fig 6-43, p.6-92
+     *  the coordinates of the concentrated end steel of ductile walls are not specified by the code (Fig 6-43
      *  gives no placement), so ductile flexure is not assessed. */
     internal fun layersFor(input: ShearWallInput): List<Pair<Double, Double>> {
         val Lw = input.wallLength
@@ -328,7 +328,7 @@ class ECPShearWall : ShearWallDesign {
     private fun flexureFor(input: ShearWallInput): Pair<FlexureResult?, String?> {
         if (input.flangeThickness > 0.0) return Pair(null, "L/T flanged wall section is not modelled")
         if (input.wallType != WallType.ORDINARY) {
-            return Pair(null, "ductile wall: bar coordinates of the concentrated end steel are not specified (ECP Fig 6-43, p.6-92 gives area only)")
+            return Pair(null, "ductile wall: bar coordinates of the concentrated end steel are not specified (ECP Fig 6-43 gives area only)")
         }
         val r = solveFlexure(input.wallLength, input.wallThickness, input.fcu, input.fy, layersFor(input), input.axialLoad * 1000.0)
             ?: return Pair(null, "axial load is above the range solved (near pure compression, the e0 = 0.002 rule of 4-2-1-1 item 7 is not implemented)")
@@ -357,7 +357,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     /**
-     * Strain-compatibility capacity of a rectangular wall, ECP 203-2025 4-2-1-1 (printed pp.4-2, 4-3, 4-4).
+     * Strain-compatibility capacity of a rectangular wall, ECP 203-2025 4-2-1-1.
      * layers = (distance from the compression face in mm, steel area in mm2). PuN in N, compression positive.
      * Returns null when PuN exceeds the force at a = Lw (c = Lw/0.8).
      */
@@ -415,10 +415,10 @@ class ECPShearWall : ShearWallDesign {
         // ── Concrete shear capacity ────────────────────────────────
         // ECP 203 §4-3 for walls with axial load:
         // Vc = 0.24 × √(fcu + 0.1 × Nu/(b×d)) × b × d / γc
-        // ECP 203-2025 (scan PDF p.285-286, printed 6-92/6-93) replaces the former 0.24 formula:
+        // ECP 203-2025 (scan PDF, printed 6-92/6-93) replaces the former 0.24 formula:
         //  SPECIAL/COUPLED (ductile shear walls): Vc = 0.9 αc √(fcu/γc) bw d, Eq 6-65 concrete term.
         //  ORDINARY: no dedicated wall shear clause was read; the ch.4 beam rule with stirrups is used
-        //  (cracked qcu = 0.12 √(fcu/γc) x δc, Eq 4-30/4-31, PDF p.101). UNVERIFIED applicability.
+        //  (cracked qcu = 0.12 √(fcu/γc) x δc, Eq 4-30/4-31, PDF). UNVERIFIED applicability.
         val vcStress = wallConcreteShearStress(input)
         val Vc = vcStress * bw * d / 1000.0  // kN
 
@@ -435,7 +435,7 @@ class ECPShearWall : ShearWallDesign {
         var selDia = 10.0
         var selSpacing = 200.0
         // Max spacing: min(L/5, 3t, 450mm) per ECP
-        // ECP 203-2025 6-8-3-3-2 (PDF p.284, printed 6-91): distributed steel spacing <= 200 mm in shear walls.
+        // ECP 203-2025 6-8-3-3-2 (PDF, printed 6-91): distributed steel spacing <= 200 mm in shear walls.
         val maxSpacing = if (input.wallType == WallType.ORDINARY) minOf(Lw / 5.0, 3 * bw, 450.0)
                          else minOf(Lw / 5.0, 3 * bw, 200.0)
 
@@ -448,7 +448,7 @@ class ECPShearWall : ShearWallDesign {
         }
         selSpacing = selSpacing.coerceAtMost(maxSpacing)
 
-        // Eq 6-65 caps the total: qumax <= 0.55 √(fcu/γc) (PDF p.285, printed 6-92)
+        // Eq 6-65 caps the total: qumax <= 0.55 √(fcu/γc) (PDF, printed 6-92)
         // Provided Vs
         val asProvided = PI * selDia * selDia / 4 / selSpacing  // mm²/mm
         val Vs = asProvided * fyvDesign * d / 1000.0  // kN
@@ -462,7 +462,7 @@ class ECPShearWall : ShearWallDesign {
 
     /**
      * End-zone (concentrated) vertical steel and ties for ductile walls.
-     * ECP 203-2025 6-8-3-3-3, printed pp.6-91/6-92; ordinary walls return NONE.
+     * ECP 203-2025 6-8-3-3-3, printed; ordinary walls return NONE.
      */
     override fun designBoundaryElements(input: ShearWallInput): Pair<BoundaryElementType, RebarResult?> {
         InputGuard.notNull("input", input)
@@ -471,15 +471,15 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.positive("wallLength", input.wallLength)
         InputGuard.positive("wallThickness", input.wallThickness)
 
-        // ECP 203-2025 6-8-3 (concentrated end steel, ties) applies to ductile walls only (6-8-3-1, p.6-90).
+        // ECP 203-2025 6-8-3 (concentrated end steel, ties) applies to ductile walls only (6-8-3-1).
         // No printed ECP criterion for ordinary walls was found: nothing is designed or shown for them.
         if (input.wallType == WallType.ORDINARY) return Pair(BoundaryElementType.NONE, null)
 
         val Lw = input.wallLength
         val bw = input.wallThickness
-        // End-zone length c/2 (Fig 6-42, p.6-91) is reported from the flexural neutral axis (result.neutralAxisDepth).
+        // End-zone length c/2 (Fig 6-42) is reported from the flexural neutral axis (result.neutralAxisDepth).
 
-        // ECP 203-2025 6-8-3-3-3 (c), printed p.6-91: concentrated vertical steel at each wall end
+        // ECP 203-2025 6-8-3-3-3 (c), printed: concentrated vertical steel at each wall end
         // >= 0.2 % of the gross wall concrete area inside the critical zone (>= 0.1 % outside it).
         // The design section is the base, i.e. inside the critical zone, so 0.2 % governs.
         // Hand check: Lw 4000, bw 300 -> 0.002 x 4000 x 300 = 2400 mm2 per end.
@@ -495,7 +495,7 @@ class ECPShearWall : ShearWallDesign {
         }
         val provAsBe = beBarCount * PI * beBarDia * beBarDia / 4
 
-        // Ties: 6-8-3-3-3 (d), printed p.6-92, refers to the column-tie rule of 6-8-2-2-3 (printed p.6-89, item ي):
+        // Ties: 6-8-3-3-3 (d), printed, refers to the column-tie rule of 6-8-2-2-3 (printed, item ي):
         // s0 = min(8 x smallest bar dia, 24 x tie dia, half the smaller section dimension, 150 mm).
         // Tie diameter rule below is the app's (no printed value read): UNVERIFIED, listed in the patch notes.
         // The 24 x tie-diameter term is not applied (tie diameter undefined): the value is an upper bound on s0.
@@ -634,7 +634,7 @@ class ECPShearWall : ShearWallDesign {
         InputGuard.positive("wallThickness", input.wallThickness)
         InputGuard.positive("wallHeight", input.wallHeight)
 
-        // ECP 203-2025 6-8-3-2 (printed p.6-90): wall thickness >= hu/10, hu = clear storey height.
+        // ECP 203-2025 6-8-3-2: wall thickness >= hu/10, hu = clear storey height.
         // hu is a user input. Not entered => not assessed (ratio 0.0, reported in ShearWallResult.unassessed).
         val hu = input.clearHeight
         if (hu == null || hu <= 0.0) return Pair(true, 0.0)
@@ -642,7 +642,7 @@ class ECPShearWall : ShearWallDesign {
         return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
     }
 
-    /** 6-8-3 covers ductile walls only (6-8-3-1, p.6-90). Flanged/barbell walls: Fig 6-42-b not modelled, so skipped. */
+    /** 6-8-3 covers ductile walls only (6-8-3-1). Flanged/barbell walls: Fig 6-42-b not modelled, so skipped. */
     private fun thicknessRuleApplies(input: ShearWallInput): Boolean =
         input.wallType != WallType.ORDINARY && input.flangeThickness <= 0.0
 
@@ -656,15 +656,15 @@ class ECPShearWall : ShearWallDesign {
      * Maximum spacing: min(L/3, 3t, 450mm).
      */
     /** Minimum vertical steel ratio (total of both faces), ECP 203-2025.
-     *  Ductile walls: 6-8-3-3-1 (printed p.6-91) 0.25 %.
-     *  Ordinary walls: Table 6-14 (printed p.6-62). The stress state (all tension / all compression / bending)
+     *  Ductile walls: 6-8-3-3-1 0.25 %.
+     *  Ordinary walls: Table 6-14. The stress state (all tension / all compression / bending)
      *  needs the flexural check, so the largest of the three rows is used (envelope):
      *  fy = 240: 0.80 %; fy >= 350: 0.45 %. 240 < fy < 350 is not in the table; the 240 row is used. */
     internal fun minVerticalRatio(input: ShearWallInput): Double =
         if (input.wallType != WallType.ORDINARY) 0.0025
         else if (input.fy >= 350.0) 0.0045 else 0.0080
 
-    /** Minimum horizontal steel ratio. Ductile: 6-8-3-3-1/2 (p.6-91) 0.25 %. Ordinary: 6-5-2-2-2 (p.6-62):
+    /** Minimum horizontal steel ratio. Ductile: 6-8-3-3-1/2 0.25 %. Ordinary: 6-5-2-2-2:
      *  0.30 % for fy = 240, 0.25 % for fy >= 350 (240 < fy < 350 not in the clause: 0.30 % used). */
     internal fun minHorizontalRatio(input: ShearWallInput): Double =
         if (input.wallType != WallType.ORDINARY) 0.0025
@@ -685,7 +685,7 @@ class ECPShearWall : ShearWallDesign {
     /**
      * Minimum-steel LAYOUT of the distributed vertical bars (two curtains, one per face).
      * Not a capacity result: flexure is not assessed. Ordinary: Table 6-14 envelope, bars >= 10 mm,
-     * spacing <= 250 mm (6-5-2-2-1, p.6-62). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2, p.6-91).
+     * spacing <= 250 mm (6-5-2-2-1). Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      */
     private fun designVerticalReinforcement(
         input: ShearWallInput, a: Double, d: Double, c: Double
@@ -712,11 +712,11 @@ class ECPShearWall : ShearWallDesign {
 
     /**
      * Minimum-steel LAYOUT of the horizontal bars (two curtains). Shear capacity is not assessed.
-     * Ordinary: 6-5-2-2-2 (p.6-62): bar >= max(8 mm, 0.25 x vertical bar), spacing <= min(15 x vertical bar, 200 mm).
-     * Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2, p.6-91).
+     * Ordinary: 6-5-2-2-2: bar >= max(8 mm, 0.25 x vertical bar), spacing <= min(15 x vertical bar, 200 mm).
+     * Ductile: 0.25 %, bars >= 10 mm, spacing <= 200 mm (6-8-3-3-1/2).
      * Result: bars = bars per metre of wall height (both faces), area per metre of height.
      */
-    /** Ductile-wall Eq 6-65 evaluation (ECP 203-2025 printed p.6-92/6-93), or null when it cannot run. */
+    /** Ductile-wall Eq 6-65 evaluation (ECP 203-2025 printed), or null when it cannot run. */
     internal class WallShearEval(
         val qu: Double, val qc: Double, val alphaC: Double, val hwOverLw: Double,
         val muReq: Double, val cap: Double, var muProv: Double = 0.0, var qumax: Double = 0.0
@@ -780,7 +780,7 @@ class ECPShearWall : ShearWallDesign {
     private fun checkMaxShearCapacity(input: ShearWallInput): Boolean =
         input.shearForce <= maxWallShearKn(input)
 
-    /** Eq 6-65 upper cap qumax <= 0.55 √(fcu/γc) (PDF p.285, printed 6-92), as force in kN with d = 0.8 Lw (no source for d). */
+    /** Eq 6-65 upper cap qumax <= 0.55 √(fcu/γc) (PDF, printed 6-92), as force in kN with d = 0.8 Lw (no source for d). */
     fun maxWallShearKn(input: ShearWallInput): Double =
         ECP2025WallShear.maxShearStress(input.fcu, GAMMA_C) * input.wallThickness * 0.8 * input.wallLength / 1000.0
 

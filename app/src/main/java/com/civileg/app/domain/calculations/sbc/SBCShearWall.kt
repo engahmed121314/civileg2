@@ -225,14 +225,14 @@ class SBCShearWall : ShearWallDesign {
         val mnOk: Boolean, val axialOk: Boolean, val rebar: RebarResult)
     internal class SbcFlex(val result: SbcFlexResult?, val reason: String?)
 
-    /** beta1, SBC 304-CR-18 Table 22.2.2.4.3 (p.181): 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
+    /** beta1, SBC 304-CR-18 Table 22.2.2.4.3: 0.85 up to 28 MPa, 0.85 - 0.05 (f'c - 28)/7 to 55, then 0.65. */
     internal fun sbcBeta1(fc: Double): Double = when {
         fc <= 28.0 -> 0.85
         fc < 55.0 -> 0.85 - 0.05 * (fc - 28.0) / 7.0
         else -> 0.65
     }
 
-    /** Strength reduction factor, Table 21.2.2 columns "Other" (b), (d), (f), p.180. */
+    /** Strength reduction factor, Table 21.2.2 columns "Other" (b), (d), (f). */
     internal fun sbcPhi(epsT: Double, fy: Double): Double {
         val ety = fy / ES
         return when {
@@ -400,7 +400,7 @@ class SBCShearWall : ShearWallDesign {
         val vn = if (ordinary) min(vc + vs, capVn)
                  else min(acv * (alphaC * rootFc + rhoT * fyt) / 1000.0, capVn)
         val phiVn = PHI_SHEAR * vn
-        val ref = if (ordinary) "SBC 304-CR-18 11.5.4 (p.84)" else "SBC 304-CR-18 18.10.4 (p.141)"
+        val ref = if (ordinary) "SBC 304-CR-18 11.5.4" else "SBC 304-CR-18 18.10.4"
         val note = String.format(
             "Wall shear, %s: d = 0.8 lw = %.0f mm, Vn = %.1f kN (cap %.1f kN), phi*Vn(0.75) = %.1f kN vs Vu = %.1f kN. Entered strength used as f'c, lambda = 1.",
             ref, d, vn, capVn, phiVn, vu)

@@ -7,11 +7,11 @@ import kotlin.math.sqrt
 /**
  * Single-reinforcement flexure limits and lever arm per ECP 203-2025 (scanned PDF file-6f2d5588.pdf).
  *
- * Eq 4-4 (PDF p.85, printed 4-5): Mumax = Rmax * fcu * b * d^2 / gamma_c.
- * Table 4-1 (PDF p.86, printed 4-6): Rmax by steel grade (fy MPa): 240 0.214, 350 0.196, 400 0.189, 420 0.186,
+ * Eq 4-4 (PDF, printed 4-5): Mumax = Rmax * fcu * b * d^2 / gamma_c.
+ * Table 4-1 (PDF, printed 4-6): Rmax by steel grade (fy MPa): 240 0.214, 350 0.196, 400 0.189, 420 0.186,
  * 500 0.176, 600 0.165, 700 0.155. For a fy between tabulated grades the next HIGHER grade is used (smaller Rmax,
  * conservative); interpolation is not stated by the code.
- * Eq 4-1/4-2 (PDF p.84-85): Mu = (As fy/gs)(d - a/2), a = (As fy/gs)/((0.67 fcu/gc) b); lever arm z <= 0.95 d (p.85).
+ * Eq 4-1/4-2 (PDF): Mu = (As fy/gs)(d - a/2), a = (As fy/gs)/((0.67 fcu/gc) b); lever arm z <= 0.95 d.
  */
 object ECP2025Flexure {
     const val GAMMA_C = 1.5

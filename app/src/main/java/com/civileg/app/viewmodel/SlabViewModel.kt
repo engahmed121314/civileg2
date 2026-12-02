@@ -169,7 +169,7 @@ class SlabViewModel @Inject constructor(
             // One cover for calc and drawing: the value the engine used for d (SlabDesign.getMinCover).
             val engineCover = if (res.coverMm > 0.0) res.coverMm else com.civileg.app.domain.calculations.CalculationFactory.getSlabDesign(res.code).getMinCover()
             val coverNote = if (res.code == DesignCode.ECP)
-                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13 p.4-72, slab, exposure class ${res.exposureClass}), chosen on the page"
+                "Cover ${engineCover.toInt()} mm is the value used in the calculation (ECP 203-2025 Table 4-13, slab, exposure class ${res.exposureClass}), chosen on the page"
             else "Cover ${engineCover.toInt()} mm is the value used in the calculation"
             return com.civileg.app.utils.ElementDxfDrawings.slabSheet(
                 title = "SLAB ${inputs.type.displayNameEn}",
@@ -193,7 +193,7 @@ class SlabViewModel @Inject constructor(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
                     if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; lap splices are not computed (a bar longer than the 12 m stock length (assumed) is shown without laps)"
-                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1 p.215",
+                    else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1",
                     // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"

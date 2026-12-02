@@ -7,15 +7,15 @@ import kotlin.math.min
  * Story drift and P-delta checks, SBC 301-CR-2018 12.8.6, 12.8.7, 12.12.1 and Table 12-8.
  * Page numbers are the printed page numbers of the supplied SBC 301-CR-2018 PDF (printed page = PDF page - 18).
  *
- *  12.8.6.1 (p.82)   story drift Delta_x = delta_x - delta_(x-1) at the centers of mass
- *  Eq 12-26 (p.82)   delta_x = Cd delta_xe / Ie, delta_xe from an elastic analysis under the design forces
- *  12.12.1 (p.86)    Delta_x <= Delta_a (Table 12-8) for any story
- *  Table 12-8 (p.104) allowable drift ratio Delta_a/hsx by risk category and structure type;
- *                    footnote b: systems solely of moment frames in SDC D/E/F use Delta_a/rho (12.12.1.1, p.86);
+ *  12.8.6.1   story drift Delta_x = delta_x - delta_(x-1) at the centers of mass
+ *  Eq 12-26   delta_x = Cd delta_xe / Ie, delta_xe from an elastic analysis under the design forces
+ *  12.12.1    Delta_x <= Delta_a (Table 12-8) for any story
+ *  Table 12-8 allowable drift ratio Delta_a/hsx by risk category and structure type;
+ *                    footnote b: systems solely of moment frames in SDC D/E/F use Delta_a/rho (12.12.1.1);
  *                    footnote c: no drift limit for single-story structures whose walls accommodate the drift
- *  12.8.7.1 (p.83)   P-delta need not be considered where theta <= 0.10
- *  Eq 12-27 (p.83)   theta = Px Delta Ie / (Vx hsx Cd), Px with no individual load factor exceeding 1.0
- *  Eq 12-28 (p.83)   theta_max = 0.5/(beta Cd) <= 0.25; 12.8.7.5: theta > theta_max means potentially unstable
+ *  12.8.7.1   P-delta need not be considered where theta <= 0.10
+ *  Eq 12-27   theta = Px Delta Ie / (Vx hsx Cd), Px with no individual load factor exceeding 1.0
+ *  Eq 12-28   theta_max = 0.5/(beta Cd) <= 0.25; 12.8.7.5: theta > theta_max means potentially unstable
  *
  * The elastic deflections delta_xe are INPUTS from the structural analysis (12.8.6.5); none is invented here.
  * NOT ASSESSED: torsional amplification Ax (12.8.4.3 to 12.8.4.5), diaphragm deflection (12.12.2), structure
@@ -23,7 +23,7 @@ import kotlin.math.min
  * conservatively; it is a caller input, not a value decided here).
  */
 
-/** Table 12-8 (p.104) rows: allowable story drift ratio Delta_a/hsx for risk category I-II / III / IV. */
+/** Table 12-8 rows: allowable story drift ratio Delta_a/hsx for risk category I-II / III / IV. */
 enum class SbcDriftStructureType(val ratioRiskIorII: Double, val ratioRiskIII: Double, val ratioRiskIV: Double, val label: String) {
     NON_MASONRY_4_STORY_ACCOMMODATING(0.025, 0.020, 0.015, "Structures other than masonry shear wall structures, 4 stories or less, walls designed to accommodate the story drifts"),
     MASONRY_CANTILEVER_SHEAR_WALL(0.010, 0.010, 0.010, "Masonry cantilever shear wall structures"),
@@ -83,7 +83,7 @@ object SbcDrift301 {
         ie: Double,
         structureType: SbcDriftStructureType,
         risk: SbcRiskCategory,
-        /** 12.12.1.1 (p.86): the seismic force-resisting system is solely moment frames in SDC D, E or F. */
+        /** 12.12.1.1: the seismic force-resisting system is solely moment frames in SDC D, E or F. */
         momentFramesOnlyInSdcDef: Boolean,
         /** Redundancy factor rho (12.3.4.2), required when momentFramesOnlyInSdcDef; entered by the user, not invented. */
         rho: Double? = null,
@@ -123,7 +123,7 @@ object SbcDrift301 {
             val driftOk: Boolean? = allowableRatio?.let { ratio <= it }
             val theta = s.px * drift * ie / (s.vx * s.hsxMm * cd)               // Eq 12-27
             val notes = mutableListOf<String>()
-            if (singleStoryNoLimit) notes.add("Table 12-8 footnote c (p.104): no drift limit for a single-story structure whose walls accommodate the drift; 12.12.3 separation is not waived")
+            if (singleStoryNoLimit) notes.add("Table 12-8 footnote c: no drift limit for a single-story structure whose walls accommodate the drift; 12.12.3 separation is not waived")
             val pdeltaOk = if (theta <= 0.10) {
                 notes.add("12.8.7.1: theta <= 0.10, P-delta effects need not be considered")
                 true

@@ -10,7 +10,7 @@ import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Assert.*
 import org.junit.Test
 
-/** ECP 203-2025 Table 4-10 (p. 4-65): values DIVIDED by 0.40 + fy/700 (note b). */
+/** ECP 203-2025 Table 4-10: values DIVIDED by 0.40 + fy/700 (note b). */
 class HordiVerdictAndDeflectionTest {
     private val ss = SlabSupportCondition.SIMPLY_SUPPORTED
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS

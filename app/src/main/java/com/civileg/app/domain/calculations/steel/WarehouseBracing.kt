@@ -54,10 +54,10 @@ object WarehouseBracing {
         var slenderCheck: String? = null
         if (slender != null) {
             if (code == DesignCode.ECP) {
-                // ECP 205 LRFD 2008 Table 2.3 (p.2-8): tension members 300 (K = 1.0 for tension members, 2.2.1.1). The table also lists
+                // ECP 205 LRFD 2008 Table 2.3: tension members 300 (K = 1.0 for tension members, 2.2.1.1). The table also lists
                 // "bracing systems and secondary compression members" at 200; these braces are tension-only, so the tension row is used.
                 slenderCheck = if (slender <= 300.0) "PASS" else "FAIL"
-                lines += "Slenderness L/r(min) = ${f(lengthM * 1000.0)} / ${f(rMin)} = ${f(slender)} vs 300 (ECP 205 LRFD 2008 Table 2.3, p.2-8, tension members) -> $slenderCheck (r from the section model's dimensions, unverified)"
+                lines += "Slenderness L/r(min) = ${f(lengthM * 1000.0)} / ${f(rMin)} = ${f(slender)} vs 300 (ECP 205 LRFD 2008 Table 2.3, tension members) -> $slenderCheck (r from the section model's dimensions, unverified)"
             } else lines += "Slenderness L/r(min) = ${f(lengthM * 1000.0)} / ${f(rMin)} = ${f(slender)} (r from the section model's dimensions; no limit compared)"
         }
 
@@ -72,13 +72,13 @@ object WarehouseBracing {
             lines += "Tension-only, one diagonal active per braced panel: N = H / cos(angle) = ${f(lateralLoadPerPanelKn)} / ${f(cosT, 4)} = ${f(force)} kN (H entered per braced panel)"
             lines += "Axial stress N / A = ${f(force * 1000.0)} / ${f(area)} = ${f(stress)} MPa"
             if (code == DesignCode.ACI || code == DesignCode.ECP) {
-                // ACI selection: AISC 360-10 Section D2, Specification p.16.1-26 (14th ed. Manual): phi 0.90 yield, 0.75 rupture.
-                // ECP selection: ECP 205 LRFD 2008 Section 3.1.1, p.3-1, Eq. 3.1 and 3.2: phi 0.85 yield, 0.70 fracture.
+                // ACI selection: AISC 360-10 Section D2, Specification (14th ed. Manual): phi 0.90 yield, 0.75 rupture.
+                // ECP selection: ECP 205 LRFD 2008 Section 3.1.1, Eq. 3.1 and 3.2: phi 0.85 yield, 0.70 fracture.
                 // LRFD only; N is taken as the entered factored load.
                 val american = code == DesignCode.ACI
                 val phiY = if (american) 0.90 else 0.85
                 val phiU = if (american) 0.75 else 0.70
-                val ref = if (american) "AISC 360-10 D2 (p.16.1-26)" else "ECP 205 LRFD 2008 3.1.1 (p.3-1, Eq. 3.1, 3.2)"
+                val ref = if (american) "AISC 360-10 D2" else "ECP 205 LRFD 2008 3.1.1 (Eq. 3.1, 3.2)"
                 val fy = fyMpa; val fu = fuMpa; val ae = netAreaMm2
                 val missing = listOfNotNull(if (fy == null || fy <= 0.0) "Fy" else null, if (fu == null || fu <= 0.0) "Fu" else null, if (ae == null || ae <= 0.0) "net area Ae" else null)
                 if (missing.isNotEmpty()) {

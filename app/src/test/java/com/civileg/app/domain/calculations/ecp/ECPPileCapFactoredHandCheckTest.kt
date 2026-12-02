@@ -11,7 +11,7 @@ import org.junit.Test
  *   cap 3200x3200; Rmax per pile = 800 + 80*0.9/3.24 = 822.2 kN
  *   CAP-THICK-1 + CAP-SHEAR-1: the thickness iterates to t=700 (d=615): punching 1.2816 vs
  *   1.4132 MPa. The pile row at 900 mm straddles the section at 200+615=815 mm; per the adopted
- *   SBC 304-CR-18 13.4.2.5 rule (printed p.97, labelled literature method - no ECP 203-2025
+ *   SBC 304-CR-18 13.4.2.5 rule (printed, labelled literature method - no ECP 203-2025
  *   pile-cap shear clause located) the fraction is (900-815+300)/600 = 0.6417, so the one-way
  *   demand is 2*822.2*0.6417 = 1055.1 kN -> 0.5362 vs 0.7155 MPa (was 0 under the centre rule).
  *   Flexure: Mu_x=0.7*822.2*2=1151.1 kN.m; K=0.0317, z=584.25 -> As=5664.4 mm2 (prov 6031.9).

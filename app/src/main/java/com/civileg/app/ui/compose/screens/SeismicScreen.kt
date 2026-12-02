@@ -81,12 +81,12 @@ private enum class SeismicCodeOption(val displayName: String, val designCode: De
 }
 
 private fun getSoilTypesForCode(code: SeismicCodeOption): List<SoilType> = when (code) {
-    // ECP 201 defines subsoil classes A to D only (Type 1 spectrum; Farghal notes p.16)
+    // ECP 201 defines subsoil classes A to D only (Type 1 spectrum; Farghal notes)
     SeismicCodeOption.ECP_201 -> listOf(SoilType.A, SoilType.B, SoilType.C, SoilType.D)
     else -> SoilType.entries
 }
 
-/** ECP 201 subsoil descriptions (Table 8-3; Farghal notes p.16): A Rock, B Dense, C Medium, D Loose. */
+/** ECP 201 subsoil descriptions (Table 8-3; Farghal notes): A Rock, B Dense, C Medium, D Loose. */
 private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
     if (code == SeismicCodeOption.ECP_201) {
         val desc = when (soil) {
@@ -99,7 +99,7 @@ private fun soilLabelForCode(code: SeismicCodeOption, soil: SoilType): String =
         "Class ${soil.name} - $desc"
     } else "${soil.displayName} - ${soil.description}"
 
-/** ECP 201 zone label with design ground acceleration ag (Table 8-1; Farghal notes p.14). */
+/** ECP 201 zone label with design ground acceleration ag (Table 8-1; Farghal notes). */
 private fun ecpZoneAg(zone: SeismicZone): Double = when (zone) {
     SeismicZone.ZONE_1 -> 0.10
     SeismicZone.ZONE_2 -> 0.125
@@ -113,7 +113,7 @@ private fun zoneLabelForCode(code: SeismicCodeOption, zone: SeismicZone): String
     if (code == SeismicCodeOption.ECP_201) "${zone.displayName}  (ag = ${ecpZoneAg(zone)}g)"
     else zone.displayName
 
-/** Ct of T1 = Ct x H^0.75 by structural system (ECP 201; Farghal notes p.21). */
+/** Ct of T1 = Ct x H^0.75 by structural system (ECP 201; Farghal notes). */
 private val ECP_CT_OPTIONS = listOf(
     0.075 to "0.075 - RC moment frames",
     0.050 to "0.050 - Shear walls / other systems",
@@ -158,7 +158,7 @@ fun SeismicScreen(
     var totalWeight by remember { mutableStateOf("5000") }
     var importanceFactor by remember { mutableStateOf("1.0") }
     var reductionFactor by remember { mutableStateOf("5.0") }
-    // Ct of T1 = Ct x H^0.75 (ECP 201; Farghal notes p.21) - ECP only
+    // Ct of T1 = Ct x H^0.75 (ECP 201; Farghal notes) - ECP only
     var selectedCt by remember { mutableDoubleStateOf(0.075) }
 
     // ── SBC 301-CR-2018 inputs (Ss, S1, TL come from the code maps and stay blank until entered) ──

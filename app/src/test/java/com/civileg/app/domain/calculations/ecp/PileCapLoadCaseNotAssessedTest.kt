@@ -13,7 +13,7 @@ import org.junit.Test
 
 /**
  * PILE-LF-1: the cap checks use a factored load. The cited combinations for dead plus live service load are
- * ECP 203-2025 Eq [3-1] (printed p.3-2) and SBC 304-CR-18 Table 5.3.1 (printed p.32). The wind and seismic load cases
+ * ECP 203-2025 Eq [3-1] and SBC 304-CR-18 Table 5.3.1. The wind and seismic load cases
  * would need W or E, which PileInput does not carry, so the cap checks are NOT ASSESSED for them: flagged, shown on the
  * sheet as N/A, left out of the utilisation. The D+L case keeps its checks.
  *

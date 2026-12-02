@@ -141,7 +141,7 @@ fun ProfessionalStairDrawing(
     val dwgNetTitle = stringResource(R.string.st_dwg_net_title)
     val dwgMainFmt = stringResource(R.string.st_dwg_main)
     val dwgDistFmt = stringResource(R.string.st_dwg_dist)
-    // The 10 phi end hook is the ECP 203-2025 Fig 4-24 rule (El-Leithy). No hook rule is verified for ACI or SBC,
+    // The 10 phi end hook is the ECP 203-2025 Fig 4-24 rule (the design reference). No hook rule is verified for ACI or SBC,
     // so hooks are drawn and described only on ECP drawings.
     val hooksVerified = designCode == DesignCode.ECP
     val dwgNotBars = stringResource(if (hooksVerified) R.string.st_dwg_not_bars else R.string.st_dwg_not_bars_nohook)
@@ -387,7 +387,7 @@ private fun DrawScope.drawStairFlightSection(
         val off = (cover + mainRebarDia / 2.0).toFloat() * scale.coerceAtLeast(0.01f)
         val offPx = max(off, 4f)
         drawLine(RebarBlue, along(offPx, 0f), along(offPx, 1f), strokeWidth = max(mainRebarDia.toFloat() * scale, 3f), cap = StrokeCap.Round)
-        // End hooks: main bar bent up into both supports (El-Leithy Stairs p.15, p.17), 90 deg, extension 10 phi
+        // End hooks: main bar bent up into both supports (the design reference Stairs), 90 deg, extension 10 phi
         // (ECP 203-2025 Fig 4-24, printed 4-54). Drawn along the slab normal toward the top face, at least 6 px.
         val hookPx = max(10f * mainRebarDia.toFloat() * scale, 6f)
         if (hooksVerified) for (f in floatArrayOf(0f, 1f)) {
@@ -1174,7 +1174,7 @@ private fun DrawScope.drawPlanView(
                 strokeWidth = max(mainRebarDia.toFloat() * planScale * 0.06f, 1.2f),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 4f), 0f)
             )
-            // End hooks (El-Leithy Stairs p.15, p.17: main bar bent into both supports;
+            // End hooks (the design reference Stairs: main bar bent into both supports;
             // ECP 203-2025 Fig 4-24, printed 4-54: hook extension 10 phi). Short tick, scaled, min 4 px.
             if (hooksVerified) {
                 val hook = max(10f * mainRebarDia.toFloat() * planScale, 4f)
@@ -1295,7 +1295,7 @@ private fun DrawScope.drawReinforcementScheduleTable(
         tableW * 0.08f,  // Mark
         tableW * 0.10f,  // Diameter
         tableW * 0.12f,  // Spacing
-        tableW * 0.28f,  // Shape (ECP 203-2025 Fig 4-24, printed 4-54; El-Leithy Stairs pp.15,17,20)
+        tableW * 0.28f,  // Shape (ECP 203-2025 Fig 4-24, printed 4-54; the design reference Stairs)
         tableW * 0.18f,  // Length
         tableW * 0.10f,  // No.
         tableW * 0.14f   // Weight

@@ -71,7 +71,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         if (input.supportCase == WaffleSlabDesign.SupportCase.UNSPECIFIED) return WaffleSlabDesign.notAssessed("Select the support case explicitly: beams or columns")
         if (input.supportCase != WaffleSlabDesign.SupportCase.ON_BEAMS) {
-            return WaffleSlabDesign.notAssessed("slab carried directly on columns: El-Leithy p.307 needs a drop panel and a flat-slab analysis, which is not implemented; punching, head steel and rib design are not assessed")
+            return WaffleSlabDesign.notAssessed("slab carried directly on columns: the design reference needs a drop panel and a flat-slab analysis, which is not implemented; punching, head steel and rib design are not assessed")
         }
         return com.civileg.app.domain.calculations.base.WaffleBeamDesign.run(
             this, input
@@ -105,7 +105,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         InputGuard.notNull("loadCombination", loadCombination)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        // Concrete-only shear is permitted only inside the depth limit of 4-2-2-1-6(د)(2) p.4-23.
+        // Concrete-only shear is permitted only inside the depth limit of 4-2-2-1-6(د)(2).
         // The printed clause says half the stem width (عرض الجذع), whichever is larger: the stem is the rib web.
         val toppingMm = maxOf(toppingThickness, 0.0)
         val stemWidthMm = ribWidth
@@ -114,7 +114,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
         val shearEligible = com.civileg.app.domain.calculations.ecp.ECP2020JoistRules
             .concreteOnlyGeometryEligible(ribHeight, toppingMm, stemWidthMm)
         val shearInadmissible: String? = if (shearEligible) null else
-            "Rib shear NOT ASSESSED: ECP 203-2025 4-2-2-1-6(د)(2) p.4-23 permits concrete-only shear design of a hollow-block rib only when the depth does not exceed max(250 mm, 2.5 x flange thickness, stem width/2) = ${"%.0f".format(shearLimitMm)} mm, and this rib is ${"%.0f".format(ribHeight)} mm. Next step: design shear links for the rib, or bring the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(ribHeight)} mm. None of these is designed on this page"
+            "Rib shear NOT ASSESSED: ECP 203-2025 4-2-2-1-6(د)(2) permits concrete-only shear design of a hollow-block rib only when the depth does not exceed max(250 mm, 2.5 x flange thickness, stem width/2) = ${"%.0f".format(shearLimitMm)} mm, and this rib is ${"%.0f".format(ribHeight)} mm. Next step: design shear links for the rib, or bring the rib depth to ${"%.0f".format(shearLimitMm)} mm or less, or widen the rib web so that half of it reaches ${"%.0f".format(ribHeight)} mm. None of these is designed on this page"
         val fc = fcu / GAMMA_C  // engine's own concrete strength for the rectangular block
         // totalLoad is the FACTORED area load in kN/m2 (design() factors it once); see WaffleRibCalc
         return com.civileg.app.domain.calculations.base.WaffleRibCalc.design(
@@ -125,7 +125,7 @@ class ECPWaffleSlabDesign : WaffleSlabDesign {
             com.civileg.app.domain.calculations.base.WaffleRibCalc.Shear(
                 { d, _, _, _ -> 0.16 * sqrt(fcu / GAMMA_C) * ribWidth * d / 1000.0 },
                 1.0,
-                "ECP 203-2025 Eq 4-29 p.4-19: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi; QR = qcu bw d as El-Leithy p.121",
+                "ECP 203-2025 Eq 4-29: qcu = 0.16 sqrt(fcu/gc), concrete alone, no phi; QR = qcu bw d as the design reference",
                 inadmissible = shearInadmissible
             ),
             "Rib shear is not computed: no sourced concrete-shear procedure is implemented for this code's ribs, so the rib cannot be accepted",

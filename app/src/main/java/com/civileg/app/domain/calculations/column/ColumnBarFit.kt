@@ -9,19 +9,19 @@ import kotlin.math.max
  * Relationship between bar diameter and bar count for a column section, per selected code.
  *
  * Every limit carries its source (book page, edition). A limit without a source is not in this file.
- *  - El-Leithy, Design of Short Columns, p.5: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
+ *  - the design reference, Design of Short Columns: bar dia 12..25 mm from the table 12,16,18,20,22,25; bars on the outer
  *    perimeter only; clear spacing at most 250 and at least 70 mm; one bar in every corner; 4 bars at least (rectangular),
  *    6 (circular); the number of bars of each diameter is even and symmetric about the C.G.
- *  - El-Leithy p.4: steel ratio at most 4% (interior column); ECP 203-2025 p.6-55 gives 4% / 5% / 6% by position.
- *  - SBC 304-CR 2018 10.6.1.1 (p.78): 1% to 8% of Ag. 10.7.3.1 (p.78): 4 bars in rectangular ties, 6 in spirals/circular.
- *  - SBC 304-CR 2018 25.2.3 (p.201): clear spacing at least the greatest of 40 mm, 1.5 db and 4/3 dagg.
- * The even, symmetric count is the app's drawing rule (El-Leithy p.5); SBC 304 itself does not ask for it.
+ *  - the design reference: steel ratio at most 4% (interior column); ECP 203-2025 gives 4% / 5% / 6% by position.
+ *  - SBC 304-CR 2018 10.6.1.1: 1% to 8% of Ag. 10.7.3.1: 4 bars in rectangular ties, 6 in spirals/circular.
+ *  - SBC 304-CR 2018 25.2.3: clear spacing at least the greatest of 40 mm, 1.5 db and 4/3 dagg.
+ * The even, symmetric count is the app's drawing rule (the design reference); SBC 304 itself does not ask for it.
  */
 object ColumnBarFit {
 
     enum class Code { ECP, SBC_ACI }
 
-    /** Diameters allowed by El-Leithy p.5. */
+    /** Diameters allowed by the design reference. */
     val DIAMETERS = listOf(12, 16, 18, 20, 22, 25)
 
     data class Input(
@@ -61,7 +61,7 @@ object ColumnBarFit {
     private fun maxClear(code: Code): Double? = if (code == Code.ECP) 250.0 else null
 
     private fun ratioLimits(code: Code): Pair<Double, Double> =
-        if (code == Code.ECP) Pair(0.0, 4.0) else Pair(1.0, 8.0)   // El-Leithy p.4 / ECP p.6-55 interior; SBC 10.6.1.1
+        if (code == Code.ECP) Pair(0.0, 4.0) else Pair(1.0, 8.0)   // the design reference / ECP interior; SBC 10.6.1.1
 
     private fun minBars(code: Code, circular: Boolean) = if (circular) 6 else 4
 
@@ -82,7 +82,7 @@ object ColumnBarFit {
         }
     }
 
-    /** Smallest count that keeps clear spacing <= the maximum (El-Leithy p.5, ECP only). */
+    /** Smallest count that keeps clear spacing <= the maximum (the design reference, ECP only). */
     fun minCountForMaxSpacing(i: Input, d: Int): Int {
         val mx = maxClear(i.code) ?: return 0
         val edge = i.coverMm + i.tieDiaMm + d / 2.0
@@ -108,26 +108,26 @@ object ColumnBarFit {
         val asProv = n * a
         val rho = asProv / ag * 100.0
         val (rMin, rMax) = ratioLimits(i.code)
-        val src = if (i.code == Code.ECP) "El-Leithy Design of Short Columns p.5 / ECP 203-2025 p.6-55" else "SBC 304-CR 2018 25.2.3 p.201"
+        val src = if (i.code == Code.ECP) "the design reference Design of Short Columns / ECP 203-2025" else "SBC 304-CR 2018 25.2.3"
         val notes = mutableListOf<String>()
         var countErr: String? = null
         var diaErr: String? = null
 
-        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm (El-Leithy Design of Short Columns p.5)."
+        if (d !in DIAMETERS) diaErr = "Bar diameter ${d} mm is not in the table 12, 16, 18, 20, 22, 25 mm (the design reference Design of Short Columns)."
         if (n < minBars(i.code, i.circular))
             countErr = "At least ${minBars(i.code, i.circular)} bars are required for a ${if (i.circular) "circular" else "rectangular"} column (" +
-                (if (i.code == Code.ECP) "El-Leithy p.5" else "SBC 304-CR 2018 10.7.3.1 p.78") + ")."
+                (if (i.code == Code.ECP) "the design reference" else "SBC 304-CR 2018 10.7.3.1") + ")."
         else if (n % 2 != 0)
-            countErr = "The number of bars must be even and symmetric about the C.G. (El-Leithy Design of Short Columns p.5): use ${n + 1}."
+            countErr = "The number of bars must be even and symmetric about the C.G. (the design reference Design of Short Columns): use ${n + 1}."
         else if (n > maxFit)
             countErr = "$n bars of dia $d mm do not fit: the perimeter takes at most $maxFit at ${"%.0f".format(mc)} mm clear spacing ($src)."
         else if (mx != null && n < minForSpacing)
-            countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars (El-Leithy p.5): use at least $minForSpacing."
+            countErr = "$n bars of dia $d mm leave more than ${"%.0f".format(mx)} mm clear between bars (the design reference): use at least $minForSpacing."
         if (countErr == null && rho > rMax + 1e-9)
             countErr = "Steel ratio ${"%.2f".format(rho)}% is above the ${"%.0f".format(rMax)}% maximum (" +
-                (if (i.code == Code.ECP) "El-Leithy p.4 / ECP 203-2025 p.6-55" else "SBC 304-CR 2018 10.6.1.1 p.78") + ")."
+                (if (i.code == Code.ECP) "the design reference / ECP 203-2025" else "SBC 304-CR 2018 10.6.1.1") + ")."
         if (countErr == null && rho < rMin - 1e-9)
-            countErr = "Steel ratio ${"%.2f".format(rho)}% is below the ${"%.0f".format(rMin)}% minimum (SBC 304-CR 2018 10.6.1.1 p.78)."
+            countErr = "Steel ratio ${"%.2f".format(rho)}% is below the ${"%.0f".format(rMin)}% minimum (SBC 304-CR 2018 10.6.1.1)."
         if (countErr == null && asProv + 1e-6 < i.asRequiredMm2)
             countErr = "$n bars of dia $d mm give ${"%.0f".format(asProv)} mm2, less than the required ${"%.0f".format(i.asRequiredMm2)} mm2: use at least $forArea."
 

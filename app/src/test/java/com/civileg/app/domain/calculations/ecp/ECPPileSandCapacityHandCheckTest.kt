@@ -7,9 +7,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * PILE-SAND-1: sand shaft and tip from El-Leithy, Deep Foundations (2016):
- *  p.41 shaft Fs = K_HC * sigma' * tan(3/4 phi), sigma' at mid length (p.42), K_HC table 4-6 p.45
- *  p.41 tip qb = q * Nq, Nq table 4-5 p.45 (phi' 25/30/35/40 -> 15/30/75/150), phi' = (phi+40)/2 driven, phi-3 bored.
+ * PILE-SAND-1: sand shaft and tip from the design reference, Deep Foundations (2016):
+ * shaft Fs = K_HC * sigma' * tan(3/4 phi), sigma' at mid length, K_HC table 4-6
+ * tip qb = q * Nq, Nq table 4-5 (phi' 25/30/35/40 -> 15/30/75/150), phi' = (phi+40)/2 driven, phi-3 bored.
  * Inputs: D 0.6 m, L 15 m, gamma 18, water table 5 m, embedment 1.5 (factor 0.5), area 0.282743 m2, perimeter 1.884956 m.
  *   sigma'(7.5) = 18*5 + 8.19*2.5 = 110.475;  sigma'(15) = 18*5 + 8.19*10 = 171.9
  * BORED phi 30: K_HC 0.7, tan(22.5 deg)=0.414214 -> Fs 32.032 kPa, Qs 905.688 kN; phi' 27 -> Nq 15+15*2/5 = 21;

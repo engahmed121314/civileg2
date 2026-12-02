@@ -14,7 +14,7 @@ class WrapNoteTest {
 
     @Test
     fun noLineExceedsLimitUnlessOneWordDoes() {
-        val text = "Top bars cover to cover plus one 90 degree hook, no cut-off. Src: El-Leithy p.138/139"
+        val text = "Top bars cover to cover plus one 90 degree hook, no cut-off. Src: the design reference"
         val lines = wrapNote(text, 30)
         assertTrue(lines.all { it.length <= 30 })
         assertEquals(text, lines.joinToString(" "))

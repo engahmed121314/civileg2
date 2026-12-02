@@ -218,7 +218,7 @@ class BeamViewModel @Inject constructor(
                 *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
                 *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
                 "Cover 50 mm is the page default, not a verified exposure class",
-                "Bar values: SBC 304-CR-2018 Table 25.3.2 p.212 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1 p.211, Table 25.5.2.1 p.215 (lap 1.3 ld)",
+                "Bar values: SBC 304-CR-2018 Table 25.3.2 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm), Table 25.3.1, Table 25.5.2.1 (lap 1.3 ld)",
                 "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed); cylinder strength taken as 0.8 fcu (assumption)",
                 "Support zone length from the calc when given, else L/4 (derived)",
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"

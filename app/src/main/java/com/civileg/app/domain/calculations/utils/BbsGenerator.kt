@@ -425,7 +425,7 @@ object BbsGenerator {
         // 01 - Stem vertical bars, inner + outer face
         val vertPerFace = (((lengthMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
         val vertCount = vertPerFace * 2
-        // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed p.4-52, L hook:
+        // Straight length from top cover to bottom cover of the wall + one 12 phi hook leg at the base end (ECP 203-2025 Table 4-7, printed, L hook:
         // leg 12 phi, bend arc not added). The old "+ 40 d anchorage" was an unsourced constant that also double-counted the base depth already inside H.
         val vertStraight = heightMm - 2 * coverMm
         val vertLength = vertStraight + 12 * stemDia
@@ -488,7 +488,7 @@ object BbsGenerator {
     /**
      * Bar Bending Schedule for a flat slab panel, SOURCE-SUPPORTED ROWS ONLY.
      *
-     * Sources (El-Leithy, Flat Slabs notes, p.65 no drop, pp.67-68 with drop):
+     * Sources (the design reference, Flat Slabs notes no drop with drop):
      *  - bottom steel: 0.5 As runs continuous over the full span (scheduled here); the other 0.5 As is bent up at 0.125 L
      *    (bent length not established: withheld, see [flatSlabBbsWithheld]);
      *  - top steel over the column, no drop: column strip 0.30 Ln and field strip 0.22 Ln each side of the column face,
@@ -507,7 +507,7 @@ object BbsGenerator {
         columnWidthMm: Double = 0.0,
         columnDepthMm: Double = 0.0,
         hasDrop: Boolean = false,
-        /** false for SBC / ACI: the lengths below are El-Leithy (ECP) detailing; no SBC 304 bar-cutoff rule (8.7.4.1.3) is implemented, so no schedule is issued. */
+        /** false for SBC / ACI: the lengths below are the design reference (ECP) detailing; no SBC 304 bar-cutoff rule (8.7.4.1.3) is implemented, so no schedule is issued. */
         sourceSupported: Boolean = true
     ): List<BbsEntry> {
         if (!sourceSupported) return emptyList()
@@ -576,11 +576,11 @@ object BbsGenerator {
 
     /** What [generateFlatSlabBbs] leaves out because no source gives the length. Non-empty = the schedule is INCOMPLETE. */
     fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean, sourceSupported: Boolean = true): List<String> {
-        if (!sourceSupported) return listOf(fsT("جميع القضبان: الأطوال المستقيمة من تفصيل El-Leithy (ECP)؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the straight lengths are El-Leithy (ECP) detailing; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
+        if (!sourceSupported) return listOf(fsT("جميع القضبان: الأطوال المستقيمة من تفصيل the design reference (ECP)؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the straight lengths are the design reference (ECP) detailing; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
         val out = mutableListOf(fsT("خطاطيف نهايات جميع القضبان: طول الخطاف غير مثبت (أطوال مستقيمة فقط)", "End hooks of all bars: hook length not established (straight lengths only)"), fsT("النصف المكسّح (0.5 As عند 0.125 L) من القضبان السفلية: طول الكسح غير مثبت", "Bent-up half (0.5 As at 0.125 L) of the bottom bars: bent length not established"))
         if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
         if (hasDrop) {
-            out.add(fsT("القضبان العلوية والسفلية لشريط العمود مع لوحة السقوط: أطوال الامتداد والتثبيت غير مثبتة (El-Leithy pp.67-68 لا تعطي أطوالًا)", "Column-strip top and bottom bars with a drop panel: extension and anchorage lengths not established (El-Leithy pp.67-68 give no lengths)"))
+            out.add(fsT("القضبان العلوية والسفلية لشريط العمود مع لوحة السقوط: أطوال الامتداد والتثبيت غير مثبتة (the design reference لا تعطي أطوالًا)", "Column-strip top and bottom bars with a drop panel: extension and anchorage lengths not established (the design reference give no lengths)"))
             out.add(fsT("قضبان U بمقدار 0.5 As كحد أدنى في لوحة السقوط: الطول غير مثبت", "Min 0.5 As U-bars in the drop panel: length not established"))
         }
         return out
@@ -848,8 +848,8 @@ object BbsGenerator {
      * designation strings (for example `8O16`).
      *
      * Longitudinal bottom bars run the full footing length; transverse bottom bars run the footing width. Bottom and transverse bars are straight, L or B minus 2 cover (no hooks).
-     * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (El-Leithy
-     * Shallow Foundations p.138/139/163, ECP 203-2025 Table 4-7 p.4-52). lengthA = straight length, lengthB = hook tail.
+     * The top mat (mark after the longitudinal bottom bars) is cover to cover plus ONE hook per bar, no 9d end hooks: see [CombinedTopBar] (the design reference
+     * Shallow Foundations, ECP 203-2025 Table 4-7). lengthA = straight length, lengthB = hook tail.
      */
     fun generateCombinedFootingBbs(
         mark: String,
@@ -871,7 +871,7 @@ object BbsGenerator {
             val count = match.groupValues[1].toIntOrNull() ?: return
             val dia = match.groupValues[2].toIntOrNull() ?: return
             if (count <= 0 || dia <= 0 || barLengthMm <= 0.0) return
-            val total = barLengthMm  // straight bar as placed (L or B minus 2 cover); no hook: El-Leithy draws these bars without one
+            val total = barLengthMm  // straight bar as placed (L or B minus 2 cover); no hook: the design reference draws these bars without one
             entries.add(
                 BbsEntry(
                     memberMark = mark,

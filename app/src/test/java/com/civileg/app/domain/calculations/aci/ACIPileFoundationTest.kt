@@ -40,7 +40,7 @@ class ACIPileFoundationTest {
     }
 
     // ---------------------------------------------------------------
-    // 1. Clay and sand: El-Leithy "Deep Foundations" method (PILE-GEO-1, commit 906f7053).
+    // 1. Clay and sand: the design reference "Deep Foundations" method (PILE-GEO-1, commit 906f7053).
     //    The earlier API-alpha / beta tests described the engine before that commit and were
     //    deleted: the API psi curve, "bored = 0.7 x driven" and the legacy water-table factor on
     //    clay/sand no longer exist in the engine (clay/sand take the water table through the effective stress).

@@ -510,7 +510,7 @@ class SBCAdvancedBeam {
         val codeNotes = mutableListOf<String>()
         val fcPrime = 0.8 * fcu
 
-        // Bars by the web width in rows: clear spacing and layer gap per SBC 304-CR 2018 25.2.1 and 25.2.2 p.201 (BeamBarLayout).
+        // Bars by the web width in rows: clear spacing and layer gap per SBC 304-CR 2018 25.2.1 and 25.2.2 (BeamBarLayout).
         // No count cap (the old coerceIn(2, 12) could provide less steel than required).
         val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, layoutWidth, astRequired, SBC_COVER_CORROSIVE + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 8)
         val selectedBarDia = pick.dia.toDouble()
@@ -674,7 +674,7 @@ class SBCAdvancedBeam {
         codeNotes.add("SBC 304 §18.10.4: Min vertical reinf = ${"%.0f".format(minVertReinfPerFace)} mm²/m per face")
 
         // اختيار سيخ الشد الرئيسي
-        // Bars by the beam width in rows (BeamBarLayout, SBC 304-CR 2018 25.2.1 and 25.2.2 p.201); no count cap
+        // Bars by the beam width in rows (BeamBarLayout, SBC 304-CR 2018 25.2.1 and 25.2.2); no count cap
         // (the old coerceIn(2, 8) could provide less steel than required). More than one row moves the steel centroid:
         // d is reduced by that shift and the design is run again with it.
         val pick = BeamRowFit.select(BeamBarLayout.Code.SBC_ACI, width, astRequired, SBC_COVER_CORROSIVE + 10.0, SBC_BAR_DIAMETERS.map { it.toInt() }, 6)
@@ -1736,7 +1736,7 @@ class SBCAdvancedBeam {
             if (dia == selectedDia) continue
 
             val area = PI * dia * dia / 4.0
-            // Laid out by the width: SBC 304-CR 2018 25.2.1 and 25.2.2 p.201 (BeamBarLayout); no count cap.
+            // Laid out by the width: SBC 304-CR 2018 25.2.1 and 25.2.2 (BeamBarLayout); no count cap.
             // More than one row moves the steel centroid, so d for this alternative is reduced by that shift.
             val numBars = ceil(astRequired / area - 1e-9).toInt().coerceAtLeast(2)
             val asProv = numBars * area

@@ -9,7 +9,7 @@ import com.civileg.app.domain.calculations.aci.ACIDoublyReinforcedBeam
  * The calculation is the one in [ACIDoublyReinforcedBeam]: tension-controlled limit c = 0.375 d (eps_t = 0.005), beta1 and stress
  * block 0.85 f'c, compression steel stress fs' = min(fy, Es eps's) with the displaced concrete netted out, section capacity by
  * equilibrium solved for c, phi from the net tensile strain (0.65 to 0.9), bars laid out by width in rows (BeamBarLayout, SBC 304-CR 2018
- * 25.2.1 and 25.2.2 p.201 clear spacing; the 3-row cap is an app limit).
+ * 25.2.1 and 25.2.2 clear spacing; the 3-row cap is an app limit).
  *
  * Not checked against a printed SBC 304 page by this engine: clause numbers are from recall, so they are NOT cited here.
  * App rule: the input is the cube strength fcu and f'c = 0.8 fcu (the same conversion as SBCBeam); the result's K is Mu / (fcu b d^2).

@@ -20,7 +20,7 @@ import org.junit.Test
  *     -> As,bot = 11744.7 mm2 (117.45 cm2) -> 31Phi22 (11784.1 mm2)
  *   zero-shear x0 = 4.71, M(x0) = +1331 kNm sagging -> NO top steel
  *   transverse: mu = 229.38 kNm/m -> min-governed 2234.4 mm2/m x 7.85m = 17539.8 mm2 -> 69Phi18
- *   one-way shear at d/2 (ECP 203-2025 Fig 6-33a, printed p.6-72): w = 242.6448*3.15 = 764.3 kN/m, x = 2.525 - 0.3575 = 2.1675 m, Vu = 1656.6 kN (left of col1; at d it was 1383.4) vs Vc = 0.16*sqrt(25/1.5)*3150*715/1000
+ *   one-way shear at d/2 (ECP 203-2025 Fig 6-33a, printed): w = 242.6448*3.15 = 764.3 kN/m, x = 2.525 - 0.3575 = 2.1675 m, Vu = 1656.6 kN (left of col1; at d it was 1383.4) vs Vc = 0.16*sqrt(25/1.5)*3150*715/1000
  *     = 1471.2 kN (ECP 203-2025 Eq 4-29, printed 4-25) -> FAILS, so the case is not safe
  *   punching col1: bo = 4460, net = 3600-242.64*1.2432 = 3298.3 kN
  *     -> 1.0343 MPa vs 1.2901 MPa (Eq 4-46-c governs, printed 4-28 area) -> safe

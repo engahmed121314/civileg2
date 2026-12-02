@@ -13,7 +13,7 @@ import org.junit.Test
  *   min steel Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(25)/360, 1.1/360, 0.0015) = 0.003125
  *   As,bottom = max(1390, 0.003125*2300*415) = 2984 mm2 = 29.83 cm2
  *   As,top = 8240 mm2 = 82.40 cm2 ; As,trans = 1296.9 mm2/m = 12.97 cm2/m
- *   one-way Vu at d/2 from col2 inner face (ECP 203-2025 Fig 6-33a, printed p.6-72): x = 4.4182 - 0.2075 = 4.2107, V = 578.94*4.2107 - 1500 = 937.7 kN (inner col1 side 848.3); at d it was 817.6. Vc = 0.16*sqrt(25/1.5)*2300*415/1000 = 623.5 kN (fails, warned)
+ *   one-way Vu at d/2 from col2 inner face (ECP 203-2025 Fig 6-33a, printed): x = 4.4182 - 0.2075 = 4.2107, V = 578.94*4.2107 - 1500 = 937.7 kN (inner col1 side 848.3); at d it was 817.6. Vc = 0.16*sqrt(25/1.5)*2300*415/1000 = 623.5 kN (fails, warned)
  *   transverse bars = total 1296.9*5.7 = 7392 mm2 spread along the length -> 49 Phi14 (was 12 Phi16 before the fix)
  *   steel weight = 648 kg (was 468 t: mm-vs-m slip, x1000)
  */
@@ -64,19 +64,19 @@ class ECPCombinedFootingHandCheckTest {
     }
 
     @Test fun steelWeightInKg() {
-        // One bar length for weight, sheet and BBS: the bar as placed, L - 2 cover and B - 2 cover, straight (no 9d hooks; El-Leithy draws no hook on these bars).
+        // One bar length for weight, sheet and BBS: the bar as placed, L - 2 cover and B - 2 cover, straight (no 9d hooks; the design reference draws no hook on these bars).
         // Bottom 20 Phi14 x 5.55 m + transverse 49 Phi14 x 2.15 m = 3078.8e-6*5.55*7850 + 7543.0e-6*2.15*7850 = 134.1 + 127.3 = 261.4 kg
         // (before: 5.70 m and 2.30 m full size, 274.0 kg).
         // Top mat 22 Phi22 (8362.9 mm2, selectFootingBars for As 8240) cover to cover + one 12 phi hook (CombinedTopBar):
         // L = 5700 - 2*75 = 5550 mm, hook 12*22 = 264 mm, 22 x 5.814 m = 127.9 m x 380.13e-6 x 7850 = 381.7 kg. Total 261.4 + 381.7 = 643.1 kg.
         assertEquals(5550.0, r.topBarLength, 1e-6)
         assertEquals(264.0, r.topBarHookLength, 1e-6)
-        assertTrue(r.topLengthSource.contains("El-Leithy"))
+        assertTrue(r.topLengthSource.contains("the design reference"))
         assertEquals(643.1, r.steelWeight, 1.0)
     }
 
     @Test fun rigidFootingConditionIsGatedNotHidden() {
-        // ECP 203-2025 6-7-3-2 (printed p.6-74): linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
+        // ECP 203-2025 6-7-3-2: linear pressure needs Kr >= 0.5 or spacing < 1.75/beta, both need the soil modulus (not an input).
         assertEquals(listOf(ECPCombinedFooting.RIGIDITY_NOT_ASSESSED), r.assessmentIncomplete)
         // The gate never turns a computed failure into pending: the one-way shear failure above still gives isSafe = false.
         assertFalse(r.isSafe)

@@ -10,15 +10,15 @@ import kotlin.math.sqrt
  * Wind loads on enclosed buildings, MWFRS, Directional Procedure, per SBC 301-CR-2018 (the Saudi Loading Code, 2018 edition).
  * Page numbers are the printed page numbers of the supplied PDF (printed page = PDF page - 18).
  *
- *  Eq 27-1 qz = 0.613 Kz Kzt Kd V^2 (N/m2)                          p.250 (27.3.2.1)
- *  Table 26-1 Kd = 0.85 for buildings                                p.241
- *  Table 26-2 exposure constants (alpha, zg, ...)                    p.241
- *  Table 27-2 / note 1 Kz = 2.01 (z/zg)^(2/alpha), z < 5 m uses 5 m  p.253
- *  26.9.1, 26.9.4 rigid G = 0.85                                     p.238-239
- *  26.9.5 Eq 26-12 to 26-18 flexible Gf                              p.239
- *  Table 26-3 GCpi = +-0.18 enclosed, +-0.55 partially enclosed      p.241
- *  Figure 27-2 Cp: windward 0.8 (qz), leeward -0.5/-0.3/-0.2 for L/B 0-1/2/>=4 (qh), side -0.7 (qh), roof table (qh)   p.255
- *  27.1.5.1 minimum 0.8 kN/m2 on wall area and 0.4 kN/m2 on projected roof area   p.249
+ *  Eq 27-1 qz = 0.613 Kz Kzt Kd V^2 (N/m2) (27.3.2.1)
+ *  Table 26-1 Kd = 0.85 for buildings
+ *  Table 26-2 exposure constants (alpha, zg, ...)
+ *  Table 27-2 / note 1 Kz = 2.01 (z/zg)^(2/alpha), z < 5 m uses 5 m
+ *  26.9.1, 26.9.4 rigid G = 0.85
+ *  26.9.5 Eq 26-12 to 26-18 flexible Gf
+ *  Table 26-3 GCpi = +-0.18 enclosed, +-0.55 partially enclosed
+ *  Figure 27-2 Cp: windward 0.8 (qz), leeward -0.5/-0.3/-0.2 for L/B 0-1/2/>=4 (qh), side -0.7 (qh), roof table (qh)
+ *  27.1.5.1 minimum 0.8 kN/m2 on wall area and 0.4 kN/m2 on projected roof area
  *
  * Not covered here (NOT ASSESSED): the ultimate wind speed map/city values (26.5, entered by the user), topographic Kzt computation
  * (user input), components and cladding, open and monoslope buildings, domes and arches, across-wind and torsional cases.
@@ -96,7 +96,7 @@ object SbcWind301 {
         return minOf(w, lee)
     }
 
-    /** Gf for flexible buildings, Eq 26-12 to 26-18 (p.239). Lengths in m, n1 in Hz, beta as a fraction (0.02 = 2%). */
+    /** Gf for flexible buildings, Eq 26-12 to 26-18. Lengths in m, n1 in Hz, beta as a fraction (0.02 = 2%). */
     fun gustFlexible(exposure: SbcExposure, v: Double, h: Double, bAcross: Double, lAlong: Double, n1: Double, beta: Double): Double {
         val zb = maxOf(0.6 * h, exposure.zMin)
         val iz = exposure.c * (10.0 / zb).pow(1.0 / 6.0)

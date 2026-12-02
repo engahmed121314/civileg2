@@ -24,11 +24,11 @@ import kotlin.math.sqrt
  *
  * Source: SBC 304-CR-2018 (the supplied PDF, file-4c09ba8e), which reproduces ACI 318-14 in SI with the same clause
  * numbers. Printed page = PDF page - 19. Clauses used:
- *  8.2.4 (p.52) drop panel, 8.3.1.1 + Table 8.3.1.1 (p.52, p.69) minimum thickness, 8.3.3.1 (p.53) eps_t >= 0.004,
- *  8.4.1.5 (p.51) column strip, 8.4.2.3.2 (p.51) gamma_f, 8.4.4.2.2 (p.52) gamma_v, 8.5.2.2 (p.53) drop thickness in Mn,
- *  Table 8.6.1.1 minimum steel, 8.7.2.2 maximum spacing, Table 8.7.7.1.2 (p.63) stud layout,
- *  8.10.2 (p.56-57) DDM limits, 8.10.3.2 (p.57) Mo, 8.10.4.1 / Table 8.10.4.2 (p.57, p.63) distribution,
- *  Tables 8.10.5.1 / 8.10.5.2 / 8.10.5.5 (p.63-64) column strip shares, 8.10.7.2 / 8.10.7.3 (p.58) moment to column,
+ *  8.2.4 drop panel, 8.3.1.1 + Table 8.3.1.1 minimum thickness, 8.3.3.1 eps_t >= 0.004,
+ *  8.4.1.5 column strip, 8.4.2.3.2 gamma_f, 8.4.4.2.2 gamma_v, 8.5.2.2 drop thickness in Mn,
+ *  Table 8.6.1.1 minimum steel, 8.7.2.2 maximum spacing, Table 8.7.7.1.2 stud layout,
+ *  8.10.2 DDM limits, 8.10.3.2 Mo, 8.10.4.1 / Table 8.10.4.2 distribution,
+ *  Tables 8.10.5.1 / 8.10.5.2 / 8.10.5.5 column strip shares, 8.10.7.2 / 8.10.7.3 moment to column,
  *  19.2.2.1.b, 19.2.3.1 (Ec, fr), 21.2.1 (phi), 22.2.2.4.3 (beta1), 22.6 (punching), 24.2 (deflection).
  * Strength: the input field carries the cylinder strength f'c directly for SBC and ACI (no 0.8 x fcu conversion).
  */

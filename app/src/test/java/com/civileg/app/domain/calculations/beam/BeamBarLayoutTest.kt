@@ -8,8 +8,8 @@ import org.junit.Test
 class BeamBarLayoutTest {
     private val ecp = BeamBarLayout.Code.ECP
 
-    @Test fun elLeithyExampleBarsPerRow() {
-        // El-Leithy Details of Reinforcement for Beams p.3: b = 250, dia 16, n = (250-25)/(16+25) = 5
+    @Test fun referenceExampleBarsPerRow() {
+        // the design reference Details of Reinforcement for Beams: b = 250, dia 16, n = (250-25)/(16+25) = 5
         assertEquals(5, BeamBarLayout.barsPerRow(ecp, 250.0, 16, 25.0))
     }
 

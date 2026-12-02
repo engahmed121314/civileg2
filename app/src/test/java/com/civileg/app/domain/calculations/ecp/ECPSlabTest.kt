@@ -187,7 +187,7 @@ class ECPSlabTest {
         assertTrue("Provided thickness > 0", result.providedThickness > 0)
     }
 
-    // ECP 203-2025 6-2-1-2-1 (printed p.6-4) gives t,min only for simply supported (L/30), continuous one end (L/35) and both ends (L/40);
+    // ECP 203-2025 6-2-1-2-1 gives t,min only for simply supported (L/30), continuous one end (L/35) and both ends (L/40);
     // it has no cantilever row. The old L/10 was unsourced and now throws (patch 1) instead of returning an invented thickness.
     @Test(expected = IllegalArgumentException::class)
     fun `checkSlabThickness_cantileverHasNoSourcedRule_throws`() {

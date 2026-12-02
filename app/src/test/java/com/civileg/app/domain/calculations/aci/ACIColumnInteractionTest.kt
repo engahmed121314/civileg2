@@ -6,8 +6,8 @@ import kotlin.math.*
 
 /**
  * Golden vectors for the F-08 strain-compatibility interaction in [ACIColumn.checkInteraction].
- * ACI 318M-14 §22.2.1/§22.2.2/§22.2.2.4 + Table 22.2.2.4.3 (pp.552-554), §20.2.2 (p.522),
- * §21.2.2.1 + Table 21.2.2 (pp.545-547). Hand-computed; see docs/CLAUSE_LOG.md F-08/A-19.
+ * ACI 318M-14 §22.2.1/§22.2.2/§22.2.2.4 + Table 22.2.2.4.3, §20.2.2,
+ * §21.2.2.1 + Table 21.2.2. Hand-computed; see docs/CLAUSE_LOG.md F-08/A-19.
  */
 class ACIColumnInteractionTest {
 

@@ -59,10 +59,10 @@ object HordiDeemedToSatisfy {
     /** ECP 203-2020 Table 4-10 (doc page 4-64, PDF 147 of the supplied scan):
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
-     * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (p. 4-65 note b).
+     * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (note b).
      * The span input is treated as the clear span Ln (a center-to-center input
      * is conservative here). */
-    /** T-section reduction factor delta, ECP 203-2025 Fig 4-32 (p. 4-65): 0.80 for b/B <= 0.30, straight line to 1.00 at b/B = 1.00. */
+    /** T-section reduction factor delta, ECP 203-2025 Fig 4-32: 0.80 for b/B <= 0.30, straight line to 1.00 at b/B = 1.00. */
     fun ecpTSectionDelta(webWidthMm: Double, flangeWidthMm: Double): Double {
         val r = (webWidthMm / flangeWidthMm).coerceIn(0.0, 1.0)
         return if (r <= 0.30) 0.80 else 0.80 + 0.20 * (r - 0.30) / 0.70
@@ -79,9 +79,9 @@ object HordiDeemedToSatisfy {
                 "span ${(spanMm / 1000).toInt()} m exceeds Table 4-10 applicability (${(spanCapMm / 1000).toInt()} m) — detailed deflection calculation required (§4-4-9); serviceabilityAssessed=false")
         }
         if (fy > 500.0) {
-            // ECP 203-2025 p. 4-65 note (b): above fy 500 the table does not apply, deflection must be computed.
+            // ECP 203-2025 note (b): above fy 500 the table does not apply, deflection must be computed.
             return DeemedToSatisfy(false, true,
-                "fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025 p. 4-65, note ب); detailed deflection calculation required; serviceabilityAssessed=false")
+                "fy ${fy.toInt()} N/mm² exceeds 500: Table 4-10 does not apply (ECP 203-2025, note ب); detailed deflection calculation required; serviceabilityAssessed=false")
         }
         val base = when (cond) {
             SlabSupportCondition.SIMPLY_SUPPORTED -> 20.0
@@ -91,7 +91,7 @@ object HordiDeemedToSatisfy {
             SlabSupportCondition.UNSPECIFIED -> return DeemedToSatisfy(false, true, "unreachable: gated above")
         }
         val factor = 0.40 + fy / 700.0 // Eq. 4-81
-        // ECP 203-2025 p. 4-65 note (b): for steel other than fy 420 the table values are DIVIDED by Eq. 4-81 (قسمة), not multiplied.
+        // ECP 203-2025 note (b): for steel other than fy 420 the table values are DIVIDED by Eq. 4-81 (قسمة), not multiplied.
         val baseLimit = base / factor
         val tSection = webWidthMm.isFinite() && flangeWidthMm.isFinite() && webWidthMm > 0 && flangeWidthMm > 0
         val delta = if (tSection) ecpTSectionDelta(webWidthMm, flangeWidthMm) else 1.0
@@ -99,7 +99,7 @@ object HordiDeemedToSatisfy {
         val ratio = spanMm / totalThicknessMm
         val deltaNote = if (tSection) "; T-section: base limit ${String.format("%.2f", baseLimit)} x delta ${String.format("%.3f", delta)} (Fig 4-32, b/B = ${String.format("%.3f", webWidthMm / flangeWidthMm)}, per Table 4-10 note هـ) = adjusted limit ${String.format("%.2f", limit)}" else ""
         return DeemedToSatisfy(true, ratio <= limit,
-            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 (p. 4-65) ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
+            "Ln/t = ${String.format("%.1f", ratio)} vs limit ${String.format("%.2f", limit)} (declared normalweight concrete; ECP 203-2025 Table 4-10 ribbed slabs, ${label(cond)}, values divided by Eq. 4-81 factor ${String.format("%.3f", factor)}$deltaNote)")
     }
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed

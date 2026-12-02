@@ -6,7 +6,7 @@ import com.civileg.app.domain.calculations.utils.BoqEstimator
 import org.junit.Assert.*
 import org.junit.Test
 
-/** El-Leithy Flat Slabs p.65 (no drop): top 0.30 Ln (column strip) / 0.22 Ln (field strip) each side of the column face. */
+/** the design reference Flat Slabs (no drop): top 0.30 Ln (column strip) / 0.22 Ln (field strip) each side of the column face. */
 class BbsGeneratorFlatSlabTest {
     private val input = FlatSlabInput()   // 6 x 7.5 m, 400 x 400 column
     private val res = ECPFlatSlab().design(input)

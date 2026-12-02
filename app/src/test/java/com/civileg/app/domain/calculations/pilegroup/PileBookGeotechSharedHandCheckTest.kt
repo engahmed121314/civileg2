@@ -10,8 +10,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * PILE-GEO-1: SBC and ACI single-pile capacity in clay and sand now use the same El-Leithy "Deep Foundations"
- * (2016) method as ECP (PILE-ALPHA-1/2, PILE-SAND-1; printed p.40, p.41, p.42, p.44, p.45), because neither
+ * PILE-GEO-1: SBC and ACI single-pile capacity in clay and sand now use the same the design reference "Deep Foundations"
+ * (2016) method as ECP (PILE-ALPHA-1/2, PILE-SAND-1; printed), because neither
  * SBC 304-CR-18 nor ACI 318-14 gives a geotechnical capacity method.
  * Same hand values as ECPPileSandCapacityHandCheckTest / ECPPileDragloadHandCheckTest:
  *   clay bored default: Qs 494.801 + Qb 63.617 = 558.418 kN, Qa = 186.139 kN (SF 3)

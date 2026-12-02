@@ -5,7 +5,7 @@ import kotlinx.parcelize.Parcelize
 
 /**
  * Comprehensive Column Design Result
- * Based on ECP 203 (Egyptian Code) - Eng. Yasser El-Leathy's Notes
+ * Based on ECP 203 (Egyptian Code) - the standard Notes
  * Covers: Slenderness, K-factors, Additional Moments, Flexure, Shear, Ties
  */
 @Parcelize

@@ -11,7 +11,7 @@ import org.junit.Test
  * Covers base shear, response spectrum, force distribution,
  * InputGuard validation, and edge cases.
  * Golden vectors from Farghal "Lateral Loads (Seismic & Wind)" notes:
- * worked example pp.71-74 (Fb = 960.85 kN) and the lambda rule p.23.
+ * worked example (Fb = 960.85 kN) and the lambda rule.
  */
 class ECPSeismicTest {
 
@@ -220,7 +220,7 @@ class ECPSeismicTest {
 
     @Test
     fun `getZoneFactors_returnsAllFactors`() {
-        // ECP 201 Table 8-1 (Farghal notes p.14): six zones incl. 5A/5B
+        // ECP 201 Table 8-1 (Farghal notes): six zones incl. 5A/5B
         val factors = seismic.getZoneFactors()
         assertEquals(6, factors.size)
         assertEquals(0.10, factors[SeismicZone.ZONE_1]!!, 1e-9)
@@ -233,7 +233,7 @@ class ECPSeismicTest {
 
     @Test
     fun `getSoilFactors_returnsAllTypes`() {
-        // ECP 201 Type (1) spectrum: subsoil classes A to D only (Farghal notes p.16)
+        // ECP 201 Type (1) spectrum: subsoil classes A to D only (Farghal notes)
         val factors = seismic.getSoilFactors()
         assertEquals(4, factors.size)
         assertEquals(1.00, factors[SoilType.A]!!, 1e-9)
@@ -307,7 +307,7 @@ class ECPSeismicTest {
 
     @Test
     fun `goldenVector_farghalWorkedExample_baseShear`() {
-        // Farghal notes pp.71-74: Aswan (Zone 2, ag=0.125g), subsoil D, RC moment
+        // Farghal notes: Aswan (Zone 2, ag=0.125g), subsoil D, RC moment
         // frames (Ct=0.075), H=32 m, R=5.0, gammaI=1.0, W=28768 kN.
         // Hand calc: T1 = 0.075 x 32^0.75 = 1.0091 s (TC=0.30 < T1 < TD=1.20)
         //   Sd = 0.125 x 1.0 x 1.8 x (2.5/5) x (0.30/1.0091) = 0.03345 g
@@ -322,7 +322,7 @@ class ECPSeismicTest {
 
     @Test
     fun `goldenVector_lambda085_whenPeriodBelowTwoTc`() {
-        // Farghal notes p.23: lambda = 0.85 when T1 < 2TC, else 1.00.
+        // Farghal notes: lambda = 0.85 when T1 < 2TC, else 1.00.
         // H=8 m, Zone 3 (ag=0.15), soil D (TC=0.30), R=5, gammaI=1, W=10000 kN.
         // Hand calc: T1 = 0.075 x 8^0.75 = 0.3568 s < 2TC = 0.60 -> lambda = 0.85
         //   Sd = 0.15 x 1.8 x 0.5 x (0.30/0.3568) = 0.11352 g
@@ -340,7 +340,7 @@ class ECPSeismicTest {
 
     @Test
     fun `ct_parameter_matchesStructuralSystem`() {
-        // Farghal notes p.21: Ct = 0.050 for shear walls / other systems.
+        // Farghal notes: Ct = 0.050 for shear walls / other systems.
         val shearWalls = ECPSeismic(ct = 0.050).calculateBaseShear(
             10000.0, SeismicZone.ZONE_3, SoilType.C, 1.0, 5.0, 30.0
         )

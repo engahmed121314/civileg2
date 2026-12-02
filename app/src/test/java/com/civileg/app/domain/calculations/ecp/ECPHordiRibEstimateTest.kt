@@ -39,7 +39,7 @@ class ECPHordiRibEstimateTest {
     fun `reference case matches hand-computed Eq 4-1 4-2 4-9 and 4-29 values`() {
         // d = 211, blockK = 2010 N/mm, fyd = 347.826
         // disc = (2010·211)² − 2·2010·1e7 → asCalc = 144.86 mm²
-        // Eq 4-9: μ-eq 97.51 < calc; floor 0.0015·150·250 = 56.25 (fcu 30, ECP 203-2025 p. 4-10) → AsReq = 144.86
+        // Eq 4-9: μ-eq 97.51 < calc; floor 0.0015·150·250 = 56.25 (fcu 30, ECP 203-2025) → AsReq = 144.86
         // bars: ceil(144.86/113.097) = 2 → 226.19 mm²
         // Vc = 0.16·√20·150·211/1000 = 22.65 kN (concrete-only, eligible: 250 ≤ 250)
         val r = design(moment = 10.0,
@@ -131,7 +131,7 @@ class ECPHordiRibEstimateTest {
     fun `minimum steel Eq 4-9 governs very small moments with conservative UNKNOWN bond floor`() {
         // M = 1 kN·m: capped asCalc = 14.3 < min; Eq 4-9 min(1.3·14.3, 97.5)=18.6.
         // Default barBondClass = UNKNOWN → conservative plain-bar floor
-        // 0.0025·150·250 = 93.75 (not the deformed 56.25) → AsReq = 93.75 -> 1 bar by area, raised to the El-Leithy p.3 minimum of 2 bars.
+        // 0.0025·150·250 = 93.75 (not the deformed 56.25) → AsReq = 93.75 -> 1 bar by area, raised to the design reference minimum of 2 bars.
         // Regression (lead): UNKNOWN is unassessed — isSafe MUST be false and
         // bondClassAssessed false even though every numeric check passed.
         val r = design(moment = 1.0)
@@ -147,7 +147,7 @@ class ECPHordiRibEstimateTest {
 
     @Test
     fun `declared DEFORMED bond class applies the deformed Eq 4-9 floor explicitly`() {
-        // Same case with an explicit declaration: floor 0.0015·150·250 = 56.25 (fcu 30 gives 0.15%, ECP 203-2025 p. 4-10).
+        // Same case with an explicit declaration: floor 0.0015·150·250 = 56.25 (fcu 30 gives 0.15%, ECP 203-2025).
         val r = ECPHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 400.0, ribWidth = 150.0, ribSpacing = 600.0,
             totalThickness = 250.0, toppingThickness = 50.0, span = 4000.0,
@@ -232,7 +232,7 @@ class ECPHordiRibEstimateTest {
     }
 
     @Test
-    fun `adopted steel is at least 2 bars per El-Leithy p3 and the declared minimum-steel rib passes`() {
+    fun `adopted steel is at least 2 bars per the design reference p3 and the declared minimum-steel rib passes`() {
         // Hand: AsReq = 56.25 mm2 (Eq 4-9, deformed, fcu 30); one 12 mm bar = pi*144/4 = 113.10 -> ceil = 1 -> raised to 2:
         // As,prov = 2 x 113.097 = 226.19 mm2 >= 56.25. c/d = 226.19*347.83/2010/(0.8*211) = 0.232 <= 0.42 (Table 4-1, fy 400).
         val r = design(moment = 1.0, bondClass = com.civileg.app.domain.entities.BarBondClass.DEFORMED)

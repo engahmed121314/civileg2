@@ -22,13 +22,13 @@ class ECPTank : TankDesign {
         private const val GAMMA_W = 9.81      // وزن وحدة الحجم للماء kN/m³
         private const val CONCRETE_DENSITY = 25.0 // كثافة الخرسانة kN/m³
         private const val MIN_COVER = 50.0    // غطاء أدنى للمنشآت المائية mm
-        private const val MIN_WALL_THICKNESS = 250.0 // Mostafa Elevated tanks notes (2008) p.5: tw not less than 250 mm (rectangular)
+        private const val MIN_WALL_THICKNESS = 250.0 // Mostafa Elevated tanks notes (2008): tw not less than 250 mm (rectangular)
         private const val MIN_BASE_THICKNESS = 250.0 // سمك أدنى للقاعدة mm
         private const val MIN_RHO_WATER = 0.0025 // CIRCULAR tanks only: app value, ECP 203-2025 clause not located (flagged unsourced)
-        // Rectangular tanks: ECP 203-2025 Eq 3-3 (printed p.3-3): lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
-        // (Mostafa notes 2008 p.22 use 1.5; the 2025 code governs.)
+        // Rectangular tanks: ECP 203-2025 Eq 3-3: lateral liquid pressure in tanks, 1.60E is replaced by 1.40E.
+        // (Mostafa notes 2008 use 1.5; the 2025 code governs.)
         private const val LOAD_FACTOR_RECT = 1.4
-        private const val MAX_CANTILEVER_WALL_H = 3.0 // m, Mostafa notes p.5
+        private const val MAX_CANTILEVER_WALL_H = 3.0 // m, Mostafa notes
     }
 
     override fun calculateTank(
@@ -37,7 +37,7 @@ class ECPTank : TankDesign {
     ): TankResult = calculateTank(length, width, height, waterDepth, fcu, fy, type, floorSupportConfirmed = false)
 
     /**
-     * [floorSupportConfirmed]: the designer confirms the floor is a slab carried on all four wall lines (Mostafa notes p.3-4 model).
+     * [floorSupportConfirmed]: the designer confirms the floor is a slab carried on all four wall lines (Mostafa notes model).
      * The app has no input for it yet, so the interface entry point passes false and the base stays NOT ASSESSED.
      */
     fun calculateTank(
@@ -77,12 +77,12 @@ class ECPTank : TankDesign {
         val wallThickness: Double
         val baseThickness: Double
         if (isCircular) {
-            // circular: unchanged app rule (El-Leithy/Mostafa notes cover rectangular tanks only)
+            // circular: unchanged app rule (the design reference/Mostafa notes cover rectangular tanks only)
             wallThickness = max(H / 12.0 * 1000, 200.0).let { ceil(it / 25.0) * 25.0 }
             baseThickness = max(B / 10.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         } else {
-            // Mostafa "Elevated tanks" notes (2008), printed p.5: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
-            // printed p.3: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
+            // Mostafa "Elevated tanks" notes (2008), printed: cantilever wall tw = H/10, not less than 250 mm (h <= 3.0 m);
+            // printed: floor slab tf = Ls/16, not less than 250 mm (Ls = shorter span).
             wallThickness = max(H / 10.0 * 1000, MIN_WALL_THICKNESS).let { ceil(it / 25.0) * 25.0 }
             baseThickness = max(min(L, B) / 16.0 * 1000, MIN_BASE_THICKNESS).let { ceil(it / 25.0) * 25.0 }
         }
@@ -98,19 +98,19 @@ class ECPTank : TankDesign {
             val inHeight = hMax <= MAX_CANTILEVER_WALL_H + 1e-9
             safetyChecks.add(TankSafetyCheck(
                 "Cantilever Wall Scope (h <= 3.0 m)", hMax, MAX_CANTILEVER_WALL_H, "m", inHeight,
-                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (Mostafa notes p.5) is sourced",
+                "NOT ASSESSED above 3.0 m: an open-top tank has no roof/top beam, only the cantilever wall (Mostafa notes) is sourced",
                 notAssessed = !inHeight
             ))
             val fyTabulated = betaCrTabulated(fy)
             safetyChecks.add(TankSafetyCheck(
                 "Crack-Control Table Grade (fy 240/350/420)", fy, 420.0, "N/mm2", fyTabulated,
-                "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 (p.4-74) exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
+                "NOT ASSESSED for other grades: ECP 203-2025 Tables 4-14/4-15 exist for fy = 240, 350, 420 only; no interpolation; Section 3 needs fy <= 420",
                 notAssessed = !fyTabulated
             ))
             val elevated = type == TankType.RECTANGULAR_ELEVATED
             safetyChecks.add(TankSafetyCheck(
                 "Floor Model (floor on wall supports)", if (elevated) 1.0 else 0.0, 1.0, "-", elevated,
-                "NOT ASSESSED for floors on soil: only the floor slab on wall supports (Mostafa notes p.3-4, 22-23) is sourced",
+                "NOT ASSESSED for floors on soil: only the floor slab on wall supports (Mostafa notes) is sourced",
                 notAssessed = !elevated
             ))
             if (elevated) safetyChecks.add(TankSafetyCheck(
@@ -218,12 +218,12 @@ class ECPTank : TankDesign {
     }
 
     /**
-     * Rectangular wall: cantilever strip fixed at the base, triangular water load (Mostafa Elevated tanks notes 2008, printed p.5,
+     * Rectangular wall: cantilever strip fixed at the base, triangular water load (Mostafa Elevated tanks notes 2008, printed,
      * h <= 3.0 m; the open-top tank has no roof beam, so the notes' two-way / one-way-vertical walls (which need a top support)
      * are not modelled and a warning is raised above 3.0 m).
-     * Working M = gamma_w*h^3/6, shear V = gamma_w*h^2/2, Mu = 1.4 M (ECP 203-2025 Eq 3-3, p.3-3).
-     * Steel: As = Mu/(betaCr*fy/gamma_s*z) (notes p.31; betaCr = ECP 203-2025 Tables 4-14/4-15), min rho per ECP 203-2025 p.4-75.
-     * Horizontal steel: the same minimum, each face (ECP 203-2025 p.4-75, per face and per direction).
+     * Working M = gamma_w*h^3/6, shear V = gamma_w*h^2/2, Mu = 1.4 M (ECP 203-2025 Eq 3-3).
+     * Steel: As = Mu/(betaCr*fy/gamma_s*z) (notes; betaCr = ECP 203-2025 Tables 4-14/4-15), min rho per ECP 203-2025.
+     * Horizontal steel: the same minimum, each face (ECP 203-2025, per face and per direction).
      */
     private fun designRectangularWall(
         L: Double, B: Double, H: Double, hW: Double,
@@ -238,10 +238,10 @@ class ECPTank : TankDesign {
         val Mu = maxMoment * LOAD_FACTOR_RECT
         val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
         val d = des.d
-        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1 (p.4-6)
+        val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
         if (des.K > K_bal) warnings.add("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار")
         if (!betaCrTabulated(fy)) warnings.add("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد")
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025 ص 4-75), 5Φ12/m (Mostafa notes ص 14))")
+        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025), 5Φ12/m (Mostafa notes))")
 
         val barDiameter = des.dia
         val spacing = des.spacing
@@ -250,7 +250,7 @@ class ECPTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
 
         // Horizontal steel, each face: rho_min*b*t
-        val asHorizontal = max(des.rhoMin * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (Mostafa notes p.14)
+        val asHorizontal = max(des.rhoMin * b * wallThickness, 5.0 * PI * 10.0 * 10.0 / 4.0)  // >= 5Φ10/m secondary steel (Mostafa notes)
         val (hBarDia, hSpacing) = selectBarsSafeECP(asHorizontal)
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
@@ -266,12 +266,12 @@ class ECPTank : TankDesign {
         val rho = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rho * 100.0, des.rhoMin * 100.0, "%",
-            rho >= des.rhoMin - 1e-9, "ECP 203-2025 p.4-75: ρmin = 0.15% (t<200) to 0.30% (t≥600) of b·t per face"
+            rho >= des.rhoMin - 1e-9, "ECP 203-2025: ρmin = 0.15% (t<200) to 0.30% (t≥600) of b·t per face"
         ))
 
         codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (Mostafa notes 2008 p.5; factor ECP 203-2025 Eq 3-3 p.3-3)")
-        codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15, p.4-74); cover ${cover.toInt()} mm (Table 4-13)")
+        codeNotes.add("Wall: cantilever, M = γw·h³/6, Mu = 1.4·M (Mostafa notes 2008; factor ECP 203-2025 Eq 3-3)")
+        codeNotes.add("As = Mu/(βcr·fy/γs·z), βcr = ${"%.2f".format(des.beta)} (ECP 203-2025 Table 4-14/4-15); cover ${cover.toInt()} mm (Table 4-13)")
         codeNotes.add("Vertical: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm")
         codeNotes.add("Horizontal (each face, ρmin·b·t): ${hBarsPerMeter}Ø${hBarDia.toInt()} @ ${hSpacing.toInt()}mm")
 
@@ -453,10 +453,10 @@ class ECPTank : TankDesign {
     }
 
 
-    /** ECP 203-2025 Table 4-13 (printed p.4-72): min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
+    /** ECP 203-2025 Table 4-13: min cover, Section 3 walls/slabs: 30 mm (fcu <= 25), 25 mm (fcu > 25). */
     internal fun coverSection3(fcu: Double): Double = if (fcu <= 25.0) 30.0 else 25.0
 
-    /** ECP 203-2025 clause 4-3-2-4 e-1 (printed p.4-75): 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
+    /** ECP 203-2025 clause 4-3-2-4 e-1: 0.15% (t < 200) .. 0.30% (t >= 600), linear between, per face, per direction. */
     internal fun rhoMinSection3(t: Double): Double = when {
         t < 200.0 -> 0.0015
         t >= 600.0 -> 0.0030
@@ -464,7 +464,7 @@ class ECPTank : TankDesign {
     }
 
     /**
-     * ECP 203-2025 Tables 4-14 / 4-15 (printed p.4-74), Section 3 and 4 bar-diameter columns.
+     * ECP 203-2025 Tables 4-14 / 4-15, Section 3 and 4 bar-diameter columns.
      * Table 4-14 (mild 240): 16->1.00, 20->0.84, 32->0.69.
      * Table 4-15 (fy 350 / fy 420): 10->1.00/0.92, 12->0.93/0.83, 18->0.85/0.75, 22->0.75/0.67, 25->0.65/0.58, 32->0.56/0.50.
      * A diameter between two tabulated ones takes the next larger tabulated value (lower beta, conservative). No fy interpolation or bucketing.
@@ -488,15 +488,15 @@ class ECPTank : TankDesign {
     )
 
     /**
-     * Flexural steel for a water-retaining 1 m strip: As = Mu / (betaCr * fy/gamma_s * z) (Mostafa notes printed p.31 with
-     * betaCr from ECP 203-2025 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203-2025 p.4-75).
+     * Flexural steel for a water-retaining 1 m strip: As = Mu / (betaCr * fy/gamma_s * z) (Mostafa notes printed with
+     * betaCr from ECP 203-2025 Tables 4-14/4-15), not less than rho_min * b * t (ECP 203-2025).
      * The bar diameter is chosen first because betaCr and d depend on it.
      */
     internal fun designWaterFlexure(muNmm: Double, fcu: Double, fy: Double, t: Double, cover: Double): FlexureDesign {
         val b = 1000.0
         val fs = fy / GAMMA_S
         val rhoMin = rhoMinSection3(t)
-        // Mostafa notes p.14: tank slabs/walls, 5-10 bars per metre, minimum main steel 5Φ12/m on the tension side
+        // Mostafa notes: tank slabs/walls, 5-10 bars per metre, minimum main steel 5Φ12/m on the tension side
         val asMin = max(rhoMin * b * t, 5.0 * PI * 12.0 * 12.0 / 4.0)
         var last: FlexureDesign? = null
         for (dia in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
@@ -518,10 +518,10 @@ class ECPTank : TankDesign {
 
 
     /**
-     * Rectangular ELEVATED tank floor (Mostafa notes 2008, printed p.3-4 and Example 1 p.22-23): wf = tf*gamma_c + gamma_w*h,
+     * Rectangular ELEVATED tank floor (Mostafa notes 2008, printed and Example 1): wf = tf*gamma_c + gamma_w*h,
      * strip load alpha*wf over the short span Ls (alpha = r^4/(1+r^4), r = L/Ls, one-way alpha = 1 for r >= 2; both ends taken as simple, m = 1).
      * Support moment = wall base moment (gamma_w h^3/6); span moment = alpha*wf*Ls^2/8 - support moment. Mu = 1.4 M (ECP 203-2025 Eq 3-3),
-     * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min p.4-75.
+     * governing of the two moments designed (one bar set used both ways), betaCr route, cover Table 4-13, rho_min.
      * Floors on soil have no sourced model: the "Base Model Applicability" check fails and the steel below is indicative only.
      */
     private fun designRectBase(
@@ -538,8 +538,8 @@ class ECPTank : TankDesign {
         val m = max(supportM, spanM)
         val des = designWaterFlexure(m * LOAD_FACTOR_RECT * 1e6, fcu, fy, baseThickness, cover)
         val barsPerMeter = ceil(1000.0 / des.spacing).toInt()
-        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025 ص 4-75)")
-        codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (Mostafa notes p.3-4, 22-23)")
+        if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
+        codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (Mostafa notes)")
         codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
         return ReinforcementResult(
             astRequired = des.asRequired,

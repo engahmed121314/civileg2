@@ -4,7 +4,7 @@ import com.civileg.app.domain.*
 import org.junit.Assert.*
 import org.junit.Test
 
-/** ACI 318-14 evaluated from SBC 304-CR-18 text (11.5.4, p.84). Hand calc as SBCWallShearRowTest:
+/** ACI 318-14 evaluated from SBC 304-CR-18 text (11.5.4). Hand calc as SBCWallShearRowTest:
  *  Lw 4000, h 300, f'c 30, fyt 250: Vc = 893.88 kN, 10 mm @ 205 gives phi Vn = 1130.16 kN for Vu 800. */
 class ACIWallShearViaSbcTest {
     private val base = ShearWallInput(

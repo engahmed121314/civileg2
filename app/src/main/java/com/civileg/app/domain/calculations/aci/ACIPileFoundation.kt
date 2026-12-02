@@ -76,7 +76,7 @@ class ACIPileFoundation : PileFoundationDesign {
         InputGuard.nonNegative("momentLoad", input.momentLoad)
 
         val warnings = mutableListOf<String>()
-        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: El-Leithy p.91
+        warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: the design reference
         val codeNotes = mutableListOf<String>()
 
         val fc = input.fcu * CUBE_TO_CYLINDER
@@ -86,7 +86,7 @@ class ACIPileFoundation : PileFoundationDesign {
         codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_tied = $PHI_TIED (ACI 318 §21.2.1)")
         codeNotes.add("Load combos: 1.2D+1.6L governing, 1.4D checked (ACI 318 §5.3.1)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
-        codeNotes.add("Literature methods (books, not code clauses): clay alpha-method + Nc*cu (Skempton 1951); sand Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate with Es=25 MPa and 25 mm limit as app values. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1 p.165: 75 mm cast against ground)")
+        codeNotes.add("Literature methods (books, not code clauses): clay alpha-method + Nc*cu (Skempton 1951); sand Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate with Es=25 MPa and 25 mm limit as app values. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1: 75 mm cast against ground)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -188,7 +188,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val allowablePerPile = capacity.allowableCapacity * groupResult.efficiencyFactor
         val axialDemandPerPile = loadPerPile + negSkinFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
-        // PILE-CONC-1: El-Leithy Deep Foundations p.36, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
+        // PILE-CONC-1: the design reference Deep Foundations, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val capNotAssessed = input.capacityNotAssessed
         val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil  // PILE-NA-1
@@ -276,12 +276,12 @@ class ACIPileFoundation : PileFoundationDesign {
 
         when (input.soilType) {
             SoilType.CLAY -> {
-                // PILE-GEO-1: El-Leithy Deep Foundations p.40, p.44 (see BookPileGeotech); no concrete-code method
+                // PILE-GEO-1: the design reference Deep Foundations (see BookPileGeotech); no concrete-code method
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.clay(input, D, L)
                 Qs = qs; Qb = qb
             }
             SoilType.SAND -> {
-                // PILE-GEO-1: El-Leithy Deep Foundations p.41, p.42, p.45 (see BookPileGeotech)
+                // PILE-GEO-1: the design reference Deep Foundations (see BookPileGeotech)
                 val (qs, qb) = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
                 Qs = qs; Qb = qb
             }
@@ -293,7 +293,7 @@ class ACIPileFoundation : PileFoundationDesign {
             SoilType.MIXED -> {
                 val clayDepth = L * 0.4
                 val sandDepth = L * 0.6
-                // ACI-ALPHA-1: the clay part uses the El-Leithy unit adhesion (p.40, p.44) like the CLAY row; the API psi
+                // ACI-ALPHA-1: the clay part uses the design reference unit adhesion like the CLAY row; the API psi
                 // curve that was here is not in the book. The 40/60 clay/sand split, the sand beta term and the Nq
                 // end bearing of MIXED are still UNSOURCED app values (open item, delete or source).
                 Qs = com.civileg.app.domain.BookPileGeotech.clayUnitAdhesion(input.pileType, input.cu) * PI * D * clayDepth
@@ -305,7 +305,7 @@ class ACIPileFoundation : PileFoundationDesign {
             }
         }
 
-        // The legacy water-table factor applies only to ROCK and MIXED. CLAY and SAND (El-Leithy) take the water table
+        // The legacy water-table factor applies only to ROCK and MIXED. CLAY and SAND (the design reference) take the water table
         // through the effective stress, so applying the factor again would count it twice.
         val legacyWaterFactor = input.soilType == SoilType.ROCK || input.soilType == SoilType.MIXED
         // Water table correction
@@ -370,7 +370,7 @@ class ACIPileFoundation : PileFoundationDesign {
 
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
         // factor with 1.6 = upper bound of U = 1.2D + 1.6L (ACI 318-14 5.3.1; ACI 318-14 itself not supplied for review, the same
-        // 1.2D + 1.6L is printed as footnote [1] of SBC 304-CR-18 Table 5.3.1, p.32). No D/L split input, so the exact factor (1.2 to 1.6) is not applied.
+        // 1.2D + 1.6L is printed as footnote [1] of SBC 304-CR-18 Table 5.3.1). No D/L split input, so the exact factor (1.2 to 1.6) is not applied.
         val lf = LF_LL
         // Load per pile with the column moments (statics: R = P/n + (|Mx|+|My|)*xMax/Sum(x^2);
         // same model as SBCPileFoundation, piles on a square grid at +/- s/2 about the cap centre).
@@ -410,7 +410,7 @@ class ACIPileFoundation : PileFoundationDesign {
         // Iterate +50 mm until punching (ACI 318-14 Table 22.6.5.2), one-way shear (Eq 22.5.5.1) and
         // the rho <= 0.025 flexure limit all pass; capped at 2500 mm, where the checks stay false and
         // the result fails honestly.
-        // ACI 318-14 13.4.2.1 (= SBC 304-CR-18 13.4.2.1, printed p.97 of the SBC): the cap's
+        // ACI 318-14 13.4.2.1 (= SBC 304-CR-18 13.4.2.1, printed of the SBC): the cap's
         // effective depth of bottom reinforcement is at least 300 mm, so start at d = 300.
         var capThickness = max(300.0 + input.cover + 20.0, dPile * 0.5 + 150.0)
         val maxCapThickness = 2500.0
@@ -443,7 +443,7 @@ class ACIPileFoundation : PileFoundationDesign {
             punchCapacity = PHI_SHEAR * vcPunchStress
 
             // ── One-way (beam) shear, section at d from the column face (ACI 22.5.5) ──
-            // ACI 318-14 13.4.2.5, identical to SBC 304-CR-18 13.4.2.5 (printed p.97 of the SBC,
+            // ACI 318-14 13.4.2.5, identical to SBC 304-CR-18 13.4.2.5 (printed of the SBC,
             // CAP-SHEAR-1): full reaction for a pile centre dPile/2 or more outside the section,
             // zero for dPile/2 or more inside, linear interpolation between.
             val sectionX = colW / 2.0 + dCap
@@ -595,7 +595,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val efficiency = 1.0 - thetaDeg * ((m - 1) * ncols + (ncols - 1) * m) / (90.0 * m * ncols)
 
         // PILE-GROUP-EFF-1: the literal 500.0 kN default is replaced by the single-pile allowable
-        // capacity from the user's own soil inputs (El-Leithy, Deep Foundations, p.35-37, p.90).
+        // capacity from the user's own soil inputs (the design reference, Deep Foundations).
         val singleCapacity = calculatePileCapacity(
             PileInput(
                 pileType = input.pileType,
@@ -686,8 +686,8 @@ class ACIPileFoundation : PileFoundationDesign {
         val gammaEffective = (input.gammaSoil - 9.81).coerceAtLeast(5.0)
         val avgStress = gammaEffective * compressibleDepth / 2.0
 
-        // PILE-NSF-2: El-Leithy, Deep Foundations (2016) p.57: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
-        // (K_HC from table 4-6, p.45). Was K = 0.5 with tan(2/3 phi).
+        // PILE-NSF-2: the design reference, Deep Foundations (2016): negative skin friction in sand Fs = 0.3 * K_HC * sigma'
+        // (K_HC from table 4-6). Was K = 0.5 with tan(2/3 phi).
         val qf = 0.3 * input.pileType.kHc * avgStress
 
         return qf * PI * D * compressibleDepth

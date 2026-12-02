@@ -9,7 +9,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ECP 203-2025 6-8-3-2 (printed p.6-90): bw >= hu/10, hu = clear storey height (user input). */
+/** ECP 203-2025 6-8-3-2: bw >= hu/10, hu = clear storey height (user input). */
 class ShearWallVerdictTest {
     private val engine = ECPShearWall()
     private val special = ShearWallInput(wallType = WallType.SPECIAL, wallLength = 4000.0, wallThickness = 300.0)

@@ -17,7 +17,7 @@ import kotlin.math.max
 
 /**
  * SBC 304-CR-18 flat slab design. All clause logic lives in FlatSlab318Core (ACI 318-14 clause set, cited from the supplied
- * SBC 304-CR-2018 PDF, which reproduces it in SI). Differences kept here: unit weight 25 kN/m3 (as before) and loads U = 1.4D + 1.7L (Table 5.3.1 b, printed p.31; the 1.2D + 1.6L reduction needs a special inspection professional, not an input).
+ * SBC 304-CR-2018 PDF, which reproduces it in SI). Differences kept here: unit weight 25 kN/m3 (as before) and loads U = 1.4D + 1.7L (Table 5.3.1 b, printed; the 1.2D + 1.6L reduction needs a special inspection professional, not an input).
  *
  * Punching (22.6, Table 22.6.5.2, 22.6.6, 22.6.8), DDM (8.10), thickness (Table 8.3.1.1), flexure (22.2, 8.3.3.1,
  * Table 8.6.1.1) and deflection (24.2) are implemented in the core. Anything the supplied text does not give is

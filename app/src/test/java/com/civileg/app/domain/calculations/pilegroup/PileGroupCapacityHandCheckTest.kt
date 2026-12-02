@@ -16,15 +16,15 @@ import org.junit.Test
  * gamma 18 kN/m3, SF 3.0) in ECP and from the literal 500.0 kN in SBC and ACI, so the group capacity did
  * not move when the user changed the soil, the pile length or the safety factor.
  *
- * El-Leithy, "Deep Foundations" (Eng. Yasser El-Leithy, 2016 edition), p.35: Q_all is the safe axial force
- * of a SINGLE pile in that soil; p.37: the worked example takes load per pile = total load / number of
- * piles and compares it with Q_all(pile); p.90: "Load on pile = Total load / No. of piles". The group
+ * the design reference, "Deep Foundations" (the standard design reference, 2016 edition): Q_all is the safe axial force
+ * of a SINGLE pile in that soil: the worked example takes load per pile = total load / number of
+ * piles and compares it with Q_all(pile): "Load on pile = Total load / No. of piles". The group
  * capacity is therefore n * eta * Q_all(single pile in the user's soil), not n * eta * a constant.
  *
  * Hand calculation for the default page inputs (BORED, D 600 mm, L 15 m, 4 piles, 2x2, spacing 3D,
  * clay cu 50 kPa, gamma 18 kN/m3, embedment 1.5 m, SF 3.0):
  *   area          = pi * 0.6^2 / 4                          = 0.282743 m2
- *   [PILE-ALPHA-1: alpha 0.35 for bored piles, El-Leithy Deep Foundations p.40]
+ *   [PILE-ALPHA-1: alpha 0.35 for bored piles, the design reference Deep Foundations]
  *   end bearing   = 9 * 50 * 0.282743 * min(1.5 / (5*0.6), 1)
  *                 = 9 * 50 * 0.282743 * 0.5                  = 63.6173 kN
  *   shaft         = 0.35 * 50 * (pi * 0.6) * 15              = 494.8008 kN

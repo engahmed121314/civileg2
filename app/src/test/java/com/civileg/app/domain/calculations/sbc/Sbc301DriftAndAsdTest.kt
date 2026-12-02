@@ -8,8 +8,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * Hand values from SBC 301-CR-2018: Eq 12-26 (p.82), Eq 12-27 and 12-28 (p.83), Table 12-8 (p.104),
- * 12.12.1.1 (p.86), Eq 2-3 (p.14-15), Eq 12-6 (p.77). Printed page = PDF page - 18.
+ * Hand values from SBC 301-CR-2018: Eq 12-26, Eq 12-27 and 12-28, Table 12-8,
+ * 12.12.1.1, Eq 2-3, Eq 12-6. Printed page = PDF page - 18.
  */
 class Sbc301DriftAndAsdTest {
 

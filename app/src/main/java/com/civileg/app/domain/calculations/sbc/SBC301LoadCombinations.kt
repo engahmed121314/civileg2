@@ -3,17 +3,17 @@ package com.civileg.app.domain.calculations.sbc
 /**
  * Strength-design load combinations, SBC 301-CR-2018 (printed page = PDF page - 18).
  *
- *  Eq 2-1 (2.3.2, p.13):  1) 1.4D   2*) 1.4D + 1.7L + 0.5(Lr or R)   3) 1.2D + 1.6(Lr or R) + (L or 0.5W)
+ *  Eq 2-1 (2.3.2):  1) 1.4D   2*) 1.4D + 1.7L + 0.5(Lr or R)   3) 1.2D + 1.6(Lr or R) + (L or 0.5W)
  *                         4) 1.2D + 1.0W + L + 0.5(Lr or R)   5) 1.2D + 1.0E + L   6) 0.9D + 1.0W   7) 0.9D + 1.0E
- *  Exception 1 (p.13): in combination 2* the factors may be 1.2D and 1.6L when a special inspection professional is employed and approved.
- *  Exception 2 (p.13): the factor on L in combinations 3, 4, 5 may be 0.5 where Lo of Table 4-1 <= 5 kN/m2 (not garages, not public assembly).
- *  2.3.2.3 (p.14): effects of loads not acting must be investigated, wind and earthquake need not act together.
- *  12.4.2.3.1, Eq 12-5 (p.76), replace combinations 5 and 7 where the seismic load effect is E = rho QE +- Ev:
+ *  Exception 1: in combination 2* the factors may be 1.2D and 1.6L when a special inspection professional is employed and approved.
+ *  Exception 2: the factor on L in combinations 3, 4, 5 may be 0.5 where Lo of Table 4-1 <= 5 kN/m2 (not garages, not public assembly).
+ *  2.3.2.3: effects of loads not acting must be investigated, wind and earthquake need not act together.
+ *  12.4.2.3.1, Eq 12-5, replace combinations 5 and 7 where the seismic load effect is E = rho QE +- Ev:
  *      (1.2 + 0.2 SDS) D + rho QE + L         (0.9 - 0.2 SDS) D + rho QE
- *      Ev = 0.2 SDS D may be taken as zero when SDS <= 0.125 (12.4.2.2 exceptions, p.76).
- *  12.4.3.2.1, Eq 12-10 (p.77), overstrength: replace rho QE by Omega0 QE.
- *  2.4.1, Eq 2-3 (p.14-15), allowable stress design basic combinations [allowableStress].
- *  12.4.2.3.2, Eq 12-6 (p.77), ASD seismic combinations in lieu of combinations 5, 6b and 8 of Eq 2-3 [seismicAsd].
+ *      Ev = 0.2 SDS D may be taken as zero when SDS <= 0.125 (12.4.2.2 exceptions).
+ *  12.4.3.2.1, Eq 12-10, overstrength: replace rho QE by Omega0 QE.
+ *  2.4.1, Eq 2-3, allowable stress design basic combinations [allowableStress].
+ *  12.4.2.3.2, Eq 12-6, ASD seismic combinations in lieu of combinations 5, 6b and 8 of Eq 2-3 [seismicAsd].
  *
  * Effects are signed member effects (axial, moment or shear at the same section), computed separately for each unfactored load. The
  * engine does not apply a lumped "average" factor to D + L: each load keeps its own factor.
@@ -36,8 +36,8 @@ data class SbcCombo(val id: String, val text: String, val value: Double)
 object SbcLoadCombinations301 {
 
     /**
-     * @param halfLiveFactor Exception 2 (p.13): L factor 0.5 in combinations 3, 4, 5 (caller confirms Lo <= 5 kN/m2 and not garage/assembly).
-     * @param specialInspection Exception 1 (p.13): combination 2 uses 1.2D + 1.6L.
+     * @param halfLiveFactor Exception 2: L factor 0.5 in combinations 3, 4, 5 (caller confirms Lo <= 5 kN/m2 and not garage/assembly).
+     * @param specialInspection Exception 1: combination 2 uses 1.2D + 1.6L.
      */
     fun basic(e: SbcLoadEffects, halfLiveFactor: Boolean = false, specialInspection: Boolean = false): List<SbcCombo> {
         val out = mutableListOf<SbcCombo>()
@@ -93,7 +93,7 @@ object SbcLoadCombinations301 {
     }
 
     /**
-     * Allowable stress design basic combinations, Eq 2-3 (2.4.1, p.14-15):
+     * Allowable stress design basic combinations, Eq 2-3 (2.4.1):
      * 1) D   2) D + L   3) D + (Lr or R)   4) D + 0.75L + 0.75(Lr or R)   5) D + (0.6W or 0.7E)
      * 6a) D + 0.75L + 0.75(0.6W) + 0.75(Lr or R)   6b) D + 0.75L + 0.75(0.7E)   7) 0.6D + 0.6W   8) 0.6D + 0.7E
      * Where earthquake load is prescribed, combinations 5, 6b and 8 are replaced by Eq 12-6 ([seismicAsd], 12.4.2.3.2), so the
@@ -123,10 +123,10 @@ object SbcLoadCombinations301 {
     }
 
     /**
-     * ASD seismic combinations, Eq 12-6 (12.4.2.3.2, p.77), in lieu of combinations 5, 6b and 8 of Eq 2-3:
+     * ASD seismic combinations, Eq 12-6 (12.4.2.3.2), in lieu of combinations 5, 6b and 8 of Eq 2-3:
      * 5) (1.0 + 0.14 SDS) D + 0.7 Omega0 QE   6b) (1.0 + 0.10 SDS) D + 0.525 Omega0 QE + 0.75 L   8) (0.6 - 0.14 SDS) D + 0.7 Omega0 QE
      * As printed in SBC 301-CR-2018 these use the overstrength factor Omega0 (ASCE 7-10 Eq 12.4-6 uses rho; the printed value is
-     * kept, nothing is substituted). The SDS terms drop where SDS <= 0.125 (Ev = 0, 12.4.2.2 exceptions, p.76).
+     * kept, nothing is substituted). The SDS terms drop where SDS <= 0.125 (Ev = 0, 12.4.2.2 exceptions).
      */
     fun seismicAsd(e: SbcLoadEffects, sds: Double, omega0: Double): List<SbcCombo> {
         require(sds.isFinite() && sds >= 0.0) { "SDS must be non-negative / SDS غير سالب" }

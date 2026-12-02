@@ -15,7 +15,7 @@ import org.junit.Test
 /**
  * PILE-NA-1: rock and mixed soil capacity has no sourced method, so the axial check is NOT ASSESSED:
  * informational number, never a pass, left out of the utilisation, flagged on the result and on the sheet.
- * Clay and sand keep the El-Leithy axial check.
+ * Clay and sand keep the design reference axial check.
  *
  * Hand check of the input below (rock, cu = 100 kPa as rock strength, bored D 0.6 m, L 15 m, embedment 1.5 m, FS 3):
  *   Qs = 0.2 * 100 * pi * 0.6 * 1.5 = 56.549 kN, Qb = 100 * 5 * 0.282743 = 141.372 kN, Qa = 197.921 / 3 = 65.974 kN

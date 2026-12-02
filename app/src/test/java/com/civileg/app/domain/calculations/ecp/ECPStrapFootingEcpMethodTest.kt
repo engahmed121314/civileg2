@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ECPStrapFootingEcpMethodTest {
-    // Engine default cover for cast-against-ground concrete, SBC 304-CR-18 Table 20.6.1.3.1 (printed p.165): d = h - 75. It was 60 here before the cover input became 75.
+    // Engine default cover for cast-against-ground concrete, SBC 304-CR-18 Table 20.6.1.3.1: d = h - 75. It was 60 here before the cover input became 75.
     private val COVER = 75.0
 
     private val inputs = StrapFootingDesignEngine.Inputs(

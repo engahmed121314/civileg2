@@ -21,7 +21,7 @@ class ECP2020JoistRulesTest {
         assertEquals(3, ECP2020JoistRules.crossRibCount(7001.0, 3.1))
     }
     @Test fun `minimum area retains gross web floor`() {
-        // Gross web floor, ECP 203-2025 printed p. 4-10 (4-2-1-2-h-1), high-grade bars: 0.15% of Ac for fcu <= 30, 0.18% for fcu >= 40,
+        // Gross web floor, ECP 203-2025 printed (4-2-1-2-h-1), high-grade bars: 0.15% of Ac for fcu <= 30, 0.18% for fcu >= 40,
         // straight-line between. Ac = web 150 x total depth 300 = 45000 mm2. calculatedArea = 0, so the floor alone governs.
         // fcu 30 -> 0.0015 x 45000 = 67.5. fcu 35 -> 0.00165 x 45000 = 74.25. fcu 40 -> 0.0018 x 45000 = 81.
         assertEquals(67.5, ECP2020JoistRules.minimumFlexuralSteelMm2(30.0, 400.0, 150.0, 300.0, 260.0, 0.0, true), 1e-8)

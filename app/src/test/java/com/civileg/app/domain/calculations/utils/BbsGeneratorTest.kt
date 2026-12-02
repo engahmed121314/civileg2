@@ -432,7 +432,7 @@ class BbsGeneratorTest {
         val vertical = entries.first { it.barMark == "01" }
         // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
         assertEquals(134, vertical.count)
-        // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7, p.4-52)
+        // (4000 - 2 x 50 cover) straight + one 12 phi hook leg (ECP Table 4-7)
         assertEquals((4000.0 - 100.0 + 12 * 16).toInt(), vertical.totalLengthPerBar.toInt())
         val transverse = entries.first { it.barMark == "03" }
         // ((10000 - 100) / 200) + 1 = 50
@@ -481,7 +481,7 @@ class BbsGeneratorTest {
         val entries = BbsGenerator.generateFlatSlabBbs("FS1", result, lxMm = 6000.0, lyMm = 7500.0,
             columnWidthMm = 400.0, columnDepthMm = 400.0, hasDrop = false)
 
-        // 4 bottom rows (continuous 0.5 As only) + 4 top rows (0.30 Ln / 0.22 Ln extensions), El-Leithy p.65
+        // 4 bottom rows (continuous 0.5 As only) + 4 top rows (0.30 Ln / 0.22 Ln extensions), the design reference
         assertEquals(8, entries.size)
         assertEquals(listOf("01", "02", "03", "04", "05", "06", "07", "08"), entries.map { it.barMark })
         // ((3750 - 50) / 150) + 1 = 25 bars in the column strip; continuous half = ceil(12.5) = 13

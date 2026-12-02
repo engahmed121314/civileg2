@@ -124,7 +124,7 @@ class SBCBeam : BeamDesign {
 
         // ── اختيار الأسياخ (مقاسات السوق السعودي) ──
         val availableBars = listOf(12.0, 16.0, 19.0, 22.0, 25.0, 29.0, 32.0)
-        // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 (p.201) via BeamBarLayout; d moves to the steel centroid.
+        // Bar choice and layout by width: SBC 304-CR 2018 25.2.1 and 25.2.2 via BeamBarLayout; d moves to the steel centroid.
         val BL = com.civileg.app.domain.calculations.beam.BeamBarLayout
         fun candidate(dia: Double) = BL.candidate(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, width, dia, astRequired, effectiveDepth, getMinCover(), 10.0, designMoment) { d, ast ->
             val aC = if (fc > 0) ast * fy / (0.85 * fc * width) else 0.0
@@ -457,7 +457,7 @@ class SBCBeam : BeamDesign {
         compressionSteelDia: Double = 16.0,
         d_prime: Double = 50.0 // mm
     ): DoublyReinforcedResult {
-        // Bars are laid out by the width in rows via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 p.201 clear spacing; 3-row cap is an app limit). More than one row moves the
+        // Bars are laid out by the width in rows via BeamBarLayout (SBC 304-CR 2018 25.2.1 and 25.2.2 clear spacing; 3-row cap is an app limit). More than one row moves the
         // steel centroid: d and d' change and the design is repeated until the counts settle (same method as the doubly engines).
         val code = BeamBarLayout.Code.SBC_ACI
         var dShift = 0.0

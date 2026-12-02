@@ -59,7 +59,7 @@ object SbcSolidSlab {
         return Exemption(h >= hMin, h, hMin, "mm", "Table 7.3.1.1 simply supported l/20 x (0.4 + fy/700) (7.3.1.1.1): h = ${"%.0f".format(java.util.Locale.US, h)} mm vs ${"%.1f".format(java.util.Locale.US, hMin)} mm; below the limit means 8.3.2/24.2 deflection must be calculated, not a failure")
     }
 
-    /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 p.174 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
+    /** 22.5.6.1 with Nu = 0 (the 22.5.5.1 equation printed in SBC 304-CR-18 shows only the limit Vu <= phi(Vc + 0.66 sqrt(f'c) b d), lambda = 1 (normal weight), phi = 0.75 (Table 21.2.1 b), kN/m. */
     fun phiVc(fc: Double, d: Double): Double = PHI_SHEAR * 0.17 * sqrt(fc) * B * d / 1000.0
 
     data class Flexure(val asReq: Double, val d: Double, val epsT: Double, val phi: Double, val ok: Boolean, val note: String)

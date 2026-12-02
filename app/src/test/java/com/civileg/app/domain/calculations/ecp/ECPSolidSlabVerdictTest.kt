@@ -7,7 +7,7 @@ import io.mockk.mockk
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Plumbing of the ECP solid-slab verdict, cover, exposure class and top mesh. Hand values: ECP 203-2025 Table 4-13 p.4-72, 4-3-2-4 p.4-72, Eq 4-82 p.4-66, 6-2-1-2-3 item 9 p.6-7. */
+/** Plumbing of the ECP solid-slab verdict, cover, exposure class and top mesh. Hand values: ECP 203-2025 Table 4-13, Eq 4-82 item 9. */
 class ECPSolidSlabVerdictTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
 

@@ -1572,8 +1572,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             review.geometryChecks.forEach { check ->
                 ResultRow(check.name + " (" + check.source + ")", "${fmt(check.actual)} / ${fmt(check.limit)} ${check.unit}: ${if (check.passed) "PASS" else "FAIL"}")
             }
-            ResultRow("Topping temperature minimum only (24.4.3.2 p.197)", "${fmt(review.toppingTemperatureMinimumMm2PerM)} mm²/m")
-            ResultRow("Temperature spacing maximum (24.4.3.3 p.194)", "${fmt(review.toppingTemperatureMaxSpacingMm)} mm")
+            ResultRow("Topping temperature minimum only (24.4.3.2)", "${fmt(review.toppingTemperatureMinimumMm2PerM)} mm²/m")
+            ResultRow("Temperature spacing maximum (24.4.3.3)", "${fmt(review.toppingTemperatureMaxSpacingMm)} mm")
         } }
         item { ResultCard("Adopted positive-moment web section") {
             val section = review.section
@@ -1583,7 +1583,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
                 ResultRow("Adopted d / As", "${fmt(section.effectiveDepthMm)} mm / ${fmt(section.steelAreaMm2)} mm²")
                 ResultRow("Beta1 / tensile strain / phi", "${fmt(section.beta1,4)} / ${fmt(section.tensileStrain,5)} / ${fmt(section.phi,4)}")
                 ResultRow("phi Mn web-only", "${fmt(section.phiMnKnM)} kNm")
-                ResultRow("Capacity and strain >= 0.004 (8.3.3.1 p.51)", if (section.passed) "PASS, full design INCOMPLETE" else "FAIL, full design INCOMPLETE")
+                ResultRow("Capacity and strain >= 0.004 (8.3.3.1)", if (section.passed) "PASS, full design INCOMPLETE" else "FAIL, full design INCOMPLETE")
             }
         } }
         return

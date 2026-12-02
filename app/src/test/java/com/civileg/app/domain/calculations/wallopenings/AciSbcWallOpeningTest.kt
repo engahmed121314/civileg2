@@ -20,16 +20,16 @@ import org.junit.Test
  *   As = 0.85*25*200*75.14/400 = 798.4 mm2; As,min = max(0.25*5, 1.4)/400*200*859 = 601.3 (9.6.1.2)
  *   -> 4T16 = 804.2 mm2. et = 0.003*(859-88.4)/88.4 = 0.0262 >= 0.005 (Table 21.2.2).
  *   Vu at d from face (9.4.3.2) = 80*(2.0-0.859) = 91.28 kN.
- *   ACI Vc = 0.17*1.0*5*200*859 = 146.03 kN (22.5.5.1 p. 354) -> Vs,req < 0.
- *   Av,min/s = max(0.062*5, 0.35)*200/400 = 0.175 mm2/mm (Table 9.6.3.3 p. 139)
- *   s = min(2*50.27/0.175 = 574, d/2 = 429.5) = 425 mm (Table 9.7.6.2.2 p. 146).
- *   Vs = 2*50.27*400*859/425 = 81.28 kN (22.5.10.5.3 p. 359); phi*Vn = 0.75*(146.03+81.28) = 170.5 kN >= 91.28.
+ *   ACI Vc = 0.17*1.0*5*200*859 = 146.03 kN (22.5.5.1) -> Vs,req < 0.
+ *   Av,min/s = max(0.062*5, 0.35)*200/400 = 0.175 mm2/mm (Table 9.6.3.3)
+ *   s = min(2*50.27/0.175 = 574, d/2 = 429.5) = 425 mm (Table 9.7.6.2.2).
+ *   Vs = 2*50.27*400*859/425 = 81.28 kN (22.5.10.5.3); phi*Vn = 0.75*(146.03+81.28) = 170.5 kN >= 91.28.
  *   phi*Mn = 0.9*804.2*400*(859-37.85)/1e6 = 237.8 kN.m >= 236.10.
  *
  * Deep-beam inputs (test 2 / 3 / 7 / 8):
  *   H=4000, t=200, opening 1500x1000 at 1000 from base, wall L=5000 -> h = 2000 mm,
- *   clear 1500 <= 4h = 8000 -> deep (9.9.1.1 p. 151). d = 2000-25-8-6 = 1961 mm.
- *   9.9.2.1 limit = 0.75*0.83*5*200*1961 = 1220.7 kN (p. 151).
+ *   clear 1500 <= 4h = 8000 -> deep (9.9.1.1). d = 2000-25-8-6 = 1961 mm.
+ *   9.9.2.1 limit = 0.75*0.83*5*200*1961 = 1220.7 kN.
  */
 class AciSbcWallOpeningTest {
 
@@ -51,7 +51,7 @@ class AciSbcWallOpeningTest {
         wallLengthMm, fcu, fy, loadAboveOpeningKNm, loadBasisConfirmed, openingOffsetFromLeftMm, coverMm
     )
 
-    // 1. ACI beam lane: full PASS with the hand-calc values above (ACI 318M-14 pp. 132, 137, 139, 146, 341, 348-349, 354, 359).
+    // 1. ACI beam lane: full PASS with the hand-calc values above (ACI 318M-14).
     @Test
     fun aci_beam_passesWithHandCalcNumbers() {
         val r = ACIWallOpening().design(inputs())
@@ -70,10 +70,10 @@ class AciSbcWallOpeningTest {
         assertEquals(425.0, l.stirrupSpacingMm, 0.5)
         // phi*Vn/(b*d) = 170.48e3/(200*859) = 0.9928 MPa capacity display
         assertEquals(0.9928, l.shearStressLimitMpa, 0.002)
-        // fy=400 < 420 -> Table 11.6.1 (p. 169): rho_l 0.0015, rho_t 0.0025; t=200 single layer
+        // fy=400 < 420 -> Table 11.6.1: rho_l 0.0015, rho_t 0.0025; t=200 single layer
         assertEquals(260.0, l.verticalMeshSpacingMm, 0.5)   // floor5(78.54e3/300)
         assertEquals(100.0, l.horizontalMeshSpacingMm, 0.5) // floor5(50.27e3/500)
-        // t = 200 <= 250 -> single layer -> 1 Dia16 trim bar (11.7.5.1 p. 170-171)
+        // t = 200 <= 250 -> single layer -> 1 Dia16 trim bar (11.7.5.1)
         assertEquals(1, r.openingReinforcement.numberOfBars)
         assertEquals(16.0, r.openingReinforcement.barDiameterMm, 0.0)
         assertTrue(r.sillReinforcement.numberOfBars == 0)  // no sill formula in ACI: row omitted
@@ -129,7 +129,7 @@ class AciSbcWallOpeningTest {
         assertEquals("NO_SECTION", r.lintel!!.mode)
     }
 
-    // 6. SBC beam lane: same geometry, Vc from the detailed Table 22.5.5.1 (p. 182).
+    // 6. SBC beam lane: same geometry, Vc from the detailed Table 22.5.5.1.
     //    rho_w = 804.2/(200*859) = 0.004681; z = 0.4295+0.859 = 1.2885 m;
     //    M(z) = 80*1.2885*3.5705/2 = 183.99 kN.m; Vu*d/M = 91.28*0.859/183.99 = 0.4262
     //    (a) (0.16*5 + 17*0.004681*0.4262)*171800 = 143.27 kN
@@ -147,10 +147,10 @@ class AciSbcWallOpeningTest {
         // SBC Vc (143.27 kN) differs from ACI Vc (146.03 kN): the 0.17 equation is not used on this lane.
         val aci = ACIWallOpening().design(inputs())
         assertTrue(aci.lintel!!.shearStressLimitMpa != l.shearStressLimitMpa)
-        assertTrue(r.codeNotes.any { it.contains("22.5.5.1 (p. 174) as printed") })
+        assertTrue(r.codeNotes.any { it.contains("22.5.5.1 as printed") })
     }
 
-    // 7. SBC deep beam: identical clause to ACI, Saudi pages (9.9.2.1, p. 72). Breach -> FAIL.
+    // 7. SBC deep beam: identical clause to ACI, Saudi pages (9.9.2.1). Breach -> FAIL.
     @Test
     fun sbc_deepBeam_dimensionalLimitBreachFails() {
         val r = SBCWallOpening().design(

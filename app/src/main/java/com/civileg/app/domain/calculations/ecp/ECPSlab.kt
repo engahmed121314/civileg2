@@ -6,7 +6,7 @@ import com.civileg.app.domain.entities.*
 import kotlin.math.*
 
 /**
- * @param coverMm clear cover to the outer bar layer, mm. Default 20 = ECP 203-2025 Table 4-13 (printed p.4-72), slab, exposure class 1.
+ * @param coverMm clear cover to the outer bar layer, mm. Default 20 = ECP 203-2025 Table 4-13, slab, exposure class 1.
  * @param barDiaMm bar diameter assumed for the effective depth, mm: d = t - cover - barDia/2 for the bottom layer (default 12, the former "-6").
  */
 class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double = 12.0) : SlabDesign {
@@ -19,7 +19,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         private const val GAMMA_S = 1.15
 
         /**
-         * ECP 203-2025 Table 4-13 (printed p.4-72), "walls and solid slabs" columns, exposure classes 1..4:
+         * ECP 203-2025 Table 4-13, "walls and solid slabs" columns, exposure classes 1..4:
          * fcu <= 25 N/mm2: 20, 25, 30, 40 mm; fcu > 25 N/mm2: 20, 20, 25, 35 mm. The table note also requires cover >= the largest bar diameter,
          * applied by the caller.
          */
@@ -35,19 +35,19 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         }
 
         /**
-         * Deflection-check exemption, ECP 203-2025 4-3-1-3-1 (printed p.4-64 to 4-66). Applies only to ordinary buildings with live load <= 5 kN/m2.
-         * Span limit, from the source texts: Table 4-10 title (p.4-65) says "<= 6 m" and item d (p.4-65) excludes spans "exceeding 6 m", so one-way is exempt up to and including 6.000 m;
-         * the two-way text of 4-3-1-3-2 (p.4-66) says "less than 6 m", so two-way requires span < 6 m. (4-3-1-3-1 item a, p.4-64, also says "less than 6 m" for beams and one-way slabs; the table title and item d are the operative table rules.)
+         * Deflection-check exemption, ECP 203-2025 4-3-1-3-1. Applies only to ordinary buildings with live load <= 5 kN/m2.
+         * Span limit, from the source texts: Table 4-10 title says "<= 6 m" and item d excludes spans "exceeding 6 m", so one-way is exempt up to and including 6.000 m;
+         * the two-way text of 4-3-1-3-2 says "less than 6 m", so two-way requires span < 6 m. (4-3-1-3-1 item a, also says "less than 6 m" for beams and one-way slabs; the table title and item d are the operative table rules.)
          * [conditionsConfirmed] is the user's answer that the building is normal, loads are uniform and not heavy (item d) and no element carried by the slab can be damaged by deflection (item c, 4-3-1-3-2).
          * Not confirmed means the exemption cannot be used: the check is required and not assessed (not a failure).
-         * One-way, simply supported solid slab: Ln/t <= 25 (Table 4-10), DIVIDED by (0.40 + fy/700) (Eq 4-81, item b p.4-65: "the table values are divided by the factor"; factor = 1.0 at fy 420), fy <= 500.
+         * One-way, simply supported solid slab: Ln/t <= 25 (Table 4-10), DIVIDED by (0.40 + fy/700) (Eq 4-81, item b: "the table values are divided by the factor"; factor = 1.0 at fy 420), fy <= 500.
          * Two-way, simply supported (beta_p = 0): t >= max(100 mm, a(0.85 + fy/1600) / (15 + 25/(b/a) + 10 beta_p)) (Eq 4-82), a = short span, b = long span.
          */
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean): Exemption {
-            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d p.4-65)")
-            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a, p.4-64)")
-            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(false, 0.0, 0.0, "", if (oneWay) "span > 6 m (Table 4-10 item d, p.4-65)" else "span >= 6 m (4-3-1-3-2, p.4-66)")
-            if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b, p.4-65)")
+            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (if (oneWay) shortSpanMm > 6000.0 else shortSpanMm >= 6000.0) return Exemption(false, 0.0, 0.0, "", if (oneWay) "span > 6 m (Table 4-10 item d)" else "span >= 6 m (4-3-1-3-2)")
+            if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
             return if (oneWay) {
                 val limit = 25.0 / (0.40 + fy / 700.0)
                 val ratio = shortSpanMm / thicknessMm
@@ -56,12 +56,12 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
                 val a = shortSpanMm
                 val b = longSpanMm
                 val tReq = max(100.0, a * (0.85 + fy / 1600.0) / (15.0 + 25.0 / (b / a)))
-                Exemption(thicknessMm >= tReq, thicknessMm, tReq, "mm", "Eq 4-82 (p.4-66), simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm")
+                Exemption(thicknessMm >= tReq, thicknessMm, tReq, "mm", "Eq 4-82, simply supported: t = ${"%.0f".format(thicknessMm)} mm vs max(100, ${"%.1f".format(tReq)}) mm")
             }
         }
 
         /**
-         * Crack-width check exemption, ECP 203-2025 4-3-2-4 item a.1 (printed p.4-72): fy <= 420, exposure class 1 or 2 ("sections one and two"),
+         * Crack-width check exemption, ECP 203-2025 4-3-2-4 item a.1: fy <= 420, exposure class 1 or 2 ("sections one and two"),
          * live load <= 5 kN/m2, solid slab t <= 160 mm. Outside this a crack-width check (4-3-2-6, classes 3 and 4) is required and is not implemented.
          */
         fun crackExemption(exposureClass: Int, fy: Double, liveLoad: Double, thicknessMm: Double): Exemption {
@@ -70,7 +70,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             if (exposureClass > 2) why += "exposure class $exposureClass"
             if (liveLoad > 5.0) why += "live load > 5 kN/m2"
             if (thicknessMm > 160.0) why += "t > 160 mm"
-            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1 (p.4-72): fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + ") and not implemented")
+            return Exemption(why.isEmpty(), thicknessMm, 160.0, "mm", if (why.isEmpty()) "ECP 203-2025 4-3-2-4 item a.1: fy <= 420, class 1/2, LL <= 5, t <= 160 mm" else "crack-width check required (" + why.joinToString(", ") + ") and not implemented")
         }
     }
 
@@ -115,7 +115,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val fs = fy / GAMMA_S
         
         // K = Mu / (fcu × b × d²) - نستخدم fcu مباشرة وليس fc
-        // Single-reinforcement limit: K,max = Rmax/gamma_c from ECP 203-2025 Table 4-1 (p.4-6) and Eq 4-4
+        // Single-reinforcement limit: K,max = Rmax/gamma_c from ECP 203-2025 Table 4-1 and Eq 4-4
         // (replaces the old undocumented 0.9-factor "balanced K", which was unconservative).
         val K_bal = ECPBeam.kMax(fy)
         val K = if (fcu > 0 && effectiveDepth > 0) Mu / (fcu * width * effectiveDepth * effectiveDepth) else 0.0
@@ -132,12 +132,12 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             effectiveDepth * (0.5 + sqrt(0.25 - K / 0.893))
         } else {
             effectiveDepth * 0.7  // over-reinforced: flagged unsafe below
-        })  // z <= 0.95 d, ECP 203-2025 4-1-2-2-a (p.4-5)
+        })  // z <= 0.95 d, ECP 203-2025 4-1-2-2-a
         
         // As = Mu / (fy/γs × z) حسب ECP 203
         var astRequired = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0 // mm²/m
         
-        // Min. steel on gross area b x h: ECP 203-2025 6-2-1-2-3 (p.6-6): max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade)
+        // Min. steel on gross area b x h: ECP 203-2025 6-2-1-2-3: max(0.6/fy, 0.25 % mild | 0.15-0.18 % high grade)
         val minSteel = max(0.6 / fy, ECPBeam.muMinFloor(fcu, fy)) * width * slabThickness
         if (astRequired < minSteel) {
             astRequired = minSteel
@@ -157,7 +157,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val astProvided = barArea * 1000 / barSpacing
         
         // التحقق من القص - ECP 203 البند 4-3-1-2
-        // ECP 203-2025 Eq 4-29 (PDF p.105, printed 4-25): slabs resist shear by concrete only, qcu = 0.16 sqrt(fcu/gc)
+        // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): slabs resist shear by concrete only, qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa
         val shearCapacity = qcu * width * effectiveDepth / 1000.0  // kN/m
         
@@ -167,7 +167,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
             warnings.add("Shear capacity exceeded - increase thickness")
         }
         
-        codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1 p.4-25, Eq 4-29 p.4-19)", qcu))
+        codeNotes.add(String.format("qcu = %.2f MPa = 0.16 sqrt(fcu/gc), concrete only (ECP 203-2025 4-2-2-2 item 1, Eq 4-29)", qcu))
         
         // التحقق من السمك للانحراف
         if (slabThickness < minThickness) {
@@ -214,8 +214,8 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val coefficients = calculateMomentCoefficients(aspectRatio, supportConditions)
         
         val MuShort = coefficients.positiveShort * totalLoad * shortSpan * shortSpan / 1_000_000.0 // kN.m/m
-        // ECP 203-2025 Eq 6-6a/b/c (p.6-7): t,min = a/35 (simple), a/40 (continuous one side), a/45 (two sides); a = short span.
-        // Mapping of 4 edges: no continuous edge -> 35; some -> 40; all four -> 45 (conservative). Floor 80 mm static loads (p.6-4).
+        // ECP 203-2025 Eq 6-6a/b/c: t,min = a/35 (simple), a/40 (continuous one side), a/45 (two sides); a = short span.
+        // Mapping of 4 edges: no continuous edge -> 35; some -> 40; all four -> 45 (conservative). Floor 80 mm static loads.
         val contEdges = listOf(supportConditions.edgeA, supportConditions.edgeB, supportConditions.edgeC, supportConditions.edgeD)
             .count { it == EdgeCondition.FIXED || it == EdgeCondition.CONTINUOUS }
         val twoWayDiv = when (contEdges) { 0 -> 35.0; 4 -> 45.0; else -> 40.0 }
@@ -229,7 +229,7 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
         val resultLong = designSlabStrip(
             fcu, fy, slabThickness, longSpan,
             MuLong, totalLoad * longSpan / 2000.0, tMinTwo,
-            layerOffset = barDiaMm   // long-span bars sit on the short-span bars: d is one bar diameter less (El-Leithy Solid Slabs p.94, d = ts-20 / ts-30)
+            layerOffset = barDiaMm   // long-span bars sit on the short-span bars: d is one bar diameter less (the design reference Solid Slabs, d = ts-20 / ts-30)
         )
         
         return TwoWaySlabResult(
@@ -321,9 +321,9 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
     }
 
     override fun getMinSlabThickness(span: Double, supportCondition: SupportCondition): Double {
-        // ECP 203-2025 6-2-1-2-1 (p.6-4): one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
+        // ECP 203-2025 6-2-1-2-1: one-way t,min = L/30 simple, L/35 continuous one end, L/40 continuous both ends;
         // not less than 80 mm (static loads). CONTINUOUS has no end-count here, so L/35 is used (conservative vs L/40).
-        // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1 (p.6-4); the old L/10 was unsourced and is removed.
+        // CANTILEVER: no slab thickness rule found in ECP 203-2025 6-2-1-2-1; the old L/10 was unsourced and is removed.
         val ratio: Double = when (supportCondition) {
             SupportCondition.SIMPLY_SUPPORTED -> 30.0
             SupportCondition.CONTINUOUS -> 35.0

@@ -70,7 +70,7 @@ object ElementDxfDrawings {
     /**
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
-     * bar shapes panel and schedule (El-Leithy 2013 beam detailing, same method as the stair sheet).
+     * bar shapes panel and schedule (the design reference 2013 beam detailing, same method as the stair sheet).
      * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
      */
     fun beamSheet(
@@ -191,7 +191,7 @@ object ElementDxfDrawings {
             val dia = diaT * f
             val innerL = sxL + sIns + dia / 2.0
             val innerR = sxL + sw - sIns - dia / 2.0
-            // Rows by width (El-Leithy, Details of Reinforcement for Beams p.3 and p.4): n = (b - 25)/(dia + 25) bars fit in a row,
+            // Rows by width (the design reference, Details of Reinforcement for Beams and): n = (b - 25)/(dia + 25) bars fit in a row,
             // the bottom row is filled first, upper bars sit above lower bars, at most 3 rows.
             val lay = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, widthMm, diaT.toInt(), count, coverMm, stirrupDiaMm)
@@ -253,10 +253,10 @@ object ElementDxfDrawings {
         val sheetH = allElevY + depthMm + 300.0
         if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
         val termNotes = ArrayList<String>()
-        termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2 p.70: OK"
+        termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
         termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
-        if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3 p.69) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm
@@ -276,7 +276,7 @@ object ElementDxfDrawings {
      * Rectangular column sheet driven by the calc result: elevation with the starter hook into the footing, the lap zone and ties
      * at the calc spacing, section with the bars at the corners and along the faces (never a loose bar off the faces) and a closed tie
      * with 135 degree hooks, mark callouts (1 longitudinal, 2 tie), bar shapes panel and schedule.
-     * Values: SBC 304-CR-2018 Table 25.3.1 p.211 (90 degree hook, 12 db extension), Table 25.3.2 p.212 (tie hook), 25.5.5.1(a) p.205 (compression lap).
+     * Values: SBC 304-CR-2018 Table 25.3.1 (90 degree hook, 12 db extension), Table 25.3.2 (tie hook), 25.5.5.1(a) (compression lap).
      * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code page).
      */
     fun columnSheet(
@@ -380,7 +380,7 @@ object ElementDxfDrawings {
         var nCrossSets = 0
         val useDiamond = (crossAcross || crossDown) && a > 0 && b > 0
         if (useDiamond) {
-            // El-Leithy, Design of Short Columns printed pp.6-7: intermediate ties are extra closed stirrups overlapped with the outer one.
+            // the design reference, Design of Short Columns printed: intermediate ties are extra closed stirrups overlapped with the outer one.
             // Here a closed diamond stirrup through the four mid-face bars, so every bar is held by a tie corner.
             val mx = (x0 + x1) / 2.0; val my = (y0 + y1) / 2.0
             if (drawSec) ex.addPolyline(listOf(x0 to my, mx to y1, x1 to my, mx to y0), "0_REBAR_STIRRUP", closed = true)
@@ -457,18 +457,18 @@ object ElementDxfDrawings {
         val maxTie = minOf(16.0 * barDiaMm, 48.0 * tieDiaMm, minOf(widthMm, depthMm))
         val elMax = minOf(200.0, 15.0 * barDiaMm)
         val minDia = maxOf(8.0, 0.25 * barDiaMm)
-        tieNotes += "Tie spacing ${fmt(sT)} mm: limit ${fmt(maxTie)} mm (SBC 304-CR-2018 25.7.2.1(b) p.206) " + (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (El-Leithy p.8, ECP 203-2025 6-4-7 g p.6-55) " + if (sT <= elMax) "OK" else "NOT SATISFIED"
-        tieNotes += "Tie dia Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) p.206 min Ø10 up to Ø32 bars " + (if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW") + "; min ${fmt(minDia)} mm (El-Leithy p.8, ECP 6-4-7 g) " + if (tieDiaMm >= minDia) "OK" else "BELOW"
-        tieNotes += "Lateral support of bars (25.7.2.3(b) p.207: no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (El-Leithy pp.6-7): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1 p.207, Tables 25.3.1-2)" else "OK with the perimeter tie"
+        tieNotes += "Tie spacing ${fmt(sT)} mm: limit ${fmt(maxTie)} mm (SBC 304-CR-2018 25.7.2.1(b)) " + (if (sT <= maxTie) "OK" else "NOT SATISFIED") + "; limit ${fmt(elMax)} mm (the design reference, ECP 203-2025 6-4-7 g) " + if (sT <= elMax) "OK" else "NOT SATISFIED"
+        tieNotes += "Tie dia Ø${fmt(tieDiaMm)}: SBC 25.7.2.2(a) min Ø10 up to Ø32 bars " + (if (tieDiaMm >= 10.0 || barDiaMm > 32.0) "OK" else "BELOW") + "; min ${fmt(minDia)} mm (the design reference, ECP 6-4-7 g) " + if (tieDiaMm >= minDia) "OK" else "BELOW"
+        tieNotes += "Lateral support of bars (25.7.2.3(b): no bar more than 150 mm clear from a supported bar): clear gaps ${fmt(gapAcross)} mm (along ${fmt(depthMm)} face) and ${fmt(gapDown)} mm (along ${fmt(widthMm)} face): " + if (crossAcross || crossDown) if (useDiamond) "bars more than 150 mm apart must be tied (the design reference): mark 3, an inner closed stirrup with 135 deg hooks through the mid-face bars, drawn at every tie level" else "CROSSTIES REQUIRED: mark 3 drawn at every tie level, one 135 deg and one 90 deg hook (25.7.2.3.1, Tables 25.3.1-2)" else "OK with the perimeter tie"
         tieNotes += "Cut length basis (outside dimensions as drawn): mark 1 = ${fmt(hook)} hook + ${fmt(barLen + lap)} (${fmt(barLen)} height less cover + ${fmt(lap)} lap) = ${fmt(hook + barLen + lap)} less 90 deg bend deduction = ${fmt(cutL)}; marks 2 and 3 = centreline length plus hook arcs and straight extensions"
         run {
-            // ECP 203-2025 printed p.6-55 clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
+            // ECP 203-2025 printed clause 6-4-7 item (h): tie volume at least 0.25% of the concrete volume.
             val perM = 1000.0 / sT
             var lenSum = Detailing.stirrupCut(depthMm - 2.0 * coverMm, widthMm - 2.0 * coverMm, tieDiaMm)
             if (nCrossSets > 0) lenSum += shapes.last().cutMm
             val tieVol = perM * lenSum * Math.PI * tieDiaMm * tieDiaMm / 4.0
             val pct = tieVol / (widthMm * depthMm * 1000.0) * 100.0
-            tieNotes += "ECP 203-2025 p.6-55 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
+            tieNotes += "ECP 203-2025 (6-4-7 h): tie volume per metre ${String.format(java.util.Locale.US, "%.2f", pct)}% of the concrete volume, at least 0.25%: " + if (pct >= 0.25) "OK" else "NOT SATISFIED"
         }
         if (part == 0) ex.notes(title, panelLeft + panelW, H, "b x h = ${fmt(widthMm)} x ${fmt(depthMm)}  H = ${fmt(heightMm)} mm", "", reviewNotes.filterNot { it.startsWith("Ties drawn at one spacing") } + "Ties drawn at one spacing along the height." + tieNotes)
     }
@@ -723,10 +723,10 @@ object ElementDxfDrawings {
             val reqM = Detailing.minRatio(fyMpa) * 1000.0 * thicknessMm
             val provMain = Math.PI * mainDiaMm * mainDiaMm / 4.0 * 1000.0 / mainSpacingMm
             val provSec = Math.PI * secDiaMm * secDiaMm / 4.0 * 1000.0 / secSpacingMm
-            slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 p.48 for one-way, Table 8.6.1.1 p.61 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
+            slabNotes += "Minimum steel (SBC 304-CR-2018 Table 7.6.1.1 for one-way, Table 8.6.1.1 for two-way, same ratios): required ${fmt(reqM)} mm2/m; main provided ${fmt(provMain)}: " + (if (provMain >= reqM) "OK" else "BELOW MINIMUM") + "; secondary provided ${fmt(provSec)}: " + if (provSec >= reqM) "OK" else "BELOW MINIMUM"
         }
-        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203-2025 6-2-1-2-3 item 9 p.6-7) are shown in the section and the schedule, not in the plan"
-        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2 p.46); no cut-offs are drawn, so the extension rule of 7.7.3.3 p.45 (greater of d and 12 db) does not arise"
+        if (hasTop) slabNotes += "Top mesh marks 3 and 4 (${fmt(topDiaMm)} mm at ${fmt(topSpacingMm)} mm each way, slab thicker than 160 mm, ECP 203-2025 6-2-1-2-3 item 9) are shown in the section and the schedule, not in the plan"
+        slabNotes += "Bar termination: all bars run full length to the supports, which exceeds the one third / one fourth of the positive bars that must enter the support (7.7.3.8.1-2); no cut-offs are drawn, so the extension rule of 7.7.3.3 (greater of d and 12 db) does not arise"
         ex.notes(title, panelLeft + panelW, H, "${fmt(lxMm)} x ${fmt(lyMm)} x ${fmt(thicknessMm)}", "", reviewNotes + slabNotes)
     }
 
@@ -767,11 +767,11 @@ object ElementDxfDrawings {
      * Isolated footing sheet driven by the calc result: plan with the bottom mesh (mark 1 running
      * across the width, mark 2 running across the length, both at the calc bar size and spacing),
      * section A-A with the column stub and the bars turned up at both ends (90 degree hook,
-     * SBC 304-CR-2018 Table 25.3.1 p.211), bar shapes panel and schedule with cut lengths, kg and TOTAL.
+     * SBC 304-CR-2018 Table 25.3.1), bar shapes panel and schedule with cut lengths, kg and TOTAL.
      * The calc result carries only the bottom mesh of a footing in bearing, so no top steel or column
      * dowels are drawn.
-     * Notes follow the design code: ECP cites ECP 203-2025 (min steel Eq 4-9 p.4-100, anchorage
-     * Table 4-9 p.4-53); SBC cites SBC 304-CR-2018 (Table 8.6.1.1 p.61, 25.2.1 p.201, Table 25.4.2.2 p.212).
+     * Notes follow the design code: ECP cites ECP 203-2025 (min steel Eq 4-9, anchorage
+     * Table 4-9); SBC cites SBC 304-CR-2018 (Table 8.6.1.1.1, Table 25.4.2.2).
      */
     fun footingSheet(
         title: String,
@@ -804,7 +804,7 @@ object ElementDxfDrawings {
         val cdat = column ?: ColumnStarterData()
         val dowelsOk = cdat.dowelsDefined && colW > 0.0 && colD > 0.0
         val tiesOk = cdat.tiesDefined && colW > 0.0 && colD > 0.0
-        // Compression lap, SBC 304-CR-2018 25.5.5.1(a) p.205, valid for fy up to 420 MPa only; no lap value is invented otherwise.
+        // Compression lap, SBC 304-CR-2018 25.5.5.1(a), valid for fy up to 420 MPa only; no lap value is invented otherwise.
         val lapMm: Double? = if (dowelsOk && code != "ECP" && fyMpa > 0.0 && fyMpa <= 420.0) Detailing.lsc(cdat.barDiaMm, fyMpa) else null
         val stub = if (lapMm != null) maxOf(600.0, lapMm + 300.0) else 600.0
         val planY = thicknessMm + stub + 1900.0
@@ -888,7 +888,7 @@ object ElementDxfDrawings {
                 val xL = cx0s + inset
                 val xR = cx0s + colW - inset
                 if (xR > xL) {
-                    val legWant = 12.0 * cdat.barDiaMm  // 90 deg hook extension 12 db, SBC 304-CR-2018 Table 25.3.1 p.211
+                    val legWant = 12.0 * cdat.barDiaMm  // 90 deg hook extension 12 db, SBC 304-CR-2018 Table 25.3.1
                     val legAvail = xL - coverMm
                     hookLegMm = minOf(legWant, legAvail)
                     hookFits = legAvail >= legWant
@@ -1003,14 +1003,14 @@ object ElementDxfDrawings {
         val avail1 = (widthMm - colW) / 2.0 - coverMm
         val avail2 = (lengthMm - colD) / 2.0 - coverMm
         if (code == "ECP") {
-            // ECP 203-2025 Eq 4-9 (printed p.4-100): mu_min = 0.225*sqrt(fcu)/fy, >= 1.1/fy, >= 0.15% (fcu <= 30).
+            // ECP 203-2025 Eq 4-9: mu_min = 0.225*sqrt(fcu)/fy, >= 1.1/fy, >= 0.15% (fcu <= 30).
             val muMin = maxOf(0.225 * kotlin.math.sqrt(fcuMpa) / fyMpa, 1.1 / fyMpa, 0.0015)
             val dEst = thicknessMm - coverMm - barDiaMm / 2.0
             val reqM = muMin * 1000.0 * dEst
-            anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9 p.4-100): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
-            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, El-Leithy Details of Reinforcement for Beams p.3): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
+            anchorNotes += "Bottom mesh minimum steel (ECP 203-2025 Eq 4-9): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum 25 mm (ECP practice, the design reference Details of Reinforcement for Beams): " + if (clear >= 25.0) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
-                // ECP 203-2025 Table 4-9 (printed p.4-53): development length in bar diameters, tension.
+                // ECP 203-2025 Table 4-9: development length in bar diameters, tension.
                 // Next lower fcu row is used for intermediate fcu (conservative); the 0.75 hook credit of
                 // the table footnote is not taken.
                 val ldFactor = when {
@@ -1019,14 +1019,14 @@ object ElementDxfDrawings {
                     else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
                 }
                 val ldv = ldFactor * barDiaMm
-                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED"
-                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
+                anchorNotes += "Anchorage of mark 1 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail1)} mm: " + if (avail1 >= ldv) "OK" else "NOT SATISFIED"
+                anchorNotes += "Anchorage of mark 2 from the column face: required ld ${fmt(ldv)} mm = ${ldFactor.toInt()} db (ECP 203-2025 Table 4-9, deformed bars, no hook credit), available ${fmt(avail2)} mm: " + if (avail2 >= ldv) "OK" else "NOT SATISFIED"
             }
         } else {
             val reqM = Detailing.minRatio(if (fyMpa > 0.0) fyMpa else 420.0) * 1000.0 * thicknessMm
-            anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1 p.61, applied to two-way isolated footings by 13.3.3.1 p.96): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
+            anchorNotes += "Bottom mesh minimum steel (SBC 304-CR-2018 Table 8.6.1.1, applied to two-way isolated footings by 13.3.3.1): provided ${fmt(perM)} mm2/m against ${fmt(reqM)} mm2/m: " + if (perM >= reqM) "OK" else "BELOW MINIMUM"
             val minClear = com.civileg.app.domain.calculations.beam.BeamBarLayout.clearSpacing(com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, barDiaMm.toInt())
-            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 p.201, 20 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
+            anchorNotes += "Mesh bar fit in one layer: clear spacing ${fmt(clear)} mm against the minimum max(25, db, 4/3 agg) = ${fmt(minClear)} mm (SBC 304-CR-2018 25.2.1 mm aggregate assumed): " + if (clear >= minClear) "OK" else "DOES NOT FIT"
             if (haveMat && colW > 0.0) {
                 // The strength input is cube strength fcu and no fcu-to-f'c conversion is cited, so ld is not computed and no OK / NOT SATISFIED is printed.
                 anchorNotes += "Anchorage of marks 1 and 2 from the column face: required ld NOT COMPUTED (concrete input is cube strength fcu = ${fmt(fcuMpa)} MPa, SBC Table 25.4.2.2 needs f'c); available ${fmt(avail1)} mm and ${fmt(avail2)} mm"
@@ -1034,8 +1034,8 @@ object ElementDxfDrawings {
         }
         if (dowelsOk) {
             val dbC = cdat.barDiaMm
-            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304-CR-2018 Table 25.3.1 p.211)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
-            if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a) p.205, compression lap, fy up to 420 MPa)"
+            anchorNotes += "Column dowels ${cdat.barCount} Ø${fmt(dbC)} from the column data, run down to the top of the mesh with a 90 deg hook at the foot, leg " + fmt(hookLegMm) + " mm (12 db, SBC 304-CR-2018 Table 25.3.1)" + (if (hookFits) "" else ": 12 db = ${fmt(12.0 * dbC)} mm does not fit between the dowel and the footing edge, leg drawn shortened") + ". Bend radius not drawn; PRELIMINARY"
+            if (lapMm != null) anchorNotes += "Dowel lap above the footing: ls = ${fmt(lapMm)} mm (SBC 304-CR-2018 25.5.5.1(a), compression lap, fy up to 420 MPa)"
             if (haveMat) {
                 if (code == "ECP") {
                     val f = when {
@@ -1044,7 +1044,7 @@ object ElementDxfDrawings {
                         else -> if (fcuMpa <= 20.0) 60.0 else if (fcuMpa <= 25.0) 55.0 else if (fcuMpa <= 30.0) 50.0 else if (fcuMpa <= 35.0) 45.0 else if (fcuMpa <= 40.0) 42.0 else 40.0
                     }
                     val reqEmb = f * dbC
-                    val src = "${f.toInt()} db (ECP 203-2025 Table 4-9 p.4-53, tension value used, conservative for a compression dowel)"
+                    val src = "${f.toInt()} db (ECP 203-2025 Table 4-9, tension value used, conservative for a compression dowel)"
                     anchorNotes += "Dowel embedment in the footing e = ${fmt(embedMm)} mm against required ${fmt(reqEmb)} mm = $src: " + if (embedMm >= reqEmb) "OK" else "NOT SATISFIED"
                 } else {
                     // SBC ldc needs f'c; the input is cube strength fcu and no conversion is cited, so it is not computed.
@@ -1137,7 +1137,7 @@ object ElementDxfDrawings {
         topCount: Int = 0,
         topDiaMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
-        // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: El-Leithy p.138/139/163, ECP 203-2025 Table 4-7 p.4-52).
+        // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
         val topHook = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, thicknessMm, coverMm)
         val topLenText = fmt(topStraight) + (if (topHook > 0.0) " + " + fmt(topHook) + " HOOK" else ", HOOK NOT INCLUDED")
@@ -1178,7 +1178,7 @@ object ElementDxfDrawings {
             ex.addText(sectionX, -th * 3.0, "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}", th, "TEXT")
             if (transCount > 0) ex.addText(sectionX, -th * 4.6, "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}", th, "TEXT")
             if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: EL-LEITHY P.138/139/163, ECP 203-2025 T4-7 P.4-52)", th * 0.8, "TEXT")
+            if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)", th * 0.8, "TEXT")
             if (topCount > 0) ex.addText(sectionX, -th * 8.4, "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH", th * 0.8, "TEXT")
         }
         dimensionOutline(ex, lengthMm, thicknessMm + columnStubHeightMm)
@@ -1396,7 +1396,7 @@ object ElementDxfDrawings {
         }
         profile += runMm to (waistThicknessMm + totalRise)
         ex.addPolyline(profile, "SLABS", closed = false)
-        // Soffit of the flight and the landing (El-Leithy 2013 p.15, p.30: section with main bars at the soffit, hooked at the supports).
+        // Soffit of the flight and the landing (the design reference 2013: section with main bars at the soffit, hooked at the supports).
         ex.addPolyline(listOf(0.0 to 0.0, runMm to totalRise), "SLABS", closed = false)
         ex.addPolyline(listOf(0.0 to 0.0, 0.0 to waistThicknessMm), "SLABS", closed = false)
         if (landLen > 0.0 && landingThicknessMm > 0.0) {
@@ -1419,7 +1419,7 @@ object ElementDxfDrawings {
         val x1 = runMm + off * nx
         val y1 = totalRise + off * ny
         ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
-        // Top bars at both supports (El-Leithy 2013 p.30 Sec 1-1: hooked top bar at the support and into the landing).
+        // Top bars at both supports (the design reference 2013 Sec 1-1: hooked top bar at the support and into the landing).
         // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
@@ -1431,7 +1431,7 @@ object ElementDxfDrawings {
             val sy = (barLen - ext) * uy + ty0
             ex.addPolyline(listOf(sx to sy, runMm + tx0 to totalRise + ty0, runMm + tx0 to (totalRise + ty0 - hook)), "0_REBAR_TOP", closed = false)
         }
-        // Step bar at every step: up the riser and along the tread nose (El-Leithy 2013 p.20, p.30: one bar per step with links).
+        // Step bar at every step: up the riser and along the tread nose (the design reference 2013: one bar per step with links).
         if (distBarDiaMm > 0.0) {
             for (i in 0 until steps) {
                 val xs = i * stepRun + coverMm
@@ -1511,7 +1511,7 @@ object ElementDxfDrawings {
                 callout(ex, "4", sx4 + stepRun * 0.5, sy4 + r * 3.0, sx4 + stepRun * 0.5, sy4, r)
             }
         }
-        // Plan view above the section (El-Leithy 2013 p.17, p.19-21: plan with main bars, secondary bars, top bars and the step lines).
+        // Plan view above the section (the design reference 2013: plan with main bars, secondary bars, top bars and the step lines).
         // Bar positions come from the calc spacing; lengths are plan dimensions, not cutting lengths.
         var sheetH = totalRise + waistThicknessMm
         if (stairWidthMm > 0.0) {
@@ -1583,7 +1583,7 @@ object ElementDxfDrawings {
             }
             sheetH = py0 + w + th * 3.0
         }
-        // Bar shapes panel beside the drawing (El-Leithy 2013 p.17, p.30: shapes with hooks and bends). Dimensions come from the calc and inputs.
+        // Bar shapes panel beside the drawing (the design reference 2013: shapes with hooks and bends). Dimensions come from the calc and inputs.
         var sheetW = runMm + landLen
         if (barDiaMm > 0.0) {
             val hk = (waistThicknessMm - 2.0 * coverMm).coerceAtLeast(0.0)
@@ -1600,7 +1600,7 @@ object ElementDxfDrawings {
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
                 val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
                 shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
-                // Step bars: diameter taken equal to the secondary bar (El-Leithy 2013 p.30 shows them without a size), labelled in the notes.
+                // Step bars: diameter taken equal to the secondary bar (the design reference 2013 shows them without a size), labelled in the notes.
                 val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
                 shapes += BarShape("4", p4, distBarDiaMm, 0.0, steps, cutMm = Detailing.cutLength(p4, distBarDiaMm))
             }
@@ -1609,7 +1609,7 @@ object ElementDxfDrawings {
                 val p5 = listOf(0.0 to lh, 0.0 to 0.0, landLen - coverMm to 0.0, landLen - coverMm to lh)
                 shapes += BarShape("5", p5, landingBarDiaMm, landingBarSpacingMm, nAcross(landingBarSpacingMm), cutMm = Detailing.cutLength(p5, landingBarDiaMm))
             }
-            // Cross-section 1-1 across the flight width (El-Leithy 2013 p.20, p.30): main bars at the soffit, top bars, secondary bars across.
+            // Cross-section 1-1 across the flight width (the design reference 2013): main bars at the soffit, top bars, secondary bars across.
             var secRight = runMm + landLen + 500.0
             if (wStair > 0.0) {
                 val sx0 = runMm + landLen + 600.0
@@ -1644,7 +1644,7 @@ object ElementDxfDrawings {
                 shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), 0.0, stepCageSpacingMm, 0, setOf(3, 4, 5), 0.0, mapOf(0 to "hook"),
                     listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input", if (stepCageSpacingMm > 0.0) "dia: not defined" else "dia, spacing: not defined"))
             }
-            // Supporting beam section with closed stirrup (El-Leithy 2013 p.50 Sec 3-3, p.60, p.72 Sec 1-1). Stirrup dia and spacing are user inputs.
+            // Supporting beam section with closed stirrup (the design reference 2013 Sec 3-3 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
                 val bx0 = secRight + 100.0
                 val by0 = 700.0
@@ -2070,10 +2070,10 @@ object ElementDxfDrawings {
     }
 
     /**
-     * Stirrup and bracket shapes drawn in El-Leithy 2013 (stairs book) p.20, p.30, p.50, p.60, p.72 and p.134.
+     * Stirrup and bracket shapes drawn in the design reference 2013 (stairs book) and.
      * Dimensions are the clear stirrup size (section size minus 2 x cover) and the hook tail length given by the caller.
      */
-    /** Closed rectangular stirrup, both tails turned into the core (135 degree hook), as in p.50 Sec 3-3 / p.72 Sec 1-1 beam stirrup. */
+    /** Closed rectangular stirrup, both tails turned into the core (135 degree hook), as in Sec 3-3 / Sec 1-1 beam stirrup. */
     fun closedStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> {
         val t = hook * 0.7071
         val e = hook * 0.35
@@ -2088,11 +2088,11 @@ object ElementDxfDrawings {
     const val STAIR_CAGE_LEN_MM = 400.0
     const val STAIR_CAGE_HOOK_MM = 80.0
 
-    /** U stirrup with horizontal hooks turned outward at the top, for the web of a T beam under a slab (p.50, p.72). */
+    /** U stirrup with horizontal hooks turned outward at the top, for the web of a T beam under a slab. */
     fun uStirrupPath(w: Double, h: Double, hook: Double): List<Pair<Double, Double>> =
         listOf(-hook to h, 0.0 to h, 0.0 to 0.0, w to 0.0, w to h, w + hook to h)
 
-    /** U bracket bar (p.17, p.20 horizontal steel at the flight sides; p.134 wide-column brackets). */
+    /** U bracket bar (horizontal steel at the flight sides wide-column brackets). */
     fun bracketPath(w: Double, leg: Double, hook: Double = 0.0): List<Pair<Double, Double>> =
         if (hook > 0.0) listOf(hook to leg, 0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg, w - hook to leg)
         else listOf(0.0 to leg, 0.0 to 0.0, w to 0.0, w to leg)
@@ -2127,13 +2127,13 @@ object ElementDxfDrawings {
      * used until the ECP 203-2025 pages are located and confirmed. PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
-        const val SOURCE = "SBC 304-CR-2018 Tables 25.3.1 p.211, 25.3.2 p.212, 25.5.2.1 p.215"
+        const val SOURCE = "SBC 304-CR-2018 Tables 25.3.1.2.2.1"
         const val STOCK_MM = 12000.0 // assumed stock bar length, not from a code
-        /** Minimum inside bend diameter for main bars, Table 25.3.1 p.211. */
+        /** Minimum inside bend diameter for main bars, Table 25.3.1. */
         fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)
-        /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2 p.212. */
+        /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2. */
         fun stirrupBendDia(db: Double) = db * (if (db <= 16.0) 4.0 else 6.0)
-        /** Stirrup/tie 135 degree hook straight extension: greater of 6 db and 75 mm, Table 25.3.2 p.212. */
+        /** Stirrup/tie 135 degree hook straight extension: greater of 6 db and 75 mm, Table 25.3.2. */
         fun stirrupExt(db: Double) = maxOf(6.0 * db, 75.0)
         /** Length lost at one 90 degree bend when bar legs are measured to the outside corner. */
         fun bendDeduction90(db: Double, bendDia: Double): Double {
@@ -2165,7 +2165,7 @@ object ElementDxfDrawings {
             val hook = 2.0 * ((135.0 / 180.0) * Math.PI * rc + stirrupExt(db))
             return kotlin.math.ceil((per - corners + hook) / 10.0) * 10.0
         }
-        /** Tension development length, SBC 304-CR-2018 Table 25.4.2.2 p.212 (good-spacing row), psi_e = 1, lambda = 1. */
+        /** Tension development length, SBC 304-CR-2018 Table 25.4.2.2 (good-spacing row), psi_e = 1, lambda = 1. */
         fun ld(db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Double {
             val k = if (db <= 20.0) 2.1 else 1.7
             val psiT = if (top) 1.3 else 1.0
@@ -2173,7 +2173,7 @@ object ElementDxfDrawings {
             val base = fyMpa * psiT * 1.0 * psiS / (k * kotlin.math.sqrt(fcPrimeMpa)) * db
             return maxOf(base, 300.0)
         }
-        /** Cutting length with Class B lap splices (1.3 ld, at least 300 mm, Table 25.5.2.1 p.215) when the bar exceeds the stock length. */
+        /** Cutting length with Class B lap splices (1.3 ld, at least 300 mm, Table 25.5.2.1) when the bar exceeds the stock length. */
         fun withLaps(cut: Double, db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Pair<Double, Int> {
             if (cut <= STOCK_MM || fyMpa <= 0.0 || fcPrimeMpa <= 0.0) return cut to 0
             val lap = maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
@@ -2181,12 +2181,12 @@ object ElementDxfDrawings {
             return cut + n * lap to n
         }
         fun kgPerM(db: Double) = db * db * 0.006165
-        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 p.204 (psi_r = 1.0 as 25.4.9.3 permits). */
+        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits). */
         fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
             maxOf(0.24 * fyMpa * db / kotlin.math.sqrt(fcPrimeMpa), 0.043 * fyMpa * db, 200.0)
-        /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a) p.205, fy up to 420 MPa. */
+        /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a), fy up to 420 MPa. */
         fun lsc(db: Double, fyMpa: Double): Double = maxOf(0.071 * fyMpa * db, 300.0)
-        /** Minimum flexural steel ratio, SBC 304-CR-2018 Table 8.6.1.1 p.61 (deformed bars). */
+        /** Minimum flexural steel ratio, SBC 304-CR-2018 Table 8.6.1.1 (deformed bars). */
         fun minRatio(fyMpa: Double): Double = if (fyMpa < 420.0) 0.0020 else maxOf(0.0018 * 420.0 / fyMpa, 0.0014)
     }
 
