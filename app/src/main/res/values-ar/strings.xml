@@ -2253,7 +2253,7 @@
     <string name="qc_d_earthworks_title">ضبط جودة الأعمال الترابية</string>
     <string name="qc_d_earthworks_subtitle">الحفر والردم</string>
     <string name="qc_d_piling_title">ضبط جودة الخوازيق</string>
-    <string name="qc_d_piling_subtitle">الأساسات العميقة</string>
+    <string name="qc_d_piling_subtitle">الخوازيق</string>
     <string name="qc_d_retaining_walls_title">ضبط جودة الحوائط الساندة</string>
     <string name="qc_d_retaining_walls_subtitle">سند التربة</string>
     <string name="qc_d_waterproofing_title">ضبط جودة العزل</string>

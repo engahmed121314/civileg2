@@ -83,7 +83,7 @@ object CodeReference {
         const val STAIRCASE_DEFLECTION = "ECP 203-2025: §4-3 Table 4-10 + Eq. 4-81 (verified, printed 4-65)"
 
         // البلاطات اللاكمرية (Flat Slabs)
-        const val FLAT_SLAB_METHOD = "ECP 203: Section 6-5 (Flat Slabs — Empirical Method) (clause not verified)"
+        const val FLAT_SLAB_METHOD = "ECP 203: Section 6-5 (Empirical Method) (clause not verified)"
         const val FLAT_SLAB_PUNCHING = "ECP 203: Section 6-5 (Punching Shear — Two-Way Shear) (clause not verified)"
 
         // البلاطات المفرغة (Waffle) والهوردي (Hordi/Joist)

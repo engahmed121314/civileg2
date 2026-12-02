@@ -2249,7 +2249,7 @@
     <string name="qc_d_earthworks_title">Earthworks Quality Control</string>
     <string name="qc_d_earthworks_subtitle">Excavation &amp; Backfill</string>
     <string name="qc_d_piling_title">Piling Quality Control</string>
-    <string name="qc_d_piling_subtitle">Deep Foundations</string>
+    <string name="qc_d_piling_subtitle">Piling</string>
     <string name="qc_d_retaining_walls_title">Retaining Walls Quality Control</string>
     <string name="qc_d_retaining_walls_subtitle">Earth Retention</string>
     <string name="qc_d_waterproofing_title">Waterproofing Quality Control</string>
