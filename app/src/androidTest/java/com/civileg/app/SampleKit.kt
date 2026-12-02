@@ -76,6 +76,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         rule.waitForIdle()
     }
+    /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
+    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
     fun tapClickable(m: SemanticsMatcher) {
@@ -95,7 +97,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (exists(m)) { rule.waitForIdle(); return }
-            runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() } }
+            smallUp()
             rule.waitForIdle()
         }
         throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
@@ -142,7 +144,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             seen.addAll(allTexts().filter { it.isNotBlank() })
             stable = if (seen.size == before) stable + 1 else 0
             if (stable >= 3) return@repeat
-            runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp() } }
+            smallUp()
             rule.waitForIdle()
         }
         lastDump = seen.joinToString("\n")
