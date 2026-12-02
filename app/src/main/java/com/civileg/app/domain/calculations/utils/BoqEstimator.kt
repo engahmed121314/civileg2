@@ -284,6 +284,13 @@ object BoqEstimator {
         item(3, "Formwork - $mark soffit (per 1 m width)", "m2", spanM)
     )
 
+    /** Cost from the user's own unit prices only: concrete m3 x price + steel kg x price. Null unless both prices and the schedule steel exist. */
+    fun flatSlabCost(concreteM3: Double, scheduleSteelKg: Double?, concretePricePerM3: Double?, steelPricePerKg: Double?): Double? {
+        if (scheduleSteelKg == null || concretePricePerM3 == null || steelPricePerKg == null) return null
+        if (!(concretePricePerM3 > 0.0) || !(steelPricePerKg > 0.0)) return null
+        return concreteM3 * concretePricePerM3 + scheduleSteelKg * steelPricePerKg
+    }
+
     fun flatSlabRows(
         result: FlatSlabResult,
         lxM: Double,

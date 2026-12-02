@@ -341,12 +341,14 @@ class DesignRepository @Inject constructor(
         )
     }
 
-    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult, codeName: String = "ECP", scheduleSteelKg: Double? = null) {
+    suspend fun saveFlatSlabDesign(projectId: Long, name: String, result: com.civileg.app.domain.FlatSlabResult, codeName: String = "ECP", scheduleSteelKg: Double? = null, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, cost: Double = 0.0) {
         val inputData = JSONObject().apply {
             put("panelMomentX", result.panelMomentX)
             put("panelMomentY", result.panelMomentY)
             // COMPLETE / INCOMPLETE / FAIL, same key as the slab rows: isSafe=false alone cannot tell incomplete from failed
             put("assessment", if (result.isSafe) "COMPLETE" else if (result.notAssessedReason != null) "INCOMPLETE" else "FAIL")
+            // user-typed unit prices only; a saved row is priced only when both keys are present
+            if (unitPriceConcrete != null && unitPriceSteel != null) { put("unitPriceConcrete", unitPriceConcrete); put("unitPriceSteel", unitPriceSteel) }
         }.toString()
         saveGeneralDesign(
             projectId = projectId,
@@ -356,7 +358,7 @@ class DesignRepository @Inject constructor(
             utilizationRatio = result.utilizationRatio,
             concreteVolume = result.concreteVolumePerPanel,
             steelWeight = scheduleSteelKg ?: 0.0, // bar-schedule total (straight bars); 0 = not issued. The engine upper bound is never stored as a quantity
-            totalCost = 0.0,
+            totalCost = cost,
             result = result,
             codeUsed = if (codeName == "ACI") "ACI 318-14 (from SBC 304-CR-18 text)" else codeName,
             inputData = inputData
