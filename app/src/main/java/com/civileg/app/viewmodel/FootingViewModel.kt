@@ -195,6 +195,27 @@ class FootingViewModel @Inject constructor(
                 )
             )
         }
+        if (res.type == CalculatorEngine.FootingType.COMBINED && res.length > 0.0 && res.distanceBetweenColumns > 0.0) {
+            // Same geometry and bar counts as the screen drawing (column positions from combinedColumnPositions; both columns use column 1's size, as the screen does).
+            val (c1, c2) = com.civileg.app.ui.compose.screens.combinedColumnPositions(res.column1Size.first, res.distanceBetweenColumns / 1000.0)
+            return com.civileg.app.utils.ElementDxfDrawings.combinedFootingSection(
+                title = "FOOTING ${res.type.displayNameEn}",
+                lengthMm = res.length,
+                thicknessMm = res.thickness,
+                coverMm = res.coverMm,
+                barDiaMm = res.barDiameter.toDouble(),
+                barSpacingMm = res.reinforcementBottom.spacing,
+                columnWidthMm = res.column1Size.first,
+                columnPositionsMm = listOf(c1, c2),
+                widthMm = res.width,
+                longBottomCount = res.barsX,
+                transCount = res.barsY,
+                transDiaMm = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
+                topCount = res.reinforcementTopX,
+                topDiaMm = res.topBarDiameter.toDouble(),
+                columnDepthMm = res.column1Size.second
+            )
+        }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
             title = "FOOTING ${res.type.displayNameEn}",
             widthMm = res.width.toDouble(),

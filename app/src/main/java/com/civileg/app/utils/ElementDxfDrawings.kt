@@ -1135,13 +1135,18 @@ object ElementDxfDrawings {
         transCount: Int = 0,
         transDiaMm: Double = barDiaMm,
         topCount: Int = 0,
-        topDiaMm: Double = 0.0
+        topDiaMm: Double = 0.0,
+        /** Column size across the footing width; > 0 (with widthMm and the counts) adds the plan view above the elevation. */
+        columnDepthMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
         val topHook = com.civileg.app.domain.calculations.utils.CombinedTopBar.hookMm(topDiaMm, thicknessMm, coverMm)
         val topLenText = fmt(topStraight) + (if (topHook > 0.0) " + " + fmt(topHook) + " HOOK" else ", HOOK NOT INCLUDED")
-        ex.sheetFrame(lengthMm, thicknessMm + columnStubHeightMm)
+        val hasPlan = widthMm > 0.0 && longBottomCount > 0 && columnDepthMm > 0.0
+        val planY0 = thicknessMm + columnStubHeightMm + maxOf(lengthMm * 0.12, 600.0)
+        val sheetH = if (hasPlan) planY0 + widthMm else thicknessMm + columnStubHeightMm
+        ex.sheetFrame(lengthMm, sheetH)
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
         columnPositionsMm.forEach { c ->
             ex.rect(c - columnWidthMm / 2.0, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
@@ -1181,11 +1186,38 @@ object ElementDxfDrawings {
             if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)", th * 0.8, "TEXT")
             if (topCount > 0) ex.addText(sectionX, -th * 8.4, "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH", th * 0.8, "TEXT")
         }
-        dimensionOutline(ex, lengthMm, thicknessMm + columnStubHeightMm)
+        if (hasPlan) {
+            // Plan: footing outline, both columns, bottom mat longitudinal bars (mark 1), transverse bars (mark 2) and the top mat (mark 3, dashed by label).
+            ex.rect(0.0, planY0, lengthMm, widthMm, "FOOTINGS")
+            columnPositionsMm.forEach { c ->
+                ex.rect(c - columnWidthMm / 2.0, planY0 + (widthMm - columnDepthMm) / 2.0, columnWidthMm, columnDepthMm, "COLUMNS")
+            }
+            val spanY = widthMm - 2 * coverMm
+            for (i in 0 until longBottomCount) {
+                val y = if (longBottomCount > 1) planY0 + coverMm + i * spanY / (longBottomCount - 1) else planY0 + widthMm / 2.0
+                ex.hLine(coverMm, y, lengthMm - coverMm, "REBAR")
+            }
+            if (transCount > 0) {
+                val step = if (transCount > 1) (lengthMm - 2 * coverMm) / (transCount - 1) else 0.0
+                for (i in 0 until transCount) {
+                    val x = if (transCount > 1) coverMm + i * step else lengthMm / 2.0
+                    ex.vLine(x, planY0 + coverMm, planY0 + widthMm - coverMm, "REBAR")
+                }
+            }
+            if (topCount > 0 && topDiaMm > 0.0) {
+                for (i in 0 until topCount) {
+                    val y = if (topCount > 1) planY0 + coverMm + i * spanY / (topCount - 1) else planY0 + widthMm / 2.0
+                    ex.hLine(coverMm, y, lengthMm - coverMm, "STIRRUPS")
+                }
+                ex.addText(0.0, planY0 - th * 2.0, "TOP MAT (MARK 3): $topCount x D${fmt(topDiaMm)}, SHOWN ON LAYER STIRRUPS", th, "TEXT")
+            }
+            ex.addText(0.0, planY0 + widthMm + th * 1.5, "PLAN", th * 1.1, "TEXT")
+        }
+        dimensionOutline(ex, lengthMm, sheetH)
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
-            thicknessMm + columnStubHeightMm,
+            sheetH,
             if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} L=$topLenText MM)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
             "L=${fmt(lengthMm)} mm"
         )
