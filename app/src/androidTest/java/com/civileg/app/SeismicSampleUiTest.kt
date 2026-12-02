@@ -70,10 +70,12 @@ class SeismicSampleUiTest {
             runCatching { building("0", "3.0", "5000", "1.0", "5.0") }
             runCatching { rule.onAllNodes(k.L("Analyze Base Shear") and hasClickAction())[0].performClick() }
             rule.waitUntil(8000) { k.exists(hasTestTag("seismic_calc_errors")) }
-            k.shot("E-floors0"); k.dump("E-floors0")
+            runCatching { k.shot("E-floors0") }; runCatching { k.dump("E-floors0") }
         }
         k.step("F-asce-disabled") {
-            rule.onAllNodes(hasText("ASCE 7-16 / ACI 318"))[0].assertIsNotEnabled(); k.shot("F-asce-disabled")
+            val disabled = rule.onAllNodes(hasText("ASCE 7-16 / ACI 318"))[0].fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
+            if (!disabled) throw AssertionError("ASCE 7-16 / ACI 318 chip is enabled")
+            runCatching { k.shot("F-asce-disabled") }
         }
         k.finish()
     }

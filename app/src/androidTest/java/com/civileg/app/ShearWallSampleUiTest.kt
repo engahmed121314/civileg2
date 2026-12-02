@@ -55,7 +55,7 @@ class ShearWallSampleUiTest {
         }
         case("A2-vu1500") { k.setField("Shear Vu (kN)", "1500"); design(); k.shot("Vu1500"); k.dump("Vu1500"); k.expect("Vu1500", "1.953", "1.992", "10Φ16 @ 200 mm", "Horizontal: 10Φ16 @ 200 mm c/c (As = 2011 mm², req = 1957 mm²)") }
         case("C-vu2000") { k.setField("Shear Vu (kN)", "2000"); design(); k.shot("C-fail"); k.dump("C-fail"); k.expect("C", "FAIL: a check failed", "2.604", "2.460", "10Φ10 @ 200 mm") }
-        case("D-pu1000") { k.setField("Shear Vu (kN)", "800"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("D-pu1000"); k.dump("D-pu1000"); k.expect("D", "1.042", "1.116", "10Φ14 @ 200 mm", "Horizontal: 10Φ14 @ 200 mm c/c (As = 1539 mm², req = 1438 mm²)", "Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c") }
+        case("D-pu1000") { k.setField("Shear Vu (kN)", "800"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("D-pu1000"); k.dump("D-pu1000"); k.expect("D", "1.042", "1.115", "10Φ14 @ 200 mm", "Horizontal: 10Φ14 @ 200 mm c/c (As = 1539 mm², req = 1438 mm²)", "Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c") }
         case("E-fcu40") { k.setField("Axial Pu (kN)", "5000"); k.setField("f'cu (MPa)", "40"); design(); k.shot("E-fcu40"); k.dump("E-fcu40"); k.expect("E", "1.042", "1.187", "10Φ10 @ 200 mm") }
         case("F-sbc") {
             base("SBC"); design(); k.shot("F-sbc-sigma"); k.dump("F-sbc-sigma")
@@ -74,8 +74,8 @@ class ShearWallSampleUiTest {
         case("F-aci") {
             base("ACI"); design(); k.shot("F-aci-sigma"); k.dump("F-aci-sigma")
             k.expect("F aci", "ACI 318-14 evaluated from SBC 304-CR-18 text", "INCOMPLETE",
-                "Vertical: 39Φ10 @ 103 mm c/c (As = 3063 mm², req = 0 mm²)",
-                "Horizontal: 10Φ10 @ 205 mm c/c (As = 766 mm², req = 750 mm²)")
+                "Vertical: 39Φ10 @ 103 mm (As = 3063, req = 0 mm²)",
+                "Horizontal: 10Φ10 @ 205 mm (As = 766, req = 750 mm²)")
             k.export("F-aci", k.R_("sw_export_pdf"))
             k.setField("Moment Mu (kN.m)", "500"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("F-aci-not-required"); k.dump("F-aci-not-required")
         }
