@@ -79,7 +79,9 @@ class PileCapPerDirectionTest {
         listOf(ACIPileFoundation().designPileCap(input), SBCPileFoundation().designPileCap(input), ECPPileFoundation().designPileCap(input))
             .forEach { r ->
                 assertTrue(r.notes.any { it.contains("Deep-beam") })
-                assertTrue(r.notes.any { it.contains("Punching is checked at the column only") })
+                // pile (b) added the pile punching check, so the old "column only" note was replaced by one that states the column
+                // assumption (interior column) and that the pile check uses the equivalent square and the cap outline
+                assertTrue(r.notes.any { it.contains("Column punching assumes an interior column") })
                 assertTrue(r.notes.any { it.contains("factored by") })
             }
     }
