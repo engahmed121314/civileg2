@@ -143,10 +143,48 @@ object ColumnBarFit {
      */
     data class Choice(val fit: Fit?, val reason: String, val saferAvailable: Boolean = true)
 
+    /**
+     * Smallest even count of dia [d] that fits and carries As,req. The count may have to exceed the count needed for area
+     * (maximum clear spacing, ECP); counts up to the perimeter limit are tried in turn.
+     */
+    fun smallestFitting(i: Input, d: Int): Fit? {
+        val start = check(i, d).countForArea
+        var n = start
+        val limit = maxCount(i, d)
+        while (n <= limit) {
+            val f = check(i, d, n)
+            if (f.fits) return f
+            n += 2
+        }
+        return null
+    }
+
+    /** Most steel that any legal bar count and diameter can place in the section (null if no count is legal at all). */
+    fun bestLegal(i: Input): Fit? =
+        DIAMETERS.flatMap { d ->
+            val top = maxCount(i, d)
+            (minBars(i.code, i.circular)..top).filter { it % 2 == 0 }.map { check(i, d, it) }
+        }.filter { f ->
+                // legal apart from the required-steel check
+                val e = f.countError
+                f.diameterError == null && (e == null || e.contains("less than the required"))
+            }
+            .maxByOrNull { it.asProvidedMm2 }
+
     fun economic(i: Input): Choice {
-        val ok = DIAMETERS.map { check(i, it) }.filter { it.fits }
+        val ok = DIAMETERS.mapNotNull { smallestFitting(i, it) }
         val best = ok.minWithOrNull(compareBy<Fit> { it.asProvidedMm2 }.thenByDescending { it.diameter })
-            ?: return Choice(null, "No diameter in 12..25 mm fits this section for As required = ${"%.0f".format(i.asRequiredMm2)} mm2: increase the section.")
+        if (best == null) {
+            val req = "%.0f".format(i.asRequiredMm2)
+            val bl = bestLegal(i)
+            val reason = if (bl == null)
+                "No bar count of dia 12..25 mm can be placed in this section at the minimum clear spacing: increase the section."
+            else
+                "No layout fits: the most steel that can be placed is ${bl.count} dia ${bl.diameter} = ${"%.0f".format(bl.asProvidedMm2)} mm2 " +
+                "(limit: ${bl.maxCountThatFits} bars of dia ${bl.diameter} at ${"%.0f".format(bl.minClearMm)} mm minimum clear spacing, " +
+                "perimeter only), below As required = $req mm2: increase the section."
+            return Choice(null, reason)
+        }
         return Choice(best, "Least steel: ${best.count} dia ${best.diameter} = ${"%.0f".format(best.asProvidedMm2)} mm2 (required ${"%.0f".format(i.asRequiredMm2)} mm2).")
     }
 
