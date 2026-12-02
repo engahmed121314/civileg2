@@ -52,10 +52,22 @@ data class ShearWallUiState(
     val shearDepthError: Boolean = false,
     // Results
     val result: ShearWallResult? = null,
+    /** The exact input the shown result was calculated from. Drawings and exports use this, never the live text fields. */
+    val resultInput: ShearWallInput? = null,
+    /** Snapshot of the screen inputs at calculation time (wall type, shape, code and every field). */
+    val calcSnapshot: ShearWallUiState? = null,
     val isLoading: Boolean = false,
     val isExporting: Boolean = false,
     val errors: List<String> = emptyList()
 )
+
+private fun ShearWallUiState.inputKey(): List<Any?> = listOf(
+    wallType, wallShape, designCode, wallLength, wallThickness, storyHeight, numberOfStories,
+    axialLoad, shearForce, bendingMoment, fcu, fy, fyv, clearCover, flangeWidth, flangeThickness,
+    couplingBeamLength, couplingBeamHeight, couplingBeamClearSpan, clearHeight, shearDepth)
+
+/** True when a result is shown and any input (or the code) was edited since it was calculated. */
+fun ShearWallUiState.inputsChanged(): Boolean = calcSnapshot?.let { it.inputKey() != inputKey() } ?: false
 
 @HiltViewModel
 class ShearWallViewModel @Inject constructor(
@@ -174,17 +186,28 @@ class ShearWallViewModel @Inject constructor(
 
     fun calculate() {
         val state = _uiState.value
-        val wallLen = state.wallLength.toDoubleOrNull() ?: return
-        val wallThk = state.wallThickness.toDoubleOrNull() ?: return
-        val storyH = (state.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0  // m → mm
-        val numStories = state.numberOfStories.toIntOrNull() ?: 10
-        val axial = state.axialLoad.toDoubleOrNull() ?: 0.0
-        val shear = state.shearForce.toDoubleOrNull() ?: 0.0
-        val moment = state.bendingMoment.toDoubleOrNull() ?: 0.0
-        val fcu = state.fcu.toDoubleOrNull() ?: 30.0
-        val fy = state.fy.toDoubleOrNull() ?: 400.0
-        val fyv = state.fyv.toDoubleOrNull() ?: 250.0
-        val cover = state.clearCover.toDoubleOrNull() ?: 25.0
+        // Required inputs: a blank or invalid field is an error, never a silent default (no invented 3 m, 10 stories, f 30, fy 400 ...).
+        fun req(label: String, text: String): Double? = text.trim().toDoubleOrNull()
+        val missing = mutableListOf<String>()
+        val wallLenN = req("Wall length", state.wallLength).also { if (it == null) missing.add("Wall length") }
+        val wallThkN = req("Wall thickness", state.wallThickness).also { if (it == null) missing.add("Wall thickness") }
+        val storyHmN = req("Story height", state.storyHeight).also { if (it == null) missing.add("Story height") }
+        val numStoriesD = state.numberOfStories.trim().toIntOrNull().also { if (it == null) missing.add("Number of stories") }
+        val axialN = req("Pu", state.axialLoad).also { if (it == null) missing.add("Pu") }
+        val shearN = req("Vu", state.shearForce).also { if (it == null) missing.add("Vu") }
+        val momentN = req("Mu", state.bendingMoment).also { if (it == null) missing.add("Mu") }
+        val fcuN = req("f", state.fcu).also { if (it == null) missing.add("Concrete strength") }
+        val fyN = req("fy", state.fy).also { if (it == null) missing.add("fy") }
+        val fyvN = req("fyv", state.fyv).also { if (it == null) missing.add("fyv") }
+        val coverN = req("cover", state.clearCover).also { if (it == null) missing.add("Clear cover") }
+        if (missing.isNotEmpty()) {
+            _uiState.update { it.copy(errors = listOf("Not calculated. Enter a number for: " + missing.joinToString(", ") + " / لم يتم الحساب، أدخل قيمة لكل من الحقول المذكورة")) }
+            return
+        }
+        val wallLen = wallLenN!!; val wallThk = wallThkN!!; val axial = axialN!!; val shear = shearN!!; val moment = momentN!!
+        val fcu = fcuN!!; val fy = fyN!!; val fyv = fyvN!!; val cover = coverN!!
+        val storyH = storyHmN!! * 1000.0  // m → mm
+        val numStories = numStoriesD!!
         val flangeW = state.flangeWidth.toDoubleOrNull() ?: 0.0
         val flangeT = state.flangeThickness.toDoubleOrNull() ?: 0.0
         val cbLen = state.couplingBeamLength.toDoubleOrNull() ?: 0.0
@@ -252,7 +275,7 @@ class ShearWallViewModel @Inject constructor(
 
                 val result = designer.designWall(input)
                 lastInput = input
-                _uiState.update { it.copy(result = result, isLoading = false, errors = emptyList()) }
+                _uiState.update { it.copy(result = result, resultInput = input, calcSnapshot = state.copy(result = null, resultInput = null, calcSnapshot = null, isLoading = false, isExporting = false, errors = emptyList()), isLoading = false, errors = emptyList()) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, errors = listOf(e.message ?: "Error")) }
                 _errorMessage.value = "Shear wall calculation error / خطأ في حساب حائط القص: ${e.message}"
@@ -260,18 +283,24 @@ class ShearWallViewModel @Inject constructor(
         }
     }
 
-    /** Standalone DXF sheet for the current shear wall design (null when no result). */
+    /** Standalone DXF sheet for the shown result. Everything comes from the calculated input and snapshot, never the live text fields. */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val state = _uiState.value
+        val snap = state.calcSnapshot ?: return null
         val res = state.result ?: return null
-        val inp = lastInput ?: return null
+        val inp = state.resultInput ?: return null
+        val lines = mutableListOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN.")
+        lines.add("CODE: ${snap.designCode}" + (if (snap.designCode == "ACI") " (ACI 318-14 EVALUATED FROM SBC 304-CR-18 TEXT)" else ""))
+        lines.add("VERDICT: ${res.verdict.name}")
+        res.safetyChecks.forEach { lines.add("${it.name}: ${"%.3f".format(it.value)} / ${"%.3f".format(it.limit)} ${it.unit} ${if (it.isSafe) "PASS" else "FAIL"}") }
+        res.unassessed.take(8).forEach { lines.add("NOT ASSESSED: " + it.take(110)) }
         return com.civileg.app.utils.ElementDxfDrawings.wallElevation(
-            title = "SHEAR WALL ${state.wallType.displayName}",
+            title = "SHEAR WALL ${snap.wallType.displayName}",
             widthMm = inp.wallLength,
             heightMm = inp.wallHeight,
             coverMm = inp.clearCover,
             thicknessMm = inp.wallThickness,
-            summaryLines = listOf("ONE STORY ELEVATION. BOUNDARY ELEMENT AND COUPLING BEAM STEEL NOT DRAWN."),
+            summaryLines = lines,
             verticalBarDiaMm = res.verticalReinforcement.diameter.toDouble(),
             verticalSpacingMm = res.verticalReinforcement.spacing.toDouble(),
             horizontalBarDiaMm = res.horizontalReinforcement.diameter.toDouble(),
@@ -279,8 +308,23 @@ class ShearWallViewModel @Inject constructor(
         )
     }
 
+    private fun blockIfStale(): Boolean {
+        val st = _uiState.value
+        if (st.result == null || st.calcSnapshot == null) {
+            _errorMessage.value = "Nothing to export: calculate first / لا يوجد ما يمكن تصديره، احسب أولاً"
+            return true
+        }
+        if (st.inputsChanged()) {
+            _uiState.update { it.copy(errors = listOf("Inputs changed since the last calculation: recalculate before exporting / تغيرت المدخلات، أعد الحساب قبل التصدير")) }
+            _errorMessage.value = "Inputs changed since the last calculation: recalculate before exporting / تغيرت المدخلات، أعد الحساب قبل التصدير"
+            return true
+        }
+        return false
+    }
+
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: Context, onComplete: (File?) -> Unit = {}) {
+        if (blockIfStale()) { onComplete(null); return }
         com.civileg.app.utils.DxfQuickExport.export(
             context = context,
             drawing = buildDxfDrawing(),
@@ -291,8 +335,10 @@ class ShearWallViewModel @Inject constructor(
     }
 
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
-        val state = _uiState.value
-        val res = state.result ?: return
+        if (blockIfStale()) { pendingDrawingBitmap = null; onComplete(null); return }
+        val live = _uiState.value
+        val state = live.calcSnapshot!!   // every printed input comes from the calculated snapshot
+        val res = live.result ?: return
 
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch(Dispatchers.IO) {
@@ -317,23 +363,32 @@ class ShearWallViewModel @Inject constructor(
                     "Vu" to "${state.shearForce} kN",
                     "Mu" to "${state.bendingMoment} kN.m",
                     "Design Code" to state.designCode
-                )
+                ).toMutableMap().also { m ->
+                    if (state.designCode == "ECP") {
+                        m["Effective depth d (Eq 6-65)"] = if (state.shearDepth.isBlank()) "not entered" else "${state.shearDepth} mm"
+                        m["Clear storey height hu"] = if (state.clearHeight.isBlank()) "not entered" else "${state.clearHeight} mm"
+                    }
+                }
                 val resultsMap = mutableMapOf(
-                    "Flexure capacity Mn (strain compatibility)" to (if (res.neutralAxisDepth.isNaN()) "NOT ASSESSED" else "${"%.1f".format(res.momentCapacity)} kN.m, c = ${"%.1f".format(res.neutralAxisDepth)} mm"),
-                    "Wall shear qu / qumax (Eq 6-65)" to (res.safetyChecks.firstOrNull { it.name.startsWith("Wall shear") }
-                        ?.let { "%.3f / %.3f N/mm2: %s".format(it.value, it.limit, if (it.isSafe) "PASS" else "FAIL") } ?: "NOT ASSESSED"),
-                    "Code basis" to (if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode),
                     "Overall verdict" to res.verdict.name,
+                    "Code basis" to (if (state.designCode == "ACI") "ACI 318-14 evaluated from SBC 304-CR-18 text" else state.designCode),
                     "Not assessed" to (if (res.unassessed.isEmpty()) "none" else res.unassessed.joinToString("; ")),
-                    "Thickness check bw >= hu/10" to if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL",
-                    "hu / bw" to (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"),
                     "Vertical Rebar" to "${res.verticalReinforcement.bars}Φ${res.verticalReinforcement.diameter} @ ${res.verticalReinforcement.spacing}mm",
                     "Horizontal Rebar" to "${res.horizontalReinforcement.bars}Φ${res.horizontalReinforcement.diameter} @ ${res.horizontalReinforcement.spacing}mm",
-                    "Boundary Element" to (if (res.boundaryElementReinforcement == null) "n/a (ordinary wall)" else res.boundaryElementType.displayName),
+                    "Boundary Element" to (if (res.boundaryElementReinforcement != null) res.boundaryElementType.displayName
+                        else if (state.wallType == WallType.ORDINARY) "n/a (ordinary wall)" else "not designed, see Not assessed"),
                     "Concrete/Story" to "${"%.3f".format(res.concreteVolumePerStory)} m³",
                     "Steel/Story" to "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (PROVISIONAL: bar layout not verified, not a design quantity)"),
                     "Utilization" to (if (res.utilizationRatio.isNaN()) "n/a (no assessed ratio)" else "${(res.utilizationRatio * 100).toInt()}%")
                 )
+                // Rows that exist for one code only are printed for that code only (the hu/bw thickness row is ECP-only in the engine).
+                if (state.designCode == "ECP") {
+                    resultsMap.put("Thickness check bw >= hu/10", if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL")
+                    resultsMap.put("hu / bw", (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"))
+                }
+                // Capacity rows come from the safety-check list below with their own name, unit and order. Say so when a family has no row.
+                if (res.safetyChecks.none { it.name.startsWith("Flexure") }) resultsMap["Flexure"] = "NOT ASSESSED"
+                if (res.safetyChecks.none { it.name.startsWith("Wall shear") }) resultsMap["Wall shear"] = "NOT ASSESSED"
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
                         name = it.name, calculated = it.value,

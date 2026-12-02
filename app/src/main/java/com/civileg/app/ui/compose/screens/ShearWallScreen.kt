@@ -44,6 +44,8 @@ import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
 import com.civileg.app.ui.components.AppTextRole
 import com.civileg.app.ui.theme.onColorFor
+import com.civileg.app.viewmodel.ShearWallUiState
+import com.civileg.app.viewmodel.inputsChanged
 import com.civileg.app.viewmodel.ShearWallViewModel
 import com.civileg.app.utils.ComposeDrawingCaptureUtil
 import com.civileg.app.utils.captureToAndroidBitmap
@@ -293,6 +295,12 @@ fun ShearWallScreen(
                 )
             }
 
+            if (uiState.errors.isNotEmpty()) {
+                item {
+                    AppText(uiState.errors.joinToString("\n"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            }
+
             // ── Loading indicator ───────────────────────────────────
             if (uiState.isLoading) {
                 item {
@@ -474,6 +482,10 @@ fun ShearWallScreen(
                     }
                 }
 
+                if (uiState.inputsChanged()) {
+                    item { AppText("Inputs changed since this result: recalculate / تغيرت المدخلات، أعد الحساب",
+                        color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                }
                 // Drawing
                 item { DesignSectionHeader(stringResource(R.string.sw_wall_drawing), Icons.Outlined.Edit) }
 
@@ -485,24 +497,7 @@ fun ShearWallScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        ProfessionalShearWallDrawing(
-                            wallLength = uiState.wallLength.toDoubleOrNull() ?: 4000.0,
-                            wallThickness = uiState.wallThickness.toDoubleOrNull() ?: 300.0,
-                            totalHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0 *
-                                (uiState.numberOfStories.toIntOrNull() ?: 10),
-                            storyHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0,
-                            verticalRebar = result.verticalReinforcement,
-                            horizontalRebar = result.horizontalReinforcement,
-                            boundaryElementType = result.boundaryElementType,
-                            boundaryRebar = result.boundaryElementReinforcement,
-                            couplingBeamResult = result.couplingBeamResult,
-                            wallType = uiState.wallType,
-                            wallShape = uiState.wallShape,
-                            axialLoad = uiState.axialLoad.toDoubleOrNull() ?: 0.0,
-                            shearForce = uiState.shearForce.toDoubleOrNull() ?: 0.0,
-                            bendingMoment = uiState.bendingMoment.toDoubleOrNull() ?: 0.0,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        ShearWallSheet(uiState, result)
                     }
                 }
 
@@ -514,24 +509,7 @@ fun ShearWallScreen(
                         heightPx = screenHeightPx
                     ) {
                         Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                            ProfessionalShearWallDrawing(
-                                wallLength = uiState.wallLength.toDoubleOrNull() ?: 4000.0,
-                                wallThickness = uiState.wallThickness.toDoubleOrNull() ?: 300.0,
-                                totalHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0 *
-                                    (uiState.numberOfStories.toIntOrNull() ?: 10),
-                                storyHeight = (uiState.storyHeight.toDoubleOrNull() ?: 3.0) * 1000.0,
-                                verticalRebar = uiState.result?.verticalReinforcement ?: RebarResult(10, 16, 200, 1000.0, 800.0, 0.8),
-                                horizontalRebar = uiState.result?.horizontalReinforcement ?: RebarResult(5, 10, 200, 500.0, 400.0, 0.8),
-                                boundaryElementType = uiState.result?.boundaryElementType ?: BoundaryElementType.NONE,
-                                boundaryRebar = uiState.result?.boundaryElementReinforcement,
-                                couplingBeamResult = uiState.result?.couplingBeamResult,
-                                wallType = uiState.wallType,
-                                wallShape = uiState.wallShape,
-                                axialLoad = uiState.axialLoad.toDoubleOrNull() ?: 0.0,
-                                shearForce = uiState.shearForce.toDoubleOrNull() ?: 0.0,
-                                bendingMoment = uiState.bendingMoment.toDoubleOrNull() ?: 0.0,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            ShearWallSheet(uiState, result)
                         }
                     }
                 }
@@ -642,5 +620,40 @@ private fun NotAssessedCard(reasons: List<String>, layout: String) {
             reasons.forEach { Text(it) }
             Text(layout, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+/** The drawing is produced only from the input the result was calculated from; otherwise it says why it is not drawn. */
+@Composable
+private fun ShearWallSheet(uiState: ShearWallUiState, result: ShearWallResult) {
+    val inp = uiState.resultInput
+    val snap = uiState.calcSnapshot
+    if (inp == null || snap == null) {
+        AppText("Drawing not produced: calculate with every input entered / لم يُرسم الشكل، أدخل كل المدخلات ثم احسب",
+            color = Color.White, modifier = Modifier.padding(16.dp))
+        return
+    }
+    Column {
+        if (uiState.inputsChanged()) {
+            AppText("Inputs changed since this result: recalculate (drawing shows the last calculation) / تغيرت المدخلات، أعد الحساب",
+                color = Color(0xFFFFB74D), modifier = Modifier.padding(8.dp))
+        }
+        ProfessionalShearWallDrawing(
+            wallLength = inp.wallLength,
+            wallThickness = inp.wallThickness,
+            totalHeight = inp.wallHeight * inp.numberOfStories,
+            storyHeight = inp.wallHeight,
+            verticalRebar = result.verticalReinforcement,
+            horizontalRebar = result.horizontalReinforcement,
+            boundaryElementType = result.boundaryElementType,
+            boundaryRebar = result.boundaryElementReinforcement,
+            couplingBeamResult = result.couplingBeamResult,
+            wallType = inp.wallType,
+            wallShape = snap.wallShape,
+            axialLoad = inp.axialLoad,
+            shearForce = inp.shearForce,
+            bendingMoment = inp.bendingMoment,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
