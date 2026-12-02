@@ -453,7 +453,31 @@ class DxfExporter {
         val titleHeight = (blockHeight * 0.16).coerceIn(6.0, 150.0)
         addText(bx + blockWidth * 0.02, by + blockHeight * 0.68, title, minOf(titleHeight, blockWidth * 0.45 / (title.length.coerceAtLeast(1) * 0.62)), "TITLE")
         if (subtitle.isNotBlank()) {
-            addText(bx + blockWidth * 0.02, by + blockHeight * 0.5, subtitle, minOf(titleHeight * 0.66, blockWidth * 0.45 / (subtitle.length.coerceAtLeast(1) * 0.62)), "TITLE")
+            // The DATE cell divider sits at blockWidth * 0.55. Viewers measure glyphs wider than the app's
+            // 0.62 x height estimate, so cap each subtitle line at 0.34 x blockWidth (ends at 0.36, a 56%
+            // margin at the app metric, still clear of the divider for a font 30% wider) and wrap a long
+            // subtitle onto two short lines at the word boundary nearest the middle.
+            val subCap = blockWidth * 0.34
+            val words = subtitle.split(' ')
+            val subLines = if (subtitle.length <= 24 || words.size < 2) {
+                listOf(subtitle)
+            } else {
+                var bestSplit = 1
+                var bestDelta = Double.MAX_VALUE
+                var acc = 0
+                for (i in 1 until words.size) {
+                    acc += words[i - 1].length + 1
+                    // Prefer a comma boundary: splitting there reads better than mid-list.
+                    val d = kotlin.math.abs(acc - subtitle.length / 2) * (if (words[i - 1].endsWith(",")) 0.5 else 1.0)
+                    if (d < bestDelta) { bestDelta = d; bestSplit = i }
+                }
+                listOf(words.take(bestSplit).joinToString(" "), words.drop(bestSplit).joinToString(" "))
+            }
+            subLines.forEachIndexed { i, s ->
+                val h = minOf(titleHeight * (if (subLines.size > 1) 0.5 else 0.66), subCap / (s.length.coerceAtLeast(1) * 0.62))
+                val y = if (subLines.size > 1) by + blockHeight * (0.58 - 0.14 * i) else by + blockHeight * 0.5
+                addText(bx + blockWidth * 0.02, y, s, h, "TITLE")
+            }
         }
         addText(bx + blockWidth * 0.02, by + blockHeight * 0.13, project, titleHeight * 0.56, "TITLE")
         addText(bx + blockWidth * 0.57, by + blockHeight * 0.13, "SCALE: $scaleText", titleHeight * 0.56, "TITLE")
