@@ -29,7 +29,7 @@ class ECPBeam : BeamDesign {
         fun kMax(fy: Double): Double { val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy); return (0.67 / GAMMA_C) * u * (1.0 - u / 2.0) }
         /** mu_max of Table 4-1 / Eq 4-5: (0.67 fcu / gamma_c)(a_max/d) / (fy / gamma_s). */
         fun muMax(fcu: Double, fy: Double): Double = (0.67 * fcu / GAMMA_C) * (BLOCK_DEPTH_FACTOR * cMaxOverD(fy)) / (fy / GAMMA_S)
-        /** Minimum steel ratio, ECP 203-2025 Eq 4-9 (printed p.4-10) with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
+        /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
         fun muMinEq49(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
         fun muMinFloor(fcu: Double, fy: Double): Double = EcpMinSteel.floorRatio(fcu, fy)
         // Ec = 4400 * sqrt(fcu) per ECP 203 (MPa, fcu in MPa)
@@ -67,7 +67,7 @@ class ECPBeam : BeamDesign {
         val K_bal = calculateKBal(fcu, fy)
         
         // التحقق من أن المقطع غير مفرط التسليح
-        // ECP 203-2025 4-2-1-2-4-د (printed p.4-8): when K > K_bal, doubly-reinforced design is required
+        // ECP 203-2025 4-2-1-2-4-د: when K > K_bal, doubly-reinforced design is required
         if (K > K_bal) {
             warnings.add("Section is over the single-reinforcement limit (K=${"%.4f".format(K)} > K_max=${"%.4f".format(K_bal)} = Rmax/gamma_c, ECP 203-2025 Table 4-1 and Eq 4-4; fy between table rows interpolated). Compression steel required (Eq 4-6, 4-7) ")
             codeNotes.add(CodeReference.ECP.BEAM_REINFORCEMENT_MAX)
@@ -80,12 +80,12 @@ class ECPBeam : BeamDesign {
         var leverArm = if (discriminant > 0) {
             effectiveDepth * (0.5 + sqrt(discriminant))
         } else {
-            // ECP 203-2025 4-2-1-2-4-د (printed p.4-8): when the discriminant <= 0, the section is over-reinforced.
+            // ECP 203-2025 4-2-1-2-4-د: when the discriminant <= 0, the section is over-reinforced.
             // Use maximum lever arm = 0.7d as safe fallback
             warnings.add("Lever arm discriminant ≤ 0 — using z = 0.7d (doubly-reinforced required)")
             effectiveDepth * 0.7
         }
-        // ECP 203-2025 4-2-1-2-4-أ (printed p.4-5): a/d not less than 0.1, i.e. lever arm z not more than 0.95 d
+        // ECP 203-2025 4-2-1-2-4-أ: a/d not less than 0.1, i.e. lever arm z not more than 0.95 d
         leverArm = min(leverArm, 0.95 * effectiveDepth)
         InputGuard.finite("leverArm", leverArm)
         
@@ -100,7 +100,7 @@ class ECPBeam : BeamDesign {
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-4-c item 1 (printed p.4-10): when the calculated steel is below the minimum, 1.3 x calculated may be provided,
+            // ECP 203-2025 4-2-1-2-4-c item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
             // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Ratios taken on b x d.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
             val floorSteel = muMinFloor(fcu, fy) * Ag
@@ -274,7 +274,7 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("totalDepth", totalDepth)
         InputGuard.positive("fy", fy)
 
-        // ECP 203-2025 Table 4-10 (printed p.4-65): a computed deflection may be
+        // ECP 203-2025 Table 4-10: a computed deflection may be
         // skipped when the clear span to total depth ratio does not exceed the tabulated value, for
         // spans up to 6 m (cantilevers up to 2 m) under ordinary loads. Beams (stiff beams) row:
         // simply supported 12, continuous one end 14, continuous both ends 16, cantilever 5.
@@ -342,7 +342,7 @@ class ECPBeam : BeamDesign {
         return ceil(Ld / 50) * 50
     }
 
-    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-c item 1 (printed p.4-10),
+    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-c item 1,
     // i.e. max(0.225 √fcu/fy, 1.1/fy, floor). The former comment gave an ACI-style 0.26 √fcu/fy with a 0.13% floor,
     // which is neither the formula this function evaluates nor an ECP value.
     private fun getMinReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
@@ -357,7 +357,7 @@ class ECPBeam : BeamDesign {
     override fun getMinCover(): Double = 40.0
     
     override fun getDeflectionLimit(span: Double): Double {
-        // ECP 203-2025 Eq 4-78 / 4-79 (printed p.4-64): incremental deflection after finishes
+        // ECP 203-2025 Eq 4-78 / 4-79: incremental deflection after finishes
         // L/480 when finishes are deflection sensitive, otherwise L/240. The sensitive-finishes
         // limit is the stricter one and is returned here.
         return (span * 1000) / 480.0
@@ -373,17 +373,17 @@ class ECPBeam : BeamDesign {
     private fun calculateKBal(fcu: Double, fy: Double): Double = kMax(fy)   // ECP 203-2025 Table 4-1 / Eq 4-4: K,max = Rmax / gamma_c
 
     // دالة مساعدة لحساب قدرة العزم
-    // ECP 203-2025 4-2-1-2-4-أ / Eq 4-4 (printed p.4-6): moment capacity of a singly reinforced section
+    // ECP 203-2025 4-2-1-2-4-أ / Eq 4-4: moment capacity of a singly reinforced section
     private fun calculateMomentCapacity(
         fcu: Double, fy: Double,
         width: Double, effectiveDepth: Double,
         ast: Double
     ): Double {
         val fs = fy / GAMMA_S
-        // ECP 203-2025 Table 4-1 / Eq 4-4 (printed p.4-6): design concrete stress is 0.67*fcu/gamma_c,
+        // ECP 203-2025 Table 4-1 / Eq 4-4: design concrete stress is 0.67*fcu/gamma_c,
         // consistent with the K and K_max used by the design routine above.
         val a = (ast * fs) / (0.67 * fcu / GAMMA_C * width)
-        // ECP 203-2025 4-2-1-2-4-د (printed p.4-8): if a > effective depth the section is over-reinforced;
+        // ECP 203-2025 4-2-1-2-4-د: if a > effective depth the section is over-reinforced;
         // cap a to 0.9*d to prevent negative lever arm
         val aCapped = min(a, 0.9 * effectiveDepth)
         val leverArm = effectiveDepth - aCapped / 2
@@ -576,7 +576,7 @@ class ECPBeam : BeamDesign {
         val compressionBarArea = if (AsPrime > 0) parseBarArea(compressionBars) else 0.0
         
         // حساب قدرة العزم الفعلية للمقطع المضاعف
-        // ECP 203-2025 Eq 4-6 (printed p.4-8): Mu = As1×(fy/γs)×z + As'×(fy/γs)×(d-d')
+        // ECP 203-2025 Eq 4-6: Mu = As1×(fy/γs)×z + As'×(fy/γs)×(d-d')
         // (تم حذف × 0.85 الذي كان ACI-style — fs = fy/γs كافي للأمان)
         // Provided steel: the compression bars balance As2 = As' fs'/fs of the tension steel; the rest (limited to As1) works with the concrete block.
         // The old line used the whole tension area with z1 AND the compression area with the couple (double count, utilization too low = false SAFE).
@@ -600,7 +600,7 @@ class ECPBeam : BeamDesign {
         notes.add("As' (compression) = ${String.format("%.0f", AsPrime)} mm²")
         notes.add("Neutral axis depth c = ${String.format("%.1f", neutralAxisDepth)} mm")
         notes.add(CodeReference.ECP.BEAM_FLEXURE)
-        notes.add("ECP 203-2025 4-2-1-2-4-د (printed p.4-8): doubly reinforced")
+        notes.add("ECP 203-2025 4-2-1-2-4-د: doubly reinforced")
         
         return DoublyReinforcedResult(
             needsCompressionSteel = true,

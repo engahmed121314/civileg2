@@ -1585,8 +1585,8 @@
     <string name="tank_design_unsafe">تصميم غير آمن</string>
     <string name="tank_not_assessed">غير مُقيَّم: خارج النطاق المرجعي</string>
     <string name="tank_check_not_assessed">غير مُقيَّم</string>
-    <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على الخزانات والمستودعات المائية (البند 1.4.8 المطبوعة). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان؛ الاشتراطات الخاصة بالخزانات غير مُقيَّمة.</string>
-    <string name="tank_scope_banner_aci">النطاق: لا يوجد مرجع ACI موثَّق للخزانات. تُفحص بنود ACI فقط كما هي مطبوعة في SBC 304-CR-18 الذي يستبعد الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط؛ اشتراطات ACI 350 البيئية غير مُقيَّمة.</string>
+    <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على الخزانات والمستودعات المائية (البند 1.4.8). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان؛ الاشتراطات الخاصة بالخزانات غير مُقيَّمة.</string>
+    <string name="tank_scope_banner_aci">النطاق: لا يوجد مرجع ACI موثَّق للخزانات. تُفحص بنود ACI فقط كما هي في SBC 304-CR-18 الذي يستبعد الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط؛ اشتراطات ACI 350 البيئية غير مُقيَّمة.</string>
     <string name="tank_floor_support_confirm">أؤكد أن الأرضية بلاطة محمولة على الجدران الأربعة بنفس درجة التقييد في الاتجاهين (خزان مستطيل علوي - ECP)</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
@@ -2776,7 +2776,7 @@
     <string name="st_status_model" formatted="false">نموذج التحليل مُنفَّذ لهذه الحالة</string>
     <string name="st_status_fallback" formatted="false">نموذج محافظ ببساطة الارتكاز، ولم يُتحقق من التقييد</string>
     <string name="st_status_unsupported" formatted="false">حالة غير مدعومة: اختر قلبة واحدة أو قلبتين</string>
-    <string name="st_reference_label" formatted="false">المرجع المقدم: ‏⁦ECP 203-2025⁩ (نسخة ممسوحة)؛ تغطية معادلات السلالم غير مكتملة</string>
+    <string name="st_reference_label" formatted="false">المرجع المقدم: ‏⁦ECP 203-2025⁩؛ تغطية معادلات السلالم غير مكتملة</string>
     <string name="st_bar_class_undeclared" formatted="false">غير مُعلن: ‏⁦fy⁩ وحده لا يحدد سطح الحديد أو رتبته</string>
     <string name="st_steel_auto" formatted="false">الحديد: تلقائي من الحساب (علّم لإدخال الأسياخ بنفسك)</string>
     <string name="st_steel_manual" formatted="false">الحديد: يدوي، والفحص يتم على الأسياخ المُدخلة</string>

@@ -323,9 +323,9 @@ object ColumnDesignEngine {
         // ===== STEP 5: Tie/Stirrup Design =====
         stepNum++
         val tieD = 8
-        // One spacing over the full clear height. ECP 203-2025 6-4-7 (ز), printed p.6-55, gives only
+        // One spacing over the full clear height. ECP 203-2025 6-4-7 (ز), gives only
         // s <= min(15 x smallest longitudinal bar, 200 mm) for ordinary columns, with no end-zone
-        // densification; SBC 304-CR-18 25.7.2.1 (b), printed p.206, gives s <= min(16 db, 48 dt,
+        // densification; SBC 304-CR-18 25.7.2.1 (b), gives s <= min(16 db, 48 dt,
         // smallest dimension). The former end zones (s/2 over min(dimension, 0.15 H)) had no clause
         // in either code and are removed.
         val sMax = when(code) {
@@ -338,7 +338,7 @@ object ColumnDesignEngine {
 
         steps_s.add(CalculationStep(
             stepNum, "Tie/Stirrup Design",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203-2025 6-4-7 (ز), printed p.6-55"; else -> "SBC 304-CR-18 25.7.2.1, printed p.206" },
+            codeReference = when(code) { DesignCode.ECP -> "ECP 203-2025 6-4-7 (ز)"; else -> "SBC 304-CR-18 25.7.2.1" },
             formula = when(code) { DesignCode.ECP -> "s <= min(200, 15*db)  [ECP 203-2025 6-4-7 (ز)]"; else -> "s <= min(16*db, 48*dt, min(b,t))  [SBC 304 25.7.2.1]" },
             formulaWithValues = "s_max = $sMax mm over the full height\nTies = $nTies\nTie weight = ${String.format("%.1f", tieWeight)} kg",
             result = tieDesc, unit = "-"

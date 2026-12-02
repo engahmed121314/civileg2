@@ -491,7 +491,7 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-        // Footing minimum steel: ECP 203-2025 Eq 4-9 (printed p.4-10) with the clause floors, via ECPFooting.minFootingSteelRatio.
+        // Footing minimum steel: ECP 203-2025 Eq 4-9 with the clause floors, via ECPFooting.minFootingSteelRatio.
         // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
         val asMin = if (isFooting) {
             val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d

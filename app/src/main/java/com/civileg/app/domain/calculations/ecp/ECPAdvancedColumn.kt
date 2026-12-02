@@ -124,7 +124,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val isSlender = slendernessRatio > limit
         if (isSlender) {
             warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
-            codeNotes.add("ECP 203-2025 6-4 / Table 6-7 (printed p.6-43): Slenderness ratio λ=$slendernessRatio > $limit")
+            codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
         }
         
         // حساب القدرة المحورية القصوى
@@ -180,7 +180,7 @@ class ECPAdvancedColumn : ColumnDesign {
             checkBiaxialAtActualSteel(columnType, axialLoad, momentX, momentY, fcu, fy, reinforcementResult.astProvided)
         } else null
         
-        codeNotes.add("ECP 203-2025 6-4 (printed p.6-41): Design of Compression Members")
+        codeNotes.add("ECP 203-2025 6-4: Design of Compression Members")
         codeNotes.add("Slab Connection: ${connectedSlab.displayName}")
         if (hasCap) codeNotes.add("Column Cap provided - improved punching resistance")
         
@@ -285,7 +285,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return analyzer.analyze(result.astRequired, result.numberOfBars * height, inventory, DesignCode.ECP, height)
     }
     
-    // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-c, printed p.6-54): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
+    // Biaxial bending, ECP 203-2025 Eq 6-47 (Table 6-12-c): (Mux/Mux0)^a + (Muy/Muy0)^a <= 1.
     // Mux0 and Muy0 are the uniaxial capacities of the section WITH THE STEEL PROVIDED at the actual Pu, taken from the
     // P-M interaction of ECPColumn; a = alpha_n(Pu/Po) with Po the axial capacity of the same section and steel.
     internal fun checkBiaxialAtActualSteel(type: ColumnType, Pu: Double, Mx: Double, My: Double, fcu: Double, fy: Double, astProvided: Double): BiaxialCheckResult {
@@ -334,7 +334,7 @@ class ECPAdvancedColumn : ColumnDesign {
     override fun getMinReinforcementRatio(): Double = 0.008
     override fun getMaxReinforcementRatio(): Double = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) //
     override fun getMinSpacing(): Double = 100.0
-    // ECP 203-2025 6-4-7 (ز), printed p.6-55: tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
+    // ECP 203-2025 6-4-7 (ز): tie spacing s <= min(15 x smallest longitudinal bar, 200 mm).
     // No bar diameter reaches this override, so it returns the 200 mm ceiling of that rule; the column's own
     // tie-spacing routine applies min(15 x bar, 200) where the bar is known. The former 300 mm had no source.
     override fun getMaxSpacing(): Double = 200.0

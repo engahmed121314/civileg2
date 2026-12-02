@@ -28,12 +28,12 @@ class SBCRetainingWall : RetainingWallDesign {
 
     companion object {
         // ── SBC 304 معاملات الاختزال ──
-        private const val PHI_FLEXURE = 0.9    // Table 21.2.2 (printed p.169): tension-controlled
+        private const val PHI_FLEXURE = 0.9    // Table 21.2.2: tension-controlled
         private const val PHI_SHEAR = 0.75     // §9.3.4
 
         // ── SBC 304 معاملات التحميل ──
-        private const val LF_DEAD = 1.4        // SBC 304 Table 5.3.1 eq (5.3.1b), printed p.32
-        private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b), printed p.32
+        private const val LF_DEAD = 1.4        // SBC 304 Table 5.3.1 eq (5.3.1b)
+        private const val LF_LIVE = 1.7        // SBC 304 Table 5.3.1 eq (5.3.1b)
         private const val LF_LATERAL = 1.6     // §9.2 — ضغط الأرض
 
         // ── SBC 304 الغطاء الخرساني (§4 — أكثر تحفظاً من ACI) ──
@@ -210,7 +210,7 @@ class SBCRetainingWall : RetainingWallDesign {
         val Rn = MuStem / (PHI_FLEXURE * b * d * d)
         val rho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * Rn / (0.85 * fc))))
         val rhoMin = MIN_STEEL_RATIO
-        val rhoMax = 0.025  // app cap; SBC 304 sets the tension-controlled limit εt ≥ 0.005 (Table 21.2.2, printed p.169), not 2.5%
+        val rhoMax = 0.025  // app cap; SBC 304 sets the tension-controlled limit εt ≥ 0.005 (Table 21.2.2), not 2.5%
         val rhoFinal = rho.coerceIn(rhoMin, rhoMax)
         val As = rhoFinal * b * d
 
@@ -245,7 +245,7 @@ class SBCRetainingWall : RetainingWallDesign {
         // SBC 304: وزن التربة = حمل ميت → γD = 1.2
         // Combo D + L: the soil over the heel is dead load and the surcharge is live load, so
         // each part takes its own factor instead of multiplying the sum by LF_DEAD. (The 1.2/1.6
-        // constants vs SBC Table 5.3.1's 1.4/1.7, printed p.32, are finding 20 - load-factor scope.)
+        // constants vs SBC Table 5.3.1's 1.4/1.7, are finding 20 - load-factor scope.)
         val heelSoilLoad = (H - tFooting) * gamma
         val heelLoad = heelSoilLoad + q
         val heelMu = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel * heel / 2 * 1e6  // N.mm

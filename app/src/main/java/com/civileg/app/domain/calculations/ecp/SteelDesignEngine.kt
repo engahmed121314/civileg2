@@ -151,7 +151,7 @@ class SteelDesignEngine {
         // [FIX] Web shear-buckling reduction Cv (ECP 205 / AISC G2). Cv = 1 for stocky webs,
         // reduces Vn for slender unstiffened webs (h/tw above the inelastic-buckling limit).
         val hOverTw = hw / section.tw.coerceAtLeast(0.001)
-        val kShear = 5.34 // kv unstiffened web (AISC 360-16 G2.1(b)(2)(i), printed p.16.1-71; adopted basis, ECP 205 text not available)
+        val kShear = 5.34 // kv unstiffened web (AISC 360-16 G2.1(b)(2)(i); adopted basis, ECP 205 text not available)
         val cvLimit1 = 1.10 * sqrt(kShear * E_STEEL / grade.fy)
         val cvLimit2 = 1.37 * sqrt(kShear * E_STEEL / grade.fy)
         val Cv = when {
@@ -258,7 +258,7 @@ class SteelDesignEngine {
         val lambdaRw = 5.70 * sqrt(E_STEEL / grade.fy)
         val lambdaWeb = (section.h - 2 * section.tf) / section.tw
         if (lambdaWeb > lambdaRw) {
-            codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6), printed p.16.1-55")
+            codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6)")
         } else if (localBucklingCheck.classification.startsWith("Noncompact") || localBucklingCheck.classification.startsWith("Slender")) {
             codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2 printed pp.16.1-49/16.1-50")
         }
@@ -430,10 +430,10 @@ class SteelDesignEngine {
         rpg: Double = 1.0     // C-71: F5 bending reduction for slender webs (F5-2/F5-3)
     ): Double {
         val ry = section.ry
-        // Lp = 1.76 × ry × √(E/Fy) (AISC 360-16 F2-5, printed p.16.1-48)
+        // Lp = 1.76 × ry × √(E/Fy) (AISC 360-16 F2-5)
         val Lp = 1.76 * ry * sqrt(E_STEEL / grade.fy) // mm
 
-        // C-66: full Lr per AISC 360-16 F2-6 (printed p.16.1-48):
+        // C-66: full Lr per AISC 360-16 F2-6:
         // Lr = 1.95·rts·(E/0.7Fy)·√( Jc/(Sx·h0) + √( (Jc/(Sx·h0))² + 6.76·(0.7Fy/E)² ) )
         // with rts² = √(Iy·Cw)/Sx (F2-7), c = 1 (F2-8a, doubly symmetric I),
         // Cw = Iy·h0²/4. Previously the radical was dropped (Lr = 1.95·rt·√(E/0.7Fy)).
@@ -456,7 +456,7 @@ class SteelDesignEngine {
         return when {
             Lb <= Lp -> Mn_full // المنطقة البلاستيكية - قدرة كاملة
             Lb <= Lr -> {
-                // المنطقة اللدنة (Inelastic LTB) - AISC 360-16 F2-2 (printed p.16.1-47):
+                // المنطقة اللدنة (Inelastic LTB) - AISC 360-16 F2-2:
                 // Mn = Cb·[Mp − (Mp − 0.7Fy·Sx)·(Lb−Lp)/(Lr−Lp)] ≤ Mp
                 // With rpg < 1 (slender web, F5) this equals F5-3 exactly when
                 // Mn_full = Rpg·Fy·Sx.
@@ -465,7 +465,7 @@ class SteelDesignEngine {
                 (Cb * (Mn_full - (Mn_full - Mn_Lr) * t)).coerceAtMost(Mn_full)
             }
             else -> {
-                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts (printed p.16.1-47)
+                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts
                 // (F5-4 is the simplified conservative form; the F2 form is exact for
                 // doubly symmetric I-shapes — scaled by rpg per F5-2.)
                 val Jc = section.J * 1.0  // c=1.0 for doubly-symmetric I-shape
@@ -480,7 +480,7 @@ class SteelDesignEngine {
 
     /**
      * Bending strength reduction factor Rpg for slender webs (C-71).
-     * AISC 360-16 F5-6 (printed p.16.1-55), adopted basis (ECP 205 text not available):
+     * AISC 360-16 F5-6, adopted basis (ECP 205 text not available):
      * Rpg = 1 − (aw/(1200 + 300·aw))×(hc/tw − 5.7√(E/Fy)) ≤ 1.0,
      * aw = hc·tw/(bf·tf) ≤ 10 (F4-12). Returns 1.0 when the web is not slender.
      */
@@ -500,10 +500,10 @@ class SteelDesignEngine {
      *   compact (Table B4.1b, flange case 10 λp = 0.38√(E/Fy) p.16.1-18, web case 15
      *    λp = 3.76√(E/Fy) p.16.1-19): Mn = Mp = Fy·Zx (F2-1).
      *   noncompact flange (λp < λf ≤ λr = 1.0√(E/Fy)): Mn = Mp − (Mp − 0.7Fy·Sx)·
-     *    (λf − λpf)/(λrf − λpf) — F3-1, printed p.16.1-49.
+     *    (λf − λpf)/(λrf − λpf) — F3-1
      *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/sqrt(h/tw) limited 0.35..0.76 —
      *    F3-2, printed pp.16.1-49/16.1-50.
-     *  Slender web (λw > 5.70√(E/Fy)): Chapter F5 (printed p.16.1-55) with Rpg (F5-6):
+     *  Slender web (λw > 5.70√(E/Fy)): Chapter F5 with Rpg (F5-6):
      *   compact flange: Mn = Rpg·Fy·Sx (F5-1);
      *   noncompact flange: Mn = Rpg·[Fy − 0.3Fy·(λf−λpf)/(λrf−λpf)]·Sx (F5-7/F5-8);
      *   slender flange: Mn = Rpg·[0.9·E·kc/λf²]·Sx (F5-7/F5-9).
@@ -562,8 +562,8 @@ class SteelDesignEngine {
     /**
      * فحص الانبعاج المحلي للقطاعات المدرفلة (تصنيف المقطع)
      * AISC 360-16 Table B4.1b (members in flexure), adopted basis (ECP 205 text not
-     * available): flange case 10 λp = 0.38√(E/Fy), λr = 1.0√(E/Fy) (printed p.16.1-18);
-     * web case 15 λp = 3.76√(E/Fy), λr = 5.70√(E/Fy) (printed p.16.1-19).
+     * available): flange case 10 λp = 0.38√(E/Fy), λr = 1.0√(E/Fy);
+     * web case 15 λp = 3.76√(E/Fy), λr = 5.70√(E/Fy).
      * Previously the web used 1.49√(E/Fy) — the COMPRESSION limit of Table B4.1a —
      * and the noncompact limits were λp×1.5 (flange) / 3.0√ (web), both unsourced.
      */

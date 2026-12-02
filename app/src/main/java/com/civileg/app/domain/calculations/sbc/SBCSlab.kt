@@ -11,14 +11,14 @@ import kotlin.math.*
  *
  * المراجع:
  * - SBC 304 البند 8 (البلاطات)
- * - SBC 304 Table 7.6.1.1 printed p.48 (الحد الأدنى للتسليح)
+ * - SBC 304 Table 7.6.1.1 (الحد الأدنى للتسليح)
  */
 class SBCSlab : SlabDesign {
 
     companion object {
         private const val PHI_FLEXURE = 0.90
         private const val PHI_SHEAR = 0.75
-        private const val MIN_REIN_RATIO = 0.0018  // SBC 304 Table 7.6.1.1 (printed p.48) at fy=420
+        private const val MIN_REIN_RATIO = 0.0018  // SBC 304 Table 7.6.1.1 at fy=420
         private const val DEFAULT_FY = 420.0  // MPa — Grade 60 السعودي
     }
 
@@ -60,7 +60,7 @@ class SBCSlab : SlabDesign {
             0.025
         }
 
-        // الحد الأدنى للتسليح — SBC 304 Table 7.6.1.1 (printed p.48): نسبة من المساحة الكلية Ag = b×h
+        // الحد الأدنى للتسليح — SBC 304 Table 7.6.1.1: نسبة من المساحة الكلية Ag = b×h
         // fy < 420: 0.0020Ag — fy >= 420: الأكبر من 0.0018×420/fy و 0.0014 من Ag
         val rhoMinTable = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
         val rhoFinal = rho.coerceIn(0.0, 0.025)
@@ -188,7 +188,7 @@ class SBCSlab : SlabDesign {
         InputGuard.positive("fy", fy)
 
         val minT = getMinSlabThickness(span, supportCondition)
-        // SBC 304 §7.3.1.1.1 (printed p.43): لقيم fy غير 420 تُضرب قيم Table 7.3.1.1 في (0.4 + fy/700)
+        // SBC 304 §7.3.1.1.1: لقيم fy غير 420 تُضرب قيم Table 7.3.1.1 في (0.4 + fy/700)
         val fyFactor = 0.4 + fy.coerceAtLeast(200.0) / 700.0
         val adjustedMin = minT * fyFactor
 
