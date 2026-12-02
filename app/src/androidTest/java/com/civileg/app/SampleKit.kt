@@ -77,7 +77,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun scrollTo(m: SemanticsMatcher) {
         rule.waitUntil(20000) {
             heal()
-            runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m) }
+            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
+                val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+                for (i in 0 until n) {
+                    runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+                    if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) break
+                }
+            }
             rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
         }
         rule.waitForIdle()

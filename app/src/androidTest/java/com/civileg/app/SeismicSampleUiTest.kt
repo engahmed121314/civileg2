@@ -66,8 +66,16 @@ class SeismicSampleUiTest {
         }
         k.step("E-ecp-floors0") {
             k.tapClickable(hasText("ECP 201 - Egyptian Code")); building("0", "3.0", "5000", "1.0", "5.0")
-            k.tapClickable(k.L("Analyze Base Shear")); rule.waitUntil(5000) { k.exists(hasTestTag("seismic_calc_errors")) }
-            k.shot("E-floors0"); k.dump("E-floors0")
+            val btn = k.L("Analyze Base Shear")
+            rule.mainClock.autoAdvance = false
+            try {
+                rule.onAllNodes(btn and hasClickAction())[0].performClick()
+                var n = 0
+                while (!k.exists(hasTestTag("seismic_calc_errors")) && n++ < 100) rule.mainClock.advanceTimeBy(100)
+                if (!k.exists(hasTestTag("seismic_calc_errors"))) throw AssertionError("seismic_calc_errors never appeared")
+                k.shot("E-floors0"); k.dump("E-floors0")
+                rule.mainClock.advanceTimeBy(6000)
+            } finally { rule.mainClock.autoAdvance = true }
         }
         k.step("F-asce-disabled") {
             rule.onAllNodes(hasText("ASCE 7-16 / ACI 318"))[0].assertIsNotEnabled(); k.shot("F-asce-disabled")
