@@ -33,7 +33,7 @@ class ECPColumn : ColumnDesign {
         InputGuard.positive("depth", depth)
 
         val Ag = width * depth                          // مساحة المقطع الكلية (mm²)
-        // ECP 203-2025 (PDF 246): max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
+        // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
         val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
         
         // ECP 203-2020 Eq. [4-12-a] (tied columns, small eccentricity e <= max(0.05t, 20 mm)):
@@ -201,7 +201,7 @@ class ECPColumn : ColumnDesign {
 
     private fun calculateTiesSpacing(barDiameter: Double, tiesDiameter: Double, width: Double, depth: Double): Double {
         // حسب الكود المصري ECP 203 البند 4-2-6: أقل من (16×قطر السيخ، 48×قطر الكانة، أقل بعد في المقطع، 300 مم)
-        // ECP 203-2025 (PDF 246): s <= min(15 x smallest bar dia, 200 mm). 48 dt and min-dimension rules removed (no source).
+        // ECP 203-2025: s <= min(15 x smallest bar dia, 200 mm). 48 dt and min-dimension rules removed (no source).
         return EcpColumnRules.tieMaxSpacing(barDiameter).coerceAtMost(getMaxSpacing())
     }
 

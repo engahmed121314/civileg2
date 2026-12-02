@@ -14,7 +14,7 @@ object ECP2020JoistRules {
 
     data class GeometryCheck(val clause: String, val requirement: String, val passed: Boolean)
 
-    /** ECP 203-2025 6-2-2-1 (printed, PDF205, Fig 6-4, verified against the page render). Dimensions in mm. */
+    /** ECP 203-2025 6-2-2-1 (printed, Fig 6-4, verified against the page render). Dimensions in mm. */
     fun geometry(webWidth: Double, ribSpacing: Double, depth: Double, topping: Double): List<GeometryCheck> {
         require(listOf(webWidth, ribSpacing, depth, topping).all { it.isFinite() && it > 0 })
         val clear = ribSpacing - webWidth
@@ -25,24 +25,24 @@ object ECP2020JoistRules {
         )
     }
 
-    /** ECP 203-2025 §6-2-3 item 1, printed (PDF206, verified against the page render): the rib spacing may be increased up to 1.50 m. */
+    /** ECP 203-2025 §6-2-3 item 1, printed (, verified against the page render): the rib spacing may be increased up to 1.50 m. */
     fun waffleRibSpacingLimitMm(): Double = 1500.0
 
-    /** ECP 203-2025 §6-2-3 item 3, printed (PDF207, verified against the page render): rib width at least max(t/4, 100 mm), t = total slab thickness. */
+    /** ECP 203-2025 §6-2-3 item 3, printed (, verified against the page render): rib width at least max(t/4, 100 mm), t = total slab thickness. */
     fun waffleRibWidthLimitMm(totalDepthMm: Double): Double {
         require(totalDepthMm.isFinite() && totalDepthMm > 0)
         return max(100.0, totalDepthMm / 4.0)
     }
 
-    /** ECP 203-2025 §6-2-3 item 2, printed (PDF206, verified against the page render): topping at least max(e/12, 50 mm), e = clear width between ribs. */
+    /** ECP 203-2025 §6-2-3 item 2, printed (, verified against the page render): topping at least max(e/12, 50 mm), e = clear width between ribs. */
     fun waffleToppingLimitMm(clearBlockMm: Double): Double {
         require(clearBlockMm.isFinite() && clearBlockMm > 0)
         return max(50.0, clearBlockMm / 12.0)
     }
 
-    /** ECP 203-2025 §6-2-1-1-1 item أ, printed (PDF194, verified against
+    /** ECP 203-2025 §6-2-1-1-1 item أ, printed (, verified against
      * the page render), expressly referenced for rib spans by the §6-2-2-4
-     * general notes, printed (PDF206). Total slab thickness,
+     * general notes, printed. Total slab thickness,
      * not topping or effective depth. Simple span only in this workflow.
      */
     fun simpleRibEffectiveSpanMm(clearSpanMm: Double, totalDepthMm: Double,
@@ -52,7 +52,7 @@ object ECP2020JoistRules {
         return minOf(maxOf(clearSpanMm + totalDepthMm, 1.05 * clearSpanMm), centerToCenter)
     }
 
-    /** ECP 203-2025 §6-2-2-2, printed..6-15 (PDF205..206, verified
+    /** ECP 203-2025 §6-2-2-2, printed..6-15 (, verified
      * against the page render). This gives count only, not cross-rib design.
      * A live-load intensity is required, never inferred from a factored moment.
      */
@@ -72,7 +72,7 @@ object ECP2020JoistRules {
         val minimumTotalDepthMm: Double, val minimumBottomAreaMm2: Double,
         val topToActualBottomAreaRatio: Double = 0.5)
 
-    /** ECP 203-2025 §6-2-2-2, printed..6-15 (PDF205..206). Minimum section and bottom steel
+    /** ECP 203-2025 §6-2-2-2, printed..6-15. Minimum section and bottom steel
      * are no less than the main ribs. Top steel must be at least half the
      * ACTUAL cross-rib bottom steel, not simply half this minimum.
      * No demand, position for three ribs, bar selection or anchorage is inferred.
@@ -84,7 +84,7 @@ object ECP2020JoistRules {
         return if (count == 0) null else CrossRibMinimums(count, mainWebWidthMm, mainTotalDepthMm, mainBottomAreaMm2)
     }
 
-    /** Eq4-9, ECP 203-2025 printed (PDF90; checked: 0.225 sqrt(fcu)/fy >= 1.1/fy, 30% increase of the calculated steel capped at it). Web width for T/L sections.
+    /** Eq4-9, ECP 203-2025 printed (; checked: 0.225 sqrt(fcu)/fy >= 1.1/fy, 30% increase of the calculated steel capped at it). Web width for T/L sections.
      * Ac floors use the gross WEB area, not the flange or effective b*d area.
      * The 30% alternative uses calculated demand and is capped at the Eq4-9
      * amount. Independent gross-area floors remain mandatory.
@@ -107,7 +107,7 @@ object ECP2020JoistRules {
         return max(demandAlternative, floorRatio * webWidth * depth)
     }
 
-    /** §4-2-2-1-6(د)(2), ECP 203-2025 printed (PDF103, read at 300 dpi): concrete-only shear design per Eq (4-29) is
+    /** §4-2-2-1-6(د)(2), ECP 203-2025 printed (, read at 300 dpi): concrete-only shear design per Eq (4-29) is
      * allowed for buried beams and hollow-block slabs when the depth does not exceed 250 mm, 2.5 x the T-flange thickness,
      * or half the stem width (عرض الجذع), whichever is larger. [stemWidthMm] is the web (stem) width of the rib, as printed.
      * [toppingMm] = 0 means the flange thickness was not supplied, so that alternative drops out (stricter, never wider).
@@ -124,8 +124,8 @@ object ECP2020JoistRules {
         return depthMm <= concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
     }
 
-    /** ECP 203-2025 Table 4-13, printed (PDF152, verified against the
-     * page render), required by §4-3-6 ب on (PDF151): general elements,
+    /** ECP 203-2025 Table 4-13, printed (, verified against the
+     * page render), required by §4-3-6 ب on: general elements,
      * including ribs, not the walls/solid-slab branch. Largest-bar floor also
      * applies (table footnote). Tables2-21..23 durability exposure/mix requirements,
      * fire, execution tolerance and special exposure requirements remain separate.
@@ -145,7 +145,7 @@ object ECP2020JoistRules {
     }
 
     /** ECP 203-2025 §7-3-1 (under §7-3; the 2020 edition numbered it §7-3-3-1),
-     * printed (PDF311), Figs 7-2a/b on (PDF312, verified against
+     * printed, Figs 7-2a/b on (, verified against
      * the page render).
      * Individual equal-diameter bars, one layer. No bundles or second layer.
      */
@@ -161,7 +161,7 @@ object ECP2020JoistRules {
         return needed <= webWidthMm - 2 * (coverMm + linkMm)
     }
 
-    /** Eq4-29, ECP 203-2025 printed (PDF99; checked 0.16 sqrt(fcu/γc)). Concrete-only threshold, not total shear
+    /** Eq4-29, ECP 203-2025 printed (; checked 0.16 sqrt(fcu/γc)). Concrete-only threshold, not total shear
      * resistance where web reinforcement is required. No ACI phi factor.
      */
     fun concreteOnlyShearKn(fcu: Double, webWidth: Double, effectiveDepth: Double): Double {
@@ -169,8 +169,8 @@ object ECP2020JoistRules {
         return 0.16 * sqrt(fcu / 1.5) * webWidth * effectiveDepth / 1000
     }
 
-    /** ECP 203-2025 Eq 4-66 printed (PDF130), Eq 4-67 (PDF131),
-     * Tables 4-7/4-8 (PDF132/133, verified against the page renders;
+    /** ECP 203-2025 Eq 4-66 printed, Eq 4-67,
+     * Tables 4-7/4-8 (, verified against the page renders;
      * αβ = 0.75 for straight deformed tension bars; deformed floor max(40φ, 300 mm)
      * on). Straight, individual, deformed tension bars only. No excess-steel
      * reduction, bundling, hooks or laps. Top-position eta is explicit.

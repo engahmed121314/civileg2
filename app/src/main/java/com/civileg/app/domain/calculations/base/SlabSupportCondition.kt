@@ -56,7 +56,7 @@ object HordiDeemedToSatisfy {
         else -> null
     }
 
-    /** ECP 203-2020 Table 4-10 (doc page 4-64, PDF 147 of the supplied scan):
+    /** ECP 203-2020 Table 4-10 (doc page 4-64):
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
      * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (note b).

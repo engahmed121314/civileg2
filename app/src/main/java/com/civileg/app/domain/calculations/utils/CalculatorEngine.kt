@@ -1142,7 +1142,7 @@ class CalculatorEngine @Inject constructor(
         // ── Slenderness: λ = l0 / (h/√12) ──
         // ECP 203 §4-2-3 uses 15 for braced columns; ACI 318 §6.2.5 / SBC 304 use 22.
         val minDimension = if (isCircular) width else min(width, depth)
-        // ECP 203-2025 Eq 6-32 (PDF 233): i = 0.30 b (rect), 0.25 D (circ); Table 6-7 (PDF 234) lambda_i limit 50 braced.
+        // ECP 203-2025 Eq 6-32: i = 0.30 b (rect), 0.25 D (circ); Table 6-7 lambda_i limit 50 braced.
         // Bracing is not an input here, so braced is assumed as before. UNTESTED.
         val radiusOfGyration = if (domainCode == DesignCode.ECP) {
             if (isCircular) com.civileg.app.domain.calculations.ecp.EcpColumnRules.radiusCircular(width)
@@ -1210,7 +1210,7 @@ class CalculatorEngine @Inject constructor(
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
         // ECP 203-2020 Eq. 4-12-a only covers e <= max(0.05t, 20 mm): outside it the axial capacity is NOT ASSESSED.
         val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
-        // ECP 203-2025 Eq 4-11 (PDF 91): max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
+        // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
         val ecpEccentricityLimitMm = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(
             if (isCircular) width else if (abs(designMx) >= abs(designMy)) depth else width)
         val axialAssessed = !(domainCode == DesignCode.ECP && ecpEccentricityMm > ecpEccentricityLimitMm + 1e-9)

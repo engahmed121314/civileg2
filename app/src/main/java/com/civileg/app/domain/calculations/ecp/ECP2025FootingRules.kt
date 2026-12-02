@@ -4,7 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * Mandatory footing rules of ECP 203-2025 section 6-7-1 "General considerations" (printed, PDF 260, read at 220 dpi):
+ * Mandatory footing rules of ECP 203-2025 section 6-7-1 "General considerations" (printed, read at 220 dpi):
  *  - item 2: minimum steel on the full section Ac = b*t: 0.25% for ordinary mild steel; 0.15% for high-grade deformed bars with fcu <= 30 MPa,
  *    0.18% for fcu >= 40 MPa, linear in between; and at least 5 bars of 12 mm per metre (10 mm bars allowed for strip footings), 5*pi*12^2/4 = 565.49 mm2/m.
  *  - item 5: thickness of isolated or connected footings at least 300 mm (pile caps 400 mm), and in both cases not less than the smaller column dimension.

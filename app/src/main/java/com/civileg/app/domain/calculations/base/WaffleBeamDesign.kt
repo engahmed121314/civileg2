@@ -140,7 +140,7 @@ object WaffleBeamDesign {
             if (!thicknessOk) warnings.add("Thickness ${"%.0f".format(tTotal)} mm < a/35 = ${"%.0f".format(tMin)} mm (ECP 203-2025 Eq 6-6a)")
         }
 
-        // ── Rib geometry, ECP 203-2025 6-2-3 printed / (PDF 206-207) ──
+        // ── Rib geometry, ECP 203-2025 6-2-3 printed / ──
         // The printed limits are: rib spacing <= 1500 mm (item 1), topping >= max(e/12, 50 mm) (item 2), and
         // rib width >= max(t/4, 100 mm) (item 3). Item 2 is already governed by the stricter max(50, e/10) row
         // above (the design reference), so only the two limits nothing else checks get a row, and only when they fail.

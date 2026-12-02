@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * ECP 203-2025 6-7-1 (printed, PDF 260): item 2 minimum steel and item 5 thickness. Hand numbers:
+ * ECP 203-2025 6-7-1 (printed): item 2 minimum steel and item 5 thickness. Hand numbers:
  *  - 5 bars of 12 mm per metre: 5 * pi * 12^2 / 4 = 565.49 mm2/m.
  *  - section ratio on b*t: mild steel (fy 240) 0.0025; high grade fcu <= 30 0.0015, fcu >= 40 0.0018, linear between: fcu 35 -> 0.00165.
  *  - minimum thickness = max(300, smaller column dimension), rounded up to 50 mm when raised: column 400 -> 400 stays (>= 300 and >= 400);

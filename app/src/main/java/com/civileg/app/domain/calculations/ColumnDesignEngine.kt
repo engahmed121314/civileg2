@@ -252,7 +252,7 @@ object ColumnDesignEngine {
                 val magnification = 1.0 + 2.0 * eRatio.coerceIn(0.0, 1.0)
                 val Pu_eff = Pu_N * magnification
                 val asReqCalc = ((Pu_eff) - 0.35 * fcu * ag) / (0.67 * fs)
-                // ECP 203-2025 (PDF 246). ASSUMPTION: required concrete area = Ag (no calculated area in app).
+                // ECP 203-2025. ASSUMPTION: required concrete area = Ag (no calculated area in app).
                 val asMinECP = EcpColumnRules.minSteelArea(ag, ag, classification == "Long", lambdaB = lambdaMax)
                 // Max: 4% middle (no position input yet), 5% edge, 6% corner, 8% only at laps
                 val asMaxECP = EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE) * ag

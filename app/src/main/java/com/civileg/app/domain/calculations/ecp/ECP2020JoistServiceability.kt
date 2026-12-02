@@ -1,8 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 /** Partial serviceability arithmetic, verified against the supplied ECP 203/2025 scan:
- * Eq 2-1 printed (PDF51), Eq 4-70 (PDF140), Eqs 4-71-a/b
- * (PDF141), Eq 4-73 (PDF142). This is NOT a complete deflection check.
+ * Eq 2-1 printed, Eq 4-70, Eqs 4-71-a/b
+ *, Eq 4-73. This is NOT a complete deflection check.
  * Initial partial Eq4-73 helper, extended with separately verified Eq2-1
  * and Eqs4-70/71. The full physical-case deflection chain is not integrated.
  * specifies the compression-steel ratio at midspan for simply supported
@@ -12,9 +12,9 @@ package com.civileg.app.domain.calculations.ecp
  * Callers must not interpret this arithmetic as an acceptance check for such a section.
  */
 object ECP2020JoistServiceability {
-    /** ECP 203-2025 Eq 2-1, printed (PDF51, verified against the page
+    /** ECP 203-2025 Eq 2-1, printed (, verified against the page
      * render), explicitly referenced by the immediate-deflection clause on
-     * (PDF140). fcu is the characteristic
+     *. fcu is the characteristic
      * cube strength, not cylinder strength. The20..60MPa
      * range matches the bounded reinforced-concrete section strategy here.
      */
@@ -23,7 +23,7 @@ object ECP2020JoistServiceability {
         return 4400.0 * kotlin.math.sqrt(fcuMpa)
     }
 
-    /** ECP 203-2025 Eqs 4-71-a/b, printed (PDF141, verified against
+    /** ECP 203-2025 Eqs 4-71-a/b, printed (, verified against
      * the page render). Gross concrete inertia and distance
      * to the extreme tensile fibre must be supplied from a verified section.
      * Units: N, mm; return kN.m. Not the ultimate factored moment.
@@ -36,7 +36,7 @@ object ECP2020JoistServiceability {
         return result
     }
 
-    /** ECP 203-2025 Eq 4-70, printed (PDF140, verified against the
+    /** ECP 203-2025 Eq 4-70, printed (, verified against the
      * page render). Only the printed cracked-demand
      * range Ma >= Mcr is evaluated. Uncracked/zero-demand handling is left
      * unresolved rather than extrapolating the equation outside that range.
@@ -54,7 +54,7 @@ object ECP2020JoistServiceability {
         return weight * grossInertiaMm4 + (1 - weight) * crackedInertiaMm4
     }
 
-    /** ECP 203-2025 Eq 4-73, printed (PDF142, verified against the
+    /** ECP 203-2025 Eq 4-73, printed (, verified against the
      * page render). Only printed discrete durations and >=5 years are evaluated. The
      * intervening curve is not replaced with an invented interpolation.
      * Compression-steel ratio mu' is supplied explicitly, never default0.
