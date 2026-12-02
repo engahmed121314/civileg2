@@ -519,7 +519,7 @@ fun StairScreen(
                             ResultRow(stringResource(R.string.st_conc_vol), "${"%.3f".format(res.concreteVolume)} m³")
                             AppText(stringResource(R.string.st_bbs_unavail))
                             ResultRow(stringResource(R.string.st_net_steel), "${"%.1f".format(res.steelWeight)} kg")
-                            ResultRow(stringResource(R.string.st_partial_cost), "${"%.2f".format(res.cost)}")
+                            ResultRow(stringResource(R.string.st_partial_cost), if (res.cost > 0.0) "${"%.2f".format(res.cost)}" else stringResource(R.string.boq_not_priced))
                             }
                         }
                     }
