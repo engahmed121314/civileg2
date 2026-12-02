@@ -215,7 +215,8 @@ class FootingViewModel @Inject constructor(
                 transDiaMm = (res.transverseBarDiameter.takeIf { it > 0 } ?: res.barDiameter).toDouble(),
                 topCount = res.reinforcementTopX,
                 topDiaMm = res.topBarDiameter.toDouble(),
-                columnDepthMm = res.column1Size.second
+                columnDepthMm = res.column1Size.second,
+                soilPressureKpa = res.soilPressure
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
@@ -225,7 +226,9 @@ class FootingViewModel @Inject constructor(
             coverMm = res.coverMm,
             barDiaMm = res.barDiameter.toDouble(),
             barSpacingMm = res.reinforcementBottom.spacing.toDouble(),
-            columnWidthMm = res.column1Size.first.toDouble()
+            columnWidthMm = res.column1Size.first.toDouble(),
+            // The screen draws the uniform pressure diagram for a raft only.
+            soilPressureKpa = if (res.type == CalculatorEngine.FootingType.RAFT) res.soilPressure else 0.0
         )
     }
 
