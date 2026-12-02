@@ -141,6 +141,8 @@ fun ProfessionalStairDrawing(
     val dwgNetTitle = stringResource(R.string.st_dwg_net_title)
     val dwgMainFmt = stringResource(R.string.st_dwg_main)
     val dwgDistFmt = stringResource(R.string.st_dwg_dist)
+    val dwgMainSchedFmt = stringResource(R.string.st_dwg_main_sched)
+    val dwgDistSchedFmt = stringResource(R.string.st_dwg_dist_sched)
     // The 10 phi end hook is the ECP 203-2025 Fig 4-24 rule (the design reference). No hook rule is verified for ACI or SBC,
     // so hooks are drawn and described only on ECP drawings.
     val hooksVerified = designCode == DesignCode.ECP
@@ -283,8 +285,9 @@ fun ProfessionalStairDrawing(
             val lri = "\u2066"
             val pdi = "\u2069"
             line(dwgNetTitle)
-            line(dwgMainFmt.format(quantityReview.main.count, lri + quantityReview.main.diameterMm + pdi, quantityReview.main.netFlightLengthMm.toInt()))
-            line(dwgDistFmt.format(quantityReview.distribution.count, lri + quantityReview.distribution.diameterMm + pdi, quantityReview.distribution.netFlightLengthMm.toInt()))
+            // Schedule rows: element, bar count, diameter, adopted spacing, net length (net flight segment only).
+            line(dwgMainSchedFmt.format(quantityReview.main.count, lri + quantityReview.main.diameterMm + pdi, mainRebarSpacing.toInt(), quantityReview.main.netFlightLengthMm.toInt()))
+            line(dwgDistSchedFmt.format(quantityReview.distribution.count, lri + quantityReview.distribution.diameterMm + pdi, distributionSpacing.toInt(), quantityReview.distribution.netFlightLengthMm.toInt()))
             line(dwgNotBars.format(quantityReview.main.diameterMm * 10, quantityReview.distribution.diameterMm * 10))
             line(dwgFinal)
         } else drawReinforcementScheduleTable(

@@ -1545,7 +1545,9 @@ object ElementDxfDrawings {
         stepCageHeightMm: Double = 0.0,
         stepCageLengthMm: Double = 0.0,
         /** 0 = blank input: label says spacing is not defined. Height and length of 0 = derived from the stair design. */
-        stepCageSpacingMm: Double = 0.0
+        stepCageSpacingMm: Double = 0.0,
+        /** Plan layout sketch only: 0 = none, 1 = L (quarter-turn), 2 = U (half-turn). Nothing is designed for flight 2; the sketch says so. */
+        planLayout: Int = 0
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -1753,6 +1755,33 @@ object ElementDxfDrawings {
                 }
             }
             sheetH = py0 + w + th * 3.0
+            if (planLayout == 1 || planLayout == 2) {
+                // Layout sketch at 0.3 scale: flight 1 is the designed flight; flight 2 and the landing are outlines only,
+                // equal in width and run to flight 1 by assumption. No bars, no dimensions, no design data for them.
+                val k = 0.3
+                val yS = sheetH + th * 2.0
+                val fw = runMm * k
+                val fh = w * k
+                val tl = th * 0.8
+                ex.addPolyline(listOf(0.0 to yS, fw to yS, fw to yS + fh, 0.0 to yS + fh), "SLABS", closed = true)
+                ex.addText(fw * 0.05, yS + fh * 0.4, "FLIGHT 1 (DESIGNED)", tl, "TEXT")
+                val top: Double
+                if (planLayout == 1) {
+                    ex.addPolyline(listOf(fw to yS, fw + fh to yS, fw + fh to yS + fh, fw to yS + fh), "TEXT", closed = true)
+                    ex.addPolyline(listOf(fw to yS + fh, fw + fh to yS + fh, fw + fh to yS + fh + fw, fw to yS + fh + fw), "TEXT", closed = true)
+                    ex.addText(fw + fh * 1.1, yS + fh + fw * 0.5, "FLIGHT 2 (NOT DESIGNED)", tl, "TEXT")
+                    top = yS + fh + fw
+                } else {
+                    ex.addPolyline(listOf(fw to yS, fw + fh to yS, fw + fh to yS + 2.0 * fh, fw to yS + 2.0 * fh), "TEXT", closed = true)
+                    ex.addPolyline(listOf(0.0 to yS + fh, fw to yS + fh, fw to yS + 2.0 * fh, 0.0 to yS + 2.0 * fh), "TEXT", closed = true)
+                    ex.addText(fw * 0.05, yS + fh * 1.4, "FLIGHT 2 (NOT DESIGNED)", tl, "TEXT")
+                    top = yS + 2.0 * fh
+                }
+                ex.addText(fw + fh * 1.1, yS + fh * 0.3, "LANDING", tl, "TEXT")
+                ex.addText(0.0, top + th * 1.2, if (planLayout == 1) "PLAN LAYOUT SKETCH, L (QUARTER-TURN)" else "PLAN LAYOUT SKETCH, U (HALF-TURN)", th, "TEXT")
+                ex.addText(0.0, top + th * 2.8, "LAYOUT SKETCH ONLY: SECOND FLIGHT AND LANDING ARE NOT DESIGNED", tl, "TEXT")
+                sheetH = top + th * 4.5
+            }
         }
         // Bar shapes panel beside the drawing (the design reference: shapes with hooks and bends). Dimensions come from the calc and inputs.
         var sheetW = runMm + landLen

@@ -23,6 +23,18 @@ class DxfExporterTest {
     }
 
     @Test
+    fun stairSheet_layoutSketchIsOptInAndSaysTheSecondFlightIsNotDesigned() {
+        fun sheet(layout: Int) = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0, planLayout = layout))
+        assertTrue(!sheet(0).contains("LAYOUT SKETCH"))
+        for (layout in listOf(1, 2)) {
+            val s = sheet(layout)
+            assertTrue(s.contains("FLIGHT 2 (NOT DESIGNED)"))
+            assertTrue(s.contains("LAYOUT SKETCH ONLY: SECOND FLIGHT AND LANDING ARE NOT DESIGNED"))
+        }
+        assertTrue(sheet(1).contains("L (QUARTER-TURN)") && sheet(2).contains("U (HALF-TURN)"))
+    }
+
+    @Test
     fun stairSheet_showsStepStirrupCageSizedFromTheStairDesignWithNoInventedSpacing() {
         val on = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
         assertTrue(on.contains("0_STAIR_CAGE"))

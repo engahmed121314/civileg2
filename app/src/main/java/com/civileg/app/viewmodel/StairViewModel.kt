@@ -155,6 +155,11 @@ class StairViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current stair design (null when no result). */
+    /** Plan layout sketch for the Double Flight type: 0 none, 1 L, 2 U. Display only; it never reaches the engine. */
+    private val _planLayout = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val planLayout: kotlinx.coroutines.flow.StateFlow<Int> = _planLayout
+    fun setPlanLayout(value: Int) { _planLayout.value = value.coerceIn(0, 2) }
+
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
         if (!com.civileg.app.utils.StairResultGate.isDesignUsable(currentResult.analysisStatus)) return null
@@ -188,6 +193,7 @@ class StairViewModel @Inject constructor(
             stepCageHeightMm = cageHeightMm ?: 0.0,
             stepCageLengthMm = cageLengthMm ?: 0.0,
             stepCageSpacingMm = cageSpacingMm ?: 0.0,
+            planLayout = if (currentResult.type == com.civileg.app.domain.calculations.utils.CalculatorEngine.StairType.DOUBLE_FLIGHT) _planLayout.value else 0,
             reviewNotes = listOfNotNull(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 currentResult.documentaryBasisLabel,
