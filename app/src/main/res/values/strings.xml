@@ -3385,4 +3385,18 @@
     <string name="raft_bottom_top">Bottom / top</string>
     <string name="raft_oneway">One-way shear</string>
     <string name="raft_fail">FAIL</string>
+    <string name="strip_title">Strip Footing</string>
+    <string name="strip_section">Strip and soil</string>
+    <string name="strip_width">Width B (mm, across)</string>
+    <string name="strip_length">Length L (mm, along)</string>
+    <string name="strip_columns_hint">Columns on the strip axis: x from the left end. Pu factored, Ps service load (kN)</string>
+    <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
+    <string name="strip_wall_thickness">Wall thk. (mm)</string>
+    <string name="strip_err_fields">Check the strip, soil and material fields: every one must be a number greater than zero</string>
+    <string name="strip_err_wall">Complete the wall (thickness, Pu, Ps) or clear all three</string>
+    <string name="strip_end_pressure">Service pressure (ends)</string>
+    <string name="strip_steel">Reinforcement</string>
+    <string name="strip_long_moments">Longitudinal moments</string>
+    <string name="strip_transverse">Transverse (bottom)</string>
+    <string name="strip_transverse_shear">Transverse shear</string>
 </resources>

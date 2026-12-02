@@ -3388,4 +3388,18 @@
     <string name="raft_bottom_top">سفلي / علوي</string>
     <string name="raft_oneway">قص اتجاه واحد</string>
     <string name="raft_fail">غير مطابق</string>
+    <string name="strip_title">قاعدة شريطية</string>
+    <string name="strip_section">القاعدة والتربة</string>
+    <string name="strip_width">العرض B (مم، عرضي)</string>
+    <string name="strip_length">الطول L (مم، طولي)</string>
+    <string name="strip_columns_hint">الأعمدة على محور القاعدة: x من الطرف الأيسر. Pu محمل مضروب، Ps حمل خدمة (kN)</string>
+    <string name="strip_wall_hint">حائط على كامل الطول (اترك الثلاثة فارغة إن لم يوجد): أحمال خطية kN/م</string>
+    <string name="strip_wall_thickness">سمك الحائط (مم)</string>
+    <string name="strip_err_fields">راجع حقول القاعدة والتربة والخامات: كل حقل رقم أكبر من الصفر</string>
+    <string name="strip_err_wall">أكمل بيانات الحائط (السمك، Pu، Ps) أو امسح الثلاثة</string>
+    <string name="strip_end_pressure">ضغط الخدمة (الطرفين)</string>
+    <string name="strip_steel">التسليح</string>
+    <string name="strip_long_moments">العزوم الطولية</string>
+    <string name="strip_transverse">عرضي (سفلي)</string>
+    <string name="strip_transverse_shear">القص العرضي</string>
 </resources>

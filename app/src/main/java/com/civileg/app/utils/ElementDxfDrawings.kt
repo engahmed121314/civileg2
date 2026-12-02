@@ -1313,6 +1313,55 @@ object ElementDxfDrawings {
         ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
     }
 
+    /**
+     * Strip footing: plan (length along x, width along y) with the columns and the wall line, and a section along the strip above it with
+     * the calc's longitudinal bars. Transverse bars are printed as text. Every number comes from the calc result.
+     */
+    fun stripSheet(
+        title: String,
+        lengthMm: Double,
+        widthMm: Double,
+        thicknessMm: Double,
+        coverMm: Double,
+        columns: List<Triple<Double, Double, Double>>, // x centre, width along strip, depth across strip
+        wallThicknessMm: Double?,
+        bottomText: String,
+        topText: String,
+        transverseText: String,
+        notes: List<String>
+    ): DxfDrawable = DxfDrawable { ex ->
+        require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
+        val th = (lengthMm / 95.0).coerceIn(30.0, 150.0)
+        val stub = 600.0
+        val secY = widthMm + th * 6.0
+        val sheetH = secY + thicknessMm + stub + th * 3.0
+        ex.sheetFrame(lengthMm, sheetH)
+        ex.addText(0.0, secY + thicknessMm + stub + th * 1.5, "SECTION ALONG THE STRIP", th * 1.1, "TEXT")
+        ex.rect(0.0, secY, lengthMm, thicknessMm, "FOOTINGS")
+        columns.forEach { (cx, cw, _) -> ex.rect(cx - cw / 2.0, secY + thicknessMm, cw, stub, "COLUMNS") }
+        if (wallThicknessMm != null) ex.addText(th, secY + thicknessMm + th * 0.4, "WALL ${fmt(wallThicknessMm)} MM ALONG THE WHOLE LENGTH", th * 0.8, "TEXT")
+        val yb = secY + coverMm
+        val yt = secY + thicknessMm - coverMm
+        ex.hLine(coverMm, yb, lengthMm - coverMm, "REBAR")
+        ex.hLine(coverMm, yt, lengthMm - coverMm, "REBAR")
+        ex.addText(coverMm, yb + th * 0.5, "BOTTOM $bottomText", th * 0.8, "TEXT")
+        ex.addText(coverMm, yt - th * 1.3, "TOP $topText", th * 0.8, "TEXT")
+        ex.addDimensionV(secY, secY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+        ex.rect(0.0, 0.0, lengthMm, widthMm, "FOOTINGS")
+        ex.rect(coverMm, coverMm, lengthMm - 2 * coverMm, widthMm - 2 * coverMm, "REBAR")
+        if (wallThicknessMm != null) {
+            ex.rect(0.0, widthMm / 2.0 - wallThicknessMm / 2.0, lengthMm, wallThicknessMm, "WALLS")
+        }
+        columns.forEachIndexed { i, c ->
+            val (cx, cw, cd) = c
+            ex.rect(cx - cw / 2.0, widthMm / 2.0 - cd / 2.0, cw, cd, "COLUMNS")
+            ex.addText(cx - th * 0.6, widthMm / 2.0 + cd / 2.0 + th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
+        }
+        ex.addText(th, th * 0.6, "TRANSVERSE (BOTTOM) $transverseText", th * 0.8, "TEXT")
+        dimensionOutline(ex, lengthMm, widthMm)
+        ex.notes(title, lengthMm, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+    }
+
     /** Pile elevation: shaft outline, vertical bars and ties. */
     fun pileElevation(
         title: String,

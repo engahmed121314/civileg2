@@ -75,7 +75,8 @@ fun FootingScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateToStrap: () -> Unit = {},
     onNavigateToPile: () -> Unit = {},
-    onNavigateToRaft: () -> Unit = {}
+    onNavigateToRaft: () -> Unit = {},
+    onNavigateToStrip: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val result by viewModel.result.observeAsState()
@@ -214,13 +215,7 @@ fun FootingScreen(
                                             CalculatorEngine.FootingType.STRAP -> onNavigateToStrap()
                                             CalculatorEngine.FootingType.PILE_CAP -> onNavigateToPile()
                                             CalculatorEngine.FootingType.RAFT -> onNavigateToRaft()
-                                            CalculatorEngine.FootingType.STRIP -> scope.launch {
-                                                snackbarHostState.showSnackbar(
-                                                    if (LocaleHelper.isArabic()) "${type.displayNameAr}: غير مدعوم بعد، لا يصدر تصميم لها"
-                                                    else "${type.displayNameEn}: not supported yet, no design is issued",
-                                                    duration = SnackbarDuration.Long
-                                                )
-                                            }
+                                            CalculatorEngine.FootingType.STRIP -> onNavigateToStrip()
                                             else -> {
                                                 if (selectedType != type) { form.clearAll(); viewModel.clearResult() }
                                                 selectedType = type
