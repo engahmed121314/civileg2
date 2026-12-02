@@ -24,22 +24,22 @@ object ECP2020JoistRules {
         )
     }
 
-    /** ECP 203-2025 §6-2-3 item 1, printed (, verified against the page render): the rib spacing may be increased up to 1.50 m. */
+    /** ECP 203-2025 §6-2-3 item 1, printed, verified against the page render): the rib spacing may be increased up to 1.50 m. */
     fun waffleRibSpacingLimitMm(): Double = 1500.0
 
-    /** ECP 203-2025 §6-2-3 item 3, printed (, verified against the page render): rib width at least max(t/4, 100 mm), t = total slab thickness. */
+    /** ECP 203-2025 §6-2-3 item 3, printed, verified against the page render): rib width at least max(t/4, 100 mm), t = total slab thickness. */
     fun waffleRibWidthLimitMm(totalDepthMm: Double): Double {
         require(totalDepthMm.isFinite() && totalDepthMm > 0)
         return max(100.0, totalDepthMm / 4.0)
     }
 
-    /** ECP 203-2025 §6-2-3 item 2, printed (, verified against the page render): topping at least max(e/12, 50 mm), e = clear width between ribs. */
+    /** ECP 203-2025 §6-2-3 item 2, printed, verified against the page render): topping at least max(e/12, 50 mm), e = clear width between ribs. */
     fun waffleToppingLimitMm(clearBlockMm: Double): Double {
         require(clearBlockMm.isFinite() && clearBlockMm > 0)
         return max(50.0, clearBlockMm / 12.0)
     }
 
-    /** ECP 203-2025 §6-2-1-1-1 item أ, printed (, verified against
+    /** ECP 203-2025 §6-2-1-1-1 item أ, printed, verified against
      * the page render), expressly referenced for rib spans by the §6-2-2-4
      * general notes, printed. Total slab thickness,
      * not topping or effective depth. Simple span only in this workflow.
@@ -51,7 +51,7 @@ object ECP2020JoistRules {
         return minOf(maxOf(clearSpanMm + totalDepthMm, 1.05 * clearSpanMm), centerToCenter)
     }
 
-    /** ECP 203-2025 §6-2-2-2, printed..6-15 (, verified
+    /** ECP 203-2025 §6-2-2-2, printed..6-15, verified
      * against the page render). This gives count only, not cross-rib design.
      * A live-load intensity is required, never inferred from a factored moment.
      */
@@ -106,7 +106,7 @@ object ECP2020JoistRules {
         return max(demandAlternative, floorRatio * webWidth * depth)
     }
 
-    /** §4-2-2-1-6(د)(2), ECP 203-2025 printed (, read at 300 dpi): concrete-only shear design per Eq (4-29) is
+    /** §4-2-2-1-6(د)(2), ECP 203-2025 printed, read at 300 dpi): concrete-only shear design per Eq (4-29) is
      * allowed for buried beams and hollow-block slabs when the depth does not exceed 250 mm, 2.5 x the T-flange thickness,
      * or half the stem width (عرض الجذع), whichever is larger. [stemWidthMm] is the web (stem) width of the rib, as printed.
      * [toppingMm] = 0 means the flange thickness was not supplied, so that alternative drops out (stricter, never wider).
@@ -123,7 +123,7 @@ object ECP2020JoistRules {
         return depthMm <= concreteOnlyDepthLimitMm(toppingMm, stemWidthMm)
     }
 
-    /** ECP 203-2025 Table 4-13, printed (, verified against the
+    /** ECP 203-2025 Table 4-13, printed, verified against the
      * page render), required by §4-3-6 ب on: general elements,
      * including ribs, not the walls/solid-slab branch. Largest-bar floor also
      * applies (table footnote). Tables2-21..23 durability exposure/mix requirements,
@@ -144,7 +144,7 @@ object ECP2020JoistRules {
     }
 
     /** ECP 203-2025 §7-3-1 (under §7-3; the 2020 edition numbered it §7-3-3-1),
-     * printed, Figs 7-2a/b on (, verified against
+     * printed, Figs 7-2a/b on, verified against
      * the page render).
      * Individual equal-diameter bars, one layer. No bundles or second layer.
      */
@@ -169,7 +169,7 @@ object ECP2020JoistRules {
     }
 
     /** ECP 203-2025 Eq 4-66 printed, Eq 4-67,
-     * Tables 4-7/4-8 (, verified against the page renders;
+     * Tables 4-7/4-8, verified against the page renders;
      * αβ = 0.75 for straight deformed tension bars; deformed floor max(40φ, 300 mm)
      * on). Straight, individual, deformed tension bars only. No excess-steel
      * reduction, bundling, hooks or laps. Top-position eta is explicit.

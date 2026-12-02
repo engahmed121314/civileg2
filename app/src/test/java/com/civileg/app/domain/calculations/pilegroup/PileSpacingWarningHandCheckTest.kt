@@ -23,7 +23,7 @@ class PileSpacingWarningHandCheckTest {
     @Test fun tooCloseAndTooFar() {
         val close = pileSpacingWarnings(PileInput(spacing = 2.5))
         assertEquals(1, close.size)
-        assertTrue(close[0].contains("1500 mm") && close[0].contains())
+        assertTrue(close[0].contains("1500 mm") && close[0].contains("Pile spacing"))
         val far = pileSpacingWarnings(PileInput(spacing = 6.5))
         assertEquals(1, far.size)
         assertTrue(far[0].contains("3900 mm") && far[0].contains("maximum 6 d"))

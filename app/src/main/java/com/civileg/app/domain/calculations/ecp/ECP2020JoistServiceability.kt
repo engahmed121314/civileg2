@@ -12,7 +12,7 @@ package com.civileg.app.domain.calculations.ecp
  * Callers must not interpret this arithmetic as an acceptance check for such a section.
  */
 object ECP2020JoistServiceability {
-    /** ECP 203-2025 Eq 2-1, printed (, verified against the page
+    /** ECP 203-2025 Eq 2-1, printed, verified against the page
      * render), explicitly referenced by the immediate-deflection clause on
      *. fcu is the characteristic
      * cube strength, not cylinder strength. The20..60MPa
@@ -23,7 +23,7 @@ object ECP2020JoistServiceability {
         return 4400.0 * kotlin.math.sqrt(fcuMpa)
     }
 
-    /** ECP 203-2025 Eqs 4-71-a/b, printed (, verified against
+    /** ECP 203-2025 Eqs 4-71-a/b, printed, verified against
      * the page render). Gross concrete inertia and distance
      * to the extreme tensile fibre must be supplied from a verified section.
      * Units: N, mm; return kN.m. Not the ultimate factored moment.
@@ -36,7 +36,7 @@ object ECP2020JoistServiceability {
         return result
     }
 
-    /** ECP 203-2025 Eq 4-70, printed (, verified against the
+    /** ECP 203-2025 Eq 4-70, printed, verified against the
      * page render). Only the printed cracked-demand
      * range Ma >= Mcr is evaluated. Uncracked/zero-demand handling is left
      * unresolved rather than extrapolating the equation outside that range.
@@ -54,7 +54,7 @@ object ECP2020JoistServiceability {
         return weight * grossInertiaMm4 + (1 - weight) * crackedInertiaMm4
     }
 
-    /** ECP 203-2025 Eq 4-73, printed (, verified against the
+    /** ECP 203-2025 Eq 4-73, printed, verified against the
      * page render). Only printed discrete durations and >=5 years are evaluated. The
      * intervening curve is not replaced with an invented interpolation.
      * Compression-steel ratio mu' is supplied explicitly, never default0.
