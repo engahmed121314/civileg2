@@ -205,16 +205,11 @@ class CalculatorEngine @Inject constructor(
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
          *  and the actual bar positions. While false, no consumer may present isSafe as a confirmed safe result. */
         val assessmentComplete: Boolean = false,
-<<<<<<< HEAD
         /** False when the axial formula's own domain does not cover the case (ECP 203-2020 Eq. 4-12-a needs
          *  e <= max(0.05t, 20 mm)). Then axialCapacity is 0 only as a placeholder and must be shown as "not assessed". */
         val axialAssessed: Boolean = true,
         /** As required by the engine for the applied loads (mm2), before bar selection. */
         val astRequiredMm2: Double = 0.0
-=======
-        /** Always true now: the axial row is the concentric capacity and eccentric columns are decided by the P-M check. */
-        val axialAssessed: Boolean = true
->>>>>>> origin/master
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -934,12 +929,8 @@ class CalculatorEngine @Inject constructor(
         val bay = inputs.baySpacing
         val length = inputs.length
 
-<<<<<<< HEAD
         // No default column: none entered means the column is not designed (the former HEA 300 was an unchecked assumption).
         val colSection: SteelSectionType? = inputs.overrideColumnSection
-=======
-        val colSection = inputs.overrideColumnSection ?: SteelSectionType.ISection(h = 300.0, bf = 300.0, tf = 14.0, tw = 8.5, grade = SteelGrade.ST37, customName = "HEA 300")
->>>>>>> origin/master
         // Default rafter: the lightest IPE that passes deflection (L/250, service live load) and the flexure and
         // shear checks of the same member model used below, so the default case is not a built-in FAIL. When none of
         // the listed IPE passes, the largest is used and the result fails honestly. A user override is never replaced.
@@ -958,12 +949,8 @@ class CalculatorEngine @Inject constructor(
                 defl <= allowSel && flex <= 1.0 && shear <= 1.0
             } ?: all.last()
         }
-<<<<<<< HEAD
         // No default purlin: none entered means purlins are not designed.
         val purlinSection: SteelSectionType? = inputs.overridePurlinSection
-=======
-        val purlinSection = inputs.overridePurlinSection ?: SteelSectionType.CSection(h = 160.0, bf = 65.0, tf = 7.5, tw = 5.5, grade = SteelGrade.ST37, customName = "C 160")
->>>>>>> origin/master
 
         val wu = (1.2 * inputs.deadLoad + 1.6 * inputs.liveLoad) * bay
         val rafterLen = sqrt((span / 2.0).pow(2) + (ridge - eave).pow(2))
@@ -1226,7 +1213,6 @@ class CalculatorEngine @Inject constructor(
         // ── Axial capacity (kN). For circular columns the engine uses b×h, so pass an
         // equivalent depth that reproduces πD²/4 instead of D².
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
-<<<<<<< HEAD
         // ECP 203-2020 Eq. 4-12-a only covers e <= max(0.05t, 20 mm): outside it the axial capacity is NOT ASSESSED.
         val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
         // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
@@ -1234,13 +1220,6 @@ class CalculatorEngine @Inject constructor(
             if (isCircular) width else if (abs(designMx) >= abs(designMy)) depth else width)
         val axialAssessed = !(domainCode == DesignCode.ECP && ecpEccentricityMm > ecpEccentricityLimitMm + 1e-9)
         val axialCapacity = if (!axialAssessed) 0.0 else engine.calculateAxialCapacity(
-=======
-        // The axial row is the concentric capacity (ECP Eq 4-12-a / ACI-SBC Po) with the bars provided. Eccentric columns
-        // (e above max(0.05 t, 20 mm)) are governed by the P-M interaction moment check below, which stays in the verdict,
-        // so every column has an axial value and no "not assessed" state is produced.
-        val axialAssessed = true
-        val axialCapacity = engine.calculateAxialCapacity(
->>>>>>> origin/master
             fcu = fcu, fy = fy, width = width, depth = axialDepth,
             reinforcementArea = res.astProvided, loadCombination = LoadCombination.DEAD_LIVE
         )
@@ -1301,11 +1280,8 @@ class CalculatorEngine @Inject constructor(
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
-<<<<<<< HEAD
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2020 Eq. 4-12-a. Use a full P-M interaction check.")
-=======
->>>>>>> origin/master
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
             else if (domainCode != DesignCode.ECP && momentMagnifier > 1.4 + 1e-9) add("CHECK NOT COVERED: delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. ACI/SBC 6.2.6 limits second-order Mu to 1.4 x first-order Mu when slenderness cannot be neglected; bracing and M1/M2 are not modelled, so applicability is unverified and this does not change the result.")
             if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
@@ -1874,11 +1850,7 @@ class CalculatorEngine @Inject constructor(
                         add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
-<<<<<<< HEAD
-                            // ECP 203-2020 6-2-2-1: the same rules the dedicated Hordi screen enforces.
-=======
                             // ECP 203-2025 6-2-2-2-1 (printed p. 6-14): the same rules the dedicated Hordi screen enforces.
->>>>>>> origin/master
                             if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
                                 com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
                                     .filterNot { it.passed }
@@ -2574,11 +2546,7 @@ class CalculatorEngine @Inject constructor(
     /**
      * Preliminary landing (بسطة) bottom steel: one-way strip simply supported over the declared landing length,
      * wu = 1.4*DL + 1.6*LL (the DL input already includes self weight and finishes; this is conservative against
-<<<<<<< HEAD
-     * the design reference wsh = 1.4(ts*gc + FC) + 1.6 LL), M = wu*L^2/8, K-method flexure as in the flight (ECP 203-2025),
-=======
      * El-Leithy 2013 p.21 wsh = 1.4(ts*gc + FC) + 1.6 LL), M = wu*L^2/8, K-method flexure as in the flight (ECP 203-2025),
->>>>>>> origin/master
      * minimum ratio max(0.6/fy, 0.15%). Returns "" when the landing is not declared or the code is not ECP.
      */
     private fun designLanding(code: DesignCode, lenMm: Double?, thkMm: Double?, dl: Double, ll: Double, fcu: Double, fy: Double): String {
@@ -2969,26 +2937,11 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 6, title = "Safety Checks",
-<<<<<<< HEAD
                 formula = "Wall shear · steel ratio · uplift (as applicable)",
                 formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed" + (res.safetyChecks.count { it.notAssessed }.let { n -> if (n > 0) ", $n not assessed" else "" }),
                 result = if (!res.isSafe || res.hasFailedCheck || (res.assessmentComplete && tankUtilization > 1.0 + 1e-9)) "UNSAFE" else if (!res.assessmentComplete) "NOT ASSESSED (outside sourced scope)" else "SAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe && res.assessmentComplete,
                 status = if (!res.isSafe || res.hasFailedCheck) StepStatus.CHECK_FAIL else if (!res.assessmentComplete) StepStatus.WARNING else StepStatus.CHECK_PASS
-=======
-                formula = "Flexure · shear · crack width",
-                formulaWithValues = "${res.safetyChecks.count { it.isSafe }}/${res.safetyChecks.size} checks passed",
-                result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
-                codeReference = ref, isPass = res.isSafe,
-                status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 7, title = "Base punching shear (surrogate)",
-                formula = "Not assessed",
-                formulaWithValues = "Applicability, load model and critical perimeter unverified; no verdict",
-                result = "PRELIMINARY", unit = "",
-                codeReference = ref, status = StepStatus.INFO
->>>>>>> origin/master
             )
             // Base punching shear has no verified clause: row removed, the engine's codeNotes carry the "not computed" line.
         )

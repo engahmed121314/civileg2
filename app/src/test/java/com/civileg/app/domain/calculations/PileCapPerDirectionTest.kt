@@ -30,8 +30,8 @@ class PileCapPerDirectionTest {
         assertEquals(4560.0, r.capWidth, 0.01)   // 3600 + 600 + 2 x 180 (pile edge + overhang)
         assertEquals(2760.0, r.capLength, 0.01)  // 1800 + 600 + 2 x 180
         assertEquals(1050.0, r.capThickness, 0.01)
-        assertEquals(9225.30, r.reinforcementAlongX!!.requiredArea, 0.5)   // 2560 kN.m, lower layer d = 1005: rho min governs
-        assertEquals(14842.80, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4360 mm width, upper layer d = 980: rho min governs
+        assertEquals(7664.70, r.reinforcementAlongX!!.requiredArea, 1.0)   // 2560 kN.m, lower layer d = 955: flexure governs (As,min 0.0020*2760*1050 = 5796)
+        assertEquals(9576.00, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4560 mm width: As,min governs, 0.0020*4560*1050
         assertEquals(r.reinforcementAlongY!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
         assertTrue(r.reinforcementAlongX!!.area >= r.reinforcementAlongX!!.requiredArea)
         assertTrue(r.reinforcementAlongY!!.area >= r.reinforcementAlongY!!.requiredArea)

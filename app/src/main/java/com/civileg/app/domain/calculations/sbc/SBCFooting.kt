@@ -14,11 +14,6 @@ class SBCFooting : FootingDesign {
     companion object {
         // SBC 304 follows ACI 318 for footing design
         // معاملات أمان ACI/SBC
-<<<<<<< HEAD
-        private const val GAMMA_C = 1.5  // ACI doesn't divide f'c by gamma, but SBC uses similar approach
-        private const val GAMMA_S = 1.15
-=======
->>>>>>> origin/master
         private const val MIN_THICKNESS = 300.0  // mm
     }
     
@@ -134,20 +129,12 @@ class SBCFooting : FootingDesign {
         }
 
         // 8. فحص قص الاختراق
-<<<<<<< HEAD
-        // Vu = Pu - qu*(c1+d)(c2+d): factored column load minus the factored soil reaction inside the critical
-        // perimeter at d/2 from the face (SBC 304-CR-18 22.6.4.1 / 22.6.5, same statics as the ECP engine).
-        val punchArea_m2 = (columnWidth + d) / 1000.0 * (columnDepth + d) / 1000.0
-        val netPunchForce = (axialLoad - q_factored * punchArea_m2).coerceAtLeast(0.001)
-        val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchForce, loadCombination)
-=======
         // Statics: the factored soil reaction under the critical perimeter (at d/2 from the column
         // face) does not cross the perimeter and cannot contribute to punching; deduct it from the
         // column load instead of the previous flat x0.90 factor, which had no code basis.
         val punchingZoneArea = ((columnWidth + d) / 1000.0) * ((columnDepth + d) / 1000.0)  // m^2
         val netPunchingForce = (axialLoad - q_factored * min(punchingZoneArea, actualArea)).coerceAtLeast(0.0)
         val punchingCheck = checkPunchingShear(fcu, columnWidth, columnDepth, d, netPunchingForce, loadCombination)
->>>>>>> origin/master
 
         // 9. تصميم التسليح في الاتجاهين
         val reinfX = calculateFootingReinforcement(fcu, fy, roundedWidth, roundedLength, d, Mu_x / (roundedLength / 1000.0), FootingDirection.SHORT)
@@ -219,15 +206,6 @@ class SBCFooting : FootingDesign {
         val vc = minOf(
             0.33 * sqrt(fc_prime),
             0.17 * (1.0 + 2.0 / beta) * sqrt(fc_prime),
-<<<<<<< HEAD
-            0.083 * (2.0 + 40.0 * effectiveDepth / b0) * sqrt(fc_prime)  // alpha_s = 40 interior, SBC 304-CR-18 22.6.5.3
-        )  // MPa
-        // معامل المقاومة للقص φ = 0.75 (ACI 318)
-        val phi = 0.75
-        // القوة القاطعة المطبقة (خصم رد فعل التربة داخل المحيط)
-        val punchingArea = (columnWidth + 2.0 * effectiveDepth) * (columnDepth + 2.0 * effectiveDepth)
-        val V_net = punchingShearForce  // caller passes the NET factored force (column load minus soil reaction inside b0)
-=======
             0.083 * (2.0 + alphaS * effectiveDepth / b0) * sqrt(fc_prime)
         )  // MPa
         // معامل المقاومة للقص φ = 0.75 (ACI 318)
@@ -235,7 +213,6 @@ class SBCFooting : FootingDesign {
         // القوة القاطعة المطبقة: يمرر إليها الحمل بعد خصم رد فعل التربة داخل محيط الاختراق
         // (يحسب الخصم عند الاستدعاء من اعتبارات الاتزان؛ لا يوجد خصم ثابت داخل هذه الدالة)
         val V_net = punchingShearForce
->>>>>>> origin/master
         val vp_applied = (V_net * 1000.0) / (b0 * effectiveDepth)  // MPa
 
         val capacity = phi * vc * b0 * effectiveDepth / 1000.0  // kN
@@ -348,15 +325,6 @@ class SBCFooting : FootingDesign {
             0.025
         }
         
-<<<<<<< HEAD
-        // الحد الأدنى حسب SBC 304-CR-18 Table 8.6.1.1 على المساحة الكلية b·h
-        // (SBC-COMB-0: كان max(0.0018, 1.33*sqrt(f'c)/fy) - خطأ مطبعي جعل الحد الأدنى 1.63% عند f'c=24)
-        val rhoMin = if (fy < 420.0) 0.0020 else max(0.0018 * 420.0 / fy, 0.0014)
-        val asMin = rhoMin * b * (effectiveDepth + getMinCover() + 10.0)  // gross b*h; h = d + cover + 10 (call-site convention)
-        val rhoMax = 0.025
-        val rhoFinal = rho.coerceAtMost(rhoMax)
-        val asRequired = max(rhoFinal * b * d, asMin)
-=======
         // الحد الأدنى للتسليح: SBC 304 البند 13.3.3.1 (ص 96) يحيل القواعد المعزولة إلى الفصلين 7 و8؛
         // جدول 7.6.1.1 (ص 47) وجدول 8.6.1.1 (ص 61): fy<420 -> 0.0020Ag، وfy>=420 -> الأكبر من
         // (0.0018x420/fy)Ag و0.0014Ag؛ Ag هي المساحة الإجمالية bxh. العلاقة السابقة
@@ -367,29 +335,11 @@ class SBCFooting : FootingDesign {
         val rhoMax = 0.025
         val asFlexure = rho.coerceAtMost(rhoMax) * b * d
         val asRequired = max(asFlexure, asMinGross)
->>>>>>> origin/master
         
         // اختيار القضبان: التدرج لأعلى في القطر حتى يقع التباعد داخل [100, maxSpacing]؛ قفل التباعد
         // عند 100 مم مع قطر صغير كان يوفر تسليحاً أقل من المطلوب بينما يبقي isSafe=true
         // (نسبة الاستغلال ρ/ρFinal لا ترى القفل). نفس علاج محرك ECP.
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
-<<<<<<< HEAD
-        // Smallest diameter whose count gives spacing >= 100mm WITHOUT clamping
-        // (SBC-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than
-        // required whenever more than 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m)
-        val barDiameter = availableBars.firstOrNull { dia ->
-            val area = PI * dia * dia / 4.0
-            floor(1000.0 / ceil(asRequired / area).toInt()) >= 100.0
-        } ?: availableBars.last()
-        
-        val barArea = PI * barDiameter * barDiameter / 4.0
-        val nominalBars = ceil(asRequired / barArea).toInt()
-        val nominalSpacing = floor(1000.0 / nominalBars)
-        
-        // ACI 318: max spacing = min(3h, 450mm) for footings; capping DOWN only adds steel
-        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
-        val finalSpacing = min(nominalSpacing, maxSpacing)
-=======
         // ACI 318: max spacing = min(3h, 450mm) for footings
         val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val minSpacing = 100.0
@@ -407,7 +357,6 @@ class SBCFooting : FootingDesign {
         // the floor: provide 25 @ 100 and flag the shortfall below.
         
         val barArea = PI * barDiameter * barDiameter / 4.0
->>>>>>> origin/master
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
         if (asProvided + 1e-6 < asRequired) {

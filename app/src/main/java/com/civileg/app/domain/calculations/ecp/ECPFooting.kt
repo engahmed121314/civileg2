@@ -27,16 +27,10 @@ class ECPFooting : FootingDesign {
         // معاملات التحميل حسب ECP 203-2025 معادلة 3-3 (صفحة 3-3): 1.4.D + 1.6.L
         private const val GAMMA_G = 1.4   // الحمل الميت
         private const val GAMMA_Q = 1.6   // الحمل الحي
-<<<<<<< HEAD
-        // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج (Eq 4-9, printed):
-        // 0.15% floor of the concrete area for high-bond bars at fcu <= 30 (0.18% at fcu >= 40).
-        private const val MIN_REIN_RATIO = 0.0015 // 0.15% per ECP 203-2025 §4-2-1-2-ج
-=======
         // حد ادنى نسبة التسليح في القواعد ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 (صفحة 4-10)
         // μmin = max(0.225√fcu/fy, 1.1/fy, floor) — floors: 0.25% mild (fy≤280), 0.15% fcu≤30 / 0.18% fcu≥40 high-grade (linear between)
         fun minFootingSteelRatio(fcu: Double, fy: Double): Double =
             maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, ECPBeam.muMinFloor(fcu, fy))
->>>>>>> origin/master
         // أقل سماكة للقواعد ECP 203
         private const val MIN_THICKNESS = 300.0 // mm (ECP 203-2025 6-7-1 item 5, printed; pile caps 400 mm)
     }
@@ -378,20 +372,13 @@ class ECPFooting : FootingDesign {
         // 3. As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
 
-<<<<<<< HEAD
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 §4-2-1-2-ج Eq 4-9, printed):
-        // mu_min = 0.225*sqrt(fcu)/fy and not less than 1.1/fy, and not less than 0.15% for
-        // high-bond bars at fcu <= 30 (0.18% at fcu >= 40). The 0.15% floor is stated on the
-        // concrete area; applied here on b*d, the difference is flagged to the lead.
+        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 صفحة 4-10) via minFootingSteelRatio
+        // (floors 0.25% mild steel, 0.15%-0.18% high grade).
         // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t (0.25% mild, 0.15%-0.18% high grade) and at
         // least 5 phi 12 per metre (565.5 mm2/m). b*t needs the thickness, so it applies when the caller passes it (designIsolatedFooting does).
-        val eqMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
+        val eqMin = minFootingSteelRatio(fcu, fy) * b * d
         val asMin = max(eqMin, if (sectionThickness != null) ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionThickness)
                               else ECP2025FootingRules.MIN_BARS_AS_PER_M)
-=======
-        // 4. الحد الأدنى للتسليح (ECP 203-2025 البند 4-2-1-2-ج معادلة 4-9 صفحة 4-10)
-        val asMin = minFootingSteelRatio(fcu, fy) * b * d
->>>>>>> origin/master
 
         val asFinal = max(asRequired, asMin)
 

@@ -145,7 +145,6 @@ data class SlabDesignResult(
      * hordi engine performs a deflection check. The absence is explicit, not
      * a silent pass — even with a declared bond class. */
     val serviceabilityAssessed: Boolean = false,
-<<<<<<< HEAD
     /** Structured: TRUE when an actually assessed check failed (flexure, shear, geometry,
      * adopted steel, or a declared deflection check). FALSE when every assessed check passed
      * (missing inputs may still block acceptance). NULL = the engine did not report it (legacy). */
@@ -161,8 +160,7 @@ data class SlabDesignResult(
     val utilizationMeasuredRatio: Double? = null,
     /** With utilizationIsFailureMarker: the failed check by name with its clause or reference, so the
      * n/a display is never anonymous. NULL when no marker or the engine could not name one. */
-    val utilizationMarkerCheck: String? = null
-=======
+    val utilizationMarkerCheck: String? = null,
     /** Secondary/distribution reinforcement perpendicular to the main steel of a
      * one-way slab, ECP 203-2025 6-2-1-2-3 item 7 (printed p.6-7): not less than
      * 1/5 of the main steel and not fewer than 4 bars/m. 0.0 when not applicable
@@ -170,7 +168,6 @@ data class SlabDesignResult(
     val secondaryReinforcement: Double = 0.0,
     val secondaryBarDiameter: Double = 0.0,
     val secondaryBarSpacing: Double = 0.0
->>>>>>> origin/master
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components

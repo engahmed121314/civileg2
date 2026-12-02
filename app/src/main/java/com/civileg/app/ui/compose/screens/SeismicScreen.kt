@@ -1183,11 +1183,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                 AppText("Story drift and stability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 AppText(
-<<<<<<< HEAD
-                    "Not computed: the story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis. غير محسوب: يحتاج الانحراف الطابقي إلى تحليل إنشائي.",
-=======
                     "Not covered: the story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis. غير مقيَّم: يحتاج الانحراف الطابقي إلى تحليل إنشائي.",
->>>>>>> origin/master
                     style = MaterialTheme.typography.bodySmall
                 )
             }

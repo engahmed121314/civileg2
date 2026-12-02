@@ -77,13 +77,8 @@ class ECPCombinedFooting {
         const val GAMMA_G = 1.4       // Dead load factor
         const val GAMMA_Q = 1.6       // Live load factor
         private const val MIN_THICKNESS = 300.0  // mm
-<<<<<<< HEAD
         const val MIN_COVER = 75.0       // mm - app value: SBC 304-CR-18 Table 20.6.1.3.1 cast against ground; ECP 203-2025 footing-cover clause not located
-        private const val MIN_REIN_RATIO = 0.0015  // lower bound only; ECP 203-2025 Eq 4-9 (printed 4-100) min steel applied below
-=======
-        private const val MIN_COVER = 75.0       // mm - footing cover per ECP 203
         // Footing min steel: ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) via ECPFooting.minFootingSteelRatio
->>>>>>> origin/master
         private const val STEEL_DENSITY = 7850.0  // kg/m^3
     }
 
@@ -496,19 +491,14 @@ class ECPCombinedFooting {
         // Required steel
         var asRequired = Mu / (fs * z)
 
-<<<<<<< HEAD
-        // Minimum steel: ECP 203-2025 Eq 4-9 (printed 4-100): mu_min = max(0.225*sqrt(fcu)/fy, 1.1/fy), with the app floor 0.0015.
-        // Footing minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
-        val eqMin = maxOf(0.225 * sqrt(fcu) / fy, 1.1 / fy, MIN_REIN_RATIO) * b * d
-        val asMin = if (isFooting && sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
-=======
-        // Minimum steel per ECP 203-2025 §4-2-1-2-ج Eq 4-9 (printed 4-10) for footings
+        // Footing minimum steel: ECP 203-2025 Eq 4-9 (printed p.4-10) with the clause floors, via ECPFooting.minFootingSteelRatio.
+        // Footing-specific minimum, ECP 203-2025 6-7-1 item 2: section-area ratio on b*t and 5 phi 12 per metre, in addition to the rule above.
         val asMin = if (isFooting) {
-            ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
+            val eqMin = ECPFooting.minFootingSteelRatio(fcu, fy) * b * d
+            if (sectionH > 0.0) max(eqMin, ECP2025FootingRules.minSteelMm2(fcu, fy, b, sectionH)) else eqMin
         } else {
             max(0.26 * sqrt(fcu) / fy, 0.0013) * b * d  // ECP 203 §4-2-1-2 (fixed: added missing sqrt)
         }
->>>>>>> origin/master
 
         asRequired = max(asRequired, asMin)
 

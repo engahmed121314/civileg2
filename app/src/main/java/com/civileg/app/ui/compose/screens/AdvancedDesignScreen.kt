@@ -828,17 +828,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.beamContent(
             }
         }
         item {
-<<<<<<< HEAD
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
-                ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
-=======
-            ResultCard("Deflection / الترخيم") {
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
                     ResultRow("Calculated", "%.1f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.1f mm".format(r.deflectionCheck.allowableDeflection))
                 }
->>>>>>> origin/master
                 if (r.deflectionCheck.message.isNotBlank()) ResultRow("Note", r.deflectionCheck.message)
             }
         }
@@ -1616,17 +1610,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         item {
-<<<<<<< HEAD
             ResultCard("\u2066Deflection / \u2067الترخيم\u2069\u2069") {
-                ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection))
-                ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
-=======
-            ResultCard("Deflection / الترخيم") {
                 if (r.deflectionCheck.allowableDeflection > 0.0) {
-                    ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection))
+                    ResultRow("Calculated", "%.2f mm".format(r.deflectionCheck.calculatedDeflection), bold = true)
                     ResultRow("Allowable", "%.2f mm".format(r.deflectionCheck.allowableDeflection))
                 }
->>>>>>> origin/master
                 ResultRow("Ratio", "%.2f".format(r.deflectionCheck.ratio), bold = true)
                 ResultRow("Check passed?", if (r.deflectionCheck.isSafe) "\u2066Yes / \u2067نعم\u2069\u2069" else "\u2066No / \u2067لا\u2069\u2069")
             }

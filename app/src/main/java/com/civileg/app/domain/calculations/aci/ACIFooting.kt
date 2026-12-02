@@ -295,36 +295,23 @@ class ACIFooting : FootingDesign {
         
         // اختيار القضبان
         val availableBars = listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
-<<<<<<< HEAD
-        // Smallest diameter whose count gives spacing >= 100mm WITHOUT clamping
-        // (ACI-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than
-        // required whenever more than 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m)
-        val barDiameter = availableBars.firstOrNull { dia ->
-            val area = PI * dia * dia / 4.0
-            floor(1000.0 / ceil(asRequired / area).toInt()) >= 100.0
-=======
-        // A diameter is accepted only if the area provided at the coerced spacing (100 mm minimum
-        // pitch, maximum per ACI 318 below) is at least the required area.
+        // A diameter is accepted only if the area provided at the final spacing is at least the required area
+        // (ACI-COMB-3: the old coerceIn(100, maxSpacing) delivered LESS steel than required whenever more than
+        // 10 bars/m were needed, e.g. 1131 vs 1200 mm2/m). Spacing is held to 100 mm minimum pitch and to the
+        // ACI 318 maximum, min(3h, 450 mm); a cap on the spacing only adds steel.
         val maxSpacing = min(450.0, min(3.0 * d, 750.0))
         val barDiameter = availableBars.firstOrNull { dia ->
             val area = PI * dia * dia / 4.0
             val n = ceil(asRequired / area).toInt()
             val sp = max(floor(1000.0 / n), 100.0).coerceAtMost(maxSpacing)
             ceil(1000.0 / sp).toInt() * area + 1e-6 >= asRequired
->>>>>>> origin/master
         } ?: availableBars.last()
         
         val barArea = PI * barDiameter * barDiameter / 4.0
         val nominalBars = ceil(asRequired / barArea).toInt()
         val nominalSpacing = floor(1000.0 / nominalBars)
         
-<<<<<<< HEAD
-        // ACI 318: max spacing = min(3h, 450mm) for footings; capping DOWN only adds steel
-        val maxSpacing = min(450.0, min(3.0 * d, 750.0))
-        val finalSpacing = min(nominalSpacing, maxSpacing)
-=======
         val finalSpacing = max(nominalSpacing, 100.0).coerceAtMost(maxSpacing)
->>>>>>> origin/master
         val actualBars = ceil(1000.0 / finalSpacing).toInt()
         val asProvided = actualBars * barArea
         
