@@ -223,8 +223,8 @@ class ReachabilityUiTest {
             Page("wall_opening", R.string.home_wall_opening, r(R.string.wo_calculate), "form + calculate button"),
             Page("steel", R.string.home_steel, r(R.string.steel_design_warehouse), "tabs; default tab is the warehouse design"),
             Page("quality_engineer", R.string.home_quality_engineer, null, "two tab rows, first module's own controls vary: tabs only"),
-            Page("post_tensioned", R.string.home_post_tensioned, { "Calculate / احسب" }, "form + literal bilingual calculate button"),
-            Page("advanced_design", R.string.home_advanced_design, { "Calculate / احسب" }, "module tabs + literal bilingual calculate button")
+            Page("post_tensioned", R.string.home_post_tensioned, { "\u2066Calculate / \u2067احسب\u2069\u2069" }, "form + literal bilingual calculate button (page still stacks two languages)"),
+            Page("advanced_design", R.string.home_advanced_design, { "احسب" }, "module tabs + calculate button localized by AdvancedLocale")
         )
     }
 
