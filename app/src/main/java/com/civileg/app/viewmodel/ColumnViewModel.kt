@@ -342,7 +342,7 @@ class ColumnViewModel @Inject constructor(
                             val choice = bar.economic(fitIn)
                             val cf = choice.fit
                             if (cf == null) {
-                                val msg = "No valid bar layout fits this section (automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} do not fit): ${choice.reason} / لا يوجد توزيع حديد صالح للمقطع"
+                                val msg = "No valid bar layout fits this section (the automatic ${auto.reinforcement.numBars} dia ${auto.reinforcement.diameter} cannot be placed): ${choice.reason} / لا يوجد توزيع حديد صالح للمقطع"
                                 _uiState.update { it.copy(result = null, snapshot = null, validationReport = null, errors = listOf(msg), rebarFit = fit, rebarChoiceNote = msg) }
                                 return@launch
                             }
