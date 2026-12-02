@@ -288,11 +288,16 @@ object BoqEstimator {
         result: FlatSlabResult,
         lxM: Double,
         lyM: Double,
-        mark: String = "Flat slab panel"
+        mark: String = "Flat slab panel",
+        /** Total of the straight-bar schedule (FlatSlabDetailing.scheduleSteelKg); null = no schedule, steel not issued. */
+        scheduleSteelKg: Double? = null
     ): List<BoqRow> = listOf(
         item(1, "Concrete - $mark", "m3", result.concreteVolumePerPanel),
-        // Steel NOT AVAILABLE: the engine value is an upper bound and the flat-slab bar schedule is incomplete (bent bars, hooks, drop detailing not established).
-        item(2, "Reinforcement steel - $mark: NOT AVAILABLE (bar schedule incomplete; engine upper bound not used)", "n/a", 0.0),
+        // The engine value steelWeightPerPanel is an upper bound and is never used. Steel is the bar-schedule total only.
+        if (scheduleSteelKg != null)
+            item(2, "Reinforcement steel - $mark (straight-bar schedule, ECP 203-2025 Figure 7-4-b lengths; no laps, hooks or edge anchorage)", "kg", scheduleSteelKg)
+        else
+            item(2, "Reinforcement steel - $mark: NOT AVAILABLE (no bar schedule for this code or input; engine upper bound not used)", "n/a", 0.0),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
     )
 }

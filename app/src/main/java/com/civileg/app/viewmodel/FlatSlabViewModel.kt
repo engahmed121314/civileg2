@@ -244,7 +244,8 @@ class FlatSlabViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP)
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.flatSlabRows(
-                        res, input.lx / 1000.0, input.ly / 1000.0, "FS1"
+                        res, input.lx / 1000.0, input.ly / 1000.0, "FS1",
+                        if (lastCode == DesignCode.ECP) com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth) else null
                     ),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
@@ -283,7 +284,10 @@ class FlatSlabViewModel @Inject constructor(
         val res = _result.value ?: return
         viewModelScope.launch {
             try {
-                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name)
+                val li = lastInput
+                val kg = if (li != null && lastCode == DesignCode.ECP)
+                    com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, li.lx, li.ly, li.clearCover, li.columnWidth, li.columnDepth) else null
+                repository.saveFlatSlabDesign(projectId, name, res, lastCode.name, kg)
             } catch (e: Exception) {
                 _errorMessage.value = "Save failed / فشل الحفظ: ${e.message}"
             }

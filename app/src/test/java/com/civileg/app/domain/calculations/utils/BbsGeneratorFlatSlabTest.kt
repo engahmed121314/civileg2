@@ -79,6 +79,23 @@ class BbsGeneratorFlatSlabTest {
 
 class FlatSlabBoqGateTest {
     @Test
+    fun steelRow_withSchedule_isTheScheduleTotal_notTheEngineUpperBound() {
+        val res = ECPFlatSlab().design(FlatSlabInput())
+        val kg = FlatSlabDetailing.scheduleSteelKg(res, 6000.0, 7500.0, 25.0, 400.0, 400.0)!!
+        val sum = BbsGenerator.generateFlatSlabBbs("FS1", res, 6000.0, 7500.0, 25.0, 400.0, 400.0).sumOf { it.totalWeightKg }
+        assertEquals(sum, kg, 1e-9)
+        val steel = BoqEstimator.flatSlabRows(res, 6.0, 7.5, "FS1", kg).first { it.description.contains("Reinforcement steel") }
+        assertEquals(kg, steel.quantity, 1e-9)
+        assertFalse(steel.description.contains("NOT AVAILABLE"))
+    }
+
+    @Test
+    fun scheduleSteel_isNullWithoutColumnSize() {
+        val res = ECPFlatSlab().design(FlatSlabInput())
+        assertNull(FlatSlabDetailing.scheduleSteelKg(res, 6000.0, 7500.0, 25.0, 0.0, 0.0))
+    }
+
+    @Test
     fun steelRow_isUnavailable_notTheEngineUpperBound() {
         val res = ECPFlatSlab().design(FlatSlabInput())
         val rows = BoqEstimator.flatSlabRows(res, 6.0, 7.5, "FS1")
