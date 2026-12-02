@@ -3186,6 +3186,16 @@
     <string name="chk_fs_punch_studs_ecp">Punching shear with studs (Eq 4-47)</string>
     <string name="chk_fs_defl_est">Deflection (estimate)</string>
     <string name="chk_fs_live_defl_est">Live deflection (estimate)</string>
+    <string name="chk_sl_flex_main">Flexure (main)</string>
+    <string name="chk_sl_flex_sec">Flexure (secondary)</string>
+    <string name="chk_sl_min_thk">Min Thickness</string>
+    <string name="chk_sl_defl_req">Deflection (required, NOT ASSESSED)</string>
+    <string name="chk_sl_defl_ex">Deflection (check exempt)</string>
+    <string name="chk_sl_crack_req">Cracking (required, NOT ASSESSED)</string>
+    <string name="chk_sl_crack_ex">Cracking (check exempt)</string>
+    <string name="chk_sl_top_mesh">Top mesh (t > 160 mm)</string>
+    <string name="chk_sl_bar_spacing">Bar spacing (SBC 7.7.2.3, Table 24.3.2)</string>
+    <string name="chk_sl_aggregate">Engine aggregate verdict (flexure + shear + adoption + material)</string>
     <string name="fs_vu">Vu</string>
     <string name="fs_vc">Vc</string>
     <string name="fs_required">Required</string>

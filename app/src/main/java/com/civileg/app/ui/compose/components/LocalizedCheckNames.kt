@@ -58,7 +58,17 @@ private val checkNameResources: Map<String, Int> = mapOf(
     "Punching, concrete only (Eq 4-46): studs required" to R.string.chk_fs_punch_conc_ecp,
     "Punching shear with studs (Eq 4-47)" to R.string.chk_fs_punch_studs_ecp,
     "Deflection (estimate)" to R.string.chk_fs_defl_est,
-    "Live deflection (estimate)" to R.string.chk_fs_live_defl_est
+    "Live deflection (estimate)" to R.string.chk_fs_live_defl_est,
+    "Flexure (main)" to R.string.chk_sl_flex_main,
+    "Flexure (secondary)" to R.string.chk_sl_flex_sec,
+    "Min Thickness" to R.string.chk_sl_min_thk,
+    "Deflection (required, NOT ASSESSED)" to R.string.chk_sl_defl_req,
+    "Deflection (check exempt)" to R.string.chk_sl_defl_ex,
+    "Cracking (required, NOT ASSESSED)" to R.string.chk_sl_crack_req,
+    "Cracking (check exempt)" to R.string.chk_sl_crack_ex,
+    "Top mesh (t > 160 mm)" to R.string.chk_sl_top_mesh,
+    "Bar spacing (SBC 7.7.2.3, Table 24.3.2)" to R.string.chk_sl_bar_spacing,
+    "Engine aggregate verdict (flexure + shear + adoption + material)" to R.string.chk_sl_aggregate
 )
 
 @Composable

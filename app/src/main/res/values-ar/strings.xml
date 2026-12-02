@@ -3189,6 +3189,16 @@
     <string name="chk_fs_punch_studs_ecp">القص الثاقب مع مسامير القص (Eq 4-47)</string>
     <string name="chk_fs_defl_est">الترخيم (تقدير)</string>
     <string name="chk_fs_live_defl_est">ترخيم الحمل الحي (تقدير)</string>
+    <string name="chk_sl_flex_main">الانحناء (الاتجاه الرئيسي)</string>
+    <string name="chk_sl_flex_sec">الانحناء (الاتجاه الثانوي)</string>
+    <string name="chk_sl_min_thk">الحد الأدنى للسمك</string>
+    <string name="chk_sl_defl_req">الترخيم (مطلوب، لم يُقيَّم)</string>
+    <string name="chk_sl_defl_ex">الترخيم (الفحص معفى)</string>
+    <string name="chk_sl_crack_req">التشرخ (مطلوب، لم يُقيَّم)</string>
+    <string name="chk_sl_crack_ex">التشرخ (الفحص معفى)</string>
+    <string name="chk_sl_top_mesh">الشبكة العلوية (السمك > 160 مم)</string>
+    <string name="chk_sl_bar_spacing">تباعد الأسياخ (SBC 7.7.2.3، جدول 24.3.2)</string>
+    <string name="chk_sl_aggregate">الحكم الإجمالي للحساب (انحناء + قص + تسليح + مواد)</string>
     <string name="fs_vu">Vu (قوة القص المؤثرة)</string>
     <string name="fs_vc">Vc (مقاومة القص)</string>
     <string name="fs_required">مطلوب</string>
