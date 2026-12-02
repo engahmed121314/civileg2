@@ -244,19 +244,19 @@ fun ProfessionalWallOpeningDrawing(
             val rows = mutableListOf<List<String>>()
             if (headerBarCount > 0) {
                 rows.add(listOf("L1", "Lintel bottom bars", "Ø${headerBarDia.toInt()}", "$headerBarCount",
-                    src("ECP 203-2025 Eq.4-1/4-9 p.4-5, 4-9; Eq.6-30a p.6-40")))
+                    src("ECP 203-2025 Eq.4-1/4-9; Eq.6-30a")))
             }
             if (stirrupDia > 0.0 && stirrupSpacing > 0.0) {
                 rows.add(listOf("S1", "Lintel stirrups", "Ø${stirrupDia.toInt()}", "$stirrupLegs legs @ ${stirrupSpacing.toInt()}",
-                    src("Eq.4-34 p.4-21, Eq.4-40 p.4-23")))
+                    src("Eq.4-34, Eq.4-40")))
             }
             if (verticalMeshSpacing > 0.0) {
                 rows.add(listOf("W1", "Wall vertical, each face", "Ø${verticalBarDia.toInt()}", "@ ${verticalMeshSpacing.toInt()}",
-                    src("Table 6-14 p.6-62")))
+                    src("Table 6-14")))
             }
             if (horizontalMeshSpacing > 0.0) {
                 rows.add(listOf("W2", "Wall horizontal, each face", "Ø${horizontalMeshDia.toInt()}", "@ ${horizontalMeshSpacing.toInt()}",
-                    src("Table 6-14 p.6-62")))
+                    src("Table 6-14")))
             }
             val tblLeft = margin
             val tblW = W - 2 * margin

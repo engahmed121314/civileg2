@@ -91,7 +91,7 @@ fun WallOpeningScreen(
     var fcu by rememberSaveable { mutableStateOf("25") }
     var fy by rememberSaveable { mutableStateOf("360") }
     var loadAboveOpeningKNm by rememberSaveable { mutableStateOf("20") }
-    // Blank = opening centered along the wall. Cover per ECP 203-2025 Table 2-21 (p. 2-32).
+    // Blank = opening centered along the wall. Cover per ECP 203-2025 Table 2-21.
     var openingOffsetLeftMm by rememberSaveable { mutableStateOf("") }
     var coverMm by rememberSaveable { mutableStateOf("25") }
     // Explicit basis confirmation: no PASS verdict until the user ticks this.
