@@ -58,13 +58,24 @@ class ShearWallSampleUiTest {
         case("D-pu1000") { k.setField("Shear Vu (kN)", "800"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("D-pu1000"); k.dump("D-pu1000"); k.expect("D", "1.042", "1.116", "10Φ14 @ 200 mm", "Horizontal: 10Φ14 @ 200 mm c/c (As = 1539 mm², req = 1438 mm²)", "Pu < 0.05 fcu Ac: concrete term neglected, 6-8-3-5 c") }
         case("E-fcu40") { k.setField("Axial Pu (kN)", "5000"); k.setField("f'cu (MPa)", "40"); design(); k.shot("E-fcu40"); k.dump("E-fcu40"); k.expect("E", "1.042", "1.187", "10Φ10 @ 200 mm") }
         case("F-sbc") {
-            base("SBC"); design(); k.shot("F-sbc-sigma"); k.dump("F-sbc-sigma"); k.expect("F sbc", "7.92", "REQUIRED")
+            base("SBC"); design(); k.shot("F-sbc-sigma"); k.dump("F-sbc-sigma")
+            k.expect("F sbc", "INCOMPLETE",
+                "Vertical: 39Φ10 @ 103 mm c/c (As = 3063 mm², req = 0 mm²)",
+                "Vc = 1037.5 kN, Vs = 536.2 kN, φVn = 1180.2 kN (Vu = 800.0 kN)",
+                "Wall shear, SBC 304-CR-18 18.10.4: d = 0.8 lw = 3200 mm, Vn = 1883.6 kN (cap 4338.0 kN), phi*Vn(0.75) = 1412.7 kN vs Vu = 800.0 kN. Entered strength used as f'c, lambda = 1.",
+                "Horizontal: 10Φ10 @ 205 mm c/c (As = 766 mm², req = 750 mm²)",
+                "Special boundary element required by 18.10.6.3 (extreme fibre stress 7.9 MPa > 0.2 f'c = 6.0 MPa, gross section); detailing 18.10.6.4 not implemented")
             k.export("F-sbc", k.R_("sw_export_pdf"))
             k.setField("Moment Mu (kN.m)", "500"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("F-sbc-not-required")
-            k.dump("F-sbc-not-required"); k.expect("F sbc2", "1.46")
+            k.dump("F-sbc-not-required")
+            k.expect("F sbc2", "Vc = 847.1 kN", "φVn = 1037.5 kN",
+                "Special boundary element not required by 18.10.6.3 (1.5 MPa <= 0.2 f'c = 6.0 MPa); end detailing 18.10.6.5 not assessed")
         }
         case("F-aci") {
-            base("ACI"); design(); k.shot("F-aci-sigma"); k.dump("F-aci-sigma"); k.expect("F aci", "ACI 318-14 evaluated from SBC 304-CR-18 text", "REQUIRED")
+            base("ACI"); design(); k.shot("F-aci-sigma"); k.dump("F-aci-sigma")
+            k.expect("F aci", "ACI 318-14 evaluated from SBC 304-CR-18 text", "INCOMPLETE",
+                "Vertical: 39Φ10 @ 103 mm c/c (As = 3063 mm², req = 0 mm²)",
+                "Horizontal: 10Φ10 @ 205 mm c/c (As = 766 mm², req = 750 mm²)")
             k.export("F-aci", k.R_("sw_export_pdf"))
             k.setField("Moment Mu (kN.m)", "500"); k.setField("Axial Pu (kN)", "1000"); design(); k.shot("F-aci-not-required"); k.dump("F-aci-not-required")
         }
