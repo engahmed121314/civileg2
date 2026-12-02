@@ -96,7 +96,7 @@ class BOQViewModel @Inject constructor(
                 description = "${design.name} — Reinforcement Steel",
                 category = BoqCategory.REINFORCEMENT,
                 unit = "ton",
-                quantity = design.steelWeight,
+                quantity = steelKgToTons(design.steelWeight),
                 unitPrice = prices.steelPerTon
             )
         }
@@ -187,7 +187,7 @@ class BOQViewModel @Inject constructor(
                     val w = input.optDouble("width", input.optDouble("b", 0.0))
                     val d = input.optDouble("depth", input.optDouble("h", 0.0))
                     val span = input.optDouble("span", input.optDouble("L", 0.0))
-                    if (w > 0 && d > 0 && span > 0) (2.0 * d + w) * span / 1e6 else 0.0
+                    beamFormworkM2(w, d, span)
                 }
                 com.civileg.app.db.DesignType.FOOTING -> {
                     val l = input.optDouble("length", input.optDouble("L", 0.0))
@@ -692,3 +692,10 @@ class BOQViewModel @Inject constructor(
         _elementBoqTotal.value = 0.0
     }
 }
+
+/** Saved designs keep steel in kg; BOQ steel lines are priced per ton. */
+internal fun steelKgToTons(kg: Double): Double = kg / 1000.0
+
+/** Beam formwork (two sides plus soffit): b and h in mm, span in m, result in m2. */
+internal fun beamFormworkM2(bMm: Double, hMm: Double, spanM: Double): Double =
+    if (bMm > 0 && hMm > 0 && spanM > 0) (2.0 * hMm + bMm) / 1000.0 * spanM else 0.0
