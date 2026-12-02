@@ -218,7 +218,7 @@ class ACITank : TankDesign {
 
         // التسليح الأفقي — Table 11.6.1 (printed): transverse 0.0020/0.0025 من المساحة الكلية
         val asHoriz = (if (fy >= 420.0) 0.0020 else 0.0025) * b * wallThickness
-        val hBarDia = selectBarDiameter(asHoriz, wallThickness)
+        val (hBarDia, hSpacing) = selectBarsSafeACI(asHoriz)
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 

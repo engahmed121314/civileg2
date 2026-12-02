@@ -202,7 +202,7 @@ class SBCTank : TankDesign {
         // التسليح الأفقي — Table 11.6.1 (printed): transverse 0.0020/0.0025 من المساحة الكلية
         val rhoMinHoriz = if (fy >= 420.0) 0.0020 else 0.0025
         val asHoriz = rhoMinHoriz * b * wallThickness
-        val hBarDia = selectBarDiameterSBC(asHoriz, wallThickness)
+        val (hBarDia, hSpacing) = selectBarsSafeSBC(asHoriz)
         val hBarArea = PI * hBarDia * hBarDia / 4.0
         val hBarsPerMeter = ceil(1000.0 / hSpacing).toInt()
 
