@@ -2767,4 +2767,36 @@
     <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203-2025 Eq 4-11, p.4-11)</string>
     <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025 p.6-55)</string>
     <string name="col_eq_4" formatted="false">4. Ties: spacing at most the smaller of 15 x smallest bar dia and 200 mm; tie dia at least the larger of 8 mm and 1/4 x largest bar (ECP 203-2025 p.6-55)</string>
+
+    <!-- Plan2D (slice0) -->
+    <string name="plan2d_title">2D Plan</string>
+    <string name="plan2d_sub">Place columns and footings, get quantities and DXF</string>
+    <string name="plan2d_disclaimer">Quantities only. No prices. Not a structural safety confirmation. Footing bar schedule rows are review quantities, not issued detailing.</string>
+    <string name="plan2d_x_spans">X spans (mm, comma separated)</string>
+    <string name="plan2d_y_spans">Y spans (mm, comma separated)</string>
+    <string name="plan2d_apply_grid">Apply grid</string>
+    <string name="plan2d_add_column_type">Add column type</string>
+    <string name="plan2d_add_footing_type">Add footing type</string>
+    <string name="plan2d_quantities_title">Quantities</string>
+    <string name="plan2d_quantities_note">Read from the design results. Tap a type, then a grid node to place; tap the node again to remove.</string>
+    <string name="plan2d_incomplete">Some types failed to design. Totals exclude them.</string>
+    <string name="plan2d_err_spans">Spans must be positive numbers in mm, separated by commas</string>
+    <string name="plan2d_err_column_fields">Fill every column field with a positive number</string>
+    <string name="plan2d_err_footing_fields">Fill every footing field with a positive number</string>
+    <string name="plan2d_dxf_failed">DXF export failed</string>
+    <string name="plan2d_dxf_failed_detail">DXF export failed: %1$s</string>
+    <string name="plan2d_unknown">unknown</string>
+    <string name="plan2d_chip_column">%1$s %2$dx%3$d</string>
+    <string name="plan2d_chip_footing">%1$s P=%2$d</string>
+    <string name="plan2d_f_b">b mm</string>
+    <string name="plan2d_f_h">h mm</string>
+    <string name="plan2d_f_pu">Pu kN</string>
+    <string name="plan2d_f_service">Service kN</string>
+    <string name="plan2d_f_soil">Soil kPa</string>
+    <string name="plan2d_f_fcu">fcu</string>
+    <string name="plan2d_f_fy">fy</string>
+    <string name="plan2d_not_confirmed">(design check not confirmed)</string>
+    <string name="plan2d_row_element">%1$s %2$s: concrete %3$.3f m3, formwork %4$.2f m2, steel %5$.1f kg%6$s</string>
+    <string name="plan2d_row_dia">dia %1$d mm: %2$d bars, %3$.1f m, %4$.1f kg</string>
+    <string name="plan2d_row_total">Total: concrete %1$.3f m3, formwork %2$.2f m2, steel %3$.1f kg</string>
 </resources>
