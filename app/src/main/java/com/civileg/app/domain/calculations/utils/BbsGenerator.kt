@@ -486,17 +486,10 @@ object BbsGenerator {
     }
 
     /**
-     * Bar Bending Schedule for a flat slab panel, SOURCE-SUPPORTED ROWS ONLY.
-     *
-     * Sources (the design reference notes no drop with drop):
-     *  - bottom steel: 0.5 As runs continuous over the full span (scheduled here); the other 0.5 As is bent up at 0.125 L
-     *    (bent length not established: withheld, see [flatSlabBbsWithheld]);
-     *  - top steel over the column, no drop: column strip 0.30 Ln and field strip 0.22 Ln each side of the column face,
-     *    bar length = column dimension + 2 x extension (+ the 9d end hooks used throughout this schedule);
-     *  - with a drop panel: top-bar extension, the min 0.5 As U-bars and the column-strip bottom detail have no stated
-     *    length, so every column-strip row is withheld.
-     * Rows whose length is not established are never emitted with the no-drop geometry.
-     * [columnWidthMm] / [columnDepthMm] = 0 means unknown: top rows are withheld.
+     * Flat slab bar schedule, ECP 203-2025 Figure 7-4-b-1 / 7-4-b-2 lengths, all bottom bars straight
+     * (see [FlatSlabDetailing]). Every row length comes from the printed figure; nothing else is added.
+     * [columnWidthMm] / [columnDepthMm] must be known (> 0), otherwise no rows are issued.
+     * SBC / ACI: no schedule (the lengths are the ECP figure).
      */
     fun generateFlatSlabBbs(
         mark: String,
@@ -506,8 +499,7 @@ object BbsGenerator {
         coverMm: Double = 25.0,
         columnWidthMm: Double = 0.0,
         columnDepthMm: Double = 0.0,
-        hasDrop: Boolean = false,
-        /** false for SBC / ACI: the lengths below are the design reference (ECP) detailing; no SBC 304 bar-cutoff rule (8.7.4.1.3) is implemented, so no schedule is issued. */
+        @Suppress("UNUSED_PARAMETER") hasDrop: Boolean = false,
         sourceSupported: Boolean = true
     ): List<BbsEntry> {
         if (!sourceSupported) return emptyList()
@@ -515,74 +507,26 @@ object BbsGenerator {
         InputGuard.positive("panelLength", lxMm)
         InputGuard.positive("panelWidth", lyMm)
         InputGuard.inRange("cover", coverMm, 10.0, 75.0)
-
-        val colStripX = result.columnStripWidthX
-        val colStripY = result.columnStripWidthY
-        val midStripX = lyMm - colStripX
-        val midStripY = lxMm - colStripY
-        if (colStripX <= 2 * coverMm || colStripY <= 2 * coverMm ||
-            midStripX <= 2 * coverMm || midStripY <= 2 * coverMm
-        ) {
-            return emptyList()
-        }
-
-        val entries = mutableListOf<BbsEntry>()
-        var barMark = 1
-
-        fun addStrip(
-            barLengthMm: Double,
-            stripWidthMm: Double,
-            rebar: RebarResult,
-            countFraction: Double = 1.0
-        ) {
-            val dia = rebar.diameter
-            val spacing = rebar.spacing.toDouble()
-            if (dia <= 0 || spacing <= 0.0 || barLengthMm <= 0.0) return
-            val full = (((stripWidthMm - 2 * coverMm) / spacing).toInt() + 1).coerceAtLeast(1)
-            val count = Math.ceil(full * countFraction).toInt().coerceAtLeast(1)
-            val barLength = barLengthMm // straight length only: no source gives the end-hook length for this detail
-            entries.add(
-                BbsEntry(
-                    memberMark = mark,
-                    barMark = String.format(java.util.Locale.US, "%02d", barMark++),
-                    diameter = dia, shapeCode = 0, count = count,
-                    lengthA = barLengthMm,
-                    totalLengthPerBar = barLength,
-                    totalWeightKg = count * barLength / 1000.0 * (dia.toDouble().pow(2) / 162.0)
-                )
+        if (columnWidthMm <= 0.0 || columnDepthMm <= 0.0) return emptyList()
+        return FlatSlabDetailing.layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm).bars.map {
+            BbsEntry(
+                memberMark = mark, barMark = it.mark,
+                diameter = it.rebar.diameter, shapeCode = 0, count = it.count,
+                lengthA = it.lengthMm, totalLengthPerBar = it.lengthMm,
+                totalWeightKg = it.weightKg
             )
         }
-
-        val xBar = lxMm - 2 * coverMm
-        val yBar = lyMm - 2 * coverMm
-        // Bottom: only the continuous half (0.5 As) is scheduled.
-        if (!hasDrop) addStrip(xBar, colStripX, result.columnStripBotRebar, 0.5)
-        addStrip(xBar, midStripX, result.middleStripBotRebar, 0.5)
-        if (!hasDrop) addStrip(yBar, colStripY, result.columnStripBotRebar, 0.5)
-        addStrip(yBar, midStripY, result.middleStripBotRebar, 0.5)
-        // Top over the column.
-        if (columnWidthMm > 0 && columnDepthMm > 0) {
-            val lnX = lxMm - columnWidthMm
-            val lnY = lyMm - columnDepthMm
-            if (!hasDrop) {
-                addStrip(columnWidthMm + 2 * 0.30 * lnX, colStripX, result.columnStripTopRebar)
-                addStrip(columnDepthMm + 2 * 0.30 * lnY, colStripY, result.columnStripTopRebar)
-            }
-            addStrip(columnWidthMm + 2 * 0.22 * lnX, midStripX, result.middleStripTopRebar)
-            addStrip(columnDepthMm + 2 * 0.22 * lnY, midStripY, result.middleStripTopRebar)
-        }
-        return entries
     }
 
-    /** What [generateFlatSlabBbs] leaves out because no source gives the length. Non-empty = the schedule is INCOMPLETE. */
+    /** What the flat slab schedule does not cover. Shown under the schedule; a non-empty list is not a withheld quantity. */
     fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean, sourceSupported: Boolean = true): List<String> {
-        if (!sourceSupported) return listOf(fsT("جميع القضبان: الأطوال المستقيمة من تفصيل المرجع التصميمي (ECP)؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the straight lengths are the design reference (ECP) detailing; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
-        val out = mutableListOf(fsT("خطاطيف نهايات جميع القضبان: طول الخطاف غير مثبت (أطوال مستقيمة فقط)", "End hooks of all bars: hook length not established (straight lengths only)"), fsT("النصف المكسّح (0.5 As عند 0.125 L) من القضبان السفلية: طول الكسح غير مثبت", "Bent-up half (0.5 As at 0.125 L) of the bottom bars: bent length not established"))
+        if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203-2025 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
+        val out = mutableListOf(
+            fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203-2025 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
+            fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
+            fsT("لا وصلات ولا خطاطيف في الأوزان", "No laps or hooks in the weights")
+        )
         if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
-        if (hasDrop) {
-            out.add(fsT("القضبان العلوية والسفلية لشريط العمود مع لوحة السقوط: أطوال الامتداد والتثبيت غير مثبتة (المرجع التصميمي لا تعطي أطوالًا)", "Column-strip top and bottom bars with a drop panel: extension and anchorage lengths not established (the design reference give no lengths)"))
-            out.add(fsT("قضبان U بمقدار 0.5 As كحد أدنى في لوحة السقوط: الطول غير مثبت", "Min 0.5 As U-bars in the drop panel: length not established"))
-        }
         return out
     }
 
