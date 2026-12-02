@@ -2705,7 +2705,6 @@
     <string name="stp_checks_passed" formatted="false">فحوصات ناجحة</string>
     <string name="stp_provided" formatted="false">مم²/م؛ المتوفر</string>
     <string name="stp_spacing" formatted="false">مم تباعد</string>
-    <string name="stp_edition" formatted="false">(الإصدار لم يُتحقق منه)</string>
     <string name="stp_unsafe" formatted="false">غير آمن</string>
     <string name="stp_safe" formatted="false">آمن</string>
     <string name="stp_mm2_at" formatted="false">مم²/م عند </string>

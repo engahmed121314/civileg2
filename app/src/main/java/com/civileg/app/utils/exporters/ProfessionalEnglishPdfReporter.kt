@@ -1040,7 +1040,7 @@ object ProfessionalEnglishPdfReporter {
         }
 
         // Extract design code from inputs if available
-        val defaultCode = "Not specified (code edition not verified)"
+        val defaultCode = "Not specified"
         val codeStr = inputs["Selected Reference Basis"] ?: inputs["Design Code"]
             ?: defaultCode
 
