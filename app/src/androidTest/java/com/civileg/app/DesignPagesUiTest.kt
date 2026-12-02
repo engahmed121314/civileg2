@@ -52,9 +52,16 @@ class DesignPagesUiTest {
 
     private fun scrollToText(text: String, timeoutMs: Long = 15_000) {
         rule.waitUntil(timeoutMs) {
+            // Pages can host more than one scrollable (e.g. the horizontal code-chip row above the
+            // vertical results list); scrollable [0] is not always the one that contains the text.
             runCatching {
-                rule.onAllNodes(hasScrollAction())[0]
-                    .performScrollToNode(hasText(text))
+                val scrollables = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
+                for (i in 0 until scrollables) {
+                    runCatching {
+                        rule.onAllNodes(hasScrollAction())[i]
+                            .performScrollToNode(hasText(text))
+                    }
+                }
             }
             rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
