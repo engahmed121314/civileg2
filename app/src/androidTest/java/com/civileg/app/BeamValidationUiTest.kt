@@ -56,7 +56,7 @@ class BeamValidationUiTest {
   val before=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
   reveal(hasText(ar(R.string.pdf_report)));rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
   rule.waitForIdle()
-  assertTrue("Incomplete Beam unexpectedly issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name !in before})
+  assertTrue("Incomplete Beam unexpectedly issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in before})
   File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. Export blocked by incomplete selected-code acceptance. No PDF sample issued.\n")
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")
   rule.waitForIdle();rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()

@@ -162,8 +162,9 @@ private fun rememberStepLocalizer(): (String) -> String {
     val safe = stringResource(R.string.stp_safe)
     return { text ->
         var out = text
-        pairs.forEach { (en, ar) -> out = out.replace(en, ar) }
-        pairs2.forEach { (en, ar) -> out = out.replace(en, ar) }
+        // Longest key first: a short key that is a substring of a longer one (e.g.
+        // "Slab Calculation Steps" inside "Flat Slab Calculation Steps") must not win the replace.
+        (pairs + pairs2).sortedByDescending { it.first.length }.forEach { (en, ar) -> out = out.replace(en, ar) }
         out = Regex("\\bUNSAFE\\b").replace(out, unsafe)
         Regex("\\bSAFE\\b").replace(out, safe)
     }
