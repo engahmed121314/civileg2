@@ -486,7 +486,7 @@ private fun DrawScope.drawLongitudinalSection(
 }
 
 // ============================================================================
-// View 2: Cross Section (???? ????)
+// View 2: Cross Section
 // Shows typical column and beam sections with reinforcement
 // ============================================================================
 private fun DrawScope.drawSteelMemberSheet(
