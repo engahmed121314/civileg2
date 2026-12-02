@@ -37,6 +37,9 @@ enum class BeamSectionCut { A, SUPPORT, MID }
 
 object ElementDxfDrawings {
 
+    /** Which part of a wall or tank sheet the screen strip shows. ALL is the full sheet that the PDF and the DXF use. */
+    enum class SheetView { ALL, SECTION, REINFORCEMENT, PRESSURE }
+
     // ───────────────────────────────────────────────────────────────────────────
     // CONCRETE ELEMENTS
     // ───────────────────────────────────────────────────────────────────────────
@@ -1258,8 +1261,22 @@ object ElementDxfDrawings {
         toeLengthMm: Double = baseWidthMm - stemThicknessMm,
         toeBars: BarsPerM? = null,
         heelBars: BarsPerM? = null,
-        distBars: BarsPerM? = null
+        distBars: BarsPerM? = null,
+        view: SheetView = SheetView.ALL,
+        /** Engine earth-pressure values (0 = not recorded, not drawn): Rankine Ka, active thrust Pa and surcharge thrust Ps in kN per m run. */
+        ka: Double = 0.0,
+        paKnPerM: Double = 0.0,
+        psKnPerM: Double = 0.0,
+        soilDensityKnM3: Double = 0.0,
+        frictionAngleDeg: Double = 0.0,
+        maxBearingKpa: Double = 0.0,
+        minBearingKpa: Double = 0.0,
+        /** Code lines for the notes block (clause or table the value comes from). */
+        codeRefs: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
+        val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
+        val showDims = view == SheetView.ALL || view == SheetView.SECTION
+        val showPressure = view != SheetView.REINFORCEMENT
         val bw = baseWidthMm
         val tb = baseThicknessMm
         val h = stemHeightMm
@@ -1279,23 +1296,23 @@ object ElementDxfDrawings {
         // 1: stem main bars at the soil face, run down into the base.
         val xm = xb - c - barDiaMm / 2.0
         val lenM = totalH - 2.0 * c
-        ex.addLine2D(xm, c, xm, totalH - c, "REBAR")
+        if (showBars) ex.addLine2D(xm, c, xm, totalH - c, "REBAR")
         val nMain = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
         shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenM), barDiaMm, barSpacingMm, nMain, cutMm = lenM, basis = listOf("per 1 m run of wall"))
-        callout(ex, "1", xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, r)
+        if (showBars) callout(ex, "1", xb + r * 2.5, totalH * 0.62, xm, totalH * 0.62, r)
         // 2: bottom base bars (toe design bars).
         if (toeBars != null && toeBars.countPerM > 0) {
             val y = c + toeBars.diaMm / 2.0
-            ex.addLine2D(c, y, bw - c, y, "REBAR")
+            if (showBars) ex.addLine2D(c, y, bw - c, y, "REBAR")
             shapes += BarShape("2", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), toeBars.diaMm, 1000.0 / toeBars.countPerM, toeBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
-            callout(ex, "2", bw * 0.5, -dim * 4.4, bw * 0.5, y, r)
+            if (showBars) callout(ex, "2", bw * 0.5, -dim * 4.4, bw * 0.5, y, r)
         }
         // 3: top heel bars.
         if (heelBars != null && heelBars.countPerM > 0) {
             val y = tb - c - heelBars.diaMm / 2.0
-            ex.addLine2D(c, y, bw - c, y, "REBAR_TOP")
+            if (showBars) ex.addLine2D(c, y, bw - c, y, "REBAR_TOP")
             shapes += BarShape("3", listOf(0.0 to 0.0, (bw - 2.0 * c) to 0.0), heelBars.diaMm, 1000.0 / heelBars.countPerM, heelBars.countPerM, cutMm = bw - 2.0 * c, basis = listOf("per 1 m run of wall"))
-            callout(ex, "3", bw + r * 2.5, tb + r * 3.0, bw - c * 2.0, y, r)
+            if (showBars) callout(ex, "3", bw + r * 2.5, tb + r * 3.0, bw - c * 2.0, y, r)
         }
         // 4: horizontal distribution bars on the front face (cut across, shown as dots).
         if (distBars != null && distBars.countPerM > 0) {
@@ -1304,29 +1321,47 @@ object ElementDxfDrawings {
             var lastY = y
             while (y <= totalH - c) {
                 val xFront = toeLengthMm + (xf - toeLengthMm) * (y - tb) / h
-                ex.rebar(xFront + c + distBars.diaMm / 2.0, y, distBars.diaMm)
+                if (showBars) ex.rebar(xFront + c + distBars.diaMm / 2.0, y, distBars.diaMm)
                 lastY = y
                 y += sp
             }
             val xFront = toeLengthMm + (xf - toeLengthMm) * (lastY - tb) / h
-            callout(ex, "4", xf - r * 3.5, lastY, xFront + c + distBars.diaMm / 2.0, lastY, r)
+            if (showBars) callout(ex, "4", xf - r * 3.5, lastY, xFront + c + distBars.diaMm / 2.0, lastY, r)
             shapes += BarShape("4", listOf(0.0 to 0.0, 1000.0 to 0.0), distBars.diaMm, sp, Math.ceil(distBars.countPerM * h / 1000.0).toInt(), cutMm = 1000.0, basis = listOf("per 1 m run of wall"))
         }
 
         // Dimensions: row A next to the section, row B outside it.
-        ex.addDimensionH(0.0, toeLengthMm, -dim, fmt(toeLengthMm), offset = dim)
-        ex.addDimensionH(toeLengthMm, xb, -dim, fmt(stemThicknessMm), offset = dim)
-        if (heelMm > 0.0) ex.addDimensionH(xb, bw, -dim, fmt(heelMm), offset = dim)
-        ex.addDimensionH(0.0, bw, -dim * 2.4, fmt(bw), offset = dim * 2.4)
-        ex.addDimensionV(0.0, tb, -dim, fmt(tb), offset = dim)
-        ex.addDimensionV(tb, totalH, -dim, fmt(h), offset = dim)
-        ex.addDimensionV(0.0, totalH, -dim * 2.4, fmt(totalH), offset = dim * 2.4)
-        ex.addText(xf - r * 2.0, totalH + r * 1.2, "TOP t=${fmt(stemTopThicknessMm)}", r * 0.9, "TEXT")
+        if (showDims) {
+            ex.addDimensionH(0.0, toeLengthMm, -dim, fmt(toeLengthMm), offset = dim)
+            ex.addDimensionH(toeLengthMm, xb, -dim, fmt(stemThicknessMm), offset = dim)
+            if (heelMm > 0.0) ex.addDimensionH(xb, bw, -dim, fmt(heelMm), offset = dim)
+            ex.addDimensionH(0.0, bw, -dim * 2.4, fmt(bw), offset = dim * 2.4)
+            ex.addDimensionV(0.0, tb, -dim, fmt(tb), offset = dim)
+            ex.addDimensionV(tb, totalH, -dim, fmt(h), offset = dim)
+            ex.addDimensionV(0.0, totalH, -dim * 2.4, fmt(totalH), offset = dim * 2.4)
+            ex.addText(xf - r * 2.0, totalH + r * 1.2, "TOP t=${fmt(stemTopThicknessMm)}", r * 0.9, "TEXT")
+            // Element names and the soil side.
+            ex.addText(toeLengthMm * 0.15, tb + r * 1.2, "TOE", r * 0.9, "TEXT")
+            if (heelMm > 0.0) ex.addText(xb + heelMm * 0.35, tb + r * 1.2, "HEEL", r * 0.9, "TEXT")
+            ex.addText(xb + r * 1.5, totalH + r * 1.2, "BACKFILL SIDE", r * 0.9, "TEXT")
+        }
+        if (showPressure) {
+            // Backfill surface and the engine's active earth pressure on the back face (Rankine, level backfill as designed).
+            if (heelMm > 0.0) ex.addLine2D(xb, totalH, bw, totalH, "DIMENSIONS")
+            if (ka > 0.0 && paKnPerM > 0.0) {
+                val pw = (bw * 0.22).coerceAtLeast(r * 4.0)
+                ex.addPolyline(listOf(xb to totalH, xb to tb, xb + pw to tb), "DIMENSIONS", closed = true)
+                val soilTxt = if (soilDensityKnM3 > 0.0 && frictionAngleDeg > 0.0) "  GAMMA=${fmt(soilDensityKnM3)} kN/m3 PHI=${fmt(frictionAngleDeg)} DEG" else ""
+                ex.addText(xb + r * 1.5, totalH * 0.5 + r * 2.4, "KA=${"%.3f".format(ka)}$soilTxt", r * 0.8, "TEXT")
+                ex.addText(xb + r * 1.5, totalH * 0.5 + r * 1.2, "PA=${"%.1f".format(paKnPerM)} kN/m (ACTIVE THRUST, RANKINE)", r * 0.8, "TEXT")
+                if (psKnPerM > 0.0) ex.addText(xb + r * 1.5, totalH * 0.5, "PS=${"%.1f".format(psKnPerM)} kN/m (SURCHARGE)", r * 0.8, "TEXT")
+            }
+        }
 
         val panelW = maxOf(1800.0, bw * 0.9)
         val panelLeft = bw + r * 14.0
-        barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
-        val sheetW = panelLeft + panelW
+        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        val sheetW = if (showBars) panelLeft + panelW else bw + dim * 8.0
         ex.notes(
             title, sheetW, totalH,
             "STEM H=${fmt(h)} mm",
@@ -1334,7 +1369,7 @@ object ElementDxfDrawings {
             listOf(
                 "STEM MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm (EARTH FACE).",
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
-            ),
+            ) + (if (maxBearingKpa > 0.0) listOf("BEARING UNDER BASE (ENGINE): QMAX=${"%.0f".format(maxBearingKpa)} kPa" + (if (minBearingKpa != 0.0) ", QMIN=${"%.0f".format(minBearingKpa)} kPa." else ".")) else emptyList()) + codeRefs,
             topGap = dim * 5.0
         )
     }
@@ -1689,8 +1724,17 @@ object ElementDxfDrawings {
         baseBars: BarsPerM? = null,
         /** Horizontal wall bars, each face (cut across by the section, drawn as dots). Null = not drawn, not listed. */
         wallHDiaMm: Double? = null,
-        wallHSpacingMm: Double? = null
+        wallHSpacingMm: Double? = null,
+        view: SheetView = SheetView.ALL,
+        /** Design water depth above the base top (mm); 0 = not recorded, water level not drawn. */
+        waterDepthMm: Double = 0.0,
+        /** Hydrostatic pressure at the base from the engine (kN/m2); 0 = not drawn. */
+        basePressureKpa: Double = 0.0,
+        /** Code lines for the notes block (clause or table the value comes from). */
+        codeRefs: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
+        val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
+        val showDims = view == SheetView.ALL || view == SheetView.SECTION || view == SheetView.PRESSURE
         val t = wallThicknessMm
         val tb = baseThicknessMm
         val c = coverMm
@@ -1710,14 +1754,16 @@ object ElementDxfDrawings {
         val xl = x0 + t - c - barDiaMm / 2.0
         val xr = x1 - t + c + barDiaMm / 2.0
         val lenW = totalH - 2.0 * c
-        ex.addLine2D(xl, c, xl, totalH - c, "REBAR")
-        ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
+        if (showBars) {
+            ex.addLine2D(xl, c, xl, totalH - c, "REBAR")
+            ex.addLine2D(xr, c, xr, totalH - c, "REBAR")
+        }
         val nWall = if (barSpacingMm > 0.0) Math.round(1000.0 / barSpacingMm).toInt() else 0
         shapes += BarShape("1", listOf(0.0 to 0.0, 0.0 to lenW), barDiaMm, barSpacingMm, nWall, cutMm = lenW, basis = listOf("per 1 m run of wall, each wall"))
-        callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
+        if (showBars) callout(ex, "1", xl + (xr - xl) * 0.5, totalH * 0.6, xl, totalH * 0.6, r)
         // Horizontal wall bars (run along the wall, so the section cuts them): dots on both faces, wall bottom to top between covers.
         val hDraw = wallHDiaMm != null && wallHSpacingMm != null && wallHDiaMm > 0.0 && wallHSpacingMm > 0.0
-        if (hDraw) {
+        if (hDraw && showBars) {
             val hd = wallHDiaMm!!
             val hs = wallHSpacingMm!!
             val xs = listOf(
@@ -1733,24 +1779,43 @@ object ElementDxfDrawings {
         // 2: base bars along the bottom.
         if (baseBars != null && baseBars.countPerM > 0) {
             val y = c + baseBars.diaMm / 2.0
-            ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
+            if (showBars) ex.addLine2D(x0 + c, y, x1 - c, y, "REBAR")
             val len = x1 - x0 - 2.0 * c
             shapes += BarShape("2", listOf(0.0 to 0.0, len to 0.0), baseBars.diaMm, 1000.0 / baseBars.countPerM, baseBars.countPerM, cutMm = len, basis = listOf("per 1 m run of wall"))
-            callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
+            if (showBars) callout(ex, "2", (x0 + x1) / 2.0, -dim * 4.4, (x0 + x1) / 2.0, y, r)
         }
 
-        ex.addDimensionH(x0, x0 + t, -dim, fmt(t), offset = dim)
-        ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm - t), offset = dim)
-        ex.addDimensionH(x1 - t, x1, -dim, fmt(t), offset = dim)
-        ex.addDimensionH(x0, x1, -dim * 2.4, fmt(x1 - x0), offset = dim * 2.4)
-        ex.addDimensionV(0.0, tb, x0 - dim, fmt(tb), offset = dim)
-        ex.addDimensionV(tb, totalH, x0 - dim, fmt(heightMm), offset = dim)
-        ex.addDimensionV(0.0, totalH, x0 - dim * 2.4, fmt(totalH), offset = dim * 2.4)
+        if (showDims) {
+            ex.addDimensionH(x0, x0 + t, -dim, fmt(t), offset = dim)
+            ex.addDimensionH(x0 + t, x1 - t, -dim, fmt(widthMm - t), offset = dim)
+            ex.addDimensionH(x1 - t, x1, -dim, fmt(t), offset = dim)
+            ex.addDimensionH(x0, x1, -dim * 2.4, fmt(x1 - x0), offset = dim * 2.4)
+            ex.addDimensionV(0.0, tb, x0 - dim, fmt(tb), offset = dim)
+            ex.addDimensionV(tb, totalH, x0 - dim, fmt(heightMm), offset = dim)
+            ex.addDimensionV(0.0, totalH, x0 - dim * 2.4, fmt(totalH), offset = dim * 2.4)
+            // Water level, freeboard and the hydrostatic pressure diagram on the inner face of the left wall.
+            val xi0 = x0 + t
+            val xi1 = x1 - t
+            if (waterDepthMm > 0.0 && waterDepthMm < heightMm) {
+                val yW = tb + waterDepthMm
+                ex.addLine2D(xi0, yW, xi1, yW, "DIMENSIONS")
+                ex.addLine2D(xi0 + (xi1 - xi0) * 0.45, yW, xi0 + (xi1 - xi0) * 0.55, yW, "DIMENSIONS")
+                ex.addText(xi0 + r * 1.5, yW + r * 0.5, "WATER LEVEL h=${fmt(waterDepthMm)} mm", r * 0.9, "TEXT")
+                ex.addText(xi0 + r * 1.5, yW + r * 0.5 + r * 1.4, "FREEBOARD ${fmt(heightMm - waterDepthMm)} mm", r * 0.9, "TEXT")
+                val pw = ((xi1 - xi0) * 0.2).coerceAtLeast(r * 4.0)
+                ex.addPolyline(listOf(xi0 to yW, xi0 to tb, xi0 + pw to tb), "DIMENSIONS", closed = true)
+                if (basePressureKpa > 0.0) ex.addText(xi0 + r * 1.5, tb + r * 1.2, "P AT BASE = ${"%.1f".format(basePressureKpa)} kN/m2", r * 0.9, "TEXT")
+            }
+            // Wall-base construction joint: the water-stop position is marked at the joint level on both walls.
+            ex.addLine2D(x0 - r * 0.8, tb, x0 + t + r * 0.8, tb, "DIMENSIONS")
+            ex.addLine2D(x1 - t - r * 0.8, tb, x1 + r * 0.8, tb, "DIMENSIONS")
+            ex.addText(x0 + t + r * 1.5, tb - r * 1.6, "WATER-STOP AT WALL-BASE JOINT", r * 0.8, "TEXT")
+        }
 
         val panelW = maxOf(1800.0, (x1 - x0) * 0.6)
         val panelLeft = x1 + r * 8.0
-        barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
-        val sheetW = panelLeft + panelW - x0
+        if (showBars) barShapesPanel(ex, panelLeft, totalH, panelW, totalH, shapes, "BAR SHAPES (PER 1 m RUN OF WALL)")
+        val sheetW = if (showBars) panelLeft + panelW - x0 else (x1 - x0) + dim * 8.0
         ex.notes(
             title, sheetW, totalH,
             "WALL ${fmt(t)} BASE ${fmt(tb)} mm",
@@ -1759,7 +1824,7 @@ object ElementDxfDrawings {
                 "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
             ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
-            ),
+            ) + codeRefs,
             topGap = dim * 5.0
         )
     }

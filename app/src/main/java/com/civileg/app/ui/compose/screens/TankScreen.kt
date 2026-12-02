@@ -525,8 +525,16 @@ fun TankScreen(
                         3 -> (580 * wRatio).toInt().coerceIn(380, 750)
                         else -> (780 * wRatio).toInt().coerceIn(500, 1000)
                     }
-                    val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
-                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    // The strip picks what the card shows. Strip index 1 (3D perspective) has no sheet equivalent and uses the
+                    // perspective drawing; the other indexes are views of the same sheet the PDF and the DXF use.
+                    val sheetView = when (selectedViewMode) {
+                        2 -> com.civileg.app.utils.ElementDxfDrawings.SheetView.SECTION
+                        3 -> com.civileg.app.utils.ElementDxfDrawings.SheetView.REINFORCEMENT
+                        else -> com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL
+                    }
+                    val useSheet = selectedViewMode != 1
+                    val fittedHeight = androidx.compose.runtime.remember(res, screenW, sheetView) {
+                        viewModel.buildDxfDrawing(sheetView)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
                     }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
@@ -535,14 +543,16 @@ fun TankScreen(
                         viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.view_perspective), stringResource(R.string.view_section), stringResource(R.string.view_reinforcement)),
                         selectedViewMode = selectedViewMode,
                         onViewModeChanged = { selectedViewMode = it },
-                        drawingHeightDp = fittedHeight ?: drawingHeight,
+                        drawingHeightDp = (if (useSheet) fittedHeight else null) ?: drawingHeight,
                         drawingContent = {
-                            // The sheet is the same drawing the PDF and the DXF export use.
-                            val tankSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
-                            if (tankSheet != null) {
-                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
-                                    tankSheet, Modifier.fillMaxSize()
-                                )
+                            // The sheet is the same drawing the PDF and the DXF export use; the strip selects the part shown.
+                            val tankSheet = androidx.compose.runtime.remember(res, sheetView) { viewModel.buildDxfDrawing(sheetView) }
+                            if (tankSheet != null && useSheet) {
+                                androidx.compose.runtime.key(sheetView) {
+                                    com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                        tankSheet, Modifier.fillMaxSize()
+                                    )
+                                }
                             } else {
                             ProfessionalTankDrawing(
                                 tankType = selectedType.displayName,
