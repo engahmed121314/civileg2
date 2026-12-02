@@ -46,22 +46,14 @@ class EngineFixRegressionTest {
         assertTrue("Design must be safe (util=${res.utilizationRatio})", res.isSafe)
     }
 
-<<<<<<< HEAD
-    // ── SBC doubly-reinforced: ACI-style limit (strain compatibility, eps_t = 0.005, phi 0.9), no ECP gammas ──
-=======
     // ── SBC doubly-reinforced: K_bal at the eps_t = 0.005 limit ──
->>>>>>> origin/master
     @Test
     fun `SBC doubly reinforced kBal is the tension-controlled limit`() {
         // Hand check: f'c = 0.8 fcu; a/d = beta1 x 0.375 = 0.85 x 0.375 = 0.31875;
         // K = phi x 0.85 x 0.8 x (a/d)(1 - a/2d) = 0.9 x 0.68 x 0.31875 x 0.840625 = 0.1640 (independent of fcu and fy)
         val kBal = SBCDoublyReinforcedBeam().calculateKBal(25.0, 360.0)
-<<<<<<< HEAD
-        assertEquals(0.1640, kBal, 0.0005)
-=======
         // hand value: phi 0.9 x 0.85 x (0.85 x 0.375) x (1 - 0.85 x 0.375 / 2) = 0.2050 (c/d = 0.375, beta1 0.85, f'c = 0.8 x 25)
         assertEquals(0.2050, kBal, 0.0005)
->>>>>>> origin/master
     }
 
     @Test

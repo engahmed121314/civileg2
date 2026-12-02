@@ -317,8 +317,6 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
         // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
         // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
@@ -336,7 +334,6 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
->>>>>>> origin/master
     fun `tank height not above freeboard is rejected`() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             engine.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 0.3, fcu = 25.0, fy = 360.0)
@@ -565,12 +562,7 @@ class EngineeringDetailExpansionTest {
             capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
-<<<<<<< HEAD
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
-=======
-        assertEquals("six design steps plus the base punching NOT ASSESSED note", 7, r.calculationSteps.size)
-        assertEquals("PRELIMINARY", r.calculationSteps.last().result)
->>>>>>> origin/master
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
         // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
