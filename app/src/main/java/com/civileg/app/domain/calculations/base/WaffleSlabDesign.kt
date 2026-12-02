@@ -44,8 +44,6 @@ interface WaffleSlabDesign {
 
     /**
      * Design solid head (column head)
-     * C-1/C-32: headDepth added (0 = unknown, impl falls back to a documented
-     * assumption); axialLoad must be the FACTORED total load on the tributary area.
      */
     fun designSolidHead(
         fcu: Double,
@@ -55,17 +53,11 @@ interface WaffleSlabDesign {
         columnSize: Double,
         axialLoad: Double,
         moment: Double,
-<<<<<<< HEAD
         totalDepth: Double = 0.0
-=======
-        headDepth: Double = 0.0
->>>>>>> origin/master
     ): SolidHeadDesignResult
 
     /**
      * Punching shear check at solid head
-     * C-1/C-32: headDepth and columnDepth added (0 = fall back to columnSize /
-     * documented assumption); axialLoad must be the FACTORED total load.
      */
     fun checkPunchingShear(
         fcu: Double,
@@ -74,12 +66,7 @@ interface WaffleSlabDesign {
         columnSize: Double,
         axialLoad: Double,
         shear: Double,
-<<<<<<< HEAD
         totalDepth: Double = 0.0
-=======
-        headDepth: Double = 0.0,
-        columnDepth: Double = 0.0
->>>>>>> origin/master
     ): PunchingShearCheck
 
     /**
