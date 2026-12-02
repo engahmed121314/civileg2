@@ -195,6 +195,28 @@ class FootingViewModel @Inject constructor(
                 )
             )
         }
+        if (res.type == CalculatorEngine.FootingType.COMBINED && res.length > 0.0) {
+            // Same column centres the on-screen combined drawing uses (FootingScreen.combinedColumnPositions).
+            val colW = res.column1Size.first
+            val c1 = colW / 2.0 + 50.0
+            return com.civileg.app.utils.ElementDxfDrawings.combinedFootingSection(
+                title = "FOOTING ${res.type.displayNameEn}",
+                lengthMm = res.length,
+                thicknessMm = res.thickness,
+                coverMm = res.coverMm,
+                barDiaMm = res.barDiameter.toDouble(),
+                barSpacingMm = res.reinforcementBottom.spacing.toDouble(),
+                columnWidthMm = colW,
+                columnPositionsMm = listOf(c1, c1 + res.distanceBetweenColumns),
+                widthMm = res.width,
+                longBottomCount = res.barsX,
+                transCount = res.barsY,
+                transDiaMm = (if (res.transverseBarDiameter > 0) res.transverseBarDiameter else res.barDiameter).toDouble(),
+                topCount = res.reinforcementTopX,
+                topDiaMm = res.topBarDiameter.toDouble(),
+                soilPressureKpa = res.soilPressure
+            )
+        }
         return com.civileg.app.utils.ElementDxfDrawings.footingSection(
             title = "FOOTING ${res.type.displayNameEn}",
             widthMm = res.width.toDouble(),

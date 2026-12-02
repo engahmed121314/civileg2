@@ -1137,7 +1137,9 @@ object ElementDxfDrawings {
         transCount: Int = 0,
         transDiaMm: Double = barDiaMm,
         topCount: Int = 0,
-        topDiaMm: Double = 0.0
+        topDiaMm: Double = 0.0,
+        /** Uniform soil pressure (kPa) under the elevation, as on screen; 0 = not drawn. */
+        soilPressureKpa: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
@@ -1147,6 +1149,23 @@ object ElementDxfDrawings {
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
         columnPositionsMm.forEach { c ->
             ex.rect(c - columnWidthMm / 2.0, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
+        }
+        // Soil under the elevation, hatched as on screen. The pressure diagram sits under the soil.
+        val rSoil = (minOf(lengthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
+        hatchBand(ex, -0.25 * rSoil, -0.5 * rSoil, lengthMm + 0.5 * rSoil, 0.5 * rSoil, 0.2 * rSoil, "FOOTINGS")
+        if (soilPressureKpa > 0.0) {
+            // Below the outline dimension line, which dimensionOutline draws at -dim under the elevation.
+            val dimOff = (minOf(lengthMm, thicknessMm + columnStubHeightMm) * 0.22).coerceIn(30.0, 180.0)
+            val py0 = -(dimOff + 0.4 * rSoil)
+            val pd = 0.75 * rSoil
+            ex.rect(0.0, py0 - pd, lengthMm, pd, "TEXT")
+            for (i in 0..8) {
+                val ax = i * lengthMm / 8.0
+                ex.addPolyline(listOf(ax to py0, ax to py0 - pd, (ax - 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+                ex.addPolyline(listOf(ax to py0 - pd, (ax + 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+            }
+            val qth = (0.35 * rSoil).coerceIn(30.0, 90.0).coerceAtMost(0.4 * pd)
+            ex.addText(0.15 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa (UNIFORM, THE CALC RESULT)", qth, "TEXT")
         }
         val barY = coverMm + barDiaMm / 2.0
         val hasCounts = widthMm > 0.0 && longBottomCount > 0
