@@ -159,7 +159,7 @@ object QuickToolsEngine {
 
         val (ldMm, multiple, exp) = when (code) {
             CodeStandard.ECP_203 -> {
-                // ECP 203-2020: fbu = 0.3 * sqrt(fcu / 1.5)
+                // ECP 203-2025: fbu = 0.3 * sqrt(fcu / 1.5)
                 val fcu = fc
                 val fbu = 0.3 * sqrt(fcu / 1.5)
                 val alpha = 1.0 // straight bar

@@ -40,7 +40,7 @@ class QualityControlEngineDetailedTest {
             memberType = "BEAM"
         )
 
-        // φb·Mn = 0.90 × 275 × 212000 / 1e6 = 52.47 kN·m — Mu=100 > Mn=52.47 → FAIL
+        // φb·Mn = 0.85 × 275 × 212000 / 1e6 = 49.56 kN·m (ECP 205 φb = 0.85) — Mu=100 > 49.56 → FAIL
         //phiV·Vn = 0.90 × 0.60 × 275 × (200-17)×5.6 / 1e3 = 0.90 × 0.60 × 275 × 1024.8 / 1000 = 151.8 kN — Vu=50 < Vn=151.8 → PASS
         //lambdaF = 100/(2×8.5) = 5.88, lambdaPf = 0.38×sqrt(200000/275) = 9.15 → 5.88 < 9.15 → PASS
         //lambdaW = (200-17)/5.6 = 32.7, lambdaPw = 3.76×sqrt(200000/275) = 90.5 → 32.7 < 90.5 → PASS
@@ -58,7 +58,7 @@ class QualityControlEngineDetailedTest {
         // fe = π²×200000/(73.3²) = 3674 MPa
         // lambdaLimit = 4.71×sqrt(200000/275) = 107.1
         // klR=73.3 < lambdaLimit=107.1 → fcr = 0.658^(275/3674) × 275 = 0.658^0.0748 × 275 = 0.949 × 275 = 261 MPa
-        // φPn = 0.90 × 261 × 2678 / 1000 = 629 kN — Pu=100 < 629 → PASS
+        // φPn = 0.80 × 261 × 2678 / 1000 = 559 kN (ECP 205 φc = 0.80) — Pu=100 < 559 → PASS
         // slenderness: KL/r = 73.3 ≤ 200 → PASS
         val outcome = QualityControlEngine.steelQcDetailed(
             code = DesignCode.ECP,

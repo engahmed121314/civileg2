@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Golden vectors for CLAUSE_LOG E-BS-1 (2026-11-21): ECP 203-2020 beam shear.
+ * Golden vectors for CLAUSE_LOG E-BS-1 (2026-11-21): ECP 203-2025 beam shear.
  * Every expected value below is hand-computed from the printed code:
  *  q_cu(uncracked) = 0.16√(fcu/γc)  Eq.[4-29] printed 4-18
  *  q_cu(cracked)   = 0.12√(fcu/γc)  Eq.[4-30] printed 4-20

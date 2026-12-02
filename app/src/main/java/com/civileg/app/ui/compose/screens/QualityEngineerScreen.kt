@@ -369,6 +369,8 @@ private fun ConcreteQCTab(
                     passed = uiState.strength28Days.toDoubleOrNull()?.let {
                         uiState.fcu.toDoubleOrNull()?.let { fcu -> it >= fcu } ?: false
                     } ?: false,
+                    notAssessed = uiState.strength28Days.toDoubleOrNull() == null ||
+                        uiState.fcu.toDoubleOrNull() == null,
                     detail = stringResource(R.string.qc_concrete_check_28days_detail, uiState.fcu.ifBlank { "—" })
                 )
 
@@ -377,6 +379,7 @@ private fun ConcreteQCTab(
                 QualityCheckRow(
                     label = stringResource(R.string.qc_concrete_check_slump),
                     passed = uiState.slump.toDoubleOrNull()?.let { it in slumpRange } ?: false,
+                    notAssessed = uiState.slump.toDoubleOrNull() == null,
                     detail = stringResource(
                         R.string.qc_concrete_check_slump_detail,
                         slumpRange.start, slumpRange.endInclusive, uiState.designCode.version
@@ -386,12 +389,14 @@ private fun ConcreteQCTab(
                 QualityCheckRow(
                     label = stringResource(R.string.qc_concrete_check_air),
                     passed = uiState.airContent.toDoubleOrNull()?.let { it in 3.0..8.0 } ?: false,
+                    notAssessed = uiState.airContent.toDoubleOrNull() == null,
                     detail = stringResource(R.string.qc_concrete_check_air_detail)
                 )
 
                 QualityCheckRow(
                     label = stringResource(R.string.qc_concrete_check_temp),
                     passed = uiState.concreteTemp.toDoubleOrNull()?.let { it in 5.0..40.0 } ?: false,
+                    notAssessed = uiState.concreteTemp.toDoubleOrNull() == null,
                     detail = stringResource(R.string.qc_concrete_check_temp_detail)
                 )
 
@@ -401,6 +406,8 @@ private fun ConcreteQCTab(
                         val s28 = uiState.strength28Days.toDoubleOrNull() ?: 0.0
                         if (s28 > 0) s7 / s28 >= 0.65 else false
                     } ?: false,
+                    notAssessed = uiState.strength7Days.toDoubleOrNull() == null ||
+                        (uiState.strength28Days.toDoubleOrNull() ?: 0.0) <= 0.0,
                     detail = stringResource(R.string.qc_concrete_check_ratio_detail)
                 )
             }
@@ -3059,7 +3066,8 @@ private fun inspectionTypeLabel(key: String): String {
 fun QualityCheckRow(
     label: String,
     passed: Boolean,
-    detail: String = ""
+    detail: String = "",
+    notAssessed: Boolean = false
 ) {
     com.civileg.app.ui.components.ContentDirection(label) {
     Row(
@@ -3068,10 +3076,19 @@ fun QualityCheckRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val pending = notAssessed && !passed
         Icon(
-            if (passed) Icons.Default.CheckCircle else Icons.Default.Cancel,
+            when {
+                passed -> Icons.Default.CheckCircle
+                pending -> Icons.Default.Warning
+                else -> Icons.Default.Cancel
+            },
             contentDescription = null,
-            tint = if (passed) Color(0xFF4CAF50) else Color(0xFFF44336),
+            tint = when {
+                passed -> Color(0xFF4CAF50)
+                pending -> Color(0xFFEF6C00)
+                else -> Color(0xFFF44336)
+            },
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -3104,13 +3121,25 @@ private fun ResultRow(label: String, value: String) {
 private fun QcOutcomeCard(outcome: QualityControlEngine.QcOutcome?) {
     outcome ?: return
     val passedCount = outcome.checks.count { it.passed }
+    val notAssessedCount = outcome.checks.count { it.notAssessed }
+    val failedCount = outcome.checks.count { !it.passed && !it.notAssessed }
+    // No assessed check failed, but some could not be assessed: neither PASS nor FAIL.
+    val pendingOnly = failedCount == 0 && notAssessedCount > 0
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    if (outcome.passed) Icons.Default.CheckCircle else Icons.Default.Cancel,
+                    when {
+                        outcome.passed -> Icons.Default.CheckCircle
+                        pendingOnly -> Icons.Default.Warning
+                        else -> Icons.Default.Cancel
+                    },
                     contentDescription = null,
-                    tint = if (outcome.passed) Color(0xFF4CAF50) else Color(0xFFF44336),
+                    tint = when {
+                        outcome.passed -> Color(0xFF4CAF50)
+                        pendingOnly -> Color(0xFFEF6C00)
+                        else -> Color(0xFFF44336)
+                    },
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -3123,17 +3152,27 @@ private fun QcOutcomeCard(outcome: QualityControlEngine.QcOutcome?) {
             Spacer(modifier = Modifier.height(8.dp))
             if (outcome.checks.isNotEmpty()) {
                 AppText(
-                    "Checks: $passedCount / ${outcome.checks.size}",
+                    if (notAssessedCount > 0) {
+                        "Checks: $passedCount / ${outcome.checks.size} passed, " +
+                            "$notAssessedCount not assessed"
+                    } else {
+                        "Checks: $passedCount / ${outcome.checks.size}"
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (outcome.passed) Color(0xFF4CAF50) else Color(0xFFF44336)
+                    color = when {
+                        outcome.passed -> Color(0xFF4CAF50)
+                        pendingOnly -> Color(0xFFEF6C00)
+                        else -> Color(0xFFF44336)
+                    }
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 outcome.checks.forEach { check ->
                     QualityCheckRow(
                         label = check.name,
                         passed = check.passed,
-                        detail = qcCheckDetail(check)
+                        detail = qcCheckDetail(check),
+                        notAssessed = check.notAssessed
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
