@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
- * ECP 203-2020 Table 4-10 (doc page 4-64) and SBC 304-CR-2018 Table 9.3.1.1.
+ * ECP 203-2020 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
  * UNSPECIFIED means the caller did not state the support system: the deemed
  * check MUST NOT run (no case is presumed; a simply-supported assumption is
  * NOT conservative against a cantilever, whose limit is far stricter). */
@@ -56,7 +56,7 @@ object HordiDeemedToSatisfy {
         else -> null
     }
 
-    /** ECP 203-2020 Table 4-10 (doc page 4-64):
+    /** ECP 203-2020 Table 4-10:
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
      * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (note b).
@@ -104,7 +104,7 @@ object HordiDeemedToSatisfy {
 
     /** ACI 318M-14 §9.3.1.1 + Table 9.3.1.1 (minimum depth of nonprestressed
      * beams: l/16, l/18.5, l/21, l/8; fy != 420 scales by 9.3.1.1.1: 0.4 + fy/700),
-     * read from the supplied bilingual ACI translation, vol 1 code page 211,
+     * read from the supplied bilingual ACI translation,
      * whose TOC/provenance matches the official ACI 318M-14 preview (independent
      * recovery check, Nov 25). Joist routing per §9.8.1 on the overall depth h. */
     fun aci(spanMm: Double, totalThicknessMm: Double, fy: Double, cond: SlabSupportCondition, loading: DeflectionLoadingApplicability): DeemedToSatisfy {

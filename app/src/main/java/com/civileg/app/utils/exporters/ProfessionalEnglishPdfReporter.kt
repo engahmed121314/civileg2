@@ -920,11 +920,11 @@ object ProfessionalEnglishPdfReporter {
             // Add page numbers
             addPageNumbers(pdfDoc)
 
-            // 1. Cover Page (page 1)
+            // 1. Cover Page
             addCoverPage(document, config, title, subtitle, designCode)
             document.add(AreaBreak())  // New page
 
-            // 2. Design Parameters (page 2)
+            // 2. Design Parameters
             addDesignParameters(document, inputs)
 
             // 3. Calculation Methodology

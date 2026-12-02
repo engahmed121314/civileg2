@@ -23,7 +23,7 @@ import kotlin.math.sqrt
  * Flat slab design on the ACI 318-14 clause set, shared by SBCFlatSlab and ACIFlatSlab.
  *
  * Source: SBC 304-CR-2018 (the supplied PDF, file-4c09ba8e), which reproduces ACI 318-14 in SI with the same clause
- * numbers. Printed page = PDF page - 19. Clauses used:
+ * numbers. Clauses used:
  *  8.2.4 drop panel, 8.3.1.1 + Table 8.3.1.1 minimum thickness, 8.3.3.1 eps_t >= 0.004,
  *  8.4.1.5 column strip, 8.4.2.3.2 gamma_f, 8.4.4.2.2 gamma_v, 8.5.2.2 drop thickness in Mn,
  *  Table 8.6.1.1 minimum steel, 8.7.2.2 maximum spacing, Table 8.7.7.1.2 stud layout,

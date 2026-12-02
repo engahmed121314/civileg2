@@ -8,7 +8,7 @@ import com.civileg.app.domain.calculations.base.WallOpeningDesign
  *
  * Citation copy: ACI 318M-14 PDF whose body was cross-verified clause by
  * clause against SBC 304-CR-18 (adopted from ACI 318-14); provenance caveat
- * noted in the task record. Printed page = PDF page - 2.
+ * noted in the task record.
  */
 class ACIWallOpening : WallOpeningDesign {
 

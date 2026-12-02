@@ -232,7 +232,7 @@ class ACIStaircase : StaircaseDesign {
         var astRequired = rho * b * d
 
         // Minimum flexural steel, ACI 318-14 Table 7.6.1.1, As,min for nonprestressed one-way slabs
-        // (page 143 of the supplied bilingual translation; Ag = b x h):
+        // (Ag = b x h):
         // - deformed bars, fy < 420 MPa: 0.0020 Ag
         // - deformed bars, fy >= 420 MPa: greater of 0.0018 x 420 / fy and 0.0014, times Ag
         val minSteelRatio = minSteelRatioFor(input.fy)
@@ -258,7 +258,7 @@ class ACIStaircase : StaircaseDesign {
         // Distribution bars are shrinkage and temperature steel only: ACI 318-14 7.6.4.1 (one-way slabs) sends to
         // 24.4, ratio per Table 24.4.3.2. The earlier "20% of main" is the ECP 203 rule (6-2-1-3-2 item 7); no ACI
         // clause supplies it, so it is not used.
-        // ACI 318-14 Table 24.4.3.2 (printed page 636 of the supplied translation): same ratios as Table 7.6.1.1,
+        // ACI 318-14 Table 24.4.3.2: same ratios as Table 7.6.1.1,
         // 0.0020 for fy < 420, else greater of 0.0018x420/fy and 0.0014. A flat 0.0018 under-provided for fy < 420.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
         // distAreaFinal is mm2 per metre of flight length; the bars run across the width and are spaced along the flight.
@@ -272,7 +272,7 @@ class ACIStaircase : StaircaseDesign {
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
         // Vc per ACI 22.5.5.1: Vc = 0.17λ√(f'c) × b × d
-        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N, ACI 318-14 Eq. 22.5.5.1 (page 563 of the supplied translation; lambda = 1.0 normal weight)
+        val Vc = 0.17 * 1.0 * sqrt(fc) * b * d  // N, ACI 318-14 Eq. 22.5.5.1 (lambda = 1.0 normal weight)
         val phiVc = PHI_SHEAR * Vc / 1000.0  // kN
 
         // Maximum shear per ACI 22.5.1.2

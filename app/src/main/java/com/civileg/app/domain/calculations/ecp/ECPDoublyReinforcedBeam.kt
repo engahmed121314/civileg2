@@ -66,7 +66,7 @@ class ECPDoublyReinforcedBeam {
     }
 
     /**
-     * K_bal (maximum K of a singly reinforced section), ECP 203-2025 printed pages 4-4 to 4-6 (read by the team from the scan; the app owner holds the PDF):
+     * K_bal (maximum K of a singly reinforced section), ECP 203-2025 (read by the team from the scan; the app owner holds the PDF):
      * stress block a = 0.8c with stress 0.67 fcu/gamma_c and eps_cu = 0.003, Eq 4-1 and 4-2, c_max/d from Table 4-1 (at fy 420),
      * Eq 4-4 Mu,max = Rmax fcu b d^2 / gamma_c. Same value as ECPBeam.kMax. The old form used a = 0.9c from a strain balance,
      * which is not what the code prints.

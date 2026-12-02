@@ -5,7 +5,7 @@ import kotlin.math.min
 
 /**
  * Story drift and P-delta checks, SBC 301-CR-2018 12.8.6, 12.8.7, 12.12.1 and Table 12-8.
- * Page numbers are the printed page numbers of the supplied SBC 301-CR-2018 PDF (printed page = PDF page - 18).
+ *
  *
  *  12.8.6.1   story drift Delta_x = delta_x - delta_(x-1) at the centers of mass
  *  Eq 12-26   delta_x = Cd delta_xe / Ie, delta_xe from an elastic analysis under the design forces

@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 /**
- * Minimum uniformly distributed live loads Lo from SBC 301-CR-2018 Table 4-1 (printed pages 30 to 32, PDF pages 48 to 50; printed = PDF - 18).
+ * Minimum uniformly distributed live loads Lo from SBC 301-CR-2018 Table 4-1 (printed text).
  * Attic rows (footnote-dependent) are also not listed. Only occupancies whose value is a single uniform number are listed. Rows that depend on a footnote (garages for trucks and buses, helipads,
  * roofs for special purposes, balconies) are NOT listed: the app asks for a user value there.
  * Section 4.3.2: where partitions can be erected or rearranged, a partition live load of at least 0.75 kN/m2 is added.

@@ -8,7 +8,7 @@ import kotlin.math.sqrt
 
 /**
  * Wind loads on enclosed buildings, MWFRS, Directional Procedure, per SBC 301-CR-2018 (the Saudi Loading Code, 2018 edition).
- * Page numbers are the printed page numbers of the supplied PDF (printed page = PDF page - 18).
+ *
  *
  *  Eq 27-1 qz = 0.613 Kz Kzt Kd V^2 (N/m2) (27.3.2.1)
  *  Table 26-1 Kd = 0.85 for buildings

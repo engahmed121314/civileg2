@@ -1,7 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
 /**
- * Strength-design load combinations, SBC 301-CR-2018 (printed page = PDF page - 18).
+ * Strength-design load combinations, SBC 301-CR-2018
  *
  *  Eq 2-1 (2.3.2):  1) 1.4D   2*) 1.4D + 1.7L + 0.5(Lr or R)   3) 1.2D + 1.6(Lr or R) + (L or 0.5W)
  *                         4) 1.2D + 1.0W + L + 0.5(Lr or R)   5) 1.2D + 1.0E + L   6) 0.9D + 1.0W   7) 0.9D + 1.0E

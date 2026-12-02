@@ -10,8 +10,7 @@ import com.civileg.app.domain.calculations.base.WallOpeningDesign
  * with the row (c) cap; SBC 22.5.5.1 is quoted as
  * printed and the ACI 0.17*sqrt(fc') equation is not used.
  *
- * Citation copy: Ahmed's SBC 304-CR-2018 PDF (text layer). Printed page =
- * PDF page - 19, verified from footers.
+ * Citation copy: the SBC 304-CR-2018 PDF (text layer), verified from footers.
  */
 class SBCWallOpening : WallOpeningDesign {
 

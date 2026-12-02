@@ -4,8 +4,7 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /** ECP 203-2025 rules, each verified against the supplied ECP 203/2025 scan
- * (per-rule printed-page citations below; scan offsets: chapter 4 PDF page =
- * printed + 80, chapter 6 = printed + 191, chapter 7 = printed + 305).
+ * (per-rule printed citations below).
  * This is a bounded rule set, not a complete joist design or detailing approval.
  * No hook, support length, exposure or load decomposition is assumed.
  */

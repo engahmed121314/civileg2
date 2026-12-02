@@ -6,7 +6,7 @@ import kotlin.math.pow
 
 /**
  * Equivalent lateral force procedure for buildings, SBC 301-CR-2018 (the Saudi Loading Code, 2018 edition, chapters 11 and 12).
- * Page numbers are the printed page numbers of the supplied PDF (printed page = PDF page - 18).
+ *
  *
  *  Ss and S1 (MCER mapped, Figures 22-1 and 22-2), TL (Figure 22-4) and the site class are INPUTS entered by the user from the maps / the
  *  geotechnical report. The app does not invent zone factors from a city name.                                   11.4.1.5
