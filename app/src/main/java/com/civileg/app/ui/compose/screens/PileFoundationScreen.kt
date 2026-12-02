@@ -832,23 +832,38 @@ fun PileFoundationScreen(
                         AppText(stringResource(R.string.pile_shear_checks), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        ShearCheckRow(
-                            stringResource(R.string.pile_punching_shear),
-                            cap.punchingShearStress, cap.punchingShearCapacity, "MPa",
-                            cap.punchingShearOk
-                        )
-                        ShearCheckRow(
-                            stringResource(R.string.pile_beam_shear),
-                            cap.beamShearStress, cap.beamShearCapacity, "MPa",
-                            cap.beamShearOk
-                        )
+                        // Nov 29 rule: when the load case is not computed the rows are left out; the plain note shows in the warnings.
+                        if (!res.capChecksNotAssessed) {
+                            ShearCheckRow(
+                                stringResource(R.string.pile_punching_shear),
+                                cap.punchingShearStress, cap.punchingShearCapacity, "MPa",
+                                cap.punchingShearOk
+                            )
+                            if (cap.pilePunchingCapacity > 0.0) {
+                                ShearCheckRow(
+                                    stringResource(R.string.pile_pile_punching_shear),
+                                    cap.pilePunchingStress, cap.pilePunchingCapacity, "MPa",
+                                    cap.pilePunchingOk
+                                )
+                            }
+                            ShearCheckRow(
+                                stringResource(R.string.pile_beam_shear),
+                                cap.beamShearStress, cap.beamShearCapacity, "MPa",
+                                cap.beamShearOk
+                            )
+                        }
 
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                         AppText(stringResource(R.string.pile_reinforcement), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         ResultRow(stringResource(R.string.pile_flexural), cap.flexuralReinforcement.barString)
+                        cap.reinforcementAlongX?.let { ResultRow(stringResource(R.string.pile_flexural_x), it.barString) }
+                        cap.reinforcementAlongY?.let { ResultRow(stringResource(R.string.pile_flexural_y), it.barString) }
                         if (cap.punchingReinforcement != null) {
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
+                        }
+                        cap.notes.forEach { n ->
+                            AppText(n, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

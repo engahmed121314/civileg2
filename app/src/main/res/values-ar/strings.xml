@@ -722,6 +722,9 @@
     <string name="pile_beam_shear">قص الكمرة</string>
     <string name="pile_reinforcement">التسليح</string>
     <string name="pile_flexural">انحناء</string>
+    <string name="pile_pile_punching_shear">قص الاختراق بالخوازيق</string>
+    <string name="pile_flexural_x">انحناء، اتجاه X</string>
+    <string name="pile_flexural_y">انحناء، اتجاه Y</string>
     <string name="pile_punching_reinf">تسليح الثقب</string>
     <string name="pile_struct_reinf_card">تسليح الخازوق الإنشائي</string>
     <string name="pile_longitudinal">طولي</string>
