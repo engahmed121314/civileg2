@@ -360,7 +360,7 @@ class ECPTank : TankDesign {
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val b = 1000.0
-        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnings, codeNotes)
+        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnings, codeNotes, safetyChecks)
         val d = baseThickness - MIN_COVER - 8.0
 
         // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
@@ -404,16 +404,18 @@ class ECPTank : TankDesign {
         val barsPerMeter = ceil(1000.0 / spacing).toInt()
         val asProvided = (1000.0 / spacing) * barArea
 
-        // فحص القص في اتجاه واحد للقاعدة عند مسافة d من وجه الحائط —
-        // نفس معادلة قص البلاطات بالكود (Eq 4-29, printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c)
-        val shearArm = (projection - d / 1000.0).coerceAtLeast(0.0)
-        val baseVu = totalPressure * shearArm  // kN/m
+        // فحص القص في اتجاه واحد للقاعدة عند القطاع الحرج d/2 من وجه الحائط —
+        // ECP 203-2025 6-7-2-3-2 (printed 6-71) -> Fig 6-33-a (printed 6-72): critical section at d/2 from the support face
+        // (the connected wall face, 6-7-2-2-6, printed 6-70); resistance 4-2-2-2 (printed 4-25) with
+        // Eq 4-29 (printed 4-19), concrete only: qsu = 0.16*sqrt(fcu/gamma_c)
+        val shearArm = (projection - d / 2000.0).coerceAtLeast(0.0)
+        val baseVu = totalPressure * GAMMA_Q_WATER * shearArm  // kN/m, factored (Eq 3-3 note, printed 3-3: 1.40 for tanks)
         val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
         val baseVc = qsu * 1000.0 * d / 1000.0 // kN/m (b = 1000 mm)
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "ECP 203-2025 Eq 4-29 (printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
+            baseShearSafe, "ECP 203-2025 6-7-2-3-2 + Fig 6-33-a: section at d/2 from the wall face; Eq 4-29 (printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c)"
         ))
         if (!baseShearSafe) warnings.add("ECP 203: Base one-way shear FAILED — increase base thickness")
 
@@ -509,7 +511,7 @@ class ECPTank : TankDesign {
      */
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        warnings: MutableList<String>, codeNotes: MutableList<String>
+        warnings: MutableList<String>, codeNotes: MutableList<String>, safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val cover = coverSection3(fcu)
         val ls = min(L, B)
@@ -524,6 +526,19 @@ class ECPTank : TankDesign {
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى للقاعدة ρmin = ${"%.3f".format(des.rhoMin * 100)}% (ECP 203-2025)")
         codeNotes.add("Base floor: wf = ${"%.2f".format(wf)} kN/m², α = ${"%.2f".format(alpha)}, M_span = ${"%.2f".format(spanM)}, M_support = ${"%.2f".format(supportM)} kN.m/m (the tank design notes)")
         codeNotes.add("Base: ${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way), βcr = ${"%.2f".format(des.beta)}")
+        // One-way shear at the code critical section d/2 from the wall face:
+        // ECP 203-2025 6-7-2-3-2 (printed 6-71) -> Fig 6-33-a (printed 6-72), face = the connected wall
+        // face (6-7-2-2-6, printed 6-70); resistance 4-2-2-2 (printed 4-25), Eq 4-29 (printed 4-19), concrete only.
+        val dShear = baseThickness - cover - 8.0
+        val shearArm = (ls / 2.0 - dShear / 2000.0).coerceAtLeast(0.0)
+        val baseVu = wf * LOAD_FACTOR_RECT * shearArm  // kN/m, factored
+        val qsu = 0.16 * sqrt(fcu / GAMMA_C)   // MPa
+        val baseVc = qsu * 1000.0 * dShear / 1000.0 // kN/m (b = 1000 mm)
+        safetyChecks.add(TankSafetyCheck(
+            "Base One-Way Shear", baseVu, baseVc, "kN/m",
+            baseVu <= baseVc, "ECP 203-2025 6-7-2-3-2 + Fig 6-33-a: section at d/2 from the wall face; Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c)"
+        ))
+        if (baseVu > baseVc) warnings.add("ECP 203: Base one-way shear FAILED — increase base thickness")
         return ReinforcementResult(
             astRequired = des.asRequired,
             astProvided = des.asProvided,

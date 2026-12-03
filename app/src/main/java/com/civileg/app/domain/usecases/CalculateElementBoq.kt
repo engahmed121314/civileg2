@@ -341,7 +341,7 @@ class CalculateElementBoq @Inject constructor() {
         if (designedSteelKg != null) {
             items += steelItem(
                 "TNK_REINF_001",
-                "Reinforcement steel - water tank " + if (steelIsDesigned) "(designed bars)" else "(indicative ratio, not designed bars)",
+                "Reinforcement steel - water tank " + if (steelIsDesigned) "(designed bars)" else "(steel basis not recorded)",
                 designedSteelKg / 1000.0, prices.steelPerTon
             )
         } else {

@@ -388,7 +388,7 @@ class SBCTank : TankDesign {
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "SBC 304 §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d at d from wall face"
+            baseShearSafe, "SBC 304 §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d; section at d from the wall face (SBC 304 §7.4.3.2)"
         ))
         if (!baseShearSafe) warnings.add("SBC 304: Base one-way shear FAILED — increase base thickness")
 

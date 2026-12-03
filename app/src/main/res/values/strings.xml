@@ -2760,7 +2760,6 @@
     <string name="tk_bbs_title" formatted="false">Tank bar bending schedule</string>
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
     <string name="bx_indicative" formatted="false">indicative ratio, not designed bars</string>
-    <string name="bx_designed_bars" formatted="false">designed bars</string>
     <string name="chk_st_geo_prefix" formatted="false">Geometry limit:</string>
     <string name="beam_eq_1" formatted="false">1. Mu = (w_ult * L²) / Factor (Structural Analysis)</string>
     <string name="beam_eq_2" formatted="false">2. d = h - Concrete Cover</string>
