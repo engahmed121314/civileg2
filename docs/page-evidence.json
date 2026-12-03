@@ -184,7 +184,7 @@
    "title": "Soil-structure interaction",
    "test": "SoilStructSampleUiTest",
    "status": "pending",
-   "note": "New test in this PR. Needs a build with ssi-0009 and ssi-0010 applied for its expectations to hold; soft mode, so mismatches are published in failures.txt. Source of inputs and expected values: the page owner's device-run script. The sheet is a Canvas: S frames are the sheet evidence, PDF page PNGs show the PDF drawing.",
+   "note": "New test in this PR. Needs a build with ssi-0010 and ssi-0011 applied for its expectations to hold; soft mode, so mismatches are published in failures.txt. Source of inputs and expected values: the page owner's device-run script. The sheet is a Canvas: S frames are the sheet evidence, PDF page PNGs show the PDF drawing.",
    "forbid": [
     "settlement",
     "Settlement",
