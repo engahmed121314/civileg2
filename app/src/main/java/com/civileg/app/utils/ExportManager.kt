@@ -244,6 +244,9 @@ class ExportManager(private val context: Context) {
         drawing: DxfDrawable? = null,
         calculationSteps: List<DomainCalculationStep> = emptyList(),
         bbsEntries: List<BbsEntry> = emptyList(),
+        /** Disclosure notes printed under the PDF's Bar Bending Schedule. EN only (the PDF is EN-only, ADR-005/009).
+         *  Pass the same note list the screen shows (for example BbsGenerator.slabBbsWithheld) so the PDF never differs from the screen. */
+        bbsNotes: List<String> = emptyList(),
         boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
@@ -264,6 +267,7 @@ class ExportManager(private val context: Context) {
                 drawingBitmap = drawingBitmap,
                 outputPath = outputPath,
                 boqRows = boqRows,
+                bbsNotes = bbsNotes,
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,

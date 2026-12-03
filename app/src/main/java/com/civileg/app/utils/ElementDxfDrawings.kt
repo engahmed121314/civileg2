@@ -710,14 +710,21 @@ object ElementDxfDrawings {
         }
         val lenMain = lxMm - 2.0 * coverMm
         val lenSec = lyMm - 2.0 * coverMm
+        // ECP pages pass cube fcu with fcCylMpa = 0 (see the fcCylMpa doc): the ECP path splits bars longer than
+        // the 12 m stock with ECP lap splices and prints the segment line; the f'c path (SBC/ACI) is unchanged.
+        val slabCode = if (fcCylMpa <= 0.0) "ECP" else "SBC"
+        val wire1 = Detailing.ecpStockWire(slabCode, "1", lenMain, mainDiaMm, fyMpa, fcuMpa, false)
+        val wire2 = Detailing.ecpStockWire(slabCode, "2", lenSec, sec, fyMpa, fcuMpa, false)
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first)
-        shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = Detailing.withLaps(lenSec, sec, fyMpa, fcCylMpa, false).first)
+        shapes += BarShape("1", listOf(0.0 to 0.0, lenMain to 0.0), mainDiaMm, spM, nMain, cutMm = wire1.first?.totalCutMm ?: Detailing.withLaps(lenMain, mainDiaMm, fyMpa, fcCylMpa, false).first, stock = wire1.first, basis = listOfNotNull(wire1.second))
+        shapes += BarShape("2", listOf(0.0 to 0.0, lenSec to 0.0), sec, spS, nSec, cutMm = wire2.first?.totalCutMm ?: Detailing.withLaps(lenSec, sec, fyMpa, fcCylMpa, false).first, stock = wire2.first, basis = listOfNotNull(wire2.second))
         if (hasTop) {
             val nTop3 = kotlin.math.floor((lyMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
             val nTop4 = kotlin.math.floor((lxMm - 2.0 * coverMm) / topSpacingMm).toInt() + 1
-            shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = Detailing.withLaps(lenMain, topDiaMm, fyMpa, fcCylMpa, false).first)
-            shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = Detailing.withLaps(lenSec, topDiaMm, fyMpa, fcCylMpa, false).first)
+            val wire3 = Detailing.ecpStockWire(slabCode, "3", lenMain, topDiaMm, fyMpa, fcuMpa, false)
+            val wire4 = Detailing.ecpStockWire(slabCode, "4", lenSec, topDiaMm, fyMpa, fcuMpa, false)
+            shapes += BarShape("3", listOf(0.0 to 0.0, lenMain to 0.0), topDiaMm, topSpacingMm, nTop3, cutMm = wire3.first?.totalCutMm ?: Detailing.withLaps(lenMain, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire3.first, basis = listOfNotNull(wire3.second))
+            shapes += BarShape("4", listOf(0.0 to 0.0, lenSec to 0.0), topDiaMm, topSpacingMm, nTop4, cutMm = wire4.first?.totalCutMm ?: Detailing.withLaps(lenSec, topDiaMm, fyMpa, fcCylMpa, false).first, stock = wire4.first, basis = listOfNotNull(wire4.second))
         }
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val slabNotes = ArrayList<String>()
@@ -742,10 +749,33 @@ object ElementDxfDrawings {
         barDiaMm: Double,
         barSpacingMm: Double,
         columnWidthMm: Double = 0.0,
-        columnStubHeightMm: Double = thicknessMm
+        columnStubHeightMm: Double = thicknessMm,
+        /** Uniform soil pressure (kPa) under the section, as on screen for a raft; 0 = not drawn. */
+        soilPressureKpa: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         ex.sheetFrame(widthMm, thicknessMm + columnStubHeightMm)
         ex.rect(0.0, 0.0, widthMm, thicknessMm, "FOOTINGS")
+        // Soil under the section, hatched as on screen. Depth stays clear of the outline dimension line.
+        val rSoil = (minOf(widthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
+        val dimOffS = (minOf(widthMm, thicknessMm + columnStubHeightMm) * 0.22).coerceIn(30.0, 180.0)
+        val bandD = minOf(0.5 * rSoil, 0.55 * dimOffS)
+        hatchBand(ex, -0.25 * rSoil, -bandD, widthMm + 0.5 * rSoil, bandD, 0.4 * bandD, "FOOTINGS")
+        var pressBottom = 0.0
+        if (soilPressureKpa > 0.0) {
+            // Under the outline dimension line and its text; notes() gets a topGap that drops the
+            // notes and the frame below the diagram.
+            val py0 = -(dimOffS + 0.25 * rSoil)
+            val pd = 0.5 * rSoil
+            ex.rect(0.0, py0 - pd, widthMm, pd, "TEXT")
+            for (i in 1..8) {
+                val ax = i * widthMm / 8.0
+                ex.addPolyline(listOf(ax to py0, ax to py0 - pd, (ax - 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+                ex.addPolyline(listOf(ax to py0 - pd, (ax + 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+            }
+            val qth = (0.35 * rSoil).coerceIn(30.0, 90.0).coerceAtMost(0.4 * pd)
+            ex.addText(0.1 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa UNIFORM", qth, "TEXT")
+            pressBottom = py0 - pd
+        }
         if (columnWidthMm > 0.0) {
             val cx = (widthMm - columnWidthMm) / 2.0
             ex.rect(cx, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
@@ -757,6 +787,12 @@ object ElementDxfDrawings {
             x += barSpacingMm.coerceAtLeast(50.0)
         }
         dimensionOutline(ex, widthMm, thicknessMm + columnStubHeightMm)
+        // When the pressure diagram is drawn, reserve the room it takes so the notes and the
+        // sheet frame start below it (block height as in addSheetFrame).
+        val pressGap = if (pressBottom < 0.0) {
+            val bw = (widthMm * 0.55).coerceIn(150.0, 2100.0)
+            -pressBottom + 1.6 * bw * 0.28 + rSoil
+        } else 0.0
         ex.notes(
             title,
             widthMm,
@@ -1022,9 +1058,16 @@ object ElementDxfDrawings {
         // Shapes and schedule. Bars are bent up at both ends with the full available leg.
         val barLenW = widthMm - 2.0 * coverMm
         val barLenL = lengthMm - 2.0 * coverMm
+        val pathW = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg)
+        val pathL = listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg)
+        val cutW = Detailing.cutLength(pathW, barDiaMm)
+        val cutL = Detailing.cutLength(pathL, barDiaMm)
+        // ECP: a bar longer than the 12 m stock splits with ECP lap splices (segment line printed in the panel); other codes unchanged.
+        val wire1 = Detailing.ecpStockWire(code, "1", cutW, barDiaMm, fyMpa, fcuMpa, false)
+        val wire2 = Detailing.ecpStockWire(code, "2", cutL, barDiaMm, fyMpa, fcuMpa, false)
         val shapes = ArrayList<BarShape>()
-        shapes += BarShape("1", listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg), barDiaMm, sp, nW, cutMm = Detailing.cutLength(listOf(0.0 to hookLeg, 0.0 to 0.0, barLenW to 0.0, barLenW to hookLeg), barDiaMm))
-        shapes += BarShape("2", listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg), barDiaMm, sp, nL, cutMm = Detailing.cutLength(listOf(0.0 to hookLeg, 0.0 to 0.0, barLenL to 0.0, barLenL to hookLeg), barDiaMm))
+        shapes += BarShape("1", pathW, barDiaMm, sp, nW, cutMm = wire1.first?.totalCutMm ?: cutW, stock = wire1.first, basis = listOfNotNull(wire1.second))
+        shapes += BarShape("2", pathL, barDiaMm, sp, nL, cutMm = wire2.first?.totalCutMm ?: cutL, stock = wire2.first, basis = listOfNotNull(wire2.second))
         barShapesPanel(ex, panelLeft, H - 100.0, panelW, H - 100.0, shapes, "BAR SHAPES")
         val anchorNotes = ArrayList<String>()
         val perM = abar * 1000.0 / sp
@@ -1166,7 +1209,9 @@ object ElementDxfDrawings {
         topCount: Int = 0,
         topDiaMm: Double = 0.0,
         /** Column size across the footing width; > 0 (with widthMm and the counts) adds the plan view above the elevation. */
-        columnDepthMm: Double = 0.0
+        columnDepthMm: Double = 0.0,
+        /** Uniform soil pressure (kPa) under the elevation, as on screen; 0 = not drawn. */
+        soilPressureKpa: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         // Top bars: cover to cover + one 90 deg hook (CombinedTopBar: the design reference, ECP 203-2025 Table 4-7).
         val topStraight = com.civileg.app.domain.calculations.utils.CombinedTopBar.straightMm(lengthMm, coverMm)
@@ -1179,6 +1224,24 @@ object ElementDxfDrawings {
         ex.rect(0.0, 0.0, lengthMm, thicknessMm, "FOOTINGS")
         columnPositionsMm.forEach { c ->
             ex.rect(c - columnWidthMm / 2.0, thicknessMm, columnWidthMm, columnStubHeightMm, "COLUMNS")
+        }
+        // Soil under the elevation, hatched as on screen. The pressure diagram sits under the soil.
+        val rSoil = (minOf(lengthMm, thicknessMm) / 6.0).coerceIn(50.0, 140.0)
+        hatchBand(ex, -0.25 * rSoil, -0.5 * rSoil, lengthMm + 0.5 * rSoil, 0.5 * rSoil, 0.2 * rSoil, "FOOTINGS")
+        if (soilPressureKpa > 0.0) {
+            // Sits under the outline dimension line and its text, above the notes block that notes() lays out.
+            val dimOff = (minOf(lengthMm, thicknessMm + columnStubHeightMm) * 0.22).coerceIn(30.0, 180.0)
+            val py0 = -(dimOff + 0.25 * rSoil)
+            val pd = 0.5 * rSoil
+            ex.rect(0.0, py0 - pd, lengthMm, pd, "TEXT")
+            for (i in 0..8) {
+                val ax = i * lengthMm / 8.0
+                ex.addPolyline(listOf(ax to py0, ax to py0 - pd, (ax - 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+                ex.addPolyline(listOf(ax to py0 - pd, (ax + 0.1 * rSoil) to (py0 - pd + 0.15 * rSoil)), "TEXT", closed = false)
+            }
+            // Label right of the diagram, clear of the arrows; the cross-section starts at sectionX.
+            val qth = (0.35 * rSoil).coerceIn(30.0, 90.0).coerceAtMost(0.4 * pd)
+            ex.addText(lengthMm + 0.15 * rSoil, py0 - pd / 2.0 - qth / 3.0, "q = ${fmt(soilPressureKpa)} kPa UNIFORM", qth, "TEXT")
         }
         val barY = coverMm + barDiaMm / 2.0
         val hasCounts = widthMm > 0.0 && longBottomCount > 0
@@ -1209,11 +1272,6 @@ object ElementDxfDrawings {
                 }
             }
             ex.addText(sectionX, thicknessMm + th * 1.5, "SECTION A-A", th * 1.1, "TEXT")
-            ex.addText(sectionX, -th * 3.0, "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}", th, "TEXT")
-            if (transCount > 0) ex.addText(sectionX, -th * 4.6, "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 6.2, "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM", th, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 7.4, "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)", th * 0.8, "TEXT")
-            if (topCount > 0) ex.addText(sectionX, -th * 8.4, "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH", th * 0.8, "TEXT")
         }
         if (hasPlan) {
             // Plan: footing outline, both columns, bottom mat longitudinal bars (mark 1), transverse bars (mark 2) and the top mat (mark 3, dashed by label).
@@ -1243,12 +1301,27 @@ object ElementDxfDrawings {
             ex.addText(0.0, planY0 + widthMm + th * 1.5, "PLAN", th * 1.1, "TEXT")
         }
         dimensionOutline(ex, lengthMm, sheetH)
+        // Mark notes go through notes() so they wrap to the sheet and the border drops clear of them;
+        // drawn loose at the section they ran into the title block.
+        val markNotes = ArrayList<String>(5)
+        if (hasCounts) {
+            markNotes += "1 BOTTOM LONG. $longBottomCount x D${fmt(barDiaMm)}"
+            if (transCount > 0) markNotes += "2 TRANS. BOTTOM $transCount x D${fmt(transDiaMm)}"
+            if (topCount > 0) {
+                markNotes += "3 TOP LONG. $topCount x D${fmt(topDiaMm)}, L = $topLenText MM"
+                markNotes += "(COVER TO COVER, ONE HOOK: DESIGN REFERENCE, ECP 203-2025 T4-7)"
+                markNotes += "CUT LENGTH EXCLUDES THE BEND ARC: NOT A FABRICATION LENGTH"
+            }
+        }
         ex.notes(
             title,
             if (hasCounts) sectionX + widthMm else lengthMm,
             sheetH,
-            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)} L=$topLenText MM)" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
-            "L=${fmt(lengthMm)} mm"
+            // Kept short on purpose: the cut-length tail lives in the notes block, and a long
+            // subtitle can reach the DATE cell of the title block.
+            if (hasCounts) "BOTTOM $longBottomCount x D${fmt(barDiaMm)}" + (if (topCount > 0) ", TOP $topCount x D${fmt(topDiaMm)}" else "") else "MAIN D${fmt(barDiaMm)} @ ${fmt(barSpacingMm)} mm",
+            "L=${fmt(lengthMm)} mm",
+            markNotes
         )
     }
 
@@ -1313,7 +1386,8 @@ object ElementDxfDrawings {
             ex.addText(cx + size.first / 2.0 + th * 0.3, cy - th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
         }
         dimensionOutline(ex, widthMm, lengthMm)
-        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+        // The plan outline dimension hangs below y = 0 with its arrow ticks; the notes start below that band.
+        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes, topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
     }
 
     /**
@@ -1339,7 +1413,13 @@ object ElementDxfDrawings {
         bottomBar: SheetBar,
         topBar: SheetBar,
         transverseBar: SheetBar,
-        notes: List<String>
+        notes: List<String>,
+        /** Steel yield in MPa; with [fcuMpa] and code = "ECP" the schedule splits bars over the 12 m stock with ECP lap splices. */
+        fyMpa: Double = 0.0,
+        /** Cube strength fcu in MPa (ECP pages). */
+        fcuMpa: Double = 0.0,
+        /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
+        code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
         val th = (lengthMm / 95.0).coerceIn(30.0, 150.0)
@@ -1430,13 +1510,29 @@ object ElementDxfDrawings {
         // REINFORCEMENT DETAILING: straight bars cover to cover, cut lengths as scheduled.
         val longLen = lengthMm - 2 * coverMm
         val transLen = widthMm - 2 * coverMm
+        // ECP: a bar longer than the 12 m stock splits with ECP lap splices (segment line printed in the panel); other codes unchanged.
+        val wire1 = Detailing.ecpStockWire(code, "1", longLen, bottomBar.diaMm, fyMpa, fcuMpa, false)
+        val wire2 = Detailing.ecpStockWire(code, "2", longLen, topBar.diaMm, fyMpa, fcuMpa, false)
+        val wire3 = Detailing.ecpStockWire(code, "3", transLen, transverseBar.diaMm, fyMpa, fcuMpa, false)
         val shapes = listOf(
-            BarShape(mark = "1", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = bottomBar.diaMm, spacingMm = bottomBar.spacingMm, count = bottomBar.count),
-            BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count),
-            BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count)
+            BarShape(mark = "1", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = bottomBar.diaMm, spacingMm = bottomBar.spacingMm, count = bottomBar.count, cutMm = wire1.first?.totalCutMm ?: 0.0, stock = wire1.first, basis = listOfNotNull(wire1.second)),
+            BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count, cutMm = wire2.first?.totalCutMm ?: 0.0, stock = wire2.first, basis = listOfNotNull(wire2.second)),
+            BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count, cutMm = wire3.first?.totalCutMm ?: 0.0, stock = wire3.first, basis = listOfNotNull(wire3.second))
         ).filter { it.count > 0 && it.diameterMm > 0.0 }
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
         ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+    }
+
+    /** Greedy word wrap to [maxChars] per line (a word is never split). */
+    private fun wrapToWidth(line: String, maxChars: Int): List<String> {
+        val out = ArrayList<String>()
+        var cur = ""
+        line.split(' ').forEach { w ->
+            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) { out.add(cur); cur = w }
+            else cur = if (cur.isEmpty()) w else "$cur $w"
+        }
+        if (cur.isNotEmpty()) out.add(cur)
+        return out
     }
 
     /** Circled bar mark tying a drawn bar to the detailing schedule. */
@@ -1462,10 +1558,26 @@ object ElementDxfDrawings {
         tieDiaMm: Double,
         tieSpacingMm: Double
     ): DxfDrawable = DxfDrawable { ex ->
+        val topY = drawPileElevationBody(ex, lengthMm, diameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
+        ex.sheetFrame(lengthMm, diameterMm)
+        val th = (lengthMm / 95.0).coerceIn(20.0, 150.0)
+        ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", emptyList())
+    }
+
+    /** Pile elevation (lying down) with the x4 cross-section above it. Returns the top y of the section circle. */
+    private fun drawPileElevationBody(
+        ex: DxfExporter,
+        lengthMm: Double,
+        diameterMm: Double,
+        coverMm: Double,
+        mainBarDiaMm: Double,
+        mainBarCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double
+    ): Double {
         // Elevation is drawn lying down (length along x) so the sheet is wide and the text stays readable; the x4 section sits above it.
         val L = lengthMm
         val D = diameterMm
-        ex.sheetFrame(L, D)
         ex.rect(0.0, 0.0, L, D, "FOOTINGS")
         val r = D / 2.0 - coverMm - tieDiaMm - mainBarDiaMm / 2.0
         val cy = D / 2.0
@@ -1492,7 +1604,80 @@ object ElementDxfDrawings {
         ex.addText(tx, sy, "TIES Ø${fmt(tieDiaMm)} @ ${fmt(tieSpacingMm)}", th * 1.1, "TEXT")
         ex.addText(tx, sy - th * 2.0, "COVER ${fmt(coverMm)} mm TO TIES", th * 1.1, "TEXT")
         dimensionOutline(ex, L, D)
-        ex.notes(title, L, sy + sd / 2.0 + th * 3.0, "Ø${fmt(D)} x ${fmt(L)} mm", "", emptyList())
+        return sy + sd / 2.0
+    }
+
+    /**
+     * Pile cap sheet: the cap plan the on-screen drawing shows (cap outline, the pile grid at the
+     * calc pattern, column outline, cap dimensions and pile spacing) over the pile elevation.
+     * Cap reinforcement summary is the calc's own flexural reinforcement.
+     */
+    fun pileCapSheet(
+        title: String,
+        capWidthMm: Double,
+        capLengthMm: Double,
+        capThicknessMm: Double,
+        pileDiameterMm: Double,
+        pattern: String,
+        numberOfPiles: Int,
+        pileSpacingMm: Double,
+        columnWidthMm: Double,
+        columnLengthMm: Double,
+        capBars: Int,
+        capBarDiaMm: Double,
+        capBarSpacingMm: Double,
+        pileLengthMm: Double,
+        coverMm: Double,
+        mainBarDiaMm: Double,
+        mainBarCount: Int,
+        tieDiaMm: Double,
+        tieSpacingMm: Double
+    ): DxfDrawable = DxfDrawable { ex ->
+        // Same pattern parse as the on-screen drawing.
+        val parts = pattern.lowercase().split("x")
+        val (nCols, nRows) = try {
+            if (parts.size == 2) Pair(parts[0].trim().toInt().coerceAtLeast(1), parts[1].trim().toInt().coerceAtLeast(1))
+            else when {
+                numberOfPiles <= 1 -> Pair(1, 1)
+                numberOfPiles <= 4 -> Pair(2, 2)
+                numberOfPiles <= 6 -> Pair(3, 2)
+                numberOfPiles <= 9 -> Pair(3, 3)
+                else -> Pair(4, 4)
+            }
+        } catch (_: Exception) { Pair(2, 2) }
+        val th = (pileLengthMm / 95.0).coerceIn(20.0, 150.0)
+        val elevTop = drawPileElevationBody(ex, pileLengthMm, pileDiameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
+        val planY = elevTop + th * 8.0
+        // Cap plan: outline, pile circles with cross marks on the grid, column outline, dimensions.
+        ex.addText(0.0, planY + capWidthMm + th * 6.5, "CAP PLAN", th * 1.1, "TEXT")
+        ex.rect(0.0, planY, capLengthMm, capWidthMm, "FOOTINGS")
+        for (r in 0 until nRows) {
+            for (c in 0 until nCols) {
+                val px = if (nCols > 1) capLengthMm * (c + 0.5) / nCols else capLengthMm / 2.0
+                val py = planY + (if (nRows > 1) capWidthMm * (r + 0.5) / nRows else capWidthMm / 2.0)
+                ex.addCircle(px, py, pileDiameterMm / 2.0, "FOOTINGS")
+                val cd = pileDiameterMm * 0.3
+                ex.addLine2D(px - cd, py - cd, px + cd, py + cd, "FOOTINGS")
+                ex.addLine2D(px - cd, py + cd, px + cd, py - cd, "FOOTINGS")
+            }
+        }
+        ex.rect((capLengthMm - columnLengthMm) / 2.0, planY + (capWidthMm - columnWidthMm) / 2.0, columnLengthMm, columnWidthMm, "COLUMNS")
+        ex.addDimensionH(0.0, capLengthMm, planY + capWidthMm + th * 2.0, fmt(capLengthMm), offset = th * 2.0)
+        ex.addDimensionV(planY, planY + capWidthMm, -th * 1.5, fmt(capWidthMm), offset = th * 2.0)
+        if (nCols > 1 && pileSpacingMm > 0.0) {
+            val p1 = capLengthMm * 0.5 / nCols
+            val p2 = capLengthMm * 1.5 / nCols
+            ex.addDimensionH(p1, p2, planY - th * 3.0, fmt(pileSpacingMm), offset = th * 2.0)
+        }
+        val sheetW = maxOf(pileLengthMm, capLengthMm)
+        ex.notes(
+            title,
+            sheetW,
+            planY + capWidthMm + th * 9.0,
+            "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
+            if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
+            emptyList()
+        )
     }
 
     /** Bars of one retaining wall / tank element per metre run: diameter in mm and number of bars per metre (the calc's own bar selection). */
@@ -2105,7 +2290,13 @@ object ElementDxfDrawings {
         coverMm: Double,
         topBars: Int, topDiaMm: Double,
         bottomBars: Int, bottomDiaMm: Double,
-        stirrupDiaMm: Double, stirrupSpacingMm: Double
+        stirrupDiaMm: Double, stirrupSpacingMm: Double,
+        /** Steel yield in MPa; with [fcuMpa] and code = "ECP" the schedule splits bars over the 12 m stock with ECP lap splices. */
+        fyMpa: Double = 0.0,
+        /** Cube strength fcu in MPa (ECP pages). */
+        fcuMpa: Double = 0.0,
+        /** Selected design code; "ECP" + [fyMpa] > 0 + [fcuMpa] > 0 engages the ECP stock-split laps. Any other value keeps the sheet unchanged. */
+        code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         val c = coverMm
         val x1 = col1DepthMm / 2.0
@@ -2178,18 +2369,23 @@ object ElementDxfDrawings {
 
         // SCHEDULE
         val shapes = mutableListOf<BarShape>()
+        // ECP: a bar longer than the 12 m stock splits with ECP lap splices (segment line printed in the panel); other codes unchanged.
         fun pad(markX: String, markY: String, p: StrapPad) {
             if (p.bars < 1) return
             val lx = p.lengthMm - 2 * c
             val ly = p.widthMm - 2 * c
-            shapes += BarShape(markX, listOf(0.0 to 0.0, lx to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = lx)
-            shapes += BarShape(markY, listOf(0.0 to 0.0, ly to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = ly)
+            val wx = Detailing.ecpStockWire(code, markX, lx, p.diaMm, fyMpa, fcuMpa, false)
+            val wy = Detailing.ecpStockWire(code, markY, ly, p.diaMm, fyMpa, fcuMpa, false)
+            shapes += BarShape(markX, listOf(0.0 to 0.0, lx to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = wx.first?.totalCutMm ?: lx, stock = wx.first, basis = listOfNotNull(wx.second))
+            shapes += BarShape(markY, listOf(0.0 to 0.0, ly to 0.0), p.diaMm, p.spacingMm, p.bars, cutMm = wy.first?.totalCutMm ?: ly, stock = wy.first, basis = listOfNotNull(wy.second))
         }
         pad("1", "2", pad1)
         pad("3", "4", pad2)
         val lb = distanceMm - 2 * c
-        if (topBars > 0) shapes += BarShape("5", listOf(0.0 to 0.0, lb to 0.0), topDiaMm, 0.0, topBars, cutMm = lb)
-        if (bottomBars > 0) shapes += BarShape("6", listOf(0.0 to 0.0, lb to 0.0), bottomDiaMm, 0.0, bottomBars, cutMm = lb)
+        val wire5 = Detailing.ecpStockWire(code, "5", lb, topDiaMm, fyMpa, fcuMpa, false)
+        val wire6 = Detailing.ecpStockWire(code, "6", lb, bottomDiaMm, fyMpa, fcuMpa, false)
+        if (topBars > 0) shapes += BarShape("5", listOf(0.0 to 0.0, lb to 0.0), topDiaMm, 0.0, topBars, cutMm = wire5.first?.totalCutMm ?: lb, stock = wire5.first, basis = listOfNotNull(wire5.second))
+        if (bottomBars > 0) shapes += BarShape("6", listOf(0.0 to 0.0, lb to 0.0), bottomDiaMm, 0.0, bottomBars, cutMm = wire6.first?.totalCutMm ?: lb, stock = wire6.first, basis = listOfNotNull(wire6.second))
         if (stirrupDiaMm > 0.0 && stirrupSpacingMm > 0.0) {
             val cw = strapWidthMm - 2 * c
             val ch = dBeam - 2 * c
@@ -2311,6 +2507,28 @@ object ElementDxfDrawings {
     // ───────────────────────────────────────────────────────────────────────────
 
     /** Overall width/height dimensions placed below and to the left of the element. */
+    /** Diagonal hatch (top-left to bottom-right) clipped to a rectangle, for the soil band under a footing section. */
+    private fun hatchBand(ex: DxfExporter, x: Double, y: Double, w: Double, h: Double, spacing: Double, layer: String) {
+        ex.rect(x, y, w, h, layer)
+        val sp = spacing.coerceAtLeast(1.0)
+        var c = x + y
+        val cMax = x + w + y + h
+        while (c <= cMax) {
+            // Line x + yy = c clipped to the rect: collect the edge intersections that fall inside.
+            val pts = ArrayList<Pair<Double, Double>>(4)
+            val yAtLeft = c - x
+            if (yAtLeft in y..(y + h)) pts += x to yAtLeft
+            val yAtRight = c - (x + w)
+            if (yAtRight in y..(y + h)) pts += (x + w) to yAtRight
+            val xAtBottom = c - y
+            if (xAtBottom in x..(x + w)) pts += xAtBottom to y
+            val xAtTop = c - (y + h)
+            if (xAtTop in x..(x + w)) pts += xAtTop to (y + h)
+            if (pts.size >= 2) ex.addLine2D(pts[0].first, pts[0].second, pts[1].first, pts[1].second, layer)
+            c += sp
+        }
+    }
+
     private fun dimensionOutline(ex: DxfExporter, widthMm: Double, heightMm: Double, x0: Double = 0.0) {
         val dim = (minOf(widthMm, heightMm) * 0.22).coerceIn(30.0, 180.0)
         ex.addDimensionH(x0, x0 + widthMm, -dim, fmt(widthMm), offset = dim)
@@ -2441,16 +2659,22 @@ object ElementDxfDrawings {
         /** Cut-length basis printed under the shape, one short line each. */
         val basis: List<String> = emptyList(),
         /** Same points as path but spaced for readability (not to scale); labels still use the real path lengths. */
-        val drawPath: List<Pair<Double, Double>>? = null
+        val drawPath: List<Pair<Double, Double>>? = null,
+        /** Stock-length split with lap splices when the bar is longer than the stock (see [Detailing.stockSplit]). */
+        val stock: Detailing.StockSplit? = null
     )
 
     /**
-     * Bar detailing values and cutting lengths. Every constant is SBC 304-CR-2018 (Chapter 25, printed page in brackets),
-     * used until the ECP 203-2025 pages are located and confirmed. PRELIMINARY: the fabricator confirms bend allowances.
+     * Bar detailing values and cutting lengths. Bend and hook constants are SBC 304-CR-2018 (Chapter 25).
+     * Lap splices: SBC path needs cylinder f'c; the ECP path works from cube fcu directly. ECP 203-2025:
+     * development length lb per clause 4-2-5-4-1 (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
+     * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause 4-2-5-4-4-1
+     * (verified on the code scan, printed eq. 4-57/4-58).
+     * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
         const val SOURCE = "SBC 304-CR-2018 Tables 25.3.1.2.2.1"
-        const val STOCK_MM = 12000.0 // assumed stock bar length, not from a code
+        const val STOCK_MM = 12000.0 // 12 m commercial stock bar length, the project owner's rule (Dec 3); not a code value
         /** Minimum inside bend diameter for main bars, Table 25.3.1. */
         fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)
         /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2. */
@@ -2495,12 +2719,75 @@ object ElementDxfDrawings {
             val base = fyMpa * psiT * 1.0 * psiS / (k * kotlin.math.sqrt(fcPrimeMpa)) * db
             return maxOf(base, 300.0)
         }
-        /** Cutting length with Class B lap splices (1.3 ld, at least 300 mm, Table 25.5.2.1) when the bar exceeds the stock length. */
+        /**
+         * Tension development length from cube strength, ECP 203-2025 clause 4-2-5-4-1 (Eq. 4-66/4-67 with
+         * Tables 4-7, 4-8 and 4-9; minimum the greater of 40 db and 300 mm). One-line delegate to
+         * [com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension], the canonical ECP
+         * implementation - no second copy of the formula here.
+         */
+        fun ldEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double =
+            com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcuMpa, fyMpa, db, top).length
+
+        /** Largest bar diameter that may be lap spliced, ECP 203-2025 4-2-5-4-4-1; larger bars take welded or mechanical splices. */
+        const val MAX_LAP_DIA_MM = 32.0
+
+        /**
+         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-4-1 (verified on the code scan, printed
+         * eq. 4-57/4-58): every cut lands all splices of the bar at the same section, the case that takes
+         * the 1.3 multiplier. Bars over [MAX_LAP_DIA_MM] may not be lap spliced at all (coupler or weld) -
+         * [ecpStockWire] turns that case into a printed warning instead of a lapped schedule.
+         */
+        fun lapEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double = 1.3 * ldEcp(db, fyMpa, fcuMpa, top)
+
+        /**
+         * ECP production wiring of one bar to the 12 m stock: the split to schedule, or the warning the sheet
+         * prints instead. A null pair for any other code, missing strengths, or a bar that fits the stock, so
+         * non-ECP sheets stay byte-identical. A bar over [MAX_LAP_DIA_MM] longer than the stock may not be lap
+         * spliced (ECP 203-2025 4-2-5-4-4-1): no split is computed and the warning sends the fabricator to
+         * welded or mechanical splices.
+         */
+        fun ecpStockWire(code: String, mark: String, requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Pair<StockSplit?, String?> {
+            if (code != "ECP" || fyMpa <= 0.0 || fcuMpa <= 0.0 || requiredMm <= STOCK_MM) return null to null
+            if (db > MAX_LAP_DIA_MM) {
+                return null to ("MARK " + mark + " Ø" + Math.round(db) + ": BAR " + Math.round(requiredMm) + " mm LONGER THAN THE 12 m STOCK; LAP SPLICES NOT PERMITTED OVER Ø" + Math.round(MAX_LAP_DIA_MM) + " (ECP 203-2025 4-2-5-4-4-1): WELDED OR MECHANICAL SPLICES, SEGMENTATION NOT COMPUTED")
+            }
+            return stockSplit(requiredMm, db, fyMpa, fcuMpa, 0.0, top) to null
+        }
+
+        /** Real cut of one bar that must cover [requiredMm]: segments of at most [STOCK_MM] joined by lap splices. */
+        data class StockSplit(
+            val lapMm: Double,
+            val laps: Int,
+            /** Segment lengths in mm, each at most STOCK_MM, summing to requiredMm + laps x lapMm. */
+            val segments: List<Double>,
+            /** Splice centre positions in mm from the bar start. */
+            val spliceCentres: List<Double>
+        ) {
+            val totalCutMm: Double get() = segments.sum()
+        }
+
+        /**
+         * Splits a bar of required length [requiredMm] into stock segments with laps. ECP (fcuMpa > 0) uses
+         * [lapEcp]; SBC/ACI (fcPrimeMpa > 0) uses Class B = 1.3 ld (Table 25.5.2.1, at least 300 mm).
+         * Null when no strength is known or the bar fits the stock: nothing is invented then.
+         */
+        fun stockSplit(requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, fcPrimeMpa: Double, top: Boolean): StockSplit? {
+            if (requiredMm <= STOCK_MM || fyMpa <= 0.0 || (fcuMpa <= 0.0 && fcPrimeMpa <= 0.0)) return null
+            val lap = if (fcuMpa > 0.0) lapEcp(db, fyMpa, fcuMpa, top) else maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
+            if (lap >= STOCK_MM) return null
+            val laps = kotlin.math.ceil((requiredMm - STOCK_MM) / (STOCK_MM - lap)).toInt()
+            val segs = ArrayList<Double>()
+            var remaining = requiredMm + laps * lap
+            while (remaining > STOCK_MM) { segs += STOCK_MM; remaining -= STOCK_MM }
+            segs += remaining
+            val centres = (1..laps).map { it * STOCK_MM - lap / 2.0 }
+            return StockSplit(lap, laps, segs, centres)
+        }
+
+        /** Cutting length with lap splices when the bar exceeds the stock length (see [stockSplit]). */
         fun withLaps(cut: Double, db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Pair<Double, Int> {
-            if (cut <= STOCK_MM || fyMpa <= 0.0 || fcPrimeMpa <= 0.0) return cut to 0
-            val lap = maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
-            val n = kotlin.math.ceil((cut - lap) / (STOCK_MM - lap)).toInt() - 1
-            return cut + n * lap to n
+            val sp = stockSplit(cut, db, fyMpa, 0.0, fcPrimeMpa, top) ?: return cut to 0
+            return sp.totalCutMm to sp.laps
         }
         fun kgPerM(db: Double) = db * db * 0.006165
         /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits). */
@@ -2536,7 +2823,13 @@ object ElementDxfDrawings {
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
             val areaW = width * 0.74
-            val areaH = (cellH - th * 3.2 - sh.basis.size * th * 0.9).coerceAtLeast(th)
+            val basisRaw = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
+                "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
+            })
+            // Basis lines wrap to the panel width: a long note (for example the no-lap warning) never crosses the panel frame.
+            val basisMaxChars = ((width * 0.92) / (th * 0.55 * 0.62)).toInt().coerceAtLeast(24)
+            val basisLines = basisRaw.flatMap { wrapToWidth(it, basisMaxChars) }
+            val areaH = (cellH - th * 3.2 - basisLines.size * th * 0.9).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
             val ox = left + width * 0.13 - xs.min() * sc
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
@@ -2554,8 +2847,8 @@ object ElementDxfDrawings {
                 if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, lab, th * 0.7, "DIMENSIONS")
                 else ex.addText(mx + th * 0.6, my, lab, th * 0.7, "DIMENSIONS", 90.0)
             }
-            sh.basis.forEachIndexed { bi, line ->
-                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (sh.basis.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
+            basisLines.forEachIndexed { bi, line ->
+                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
             }
             // Mark number only, in a circle at the cell's left.
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
@@ -2823,11 +3116,15 @@ object ElementDxfDrawings {
         // Shapes panel and schedule
         val barLen = lxMm - 2.0 * coverMm
         val shapes = ArrayList<BarShape>()
-        // No lap splice is added: fcu is a cube strength and no f'c conversion is cited, so lap lengths are not computed (see the notes).
-        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount * nRibsX, cutMm = barLen)
+        // ECP works from cube fcu directly, so a bar longer than the 12 m stock splits with ECP lap splices
+        // (segment line printed in the panel). SBC/ACI keep the plain cut: no f'c is entered on this page.
+        val ribCode = if (code == com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP) "ECP" else "SBC"
+        val wire1 = Detailing.ecpStockWire(ribCode, "1", barLen, bottomDiaMm, fyMpa, fcuMpa, false)
+        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount * nRibsX, cutMm = wire1.first?.totalCutMm ?: barLen, stock = wire1.first, basis = listOfNotNull(wire1.second))
         if (hasY) {
             val barLenY = lyMm - 2.0 * coverMm
-            shapes += BarShape("3", listOf(0.0 to 0.0, barLenY to 0.0), bottomDiaYMm, 0.0, bottomCountY * nRibsY, cutMm = barLenY)
+            val wire3 = Detailing.ecpStockWire(ribCode, "3", barLenY, bottomDiaYMm, fyMpa, fcuMpa, false)
+            shapes += BarShape("3", listOf(0.0 to 0.0, barLenY to 0.0), bottomDiaYMm, 0.0, bottomCountY * nRibsY, cutMm = wire3.first?.totalCutMm ?: barLenY, stock = wire3.first, basis = listOfNotNull(wire3.second))
         }
         if (withStir) {
             val cw = ribWidthMm - 2.0 * coverMm

@@ -112,7 +112,9 @@ object ProfessionalEnglishPdfReporter {
         val incompleteReview: Boolean = false,
         val includeDiagnosticDrawing: Boolean = false,
         /** Component checks are shown, but the overall verdict is "not confirmed" (neither SAFE nor UNSAFE). */
-        val assessmentPending: Boolean = false
+        val assessmentPending: Boolean = false,
+        /** Disclosure notes printed under the Bar Bending Schedule (EN only). The caller passes the same text the screen shows. */
+        val bbsNotes: List<String> = emptyList()
     )
 
     // ==================== Font Helpers (English Only) ====================
@@ -741,7 +743,7 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph().setMargin(0f).setPadding(0f).setFixedLeading(0f))
     }
 
-    private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false) {
+    private fun addBbsSection(document: Document, rows: List<BbsRow>, incompleteReview: Boolean = false, bbsNotes: List<String> = emptyList()) {
         if (rows.isEmpty()) return
         document.add(AreaBreak())
         document.add(sectionTitle(if (incompleteReview) "6. Partial Bar Review Schedule" else "6. Bar Bending Schedule"))
@@ -776,6 +778,10 @@ object ProfessionalEnglishPdfReporter {
         document.add(Paragraph().add(
             text(String.format(Locale.US, if (incompleteReview) "Partial weight of the listed bars only (includes laps, hooks and ties where listed; not reconciled with the net BOQ steel): %.2f kg" else "Total steel: %.2f kg", totalWeight), createBoldFont(), 9f, PRIMARY)
         ).setTextAlignment(TextAlignment.RIGHT))
+        // Disclosure notes (the same text the screen shows); each note is one small line under the table.
+        bbsNotes.forEach { note ->
+            document.add(Paragraph().add(text(note, createPdfFont(), 8f, SECONDARY)))
+        }
         document.add(emptyLine())
     }
 
@@ -974,7 +980,7 @@ object ProfessionalEnglishPdfReporter {
             }
 
             // 6. Bar Bending Schedule
-            addBbsSection(document, bbsRows, config.incompleteReview)
+            addBbsSection(document, bbsRows, config.incompleteReview, config.bbsNotes)
 
             // Keep the diagnostic capture and quantity table as separate readable pages.
             if(config.includeDiagnosticDrawing && drawingBitmap != null && boqRows.isNotEmpty()) document.add(AreaBreak())
@@ -1024,6 +1030,8 @@ object ProfessionalEnglishPdfReporter {
         calculationSteps: List<CalculationStep> = emptyList(),
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
+        /** Disclosure notes printed under the Bar Bending Schedule (the same text the screen shows). */
+        bbsNotes: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
         assessmentPending: Boolean = false
@@ -1065,7 +1073,7 @@ object ProfessionalEnglishPdfReporter {
             calculationSteps = calculationSteps,
             bbsRows = bbsRows,
             boqRows = boqRows,
-            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending),
+            config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes),
             outputPath = outputPath
         )
     }
