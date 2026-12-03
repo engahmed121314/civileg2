@@ -24,3 +24,4 @@
 -keep class androidx.room.RoomDatabase { *; }
 -keep class com.civileg.app.db.AppDatabase { *; }
 -keep class com.civileg.app.ui.theme.ArabicUiTypographyKt { *; }
+-keep class com.civileg.app.domain.calculations.utils.CalculatorEngine { *; }
