@@ -11,7 +11,7 @@ import org.junit.Test
  * Column page sample (ECP 203-2025, fcu 25, fy 400, 300 x 300 unless stated, H 3.0 m, no moments):
  *  CASE1 input 700: factored 1050, design Pu = 1050 + 1.4 x 25 x 0.09 x 3.0 = 1059.45 kN, Eq 4-12-a needs As = (1059450 - 787500) / 259.25 = 1049 mm2.
  *  CASE2 input 800: design Pu 1209.45, As = (1209450 - 787500) / 259.25 = 1628 mm2 (the P-M diagram at e_min alone would give 1260).
- *  CASE3 250 x 250, input 1200: design Pu 1806.56, As = 4859 mm2 > the 4% limit (2500 mm2): the section cannot carry it, FAIL.
+ *  CASE3 250 x 250, input 1200: design Pu 1806.56, As = 4859 mm2 > the 4% limit (2500 mm2): the page stops with "No valid bar layout ... increase the section" and shows no result or drawing.
  *  CASE4 input change: back to the CASE1 input, the CASE2 steel text must be gone.
  */
 class ColumnSampleUiTest {
@@ -42,9 +42,13 @@ class ColumnSampleUiTest {
         }
         k.step("3-ecp-fail") {
             k.setField("Width (t) mm", "250"); k.setField("Depth (t) mm", "250")
-            k.setField("Axial Load Pu (kN)", "1200"); design("3")
-            k.expect("3", "4859")
-            k.export("3-ecp-failing", k.L("PDF Report"))
+            k.setField("Axial Load Pu (kN)", "1200")
+            k.tapClickable(k.L("Design Column Now"))
+            k.waitVisible(k.L("increase the section", substring = true), 30000)
+            k.toTop(); k.shot("3-viewall"); k.dump("3-result")
+            // Required steel exceeds the 4% maximum: the page stops with the layout error and draws nothing.
+            k.expect("3", "increase the section", "limit: 4 bars of dia 25")
+            k.expectAbsent("3", "Eq 4-12-a")
         }
         k.step("4-input-change") {
             k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
