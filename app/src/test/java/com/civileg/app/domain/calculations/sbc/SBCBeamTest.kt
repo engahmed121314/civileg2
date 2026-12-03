@@ -509,31 +509,34 @@ class SBCBeamTest {
     }
 }
 
-/** SBC 304-CR-2018 Table 25.4.2.2 (printed p.212) and Table 25.4.2.4 (printed p.213), hand values. */
+/**
+ * SBC 304-CR-2018 Table 25.4.2.2 "Other cases" row and Table 25.4.2.4 factors, hand values. The engine passes no bar spacing or cover, so it
+ * cannot claim the first row (k = 2.1 / 1.7); since commit 4c408625 it uses k = 1.4 (db <= 20 mm) and 1.1 (larger), the conservative row.
+ * Common inputs: fcu 25 -> f'c = 0.8 x 25 = 20, sqrt = 4.47214; fy 420; result rounded up to the next 25 mm by the engine.
+ */
 class SBCBeamDevelopmentLengthTableTest {
     private val engine = SBCBeam()
     private fun ld(db: Double, loc: BarLocation, coat: CoatingType) =
         engine.calculateDevelopmentLength(db, 420.0, 25.0, loc, coat)
 
-    // fcu 25 -> f'c = 20, sqrt = 4.4721; rounded up to 25 mm by the engine
-    @Test fun `Dia 20 uses the 2_1 divisor`() {
-        // 420 / (2.1 x 4.4721) x 20 = 894.4 -> 900 (before: 1104.9 -> 1125)
-        assertEquals(900.0, ld(20.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
+    @Test fun `Dia 20 uses the 1_4 divisor`() {
+        // 420 / (1.4 x 4.47214) x 20 = 1341.6 -> 1350 (the old first-row test value was 420 / (2.1 x 4.47214) x 20 = 894.4 -> 900)
+        assertEquals(1350.0, ld(20.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
     }
-    @Test fun `Dia 25 uses the 1_7 divisor and no size reduction`() {
-        // 420 / (1.7 x 4.4721) x 25 = 1381.1 -> 1400 (before: psi_s 0.8 gave 1104.9 -> 1125)
-        assertEquals(1400.0, ld(25.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
+    @Test fun `Dia 25 uses the 1_1 divisor and no size reduction`() {
+        // 420 / (1.1 x 4.47214) x 25 = 2134.6 -> 2150 (the old first-row test value was 420 / (1.7 x 4.47214) x 25 = 1381.1 -> 1400)
+        assertEquals(2150.0, ld(25.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
     }
     @Test fun `top bar psi_t 1_3 and epoxy psi_e 1_2`() {
-        assertEquals(1175.0, ld(20.0, BarLocation.TOP, CoatingType.UNCOATED), 1e-9)       // 894.4 x 1.3 = 1162.7
-        assertEquals(1075.0, ld(20.0, BarLocation.BOTTOM, CoatingType.EPOXY_COATED), 1e-9) // 894.4 x 1.2 = 1073.3
+        assertEquals(1750.0, ld(20.0, BarLocation.TOP, CoatingType.UNCOATED), 1e-9)       // 1341.6 x 1.3 = 1744.1
+        assertEquals(1625.0, ld(20.0, BarLocation.BOTTOM, CoatingType.EPOXY_COATED), 1e-9) // 1341.6 x 1.2 = 1610.0
     }
     @Test fun `galvanized is treated as uncoated with no extra factor`() {
-        assertEquals(900.0, ld(20.0, BarLocation.BOTTOM, CoatingType.GALVANIZED), 1e-9)
+        assertEquals(1350.0, ld(20.0, BarLocation.BOTTOM, CoatingType.GALVANIZED), 1e-9)
     }
     @Test fun `psi_t x psi_e product is capped at 1_7`() {
-        // 1.3 x 1.2 = 1.56 < 1.7, so no cap here: 894.4 x 1.56 = 1395.3 -> 1400
-        assertEquals(1400.0, ld(20.0, BarLocation.TOP, CoatingType.EPOXY_COATED), 1e-9)
+        // 1.3 x 1.2 = 1.56 < 1.7, so no cap bites here: 1341.6 x 1.56 = 2093.0 -> 2100
+        assertEquals(2100.0, ld(20.0, BarLocation.TOP, CoatingType.EPOXY_COATED), 1e-9)
     }
 
     @Test
