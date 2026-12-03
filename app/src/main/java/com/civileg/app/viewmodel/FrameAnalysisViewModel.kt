@@ -613,7 +613,7 @@ class FrameAnalysisViewModel @Inject constructor(
     fun addNodalLoad(nodeId: Int, fx: Double, fy: Double, mz: Double, loadCase: String) {
         recordUndo()
         val current = _nodalLoads.value?.toMutableList() ?: mutableListOf()
-        current.add(NodalLoad(nodeId, fx, fy, mz, loadCase))
+        current.add(NodalLoad(nodeId, fx, fy, mz, loadCase.trim().uppercase()))
         _nodalLoads.value = current
     }
 
@@ -636,7 +636,7 @@ class FrameAnalysisViewModel @Inject constructor(
     fun addMemberLoad(memberId: Int, loadType: MemberLoadType, value: Double, position: Double, loadCase: String) {
         recordUndo()
         val current = _memberLoads.value?.toMutableList() ?: mutableListOf()
-        current.add(MemberLoad(memberId, loadType, value, position, loadCase))
+        current.add(MemberLoad(memberId, loadType, value, position, loadCase.trim().uppercase()))
         _memberLoads.value = current
     }
 
@@ -679,7 +679,7 @@ class FrameAnalysisViewModel @Inject constructor(
                 nodeIds = nodeIds,
                 thicknessMm = thicknessMm,
                 loadKNm2 = loadKNm2,
-                loadCase = loadCase,
+                loadCase = loadCase.trim().uppercase(),
                 distribution = distribution
             )
         )

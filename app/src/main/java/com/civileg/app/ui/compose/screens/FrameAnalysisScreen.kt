@@ -1236,6 +1236,8 @@ private fun LoadsTab(
     var nlFx by remember { mutableStateOf("0") }
     var nlFy by remember { mutableStateOf("-10") }
     var nlMz by remember { mutableStateOf("0") }
+    var nlCase by remember { mutableStateOf("DL") }
+    var mlCase by remember { mutableStateOf("DL") }
 
     // Member load dialog state
     var mlMemberId by remember { mutableStateOf("") }
@@ -1339,6 +1341,14 @@ private fun LoadsTab(
                     Spacer(Modifier.height(4.dp))
                     OutlinedTextField(value = nlMz, onValueChange = { nlMz = it },
                         label = { AppText(stringResource(R.string.frame_load_mz)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
+                    AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row {
+                        for (lc in listOf("DL", "LL", "WL")) {
+                            FilterChip(selected = nlCase == lc, onClick = { nlCase = lc },
+                                label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -1348,7 +1358,7 @@ private fun LoadsTab(
                     style = AppButtonStyle.Text,
                     onClick = {
                         val nid = nlNodeId.toIntOrNull() ?: return@AppButton
-                        viewModel.addNodalLoad(nid, nlFx.toDoubleOrNull() ?: 0.0, nlFy.toDoubleOrNull() ?: 0.0, nlMz.toDoubleOrNull() ?: 0.0, "DL")
+                        viewModel.addNodalLoad(nid, nlFx.toDoubleOrNull() ?: 0.0, nlFy.toDoubleOrNull() ?: 0.0, nlMz.toDoubleOrNull() ?: 0.0, nlCase)
                         showNodalDialog = false
                     }
                 )
@@ -1389,6 +1399,14 @@ private fun LoadsTab(
                         OutlinedTextField(value = mlPosition, onValueChange = { mlPosition = it },
                             label = { AppText(stringResource(R.string.frame_load_position)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                     }
+                    Spacer(Modifier.height(4.dp))
+                    AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row {
+                        for (lc in listOf("DL", "LL", "WL")) {
+                            FilterChip(selected = mlCase == lc, onClick = { mlCase = lc },
+                                label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -1398,7 +1416,7 @@ private fun LoadsTab(
                     style = AppButtonStyle.Text,
                     onClick = {
                         val mid = mlMemberId.toIntOrNull() ?: return@AppButton
-                        viewModel.addMemberLoad(mid, mlType, mlValue.toDoubleOrNull() ?: 0.0, mlPosition.toDoubleOrNull() ?: 0.0, "DL")
+                        viewModel.addMemberLoad(mid, mlType, mlValue.toDoubleOrNull() ?: 0.0, mlPosition.toDoubleOrNull() ?: 0.0, mlCase)
                         showMemberDialog = false
                     }
                 )
