@@ -39,12 +39,13 @@ class ECPPileCapFactoredHandCheckTest {
 
     @Test fun shaftUsesLoadFactorNotGammaC() {
         // Nu = P*1.6 (was P*1.5 via the misused material factor GAMMA_C). D=600, P=2000, M=50:
-        // demand still below concrete+min, so the result is the 0.5% app minimum: 0.005*pi*600^2/4 = 1413.7 mm2
+        // demand still below concrete+min, so the result is the 0.6% app minimum borrowed from the
+        // column minimum (ECP 203-2025 6-4-7, printed p.6-55): 0.006*pi*600^2/4 = 1696.5 mm2
         val r = ECPPileFoundation().designPileReinforcement(
             com.civileg.app.domain.PileInput(axialLoad = 2000.0, pileDiameter = 600.0, momentLoad = 50.0, fcu = 30.0, fy = 400.0, fyp = 400.0),
             2000.0, 50.0
         )
-        assertEquals(1413.72, r.requiredLongitudinalArea, 0.1)
+        assertEquals(1696.46, r.requiredLongitudinalArea, 0.1)
         assertEquals(true, r.longitudinalArea >= r.requiredLongitudinalArea)
     }
 

@@ -136,6 +136,25 @@ object PileCapStatics {
             if (abs(l.piles[i].x) < halfX && abs(l.piles[i].y) < halfY) maxOf(r[i], 0.0) else 0.0
         }
 
+    /**
+     * Sum of the reactions inside the rectangle |x| < [halfX], |y| < [halfY] with the half-diameter fringe
+     * rule applied per axis (the linear rule of sectionShear): a pile centre dPile/2 or more inside the
+     * perimeter counts in full, dPile/2 or more outside not at all, linear between, and the per-axis factors
+     * multiply. Used where the code extends the one-way pile-fraction rule to the punching deduction.
+     */
+    fun reactionInsideFringed(l: Layout, r: List<Double>, halfX: Double, halfY: Double, dPile: Double): Double =
+        l.piles.indices.sumOf { i ->
+            fun fringe(half: Double, c: Double): Double {
+                val m = half - abs(c)  // > 0 inside the perimeter
+                return when {
+                    m >= dPile / 2.0 -> 1.0
+                    m <= -dPile / 2.0 -> 0.0
+                    else -> (m + dPile / 2.0) / dPile
+                }
+            }
+            maxOf(r[i], 0.0) * fringe(halfX, l.piles[i].x) * fringe(halfY, l.piles[i].y)
+        }
+
     fun hasUplift(r: List<Double>) = r.any { it < -1e-9 }
 
     /** Governing punching check of a pile through the cap (the pile pushes up through the cap, reaction = Vu). */
