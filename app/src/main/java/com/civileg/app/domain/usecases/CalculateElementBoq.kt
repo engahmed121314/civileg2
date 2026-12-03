@@ -150,13 +150,8 @@ class CalculateElementBoq @Inject constructor() {
         val concreteVolume = lxMm * lyMm * thickness / 1e9
         items += concreteItem("SLAB_CONC_001", "Solid slab ${spanX}m × ${spanY}m × ${thickness.toInt()}mm", concreteVolume, prices.concretePerM3, "V = Lx × Ly × t")
 
-        // 1.1 Drop Panels (if any)
-        // [PROFESSIONAL]: Assuming 1 drop panel per 25m2 if not specified
-        val numDrops = (lxMm * lyMm / 25e6).toInt()
-        val dropVol = numDrops * (2.0 * 2.0 * 0.10) // 2x2m, 10cm thick placeholder
-        if (numDrops > 0) {
-            items += concreteItem("SLAB_DROP_001", "Drop Panels ($numDrops pcs)", dropVol, prices.concretePerM3, "V = n × w × l × t_drop")
-        }
+        // No drop-panel row: a solid slab has none, and inventing one per 25 m² would add concrete that
+        // was never designed. Flat-slab drops follow the flat-slab path, not this one.
 
         // 2. حديد التسليح الرئيسي (اتجاه Lx — البحر القصير)
         val wasteFactor = 1.05 // Slabs typically have lower waste (5%)
@@ -490,8 +485,8 @@ class CalculateElementBoq @Inject constructor() {
 
         // 2. الخرسانة العادية (P.C. blinding)
         val pcThickness = 0.10 // 10cm P.C.
-        val pcArea = (length / 1000.0 + 0.2) * (width / 1000.0 + 0.2)
-        items += BoqItem("CFTG_PC_001", "Plain concrete (P.C.) blinding 10cm", BoqCategory.CONCRETE, "m²", pcArea, prices.concretePerM3 * 0.8)
+        val pcVolume = (length / 1000.0 + 0.2) * (width / 1000.0 + 0.2) * pcThickness
+        items += BoqItem("CFTG_PC_001", "Plain concrete (P.C.) blinding 10cm", BoqCategory.CONCRETE, "m³", pcVolume, prices.concretePerM3 * 0.8)
 
         // 3. الخرسانة المسلحة (R.C.)
         val concVolume = length * width * thickness / 1e9
@@ -508,6 +503,10 @@ class CalculateElementBoq @Inject constructor() {
         val bottomBarsY = (length / rebarSpacingY).toInt() + 1
         val bottomWeightY = bottomBarsY * barArea * width * 7850.0 / 1e12 * wasteFactor
         items += steelItem("CFTG_REINF_Y_001", "Combined footing bars Ø${rebarDia.toInt()}mm @ ${rebarSpacingY.toInt()}mm (Y-dir)", bottomWeightY, prices.steelPerTon)
+
+        // 5.1 Top mat: the design page schedules top reinforcement, but the saved record carries no
+        // top-bar data, so it is stated as NOT ASSESSED rather than invented. Zero quantity keeps it out of totals.
+        items += steelItem("CFTG_REINF_TOP_001", "Combined footing top mat reinforcement — NOT ASSESSED: top reinforcement is not in the saved record; not included in totals", 0.0, 0.0)
 
         // 6. الشدة الخشبية (الجوانب + السفل = 5 وجوه)
         val formArea = (2 * (length + width) * thickness + length * width) / 1e6
