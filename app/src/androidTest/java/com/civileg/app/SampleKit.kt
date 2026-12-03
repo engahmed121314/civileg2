@@ -355,4 +355,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         rule.waitForIdle()
     }
+    /** For pages whose card is on the Home tab and not in the Design Hub (the hub lists a fixed set of design pages). */
+    fun openFromHome(homeStringName: String) {
+        declineDonation()
+        tap(R_("nav_home"))
+        tap(R_(homeStringName))
+        rule.waitForIdle()
+    }
 }

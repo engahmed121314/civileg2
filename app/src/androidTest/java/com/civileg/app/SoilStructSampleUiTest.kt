@@ -37,7 +37,7 @@ class SoilStructSampleUiTest {
     }
 
     @Test fun soilStructureCases() {
-        k.open("home_soil_structure")
+        k.openFromHome("home_soil_structure") // the Design Hub has no card for this page; it is on the Home tab only
         k.step("setup") {
             k.setField("سماكة الأساس (mm)", "500"); k.setField("الوزن النوعي للتربة (kN/m³)", "18")
             k.setField("زاوية الاحتكاك (درجة)", "30"); k.setField("مقاومة الخرسانة fcu (MPa)", "25")
