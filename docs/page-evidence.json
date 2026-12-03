@@ -104,7 +104,8 @@
      ]
     }
    },
-   "input_change": []
+   "input_change": [],
+   "failures_file": false
   },
   "wallopening": {
    "title": "Wall openings",

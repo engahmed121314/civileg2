@@ -338,7 +338,11 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         try { tap(R_(homeStringName)) } catch (t: Throwable) {
             runCatching { shot("open-failed-" + homeStringName); dump("open-failed-" + homeStringName) }
             // Fallback: the card may merge title and subtitle into one node, defeating exact match.
-            tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true))
+            try { tap(L(localized(Locale.ENGLISH).getString(res(homeStringName)), substring = true)) } catch (t2: Throwable) {
+                // Last resort: the card's subtitle, tapped through its clickable card.
+                runCatching { shot("open-failed2-" + homeStringName); dump("open-failed2-" + homeStringName) }
+                tapClickable(L(localized(Locale.ENGLISH).getString(res(homeStringName + "_sub")), substring = true))
+            }
         }
         rule.waitForIdle()
     }

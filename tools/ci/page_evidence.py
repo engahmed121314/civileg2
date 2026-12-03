@@ -48,14 +48,15 @@ def main():
         mism = []
         for case, c in e["cases"].items():
             dt = "".join(text_of(f) for f in c.get("dump", []))
-            if c.get("dump"):
+            present = [f for f in c.get("dump", []) if ok(d, f)]
+            if present:  # a missing dump is reported once as MISSING, never as a content mismatch
                 for x in c.get("expect", []):
                     if norm(x) not in norm(dt): mism.append(f"{case}: expected text not in dump: {x}")
                 for x in c.get("forbid", []) + e.get("forbid", []):
                     if x in dt: mism.append(f"{case}: forbidden text present: {x}")
             pt = "".join(filter(None, (pdf_text(f) for f in c.get("pdf", []))))
             if c.get("pdf_expect") or c.get("pdf_forbid"):
-                if not pt: mism.append(f"{case}: PDF text unavailable")
+                if not pt and any(ok(d, f) for f in c.get("pdf", [])): mism.append(f"{case}: PDF text unavailable")
                 for x in c.get("pdf_expect", []):
                     if pt and norm(x) not in norm(pt): mism.append(f"{case}: expected text not in PDF: {x}")
                 for x in c.get("pdf_forbid", []):
@@ -76,11 +77,13 @@ def main():
             for f in ch.get("frames", []):
                 if not ok(d, f): state = "MISSING" if state != "NO-EFFECT" else state; missing.append(f)
             changes.append(state)
-        fl = (d / "failures.txt").read_text().strip() if (d / "failures.txt").is_file() else "no failures.txt"
+        if (d / "failures.txt").is_file(): fl = (d / "failures.txt").read_text().strip()
+        elif e.get("failures_file") is False: fl = "none"  # test has no SampleKit; an assertion failure fails the instrumentation run itself
+        else: fl = "no failures.txt"
         bad = bool(missing) or bool(mism) or any(s != "CHANGED" for s in changes) or fl not in ("none",)
         if e["status"] == "active" and bad: fail = True
         verdict = "OK" if (not bad and e["cases"]) else (e["status"].upper() if bad else "NO-CASE")
-        rows.append((page, e["title"], e["status"], len(have), len(missing), len(mism), ",".join(changes) or "-", fl.splitlines()[0][:60], verdict))
+        rows.append((page, e["title"], e["status"], len(have), len(missing), len(mism), ",".join(changes) or "-", (fl.splitlines() or [""])[0][:60] + (" (no failures.txt: asserts in-test)" if e.get("failures_file") is False and not (d / "failures.txt").is_file() else ""), verdict))
         report[page] = {"status": e["status"], "present": have, "missing": missing, "mismatches": mism, "input_change": changes, "failures": fl, "verdict": verdict}
 
     md = [f"# Page evidence, run {run_id}", "",
