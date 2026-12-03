@@ -340,7 +340,7 @@ object BbsGenerator {
     }
 
     /** What the solid slab schedule does not cover. Shown under the table; not a withheld quantity. */
-    fun slabBbsWithheld(lapsApplied: Boolean, crank: SlabCrank? = null): List<String> = listOf(
+    fun slabBbsWithheld(lapsApplied: Boolean, crank: SlabCrank? = null, oversizeEcpBarMm: Int? = null): List<String> = listOfNotNull(
         fsT(
             "تثبيت نهاية القضبان عند الركيزة غير مُدرج: طول القضيب هو بعد البلاطة ناقص الغطاء من الطرفين، وعرض الركيزة ليس مُدخلاً",
             "End anchorage at the support is not scheduled: the bar length is the panel dimension less the cover at both ends, and the support width is not an input"
@@ -355,6 +355,12 @@ object BbsGenerator {
                 "لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين",
                 "No laps in the weights: the 12 m stock limit and the splice lengths are not applied"
             ),
+        if (oversizeEcpBarMm != null)
+            fsT(
+                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203-2025 4-2-5-4-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
+                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
+            )
+        else null,
         if (crank != null)
             run {
                 val n1 = SlabBarDetailing.crankPointFromFaceMm(crank.clearSpanMm, crank.end1)

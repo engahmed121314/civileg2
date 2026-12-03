@@ -138,4 +138,17 @@ class SlabBarDetailingTest {
         assertTrue(plan.notes.any { it.contains("12") && it.contains("stock") })
         assertTrue(plan.scheduled.single().notes.any { it.contains("758") })
     }
+
+    @Test
+    fun `ecp refuses a lapped splice above 32 mm`() {
+        val ctx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0)
+        fun lap(dia: Int, c: SlabBarDetailing.CodeContext) =
+            SlabBarDetailing.plan(listOf(SlabBarDetailing.Group("01", dia, 10, SlabBarDetailing.Role.BOTTOM, 13000.0)), c).scheduled.single()
+        assertEquals(1, lap(32, ctx).lapCount)
+        val over = lap(36, ctx)
+        assertEquals(0, over.lapCount)
+        assertEquals(1, over.pieces.size)
+        assertTrue(over.notes.any { it.contains("exceeds 32 mm") })
+        assertEquals(1, lap(40, SlabBarDetailing.CodeContext(SlabBarDetailing.Code.SBC, 30.0, 420.0)).lapCount)
+    }
 }

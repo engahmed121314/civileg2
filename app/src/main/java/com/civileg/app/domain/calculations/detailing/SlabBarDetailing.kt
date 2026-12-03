@@ -51,6 +51,9 @@ object SlabBarDetailing {
     const val FIELD_CRANK_DIVISOR_EDGE = 7.0
     const val FIELD_CRANK_DIVISOR_INTERIOR = 5.0
 
+    /** ECP 203-2025 4-2-5-4-4-1 item ح (printed 4-59): above this diameter a lapped splice is not permitted. */
+    const val MAX_LAP_DIAMETER_MM_ECP = 32.0
+
     /** ECP 203-2025 4-2-5-4-4-1 clause c: 1.3 lb for the splice case this helper issues. */
     const val LAP_FACTOR = 1.3
 
@@ -226,8 +229,12 @@ object SlabBarDetailing {
         require(g.straightLengthMm > 0.0) { "group ${g.mark}: length must be positive" }
         require(g.stockLengthMm > 0.0) { "group ${g.mark}: stock length must be positive" }
 
-        val piecesAcross = ceil(g.straightLengthMm / g.stockLengthMm).toInt().coerceAtLeast(1)
-        val lapCount = piecesAcross - 1
+        // ECP 203-2025 4-2-5-4-4-1 item ح (printed 4-59): a bar over 32 mm may not be lap spliced; it is
+        // welded or mechanically coupled. The sheet refuses it, so the schedule must too: an oversize bar
+        // is issued as one piece and the withheld note says a welded or mechanical splice is required.
+        val lapRefused = ctx.code == Code.ECP && g.diameterMm > MAX_LAP_DIAMETER_MM_ECP
+        val piecesAcross = if (lapRefused) 1 else ceil(g.straightLengthMm / g.stockLengthMm).toInt().coerceAtLeast(1)
+        val lapCount = if (lapRefused) 0 else piecesAcross - 1
         val lap = if (lapCount > 0) lapLengthMm(ctx, g.diameterMm, g.role) else 0.0
         val cranked = if (g.crankRiseMm > 0.0) crankedCount(g.count, g.crankFraction) else 0
         val crankExtra = crankExtraMm(g.crankRiseMm)
@@ -263,6 +270,12 @@ object SlabBarDetailing {
                         "${fmt(spliceSpacingLimitMm(lap))} mm: stagger the splices when the spacing is larger"
                 )
             }
+        }
+        if (lapRefused) {
+            notes.add(
+                "Bar diameter ${g.diameterMm} mm exceeds 32 mm: NO lapped splice (ECP 203-2025 4-2-5-4-4-1 item ح); " +
+                    "weld or use a mechanical coupler, and the stock length no longer bounds this bar"
+            )
         }
         if (cranked > 0) {
             notes.add(
