@@ -83,7 +83,10 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         listedChecksFailed = !result.isSafe
     )
 
-fun flatSlabDrawingSummary(result: com.civileg.app.domain.FlatSlabResult): DrawingResultSummary =
+fun flatSlabDrawingSummary(
+    result: com.civileg.app.domain.FlatSlabResult,
+    designCode: com.civileg.app.domain.entities.DesignCode = com.civileg.app.domain.entities.DesignCode.ECP
+): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe,
         utilizationRatio = result.utilizationRatio,
@@ -104,7 +107,7 @@ fun flatSlabDrawingSummary(result: com.civileg.app.domain.FlatSlabResult): Drawi
         codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
-        designCodeLabel = if (result.code == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else result.code.version
+        designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version
     )
 
 fun stairDrawingSummary(result: CalculatorEngine.StairResult): DrawingResultSummary =
