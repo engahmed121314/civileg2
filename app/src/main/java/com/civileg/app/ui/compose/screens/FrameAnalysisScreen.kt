@@ -131,9 +131,11 @@ fun FrameAnalysisScreen(
         errorMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
+    val pillScope = rememberCoroutineScope()
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
         topBar = {
+          Column {
             TopAppBar(
                 title = {
                     AppText(
@@ -153,94 +155,45 @@ fun FrameAnalysisScreen(
                     containerColor = Color(0xFF1565C0),
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
-                ),
-                actions = {
-                    val scope = rememberCoroutineScope()
-                    Box {
-                        var showActionMenu by remember { mutableStateOf(false) }
-                        IconButton(onClick = { showActionMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Actions", tint = Color.White)
-                        }
-                        DropdownMenu(
-                            expanded = showActionMenu,
-                            onDismissRequest = { showActionMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_save_design)) },
-                                onClick = { showActionMenu = false; showSaveDesignDialog = true },
-                                leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }
-                            )
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_open_design)) },
-                                onClick = { showActionMenu = false; showOpenDesignDialog = true },
-                                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) }
-                            )
-                            var showTemplatesMenu by remember { mutableStateOf(false) }
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_templates)) },
-                                onClick = { showTemplatesMenu = true },
-                                leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null) }
-                            )
-                            DropdownMenu(
-                                expanded = showTemplatesMenu,
-                                onDismissRequest = { showTemplatesMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { AppText(stringResource(R.string.frame_simple_portal_desc)) },
-                                    onClick = {
-                                        showTemplatesMenu = false; showActionMenu = false
-                                        viewModel.loadSimplePortalFrame(6.0, 4.0, 20.0)
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { AppText(stringResource(R.string.frame_two_story_desc)) },
-                                    onClick = {
-                                        showTemplatesMenu = false; showActionMenu = false
-                                        viewModel.loadTwoStoryFrame(6.0, 4.0, 3.5, 15.0)
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { AppText(stringResource(R.string.frame_clear_all)) },
-                                onClick = { showActionMenu = false; viewModel.clearAll() },
-                                leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) }
-                            )
-                            if (result?.hasResults == true) {
-                                DropdownMenuItem(
-                                    text = { AppText(stringResource(R.string.frame_export_pdf)) },
-                                    onClick = {
-                                        showActionMenu = false
-                                        val inputs = viewModel.getStoredInputs()
-                                        scope.launch(Dispatchers.IO) {
-                                            try {
-                                                val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
-                                                    context, inputs.nodes, inputs.members, inputs.nodalLoads,
-                                                    inputs.memberLoads, inputs.settings, inputs.result,
-                                                    inputs.slabs, inputs.sceneView
-                                                )
-                                                withContext(Dispatchers.Main) {
-                                                    val uri = androidx.core.content.FileProvider.getUriForFile(
-                                                        context, "${context.packageName}.provider", file
-                                                    )
-                                                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                                        type = "application/pdf"
-                                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    }
-                                                    context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_report)))
-                                                }
-                                            } catch (e: Exception) {
-                                                withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
+                )
+            )
+            FramePillBar(
+                canRun = nodes.size >= 2 && members.isNotEmpty(),
+                hasResults = result?.hasResults == true,
+                onRun = { viewModel.solveFrame() },
+                onSave = { showSaveDesignDialog = true },
+                onOpen = { showOpenDesignDialog = true },
+                onTemplatePortal = { viewModel.loadSimplePortalFrame(6.0, 4.0, 20.0) },
+                onTemplateTwoStory = { viewModel.loadTwoStoryFrame(6.0, 4.0, 3.5, 15.0) },
+                onClearAll = { viewModel.clearAll() },
+                onExportPdf = {
+                    val scope = pillScope
+                                val inputs = viewModel.getStoredInputs()
+                                scope.launch(Dispatchers.IO) {
+                                    try {
+                                        val file = FrameAnalysisPdfExporter.generateFrameAnalysisPdf(
+                                            context, inputs.nodes, inputs.members, inputs.nodalLoads,
+                                            inputs.memberLoads, inputs.settings, inputs.result,
+                                            inputs.slabs, inputs.sceneView
+                                        )
+                                        withContext(Dispatchers.Main) {
+                                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                context, "${context.packageName}.provider", file
+                                            )
+                                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = "application/pdf"
+                                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                             }
+                                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.frame_share_report)))
                                         }
-                                    },
-                                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) }
-                                )
-                            }
-                        }
-                    }
+                                    } catch (e: Exception) {
+                                        withContext(Dispatchers.Main) { Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show() }
+                                    }
+                                }
                 }
             )
+          }
         },
         bottomBar = {
             // Diagram type selector (shown on Drawing tab when results exist)
@@ -676,24 +629,6 @@ private fun DrawingTab(
                 onMemberTap = { viewModel.setSelectedMember(it) },
                 viewMode = viewMode
             )
-
-            // Solve button (FAB)
-            if (nodes.size >= 2 && members.isNotEmpty()) {
-                FloatingActionButton(
-                    onClick = { viewModel.solveFrame() },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(16.dp),
-                    containerColor = Color(0xFF1565C0),
-                    contentColor = Color.White
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.PlayArrow, stringResource(R.string.frame_solve))
-                        Spacer(modifier = Modifier.height(2.dp))
-                        AppText(stringResource(R.string.frame_solve), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
 
             // Info card
             Card(
@@ -1793,5 +1728,81 @@ private fun ResultsTabPreview() {
                 FrameMember(id = 1, nodeI = 1, nodeJ = 2, name = "Beam 1")
             )
         )
+    }
+}
+
+
+/**
+ * Icon pill row under the title bar. Run is first. Every action the old overflow menu had is here,
+ * with the same handlers; Export PDF shows only when there are results, as the menu item did.
+ */
+@Composable
+private fun FramePillBar(
+    canRun: Boolean,
+    hasResults: Boolean,
+    onRun: () -> Unit,
+    onSave: () -> Unit,
+    onOpen: () -> Unit,
+    onTemplatePortal: () -> Unit,
+    onTemplateTwoStory: () -> Unit,
+    onClearAll: () -> Unit,
+    onExportPdf: () -> Unit
+) {
+    Surface(color = Color(0xFFE3F2FD)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AssistChip(
+                onClick = onRun,
+                enabled = canRun,
+                label = { AppText(stringResource(R.string.frame_solve), fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            AssistChip(
+                onClick = onSave,
+                label = { AppText(stringResource(R.string.frame_pill_save), fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            AssistChip(
+                onClick = onOpen,
+                label = { AppText(stringResource(R.string.frame_pill_open), fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            Box {
+                var showTemplates by remember { mutableStateOf(false) }
+                AssistChip(
+                    onClick = { showTemplates = true },
+                    label = { AppText(stringResource(R.string.frame_pill_templates), fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                DropdownMenu(expanded = showTemplates, onDismissRequest = { showTemplates = false }) {
+                    DropdownMenuItem(
+                        text = { AppText(stringResource(R.string.frame_simple_portal_desc)) },
+                        onClick = { showTemplates = false; onTemplatePortal() }
+                    )
+                    DropdownMenuItem(
+                        text = { AppText(stringResource(R.string.frame_two_story_desc)) },
+                        onClick = { showTemplates = false; onTemplateTwoStory() }
+                    )
+                }
+            }
+            AssistChip(
+                onClick = onClearAll,
+                label = { AppText(stringResource(R.string.frame_clear_all), fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            if (hasResults) {
+                AssistChip(
+                    onClick = onExportPdf,
+                    label = { AppText(stringResource(R.string.frame_export_pdf), fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+            }
+        }
     }
 }
