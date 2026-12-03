@@ -247,7 +247,15 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleFreeDebug assemblePlayDebug --no-daemon
 
-      # APK artifacts are intentionally not uploaded: installable builds are not distributed from CI.
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: civileg2-debug
+          path: |
+            app/build/outputs/apk/free/debug/*.apk
+            app/build/outputs/apk/play/debug/*.apk
+          retention-days: 7
+          if-no-files-found: error
 
 
   # --- Job 4: Compose UI tests on an emulator -------------------------------
