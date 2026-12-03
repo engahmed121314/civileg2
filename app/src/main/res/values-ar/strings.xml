@@ -131,8 +131,8 @@
     <string name="axial_load_label">الحمل المحوري (Pu):</string>
     <string name="moment_x_label">عزم X:</string>
     <string name="moment_y_label">عزم Y:</string>
-    <string name="span_x_label">البحر Lx (m):</string>
-    <string name="span_y_label">البحر Ly (m):</string>
+    <string name="span_x_label">البحر Lx محور لمحور (م):</string>
+    <string name="span_y_label">البحر Ly محور لمحور (م):</string>
     <string name="thickness_label">السمك (t):</string>
     <string name="bottom_reinforcement">تسليح سفلي</string>
     <string name="top_reinforcement">تسليح علوي</string>
@@ -752,7 +752,7 @@
     <string name="fs_drop_size_y">طول السقوط Y (مم)</string>
     <string name="fs_materials_section">خصائص المواد</string>
     <string name="fs_fcu">f\'cu (MPa)</string>
-    <string name="fs_fc">f\'c (MPa)</string>
+    <string name="fs_fc">f\'c (ميجاباسكال)</string>
     <string name="fs_fy">fy (MPa)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>
@@ -2774,6 +2774,14 @@
     <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
+    <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
+    <string name="slab_sup_unspec">غير محدد</string>
+    <string name="slab_sup_simple">بسيط الارتكاز</string>
+    <string name="slab_sup_one_end">مستمرة من ناحية واحدة</string>
+    <string name="slab_sup_both_ends">مستمرة من ناحيتين</string>
+    <string name="slab_sup_hint">يحدد الاستغناء عن حساب الترخيم (البحر الخالص/السمك 25/28/31، المعادلة 4-81) والسمك الأدنى (L/30، L/35، L/40). التحليل يبقى بلاطة بسيطة الارتكاز: لا يُصمم عزم سالب عند الركائز. «غير محدد» يعني عدم تطبيق الاستغناء.</string>
+    <string name="slab_crank_toggle">تكريب نصف قضبان الفرش عند الركائز (45°)</string>
+    <string name="slab_crank_hint">الجزء المكسوح هو تسليح الغطاء فوق الركيزة، وشبكة الغطاء المصممة تبقى مستقيمة. الخيار مغلق افتراضياً: تشغيله يضيف الكسحة إلى أطوال القطع والأوزان.</string>
     <string name="slab_boq_title">حصر كميات البلاطة</string>
     <string name="stp_slab_title">خطوات حساب البلاطة</string>
     <string name="steel_soil_bearing" formatted="false">تحمل التربة المسموح (kN/m²) - مطلوب لحجم القاعدة</string>

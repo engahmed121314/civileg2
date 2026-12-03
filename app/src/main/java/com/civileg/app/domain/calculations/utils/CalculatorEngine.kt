@@ -1813,7 +1813,7 @@ class CalculatorEngine @Inject constructor(
         )
     }
 
-    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null): SlabResult {
+    fun designSlab(lx: Double, ly: Double, deadLoad: Double, liveLoad: Double, fcu: Double, fy: Double, ts: Double, preferredDiameter: Int, code: DesignCode, type: SlabType = SlabType.SOLID, prestressForce: Double = 0.0, dropPanelThickness: Double = 0.0, columnSize: Double = 400.0, openingWidth: Double = 0.0, openingLength: Double = 0.0, ribWidth: Double = 100.0, ribSpacing: Double = 500.0, exposureClass: Int = 1, deflectionConditionsConfirmed: Boolean = false, unitPriceConcrete: Double? = null, unitPriceSteel: Double? = null, supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED): SlabResult {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
         InputGuard.positive("fcu", fcu)
@@ -2056,9 +2056,14 @@ class CalculatorEngine @Inject constructor(
             val flexureSafe = mainProvided >= mainRequired - 1e-6
             val shearSafe = vu <= mainRes.shearCapacity
             // SBC/ACI: Table 7.3.1.1 is an exemption from the deflection calculation (7.3.1.1), not a pass/fail limit; ECP keeps its 6-2-1-2-1 minimum.
-            val thicknessSafe = sbcAci || ts >= mainRes.minThickness
+            // ECP 203-2025 6-2-1-2-1: a DECLARED support condition carries its own span/thickness ratio
+            // (L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, printed 6-4).
+            // Undeclared keeps the engine's simply-supported value; nothing is presumed.
+            val declaredMinT = if (isEcp && !isTwoWay && supportCondition != com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
+                ECPSlab.minSlabThickness(shortSpan, supportCondition) else mainRes.minThickness
+            val thicknessSafe = sbcAci || ts >= declaredMinT
             // Serviceability: a check that is required but not implemented is NOT ASSESSED (incomplete), never a pass; a known numeric failure still outranks it.
-            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed)
+            val defl = if (isEcp) ECPSlab.deflectionExemption(!isTwoWay, shortSpan, longSpan, ts, fy, liveLoad, deflectionConditionsConfirmed, supportCondition)
                 else sbcSb.deflectionExemption(!isTwoWay, if (isTwoWay) shortSpan else shortSpan, ts, fy, deflectionConditionsConfirmed)
             // SBC/ACI crack control is the spacing limit (checked below), so no separate exemption row.
             val crack = if (isEcp) ECPSlab.crackExemption(exposureClass, fy, liveLoad, ts) else null
@@ -2068,7 +2073,11 @@ class CalculatorEngine @Inject constructor(
                 if (crack != null) add(DesignSafetyCheck(if (crack.exempt) "Cracking (check exempt)" else "Cracking (required, NOT ASSESSED)", crack.value, crack.limit, crack.unit, crack.exempt, notAssessed = !crack.exempt))
             }
             val serviceNotes = buildList {
-                add("Supports: all edges simply supported (continuous or fixed edges are not supported on this page); no support top steel is designed")
+                add(
+                    if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
+                        "Support condition: not declared. The analysis is the simply-supported one-way strip (M+ = wl²/8, ECP 203-2025 Eq 6-4a); the Table 4-10 deflection waiver is off and the 6-2-1-2-1 minimum thickness keeps its simply-supported value. No support top steel is designed"
+                    else "Support condition (declared): ${com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.label(supportCondition)}. It drives the Table 4-10 deflection waiver (clear span/t 25/28/31, Eq 4-81, printed 4-60), the 6-2-1-2-1 minimum thickness (L/30, L/35, L/40, printed 6-4) and the crank ends. The ANALYSIS is still the simply-supported one-way strip: M+ = wl²/8 (Eq 6-4a) and NO support negative moment is designed (Eq 6-4b/6-4c are not implemented), so no support top steel follows from this selection"
+                )
                 if (defl != null) add("Deflection: " + (if (defl.exempt) "check exempt, " else "check required, NOT ASSESSED, ") + defl.text)
                 if (crack != null) add("Cracking: " + crack.text)
                 if (sbcAci) {
@@ -2101,7 +2110,7 @@ class CalculatorEngine @Inject constructor(
                 CalculationStep(
                     stepNumber = 3, title = if (sbcAci) "Deflection exemption (Table 7.3.1.1)" else "Minimum Thickness",
                     formula = if (sbcAci) "h ≥ l/20·(0.4 + fy/700) exempts the deflection calculation (7.3.1.1, 7.3.1.1.1)" else "ts ≥ hmin (code deflection limit)",
-                    formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(mainRes.minThickness)} mm",
+                    formulaWithValues = "ts = ${"%.0f".format(ts)} mm vs hmin = ${"%.0f".format(declaredMinT)} mm",
                     result = if (sbcAci) (if (defl.exempt) "exempt" else "NOT ASSESSED (deflection calculation required)") else if (thicknessSafe) "OK" else "Thickness insufficient", unit = "mm",
                     codeReference = ref, isPass = thicknessSafe,
                     status = if (sbcAci && !defl.exempt) StepStatus.WARNING else if (thicknessSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
@@ -2149,12 +2158,12 @@ class CalculatorEngine @Inject constructor(
                 steelWeight = steelW,
                 cost = costVal,
                 unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
-                minThickness = mainRes.minThickness,
+                minThickness = declaredMinT,
                 safetyChecks = listOf(
                     DesignSafetyCheck("Flexure (main)", mainProvided, mainRequired, "mm²/m", flexureSafe),
                     DesignSafetyCheck("Flexure (secondary)", secondaryProvided, secondaryRequired, "mm²/m", secondarySafe),
                     DesignSafetyCheck("Shear", vu, mainRes.shearCapacity, "kN/m", shearSafe),
-                ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, mainRes.minThickness, "mm", thicknessSafe))) +
+                ) + (if (sbcAci) emptyList() else listOf(DesignSafetyCheck("Min Thickness", ts, declaredMinT, "mm", thicknessSafe))) +
                 (if (sbcAci && !isTwoWay) listOf(DesignSafetyCheck("Bar spacing (SBC 7.7.2.3, Table 24.3.2)", mainSpacing, maxSpacing, "mm", mainSpacing <= maxSpacing + 1e-9)) else emptyList()) + (if (topMeshReq > 0.0) listOf(DesignSafetyCheck("Top mesh (t > 160 mm)", topMeshProv, topMeshReq, "mm²/m", topMeshSafe)) else emptyList()) + serviceChecks,
                 suggestions = (if (domainCode == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + mainRes.warnings + mainRes.codeNotes + serviceNotes,
                 serviceabilityAssessed = serviceabilityDone,

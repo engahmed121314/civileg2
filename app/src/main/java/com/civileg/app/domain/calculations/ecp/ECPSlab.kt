@@ -43,6 +43,37 @@ class ECPSlab(private val coverMm: Double = 20.0, private val barDiaMm: Double =
          * One-way, simply supported solid slab: Ln/t <= 25 (Table 4-10), DIVIDED by (0.40 + fy/700) (Eq 4-81, item b: "the table values are divided by the factor"; factor = 1.0 at fy 420), fy <= 500.
          * Two-way, simply supported (beta_p = 0): t >= max(100 mm, a(0.85 + fy/1600) / (15 + 25/(b/a) + 10 beta_p)) (Eq 4-82), a = short span, b = long span.
          */
+        /**
+         * ECP 203-2025 6-2-1-2-1 minimum thickness for the DECLARED support condition (printed 6-4):
+         * L/30 simply supported, L/35 continuous one end, L/40 continuous both ends, floor 80 mm.
+         * Throws for a condition with no implemented rule (cantilever, undeclared): no ratio is invented.
+         */
+        fun minSlabThickness(spanMm: Double, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Double {
+            val ratio = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.minThicknessRatio(condition)
+                ?: throw IllegalArgumentException("Minimum thickness: no ECP 203-2025 6-2-1-2-1 rule for $condition")
+            return max(spanMm / ratio, com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.MIN_THICKNESS_FLOOR_MM)
+        }
+
+        /**
+         * The same waiver for a DECLARED support condition: Table 4-10 solid-slab row 25/28/31/10
+         * (printed 4-60) divided by Eq 4-81. An undeclared condition does not get a row.
+         */
+        fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean, condition: com.civileg.app.domain.calculations.base.SlabSupportCondition): Exemption {
+            if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
+            if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")
+            if (fy > 500.0) return Exemption(false, 0.0, 0.0, "", "fy > 500 N/mm2 (Table 4-10 note b)")
+            if (!oneWay) return deflectionExemption(false, shortSpanMm, longSpanMm, thicknessMm, fy, liveLoad, conditionsConfirmed)
+            val deemed = com.civileg.app.domain.calculations.base.SolidSlabDeemedToSatisfy.ecp(
+                shortSpanMm, thicknessMm, fy, condition,
+                if (condition == com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED)
+                    com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.UNDECLARED
+                else com.civileg.app.domain.calculations.base.DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
+            )
+            val spanCap = if (condition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
+            if (shortSpanMm > spanCap) return Exemption(false, 0.0, 0.0, "", "span > ${"%.0f".format(spanCap / 1000.0)} m (Table 4-10 note d)")
+            return Exemption(deemed.safe, shortSpanMm / thicknessMm, 0.0, "L/t", deemed.summary)
+        }
+
         fun deflectionExemption(oneWay: Boolean, shortSpanMm: Double, longSpanMm: Double, thicknessMm: Double, fy: Double, liveLoad: Double, conditionsConfirmed: Boolean): Exemption {
             if (!conditionsConfirmed) return Exemption(false, 0.0, 0.0, "", "exemption conditions not confirmed (normal building, uniform non-heavy loads, no deflection-sensitive elements, 4-3-1-3-1 items c and d)")
             if (liveLoad > 5.0) return Exemption(false, 0.0, 0.0, "", "live load > 5 kN/m2 (4-3-1-3-1 item a)")

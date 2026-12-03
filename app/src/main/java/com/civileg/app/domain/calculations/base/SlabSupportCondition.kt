@@ -147,3 +147,70 @@ object HordiDeemedToSatisfy {
             "APPROXIMATE (not a code acceptance: the beam table is applied to a joist; SBC 304-CR-2018 9.8.1 does not state that): l/h = ${String.format("%.1f", ratio)} vs limit ${String.format("%.1f", limit)} (declared normalweight concrete; SBC 304-CR-2018 Table 9.3.1.1, ${label(cond)}, 9.3.1.1.1 factor ${String.format("%.3f", factor)})", computed = true)
     }
 }
+
+/** Code-grounded deemed-to-satisfy deflection and minimum-thickness values for ONE-WAY SOLID SLABS.
+ *
+ * Table 4-10 (ECP 203-2025, printed 4-60): clear span / TOTAL depth for solid slabs
+ * (البلاطات المصمتة): simply supported 25, continuous one end 28, continuous both ends 31,
+ * cantilever 10. Eq [4-81] on the same page: for a steel grade other than fy 420 with
+ * fy <= 500 the table values are DIVIDED by (0.40 + fy/700); above fy 500 the table does not
+ * apply and the deflection must be computed (note ب). Notes ج/د: no element damaged by
+ * deflection, spans <= 6 m (cantilevers <= 2 m), no heavy or irregular loads.
+ *
+ * 6-2-1-2-1 (printed 6-4): t_min = L/30 simply supported, L/35 continuous one end,
+ * L/40 continuous both ends, L the EFFECTIVE span, not less than 80 mm for static loads
+ * (120 mm under dynamic or moving loads, which this object does not decide).
+ *
+ * UNSPECIFIED never presumes a case: no row is applied and the caller is told so. */
+object SolidSlabDeemedToSatisfy {
+
+    fun label(cond: SlabSupportCondition): String = HordiDeemedToSatisfy.label(cond)
+
+    /** ECP 203-2025 Table 4-10 solid-slab row, clear span / total depth. Null = no case declared. */
+    fun table410Base(cond: SlabSupportCondition): Double? = when (cond) {
+        SlabSupportCondition.SIMPLY_SUPPORTED -> 25.0
+        SlabSupportCondition.ONE_END_CONTINUOUS -> 28.0
+        SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> 31.0
+        SlabSupportCondition.CANTILEVER -> 10.0
+        SlabSupportCondition.UNSPECIFIED -> null
+    }
+
+    /** ECP 203-2025 6-2-1-2-1 span/thickness divisor. Null = no case declared (and no cantilever rule implemented). */
+    fun minThicknessRatio(cond: SlabSupportCondition): Double? = when (cond) {
+        SlabSupportCondition.SIMPLY_SUPPORTED -> 30.0
+        SlabSupportCondition.ONE_END_CONTINUOUS -> 35.0
+        SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> 40.0
+        SlabSupportCondition.CANTILEVER, SlabSupportCondition.UNSPECIFIED -> null
+    }
+
+    /** ECP 203-2025 6-2-1-2-1 floor on a solid slab, mm: 80 for static loads. */
+    const val MIN_THICKNESS_FLOOR_MM = 80.0
+
+    /** Table 4-10 + Eq [4-81] waiver for a one-way solid slab. [clearSpanMm] is the clear span the table is written in. */
+    fun ecp(clearSpanMm: Double, thicknessMm: Double, fy: Double, cond: SlabSupportCondition,
+            loading: DeflectionLoadingApplicability): DeemedToSatisfy {
+        if (cond == SlabSupportCondition.UNSPECIFIED) {
+            return DeemedToSatisfy(false, true, "support condition not declared — Table 4-10 row not presumed; select the actual support system (ECP 203-2025 4-3-1-3-4)")
+        }
+        if (loading == DeflectionLoadingApplicability.UNDECLARED) {
+            return DeemedToSatisfy(false, true, "ordinary-loading / no-damage-sensitive-elements applicability not declared (Table 4-10 notes ج/د) — waiver not performed")
+        }
+        if (loading == DeflectionLoadingApplicability.SENSITIVE_OR_IRREGULAR) {
+            return DeemedToSatisfy(false, true, "Table 4-10 inapplicable to deflection-sensitive or irregular loading (notes ج/د) — detailed deflection calculation required")
+        }
+        val spanCapMm = if (cond == SlabSupportCondition.CANTILEVER) 2000.0 else 6000.0
+        if (clearSpanMm > spanCapMm) {
+            return DeemedToSatisfy(false, true, "clear span ${"%.0f".format(java.util.Locale.US, clearSpanMm)} mm exceeds Table 4-10 applicability (${"%.0f".format(java.util.Locale.US, spanCapMm)} mm, note د) — detailed deflection calculation required")
+        }
+        if (fy > 500.0) {
+            return DeemedToSatisfy(false, true, "fy ${"%.0f".format(java.util.Locale.US, fy)} N/mm² exceeds 500: Table 4-10 does not apply (note ب) — detailed deflection calculation required")
+        }
+        val base = table410Base(cond) ?: return DeemedToSatisfy(false, true, "unreachable: gated above")
+        val factor = 0.40 + fy / 700.0
+        val limit = base / factor
+        val ratio = clearSpanMm / thicknessMm
+        return DeemedToSatisfy(true, ratio <= limit,
+            "clear span/t = ${"%.2f".format(java.util.Locale.US, ratio)} vs limit ${"%.2f".format(java.util.Locale.US, limit)} " +
+                "(ECP 203-2025 Table 4-10 solid slabs, ${label(cond)}, ${"%.0f".format(java.util.Locale.US, base)} divided by Eq 4-81 factor ${"%.4f".format(java.util.Locale.US, factor)})")
+    }
+}

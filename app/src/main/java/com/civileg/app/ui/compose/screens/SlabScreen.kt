@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
+import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.SlabLapContext
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
@@ -65,6 +67,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,6 +116,13 @@ fun SlabScreen(
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     var expandedType by remember { mutableStateOf(false) }
     var expandedCode by remember { mutableStateOf(false) }
+    // Field crank (takreeb) option for the solid slab schedule. Off by default: no existing design
+    // silently gains steel.
+    var slabCrankOn by remember { mutableStateOf(false) }
+    // Declared support system. UNSPECIFIED means the user stated none: the page presumes nothing and
+    // the Table 4-10 waiver stays off.
+    var slabSupportCondition by remember { mutableStateOf(SlabSupportCondition.UNSPECIFIED) }
+    LaunchedEffect(slabCrankOn) { viewModel.setCrankBottomBars(slabCrankOn) }
     
     val result by viewModel.result.observeAsState()
     val solved by viewModel.solvedInputs.observeAsState()
@@ -359,6 +369,24 @@ fun SlabScreen(
                                 }
                             }
                         }
+                        if (selectedCode == DesignCode.ECP) {
+                            AppText(stringResource(R.string.slab_support_condition), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    SlabSupportCondition.UNSPECIFIED to R.string.slab_sup_unspec,
+                                    SlabSupportCondition.SIMPLY_SUPPORTED to R.string.slab_sup_simple,
+                                    SlabSupportCondition.ONE_END_CONTINUOUS to R.string.slab_sup_one_end,
+                                    SlabSupportCondition.BOTH_ENDS_CONTINUOUS to R.string.slab_sup_both_ends
+                                ).forEach { (cond, labelRes) ->
+                                    FilterChip(
+                                        selected = slabSupportCondition == cond,
+                                        onClick = { slabSupportCondition = cond; viewModel.clearResult() },
+                                        label = { AppText(stringResource(labelRes)) }
+                                    )
+                                }
+                            }
+                            AppText(stringResource(R.string.slab_sup_hint), style = MaterialTheme.typography.bodySmall)
+                        }
                         run {  // all codes: the user answer feeds the ECP 4-3-1-3-1 and the SBC/ACI 7.3.1.1 deflection exemptions
                             AppText(stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc), style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -513,7 +541,8 @@ fun SlabScreen(
                             exposureClass = exposureClass,
                             deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                             unitPriceConcrete = checked.valueOrNull("priceConcrete"),
-                            unitPriceSteel = checked.valueOrNull("priceSteel")
+                            unitPriceSteel = checked.valueOrNull("priceSteel"),
+                            supportCondition = slabSupportCondition
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -540,16 +569,61 @@ fun SlabScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.stp_slab_title)) }
 
+                    // Lap and stock-length context for the schedule: null when a grade is missing, and
+                    // then the withheld note under the table says the laps are not applied.
+                    val solLapContext = SlabLapContext.of(sol.code, sol.fcu, sol.fy, sol.ts)
+                    val solCrank = if (slabCrankOn && res.coverMm > 0.0) BbsGenerator.slabCrank(
+                        thicknessMm = res.thickness,
+                        coverMm = res.coverMm,
+                        barDiaMm = res.reinforcementMain.diameter,
+                        // Clear span = the panel span less the declared support width; a blank support
+                        // width leaves the full span, and the withheld note prints the value used.
+                        clearSpanMm = sol.lx * 1000.0 - sol.columnSize.coerceAtLeast(0.0),
+                        // The page has no support-condition input yet, so no continuity is presumed:
+                        // both ends are treated as edge supports (the L_clear/7 crank point).
+                        supportCondition = slabSupportCondition
+                    ) else null
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(checked = slabCrankOn, onCheckedChange = { slabCrankOn = it })
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    AppText(stringResource(R.string.slab_crank_toggle), fontWeight = FontWeight.Bold)
+                                }
+                                AppText(stringResource(R.string.slab_crank_hint), fontSize = AppFontSize.Small)
+                            }
+                        }
+                    }
                     val bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs(
                             mark = "S1",
                             result = res,
                             lxMm = (sol.lx) * 1000.0,
-                            lyMm = (sol.ly) * 1000.0
+                            lyMm = (sol.ly) * 1000.0,
+                            // The cover the engine designed d with; 25 mm only when the result carries none.
+                            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
+                            lapContext = solLapContext,
+                            crank = solCrank
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }
+                        item {
+                            AppText(
+                                BbsGenerator.slabBbsWithheld(
+                                    lapsApplied = solLapContext != null,
+                                    crank = solCrank,
+                                    // ECP 4-2-5-4-4-1 item ح: a bar over 32 mm is welded or coupled, never lapped.
+                                    oversizeEcpBarMm = if (sol.code == DesignCode.ECP) listOf(
+                                        res.reinforcementMain.diameter,
+                                        res.reinforcementSecondary.diameter,
+                                        res.topMeshBar.diameter
+                                    ).firstOrNull { it > 32 } else null
+                                ).joinToString("; "),
+                                fontSize = AppFontSize.Small, color = Color(0xFFF57C00)
+                            )
+                        }
                     }
 
                     val boqRows = runCatching {

@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResul
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import kotlinx.parcelize.Parcelize
 import kotlin.math.*
@@ -193,17 +194,68 @@ object BbsGenerator {
     }
 
     /**
-     * Generates a Bar Bending Schedule for a designed slab panel.
+     * Field crank (takreeb) of a solid slab, as the page declares it. Half the bottom (farmat) bars of
+     * each direction crank up at both supports at 45 deg and their up-leg is the top steel over the
+     * support; the designed top mesh stays straight and covers the panel between supports.
      *
-     * Main bars run along the short span [lxMm] and are distributed across [lyMm];
-     * secondary bars run along the long span. Both use 9d hooks at each end.
+     * @param riseMm slab thickness less two covers less one bar diameter: the bottom-layer centreline to
+     * the top-layer centreline. The caller states it; nothing is assumed here.
+     * @param clearSpanMm clear span between support faces, used for the crank-point note.
+     * @param end1 / end2 which kind of support each end is: the crank point sits L_clear/7 from the
+     * support face at an edge panel and L_clear/5 at an interior one.
+     */
+    data class SlabCrank(
+        val riseMm: Double,
+        val clearSpanMm: Double,
+        val end1: SlabBarDetailing.PanelEnd,
+        val end2: SlabBarDetailing.PanelEnd,
+        val fraction: Double = 0.5
+    )
+
+    /**
+     * Crank geometry for a solid slab panel, or null when it does not apply: a rise that is not positive
+     * (thickness too small for two covers and a bar) or a cantilever span, whose bottom bars do not crank
+     * at a free end. The rise is the page's thickness, cover and bar diameter; nothing is defaulted.
+     */
+    fun slabCrank(
+        thicknessMm: Double,
+        coverMm: Double,
+        barDiaMm: Int,
+        clearSpanMm: Double,
+        supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition
+    ): SlabCrank? {
+        if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER) return null
+        if (clearSpanMm <= 0.0) return null
+        val rise = thicknessMm - 2 * coverMm - barDiaMm
+        if (rise <= 0.0) return null
+        val edge = SlabBarDetailing.PanelEnd.EDGE
+        val interior = SlabBarDetailing.PanelEnd.INTERIOR
+        val (e1, e2) = when (supportCondition) {
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.ONE_END_CONTINUOUS -> edge to interior
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> interior to interior
+            else -> edge to edge
+        }
+        return SlabCrank(rise, clearSpanMm, e1, e2)
+    }
+
+    /**
+     * Generates a Bar Bending Schedule for a designed solid slab panel.
+     *
+     * Main bars run along the short span [lxMm] and are distributed across [lyMm]; secondary bars run
+     * along the long span; the designed top mesh, when the engine issued one, is scheduled in both
+     * directions. A bar is the panel dimension less the cover at both ends: no hook or bend allowance is
+     * added (the flat 9 phi allowance this schedule used to add had no verified clause behind it), and
+     * end anchorage at the support is not issued. With a [lapContext] a bar longer than one 12 m stock
+     * bar is cut into pieces and spliced with lap = 1.3 lb.
      */
     fun generateSlabBbs(
         mark: String,
         result: SlabResult,
         lxMm: Double,
         lyMm: Double,
-        coverMm: Double = 25.0
+        coverMm: Double = 25.0,
+        lapContext: SlabBarDetailing.CodeContext? = null,
+        crank: SlabCrank? = null
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("panelLength", lxMm)
@@ -215,38 +267,115 @@ object BbsGenerator {
         InputGuard.positive("secondarySpacing", result.reinforcementSecondary.spacing)
         InputGuard.require(lxMm > 2 * coverMm && lyMm > 2 * coverMm, "Slab panel must be larger than twice the cover")
 
-        val entries = mutableListOf<BbsEntry>()
+        /** One bar group of the panel: mark, bar, how many, and the length it develops. */
+        data class Row(val barMark: String, val diameter: Int, val count: Int, val lengthMm: Double, val top: Boolean)
 
+        val rows = mutableListOf<Row>()
         val mainDia = result.reinforcementMain.diameter
         val mainSpacing = result.reinforcementMain.spacing
         val mainCount = (((lyMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
-        val mainLength = (lxMm - 2 * coverMm) + 2 * 9 * mainDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "01",
-                diameter = mainDia, shapeCode = 0, count = mainCount,
-                lengthA = lxMm - 2 * coverMm,
-                totalLengthPerBar = mainLength,
-                totalWeightKg = mainCount * mainLength / 1000.0 * (mainDia.toDouble().pow(2) / 162.0)
-            )
-        )
+        rows.add(Row("01", mainDia, mainCount, lxMm - 2 * coverMm, false))
 
         val secDia = result.reinforcementSecondary.diameter
         val secSpacing = result.reinforcementSecondary.spacing
         val secCount = (((lxMm - 2 * coverMm) / secSpacing).toInt() + 1).coerceAtLeast(1)
-        val secLength = (lyMm - 2 * coverMm) + 2 * 9 * secDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "02",
-                diameter = secDia, shapeCode = 0, count = secCount,
-                lengthA = lyMm - 2 * coverMm,
-                totalLengthPerBar = secLength,
-                totalWeightKg = secCount * secLength / 1000.0 * (secDia.toDouble().pow(2) / 162.0)
-            )
+        rows.add(Row("02", secDia, secCount, lyMm - 2 * coverMm, false))
+
+        // The designed top mesh (ECP 203-2025 6-2-1-2-3 item 9, issued by the engine as topMeshBar for
+        // t > 160 mm) was missing from this schedule: the page showed it in the result and the table
+        // omitted it. Both directions, full panel length, as the engine's mesh covers the panel.
+        val topDia = result.topMeshBar.diameter
+        val topSpacing = result.topMeshBar.spacing
+        if (topDia > 0 && topSpacing > 0.0) {
+            val topCountX = (((lyMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            val topCountY = (((lxMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            rows.add(Row("03", topDia, topCountX, lxMm - 2 * coverMm, true))
+            rows.add(Row("04", topDia, topCountY, lyMm - 2 * coverMm, true))
+        }
+
+        // The flat 9 phi end allowance the earlier schedule added to every bar is gone: it has no
+        // verified clause behind it (the same invented allowance that withdrew the beam schedule), and
+        // the bar length here is the panel dimension less the cover at both ends. End anchorage at the
+        // support is not issued, see slabBbsWithheld.
+        fun entry(barMark: String, dia: Int, count: Int, cutLengthMm: Double) = BbsEntry(
+            memberMark = mark, barMark = barMark, diameter = dia, shapeCode = 0, count = count,
+            lengthA = cutLengthMm, totalLengthPerBar = cutLengthMm,
+            totalWeightKg = count * SlabBarDetailing.weightKg(dia, cutLengthMm)
         )
 
-        return entries
+        if (lapContext == null && crank == null) return rows.map { entry(it.barMark, it.diameter, it.count, it.lengthMm) }
+
+        // The shared helper does the work: 12 m stock split and lap = 1.3 lb where a bar is longer than one
+        // stock bar, and the field crank on the bottom groups. Without a lap context the helper is still
+        // used for the crank, with no stock split (a lap needs the grades, a crank does not).
+        val groups = rows.map { r ->
+            val bottom = !r.top
+            SlabBarDetailing.Group(
+                mark = r.barMark,
+                diameterMm = r.diameter,
+                count = r.count,
+                role = if (bottom) SlabBarDetailing.Role.BOTTOM else SlabBarDetailing.Role.TOP,
+                straightLengthMm = r.lengthMm,
+                clearSpanMm = if (bottom) (crank?.clearSpanMm ?: 0.0) else 0.0,
+                end1 = crank?.end1 ?: SlabBarDetailing.PanelEnd.EDGE,
+                end2 = crank?.end2 ?: SlabBarDetailing.PanelEnd.EDGE,
+                crankRiseMm = if (bottom) (crank?.riseMm ?: 0.0) else 0.0,
+                crankFraction = if (bottom) (crank?.fraction ?: 0.0) else 0.0
+            )
+        }
+        if (lapContext == null) {
+            // Crank only: one piece per bar, no stock split, because the grades for a lap are missing.
+            return groups.flatMap { g ->
+                val total = g.straightLengthMm + SlabBarDetailing.crankExtraMm(g.crankRiseMm)
+                val cranked = SlabBarDetailing.crankedCount(g.count, g.crankFraction)
+                val plain = g.count - cranked
+                buildList {
+                    if (plain > 0) add(entry(g.mark, g.diameterMm, plain, g.straightLengthMm))
+                    if (cranked > 0) add(entry(g.mark, g.diameterMm, cranked, total))
+                }
+            }
+        }
+        val plan = SlabBarDetailing.plan(groups, lapContext)
+        return plan.scheduled.flatMap { s -> s.pieces.map { p -> entry(s.mark, s.diameterMm, p.count, p.cutLengthMm) } }
     }
+
+    /** What the solid slab schedule does not cover. Shown under the table; not a withheld quantity. */
+    fun slabBbsWithheld(lapsApplied: Boolean, crank: SlabCrank? = null, oversizeEcpBarMm: Int? = null): List<String> = listOfNotNull(
+        fsT(
+            "تثبيت نهاية القضبان عند الركيزة غير مُدرج: طول القضيب هو بعد البلاطة ناقص الغطاء من الطرفين، وعرض الركيزة ليس مُدخلاً",
+            "End anchorage at the support is not scheduled: the bar length is the panel dimension less the cover at both ends, and the support width is not an input"
+        ),
+        if (lapsApplied)
+            fsT(
+                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-4-1؛ أماكن الوصلات متروكة للمفصِّل",
+                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1); splice positions are left to the detailer"
+            )
+        else
+            fsT(
+                "لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين",
+                "No laps in the weights: the 12 m stock limit and the splice lengths are not applied"
+            ),
+        if (oversizeEcpBarMm != null)
+            fsT(
+                "لا يُسمح بوصلة تراكب في الأسياخ التي يزيد قطرها على 32 مم (هذه البلاطة: قطر $oversizeEcpBarMm مم) طبقاً للبند ECP 203-2025 4-2-5-4-4-1؛ تُوصل باللحام أو بوصلة ميكانيكية، ولا يحد طول السيخ 12 م هذا القضيب",
+                "A bar over 32 mm may not be lapped (this slab: $oversizeEcpBarMm mm) per ECP 203-2025 4-2-5-4-4-1; it is welded or mechanically coupled, and the 12 m stock length no longer bounds it"
+            )
+        else null,
+        if (crank != null)
+            run {
+                val n1 = SlabBarDetailing.crankPointFromFaceMm(crank.clearSpanMm, crank.end1)
+                val n2 = SlabBarDetailing.crankPointFromFaceMm(crank.clearSpanMm, crank.end2)
+                fsT(
+                    "الترخيم: نصف قضبان الفرش في كل اتجاه مكسوحة عند الركيزتين بزاوية 45 درجة، وارتفاع الكسحة ${"%.0f".format(java.util.Locale.US, crank.riseMm)} مم (سمك البلاطة ناقص غطاءين ناقص قطر السيخ)، ونقطة الكسح على L_clear/7 من وجه الركيزة عند الطرف وL_clear/5 عند الركيزة الوسطية (هذه البلاطة: L_clear = ${"%.0f".format(java.util.Locale.US, crank.clearSpanMm)} مم، أي ${"%.0f".format(java.util.Locale.US, n1)} مم من الوجه عند الطرف الأول و${"%.0f".format(java.util.Locale.US, n2)} مم عند الطرف الثاني)؛ الجزء المكسوح هو تسليح الغطاء فوق الركيزة، وشبكة الغطاء المصممة تبقى مستقيمة",
+                    "Cranks: half the bottom bars of each direction crank at both supports at 45 deg, rise ${"%.0f".format(java.util.Locale.US, crank.riseMm)} mm (slab thickness less two covers less the bar diameter); the crank point is L_clear/7 from the support face at an edge support and L_clear/5 at an interior support (this panel: L_clear = ${"%.0f".format(java.util.Locale.US, crank.clearSpanMm)} mm, so ${"%.0f".format(java.util.Locale.US, n1)} mm from the face at the first end and ${"%.0f".format(java.util.Locale.US, n2)} mm at the second); the up-leg is the top steel over the support, and the designed top mesh stays straight"
+                )
+            }
+        else
+            fsT(
+                "لا ترخيم في هذا الجدول: قضبان الفرش مستقيمة (خيار الترخيم غير مُختار)",
+                "No field cranks in this schedule: the bottom bars are straight (the crank option is off)"
+            )
+    )
 
     /**
      * Generates a Bar Bending Schedule for a designed staircase flight.
@@ -487,7 +616,10 @@ object BbsGenerator {
 
     /**
      * Flat slab bar schedule, ECP 203-2025 Figure 7-4-b-1 / 7-4-b-2 lengths, all bottom bars straight
-     * (see [FlatSlabDetailing]). Every row length comes from the printed figure; nothing else is added.
+     * (see [FlatSlabDetailing]). Every row length comes from the printed figure plus the shared stock
+     * split and lap of [SlabBarDetailing]: a bar longer than one 12 m stock length is issued as its cut
+     * pieces with lap = 1.3 lb. Without a [lapContext] every bar is one piece and the withheld list says
+     * that the stock limit and the lap lengths are not applied.
      * [columnWidthMm] / [columnDepthMm] must be known (> 0), otherwise no rows are issued.
      * SBC / ACI: no schedule (the lengths are the ECP figure).
      */
@@ -500,7 +632,8 @@ object BbsGenerator {
         columnWidthMm: Double = 0.0,
         columnDepthMm: Double = 0.0,
         @Suppress("UNUSED_PARAMETER") hasDrop: Boolean = false,
-        sourceSupported: Boolean = true
+        sourceSupported: Boolean = true,
+        lapContext: SlabBarDetailing.CodeContext? = null
     ): List<BbsEntry> {
         if (!sourceSupported) return emptyList()
         InputGuard.notBlank("memberMark", mark)
@@ -508,23 +641,35 @@ object BbsGenerator {
         InputGuard.positive("panelWidth", lyMm)
         InputGuard.inRange("cover", coverMm, 10.0, 75.0)
         if (columnWidthMm <= 0.0 || columnDepthMm <= 0.0) return emptyList()
-        return FlatSlabDetailing.layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm).bars.map {
-            BbsEntry(
-                memberMark = mark, barMark = it.mark,
-                diameter = it.rebar.diameter, shapeCode = 0, count = it.count,
-                lengthA = it.lengthMm, totalLengthPerBar = it.lengthMm,
-                totalWeightKg = it.weightKg
-            )
-        }
+        return FlatSlabDetailing.layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm, lapContext)
+            .bars.flatMap { bar ->
+                bar.pieces.map { piece ->
+                    BbsEntry(
+                        memberMark = mark, barMark = bar.mark,
+                        diameter = bar.rebar.diameter, shapeCode = 0, count = piece.count,
+                        lengthA = piece.cutLengthMm, totalLengthPerBar = piece.cutLengthMm,
+                        totalWeightKg = piece.count * SlabBarDetailing.weightKg(bar.rebar.diameter, piece.cutLengthMm)
+                    )
+                }
+            }
     }
 
     /** What the flat slab schedule does not cover. Shown under the schedule; a non-empty list is not a withheld quantity. */
-    fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean, sourceSupported: Boolean = true): List<String> {
+    fun flatSlabBbsWithheld(
+        hasDrop: Boolean,
+        columnKnown: Boolean,
+        sourceSupported: Boolean = true,
+        lapsApplied: Boolean = false
+    ): List<String> {
         if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203-2025 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
         val out = mutableListOf(
             fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203-2025 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
             fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
-            fsT("لا وصلات ولا خطاطيف في الأوزان", "No laps or hooks in the weights")
+            fsT("لا ترخيم في الفلات سلاب: كل القضبان مستقيمة بلا كسحات؛ قاعدة الترخيم للفرش والغطاء في البلاطات المصمتة والهوردي", "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families"),
+            if (lapsApplied)
+                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1); splice positions and staggering are left to the detailer")
+            else
+                fsT("لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين (مقاومة الخرسانة والحديد غير معروفة)", "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)")
         )
         if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
         return out

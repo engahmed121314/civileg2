@@ -72,7 +72,10 @@ class SlabViewModel @Inject constructor(
         val openingWidth: Double, val openingLength: Double,
         val ribWidth: Double, val ribSpacing: Double,
         val exposureClass: Int = 1,
-        val deflectionConditionsConfirmed: Boolean = false
+        val deflectionConditionsConfirmed: Boolean = false,
+        /** The user's declared support system; UNSPECIFIED means none was stated (nothing is presumed). */
+        val supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
     )
 
     fun calculateSlabPro(
@@ -96,7 +99,9 @@ class SlabViewModel @Inject constructor(
         exposureClass: Int = 1,
         deflectionConditionsConfirmed: Boolean = false,
         unitPriceConcrete: Double? = null,
-        unitPriceSteel: Double? = null
+        unitPriceSteel: Double? = null,
+        supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -107,6 +112,7 @@ class SlabViewModel @Inject constructor(
         InputGuard.positive("ts", ts)
         InputGuard.positive("preferredDiameter", preferredDiameter)
 
+        this.slabSupportCondition = supportCondition
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
@@ -115,7 +121,8 @@ class SlabViewModel @Inject constructor(
                 val stored = SlabStoredInputs(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,
                     code, type, prestressForce, dropPanelThickness, columnSize,
-                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass, deflectionConditionsConfirmed
+                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass, deflectionConditionsConfirmed,
+                    supportCondition
                 )
 
                 val res = calculatorEngine.designSlab(
@@ -126,7 +133,8 @@ class SlabViewModel @Inject constructor(
                     openingWidth = openingWidth, openingLength = openingLength,
                     ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
                     deflectionConditionsConfirmed = deflectionConditionsConfirmed,
-                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel
+                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
+                    supportCondition = supportCondition
                 )
                 
                 // Validate consistency & Dead Load logic
@@ -192,7 +200,7 @@ class SlabViewModel @Inject constructor(
                 reviewNotes = (if (res.code == DesignCode.ACI) listOf("ACI 318-14 evaluated from SBC 304-CR-18 text") else emptyList()) + listOf(
                     "Bottom mesh of a simply supported slab only, as calculated; support top steel, continuity, curtailment and bent-up bars are not designed or drawn",
                     coverNote,
-                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; lap splices are not computed (a bar longer than the 12 m stock length (assumed) is shown without laps)"
+                    if (res.code == DesignCode.ECP) "Bars straight, clear length less cover; a bar longer than the 12 m stock length (assumed) splits with ECP lap splices (ECP 203-2025 4-2-5-4-4-1), shown in the schedule"
                     else "Bars straight, clear length less cover; laps only above the 12 m stock length (assumed), SBC 304-CR-2018 Table 25.5.2.1",
                     // Never claim "not issued" next to a number: with both user unit prices the line is the cost; without them the original wording stays.
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
@@ -220,6 +228,17 @@ class SlabViewModel @Inject constructor(
             scope = viewModelScope,
             onComplete = onComplete
         )
+    }
+
+    /** Screen-declared field-crank option for the solid slab schedule; the PDF must build the same rows. */
+    private var crankBottomBars = false
+
+    /** The last declared support system, so the PDF builds the same crank ends and minimum thickness. */
+    private var slabSupportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
+        com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
+
+    fun setCrankBottomBars(enabled: Boolean) {
+        crankBottomBars = enabled
     }
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
@@ -317,7 +336,21 @@ class SlabViewModel @Inject constructor(
                     assessmentPending = safetyChecks.any { it.notAssessed },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        BbsGenerator.generateSlabBbs("S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0)
+                        BbsGenerator.generateSlabBbs(
+                            "S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0,
+                            // Same cover as the screen table, so the PDF and the screen agree.
+                            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
+                            lapContext = com.civileg.app.domain.calculations.utils.SlabLapContext.of(
+                                inputs.code, inputs.fcu, inputs.fy, inputs.ts
+                            ),
+                            crank = if (crankBottomBars && res.coverMm > 0.0)
+                                BbsGenerator.slabCrank(
+                                    res.thickness, res.coverMm, res.reinforcementMain.diameter,
+                                    inputs.lx * 1000.0 - inputs.columnSize,
+                                    slabSupportCondition
+                                )
+                            else null
+                        )
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     drawingBitmap = drawingBitmap,
