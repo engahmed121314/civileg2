@@ -2044,7 +2044,7 @@ class CalculatorEngine @Inject constructor(
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP 203-2025 3-2-1-1 (printed p.3-2) / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult
