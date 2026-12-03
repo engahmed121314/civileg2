@@ -3389,6 +3389,13 @@
     <string name="strip_length">Length L (mm, along)</string>
     <string name="strip_columns_hint">Columns on the strip axis: x from the left end. Pu factored, Ps service load (kN)</string>
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
+    <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
+    <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
+    <string name="strip_rigidity">Rigid-method check (6-7-3-2)</string>
+    <string name="strip_rigidity_not_assessed">Not assessed: enter the soil values</string>
+    <string name="strip_rigidity_rigid">Rigid</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: flexible analysis not computed</string>
+    <string name="strip_rigidity_not_required">Not computed for this code</string>
     <string name="strip_wall_thickness">Wall thk. (mm)</string>
     <string name="strip_err_fields">Check the strip, soil and material fields: every one must be a number greater than zero</string>
     <string name="strip_err_wall">Complete the wall (thickness, Pu, Ps) or clear all three</string>

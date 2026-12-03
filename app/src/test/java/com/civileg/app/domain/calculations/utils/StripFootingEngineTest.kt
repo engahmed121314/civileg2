@@ -95,6 +95,62 @@ class StripFootingEngineTest {
         assertEquals(0.75 * 0.17 * Math.sqrt(30.0) * 640.0, a.longitudinal.oneWayCapacityKn, 1e-6)
     }
 
+    // ECP 203-2025 6-7-3-2, column case (L 6000, B 1000, h 700, fcu 30, two columns 4000 apart):
+    //   Ec = 4400 sqrt(30) = 24100 MPa; I = 1000 x 700^3 / 12 = 2.8583e10 mm4; I_B = I / L = 4.7639e6 mm3.
+    //   Esoil 20 MPa: Kr = 24100 x 4.7639e6 / (20 x 1000^3) = 5.74 >= 0.5.
+    //   K = 20000 kN/m3: beta = (2e7 x 1 / (4 x 2.41e10 x 2.8583e-2))^(1/4) = 0.2919 1/m, 1.75/beta = 5995 mm > 4000: rigid.
+    //   K = 200000 kN/m3: beta = 0.5191, 1.75/beta = 3372 mm < 4000: not rigid.  Esoil 2000 MPa: Kr = 0.0574 < 0.5: not rigid.
+    private val ecpCol get() = colInput.copy(code = DesignCode.ECP)
+
+    @Test fun ecpRigidWhenKrAndSpacingBothPass() {
+        val r = StripFootingEngine.design(ecpCol.copy(esoilMpa = 20.0, subgradeKnM3 = 20000.0))
+        assertEquals(StripFootingEngine.RigidStatus.RIGID, r.rigidity.status)
+        assertEquals(5.74, r.rigidity.kr!!, 0.01)
+        assertEquals(0.2919, r.rigidity.beta!!, 0.0005)
+        assertEquals(4000.0, r.rigidity.meanSpacingMm!!, 1e-9)
+        assertEquals(5995.5, r.rigidity.spacingLimitMm!!, 1.0)
+        assertEquals(r.checksOk, r.isSafe)   // rigidity no longer blocks SAFE
+    }
+
+    @Test fun ecpNotRigidOnSpacingOrOnKrIsNeverSafeButStaysIncompleteNotFailed() {
+        val soft = StripFootingEngine.design(ecpCol.copy(esoilMpa = 20.0, subgradeKnM3 = 200000.0))
+        assertEquals(StripFootingEngine.RigidStatus.NOT_RIGID, soft.rigidity.status)
+        assertEquals(3371.5, soft.rigidity.spacingLimitMm!!, 1.0)
+        assertFalse(soft.isSafe); assertTrue(soft.checksOk); assertTrue(soft.verdictIncomplete)
+        val weak = StripFootingEngine.design(ecpCol.copy(esoilMpa = 2000.0, subgradeKnM3 = 20000.0))
+        assertEquals(0.0574, weak.rigidity.kr!!, 0.0005)
+        assertEquals(StripFootingEngine.RigidStatus.NOT_RIGID, weak.rigidity.status)
+        assertFalse(weak.isSafe)
+    }
+
+    @Test fun ecpBlankSoilValuesAreNotAssessedAndNeverSafe() {
+        val none = StripFootingEngine.design(ecpCol)
+        assertEquals(StripFootingEngine.RigidStatus.NOT_ASSESSED, none.rigidity.status)
+        assertFalse(none.isSafe); assertTrue(none.verdictIncomplete)
+        assertTrue(none.notes.any { it.startsWith("Not assessed: ECP 203-2025 6-7-3-2") })
+        val noK = StripFootingEngine.design(ecpCol.copy(esoilMpa = 20.0))
+        assertEquals(StripFootingEngine.RigidStatus.NOT_ASSESSED, noK.rigidity.status)
+    }
+
+    @Test fun aWallOnlyStripNeedsEsoilButNoSpacing() {
+        // wall strip L 5000, B 1500, h 500, fcu 30: I = 1500 x 500^3/12 = 1.5625e10, I_B = 3.125e6, Esoil 20: Kr = 24100 x 3.125e6 / (20 x 1500^3) = 1.116
+        val r = StripFootingEngine.design(wallInput.copy(code = DesignCode.ECP, esoilMpa = 20.0))
+        assertEquals(1.116, r.rigidity.kr!!, 0.001)
+        assertEquals(StripFootingEngine.RigidStatus.RIGID, r.rigidity.status)
+    }
+
+    @Test fun aKnownNumericFailureOutranksIncomplete() {
+        // bearing fails (250 > 232.5 kPa) and the rigidity inputs are blank: NOT SAFE, not INCOMPLETE
+        val r = StripFootingEngine.design(ecpCol.copy(columns = listOf(col(1000.0, 840.0, 600.0), col(5000.0, 420.0, 300.0))))
+        assertFalse(r.checksOk); assertFalse(r.isSafe); assertFalse(r.verdictIncomplete)
+    }
+
+    @Test fun otherCodesKeepTheirPlainNoteAndAreNotGatedByTheEcpCheck() {
+        val r = StripFootingEngine.design(colInput)
+        assertEquals(StripFootingEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
+        assertEquals(r.checksOk, r.isSafe)
+    }
+
     @Test fun narrowStripCutsThePunchingSectionAtBothLongEdges() {
         val r = StripFootingEngine.design(colInput)
         val p = r.punching[0]
@@ -136,7 +192,7 @@ class StripFootingEngineTest {
 
     @Test fun everyCodeRunsAndKeepsItsPlainNote() {
         val ecp = StripFootingEngine.design(colInput.copy(code = DesignCode.ECP))
-        assertTrue(ecp.notes.any { it.startsWith("Not computed: the ECP 203-2025 strip-footing") })
+        assertTrue(ecp.notes.any { it.startsWith("Not assessed: ECP 203-2025 6-7-3-2") })
         assertEquals(89.6, ecp.longitudinal.mBottomKnM, 1e-6)
         val sbc = StripFootingEngine.design(colInput.copy(code = DesignCode.SBC))
         assertTrue(sbc.notes.any { it.startsWith("Not computed: SBC 304") })

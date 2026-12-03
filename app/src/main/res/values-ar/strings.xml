@@ -3392,6 +3392,13 @@
     <string name="strip_length">الطول L (مم، طولي)</string>
     <string name="strip_columns_hint">الأعمدة على محور القاعدة: x من الطرف الأيسر. Pu محمل مضروب، Ps حمل خدمة (kN)</string>
     <string name="strip_wall_hint">حائط على كامل الطول (اترك الثلاثة فارغة إن لم يوجد): أحمال خطية kN/م</string>
+    <string name="strip_esoil">معامل مرونة التربة Esoil (MPa، اختياري)</string>
+    <string name="strip_k_subgrade">معامل رد فعل التربة K (kN/m3، اختياري)</string>
+    <string name="strip_rigidity">فحص الجساءة (6-7-3-2)</string>
+    <string name="strip_rigidity_not_assessed">غير مُقيَّم: أدخل خواص التربة</string>
+    <string name="strip_rigidity_rigid">جاسئة</string>
+    <string name="strip_rigidity_not_rigid">غير جاسئة: التحليل المرن غير محسوب</string>
+    <string name="strip_rigidity_not_required">غير محسوب لهذا الكود</string>
     <string name="strip_wall_thickness">سمك الحائط (مم)</string>
     <string name="strip_err_fields">راجع حقول القاعدة والتربة والخامات: كل حقل رقم أكبر من الصفر</string>
     <string name="strip_err_wall">أكمل بيانات الحائط (السمك، Pu، Ps) أو امسح الثلاثة</string>

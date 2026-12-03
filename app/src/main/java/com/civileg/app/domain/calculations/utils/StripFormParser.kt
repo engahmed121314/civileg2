@@ -13,7 +13,9 @@ object StripFormParser {
         val code: DesignCode,
         /** All three blank = no wall on the strip. */
         val wallThickness: String, val wallPu: String, val wallPs: String,
-        val columns: List<ColumnText>
+        val columns: List<ColumnText>,
+        /** Soil modulus Esoil (MPa) and subgrade modulus K (kN/m3), both optional: blank = not entered (ECP rigidity check is then not assessed). */
+        val esoil: String = "", val kSubgrade: String = ""
     )
 
     enum class Problem { FIELDS, COLUMNS, WALL, NO_LOAD }
@@ -29,7 +31,10 @@ object StripFormParser {
         val len = positive(f.length); val b = positive(f.width); val t = positive(f.thickness)
         val soil = positive(f.soil); val fcu = positive(f.fcu); val fy = positive(f.fy)
         val cover = if (f.cover.isBlank()) null else positive(f.cover)
-        if (len == null || b == null || t == null || soil == null || fcu == null || fy == null || (f.cover.isNotBlank() && cover == null)) {
+        val esoil = if (f.esoil.isBlank()) null else positive(f.esoil)
+        val kSub = if (f.kSubgrade.isBlank()) null else positive(f.kSubgrade)
+        if (len == null || b == null || t == null || soil == null || fcu == null || fy == null || (f.cover.isNotBlank() && cover == null) ||
+            (f.esoil.isNotBlank() && esoil == null) || (f.kSubgrade.isNotBlank() && kSub == null)) {
             return Parsed.Rejected(Problem.FIELDS)
         }
         val wallBlank = f.wallThickness.isBlank() && f.wallPu.isBlank() && f.wallPs.isBlank()
@@ -45,11 +50,11 @@ object StripFormParser {
             StripFootingEngine.Column(x, w, d, pu, ps)
         }
         if (cols.isEmpty() && wall == null) return Parsed.Rejected(Problem.NO_LOAD)
-        return Parsed.Ok(StripFootingEngine.Input(len, b, t, cols, wall, soil, fcu, fy, f.code, cover))
+        return Parsed.Ok(StripFootingEngine.Input(len, b, t, cols, wall, soil, fcu, fy, f.code, cover, esoil, kSub))
     }
 
     /** Every value the shown result depends on. The screen drops the result when this changes, so an edited input never leaves a stale design. */
     fun signature(f: Form): List<String> =
-        listOf(f.length, f.width, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.code.name, f.wallThickness, f.wallPu, f.wallPs) +
+        listOf(f.length, f.width, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.code.name, f.wallThickness, f.wallPu, f.wallPs, f.esoil, f.kSubgrade) +
             f.columns.flatMap { listOf(it.x, it.w, it.d, it.pu, it.ps) } + f.columns.size.toString()
 }

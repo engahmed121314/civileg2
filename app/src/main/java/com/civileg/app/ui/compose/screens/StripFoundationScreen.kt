@@ -63,6 +63,8 @@ fun StripFoundationScreen(
     var wallT by remember { mutableStateOf("") } // all three wall fields blank = no wall
     var wallPu by remember { mutableStateOf("") }
     var wallPs by remember { mutableStateOf("") }
+    var esoil by remember { mutableStateOf("") } // blank = not entered (ECP rigidity check not assessed)
+    var kSub by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val columns = remember {
         mutableStateListOf(
@@ -73,7 +75,8 @@ fun StripFoundationScreen(
     }
     fun currentForm() = StripFormParser.Form(
         stripL, stripB, thickness, soil, fcu, fy, cover, selectedCode, wallT, wallPu, wallPs,
-        columns.map { StripFormParser.ColumnText(it.x, it.w, it.d, it.pu, it.ps) }
+        columns.map { StripFormParser.ColumnText(it.x, it.w, it.d, it.pu, it.ps) },
+        esoil, kSub
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = StripFormParser.signature(currentForm())
@@ -111,6 +114,12 @@ fun StripFoundationScreen(
                     StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StrapInputField(esoil, stringResource(R.string.strip_esoil), { esoil = it }, Modifier.weight(1f))
+                    StrapInputField(kSub, stringResource(R.string.strip_k_subgrade), { kSub = it }, Modifier.weight(1f))
                 }
             }
             item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
@@ -174,9 +183,20 @@ fun StripFoundationScreen(
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             AppText(
-                                if (res.isSafe) stringResource(R.string.raft_safe) else stringResource(R.string.raft_unsafe),
+                                if (res.isSafe) stringResource(R.string.raft_safe)
+                                else if (res.verdictIncomplete) stringResource(R.string.slab_verdict_incomplete)
+                                else stringResource(R.string.raft_unsafe),
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = if (res.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
+                            StripRow(
+                                stringResource(R.string.strip_rigidity),
+                                when (res.rigidity.status) {
+                                    StripFootingEngine.RigidStatus.RIGID -> stringResource(R.string.strip_rigidity_rigid)
+                                    StripFootingEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.strip_rigidity_not_rigid)
+                                    StripFootingEngine.RigidStatus.NOT_ASSESSED -> stringResource(R.string.strip_rigidity_not_assessed)
+                                    StripFootingEngine.RigidStatus.NOT_REQUIRED -> stringResource(R.string.strip_rigidity_not_required)
+                                }
                             )
                             StripRow(stringResource(R.string.strip_end_pressure), res.serviceEndPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa")
                             StripRow(stringResource(R.string.raft_allow_net), "%.1f kPa".format(res.allowableNetKpa))

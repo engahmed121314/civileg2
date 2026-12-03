@@ -106,7 +106,8 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Strip (L x B x h)" to "${inp.lengthMm.toInt()} x ${inp.widthMm.toInt()} x ${inp.thicknessMm.toInt()} mm",
                     "Allowable Soil Pressure" to "${inp.soilAllowableKpa} kPa",
                     "fcu / fy" to "${inp.fcu} / ${inp.fy} MPa"
-                ) + (inp.wall?.let { mapOf("Wall" to "${it.thicknessMm.toInt()} mm, Pu=${it.puKnPerM} kN/m, Ps=${it.psKnPerM} kN/m") } ?: emptyMap()) +
+                ) + (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
+                    (inp.subgradeKnM3?.let { mapOf("Subgrade modulus K" to "$it kN/m3") } ?: emptyMap()) + (inp.wall?.let { mapOf("Wall" to "${it.thicknessMm.toInt()} mm, Pu=${it.puKnPerM} kN/m, Ps=${it.psKnPerM} kN/m") } ?: emptyMap()) +
                     inp.columns.mapIndexed { i, c ->
                         "Column ${i + 1}" to "x=${c.xMm.toInt()} ${c.widthMm.toInt()}x${c.depthMm.toInt()} mm, Pu=${c.puKn} kN, Ps=${c.psKn} kN"
                     }
@@ -117,7 +118,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Transverse" to barText(res.transverse.bars),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
                     "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg),
-                    "Is Safe" to if (res.isSafe) "YES" else "NO"
+                    "Verdict" to (if (res.isSafe) "SAFE" else if (res.verdictIncomplete) "INCOMPLETE" else "NOT SAFE")
                 ) + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
                 val checks = ArrayList<GenericSafetyCheck>()
                 checks += GenericSafetyCheck("Soil bearing (service, max)", res.serviceEndPressuresKpa.max(), res.allowableNetKpa, "kPa", res.bearingOk)
