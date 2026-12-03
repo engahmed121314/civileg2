@@ -19,3 +19,8 @@
 -keepnames class com.civileg.app.** { *; }
 -keep class androidx.appcompat.app.AppCompatDelegate { *; }
 -keep class androidx.core.os.LocaleListCompat { *; }
+
+# These members were shrunk (unused by the app) but the tests call them.
+-keep class androidx.room.RoomDatabase { *; }
+-keep class com.civileg.app.db.AppDatabase { *; }
+-keep class com.civileg.app.ui.theme.ArabicUiTypographyKt { *; }
