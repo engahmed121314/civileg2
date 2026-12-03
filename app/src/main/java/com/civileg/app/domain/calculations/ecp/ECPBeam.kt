@@ -320,24 +320,16 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
 
-        // حسب الكود المصري: Ld = (fy/γs) * φ / (4 * fb)
-        // حيث fb = إجهاد التماسك
-        
-        // fbd = 0.6 × √(fcu) for deformed bars in good bond is the app's value; no ECP 203-2025 clause was
-        // located for it in the supplied scan.
-        // Note: 0.3 is for plain bars; 0.6 is for deformed (high bond) bars
-        val fbd = 0.6 * sqrt(fcu)  // MPa (deformed bars)
-        
-        val fs = fy / GAMMA_S
-        var Ld = fs * barDiameter / (4 * fbd.coerceAtLeast(0.1))
-        
-        // عوامل التعديل
-        if (barLocation == BarLocation.TOP) Ld *= 1.3  // حديد علوي
+        // ECP 203-2025 البند ٤-٢-٥-٤-١ والمعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ و٤-٨ و٤-٩ (مطبوع ٤-٥٠ إلى ٤-٥٣):
+        // one ECP Ld formula for the whole app, RcDevelopmentLength.ecpTension (fbu = 0.30*sqrt(fcu/1.5), beta 0.75 deformed,
+        // eta 1.3 for top bars, minimum max(40 phi, 300 mm)). The former 0.6*sqrt(fcu) expression had no clause.
+        // Hand calc fcu 25, fy 360, db 16, bottom: fbu = 0.30*sqrt(16.667) = 1.2247; Ld = 0.75*(360/1.15)/(4*1.2247)*16 = 766.8 mm; min 640/300; rounded up to 50 = 800 mm.
+        var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(
+            fcu, fy, barDiameter, topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP)
+        ).length
+        // Epoxy factor 1.2 is the app's earlier value; no clause for it was located in the supplied scan.
         if (coating == CoatingType.EPOXY_COATED) Ld *= 1.2
-        
-        // App minimum lap length: max(10φ, 100 mm).
-        Ld = maxOf(Ld, 10.0 * barDiameter, 100.0)
-        
+
         // تقريب لأعلى لأقرب 50 مم
         return ceil(Ld / 50) * 50
     }

@@ -63,11 +63,11 @@ class RcDevelopmentLengthTest {
     }
 
     @Test
-    fun sbcTable25422_smallBar_metSpacing_usesPsiS08() {
-        // fc' 30, fy 420, db 16 (small), spacing+cover met k=2.1, psi_s=0.8:
-        // ld = 420*0.8/(2.1*5.4772)*16 = 467.4 mm -> above 300
+    fun sbcTable25422_smallBar_metSpacing_noPsiS() {
+        // fc' 30, fy 420, db 16 (small), spacing+cover met k=2.1, no separate psi_s (size effect is in k):
+        // ld = 420/(2.1*5.4772)*16 = 584.2 mm -> above 300
         val r = RcDevelopmentLength.aciSbcTension(30.0, 420.0, 16.0, 20.0, spacingAndCoverMet = true)
-        assertEquals(467.4, r.formulaLength, 1.0)
+        assertEquals(584.2, r.formulaLength, 1.0)
     }
 
     @Test

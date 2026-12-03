@@ -8,8 +8,8 @@ import kotlin.math.sqrt
  * Tension development and lap lengths of deformed bars, transcribed from the primary code texts.
  *
  * Sources (checked against page images / text, not recall):
- *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66] and [4-67], Tables 4-7, 4-8, 4-9 (consistency),
- *    item (c) minimum length, and section 4-2-5-4-1 lap splices.
+ *  - ECP 203-2020 (5th update) section 4-2-5-1, Eq. [4-66], printed 4-50, Tables 4-7, 4-8, 4-9 (consistency),
+ *    item (c) minimum length, and the lap splice rules.
  *  - SBC 304-CR-2018 (text) 25.4.2.1, Table 25.4.2.2, Table 25.4.2.4, 25.4.1.4, 25.4.3.1, Table 25.5.2.1.
  *  - ACI 318M-14: the supplied bilingual volume 4 shows the same 25.4.2.1 (300 mm) and the same Table 25.4.2.2
  *    coefficients, with "No. 19 and smaller" where SBC says "Dia 20 and smaller".
@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  */
 object RcDevelopmentLength {
 
-    /** ECP 203-2020 material factors used by Eq. [4-66] and [4-67]. */
+    /** ECP 203-2020 material factors used by the development-length equation, section 4-2-5-1 printed 4-50. */
     const val ECP_GAMMA_S = 1.15
     const val ECP_GAMMA_C = 1.5
 
@@ -36,7 +36,7 @@ object RcDevelopmentLength {
     )
 
     /**
-     * ECP 203-2020 Eq. [4-66]: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with Eq. [4-67]
+     * ECP 203-2020 Eq. [4-66], section 4-2-5-1, printed 4-50: Ld = alpha*beta*eta*(fy/gammaS) / (4*fbu) * phi, with the companion equation
      * fbu = 0.30*sqrt(fcu/gammaC).
      *  alpha: Table 4-7, 1.0 for a straight end (0.75 for the hook/bend shapes, tension).
      *  beta: Table 4-8 in tension, 1.00 plain bar, 0.75 deformed bar.
@@ -58,13 +58,13 @@ object RcDevelopmentLength {
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "ECP 203-2020 Eq. 4-66/4-67: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
+            basis = "ECP 203-2020 Eq. 4-66, printed 4-50: alpha=$endShapeAlpha, beta=0.75 (deformed), eta=$eta, " +
                 "fbu=0.30*sqrt(fcu/1.5); minimum max(40 phi, 300 mm)"
         )
     }
 
     /**
-     * ECP 203-2020 section 4-2-5-4-1 tension lap: Ld when the bars are staggered and the provided area is at
+     * ECP 203-2020 tension lap: Ld when the bars are staggered and the provided area is at
      * least twice the required area and not more than 50 percent of the bars are lapped at the section,
      * otherwise 1.3 Ld. [asProvidedOverRequired] is null when the required area at the splice is not known,
      * which takes the 1.3 Ld case.
@@ -81,16 +81,17 @@ object RcDevelopmentLength {
      *  ld = (fy * psi_t * psi_e * psi_s / (k * lambda * sqrt(fc'))) * db, not less than 300 mm (25.4.2.1),
      *  with sqrt(fc') not more than 8.3 MPa (25.4.1.4) and psi_t*psi_e not more than 1.7.
      * Table 25.4.2.2: [spacingAndCoverMet] true gives k = 2.1 (small bars) / 1.7 (large bars), false ("Other cases")
-     * gives 1.4 / 1.1. The caller should pass false unless spacing, cover and ties are shown to meet the table row.
+     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (the 0.8 psi_s belongs to the older ACI 318-11 form with divisor 1.1; applying both double counted it; removal pending confirmation against the ACI 318 and SBC 304 text, direction is conservative). The caller should pass false unless spacing, cover and ties are shown to meet the table row.
      * Small bars: SBC "Dia 20 and smaller"; ACI 318M-14 "No. 19 and smaller". [smallBarLimitMm] is 20.0 for SBC
-     * and 19.0 for ACI. psi_s = 0.8 for small bars, 1.0 otherwise. psi_t = 1.3 for more than 300 mm of fresh concrete
+     * and 19.0 for ACI. psi_t = 1.3 for more than 300 mm of fresh concrete
      * below the bar (top bars in a deep beam), else 1.0.
      */
     fun aciSbcTension(
         fcPrimeMpa: Double, fyMpa: Double, dbMm: Double,
         smallBarLimitMm: Double,
         spacingAndCoverMet: Boolean = false,
-        topBarWithMoreThan300mmBelow: Boolean = false
+        topBarWithMoreThan300mmBelow: Boolean = false,
+        epoxyFactor: Double = 1.0
     ): Result {
         require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "fc', fy and db must be positive" }
         val small = dbMm <= smallBarLimitMm
@@ -101,16 +102,15 @@ object RcDevelopmentLength {
             else -> 1.1
         }
         val psiT = if (topBarWithMoreThan300mmBelow) 1.3 else 1.0
-        val psiE = 1.0
-        val psiS = if (small) 0.8 else 1.0
+        val psiE = epoxyFactor
         val sqrtFc = min(sqrt(fcPrimeMpa), 8.3)
-        val formula = fyMpa * min(psiT * psiE, 1.7) * psiS / (k * 1.0 * sqrtFc) * dbMm
+        val formula = fyMpa * min(psiT * psiE, 1.7) / (k * 1.0 * sqrtFc) * dbMm
         val minimum = 300.0
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=1.0, psi_s=$psiS, lambda=1; minimum 300 mm"
+            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
         )
     }
 

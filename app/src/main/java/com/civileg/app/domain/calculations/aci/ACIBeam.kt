@@ -280,24 +280,17 @@ class ACIBeam : BeamDesign {
         InputGuard.positive("barDiameter", barDiameter)
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
-        // ACI 25.4.2: Ld = (fy * ψt * ψe * ψs) / (1.7 * λ * √(fc')) * db
-        // λ يظهر في المقام فقط (ليس في البسط)
-        
-        var psi_t = 1.0
-        if (barLocation == BarLocation.TOP) psi_t = 1.3
-        
-        var psi_e = 1.0
-        if (coating == CoatingType.EPOXY_COATED) psi_e = 1.2
-        
-        val psi_s = if (barDiameter <= 22.0) 1.0 else 0.8
-        val lambda = LAMBDA
-        val fc_prime = 0.8 * fcu  // تحويل مكعب لأسطوانة
-        
-        val numerator = fy * psi_t * psi_e * psi_s
-        val denominator = 1.7 * lambda * sqrt(fc_prime.coerceAtLeast(1.0))
-        
-        var Ld = (numerator / denominator) * barDiameter
-        
+        // ACI 318M-14 Table 25.4.2.2 via RcDevelopmentLength.aciSbcTension: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db,
+        // k = 1.4 (db <= 19) or 1.1 ("other cases", spacing/cover/ties not shown to meet the first row), psi_t 1.3 top, psi_e 1.2 epoxy,
+        // psi_t*psi_e <= 1.7, minimum 300 mm (25.4.2.1). No separate psi_s: the size effect is in k. Removing the old psi_s
+        // is pending confirmation against the ACI 318 text (not held); the change only lengthens Ld.
+        // f'c = 0.8*fcu (the entered value is cube strength; the engines convert, as in ACITank).
+        var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
+            fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 19.0,
+            spacingAndCoverMet = false,
+            topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
+            epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.2 else 1.0
+        ).length
         Ld = max(Ld, ACI_MIN_DEVELOPMENT_LENGTH)
         return ceil(Ld / 25) * 25
     }
