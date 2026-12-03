@@ -58,6 +58,8 @@ class IfcWriter(private val context: Context) {
         elements: List<IfcElement>,
         outputPath: String
     ): File? {
+        // Free-trial limit: one drawing per file written. Refused exports return null.
+        if (!com.civileg.app.trial.TrialQuota.tryExport(com.civileg.app.trial.TrialKind.DRAWING)) return null
         entityCounter = 0
         entityLines.clear()
         headerLines.clear()

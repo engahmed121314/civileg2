@@ -3397,4 +3397,10 @@
     <string name="strip_long_moments">Longitudinal moments</string>
     <string name="strip_transverse">Transverse (bottom)</string>
     <string name="strip_transverse_shear">Transverse shear</string>
+
+    <!-- Free trial export limit (free release build only) -->
+    <string name="trial_ended_title">Free trial ended</string>
+    <string name="trial_ended_message">You have used all the exports in the free trial (3 PDF reports and 2 drawings). Exporting is now locked. Your calculations, screens and saved designs keep working.</string>
+    <string name="trial_ended_ok">OK</string>
+    <string name="trial_remaining_line">Free trial: %1$d PDF reports and %2$d drawings left</string>
 </resources>

@@ -3400,4 +3400,10 @@
     <string name="strip_long_moments">العزوم الطولية</string>
     <string name="strip_transverse">عرضي (سفلي)</string>
     <string name="strip_transverse_shear">القص العرضي</string>
+
+    <!-- حد التصدير في النسخة التجريبية المجانية -->
+    <string name="trial_ended_title">انتهت النسخة التجريبية المجانية</string>
+    <string name="trial_ended_message">استخدمت كل التصديرات المتاحة في النسخة التجريبية (3 تقارير PDF ورسمتين). التصدير مقفول دلوقتي. الحسابات والشاشات والتصميمات المحفوظة لسه شغالة.</string>
+    <string name="trial_ended_ok">تمام</string>
+    <string name="trial_remaining_line">النسخة التجريبية: متبقي %1$d تقارير PDF و%2$d رسومات</string>
 </resources>

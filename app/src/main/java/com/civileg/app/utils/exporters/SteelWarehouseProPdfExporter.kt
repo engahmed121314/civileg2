@@ -71,7 +71,7 @@ class SteelWarehouseProPdfExporter(private val context: Context) {
         val outputDir = context.getExternalFilesDir(null) ?: context.filesDir
         val file = File(outputDir, fileName)
 
-        val writer = PdfWriter(FileOutputStream(file))
+        val writer = com.civileg.app.trial.TrialQuota.pdfWriter { FileOutputStream(file) }
         val pdf = PdfDocument(writer)
         val document = Document(pdf)
         document.setMargins(30f, 30f, 30f, 30f)

@@ -134,7 +134,7 @@ object ProfessionalEnglishPdfReporter {
     private fun createDocument(outputPath: String): Triple<PdfDocument, Document, PdfFont> {
         val outputFile = File(outputPath)
         outputFile.parentFile?.mkdirs()
-        val writer = PdfWriter(FileOutputStream(outputPath))
+        val writer = com.civileg.app.trial.TrialQuota.pdfWriter { FileOutputStream(outputPath) }
         val pdf = PdfDocument(writer)
         val document = Document(pdf, com.itextpdf.kernel.geom.PageSize.A4)
         document.setMargins(50f, 50f, 50f, 50f)
