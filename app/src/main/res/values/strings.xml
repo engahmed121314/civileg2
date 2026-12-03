@@ -2760,6 +2760,7 @@
     <string name="tk_bbs_title" formatted="false">Tank bar bending schedule</string>
     <string name="tk_boq_title" formatted="false">Tank bill of quantities</string>
     <string name="bx_indicative" formatted="false">indicative ratio, not designed bars</string>
+    <string name="bx_designed_bars" formatted="false">designed bars</string>
     <string name="chk_st_geo_prefix" formatted="false">Geometry limit:</string>
     <string name="beam_eq_1" formatted="false">1. Mu = (w_ult * L²) / Factor (Structural Analysis)</string>
     <string name="beam_eq_2" formatted="false">2. d = h - Concrete Cover</string>
@@ -2832,6 +2833,7 @@
     <string name="stp_fs_exceeds" formatted="false">Exceeds limit</string>
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
+    <string name="lbl_steel_designed">Steel (designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
     <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">Not declared</string>

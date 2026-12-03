@@ -240,7 +240,7 @@ class TankViewModel @Inject constructor(
                     "Status" to res.safetyCheck,
                     "Utilization" to String.format("%.2f", res.utilizationRatio),
                     "Concrete Volume" to "${String.format("%.3f", res.concreteVolume)} m³",
-                    "Steel (indicative ratio, not designed bars)" to "${String.format("%.1f", res.steelWeight)} kg"
+                    (if (res.steelIsDesigned) "Steel (designed bars)" else "Steel (indicative ratio, not designed bars)") to "${String.format("%.1f", res.steelWeight)} kg"
                 )
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(

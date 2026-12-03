@@ -108,7 +108,7 @@ object BoqEstimator {
 
     fun tankRows(result: TankResult, mark: String = "Tank"): List<BoqRow> =
         tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
-            isCircular = result.type.name.contains("CIRCULAR"))
+            isCircular = result.type.name.contains("CIRCULAR"), steelIsDesigned = result.steelIsDesigned)
 
     fun retainingWallRows(
         result: RetainingWallResult,
@@ -254,7 +254,8 @@ object BoqEstimator {
         excavationDepthM: Double = 0.0,
         blindingThicknessM: Double = 0.0,
         waterproofingAreaM2: Double = 0.0,
-        isCircular: Boolean = false
+        isCircular: Boolean = false,
+        steelIsDesigned: Boolean = false
     ): List<BoqRow> {
         // Circular tank: lengthM is the diameter.
         val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
@@ -262,7 +263,7 @@ object BoqEstimator {
         val pitArea = if (isCircular) Math.PI * (lengthM + 0.5) * (lengthM + 0.5) / 4.0 else (lengthM + 0.5) * (widthM + 0.5)
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", concreteVolumeM3),
-            item(2, "Reinforcement steel - $mark (indicative ratio, not designed bars)", "kg", steelWeightKg),
+            item(2, "Reinforcement steel - $mark (${if (steelIsDesigned) "designed bars" else "indicative ratio, not designed bars"})", "kg", steelWeightKg),
             item(3, "Formwork - $mark (walls)", "m2", wallFormArea),
             item(4, "Formwork - $mark (base)", "m2", baseArea)
         )

@@ -437,7 +437,7 @@ fun TankScreen(
                             ResultRow(stringResource(R.string.tank_wall_reinforcement), res.wallReinforcement.barString)
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
-                            ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
+                            ResultRow(stringResource(if (res.steelIsDesigned) R.string.lbl_steel_designed else R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
                             ResultRow("Cost", "Unavailable (no price basis)")
                         }
                     }
@@ -462,7 +462,8 @@ fun TankScreen(
                                     isCircular = res.type.name.contains("CIRCULAR"),
                                     lengthM = res.length, widthM = res.width, heightM = res.height
                                 )
-                            } else 0.0
+                            } else 0.0,
+                            steelIsDesigned = res.steelIsDesigned
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {

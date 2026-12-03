@@ -974,7 +974,8 @@ class ECPTank : TankDesign {
                 "Water-stop في مفاصل التقاء الحوائط بالقاعدة (the tank design notes, تفاصيل التسليح)",
                 "اختبار التسريب قبل الردم (للخزانات تحت الأرض)"
             ),
-            safetyChecks = checks, warnings = warnings, coverMm = 40.0 // the tank design notes' Stage II cover
+            safetyChecks = checks, warnings = warnings, coverMm = 40.0, // the tank design notes' Stage II cover
+            steelIsDesigned = true
         )
     }
 
@@ -1317,7 +1318,8 @@ class ECPTank : TankDesign {
                 "Water-stop في مفاصل التقاء الحوائط بالقاعدة (the tank design notes, تفاصيل التسليح)",
                 "اختبار التسريب قبل الردم (للخزانات تحت الأرض)"
             ),
-            safetyChecks = checks, warnings = warnings, coverMm = 40.0 // the tank design notes' Stage II cover
+            safetyChecks = checks, warnings = warnings, coverMm = 40.0, // the tank design notes' Stage II cover
+            steelIsDesigned = true
         )
     }
 

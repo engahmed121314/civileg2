@@ -307,7 +307,12 @@ class CalculateElementBoq @Inject constructor() {
         baseRebarDia: Double, // mm
         baseRebarSpacing: Double, // mm
         prices: MaterialPrices,
-        excavationDepth: Double = 0.5 // m
+        excavationDepth: Double = 0.5, // m
+        // When the caller has the tank engine's own steel figure (the saved-design path), it becomes the
+        // single steel row and the dia/spacing params above are ignored: a bar layout the engine did not
+        // design must never be synthesized here. steelIsDesigned picks the label.
+        designedSteelKg: Double? = null,
+        steelIsDesigned: Boolean = false
     ): List<BoqItem> {
         // ── InputGuard: حراس المدخلات ──
         InputGuard.positive("tankLength", tankLength)
@@ -333,6 +338,13 @@ class CalculateElementBoq @Inject constructor() {
         val wallConc = 2.0 * (lMm + wMm) * hMm * wallThickness / 1e9
         items += concreteItem("TNK_WALL_001", "Tank walls, t=${wallThickness.toInt()}mm", wallConc, prices.concretePerM3, "V = Perimeter × H × t_wall")
 
+        if (designedSteelKg != null) {
+            items += steelItem(
+                "TNK_REINF_001",
+                "Reinforcement steel - water tank " + if (steelIsDesigned) "(designed bars)" else "(indicative ratio, not designed bars)",
+                designedSteelKg / 1000.0, prices.steelPerTon
+            )
+        } else {
         // 4. حديد القاعدة
         val baseBarsX = (wMm / baseRebarSpacing).toInt() + 1
         val baseBarsY = (lMm / baseRebarSpacing).toInt() + 1
@@ -349,6 +361,7 @@ class CalculateElementBoq @Inject constructor() {
         val totalWallLength = 2.0 * (lMm + wMm) // محيط الجدران
         val wallWeight = 2.0 * (hBarsPerWall * totalWallLength + vBarsPerWall * totalWallLength) * wallBarArea * 7850.0 / 1e12
         items += steelItem("TNK_REINF_WALL_001", "Wall rebar 2 layers Ø${wallRebarDia.toInt()}mm", wallWeight, prices.steelPerTon)
+        }
 
         // 6. الشدة
         val formArea = (2.0 * (lMm + wMm) * hMm + lMm * wMm) / 1e6 // جدران + قاعدة

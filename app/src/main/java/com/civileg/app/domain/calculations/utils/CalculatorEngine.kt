@@ -436,7 +436,9 @@ class CalculatorEngine @Inject constructor(
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
-        val floorSupportConfirmed: Boolean = false
+        val floorSupportConfirmed: Boolean = false,
+        /** True when [steelWeight] sums the designed bars (the tank design notes' paths); false when it is an indicative ratio x concrete volume. */
+        val steelIsDesigned: Boolean = false
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -3090,7 +3092,8 @@ class CalculatorEngine @Inject constructor(
             utilizationRatio = tankUtilization,
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
-            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar
+            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
+            steelIsDesigned = res.steelIsDesigned
         )
     }
 

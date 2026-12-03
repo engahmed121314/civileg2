@@ -225,7 +225,7 @@
     <string name="rectangular_tank">خزان مستطيل</string>
     <string name="circular_tank">خزان دائري</string>
     <string name="elevated_tank">خزان علوي</string>
-    <string name="underground_tank">خزان أرضي</string>
+    <string name="underground_tank">خزان مدفون</string>
     <string name="diameter_m">القطر (م)</string>
 
     <!-- Tank Results -->
@@ -2763,6 +2763,7 @@
     <string name="tk_bbs_title" formatted="false">جدول قص وثني حديد الخزان</string>
     <string name="tk_boq_title" formatted="false">حصر كميات الخزان</string>
     <string name="bx_indicative" formatted="false">نسبة تقديرية وليست أسياخًا مصممة</string>
+    <string name="bx_designed_bars" formatted="false">أسياخ مصممة</string>
     <string name="chk_st_geo_prefix" formatted="false">حد هندسي:</string>
     <string name="beam_eq_1" formatted="false">1. العزم ⁦Mu = (w_ult × L²)⁩ ÷ المعامل (التحليل الإنشائي)</string>
     <string name="beam_eq_2" formatted="false">2. العمق الفعال ⁦d = h⁩ - الغطاء الخرساني</string>
@@ -2835,6 +2836,7 @@
     <string name="stp_fs_exceeds" formatted="false">يتجاوز الحد</string>
     <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
+    <string name="lbl_steel_designed">الحديد (أسياخ مصممة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
     <string name="slab_support_condition">نظام الارتكاز (ECP 203-2025 جدول 4-10 والبند 6-2-1-2-1)</string>
     <string name="slab_sup_unspec">غير محدد</string>

@@ -44,7 +44,9 @@ data class TankResult(
     val safetyChecks: List<TankSafetyCheck> = emptyList(),
     val warnings: List<String> = emptyList(),
     /** Cover the engine used (mm); 0 = not recorded. */
-    val coverMm: Double = 0.0
+    val coverMm: Double = 0.0,
+    /** True when [steelWeight] sums the designed bars; false when it is an indicative ratio x concrete volume. */
+    val steelIsDesigned: Boolean = false
 ) : Parcelable {
     /** A supported check actually failed (outranks any incomplete assessment). */
     val hasFailedCheck: Boolean get() = safetyChecks.any { !it.isSafe && !it.notAssessed }
