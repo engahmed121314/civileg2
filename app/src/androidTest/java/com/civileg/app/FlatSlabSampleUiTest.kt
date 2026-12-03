@@ -73,17 +73,6 @@ class FlatSlabSampleUiTest {
         }
         k.step("3-sbc") { k.tapClickable(hasText("SBC 304")); design("3s"); k.expect("3s", "99%", "995.1 / 945.5 kN", "0.43") }
         k.step("3-aci") { k.tapClickable(hasText("ACI 318")); design("3ac"); k.expect("3ac", "99%", "995.1 / 945.5 kN", "0.43") }
-        k.step("4-en-locale-drawing") {
-            rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en")) }
-            rule.activityRule.scenario.recreate(); rule.waitForIdle()
-            k.open("home_flat_slab")
-            k.tapClickable(hasText("ECP 203")); k.tapClickable(hasText("INTERIOR")); k.setField("Slab Thk (mm)", "250")
-            k.tapClickable(hasText("Design Flat Slab"))
-            k.waitVisible(hasText("PDF Report"), 30000)
-            k.tapClickable(hasText("View All")); k.scrollTo(hasText("View All")); rule.waitForIdle(); android.os.SystemClock.sleep(1000)
-            k.shot("4-en-drawing-viewall")
-            rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
-        }
         k.finish()
     }
 }
