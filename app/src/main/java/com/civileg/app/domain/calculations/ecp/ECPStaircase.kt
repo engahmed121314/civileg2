@@ -434,7 +434,7 @@ class ECPStaircase : StaircaseDesign {
         val stirrupDiameter: Double
         val stirrupSpacing: Double
 
-        // §4-2-2-1-6(د) and §4-2-2-2 "البلاطات والقواعد" (printed 4-25):
+        // §4-2-2-1-6(د)(1) (printed 4-23) and §4-2-2-2 "البلاطات والقواعد" (printed 4-25):
         // slabs and footings resist shear by CONCRETE ONLY per Eq. 4-29, and their
         // thickness is set on that basis. Web reinforcement (links) is NOT a permitted
         // shear path for the waist: when Vu exceeds the Eq. 4-29 capacity the compliant
@@ -449,7 +449,7 @@ class ECPStaircase : StaircaseDesign {
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = true,
-                description = "ECP 203-2025 Eq. 4-29 + §4-2-2-1-6(د) + §4-2-2-2: slabs designed on concrete-only shear basis"
+                description = "ECP 203-2025 Eq. 4-29 + §4-2-2-1-6(د)(1) + §4-2-2-2: slabs designed on concrete-only shear basis"
             ))
         } else {
             // Vu > Eq. 4-29 concrete capacity: links are NOT permitted — the waist
