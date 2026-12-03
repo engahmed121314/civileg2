@@ -1,0 +1,4 @@
+{
+  "modelVersion": "5.0.0",   // TODO: match the hvigor version in CLT 26.0.1.290 (compare experiments/ohos/README.md)
+  "dependencies": {}
+}

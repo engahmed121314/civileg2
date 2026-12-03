@@ -1,0 +1,51 @@
+# .github/workflows/ohos-hap-unsigned.yml  (review branch only; never master)
+# Links libkn.so for ohosArm64 and builds an UNSIGNED .hap. No Huawei account, no secrets, free runner.
+name: ohos-hap-unsigned
+on:
+  workflow_dispatch:
+  push:
+    branches: ['review/ohos-**']
+jobs:
+  hap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CLT_URL: https://repo.huaweicloud.com/harmonyos/compiler/hvigor/26.0.1.290/command-line-tools.tar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      # Environment setup follows experiments/ohos/README.md on review/ohos-compile-check
+      - name: Link shared engine for ohosArm64
+        working-directory: ohos-engine
+        run: ./gradlew linkReleaseSharedOhosArm64 --no-daemon --console=plain
+      - name: Show libkn.so
+        run: |
+          f=$(find ohos-engine -path '*bin/ohosArm64/releaseShared*' -name 'libkn.so' | head -1); echo "$f"; ls -la "$f"; file "$f" || true
+      - name: Fetch Huawei command-line tools
+        run: |
+          curl -fsSL "$CLT_URL" -o clt.tar
+          sudo mkdir -p /opt/ohos-clt && sudo tar -xf clt.tar -C /opt/ohos-clt
+          ls -la /opt/ohos-clt; find /opt/ohos-clt -maxdepth 3 -name hvigorw -o -maxdepth 3 -name ohpm | head
+          H=$(find /opt/ohos-clt -maxdepth 4 -name hvigorw | head -1)
+          test -n "$H" || { echo 'hvigorw not found in command line tools'; exit 1; }
+          ROOT=$(dirname "$(dirname "$H")")
+          echo "CLT ROOT=$ROOT"; ls "$ROOT"
+          echo "$ROOT/bin" >> "$GITHUB_PATH"
+          echo "OHOS_SDK_HOME=$ROOT/sdk" >> "$GITHUB_ENV"
+      - name: Stage libkn.so into the shell
+        run: |
+          mkdir -p ohos-shell/entry/libs/arm64-v8a
+          f=$(find . -path '*bin/ohosArm64/releaseShared*' -name 'libkn.so' | head -1)
+          test -n "$f" && cp "$f" ohos-shell/entry/libs/arm64-v8a/libkn.so
+      - name: Build unsigned HAP
+        working-directory: ohos-shell
+        run: |
+          ohpm install --all
+          hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: entry-unsigned-hap
+          path: ohos-shell/entry/build/default/outputs/default/*.hap
+# Signing is manual later: hap-sign-tool.jar sign-app -mode localSign with Ahmed's .cer/.p7b + our .p12.
