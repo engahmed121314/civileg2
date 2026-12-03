@@ -1739,7 +1739,7 @@
     <string name="frame_y_m_header">Y (م)</string>
     <string name="frame_b_mm_label">ب (مم)</string>
     <string name="frame_h_mm_label">ح (مم)</string>
-    <string name="frame_fc_mpa_label">f\'c (MPa)</string>
+    <string name="frame_fc_mpa_label">f\'c (ميجاباسكال)</string>
     <string name="frame_fy_mpa_label">fy (MPa)</string>
     <string name="frame_simple_portal_desc">إطار بوابة بسيط</string>
     <string name="frame_two_story_desc">إطار من طابقين</string>
@@ -1960,7 +1960,7 @@
     <string name="frame_view_frame_ar">الإطار</string>
     <string name="frame_view_long_section_en">Long. Section</string>
     <string name="frame_view_long_section_ar">قطاع طولي</string>
-    <string name="frame_view_cross_section_en">Cross Section</string>
+    <string name="frame_view_cross_section_en">قطاع عرضي</string>
     <string name="frame_view_cross_section_ar">قطاع عرضي</string>
     <string name="frame_view_plan_en">Plan</string>
     <string name="frame_view_plan_ar">مسقط أفقي</string>
