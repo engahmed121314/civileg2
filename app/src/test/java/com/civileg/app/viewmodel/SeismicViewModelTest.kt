@@ -80,7 +80,7 @@ class SeismicViewModelTest {
     // ═══════════════════════════════════════════════════════════════════════
     // 5. calculate() with zero height → rejected
     //     T1 = Ct x H^0.75 needs the real height; the old weight-based height
-    //     estimate was unsourced and was removed (ECP 201, the lecture notes).
+    //     estimate was unsourced and was removed (ECP 201, ECP 201-2012).
     // ═══════════════════════════════════════════════════════════════════════
     @Test(expected = IllegalArgumentException::class)
     fun `calculate with zero height is rejected, no weight-based estimate`() {
@@ -302,7 +302,7 @@ class SeismicViewModelTest {
 
     @Test
     fun `ECP provides all 6 seismic zones`() {
-        // ECP 201 Table 8-1 (the lecture notes): Zones 1-4, 5A, 5B
+        // ECP 201 Table 8-1 (ECP 201-2012): Zones 1-4, 5A, 5B
         val zones = ecpSeismic.getSeismicZones()
         assertEquals("ECP should define 6 seismic zones", 6, zones.size)
         assertTrue("Should contain ZONE_1", zones.contains(SeismicZone.ZONE_1))
@@ -311,7 +311,7 @@ class SeismicViewModelTest {
 
     @Test
     fun `ECP provides soil factors for classes A to D only`() {
-        // ECP 201 Type (1) spectrum (the lecture notes): classes A-D, no E
+        // ECP 201 Type (1) spectrum (ECP 201-2012): classes A-D, no E
         val soilFactors = ecpSeismic.getSoilFactors()
         assertEquals("Should have 4 soil classes", 4, soilFactors.size)
         assertTrue("Soil A factor should be >= 1.0", soilFactors[SoilType.A]!! >= 1.0)
