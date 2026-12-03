@@ -489,7 +489,7 @@ fun ColumnScreen(
                 if (uiState.designCode == DesignCode.ECP) {
                     item {
                         AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        EngineeringFormulasCard()
+                        EngineeringFormulasCard(axialInDomain = result.axialAssessed)
                     }
                 }
 
@@ -817,14 +817,19 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
 }
 
 @Composable
-private fun EngineeringFormulasCard() {
+private fun EngineeringFormulasCard(axialInDomain: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
-            AppText(stringResource(R.string.col_eq_1n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Eq 4-12-a is valid only for e <= max(0.05 t, 20 mm); outside it the formula is not listed or cited.
+            if (axialInDomain) {
+                FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
+                AppText(stringResource(R.string.col_eq_1n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                AppText(stringResource(R.string.col_eq_1_na), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             FormulaLtr("2.", "e = max(Mu / Pu, 0.05 t, 20 mm)")
             AppText(stringResource(R.string.col_eq_2n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormulaItem(stringResource(R.string.col_eq_3))
