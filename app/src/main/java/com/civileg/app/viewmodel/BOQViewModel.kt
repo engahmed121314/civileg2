@@ -103,7 +103,8 @@ class BOQViewModel @Inject constructor(
             )
         }
 
-        // تقدير الشدة (Formwork) بناءً على نوع العنصر
+        // Formwork: only a real geometry takeoff is shown. When the saved record has no geometry the row
+        // says NOT ASSESSED instead of carrying an estimated area — a missing row would read as zero.
         val formworkArea = estimateFormwork(design)
         if (formworkArea > 0) {
             items += BoqItem(
@@ -114,55 +115,35 @@ class BOQViewModel @Inject constructor(
                 quantity = formworkArea,
                 unitPrice = prices.formworkPerM2
             )
+        } else if (design.concreteVolume > 0) {
+            items += BoqItem(
+                itemId = "${typeLabel}_FORM_001",
+                description = "${design.name} — Formwork — NOT ASSESSED: element geometry is not in the saved record; no area is estimated and the row is excluded from totals",
+                category = BoqCategory.FORMWORK,
+                unit = "m²",
+                quantity = 0.0,
+                unitPrice = 0.0
+            )
         }
 
         return items
     }
 
     /**
-     * تقدير مساحة الشدة بناءً على نوع العنصر والقيم المخزنة
-     * [FIX] Improved estimation factors based on actual element geometry
-     * instead of crude multiplier × volume approach.
+     * Formwork area from the saved record only. A volume-ratio estimate was removed: it produced
+     * wrong areas by orders of magnitude, and a wrong number is worse than an unpriced row. Returns 0
+     * when the record has no usable geometry; the caller then prints NOT ASSESSED.
      */
     private fun estimateFormwork(design: Design): Double {
         // Try to extract dimensions from inputData for accurate estimation
         val inputJson = try { JSONObject(design.inputData) } catch (_: Exception) { null }
-        
+
         if (inputJson != null && inputJson.length() > 2) {
             val formArea = calculateFormworkFromInput(design.type, inputJson)
             if (formArea > 0) return formArea
         }
-        
-        // Fallback: use improved estimation based on element type
-        val factor = when (design.type) {
-            com.civileg.app.db.DesignType.SLAB -> 1.0 / 0.15  // area = volume / avg thickness
-            com.civileg.app.db.DesignType.COLUMN -> {
-                // Estimate perimeter × height from volume
-                // Assume roughly square column: V = b² × h, formwork ≈ 4b × h = 4V^(2/3)
-                if (design.concreteVolume > 0) 4.0 * design.concreteVolume.pow(2.0 / 3.0) * 1000.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.BEAM -> {
-                // Formwork = (2d + b) × L ≈ 3 × V / (b×d) × sqrt(b×d) approximately
-                if (design.concreteVolume > 0) 3.5 * design.concreteVolume.pow(2.0 / 3.0) * 800.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.FOOTING -> {
-                // 5 sides: perimeter × thickness + bottom area
-                if (design.concreteVolume > 0) 5.0 * design.concreteVolume.pow(2.0 / 3.0) * 600.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.STAIRCASE -> {
-                if (design.concreteVolume > 0) 2.5 * design.concreteVolume.pow(2.0 / 3.0) * 700.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.WATER_TANK -> {
-                if (design.concreteVolume > 0) 4.0 * design.concreteVolume.pow(2.0 / 3.0) * 500.0 else 0.0
-            }
-            com.civileg.app.db.DesignType.RETAINING_WALL -> {
-                if (design.concreteVolume > 0) 3.0 * design.concreteVolume.pow(2.0 / 3.0) * 500.0 else 0.0
-            }
-            else -> 3.0
-        }
-        return if (design.concreteVolume > 0) {
-            factor.coerceIn(0.1, 10000.0)
-        } else 0.0
+
+        return 0.0
     }
 
     /**
@@ -182,8 +163,8 @@ class BOQViewModel @Inject constructor(
                 com.civileg.app.db.DesignType.COLUMN -> {
                     val w = input.optDouble("width", input.optDouble("b", 0.0))
                     val d = input.optDouble("depth", input.optDouble("h", 0.0))
-                    val h = input.optDouble("height", input.optDouble("L", 0.0)) / 1000.0  // mm → m
-                    if (w > 0 && h > 0) 2.0 * (w + d) * h / 1e6 else 0.0
+                    val h = input.optDouble("height", input.optDouble("L", 0.0))  // mm, like width/depth
+                    if (w > 0 && h > 0) 2.0 * (w + d) * h / 1e6 else 0.0  // four faces, m²
                 }
                 com.civileg.app.db.DesignType.BEAM -> {
                     val w = input.optDouble("width", input.optDouble("b", 0.0))
@@ -364,11 +345,12 @@ class BOQViewModel @Inject constructor(
                         val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 200.0))
                         val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
                         val cover = input.optDouble("cover", 75.0)
-                        if (length > 0 && width > 0 && thickness > 0) {
+                        // Steel areas are required: an invented 100 mm² would produce a designed-looking
+                        // quantity from nothing, so a record without them falls back to the stored aggregates.
+                        if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0) {
                             calculateElementBoq.calculateCombinedFootingBoq(
                                 length, width, thickness, fcu,
-                                if (astX > 0) astX else 100.0,
-                                if (astY > 0) astY else 100.0,
+                                astX, astY,
                                 rebarDia, spacingX, spacingY,
                                 prices, excDepth, cover
                             )
@@ -386,11 +368,10 @@ class BOQViewModel @Inject constructor(
                         val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 200.0))
                         val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
                         val cover = input.optDouble("cover", 75.0)
-                        if (length > 0 && width > 0 && thickness > 0) {
+                        if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0) {
                             calculateElementBoq.calculateFootingBoq(
                                 length, width, thickness, fcu,
-                                if (astX > 0) astX else 100.0,
-                                if (astY > 0) astY else 100.0,
+                                astX, astY,
                                 rebarDia, spacingX, spacingY,
                                 prices, excDepth, cover
                             )
@@ -411,11 +392,10 @@ class BOQViewModel @Inject constructor(
                         val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 200.0))
                         val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 200.0))
                         val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
-                        if (length > 0 && width > 0 && thickness > 0) {
+                        if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0) {
                             calculateElementBoq.calculatePileCapBoq(
                                 length, width, thickness, fcu,
-                                if (astX > 0) astX else 100.0,
-                                if (astY > 0) astY else 100.0,
+                                astX, astY,
                                 rebarDia, spacingX, spacingY,
                                 prices, excDepth
                             )
