@@ -55,7 +55,7 @@ class ECPTankTest {
             height = 4000.0,
             waterDepth = 3500.0,
             fcu = 35.0,
-            fy = 420.0,
+            fy = 360.0, // the notes' beta_cr table needs st 360/520 or st 400/600
             type = TankType.CIRCULAR_ELEVATED
         )
 

@@ -118,16 +118,18 @@ class ECPTankHandCheckTest {
         assertFalse(g.floorSupportConfirmed)
     }
 
-    @Test fun circularIsNeverUnqualifiedSafe() {
-        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.CIRCULAR_GROUND)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Circular Tank Method").notAssessed)
+    @Test fun circularIsFullyAssessed() {
+        // the notes' circular method (axisymmetric shell + moment distribution) covers the circular
+        // types end to end; beta_cr needs st 360/520 or st 400/600
+        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 360.0, TankType.CIRCULAR_GROUND)
+        assertTrue(res.assessmentComplete)
+        assertTrue(res.safetyChecks.none { it.notAssessed })
     }
 
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        // The rested/underground rectangular path is fully sourced (the tank design notes), so a
-        // passing ground tank is SAFE; the elevated/circular paths keep their incomplete assessment.
+        // The rested/underground rectangular and the circular paths are fully sourced (the tank design
+        // notes), so a passing ground tank is SAFE; the elevated rectangular path keeps its incomplete assessment.
         val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 360.0)
         assertEquals("SAFE", ground.safetyCheck)
         assertTrue(ground.codeAcceptanceComplete)

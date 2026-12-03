@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations
 import com.civileg.app.domain.calculations.base.TankType
 import com.civileg.app.domain.calculations.ecp.ECPTank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,24 +24,21 @@ class ECPTankFixAuditCTest {
     fun groundWall_minSteel_isFiveDia12PerMetre() {
         // Rested/underground rectangular tanks now use the two-way strip method (the tank design notes):
         // the main-steel minimum is 5 dia 12/m = 565.5 mm2/m. (The old cantilever-model shear and
-        // flexural-minimum rows are gone with that model; the hoop minimum of the printed 6-61 still
-        // applies to the circular wall, tested below.)
+        // flexural-minimum rows are gone with that model.)
         val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 360.0, TankType.RECTANGULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 565.4)
     }
 
     @Test
-    fun circularWall_minSteel_highGrade_is40PerMilleOfGross_printed661() {
-        // fy=400 (high-grade), t = ceil25(max(4000/12, 200)) = 350: asMin = 0.004*1000*350 = 1400 mm2/m
+    fun circularWall_minSteel_isFiveDia12PerMetre() {
+        // Circular tanks now use the notes' axisymmetric shell method: the wall vertical (main) steel
+        // minimum is 5 dia 12/m = 565.5 mm2/m, the ring minimum 5 dia 10/m per face. The printed 6-61
+        // gross-area percentages no longer drive the circular path, and mild steel is not tabulated
+        // for water sections (the notes' beta_cr table needs st 360/520 or st 400/600).
         val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
-    }
-
-    @Test
-    fun circularWall_minSteel_mild_is80PerMilleOfGross_printed661() {
-        // fy=240 (mild), t=350: asMin = 0.008*1000*350 = 2800 mm2/m
-        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 240.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 2800.0)
+        val vl = r.safetyChecks.firstOrNull { it.name.startsWith("Stage II Steel (Wall base VL") }
+        assertNotNull(vl)
+        assertTrue("asRequired=${vl!!.limit}", vl.limit >= 565.4)
     }
 
     @Test
@@ -54,10 +52,4 @@ class ECPTankFixAuditCTest {
         assertEquals(100.0, ECPTank.allowableServiceStress(32.0, 240.0), 0.01)
     }
 
-    @Test
-    fun circularWall_minSteelGoverns_andServiceStressCheckPresent() {
-        // fy=400, H=4000 -> t = max(4000/12*1000, 200) = 333.3 -> ceil25 = 350; asMin = 0.004*1000*350 = 1400
-        val r = engine.calculateTank(6000.0, 6000.0, 4000.0, 3500.0, 35.0, 400.0, TankType.CIRCULAR_ELEVATED)
-        assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 1400.0)
-    }
 }

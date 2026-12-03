@@ -114,6 +114,20 @@ class ECPTank : TankDesign {
             )
         }
 
+        // Circular tanks: the tank design notes' circular method (axisymmetric shell + moment
+        // distribution, Stage I uncracked + Stage II ultimate). The plain CIRCULAR type takes the
+        // elevated configuration (open top, spanning floor - the notes' Example 1).
+        if (type == TankType.CIRCULAR || type == TankType.CIRCULAR_GROUND ||
+            type == TankType.CIRCULAR_ELEVATED || type == TankType.CIRCULAR_UNDERGROUND
+        ) {
+            return designCircular(
+                L, B, H, hW, fcu, fy,
+                elevated = type == TankType.CIRCULAR || type == TankType.CIRCULAR_ELEVATED,
+                underground = type == TankType.CIRCULAR_UNDERGROUND,
+                allowableBearing = allowableBearing, gwtDepthM = gwtDepthM
+            )
+        }
+
         // 1. حساب السعة
         val capacityM3 = L * B * hW
 
@@ -165,18 +179,9 @@ class ECPTank : TankDesign {
                 notAssessed = !floorSupportConfirmed
             ))
             codeNotes.add("Exposure: water-retaining tank = Section 3 (ECP 203-2025 Table 4-11 item ج); seawater/aggressive exposure (Section 4) is not modelled")
-        } else {
-            safetyChecks.add(TankSafetyCheck(
-                "Circular Tank Method", 0.0, 1.0, "-", false,
-                "NOT ASSESSED: circular wall/base model (hoop M = γh³/15, H/12 thickness) has no printed source; factor 1.40 (Eq 3-3) and min steel (printed 6-61) are applied",
-                notAssessed = true
-            ))
         }
-        val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnings, codeNotes)
-        } else {
-            designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnings, codeNotes, safetyChecks)
-        }
+        // circular types returned above; only the elevated rectangular path remains here
+        val wallDesignResult = designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnings, codeNotes, safetyChecks)
 
         // 5. تصميم القاعدة
         val baseDesignResult = designBase(
@@ -347,92 +352,6 @@ class ECPTank : TankDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             description = "V: ${barsPerMeter}Ø${barDiameter.toInt()}@${spacing.toInt()}mm, H: ${hBarsPerMeter}Ø${hBarDia.toInt()}@${hSpacing.toInt()}mm"
-        )
-    }
-
-    /**
-     * تصميم جدار دائري بطريقة شد الحلقة (Hoop Tension)
-     * T = γw × h × R عند كل ارتفاع h
-     * أقصى شد عند القاعدة: T_max = γw × H × R
-     */
-    private fun designCircularWall(
-        L: Double, B: Double, H: Double, hW: Double,
-        fcu: Double, fy: Double, wallThickness: Double,
-        warnings: MutableList<String>, codeNotes: MutableList<String>
-    ): ReinforcementResult {
-        val radius = min(L, B) / 2.0
-        val d = wallThickness - MIN_COVER - 8.0
-        val b = 1000.0 // 1m strip
-
-        // أقصى إجهاد شد حلقي عند القاعدة
-        // T = γw × H × R (kN/m)
-        val maxHoopTension = GAMMA_W * hW * radius
-
-        // أقصى عزم انحناء رأسي للجدار الدائري المثبت من أسفله
-        // M = γw·h³/15: literature coefficient for fixed-base cylindrical walls (Timoshenko shell solution), not a code value
-        val maxMoment = GAMMA_W * hW * hW * hW / 15.0
-
-        // تصميم التسليح الحلقي
-        val fs = fy / GAMMA_S
-        // شد حلقي تصميمي: T × γQ = 1.40 (ECP 203-2025 Eq 3-3 note, printed 3-3 — سوائل محصورة/خزانات)
-        var asHoopRequired = maxHoopTension * GAMMA_Q_WATER * 1000.0 / fs // mm²/m
-
-        // تصميم التسليح العمودي (للانحناء) - K-method حسب ECP 203
-        val Mu_Nmm = maxMoment * GAMMA_Q_WATER * 1e6
-        // K-method حسب ECP 203
-        val K = Mu_Nmm / (fcu * b * d * d)
-        val leverArm = if (0.25 - K / 0.893 > 0) {
-            d * (0.5 + sqrt(0.25 - K / 0.893))
-        } else {
-            d * 0.7
-        }
-        var asVerticalRequired = Mu_Nmm / (fs * leverArm)
-
-        // الحد الأدنى
-        val rhoMin = minRhoTension(fy)
-        val asMin = rhoMin * b * wallThickness
-        asHoopRequired = max(asHoopRequired, asMin)
-        asVerticalRequired = max(asVerticalRequired, asMin * 0.6)
-
-        // اختيار الأسياخ الحلقية
-        val (hoopBarDia, hoopSpacing) = selectBarsSafeECP(asHoopRequired)
-        val hoopBarArea = PI * hoopBarDia * hoopBarDia / 4
-        val hoopBarsPerMeter = ceil(1000.0 / hoopSpacing).toInt()
-        val asHoopProvided = (1000.0 / hoopSpacing) * hoopBarArea
-
-        // اختيار الأسياخ العمودية
-        val (vertBarDia, vertSpacing) = selectBarsSafeECP(asVerticalRequired)
-        val vertBarArea = PI * vertBarDia * vertBarDia / 4
-        val vertBarsPerMeter = ceil(1000.0 / vertSpacing).toInt()
-
-        // إجهاد تشغيل الحديد الحلقي (شد خدمة غير مضروب في معاملات) — التحكم في التشرخ Table 4-15 (printed 4-74)
-        val steelStress = maxHoopTension * 1000.0 / asHoopProvided // (kN/m -> N/m) / (mm²/m) = MPa
-        val fsAllowable = allowableServiceStress(hoopBarDia, fy)
-        val isCrackSafe = steelStress <= fsAllowable
-
-        codeNotes.add(CodeReference.ECP.TANK_HYDROSTATIC)
-        codeNotes.add("ECP 203-2025: hoop tension, loads per §3-2-1-1 Eq 3-3 note (printed 3-3); min steel printed 6-61; crack per Table 4-15 (printed 4-74)")
-        codeNotes.add("Max Hoop Tension T = γw×H×R = ${String.format("%.1f", maxHoopTension)} kN/m")
-        codeNotes.add("Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()} @ ${hoopSpacing.toInt()}mm")
-        codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
-
-        if (!isCrackSafe) {
-            warnings.add("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار")
-        }
-
-        return ReinforcementResult(
-            astRequired = asHoopRequired,
-            astProvided = asHoopProvided,
-            barDiameter = hoopBarDia,
-            numberOfBars = hoopBarsPerMeter,
-            tiesDiameter = vertBarDia,
-            tiesSpacing = vertSpacing,
-            isSafe = isCrackSafe,
-            utilizationRatio = asHoopRequired / asHoopProvided,
-            spacing = hoopSpacing,
-            warnings = warnings,
-            codeNotes = codeNotes,
-            description = "Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()}@${hoopSpacing.toInt()}mm, Vert: ${vertBarsPerMeter}Ø${vertBarDia.toInt()}@${vertSpacing.toInt()}mm"
         )
     }
 
@@ -1059,6 +978,346 @@ class ECPTank : TankDesign {
             factorOfSafetyUplift = upliftFs,
             structuralSystem = if (underground) "Underground Rectangular - Two-Way Strips + Earth Pressure (the tank design notes)"
             else "Ground Rectangular - Two-Way Strips (the tank design notes)",
+            recommendations = listOf(
+                "Water-stop في مفاصل التقاء الحوائط بالقاعدة (the tank design notes, تفاصيل التسليح)",
+                "اختبار التسريب قبل الردم (للخزانات تحت الأرض)"
+            ),
+            safetyChecks = checks, warnings = warnings, coverMm = 40.0 // the tank design notes' Stage II cover
+        )
+    }
+
+    // ========================================================================
+    // Circular tanks (elevated / rested / underground): the tank design notes' circular method
+    // ========================================================================
+
+    /**
+     * Axisymmetric cylindrical-shell solution behind the tank design notes' circular coefficient
+     * tables. The notes tabulate this equation's solution; the engine solves it directly at the
+     * actual H^2/(D.tw) instead of rounding to a table row:
+     *   D w'''' + (E t / R^2) w = p(x);  D = E t^3 / (12 (1 - nu^2));  beta^4 = 3 (1 - nu^2) / (R^2 t^2);  nu = 0.2
+     * hoop force N = E t w / R, moment M = -D w'', shear Q = -D w''', x measured up from the base.
+     * Load pass: base fixed (w = 0, w' = 0), top free (M = 0, Q = 0), p = gamma (h - x) hydrostatic.
+     * Release pass: moment applied at the base (w = 0, -D w''(0) = m0), top free; the wall's joint
+     * stiffness kw = m0 / rotation(0) comes from this pass (E = 1 throughout, it cancels in the
+     * distribution factors). Signs are the notes': moment -ve = tension inside (water face); hoop
+     * +ve = tension; base shear +ve = inward (pulls the wall base and the floor in tension). Loads
+     * acting from outside (empty underground case) enter with negative gamma, which reverses every
+     * sign - the notes' sign-reversal rule. Validated against every printed coefficient in the
+     * notes' circular Examples 1 and 4 (table rows 16 and 14) to <= 1.5% and against Example 1's
+     * full worked solution end to end.
+     */
+    private class CircularShell(
+        private val beta: Double, private val flexD: Double, private val r: Double,
+        private val t: Double, private val h: Double, private val gamma: Double,
+        private val c: DoubleArray
+    ) {
+        /** [w, w', hoop force N, moment M, shear Q] at x above the base. */
+        fun eval(x: Double): DoubleArray {
+            val bx = beta * x
+            val f = doubleArrayOf(sin(bx) * sinh(bx), sin(bx) * cosh(bx), cos(bx) * sinh(bx), cos(bx) * cosh(bx))
+            fun aF(v: DoubleArray) = doubleArrayOf(v[1] + v[2], v[0] + v[3], v[3] - v[0], v[2] - v[1])
+            val f1 = aF(f); val f2 = aF(f1); val f3 = aF(f2)
+            fun dot(v: DoubleArray) = c[0] * v[0] + c[1] * v[1] + c[2] * v[2] + c[3] * v[3]
+            val w = gamma * (h - x) * r * r / t + dot(f)
+            val wp = -gamma * r * r / t + beta * dot(f1)
+            val wpp = beta * beta * dot(f2)
+            val wppp = beta * beta * beta * dot(f3)
+            return doubleArrayOf(w, wp, t * w / r, -flexD * wpp, -flexD * wppp)
+        }
+    }
+
+    private fun solveCircularShell(r: Double, t: Double, h: Double, gamma: Double, baseMoment: Double? = null): CircularShell {
+        val nu = 0.2 // matches the notes' tabulated values (sweep 0.0-0.3; 0.2 reproduces them)
+        val beta = (3.0 * (1.0 - nu * nu) / (r * r * t * t)).pow(0.25)
+        val flexD = t * t * t / (12.0 * (1.0 - nu * nu)) // E = 1
+        val bh = beta * h
+        val fh = doubleArrayOf(sin(bh) * sinh(bh), sin(bh) * cosh(bh), cos(bh) * sinh(bh), cos(bh) * cosh(bh))
+        fun aF(v: DoubleArray) = doubleArrayOf(v[1] + v[2], v[0] + v[3], v[3] - v[0], v[2] - v[1])
+        val a2h = aF(aF(fh)); val a3h = aF(a2h)
+        // unknowns C1..C4; equations: w(0), w'(0) [fixed base] or M(0) = m0 [release pass], w''(H) = 0, w'''(H) = 0
+        val m = Array(4) { DoubleArray(5) }
+        m[0][3] = 1.0; m[0][4] = if (baseMoment == null) -gamma * h * r * r / t else 0.0
+        if (baseMoment == null) {
+            m[1][1] = beta; m[1][2] = beta; m[1][4] = gamma * r * r / t
+        } else {
+            val col = aF(aF(doubleArrayOf(0.0, 0.0, 0.0, 1.0))) // A^2 F(0)
+            for (j in 0..3) m[1][j] = beta * beta * col[j]
+            m[1][4] = -baseMoment / flexD
+        }
+        for (j in 0..3) { m[2][j] = beta * beta * a2h[j]; m[3][j] = beta * beta * beta * a3h[j] }
+        for (col in 0..3) {
+            var p = col
+            for (r2 in col..3) if (abs(m[r2][col]) > abs(m[p][col])) p = r2
+            val tmp = m[col]; m[col] = m[p]; m[p] = tmp
+            val piv = m[col][col]
+            for (r2 in 0..3) if (r2 != col && abs(m[r2][col]) > 0.0) {
+                val fct = m[r2][col] / piv
+                for (k in col..4) m[r2][k] -= fct * m[col][k]
+            }
+        }
+        return CircularShell(beta, flexD, r, t, h, gamma, DoubleArray(4) { m[it][4] / m[it][it] })
+    }
+
+    /** One load case of the circular analysis: shell passes + the notes' one-pass moment distribution
+     *  at the wall-floor joint (COM = 0). Moments kN.m/m, forces kN/m. */
+    private data class CircularCase(
+        val mBaseWall: Double,    // wall base moment after the joint balance (magnitude)
+        val vBase: Double,        // wall base shear (+ve = inward = wall base VL and floor tension)
+        val tRingMax: Double,     // max hoop force over the wall height (+ve = tension)
+        val mFloorCenter: Double, // radial floor moment at the center (sagging, bottom tension)
+        val mFloorEdge: Double,   // radial floor moment at the edge = the joint moment (hogging)
+        val nf: Double            // floor normal force (+ve tension, -ve compression)
+    )
+
+    private fun analyzeCircular(
+        r: Double, twM: Double, hCase: Double, gamma: Double, tfM: Double, wf: Double, nf: Double
+    ): CircularCase {
+        val load = solveCircularShell(r, twM, hCase, gamma)
+        val unit = solveCircularShell(r, twM, hCase, 0.0, baseMoment = 1.0)
+        val kw = 1.0 / abs(unit.eval(0.0)[1])
+        val kf = 0.104 * tfM * tfM * tfM / r // plain circular floor slab, COM = 0 (the notes)
+        // Joint balance in the notes' clockwise-positive joint signs (their worked tables)
+        val femWallBook = -load.eval(0.0)[3]
+        val femFloorBook = -(wf * r * r / 8.0)
+        val dMbook = kw / (kw + kf) * (-(femWallBook + femFloorBook))
+        val release = solveCircularShell(r, twM, hCase, 0.0, baseMoment = -dMbook)
+        var tMax = Double.NEGATIVE_INFINITY
+        var depth = 0.05
+        while (depth <= 0.951) {
+            val x = hCase * (1.0 - depth)
+            tMax = max(tMax, load.eval(x)[2] + release.eval(x)[2])
+            depth += 0.05
+        }
+        val mJoint = -(femWallBook + dMbook) // magnitude of the final joint moment
+        return CircularCase(
+            mBaseWall = abs(load.eval(0.0)[3] - dMbook),
+            vBase = load.eval(0.0)[4] + release.eval(0.0)[4],
+            tRingMax = tMax,
+            mFloorCenter = wf * r * r / 5.0 - mJoint, // the notes' simple floor method
+            mFloorEdge = mJoint,
+            nf = nf
+        )
+    }
+
+    /**
+     * Circular M+N section design (the tank design notes' circular examples). Stage I sizing (only
+     * where [sizeStageI] is set - the notes apply the sizing formula to the wall base section):
+     * t = sqrt(M*10^3/0.30) + 40 mm, rounded up to 50 mm. Stage I check (water sections):
+     * ft = T/A + M/Z <= fct = 0.6 sqrt(fcu) / 1.7. Stage II: Mu = 1.5 M, Tu = 1.5 T;
+     * As = (1/beta_cr) [Mus/(J d fy) + Tu/(fy/1.15)] - the moment term at fy, the tension term at
+     * fy/gamma_s, exactly as the notes' printed examples. Bars: smallest tabulated diameter whose
+     * count lands in the sourced 5-10 bars/m range; minimum 5 dia 12/m main, 5 dia 10/m secondary.
+     */
+    private fun circularSection(
+        name: String, waterFace: Boolean, tension: Boolean, mainSteel: Boolean,
+        mWorking: Double, nWorking: Double, tMm: Double, fcu: Double, fy: Double, sizeStageI: Boolean
+    ): StripSection {
+        val cover = 40.0 // the notes' Stage II examples
+        val tSized = if (sizeStageI) max(tMm, ceil50mm(sqrt(abs(mWorking) * 1e3 / 0.30) + 40.0)) else tMm
+        val d = tSized - cover
+        val a = 1000.0 * tSized
+        val z = a * tSized / 6.0
+        val ft = if (waterFace) (if (tension) 1.0 else -1.0) * nWorking * 1e3 / a + abs(mWorking) * 1e6 / z else 0.0
+        val fct = if (waterFace) 0.6 * sqrt(fcu) / 1.7 else Double.MAX_VALUE
+        val mu = 1.5 * abs(mWorking)
+        val nu = 1.5 * nWorking
+        fun asFor(bcr: Double): Double {
+            if (nu <= 1e-9) return (1.0 / bcr) * (mu * 1e6 / (J_LEVER_TANK * d * fy))
+            val e = mu / nu // m
+            return if (tension) {
+                if (e <= tSized / 2000.0 - cover / 1000.0) {
+                    val a1 = tSized / 2000.0 - e - cover / 1000.0
+                    val b2 = tSized / 2000.0 + e - cover / 1000.0
+                    val t1 = nu * b2 / (a1 + b2)
+                    t1 * 1e3 / (bcr * fy / GAMMA_S)
+                } else {
+                    val es = e - tSized / 2000.0 + cover / 1000.0
+                    (1.0 / bcr) * (nu * es * 1e6 / (J_LEVER_TANK * d * fy) + nu * 1e3 / (fy / GAMMA_S))
+                }
+            } else {
+                val es = e + tSized / 2000.0 - cover / 1000.0
+                ((1.0 / bcr) * (nu * es * 1e6 / (J_LEVER_TANK * d * fy) - nu * 1e3 / (fy / GAMMA_S))).coerceAtLeast(0.0)
+            }
+        }
+        val asMin = 5.0 * PI * (if (mainSteel) 12.0 else 10.0).pow(2) / 4.0
+        var dia = 25.0; var n = 5; var bcr = betaCrTank(25.0, fy, waterFace) ?: 0.50; var asReq = asMin
+        val diaList = if (mainSteel) listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
+        else listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0) // secondary minimum is 5 dia 10/m
+        for (dd in diaList) {
+            val b = betaCrTank(dd, fy, waterFace) ?: continue
+            val aS = max(asFor(b), asMin)
+            val nn = max(5, ceil(aS / (PI * dd * dd / 4.0)).toInt())
+            dia = dd; n = nn; bcr = b; asReq = aS
+            if (nn <= 10) break
+        }
+        val asProv = n * PI * dia * dia / 4.0
+        return StripSection(name, waterFace, tension, abs(mWorking), nWorking, tSized, ft, fct,
+            !waterFace || ft <= fct + 1e-9, asReq, dia, n, asProv, bcr)
+    }
+
+    /** Ring (hoop) section, pure tension (the notes): Stage I ft = T/A <= fct = 0.6 sqrt(fcu)/1.7;
+     *  Stage II As,total = 1.5 T / (0.93 fy/1.15) split over the two faces; minimum 5 dia 10/m per face. */
+    private fun circularRingSection(
+        name: String, tWorking: Double, tMm: Double, fcu: Double, fy: Double
+    ): StripSection {
+        val a = 1000.0 * tMm
+        val ft = tWorking * 1e3 / a
+        val fct = 0.6 * sqrt(fcu) / 1.7
+        val asMinFace = 5.0 * PI * 10.0 * 10.0 / 4.0
+        val asFaceReq = max(1.5 * tWorking * 1e3 / (0.93 * fy / GAMMA_S) / 2.0, asMinFace)
+        var dia = 25.0; var n = 5
+        for (dd in listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
+            val nn = max(5, ceil(asFaceReq / (PI * dd * dd / 4.0)).toInt())
+            dia = dd; n = nn
+            if (nn <= 10) break
+        }
+        val asProv = n * PI * dia * dia / 4.0
+        return StripSection(name, true, true, 0.0, tWorking, tMm, ft, fct,
+            ft <= fct + 1e-9, asFaceReq, dia, n, asProv, 1.0)
+    }
+
+    /**
+     * Circular tank (elevated / rested / underground), full method of the tank design notes:
+     * axisymmetric shell wall + plain circular floor, one-pass moment distribution (COM = 0),
+     * Stage I/II section design. Load cases: full (water gamma_w = 10; underground net
+     * gamma_w - ka gamma_soil = 4 over the water depth) and, for underground, empty with the soil
+     * triangle (ka gamma_soil = 6, signs reversed - the notes' rule). The analysis runs on the
+     * preliminary tw = 200 mm; a wall Stage I raise is local to the section design (the notes' own
+     * examples), and the floor keeps its preliminary tf (the notes never re-size it - a floor that
+     * needs more than 10 bars/m fails its Stage II row, telling the designer to raise the floor).
+     */
+    private fun designCircular(
+        L: Double, B: Double, H: Double, hW: Double, fcu: Double, fy: Double,
+        elevated: Boolean, underground: Boolean,
+        allowableBearing: Double?, gwtDepthM: Double?
+    ): TankResult {
+        require(fy == 360.0 || fy == 400.0) {
+            "Tank design per the tank design notes needs st 360/520 or st 400/600 (beta_cr tabulated); fy = ${fy.toInt()} is not tabulated"
+        }
+        val warnings = mutableListOf<String>()
+        val codeNotes = mutableListOf<String>()
+        val checks = mutableListOf<TankSafetyCheck>()
+        val r = min(L, B) / 2.0
+        val a = PI * r * r
+        val perim = 2.0 * PI * r
+        val twPre = 200.0 // the notes: assume tw = 200 or 250 mm
+        val tf = if (elevated) ceil50mm(maxOf(twPre + 100.0, r * 1000.0 / 10.0, 250.0))
+        else ceil50mm(maxOf(twPre + 100.0, r * 1000.0 / 6.0, 400.0)) // rested/underground (the notes)
+        val twPreM = twPre / 1000.0; val tfM = tf / 1000.0
+
+        // Loads: elevated wf = tf gamma_c + gamma_w hW; rested/underground f_gross = SigmaW/A,
+        // f_net = f_gross - direct load (floor o.w. + water) - the notes.
+        val wFloor = tfM * CONCRETE_DENSITY * a
+        val wWalls = perim * H * twPreM * CONCRETE_DENSITY
+        val wWater = a * hW * GAMMA_W_NOTES
+        val fGross = (wFloor + wWalls + wWater) / a
+        val fNet = fGross - tfM * CONCRETE_DENSITY - GAMMA_W_NOTES * hW
+        val wf = if (elevated) tfM * CONCRETE_DENSITY + GAMMA_W_NOTES * hW else fNet
+        // Floor normal force: elevated case (a) N.F. = wf r/2 (tension); rested/underground
+        // N.F. = wall o.w. + vertical loads (compression) - the notes.
+        val nf = if (elevated) wf * r / 2.0 else -(twPreM * H * CONCRETE_DENSITY)
+        val gammaFull = if (underground) GAMMA_W_NOTES - KA_SOIL * GAMMA_SOIL else GAMMA_W_NOTES
+        val full = analyzeCircular(r, twPreM, hW, gammaFull, tfM, wf, nf)
+        val earth = if (underground) {
+            val fGrossEmpty = (wFloor + wWalls) / a
+            val wfEmpty = fGrossEmpty - tfM * CONCRETE_DENSITY
+            analyzeCircular(r, twPreM, H, -KA_SOIL * GAMMA_SOIL, tfM, wfEmpty, nf)
+        } else null
+
+        // Sections (full case): wall base VL both faces, ring at max tension, floor center and edge.
+        val secWallBase = circularSection("Wall base VL (water)", true, full.vBase > 0.0, true,
+            full.mBaseWall, abs(full.vBase), twPre, fcu, fy, sizeStageI = true)
+        val secWallBaseAir = circularSection("Wall base VL (air)", false, full.vBase > 0.0, false,
+            full.mBaseWall, abs(full.vBase), twPre, fcu, fy, sizeStageI = false)
+        var tw = max(secWallBase.tMm, secWallBaseAir.tMm)
+        val secRing = circularRingSection("Wall ring at max tension", max(full.tRingMax, 0.0), twPre, fcu, fy)
+        val secFloorCenter = circularSection("Floor center (water)", true, full.nf > 0.0, true,
+            abs(full.mFloorCenter), abs(full.nf), tf, fcu, fy, sizeStageI = false)
+        val secFloorEdge = circularSection("Floor edge (water)", true, full.nf > 0.0, true,
+            full.mFloorEdge, abs(full.nf), tf, fcu, fy, sizeStageI = false)
+        val secFloorEdgeAir = circularSection("Floor edge (air)", false, full.nf > 0.0, false,
+            full.mFloorEdge, abs(full.nf), tf, fcu, fy, sizeStageI = false)
+        // Empty underground case: faces swap, the ring goes into compression (minimum steel).
+        val secWallBaseEarth = earth?.let { e ->
+            val s = circularSection("Wall base VL, earth case (air)", false, e.vBase < 0.0, false,
+                e.mBaseWall, abs(e.vBase), twPre, fcu, fy, sizeStageI = true)
+            tw = max(tw, s.tMm)
+            s
+        }
+        val secFloorCenterEarth = earth?.let { e ->
+            circularSection("Floor center, earth case (water)", true, e.nf > 0.0, true,
+                abs(e.mFloorCenter), abs(e.nf), tf, fcu, fy, sizeStageI = false)
+        }
+
+        fun stage2Ok(s: StripSection) = s.asProvided >= s.asRequired - 1e-6 && s.barsPerM <= 10
+        listOf(secWallBase, secRing, secFloorCenter, secFloorEdge).forEach { s ->
+            checks.add(TankSafetyCheck("Stage I Water-Tightness (${s.name})", s.ft, s.fctAllow, "MPa", s.stage1Pass, "the tank design notes: ft <= fct = 0.6 sqrt(fcu)/1.7, uncracked section"))
+        }
+        listOfNotNull(secWallBase, secWallBaseAir, secFloorCenter, secFloorEdge, secFloorEdgeAir, secWallBaseEarth, secFloorCenterEarth).forEach { s ->
+            checks.add(TankSafetyCheck("Stage II Steel (${s.name})", s.asProvided, s.asRequired, "mm2/m", stage2Ok(s), "the tank design notes: 1.5 x working, J = 0.826, beta_cr = ${"%.2f".format(s.betaCr)}"))
+        }
+        checks.add(TankSafetyCheck("Stage II Ring Steel (${secRing.name})", 2.0 * secRing.asProvided, 2.0 * secRing.asRequired, "mm2/m", secRing.asProvided >= secRing.asRequired - 1e-6 && secRing.barsPerM <= 10, "the tank design notes: 1.5 T/(0.93 fy/1.15) total, split per face"))
+        listOf(secWallBase, secWallBaseAir, secRing, secFloorCenter, secFloorEdge, secFloorEdgeAir).forEach { s ->
+            if (s.barsPerM > 10) warnings.add("${s.name}: ${s.barsPerM} bars/m is over the 5-10 bars/m detailing rule (the tank design notes); increase the member thickness")
+        }
+        allowableBearing?.let { qa ->
+            checks.add(TankSafetyCheck("Soil Bearing (user input)", fGross, qa, "kN/m2", fGross <= qa + 1e-9, "the tank design notes: f_gross = SigmaW/A vs the allowable bearing entered by the user"))
+        }
+        var upliftFs = 0.0
+        if (underground && gwtDepthM != null) {
+            val hGwt = (H - gwtDepthM).coerceIn(0.0, H)
+            if (hGwt > 0.0) {
+                val wEmpty = tfM * CONCRETE_DENSITY * a + perim * H * tw / 1000.0 * CONCRETE_DENSITY
+                upliftFs = wEmpty / (a * hGwt * GAMMA_W_NOTES)
+                checks.add(TankSafetyCheck("Uplift, empty tank (user GWT)", upliftFs, 1.5, "-", upliftFs >= 1.5, "the tank design notes: weight/buoyancy >= 1.5 with groundwater"))
+            }
+        }
+
+        codeNotes.add("Circular tank: axisymmetric shell wall + plain circular floor, moment distribution at the joint (the tank design notes)")
+        codeNotes.add("tw = 200 mm assumed; tf = max(tw + 100, r/${if (elevated) "10" else "6"}, ${if (elevated) "250" else "400"} mm) = ${tf.toInt()} mm (the tank design notes)")
+        codeNotes.add("Loads: gamma_w = 10, gamma_c = 25 kN/m3${if (underground) ", empty case ka = 1/3, gamma_soil = 18 kN/m3, full case net gamma = 4" else ""} (the tank design notes)")
+        if (!elevated) codeNotes.add("f_gross = ${"%.1f".format(fGross)}, f_net = ${"%.1f".format(fNet)} kN/m2 (the tank design notes)")
+        codeNotes.add("Stage II: 1.5 x working, J = 0.826, beta_cr by bar diameter and face category (the tank design notes)")
+        fun bars(s: StripSection) = "${s.barsPerM}Ø${s.dia.toInt()}/m'"
+        codeNotes.add("Wall ring: ${bars(secRing)} each face; wall VL: water ${bars(secWallBase)}, air ${bars(secWallBaseAir)}; floor: ${bars(secFloorCenter)} each way both faces; 4Ø22 corner bars (the tank design notes)")
+
+        val wallRing = ReinforcementResult(
+            astRequired = secRing.asRequired, astProvided = secRing.asProvided,
+            barDiameter = secRing.dia, numberOfBars = secRing.barsPerM,
+            tiesDiameter = secWallBase.dia, tiesSpacing = floor((1000.0 / secWallBase.barsPerM) / 10.0) * 10.0,
+            isSafe = secRing.asProvided >= secRing.asRequired - 1e-6 && secWallBase.asProvided >= secWallBase.asRequired - 1e-6,
+            utilizationRatio = secRing.asRequired / secRing.asProvided,
+            spacing = floor((1000.0 / secRing.barsPerM) / 10.0) * 10.0,
+            warnings = warnings, codeNotes = codeNotes,
+            description = "Ring: ${bars(secRing)} each face, VL water: ${bars(secWallBase)}, VL air: ${bars(secWallBaseAir)}"
+        )
+        val baseRft = ReinforcementResult(
+            astRequired = secFloorCenter.asRequired, astProvided = secFloorCenter.asProvided,
+            barDiameter = secFloorCenter.dia, numberOfBars = secFloorCenter.barsPerM,
+            tiesDiameter = secFloorCenter.dia, tiesSpacing = floor((1000.0 / secFloorCenter.barsPerM) / 10.0) * 10.0,
+            isSafe = secFloorCenter.asProvided >= secFloorCenter.asRequired - 1e-6,
+            utilizationRatio = secFloorCenter.asRequired / secFloorCenter.asProvided,
+            spacing = floor((1000.0 / secFloorCenter.barsPerM) / 10.0) * 10.0,
+            warnings = warnings, codeNotes = codeNotes,
+            description = "${bars(secFloorCenter)} each way, both faces; edge radials ${bars(secFloorEdge)} (the tank design notes)"
+        )
+        val steelKg = ((2.0 * secRing.asProvided + secWallBase.asProvided + secWallBaseAir.asProvided) * perim * H +
+            4.0 * secFloorCenter.asProvided * a) * 0.00785
+        val concreteM3 = perim * H * tw / 1e6 + a * tf / 1e6
+
+        return TankResult(
+            wallThickness = tw, baseThickness = tf,
+            wallReinforcement = wallRing, baseReinforcement = baseRft,
+            capacityM3 = a * hW,
+            concreteVolume = concreteM3, steelWeight = steelKg, cost = 0.0,
+            isSafe = checks.none { !it.isSafe },
+            pressure = GAMMA_W_NOTES * hW,
+            maxMomentWall = full.mBaseWall,
+            maxShearWall = full.vBase,
+            factorOfSafetyUplift = upliftFs,
+            structuralSystem = (if (underground) "Underground Circular - Axisymmetric Shell + Earth Pressure (the tank design notes)"
+            else if (elevated) "Elevated Circular - Axisymmetric Shell (the tank design notes)"
+            else "Ground Circular - Axisymmetric Shell (the tank design notes)"),
             recommendations = listOf(
                 "Water-stop في مفاصل التقاء الحوائط بالقاعدة (the tank design notes, تفاصيل التسليح)",
                 "اختبار التسريب قبل الردم (للخزانات تحت الأرض)"

@@ -3010,11 +3010,14 @@ class CalculatorEngine @Inject constructor(
         // condition, so the saved verdict, PDF and drawing must say UNSAFE too.
         val steelShortfall = res.assessmentComplete && tankUtilization > 1.0 + 1e-9
 
-        // ECP rested/underground rectangular tanks use the tank design notes' method (gamma_w = 10 kN/m3,
+        // ECP rested/underground rectangular and all circular tanks use the tank design notes' method (gamma_w = 10 kN/m3,
         // ultimate 1.5 x working); the other engines keep gamma_w = 9.81 and their own factors.
         val notesMethod = tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank &&
             (baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND ||
-                baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_UNDERGROUND)
+                baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_UNDERGROUND ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.CIRCULAR_ELEVATED ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.CIRCULAR_UNDERGROUND)
 
         val steps = listOf(
             CalculationStep(

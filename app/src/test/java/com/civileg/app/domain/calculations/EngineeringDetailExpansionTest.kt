@@ -321,18 +321,30 @@ class EngineeringDetailExpansionTest {
         // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
         // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
         // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
+        val rc = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
+            length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
+            type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
+        )
+        val check = rc.safetyChecks.first { it.name.contains("Base One-Way Shear") }
+        val d = rc.baseThickness - 58.0
+        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
+        assertEquals(expectedVc, check.limit, 0.01)
+    }
+
+    @Test
+    fun `ECP circular tank carries no one-way shear row and no NOT ASSESSED marker`() {
+        // Circular tanks use the notes' axisymmetric shell method: the floor is the notes' plain
+        // circular slab (no one-way shear row - the notes run no shear check on it), and every
+        // reported row is sourced.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
-        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
-        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
-        assertTrue("no NOT ASSESSED surrogate remains",
-            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
-        val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
-        val d = r.baseThickness - 58.0  // engine: 50 cover + 8 (assumed bar)
-        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
-        assertEquals(expectedVc, check.limit, 0.01)
+        assertTrue(r.safetyChecks.none { it.name.contains("Base One-Way Shear") })
+        assertTrue(r.safetyChecks.none { it.notAssessed })
+        assertTrue("no NOT ASSESSED marker remains",
+            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") } &&
+                r.wallReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
     }
 
     @Test
