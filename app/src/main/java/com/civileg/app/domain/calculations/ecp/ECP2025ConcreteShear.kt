@@ -9,7 +9,7 @@ import kotlin.math.sqrt
  * Concrete shear stress capacities of slabs and footings per ECP 203-2025
  * (scanned PDF file-6f2d5588.pdf, read as page images).
  *
- * One-way:  PDF (printed 4-25), 4-2-2-2 and Eq 4-29:  qcu = 0.16 sqrt(fcu/gc), concrete only.
+ * One-way:  Eq 4-29 (printed 4-19, Table 4-4): qcu = 0.16 sqrt(fcu/gc), concrete only. Section 4-2-2-2 is on printed 4-25. (Eq 4-29 is NOT on 4-25.)
  * Punching: PDF (printed 4-27/4-28), Eq 4-46-a/b/c:
  *   (a) 0.8  ls (alpha d / b0 + 0.2) sqrt(fcu/gc)     alpha = 4 interior, 3 edge, 2 corner
  *   (b) 0.316 ls (0.5 + a/b) sqrt(fcu/gc)             a = longer, b = shorter side of loaded area

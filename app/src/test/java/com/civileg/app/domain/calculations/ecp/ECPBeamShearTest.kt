@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * Golden vectors for CLAUSE_LOG E-BS-1 (2026-11-21): ECP 203-2020 beam shear.
  * Every expected value below is hand-computed from the printed code:
- *  q_cu(uncracked) = 0.16√(fcu/γc)  Eq.[4-29] printed 4-18
+ *  q_cu(uncracked) = 0.16√(fcu/γc)  Eq.[4-29] printed 4-19
  *  q_cu(cracked)   = 0.12√(fcu/γc)  Eq.[4-30] printed 4-20
  *  q_su = q_u − q_cu(cracked)       Eq.[4-33] printed 4-20
  *  μ_st = q_su/(fy/γs)              Eq.[4-34] printed 4-21

@@ -321,7 +321,7 @@ class ECPCombinedFooting {
         val vuMax = max(max(vuLeft, vuRight), max(vuInnerL, vuInnerR))
 
         // One-way shear capacity: Vc = qcu * B * d
-        // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): qcu = 0.16 sqrt(fcu/gc)
+        // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa, ECP 203-2025 Eq 4-29 (PDF)
         val vc = qcu * (width * 1000.0) * d / 1000.0  // kN (B in mm, d in mm -> convert)
 

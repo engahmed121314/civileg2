@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 /**
  * Regression tests for Worker C audit fixes on ECPTank (ECP 203-2025).
  * Hand-computed expectations from printed pages:
- *  - Eq 4-29 (printed 4-22): qcu = 0.16*sqrt(fcu/1.5)
+ *  - Eq 4-29 (printed 4-19): qcu = 0.16*sqrt(fcu/1.5)
  *  - Printed 6-61: tension min 0.80% mild / 0.40% high-grade of gross area
  *  - Tables 4-14/4-15 (printed 4-74): service stress limits by bar diameter
  */
@@ -26,7 +26,7 @@ class ECPTankFixAuditCTest {
         val check = r.safetyChecks.first { it.name == "Wall Shear Capacity" }
         val expected = 0.16 * sqrt(30.0 / 1.5) * 1000.0 * 269.0 / 1000.0 // 192.5 kN/m (Eq 4-29)
         assertEquals(expected, check.limit, 0.5)
-        assertTrue(check.description.contains("4-29"))
+        assertTrue(check.description.contains("Eq 4-29 (printed 4-19)"))
     }
 
     @Test
