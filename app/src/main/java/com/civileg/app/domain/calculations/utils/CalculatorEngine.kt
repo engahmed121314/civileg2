@@ -3080,14 +3080,42 @@ class CalculatorEngine @Inject constructor(
                 // value = steel provided (the bars on the sheet), limit = steel required; PASS when provided >= required.
                 DesignSafetyCheck(it.name, stemProvided, it.limit, checkUnit(it.name), stemProvided + 1e-6 >= it.limit)
             else DesignSafetyCheck(it.name, it.value, it.limit, checkUnit(it.name), it.isSafe)
-        }
+        }.toMutableList()
         val stemBarsOk = checks.firstOrNull { it.name == "Stem Flexure" }?.isSafe ?: true
+
+        // ECP 203-2025 4-2-5-1: development length of the stem tension bars into the base, Eq 4-66 with
+        // alpha = 0.75 (90-degree hook, Table 4-7), beta = 0.75 (ribbed bars in tension, Table 4-8), eta = 1.0
+        // (vertical bar; the 1.3 case is a top horizontal tension bar with more than 300 mm of concrete below),
+        // fbu = 0.30*sqrt(fcu/1.5) (Eq 4-67). The computed length is reduced by As-required/As-provided per
+        // 4-2-5-1(z) but never below the 4-2-5-1(j) floor max(40 phi, 300 mm). Available = the straight
+        // embedment the schedule draws (base thickness minus the 50 mm bottom cover) plus the 12 phi hook leg
+        // of Table 4-7; the bend arc is not counted, matching the sheet bar-length rule. ACI/SBC keep step 7
+        // NOT ASSESSED (those clauses are not computed on this page).
+        val anchorComputed: Double
+        val anchorFloor: Double
+        val anchorRequired: Double
+        val anchorAvailable: Double
+        if (code == DesignCode.ECP) {
+            val fbu = 0.30 * sqrt(fcu / 1.5)
+            val flexureReduction = minOf(1.0, requiredStem / stemProvided)
+            anchorComputed = 0.75 * 0.75 * (fy / 1.15) / (4.0 * fbu) * preferredDiameter * flexureReduction
+            anchorFloor = maxOf(40.0 * preferredDiameter, 300.0)
+            anchorRequired = maxOf(anchorFloor, anchorComputed)
+            anchorAvailable = (baseThick * 1000.0 - 50.0) + 12.0 * preferredDiameter
+            checks += DesignSafetyCheck("Stem Anchorage", anchorAvailable, anchorRequired, "mm", anchorAvailable + 1e-6 >= anchorRequired)
+        } else {
+            anchorComputed = 0.0
+            anchorFloor = 0.0
+            anchorRequired = 0.0
+            anchorAvailable = 0.0
+        }
+        val stemAnchorOk = checks.firstOrNull { it.name == "Stem Anchorage" }?.isSafe ?: true
 
         // Utilisation = demand / capacity of the governing check, from the rows above (nothing new is assumed):
         // FS rows: target / FS; bearing and shear: value / limit; flexure: required / provided. Above 1.0 means a check fails.
         val utilisation = checks.maxOfOrNull {
             when (it.name) {
-                "OT FS", "Sliding FS", "Stem Flexure" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
+                "OT FS", "Sliding FS", "Stem Flexure", "Stem Anchorage" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
                 else -> if (it.limit > 0.0) it.value / it.limit else Double.POSITIVE_INFINITY
             }
         } ?: 0.0
@@ -3140,14 +3168,24 @@ class CalculatorEngine @Inject constructor(
                 codeReference = ref, isPass = res.maxBearingPressure <= 200.0,
                 status = if (res.maxBearingPressure <= 200.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
-            // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7). The development length of those bars
-            // into the base (ECP Eq 4-66 / Table 4-9) is not computed on this page, so it is stated as not assessed instead of implied by the schedule.
-            CalculationStep(
+            // The schedule draws each stem bar straight to the base bottom plus one 12 phi hook leg (ECP Table 4-7).
+            // ECP: step 7 is the computed development-length check of 4-2-5-1 against that drawn embedment.
+            // ACI/SBC: those anchorage clauses are not computed on this page, so it stays a not-assessed warning
+            // instead of being implied by the schedule.
+            if (code == DesignCode.ECP) CalculationStep(
+                stepNumber = 7, title = "Stem Bar Anchorage Into Base",
+                formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
+                formulaWithValues = "Ld = ${"%.0f".format(anchorComputed)} mm after flexure reduction (floor ${"%.0f".format(anchorFloor)} mm); required ${"%.0f".format(anchorRequired)} mm; available ${"%.0f".format(anchorAvailable)} mm = base ${"%.0f".format(baseThick * 1000.0 - 50.0)} mm vertical + 12 phi hook leg",
+                result = if (stemAnchorOk) "OK" else "Anchorage insufficient", unit = "mm",
+                codeReference = "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9",
+                isPass = stemAnchorOk,
+                status = if (stemAnchorOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+            ) else CalculationStep(
                 stepNumber = 7, title = "Stem Bar Anchorage Into Base",
                 formula = "Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x phi, fbu = 0.30 x sqrt(fcu / gamma_c)",
                 formulaWithValues = "Embedment available: base ${"%.0f".format(baseThick * 1000.0 - (if (code == DesignCode.ECP) 50.0 else 75.0))} mm vertical + 12 phi hook leg. Development length not checked here",
                 result = "NOT ASSESSED", unit = "",
-                codeReference = if (code == DesignCode.ECP) "ECP 203-2025 4-2-5-1, Eq 4-66/4-67, Table 4-7, Table 4-9" else ref,
+                codeReference = ref,
                 status = StepStatus.WARNING
             )
         )
@@ -3157,7 +3195,7 @@ class CalculatorEngine @Inject constructor(
             stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
             toeLengthMm = toeLength * 1000.0, heelLengthMm = heelLength * 1000.0,
             stemReinforcement = stemBar, baseReinforcement = baseBar,
-            safetyChecks = checks, isSafe = res.isSafe && stemBarsOk,
+            safetyChecks = checks, isSafe = res.isSafe && stemBarsOk && stemAnchorOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
             // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
