@@ -1175,7 +1175,7 @@ class CalculatorEngine @Inject constructor(
 
         // ── Second-order moment magnification (δ = 1/(1 − Pu/Pcr), capped at 2.5) ──
         var momentMagnifier = 1.0
-        if (isSlender) {
+        if (isSlender && domainCode == DesignCode.ECP) {
             momentMagnifier = columnMomentMagnifier(
                 code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
                 fcu = fcu, width = width, depth = depth,
@@ -1185,6 +1185,35 @@ class CalculatorEngine @Inject constructor(
                 designMx *= momentMagnifier
                 designMy *= momentMagnifier
                 res = designSteel(designMx, designMy)
+            }
+        } else if (isSlender) {
+            // ACI 318M-14 / SBC 304-CR-18, nonsway (braced) frame, k = 1.0 (6.6.4.4.3). M1/M2 is not an input, so Cm = 1.0
+            // (its upper bound, 6.6.4.5.3b). M2 is never below Pu(15 + 0.03h) (6.6.4.5.4, h in mm along the bending
+            // direction), applied to each entered moment axis separately; with no moment entered, to the axis across the
+            // smaller dimension. Each axis is magnified with its own EI.
+            val puN = puDesign * 1000.0
+            val hx = if (isCircular) width else depth
+            val hy = width
+            val noMoment = designMx <= 0.0 && designMy <= 0.0
+            val applyX = designMx > 0.0 || (noMoment && depth < width)
+            val applyY = designMy > 0.0 || (noMoment && !(depth < width))
+            if (applyX) designMx = max(designMx, puN * (15.0 + 0.03 * hx) / 1e6)
+            if (applyY) designMy = max(designMy, puN * (15.0 + 0.03 * hy) / 1e6)
+            res = designSteel(designMx, designMy)
+            val steelArea = manualArea ?: res.astProvided
+            val deltaX = columnMomentMagnifier(
+                code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
+                fcu = fcu, width = width, depth = depth, reinforcementArea = steelArea, isCircular = isCircular
+            )
+            val deltaY = columnMomentMagnifier(
+                code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
+                fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular
+            )
+            momentMagnifier = max(deltaX, deltaY)
+            if (momentMagnifier.isFinite()) {
+                designMx *= deltaX
+                designMy *= deltaY
+                if (momentMagnifier > 1.0) res = designSteel(designMx, designMy)
             }
         }
 
@@ -1275,7 +1304,8 @@ class CalculatorEngine @Inject constructor(
         val secondOrderStable = momentMagnifier.isFinite()
         // The 1.4 limit (ACI 318 / SBC 304 6.2.6) applies only when slenderness effects cannot be neglected under 6.2.5.
         // Bracing and M1/M2 are not inputs here, so applicability is unverified: warn, do not decide the verdict.
-        val secondOrderWithinLimit = secondOrderStable
+        val withinSecondOrderLimit = domainCode == DesignCode.ECP || !secondOrderStable || momentMagnifier <= 1.4 + 1e-9
+        val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit
         val warnings = (res.warnings + buildList {
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
@@ -1283,7 +1313,8 @@ class CalculatorEngine @Inject constructor(
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2025 Eq 4-12-a. Use a full P-M interaction check.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
-            else if (domainCode != DesignCode.ECP && momentMagnifier > 1.4 + 1e-9) add("CHECK NOT COVERED: delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. ACI/SBC 6.2.6 limits second-order Mu to 1.4 x first-order Mu when slenderness cannot be neglected; bracing and M1/M2 are not modelled, so applicability is unverified and this does not change the result.")
+            else if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
+            if (isSlender && domainCode != DesignCode.ECP) add("Slender column: braced (nonsway) frame assumed with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add("Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits")
@@ -1308,7 +1339,10 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck("Biaxial Moment", biaxialUtilization * 100.0, 100.0, "%", momentSafe),
                 DesignSafetyCheck("Reinforcement Ratio", reinforcementPercent,
                     engine.getMaxReinforcementRatio() * 100.0, "%", ratioSafe),
-                DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender)
+                DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender),
+                // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
+                if (isSlender && domainCode != DesignCode.ECP && momentMagnifier.isFinite())
+                    DesignSafetyCheck("Second-order moment (6.2.6)", momentMagnifier, 1.4, "x", withinSecondOrderLimit) else null
             ),
             isSafe = isSafe,
             concreteVolume = concreteVolume,
@@ -1374,12 +1408,23 @@ class CalculatorEngine @Inject constructor(
         val dPrime = cover + 10.0
         val d = h - dPrime
         val steelInertia = reinforcementArea / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
-        val ei = 0.4 * ec * ig + 200000.0 * steelInertia
-        val pcrKn = PI.pow(2) * ei / (clearHeightMm * clearHeightMm) / 1000.0
-        // Pu >= Pcr means the column is unstable: there is no finite magnifier, so return infinity
-        // (a capped value would read as a measured, passing second-order result).
-        if (pcrKn <= 0.0 || puKn >= pcrKn) return Double.POSITIVE_INFINITY
-        return (1.0 / (1.0 - puKn / pcrKn)).coerceAtLeast(1.0)
+        val es = 200000.0
+        if (code == DesignCode.ECP) {
+            val ei = 0.4 * ec * ig + es * steelInertia
+            val pcrKn = PI.pow(2) * ei / (clearHeightMm * clearHeightMm) / 1000.0
+            // Pu >= Pcr means the column is unstable: there is no finite magnifier, so return infinity
+            // (a capped value would read as a measured, passing second-order result).
+            if (pcrKn <= 0.0 || puKn >= pcrKn) return Double.POSITIVE_INFINITY
+            return (1.0 / (1.0 - puKn / pcrKn)).coerceAtLeast(1.0)
+        }
+        // ACI 318M-14 / SBC 304-CR-18: (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns) (6.6.4.4.4b), beta_dns = 1.0 because
+        // the sustained share of Pu is not an input (smaller EI, larger delta: the conservative value);
+        // delta = Cm/(1 - Pu/(0.75 Pc)) >= 1 (6.6.4.5.2) with Cm = 1.0 (M1/M2 not an input).
+        val betaDns = 1.0
+        val ei = (0.2 * ec * ig + es * steelInertia) / (1.0 + betaDns)
+        val pcKn = PI.pow(2) * ei / (clearHeightMm * clearHeightMm) / 1000.0
+        if (pcKn <= 0.0 || puKn >= 0.75 * pcKn) return Double.POSITIVE_INFINITY
+        return (1.0 / (1.0 - puKn / (0.75 * pcKn))).coerceAtLeast(1.0)
     }
 
     /**
