@@ -390,6 +390,12 @@ data class FrameAnalysisResult(
  * مغلف القوى الداخلية لعضو واحد عبر جميع توافيق الأحمال (C9)
  * القيم signed: maxMoment أقصى عزم موجب (ساغنج)، minMoment أدنى عزم سالب (هوجنج)،
  * maxAxial شد (+) و minAxial ضغط (−).
+ *
+ * LIMIT, read before building column design on this: M, V and N here are each the extreme over ALL
+ * combinations taken independently. The M extreme and the N extreme can come from different
+ * combinations, so (M, N) from this envelope is not a force pair that occurs together. That is
+ * acceptable for beam flexure and shear, which ignore N. It is NOT acceptable for column design
+ * (axial plus bending): a column needs the (M, N) pair of each combination.
  */
 @Parcelize
 data class MemberForceEnvelope(
@@ -400,7 +406,12 @@ data class MemberForceEnvelope(
     val minShear: Double,           // kN
     val maxAxial: Double,           // kN — شد (+)
     val minAxial: Double,           // kN — ضغط (−)
-    val governingCombination: String // اسم التوفيق الحاكم (أقصى |عزم|)
+    val governingCombination: String, // اسم التوفيق الحاكم (أقصى |عزم|) — يساوي governingMomentCombination
+    // Governing combination for each force separately. The three can differ, and a screen that
+    // designs from the envelope must say so instead of naming one combination for everything.
+    val governingMomentCombination: String = governingCombination, // largest |M| over the member length
+    val governingShearCombination: String = governingCombination,  // largest |V|
+    val governingAxialCombination: String = governingCombination   // largest |N|
 ) : Parcelable
 
 /**
