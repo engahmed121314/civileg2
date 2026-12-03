@@ -229,7 +229,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
     
     internal fun checkPunching(type: ColumnType, pu: Double, fcu: Double, hasCap: Boolean, footingDepth: Double = 200.0): PunchingCheckResult {
-        // ECP 203-2025 4-2-4-3 (punching shear), Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
+        // ECP 203-2025 4-2-2-3 (punching shear), printed p.4-25, Eq 4-45 and 4-46 (printed pp.4-27, 4-28; PDF 107, 108): concrete only.
         // Critical section at d/2 from the loaded area (Fig 4-13).
         val d = footingDepth - 20.0 - 10.0  // d = slab thickness - cover - bar/2
         val (aDim, bDim) = when (type) {
