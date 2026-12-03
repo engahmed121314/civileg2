@@ -10,7 +10,7 @@ import kotlin.math.*
  *
  * المراجع (ECP 203-2025):
  * - الانحناء: ECP 203-2025 البند 4-2-1-2 وجدول (4-1) بدون إعادة توزيع (مطبوع 4-6/4-7)
- * - القص: ECP 203-2025 معادلة 4-27 (مطبوع 4-18) ومعادلة 4-29 (مطبوع 4-25)
+ * - القص: ECP 203-2025 معادلة 4-27 (مطبوع 4-18) ومعادلة 4-29 (مطبوع 4-19)
  *   والبند 4-2-2-2 (مطبوع 4-25): البلاطات والقواعد تقاوم القص بالخرسانة فقط
  * - الترخيم: ECP 203-2025 البند 4-3 وجدول 4-10 (مطبوع 4-65) ومعادلة 4-81
  * - السمك الأدنى للبلاطات: معادلة 6-6a (مطبوع 6-7): tmin = a/35 بسيطة الارتكاز
@@ -409,7 +409,7 @@ class ECPStaircase : StaircaseDesign {
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
-        val qcu = 0.16 * sqrt(input.fcu / GAMMA_C)  // ECP 203-2025 Eq. 4-29 (printed 4-25): uncracked slab concrete shear stress
+        val qcu = 0.16 * sqrt(input.fcu / GAMMA_C)  // ECP 203-2025 Eq. 4-29 (printed 4-19): uncracked slab concrete shear stress
         val concreteShearCapacity = qcu * b * d / 1000.0
         // ECP 203-2025 Eq. 4-27: q_umax = 0.70·√(fcu/γc) with an absolute cap of 4.4 N/mm²
         // (Table 4-3 tabulates the capped value: 4.04 at fcu 50, 4.40 at fcu 60). The cap binds
