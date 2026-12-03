@@ -3507,4 +3507,7 @@
     <string name="frame_governing_axial">القوة المحورية تحكمها: %1$s</string>
     <string name="frame_governing_differ">العزم والقص تحكمهما توافيق أحمال مختلفة.</string>
     <string name="frame_combo_special_check">(يتطلب فحصًا خاصًا معتمدًا)</string>
+    <string name="frame_pill_save">حفظ</string>
+    <string name="frame_pill_open">فتح</string>
+    <string name="frame_pill_templates">قوالب</string>
 </resources>
