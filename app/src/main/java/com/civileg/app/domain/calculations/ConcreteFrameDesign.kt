@@ -87,8 +87,12 @@ object ConcreteFrameDesign {
         }
 
         // Select bars (top and bottom for beams)
+        // Top steel of a beam is sized for the support (end) moment with the same flexure routine as the bottom steel,
+        // not from invented fractions of the bottom steel (the old 0.4·As and 0.2·Asmin had no clause behind them).
+        val endMoment = forces?.maxMoment ?: maxM
+        val asReqTop = CodeProvisions.requiredFlexuralSteel(code, endMoment, b, d, fcu, fy).first
         val (barDia, numTop, numBot, asTop, asBot) = selectBars(
-            member.memberType, asReq, b, d, fcu, fy, code, warnings, codeNotes
+            member.memberType, asReq, asReqTop, b, d, fcu, fy, code, warnings, codeNotes
         )
 
         // === SHEAR DESIGN ===
@@ -162,6 +166,7 @@ object ConcreteFrameDesign {
     private fun selectBars(
         memberType: FrameMemberType,
         asRequired: Double,
+        asRequiredTop: Double,
         b: Double, d: Double, fcu: Double, fy: Double,
         code: DesignCode, warnings: MutableList<String>, codeNotes: MutableList<String>
     ): Tuple4<Double, Int, Int, Double, Double> {
@@ -200,9 +205,8 @@ object ConcreteFrameDesign {
 
         // For beams: top and bottom reinforcement
         val numTop = if (memberType == FrameMemberType.Beam) {
-            val asTopMin = asMin * 0.2 // hanger bars
-            val asTopReq = asRequired * 0.4 // approx for top steel over supports if designed for midspan moment
-            val asTopTarget = maxOf(asTopMin, asTopReq)
+            // الحد الأدنى لنسبة التسليح (ρmin) كحد أدنى لحديد الشد، والعزم عند الركيزة للمطلوب
+            val asTopTarget = maxOf(asMin, asRequiredTop)
             ceil(asTopTarget / (areaPerBar[selectedDia] ?: 201.1)).toInt().coerceAtLeast(2)
         } else numBars
 
