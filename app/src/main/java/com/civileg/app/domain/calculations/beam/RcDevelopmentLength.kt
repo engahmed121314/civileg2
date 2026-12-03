@@ -81,16 +81,17 @@ object RcDevelopmentLength {
      *  ld = (fy * psi_t * psi_e * psi_s / (k * lambda * sqrt(fc'))) * db, not less than 300 mm (25.4.2.1),
      *  with sqrt(fc') not more than 8.3 MPa (25.4.1.4) and psi_t*psi_e not more than 1.7.
      * Table 25.4.2.2: [spacingAndCoverMet] true gives k = 2.1 (small bars) / 1.7 (large bars), false ("Other cases")
-     * gives 1.4 / 1.1. The caller should pass false unless spacing, cover and ties are shown to meet the table row.
+     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (the 0.8 psi_s belongs to the older ACI 318-11 form with divisor 1.1; applying both double counted it; removal pending confirmation against the ACI 318 and SBC 304 text, direction is conservative). The caller should pass false unless spacing, cover and ties are shown to meet the table row.
      * Small bars: SBC "Dia 20 and smaller"; ACI 318M-14 "No. 19 and smaller". [smallBarLimitMm] is 20.0 for SBC
-     * and 19.0 for ACI. psi_s = 0.8 for small bars, 1.0 otherwise. psi_t = 1.3 for more than 300 mm of fresh concrete
+     * and 19.0 for ACI. psi_t = 1.3 for more than 300 mm of fresh concrete
      * below the bar (top bars in a deep beam), else 1.0.
      */
     fun aciSbcTension(
         fcPrimeMpa: Double, fyMpa: Double, dbMm: Double,
         smallBarLimitMm: Double,
         spacingAndCoverMet: Boolean = false,
-        topBarWithMoreThan300mmBelow: Boolean = false
+        topBarWithMoreThan300mmBelow: Boolean = false,
+        epoxyFactor: Double = 1.0
     ): Result {
         require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "fc', fy and db must be positive" }
         val small = dbMm <= smallBarLimitMm
@@ -101,16 +102,15 @@ object RcDevelopmentLength {
             else -> 1.1
         }
         val psiT = if (topBarWithMoreThan300mmBelow) 1.3 else 1.0
-        val psiE = 1.0
-        val psiS = if (small) 0.8 else 1.0
+        val psiE = epoxyFactor
         val sqrtFc = min(sqrt(fcPrimeMpa), 8.3)
-        val formula = fyMpa * min(psiT * psiE, 1.7) * psiS / (k * 1.0 * sqrtFc) * dbMm
+        val formula = fyMpa * min(psiT * psiE, 1.7) / (k * 1.0 * sqrtFc) * dbMm
         val minimum = 300.0
         return Result(
             formulaLength = formula,
             length = max(formula, minimum),
             minimum = minimum,
-            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=1.0, psi_s=$psiS, lambda=1; minimum 300 mm"
+            basis = "SBC 304-CR-2018 / ACI 318M-14 25.4.2: k=$k, psi_t=$psiT, psi_e=$psiE, lambda=1; no separate psi_s (size effect is in k); minimum 300 mm"
         )
     }
 

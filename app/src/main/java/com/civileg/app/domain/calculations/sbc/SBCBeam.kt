@@ -427,26 +427,17 @@ class SBCBeam : BeamDesign {
         InputGuard.notNull("barLocation", barLocation)
         InputGuard.notNull("coating", coating)
 
-        // SBC 304-CR-2018 25.4.2.2, Table 25.4.2.2, first row (clear spacing >= db,
-        // clear cover >= db, minimum stirrups or spacing >= 2 db):
-        //   Dia <= 20: Ld = fy*psi_t*psi_e / (2.1*lambda*sqrt(f'c)) * db
-        //   Dia >= 22: Ld = fy*psi_t*psi_e / (1.7*lambda*sqrt(f'c)) * db
-        // Size effect is already inside the 2.1 / 1.7 divisors; Table 25.4.2.4 (p.213) factors apply
-        // psi_t = 1.3 for more than 300 mm of fresh concrete below the bar, psi_e = 1.2 epoxy,
-        // zinc-coated (galvanized) = 1.0, and the product psi_t*psi_e need not exceed 1.7.
-        // The caller does not pass spacing or cover, so the first-row conditions are assumed; the
-        // "other cases" divisors (1.4 / 1.1) would give a longer length.
-        val psi_t = if (barLocation == BarLocation.TOP) 1.3 else 1.0
-        val psi_e = if (coating == CoatingType.EPOXY_COATED) 1.2 else 1.0
-        val psiProduct = minOf(psi_t * psi_e, 1.7)
-        val fc = 0.8 * fcu
+        // SBC 304-CR-2018 25.4.2.2 Table 25.4.2.2 via RcDevelopmentLength.aciSbcTension, "other cases" row because the caller
+        // passes no spacing or cover: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db, k = 1.4 (db <= 20) or 1.1.
+        // psi_t 1.3 top, psi_e 1.2 epoxy, psi_t*psi_e <= 1.7 (Table 25.4.2.4), minimum 300 mm (25.4.2.1). The first-row
+        // assumption (2.1 / 1.7) the code used before was unconservative. f'c = 0.8*fcu. Pending confirmation against the SBC text (not held).
+        var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
+            fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 20.0,
+            spacingAndCoverMet = false,
+            topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
+            epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.2 else 1.0
+        ).length
 
-        val divisor = if (barDiameter <= 20.0) 2.1 else 1.7
-        val denominator = divisor * LAMBDA * sqrt(fc.coerceAtLeast(1.0))
-
-        var Ld = (fy * psiProduct / denominator) * barDiameter
-
-        // SBC 304 25.4.2.1: development length not less than 300 mm
         Ld = max(Ld, SBC_MIN_DEVELOPMENT_LENGTH)
 
         return ceil(Ld / 25) * 25
