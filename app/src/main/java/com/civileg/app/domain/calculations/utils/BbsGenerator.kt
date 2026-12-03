@@ -569,19 +569,24 @@ object BbsGenerator {
             )
         )
 
-        // 02 - Stem horizontal bars, inner + outer face
-        val horizLayers = (((heightMm - 2 * coverMm) / stemSpacing).toInt() + 1).coerceAtLeast(1)
-        val horizCount = horizLayers * 2
-        val horizLength = lengthMm - 2 * coverMm   // straight, no end hooks: none is required by the calc (one bar length, one source)
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "02",
-                diameter = stemDia, shapeCode = 0, count = horizCount,
-                lengthA = lengthMm - 2 * coverMm,
-                totalLengthPerBar = horizLength,
-                totalWeightKg = horizCount * horizLength / 1000.0 * (stemDia.toDouble().pow(2) / 162.0)
+        // 02 - Stem horizontal distribution bars: the engine's distribution design (result.stemDistribution),
+        // never the main vertical bar spec. Front face only and layers over the stem above the base
+        // (H - tBase), exactly as the sheet draws layer 4; no distribution data -> no row, matching the sheet.
+        val distBar = result.stemDistribution
+        if (distBar != null && distBar.diameter > 0 && distBar.spacing > 0.0) {
+            val stemHeightMm = heightMm - result.baseThicknessMm
+            val horizLayers = (((stemHeightMm - 2 * coverMm) / distBar.spacing).toInt() + 1).coerceAtLeast(1)
+            val horizLength = lengthMm - 2 * coverMm   // straight, no end hooks: none is required by the calc (one bar length, one source)
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "02",
+                    diameter = distBar.diameter, shapeCode = 0, count = horizLayers,
+                    lengthA = lengthMm - 2 * coverMm,
+                    totalLengthPerBar = horizLength,
+                    totalWeightKg = horizLayers * horizLength / 1000.0 * (distBar.diameter.toDouble().pow(2) / 162.0)
+                )
             )
-        )
+        }
 
         val baseDia = result.baseReinforcement.diameter
         val baseSpacing = result.baseReinforcement.spacing

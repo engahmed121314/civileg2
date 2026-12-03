@@ -130,7 +130,13 @@ class RetainingWallReportConsistencyTest {
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
         val vert = bbs.first { it.barMark == "01" }
         assertEquals("(4000 - 2 x 50) + 12 x 16", 4092.0, vert.totalLengthPerBar, 1e-6)
-        assertEquals("horizontal stem bars: 10000 - 2 x 50, straight", 9900.0, bbs.first { it.barMark == "02" }.totalLengthPerBar, 1e-6)
+        // 02 is the engine's distribution design (report case: 0.0025 x 1000 x 342 = 855 mm2/m -> 2 phi 25/m),
+        // one face over the stem height (4000 - 400 base = 3600), exactly what the sheet draws as layer 4:
+        // (3600 - 100) / 500 + 1 = 8 bars, straight 10000 - 2 x 50.
+        val dist = bbs.first { it.barMark == "02" }
+        assertEquals("distribution bars come from stemDistribution, not the main bar spec", 25, dist.diameter)
+        assertEquals("one face, layers over the stem", 8, dist.count)
+        assertEquals("horizontal stem bars: 10000 - 2 x 50, straight", 9900.0, dist.totalLengthPerBar, 1e-6)
         val base = bbs.first { it.barMark == "03" }.totalLengthPerBar
         assertEquals("base bar: 2000 - 2 x 50, never longer than the base", 1900.0, base, 1e-6)
         assertEquals("distribution: 10000 - 2 x 50", 9900.0, bbs.first { it.barMark == "04" }.totalLengthPerBar, 1e-6)
