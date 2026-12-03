@@ -137,7 +137,10 @@ class FlatSlabViewModel @Inject constructor(
                     "FS_DESIGN",
                     "out t=$slabThickness Vu=${result.punchingShearVu} Vc=${result.punchingShearVc}" +
                         " safe=${result.isSafe} checks=${result.safetyChecks.size}" +
-                        " util=${result.utilizationRatio}"
+                        " util=${result.utilizationRatio}" +
+                        // Which of the two summary cards the screen will show: the utilization card
+                        // (ratio and status chip) or, when a reason is present, the not-assessed note.
+                        " notAssessed=${result.notAssessedReason != null}"
                 )
             } catch (e: Exception) {
                 android.util.Log.e("FS_DESIGN", "design threw ${e.javaClass.name}: ${e.message}")
