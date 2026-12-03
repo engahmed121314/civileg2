@@ -270,13 +270,19 @@ data class NodeResult(
 data class MemberEndForces(
     val memberId: Int,
     // قوى عند بداية العضو (Node I)
-    val fi_x: Double = 0.0,     // kN - محورية عند I
-    val fi_y: Double = 0.0,     // kN - قص عند I
+    val fi_x: Double = 0.0,     // kN - LOCAL axial (along the member axis) at I
+    val fi_y: Double = 0.0,     // kN - LOCAL shear (across the member axis) at I
     val mi_z: Double = 0.0,     // kN.m - عزم عند I
     // قوى عند نهاية العضو (Node J)
-    val fj_x: Double = 0.0,     // kN - محورية عند J
-    val fj_y: Double = 0.0,     // kN - قص عند J
-    val mj_z: Double = 0.0      // kN.m - عزم عند J
+    val fj_x: Double = 0.0,     // kN - LOCAL axial at J
+    val fj_y: Double = 0.0,     // kN - LOCAL shear at J
+    val mj_z: Double = 0.0,     // kN.m - عزم عند J
+    // The same end forces resolved on the GLOBAL axes. Before this change fi_x..fj_y held these and were
+    // read as axial and shear, which is wrong for any member that is not horizontal.
+    val gi_x: Double = 0.0,
+    val gi_y: Double = 0.0,
+    val gj_x: Double = 0.0,
+    val gj_y: Double = 0.0
 ) : Parcelable {
     val maxMoment: Double get() = maxOf(kotlin.math.abs(mi_z), kotlin.math.abs(mj_z))
     val maxShear: Double get() = maxOf(kotlin.math.abs(fi_y), kotlin.math.abs(fj_y))
