@@ -32,7 +32,11 @@ jobs:
           test -n "$H" || { echo 'hvigorw not found in command line tools'; exit 1; }
           ROOT=$(dirname "$(dirname "$H")")
           echo "CLT ROOT=$ROOT"; ls "$ROOT"
-          echo "$ROOT/bin" >> "$GITHUB_PATH"
+          CLT=$(dirname "$(dirname "$(find /opt -path '*/ohpm/bin/ohpm' | head -1)")")
+          echo "CLT=$CLT"
+          echo "$CLT/bin" >> "$GITHUB_PATH"
+          echo "$CLT/ohpm/bin" >> "$GITHUB_PATH"
+          echo "$CLT/hvigor/bin" >> "$GITHUB_PATH"
           echo "OHOS_SDK_HOME=$ROOT/sdk" >> "$GITHUB_ENV"
       - name: Stage libkn.so into the shell
         run: |
