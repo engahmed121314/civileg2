@@ -1024,7 +1024,8 @@ object ProfessionalEnglishPdfReporter {
         boqRows: List<BoqRow> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        designCode: String? = null
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
@@ -1047,7 +1048,7 @@ object ProfessionalEnglishPdfReporter {
 
         // Extract design code from inputs if available
         val defaultCode = "Not specified"
-        val codeStr = inputs["Selected Reference Basis"] ?: inputs["Design Code"]
+        val codeStr = designCode?.takeIf { it.isNotBlank() } ?: inputs["Selected Reference Basis"] ?: inputs["Design Code"]
             ?: defaultCode
 
         return generateReport(

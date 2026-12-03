@@ -118,7 +118,9 @@ object PdfExportHelper {
         isSafe: Boolean = true,
         drawingBitmap: android.graphics.Bitmap? = null,
         fileName: String,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        designCode: String? = null,
+        calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList()
     ): String? {
         return try {
             val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
@@ -137,6 +139,8 @@ object PdfExportHelper {
                 isSafe = isSafe,
                 assessmentPending = assessmentPending,
                 drawingBitmap = drawingBitmap,
+                calculationSteps = calculationSteps,
+                designCode = designCode,
                 outputPath = file.absolutePath
             ).pdfFile
 
@@ -164,11 +168,13 @@ object PdfExportHelper {
         isSafe: Boolean = true,
         drawingBitmap: android.graphics.Bitmap? = null,
         fileName: String,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        designCode: String? = null,
+        calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList()
     ): String? = withContext(Dispatchers.IO) {
         exportDesignReport(
             context, title, subtitle, designType, inputs, results,
-            safetyChecks, isSafe, drawingBitmap, fileName, assessmentPending
+            safetyChecks, isSafe, drawingBitmap, fileName, assessmentPending, designCode, calculationSteps
         )
     }
 
