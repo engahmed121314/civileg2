@@ -56,6 +56,25 @@ class DxfLayoutLintTest {
     }
 
     @Test
+    fun cornerClipWithAShortChordIsClean() {
+        // A dimension tick clipping a label's corner is not a crossing: the chord through the box is
+        // ~5 mm, below the larger of 8 mm and 20% of the crossed dimension (the wall-elevation tick case).
+        val t = text(0.0, 0.0, "ABCD", 50.0)          // shrunk box x 14.9..109.1, y 6..44
+        val tick = line(0.0, 0.0, 20.0, 8.0, "DIMENSIONS")
+        assertEquals(0, DxfLayoutLint.lint(dxf(t, tick)).size)
+    }
+
+    @Test
+    fun shortLabelFullCrossingIsReported() {
+        // A line through a short label flags via the relative term: chord 188 mm >= 20% of the box width.
+        val t = text(0.0, 0.0, "LOAD 240", 50.0)      // shrunk box x 29.8..218.2, y 6..44
+        val dim = line(0.0, 25.0, 248.0, 25.0, "DIMENSIONS")
+        val issues = DxfLayoutLint.lint(dxf(t, dim))
+        assertEquals(1, issues.size)
+        assertEquals(DxfLayoutLint.Kind.LINE_CROSSES_TEXT, issues[0].kind)
+    }
+
+    @Test
     fun longLabelsWithASmallOverlapAreReported() {
         // The per-side slack is capped at 5 mm: two long labels overlapping by 20 mm must not hide behind
         // the 8% share of their own length (the crank-leg label case on the scheduled slab sheet).

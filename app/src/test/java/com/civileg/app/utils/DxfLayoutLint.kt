@@ -35,9 +35,12 @@ object DxfLayoutLint {
         fun overlaps(o: Box): Boolean = x0 < o.x1 && o.x0 < x1 && y0 < o.y1 && o.y0 < y1
         fun contains(o: Box, tol: Double = 0.0): Boolean =
             o.x0 >= x0 - tol && o.x1 <= x1 + tol && o.y0 >= y0 - tol && o.y1 <= y1 + tol
-        fun shrunk(f: Double): Box {
-            val dx = minOf((x1 - x0) * f, SHRINK_CAP_MM)
-            val dy = minOf((y1 - y0) * f, SHRINK_CAP_MM)
+        fun shrunk(f: Double): Box = shrunk(f, SHRINK_CAP_MM)
+
+        /** [capMm] bounds the per-side slack (text-vs-text); pass POSITIVE_INFINITY where a check gates on the chord instead. */
+        fun shrunk(f: Double, capMm: Double): Box {
+            val dx = minOf((x1 - x0) * f, capMm)
+            val dy = minOf((y1 - y0) * f, capMm)
             return Box(x0 + dx, y0 + dy, x1 - dx, y1 - dy)
         }
         fun describe(): String = "[x ${f(x0)}..${f(x1)}, y ${f(y0)}..${f(y1)}]"
@@ -157,6 +160,25 @@ object DxfLayoutLint {
     // Geometry
     // --------------------------------------------------------------------------------------------
 
+    /** Length of the segment's chord through [b], 0 when it does not cross (Liang-Barsky clipping). */
+    fun segmentChordInBox(s: Seg, b: Box): Double {
+        var t0 = 0.0
+        var t1 = 1.0
+        val dx = s.x2 - s.x1
+        val dy = s.y2 - s.y1
+        val p = doubleArrayOf(-dx, dx, -dy, dy)
+        val q = doubleArrayOf(s.x1 - b.x0, b.x1 - s.x1, s.y1 - b.y0, b.y1 - s.y1)
+        for (e in 0..3) {
+            if (abs(p[e]) < 1e-9) { if (q[e] <= 0.0) return 0.0 }
+            else {
+                val r = q[e] / p[e]
+                if (p[e] < 0.0) { if (r > t1) return 0.0; if (r > t0) t0 = r }
+                else { if (r < t0) return 0.0; if (r < t1) t1 = r }
+            }
+        }
+        return if (t1 - t0 > 1e-6) (t1 - t0) * hypot(dx, dy) else 0.0
+    }
+
     /** True when the segment passes through the open interior of [b] (Liang-Barsky clipping). */
     fun segmentCrossesBox(s: Seg, b: Box): Boolean {
         var t0 = 0.0
@@ -250,7 +272,13 @@ object DxfLayoutLint {
                     val tc = Box(own.cx - own.r, own.cy - own.r, own.cx + own.r, own.cy + own.r)
                     if (tc.contains(t.box)) continue
                 }
-                if (segmentCrossesBox(s, t.box.shrunk(0.12))) {
+                // The 12% slack stays proportional here (no cap): the chord rule below, not the slack,
+                // separates a corner clip or edge skim from a real crossing - flag only when the chord
+                // through the box reaches the larger of 8 mm and 20% of the box's crossed dimension.
+                val tb = t.box.shrunk(0.12, Double.POSITIVE_INFINITY)
+                val chord = segmentChordInBox(s, tb)
+                val crossed = if (abs(s.x2 - s.x1) >= abs(s.y2 - s.y1)) tb.x1 - tb.x0 else tb.y1 - tb.y0
+                if (chord >= maxOf(8.0, 0.2 * crossed)) {
                     issues += Issue(Kind.LINE_CROSSES_TEXT, "${s.describe()} crosses ${t.describe()}")
                 }
             }
