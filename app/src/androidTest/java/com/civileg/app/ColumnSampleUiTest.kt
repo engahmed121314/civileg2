@@ -80,7 +80,11 @@ class ColumnSampleUiTest {
             k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")
             design("6")
             k.expect("6", "960")
-            k.expectAbsent("6", "Eq 4-12-a")
+            // master 59f7a622 added the "AXIAL CAPACITY NOT ASSESSED: e=... outside ECP 203-2025 Eq 4-12-a" note, which
+            // fires when e exceeds max(0.05t, 20 mm); master f7d331f5 made the moments service inputs, which put CASE6
+            // at e = 50 mm against a 20 mm limit, so that note is correct here. This case means the Eq 4-12-a axial
+            // DESIGN path is not used, so it now tests that path's own line instead of the bare clause number.
+            k.expectAbsent("6", "axial load needs As")
         }
         k.finish()
     }
