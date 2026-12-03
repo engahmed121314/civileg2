@@ -315,7 +315,13 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val isSafe = checks.all { it.isSafe }
         val notes = mutableListOf(
-            "ECP 203: \u03B3c=${GAMMA_C}, \u03B3s=${GAMMA_S}",
+            // The page's basis, where the user reads the numbers: ECP 203-2025 covers the member
+            // design checks only; the stability method itself is geotechnical practice, and the
+            // code has no retaining-wall design method (the printed 2025 edition has no such section).
+            "Method: an app method built on geotechnical practice with ECP 203-2025 member design checks. ECP 203-2025 has no retaining wall design method.",
+            // The material factors stay app values until a printed page verifies them: a read
+            // once tied them to p.3-5 (Eq 3-15a/b) and that read was later withdrawn as unverified.
+            "\u03B3c=${GAMMA_C}, \u03B3s=${GAMMA_S} (app values, not print-verified)",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (earth contact)",
             "Min steel = ${"%.4f".format(MIN_STEEL_RATIO)} (${MIN_STEEL_RATIO * 100}%)"

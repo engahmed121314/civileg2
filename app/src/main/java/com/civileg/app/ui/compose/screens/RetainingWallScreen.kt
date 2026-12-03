@@ -393,6 +393,21 @@ fun RetainingWallScreen(
                                         )
                                     }
                                 }
+                                // The page's basis, one plain line where the user reads the numbers
+                                // (no banner): the method is the app's; the named code covers the
+                                // member design checks only.
+                                Spacer(modifier = Modifier.height(8.dp))
+                                AppText(
+                                    stringResource(
+                                        when (res.code) {
+                                            DesignCode.ECP -> R.string.rw_method_basis_ecp
+                                            DesignCode.SBC -> R.string.rw_method_basis_sbc
+                                            DesignCode.ACI -> R.string.rw_method_basis_aci
+                                        }
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }

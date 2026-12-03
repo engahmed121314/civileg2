@@ -345,6 +345,11 @@ class SBCRetainingWall : RetainingWallDesign {
         // 8. ملاحظات الكود السعودي
         // ══════════════════════════════════════════════════════════════
         val notes = mutableListOf(
+            // The page's basis: SBC 304-CR-2018 covers the member design checks; the stability
+            // method itself is geotechnical practice. (The ECP page additionally states that
+            // code's verified absence of a retaining-wall method; we hold no printed page making
+            // the equivalent negative claim for SBC 304, so none is written.)
+            "Method: an app method built on geotechnical practice with SBC 304-CR-2018 member design checks.",
             "SBC 304-CR-2018: جدران الاستناد",
             "SBC 304 جدول 21.2.1 (ص 169): \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
             "SBC 304 جدول 5.3.1 (ص 32): \u03B3D=${LF_DEAD}, \u03B3L=${LF_LIVE}, \u03B3Lat=${LF_LATERAL}",

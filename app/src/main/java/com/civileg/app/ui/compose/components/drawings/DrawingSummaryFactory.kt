@@ -149,7 +149,9 @@ fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): D
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight basis is not recorded for this result."),
+        // The engine's notes lead: the method basis line and the steel-face statements the user
+        // must read on the sheet; the steel-weight basis line follows.
+        codeNotes = result.codeNotes + listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight basis is not recorded for this result."),
         designCodeLabel = result.code.version
     )
 

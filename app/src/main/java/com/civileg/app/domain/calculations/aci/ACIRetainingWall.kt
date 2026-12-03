@@ -270,6 +270,11 @@ class ACIRetainingWall : RetainingWallDesign {
 
         val isSafe = checks.all { it.isSafe }
         val notes = mutableListOf(
+            // The page's basis: ACI 318 covers the member design checks; the stability method
+            // itself is geotechnical practice. (The ECP page additionally states that code's
+            // verified absence of a retaining-wall method; we hold no printed ACI 318 page making
+            // the equivalent negative claim, so none is written.)
+            "Method: an app method built on geotechnical practice with ACI 318 member design checks.",
             "ACI 318: \u03C6f=${PHI_FLEXURE}, \u03C6v=${PHI_SHEAR}",
             "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",

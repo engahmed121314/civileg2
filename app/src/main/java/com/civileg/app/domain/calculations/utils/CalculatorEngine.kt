@@ -477,6 +477,8 @@ class CalculatorEngine @Inject constructor(
         val toeSteelFace: String = "BOTTOM",
         /** Face the heel steel belongs to, from the engine's net-moment sign: "TOP" (usual) or "BOTTOM". */
         val heelSteelFace: String = "TOP",
+        /** The engine's own notes (method basis, factors, steel faces) as the sheet prints them. */
+        val codeNotes: List<String> = emptyList(),
         /** True when [steelWeight] sums designed bars (stem main, both faces, per m run); the bar schedule totals the whole wall. */
         val steelIsDesigned: Boolean = false
     ) : Parcelable
@@ -3347,6 +3349,7 @@ class CalculatorEngine @Inject constructor(
             stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0),
             toeSteelFace = res.toeSteelFace,
             heelSteelFace = res.heelSteelFace,
+            codeNotes = res.codeNotes,
             steelIsDesigned = true
         )
     }
