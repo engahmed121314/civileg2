@@ -34,6 +34,8 @@ jobs:
           echo "CLT ROOT=$ROOT"; ls "$ROOT"
           for d in /opt/ohos-clt/bin /opt/ohos-clt/ohpm/bin /opt/ohos-clt/hvigor/bin; do echo "$d" >> "$GITHUB_PATH"; done
           echo "OHOS_SDK_HOME=/opt/ohos-clt/sdk" >> "$GITHUB_ENV"
+          echo "DEVECO_SDK_HOME=/opt/ohos-clt/sdk" >> "$GITHUB_ENV"
+          ls -la /opt/ohos-clt/sdk; find /opt/ohos-clt/sdk -maxdepth 3 | head -40
       - name: Stage libkn.so into the shell
         run: |
           mkdir -p ohos-shell/entry/libs/arm64-v8a
