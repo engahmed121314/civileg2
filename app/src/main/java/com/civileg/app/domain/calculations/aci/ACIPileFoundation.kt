@@ -23,11 +23,11 @@ import kotlin.math.*
  *  - Converse-Labarre (1937): group efficiency
  *
  * Key ACI differences from ECP/SBC:
- *  - Uses f'c (cylinder) = 0.8 × fcu (cube) — conversion applied once at entry
+ *  - Uses f'c as entered (the input is the design cylinder strength)
  *  - Strength reduction: φ_flexure = 0.9, φ_shear = 0.75, φ_tied = 0.65
  *  - Load factors: 1.2DL + 1.6L governing (also checks 1.4DL)
  *  - Geotechnical alpha/beta methods are soil-mechanics (code-independent) — same as SBC/ECP
- *  - Minimum pile reinforcement per ACI 10.6 (≈1%)
+ *  - Minimum pile reinforcement per SBC 304-CR-2018 10.6.1.1 (column minimum, about 1%)
  *
  * ADR-010: كل معامل موثق ببنده. لا حذف — ملف جديد توسعي.
  */
@@ -39,9 +39,6 @@ class ACIPileFoundation : PileFoundationDesign {
         private const val PHI_SHEAR = 0.75
         private const val PHI_TIED = 0.65
         private const val PHI_SPIRAL = 0.75
-
-        // Cube → cylinder conversion (Egyptian/Saudi cube tests → ACI cylinder)
-        private const val CUBE_TO_CYLINDER = 0.8
 
         // ACI 318 §5.3.1 load combinations
         private const val LF_DL_ALONE = 1.4
@@ -82,7 +79,7 @@ class ACIPileFoundation : PileFoundationDesign {
         warnings.addAll(com.civileg.app.domain.pileSpacingWarnings(input))  // PILE-SPACING-1: the design reference
         val codeNotes = mutableListOf<String>()
 
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu  // f'c used as entered
         codeNotes.add("ACI 318 Chapter 13: Deep Foundation Design")
         codeNotes.add(CodeReference.ACI.PILE_CAPACITY)
         codeNotes.add("f'c = 0.8 × fcu = %.1f MPa (cylinder) | ${CodeReference.ACI.FOOTING_REINFORCEMENT}".format(fc))
@@ -366,7 +363,7 @@ class ACIPileFoundation : PileFoundationDesign {
         // Cap edge = pile edge + overhang on every side (never less than the column + overhang for a single pile)
         val capWidth = max(layout.extentX + dPile, colW) + 2 * minOverhang
         val capLength = max(layout.extentY + dPile, colL) + 2 * minOverhang
-        val fc = input.fcu * CUBE_TO_CYLINDER  // MPa cylinder
+        val fc = input.fcu  // f'c used as entered
 
         // PileCapInput loads are service (the geotech path compares them to the ALLOWABLE capacity);
         // factor with 1.6 = upper bound of U = 1.2D + 1.6L (ACI 318-14 5.3.1; the same 1.2D + 1.6L is printed
@@ -712,7 +709,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val tieDia = 10.0
         val Ag = PI * (D / 2.0).pow(2)
 
-        val fc = input.fcu * CUBE_TO_CYLINDER
+        val fc = input.fcu  // f'c used as entered
         // Factored loads — governing of 1.2D+1.6L and 1.4D (use max envelope)
         val Pu = max(axialLoad * LF_DL_ALONE, axialLoad * LF_DL)
         val Mu = max(moment * LF_DL_ALONE, moment * LF_DL)

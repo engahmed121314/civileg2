@@ -14,12 +14,10 @@ import kotlin.math.*
  * References:
  *  - geotechnical method, no SBC 304 clause supplied: Deep foundations (piles)
  *  - Load factors: SBC 304-CR-18 Table 5.3.1, 1.4D + 1.7L; service load x 1.7 = upper bound (no D/L split input)
- *  - Material safety factors (SBC clause not verified here) (γc = 1.5, γs = 1.15)
  *
  * Key SBC differences from ACI 318:
  *  - Geotechnical: uses fcu directly (cube strength) for bearing capacity
- *  - Structural: uses f'c = 0.8×fcu for reinforcement design (ACI-compatible)
- *  - Material partial safety factors: γc = 1.5, γs = 1.15
+ *  - Structural: f'c used as entered
  *  - Strength reduction factors: φ_flexure = 0.9, φ_shear = 0.75
  *  - Load factors: 1.4D + 1.7L (Table 5.3.1b, printed)
  *
@@ -31,13 +29,13 @@ import kotlin.math.*
  * Structural design:
  *  - Pile as short column under axial + lateral loads
  *  - φ = 0.65 compression (tied), 0.9 flexure, 0.75 shear (SBC 304 Table 21.2.1)
- *  - Minimum reinforcement: 1% of gross area (SBC 304 10.6.1.1)
+ *  - Minimum reinforcement: 1% of gross area (SBC 304-CR-2018 10.6.1.1)
  */
 class SBCPileFoundation : PileFoundationDesign {
 
     companion object {
         // SBC 304 has NO gamma_c/gamma_s material factors (ACI 318-14 format): nominal strengths + phi factors.
-        // f'c (cylinder) = 0.8 * fcu (cube).
+        // f'c is used as entered.
 
         // SBC 304 strength reduction factors
         private const val PHI_FLEXURE = 0.9
@@ -87,7 +85,7 @@ class SBCPileFoundation : PileFoundationDesign {
         codeNotes.add("Pile foundation design: geotechnical rows are estimates (no SBC 304 geotechnical clause supplied)")
         codeNotes.add("Pile Type: ${input.pileType.displayName}, Soil: ${input.soilType.displayName}")
         codeNotes.add("Literature methods (books, not code clauses): clay alpha-method + Nc*cu (Skempton 1951); sand Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate with Es=25 MPa and 25 mm limit as app values. Cover = input (SBC 304-CR-18 Table 20.6.1.3.1: 75 mm cast against ground)")
-        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1); fc' = 0.8*fcu; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
+        codeNotes.add("φ_flex = $PHI_FLEXURE, φ_shear = $PHI_SHEAR, φ_comp = $PHI_COMPRESSION (SBC 304 Table 21.2.1); fc' = fcu as entered; service loads factored with $LF_LL = upper bound of U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1b, printed; no D/L split input, special-inspection 1.2D + 1.6L not applied)")
 
         // ── 1. Geotechnical capacity ──────────────────────────────
         val capacity = calculatePileCapacity(input)
@@ -384,12 +382,12 @@ class SBCPileFoundation : PileFoundationDesign {
         // ── Cap dimensions from the real pile positions ──
         val colW = input.columnWidth
         val colL = input.columnLength
-        val minOverhang = max(dPile * 0.3, 150.0)  // SBC 304 min overhang
+        val minOverhang = max(dPile * 0.3, 150.0)  // app value; no SBC 304 clause fixes a pile-cap edge distance
         val layout = PileCapStatics.layout(n, s, input.pileGroupPattern)
         // Cap edge = pile edge + overhang on every side (never less than the column + overhang for a single pile)
         val capWidth = max(layout.extentX + dPile, colW) + 2 * minOverhang
         val capLength = max(layout.extentY + dPile, colL) + 2 * minOverhang
-        val fpc = 0.8 * input.fcu  // fc' cylinder from cube input (SBC 304 uses fc')
+        val fpc = input.fcu  // f'c used as entered
         // PileInput loads are service (the geotechnical path compares them to the ALLOWABLE capacity); factor them here.
         val lf = LF_LL  // 1.7 = upper bound of 1.4D + 1.7L, SBC 304-CR-18 Table 5.3.1b printed (unknown D/L split)
         val puTotal = input.axialLoad * lf
@@ -768,7 +766,7 @@ class SBCPileFoundation : PileFoundationDesign {
         // Factored loads: PileInput loads are service (geotech path compares to ALLOWABLE); factor with LF_LL (Table 5.3.1b upper bound, printed)
         val Pu = axialLoad * LF_LL       // kN
         val Mu = moment * LF_LL          // kN.m
-        val fpc = 0.8 * input.fcu        // fc' cylinder from cube input
+        val fpc = input.fcu        // f'c used as entered
 
         // SBC 304: Po = 0.85*fc'*(Ag-As) + fy*As (Eq 22.4.2.2, printed); Pn,max = 0.80*Po tied (Table 22.4.2.1); φ = 0.65 (Table 21.2.1)
         val minAs = MIN_REIN_RATIO * Ag  // 0.01*Ag: SBC 304 10.6.1.1, pile as column

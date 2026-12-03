@@ -15,8 +15,9 @@ import org.junit.Test
  * 2 piles at x = 1800 (lever arm 1.6 m), along y from the 3 piles at y = 900 (lever arm 0.7 m).
  *   ACI (factor 1.6, R = 800 kN): Mu x = 2 x 800 x 1.6 = 2560 kN.m, Mu y = 3 x 800 x 0.7 = 1680 kN.m
  *   SBC (factor 1.7, R = 850 kN): Mu x = 2720 kN.m, Mu y = 1785 kN.m
- * Numbers below were reproduced by an independent script of the same statics (and that script reproduced the unchanged
- * 4-pile and 9-pile cases of the older tests).
+ * f'c = fcu = 30 as entered (limit stress 0.75 x 0.33 x sqrt(30) = 1.3556 MPa punching, 0.75 x 0.17 x sqrt(30) = 0.6983 MPa one-way).
+ * Thickness and shear values are hand-checked by the formulas of the cap hand-check tests; flexure values are the engine result
+ * of the same statics (Rn-rho at the layer depth named in each comment).
  */
 class PileCapPerDirectionTest {
     private val input = PileCapInput(
@@ -29,14 +30,14 @@ class PileCapPerDirectionTest {
         val r = ACIPileFoundation().designPileCap(input)
         assertEquals(4560.0, r.capWidth, 0.01)   // 3600 + 600 + 2 x 180 (pile edge + overhang)
         assertEquals(2760.0, r.capLength, 0.01)  // 1800 + 600 + 2 x 180
-        assertEquals(1050.0, r.capThickness, 0.01)
-        assertEquals(7664.70, r.reinforcementAlongX!!.requiredArea, 1.0)   // 2560 kN.m, lower layer d = 955: flexure governs (As,min 0.0020*2760*1050 = 5796)
-        assertEquals(9576.00, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4560 mm width: As,min governs, 0.0020*4560*1050
+        assertEquals(950.0, r.capThickness, 0.01)
+        assertEquals(8560.66, r.reinforcementAlongX!!.requiredArea, 1.0)   // 2560 kN.m, d = 950-75-20 = 855 (x bars): flexure governs (As,min 0.0020*2760*950 = 5244)
+        assertEquals(8664.00, r.reinforcementAlongY!!.requiredArea, 0.5)  // 1680 kN.m on the 4560 mm width: As,min governs, 0.0020*4560*950
         assertEquals(r.reinforcementAlongY!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
         assertTrue(r.reinforcementAlongX!!.area >= r.reinforcementAlongX!!.requiredArea)
         assertTrue(r.reinforcementAlongY!!.area >= r.reinforcementAlongY!!.requiredArea)
-        assertEquals(0.9273, r.punchingShearStress, 0.001)
-        assertEquals(0.6070, r.beamShearStress, 0.001)
+        assertEquals(1.1183, r.punchingShearStress, 0.001)  // 4800e3/(4*(400+855)*855)
+        assertEquals(0.6780, r.beamShearStress, 0.001)
         assertTrue(r.punchingShearOk && r.beamShearOk)
     }
 
@@ -44,14 +45,14 @@ class PileCapPerDirectionTest {
         val r = SBCPileFoundation().designPileCap(input)
         assertEquals(4560.0, r.capWidth, 0.01)
         assertEquals(2760.0, r.capLength, 0.01)
-        assertEquals(1100.0, r.capThickness, 0.01)
-        assertEquals(7729.11, r.reinforcementAlongX!!.requiredArea, 0.5)
-        assertEquals(5116.97, r.reinforcementAlongY!!.requiredArea, 0.5)
+        assertEquals(1000.0, r.capThickness, 0.01)
+        assertEquals(8579.83, r.reinforcementAlongX!!.requiredArea, 0.5)
+        assertEquals(5697.93, r.reinforcementAlongY!!.requiredArea, 0.5)
         assertEquals(r.reinforcementAlongX!!.requiredArea, r.flexuralReinforcement.requiredArea, 1e-9)
-        // the 0.0020 Ag minimum (0.0020 x 4560 x 1100 = 10032 mm2) is provided along y even though it needs less
-        assertTrue(r.reinforcementAlongY!!.area >= 10032.0)
-        assertEquals(0.9030, r.punchingShearStress, 0.001)
-        assertEquals(0.6129, r.beamShearStress, 0.001)
+        // the 0.0020 Ag minimum (0.0020 x 4560 x 1000 = 9120 mm2) is provided along y even though it needs less
+        assertTrue(r.reinforcementAlongY!!.area >= 9120.0)
+        assertEquals(1.0796, r.punchingShearStress, 0.001)  // 5100e3/(4*(400+905)*905)
+        assertEquals(0.6806, r.beamShearStress, 0.001)
         assertTrue(r.punchingShearOk && r.beamShearOk)
     }
 
@@ -70,9 +71,9 @@ class PileCapPerDirectionTest {
         val none = ACIPileFoundation().designPileCap(input)
         val withMoment = ACIPileFoundation().designPileCap(input.copy(momentY = 300.0))
         // My = 300 x 1.6 gives R = 800 +/- 66.67 kN on the piles at x = +/-1800: Mu x = 2 x 866.67 x 1.6 = 2773.33 kN.m (was 2560.0)
-        assertEquals(1150.0, withMoment.capThickness, 0.01)
+        assertEquals(1000.0, withMoment.capThickness, 0.01)
         assertTrue(withMoment.capThickness > none.capThickness)
-        assertEquals(7491.03, withMoment.reinforcementAlongX!!.requiredArea, 1.0)  // flexure now governs (As,min 0.0020*2760*1150 = 6348, Table 7.6.1.1)
+        assertEquals(8752.95, withMoment.reinforcementAlongX!!.requiredArea, 1.0)  // flexure governs (As,min 0.0020*2760*1000 = 5520, Table 7.6.1.1)
     }
 
     @Test fun everyCodeSaysWhatItDidNotCheck() {
@@ -94,13 +95,13 @@ class PileCapPerDirectionTest {
     }
 
     @Test fun pilePunchingIsReportedForEveryCode() {
-        // 4 piles D600 @1800, no moment, ACI: R = 3200/4 = 800 kN, d = 655: 0.5690 vs 0.75 x 0.33 x sqrt(24) = 1.2125 MPa
+        // 4 piles D600 @1800, no moment, ACI: R = 3200/4 = 800 kN, d = 605: 0.6307 vs 0.75 x 0.33 x sqrt(30) = 1.3556 MPa
         val four = PileCapInput(axialLoad = 2000.0, numberOfPiles = 4, pileDiameter = 600.0, pileSpacing = 1800.0,
             columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
         val aci = ACIPileFoundation().designPileCap(four)
-        assertEquals(750.0, aci.capThickness, 0.01)
-        assertEquals(0.5690, aci.pilePunchingStress, 0.0005)
-        assertEquals(1.2125, aci.pilePunchingCapacity, 0.001)
+        assertEquals(700.0, aci.capThickness, 0.01)
+        assertEquals(0.6307, aci.pilePunchingStress, 0.0005)
+        assertEquals(1.3556, aci.pilePunchingCapacity, 0.001)
         assertTrue(aci.pilePunchingOk)
         val sbc = SBCPileFoundation().designPileCap(four)
         assertTrue(sbc.pilePunchingOk)
