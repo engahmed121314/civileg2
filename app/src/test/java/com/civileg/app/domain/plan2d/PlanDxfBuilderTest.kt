@@ -28,9 +28,12 @@ class PlanDxfBuilderTest {
         assertTrue(dxf.contains("F1 1800x1800"))
     }
 
-    @Test fun `two columns and one footing give three closed polylines`() {
+    @Test fun `two columns and one footing give three element polylines plus the sheet frame`() {
         val dxf = render()
-        assertEquals(3, Regex("LWPOLYLINE").findAll(dxf).count())
+        val layers = Regex("LWPOLYLINE\\n(?:[0-9]+\\n[^\\n]*\\n)*?8\\n(\\w+)").findAll(dxf).map { it.groupValues[1] }.toList()
+        assertEquals(3, layers.count { it == "COLUMNS" || it == "FOOTINGS" })
+        assertTrue("missing sheet frame", layers.contains("SHEET"))
+        assertTrue("missing title block", layers.contains("TITLE"))
     }
 
     @Test fun `dxf is ascii only`() {
