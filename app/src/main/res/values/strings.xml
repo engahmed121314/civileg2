@@ -2927,6 +2927,14 @@
     <string name="plan2d_row_element">%1$s %2$s: concrete %3$.3f m3, formwork %4$.2f m2, steel %5$.1f kg%6$s</string>
     <string name="plan2d_row_dia">dia %1$d mm: %2$d bars, %3$.1f m, %4$.1f kg</string>
     <string name="plan2d_row_total">Total: concrete %1$.3f m3, formwork %2$.2f m2, steel %3$.1f kg</string>
+    <string name="plan2d_site_title">Site inputs</string>
+    <string name="plan2d_site_excavation">Dig depth (mm)</string>
+    <string name="plan2d_site_working">Working space each side (mm, app default 500)</string>
+    <string name="plan2d_site_blinding">Blinding thickness (mm)</string>
+    <string name="plan2d_site_neck">Neck height (mm, app default 1000)</string>
+    <string name="plan2d_apply_site">Apply site inputs</string>
+    <string name="plan2d_err_site">Enter non-negative numbers; neck height must be positive</string>
+    <string name="plan2d_row_site"> | exc %1$.2f m3, fill %2$.2f m3, blind %3$.2f m3</string>
     <string name="col_dwg_elevation">ELEVATION</string>
     <string name="col_dwg_cross_section">CROSS SECTION</string>
     <string name="col_dwg_section_aa">SECTION A-A</string>

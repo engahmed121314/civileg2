@@ -2930,6 +2930,14 @@
     <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
     <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>
     <string name="plan2d_row_total">الإجمالي: خرسانة %1$.3f م3، شدات %2$.2f م2، حديد %3$.1f كجم</string>
+    <string name="plan2d_site_title">مدخلات الموقع</string>
+    <string name="plan2d_site_excavation">عمق الحفر (مم)</string>
+    <string name="plan2d_site_working">مساحة العمل من كل جانب (مم، افتراضي التطبيق 500)</string>
+    <string name="plan2d_site_blinding">سماكة الخرسانة العادية (مم)</string>
+    <string name="plan2d_site_neck">ارتفاع الرقبة (مم، افتراضي التطبيق 1000)</string>
+    <string name="plan2d_apply_site">تطبيق مدخلات الموقع</string>
+    <string name="plan2d_err_site">أدخل أرقاماً غير سالبة؛ ارتفاع الرقبة يجب أن يكون موجباً</string>
+    <string name="plan2d_row_site"> | حفر %1$.2f م3، ردم %2$.2f م3، عادية %3$.2f م3</string>
     <string name="col_dwg_elevation">الواجهة</string>
     <string name="col_dwg_cross_section">القطاع العرضي</string>
     <string name="col_dwg_section_aa">القطاع A-A</string>
