@@ -732,6 +732,7 @@
     <string name="pile_beam_shear">Beam Shear</string>
     <string name="pile_reinforcement">Reinforcement</string>
     <string name="pile_flexural">Flexural</string>
+    <string name="pile_cap_over_reinforced">Not issued: the cap is over-reinforced at the 2500 mm thickness limit; increase the cap thickness or the concrete strength</string>
     <string name="pile_pile_punching_shear">Pile Punching</string>
     <string name="pile_flexural_x">Flexural, along X</string>
     <string name="pile_flexural_y">Flexural, along Y</string>

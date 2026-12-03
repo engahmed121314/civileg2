@@ -97,7 +97,9 @@ data class PileCapResult(
     /** Punching of the governing pile through the cap (stress and capacity in MPa); capacity 0 when no pile is in compression. */
     val pilePunchingOk: Boolean = true,
     val pilePunchingStress: Double = 0.0,
-    val pilePunchingCapacity: Double = 0.0
+    val pilePunchingCapacity: Double = 0.0,
+    /** True when the cap is still over-reinforced at the 2500 mm page limit: no cap flexure steel is issued and the verdict must not read SAFE. */
+    val flexureOverReinforced: Boolean = false
 )
 
 data class RebarDetail(
