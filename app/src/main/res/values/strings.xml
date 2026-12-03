@@ -3560,7 +3560,8 @@
     <string name="frame_mtype_not_assessed">Not assessed: %1$s</string>
     <string name="frame_mtype_reason_ecp_only">only available for the Egyptian code</string>
     <string name="frame_mtype_reason_not_concrete">not a concrete member</string>
-    <string name="frame_mtype_reason_brace">inclined members are not classified</string>
+    <string name="frame_mtype_reason_brace">inclined members are not classified: the classifier works on the section\'s own axes, and an inclined member\'s axes do not match the drawing\'s</string>
     <string name="frame_mtype_reason_geometry">span or section depth is missing</string>
     <string name="frame_mtype_note">Span is the length between the nodes, d is h - cover - 10 mm, and only rectangular sections are classified.</string>
+    <string name="frame_mtype_span_d_fmt">Span decided by: L = %1$.0f mm (node to node, not the effective span) and d = %2$.0f mm (h - cover - 10 mm, an assumed bar diameter). A different effective span or d can change the 4.0 limit result.</string>
 </resources>
