@@ -1325,9 +1325,6 @@ object ElementDxfDrawings {
         )
     }
 
-    /** Bars of one mat layer of one raft band: the calc's bar diameter, the bar count across the band, and the spacing (0 when the calc gave a count only). */
-    data class SheetBar(val diaMm: Double, val count: Int, val spacingMm: Double)
-
     /** One strip band of a raft: tag, position across the raft, width, and the calc's bars of the bottom and top mats. */
     data class RaftBand(val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottom: SheetBar, val top: SheetBar)
 
@@ -1468,18 +1465,6 @@ object ElementDxfDrawings {
         // The plan outline dimension hangs below y = 0 with its arrow ticks; the notes start below that band.
         ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes, topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
     }
-
-    /** Circled bar mark tying a drawn bar to the detailing schedule. */
-    private fun barMark(ex: DxfExporter, x: Double, y: Double, mark: String, th: Double) {
-        ex.addCircle(x, y, th * 0.9, "TEXT")
-        ex.addText(x - th * 0.32 * mark.length, y - th * 0.32, mark, th * 0.65, "TEXT")
-    }
-
-    /** Draw at most about 80 bars: dense layers are thinned evenly across the same extent. */
-    private fun thinStep(count: Int): Int = if (count <= 80) 1 else (count + 79) / 80
-
-    private fun barCallout(b: SheetBar): String =
-        if (b.spacingMm > 0.0) "\u00d8${fmt(b.diaMm)} @ ${fmt(b.spacingMm)}" else "${b.count} \u00d8${fmt(b.diaMm)}"
 
     /**
      * Strip footing: plan (length along x, width along y) with the columns and the wall line, and a section along the strip above it with
