@@ -107,7 +107,7 @@ data class SlendernessCheck(
     val alphaJ: Double = 0.0,
     val heFormulaAMm: Double = 0.0,             // Eq 6-33 (braced) or 6-34 (unbraced)
     val heFormulaBMm: Double = 0.0,             // the second formula of the pair
-    val heMm: Double = 0.0,                     // the larger of the two, used
+    val heMm: Double = 0.0,                     // the smaller of the two, then capped or floored at Ho; used
     val tMm: Double = 0.0,
     val lambda: Double = 0.0,
     val shortLimit: Double = 0.0,               // Table 6-7
