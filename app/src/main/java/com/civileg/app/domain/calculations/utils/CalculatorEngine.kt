@@ -1141,14 +1141,14 @@ class CalculatorEngine @Inject constructor(
         // ── Slenderness: λ = l0 / (h/√12) ──
         // ECP 203 §4-2-3 uses 15 for braced columns; ACI 318 §6.2.5 / SBC 304 use 22.
         val minDimension = if (isCircular) width else min(width, depth)
-        // ECP 203-2025 Eq 6-32: i = 0.30 b (rect), 0.25 D (circ); Table 6-7 lambda_i limit 50 braced.
         // Bracing is not an input here, so braced is assumed as before. UNTESTED.
-        val radiusOfGyration = if (domainCode == DesignCode.ECP) {
-            if (isCircular) com.civileg.app.domain.calculations.ecp.EcpColumnRules.radiusCircular(width)
-            else com.civileg.app.domain.calculations.ecp.EcpColumnRules.radiusRect(minDimension)
-        } else minDimension / sqrt(12.0)
+        // ECP is compared on the code's own rectangular / circular definitions (6-4-4): lambda_t = He/t (smaller side, the
+        // governing direction) against Table 6-7 / 6-8 column "lambda_t or lambda_b", lambda_D = He/D against "lambda_D".
+        // lambda_i (He/i, general sections) is not used and nothing is converted between definitions.
+        val radiusOfGyration = if (domainCode == DesignCode.ECP) minDimension else minDimension / sqrt(12.0)
         val slenderness = clearHeight / radiusOfGyration.coerceAtLeast(1.0)
-        val slendernessLimit = if (domainCode == DesignCode.ECP) com.civileg.app.domain.calculations.ecp.EcpColumnRules.shortLimitLambdaI(true) else 22.0
+        // ECP Table 6-7, braced: lambda_t or lambda_b 15 (rectangular), lambda_D 12 (circular).
+        val slendernessLimit = if (domainCode == DesignCode.ECP) { if (isCircular) 12.0 else 15.0 } else 22.0
         val isSlender = slenderness > slendernessLimit
 
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
@@ -1176,16 +1176,39 @@ class CalculatorEngine @Inject constructor(
         // ── Second-order moment magnification (δ = 1/(1 − Pu/Pcr), capped at 2.5) ──
         var momentMagnifier = 1.0
         if (isSlender && domainCode == DesignCode.ECP) {
-            momentMagnifier = columnMomentMagnifier(
-                code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
-                fcu = fcu, width = width, depth = depth,
-                reinforcementArea = manualArea ?: res.astProvided, isCircular = isCircular
-            )
-            if (momentMagnifier > 1.0 && momentMagnifier.isFinite()) {
-                designMx *= momentMagnifier
-                designMy *= momentMagnifier
-                res = designSteel(designMx, designMy)
+            // ECP 203-2025 6-4-5, braced columns: additional-moment method, not an EI / Pcr magnifier.
+            // Madd = Pu x delta (Eq 6-36), delta = lambda^2 t / 2000 (Eq 6-37a/b rectangular, 6-37c circular), where lambda = He/t
+            // is taken about the bending direction and He = clear height (factor 1.0, braced assumed). The code design moment is
+            // the largest of M2, M1 + Madd, M1 + Madd/2 and Pu e_min (Eq 6-38). One entered moment per axis means M1 is unknown:
+            // M1 = M2 (single curvature) is used, which is the conservative branch of that rule (M2 + Madd), not the rule itself.
+            // M2 is never below Pu e_min, e_min = max(0.05 t, 20 mm) (Eq 4-11). Applied per entered moment axis; with no moment
+            // entered, to the axis across the smaller dimension (the larger lambda).
+            val puN = puDesign * 1000.0
+            val tx = if (isCircular) width else depth
+            val ty = width
+            val limitLambda = if (isCircular) 12.0 else 15.0
+            val noMoment = designMx <= 0.0 && designMy <= 0.0
+            val applyX = designMx > 0.0 || (noMoment && depth < width)
+            val applyY = designMy > 0.0 || (noMoment && !(depth < width))
+            fun additional(m: Double, t: Double): Pair<Double, Double> {
+                val m2 = max(m, puN * com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(t) / 1e6)
+                val lambda = clearHeight / t
+                if (lambda <= limitLambda) return Pair(m2, m2)
+                val deltaMm = lambda * lambda * t / 2000.0
+                return Pair(m2, m2 + puN * deltaMm / 1e6)
             }
+            var ratio = 1.0
+            if (applyX) {
+                val (m2, mt) = additional(designMx, tx)
+                designMx = mt; ratio = max(ratio, mt / m2)
+            }
+            if (applyY) {
+                val (m2, mt) = additional(designMy, ty)
+                designMy = mt; ratio = max(ratio, mt / m2)
+            }
+            // Equivalent factor (design moment / M2) for reporting only.
+            momentMagnifier = ratio
+            res = designSteel(designMx, designMy)
         } else if (isSlender) {
             // ACI 318M-14 / SBC 304-CR-18, nonsway (braced) frame, k = 1.0 (6.6.4.4.3). M1/M2 is not an input, so Cm = 1.0
             // (its upper bound, 6.6.4.5.3b). M2 is never below Pu(15 + 0.03h) (6.6.4.5.4, h in mm along the bending
@@ -1305,11 +1328,16 @@ class CalculatorEngine @Inject constructor(
         // The 1.4 limit (ACI 318 / SBC 304 6.2.6) applies only when slenderness effects cannot be neglected under 6.2.5.
         // Bracing and M1/M2 are not inputs here, so applicability is unverified: warn, do not decide the verdict.
         val withinSecondOrderLimit = domainCode == DesignCode.ECP || !secondOrderStable || momentMagnifier <= 1.4 + 1e-9
-        val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit
+        // ECP Table 6-8 (braced): a column above lambda_t or lambda_b 30 (lambda_D 25 circular) is not permitted. Tables 6-9 a/b relaxations are not applied (conservative).
+        // ECP Table 6-8, braced: lambda_t or lambda_b 30 (rectangular), lambda_D 25 (circular).
+        val ecpMaxSlenderness = if (isCircular) 25.0 else 30.0
+        val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
+        val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
         val warnings = (res.warnings + buildList {
             if (isSlender) {
-                add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
+                add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5); braced frame assumed, effective length = clear height; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
+            if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ=${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for braced columns (ECP 203-2025). Increase the section.")
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2025 Eq 4-12-a. Use a full P-M interaction check.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
@@ -1342,7 +1370,9 @@ class CalculatorEngine @Inject constructor(
                 DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender),
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
                 if (isSlender && domainCode != DesignCode.ECP && momentMagnifier.isFinite())
-                    DesignSafetyCheck("Second-order moment (6.2.6)", momentMagnifier, 1.4, "x", withinSecondOrderLimit) else null
+                    DesignSafetyCheck("Second-order moment (6.2.6)", momentMagnifier, 1.4, "x", withinSecondOrderLimit) else null,
+                if (isSlender && domainCode == DesignCode.ECP)
+                    DesignSafetyCheck("Slender upper limit (Table 6-8)", slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness) else null
             ),
             isSafe = isSafe,
             concreteVolume = concreteVolume,
@@ -1409,14 +1439,8 @@ class CalculatorEngine @Inject constructor(
         val d = h - dPrime
         val steelInertia = reinforcementArea / 2.0 * ((d - dPrime) / 2.0).pow(2) * 2.0
         val es = 200000.0
-        if (code == DesignCode.ECP) {
-            val ei = 0.4 * ec * ig + es * steelInertia
-            val pcrKn = PI.pow(2) * ei / (clearHeightMm * clearHeightMm) / 1000.0
-            // Pu >= Pcr means the column is unstable: there is no finite magnifier, so return infinity
-            // (a capped value would read as a measured, passing second-order result).
-            if (pcrKn <= 0.0 || puKn >= pcrKn) return Double.POSITIVE_INFINITY
-            return (1.0 / (1.0 - puKn / pcrKn)).coerceAtLeast(1.0)
-        }
+        // ECP has no EI / Pcr magnifier for RC columns (additional-moment method, 6-4-5): callers must not reach here with ECP.
+        require(code != DesignCode.ECP) { "ECP slender columns use the additional-moment method" }
         // ACI 318M-14 / SBC 304-CR-18: (EI)eff = (0.2 Ec Ig + Es Ise)/(1 + beta_dns) (6.6.4.4.4b), beta_dns = 1.0 because
         // the sustained share of Pu is not an input (smaller EI, larger delta: the conservative value);
         // delta = Cm/(1 - Pu/(0.75 Pc)) >= 1 (6.6.4.5.2) with Cm = 1.0 (M1/M2 not an input).
