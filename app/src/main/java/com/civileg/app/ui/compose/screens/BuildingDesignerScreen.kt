@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuildingDesignerScreen(
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onNavigateToRates: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -69,9 +70,21 @@ fun BuildingDesignerScreen(
         mutableStateOf<com.civileg.app.domain.entities.BuildingQuantitySummary?>(null)
     }
 
-    // Re-calculate quantities whenever model changes
-    LaunchedEffect(model) {
-        val prices = PriceManager.getAllPrices(context).mapValues { it.value.price }
+    // Recalculate when the model changes AND when we return from the rates screen.
+    var resumeTick by remember { mutableStateOf(0) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Re-calculate quantities whenever model changes or the screen resumes
+    LaunchedEffect(model, resumeTick) {
+        // Only rates the user entered price the BOQ; the catalog defaults never do.
+        val prices = PriceManager.getUserEnteredPrices(context)
         quantitySummary = try {
             BuildingQuantityEngine.calculateQuantities(model, prices)
         } catch (exception: IllegalArgumentException) {
@@ -102,6 +115,9 @@ fun BuildingDesignerScreen(
                     }) {
                         Icon(Icons.Default.CloudSync, contentDescription = stringResource(R.string.bd_update_prices))
                     }
+                    TextButton(onClick = onNavigateToRates) {
+                        AppText(stringResource(R.string.rates_entry_action))
+                    }
                     IconButton(onClick = { showBoqDialog = true }) {
                         Icon(Icons.Default.ReceiptLong, contentDescription = stringResource(R.string.bd_boq_icon))
                     }
@@ -124,7 +140,8 @@ fun BuildingDesignerScreen(
                         )
                     } else {
                         AppText(
-                            stringResource(R.string.bd_est_cost, "${summary.totalCost}"),
+                            stringResource(R.string.bd_est_cost, "${summary.totalCost}") +
+                                if (summary.isCostComplete) "" else " " + stringResource(R.string.bd_partial_suffix),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -215,13 +232,17 @@ fun BuildingDesignerScreen(
                         AppText(stringResource(R.string.bd_total_formwork, "${summary.totalFormworkAreaM2}"), style = MaterialTheme.typography.bodyLarge)
                         AppText(stringResource(R.string.bd_total_excavation, "${summary.totalExcavationVolumeM3}"), style = MaterialTheme.typography.bodyLarge)
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText(stringResource(R.string.bd_total_cost, "${summary.totalCost}"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        AppText(stringResource(R.string.bd_total_cost, "${summary.totalCost}") +
+                            if (summary.isCostComplete) "" else " " + stringResource(R.string.bd_partial_suffix), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.height(8.dp))
                         HorizontalDivider()
                         Spacer(modifier = Modifier.height(8.dp))
                         AppText(stringResource(R.string.bd_boq_items), style = MaterialTheme.typography.titleSmall)
                         summary.boqItems.forEach { item ->
-                            AppTextBlock("• ${item.descriptionAr}: ${item.quantity} ${item.unitAr} (${item.totalPrice} ج.م)")
+                            val priceText = if (item.priced)
+                                "${item.totalPrice} ج.م (" + stringResource(R.string.bd_rate_entered_on, item.priceDate ?: "") + ")"
+                            else stringResource(R.string.bd_not_priced)
+                            AppTextBlock("• ${item.descriptionAr}: ${item.quantity} ${item.unitAr} ($priceText)")
                         }
                     }
                 }

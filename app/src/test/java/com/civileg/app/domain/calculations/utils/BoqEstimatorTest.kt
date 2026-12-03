@@ -197,7 +197,7 @@ class BoqEstimatorTest {
         assertEquals(3, rows.size)
         assertEquals(7.5, rows[0].quantity, 1e-9)
         assertEquals(380.0, rows[1].quantity, 1e-9)
-        assertFalse(rows[1].description.contains("NOT"))
+        assertFalse(rows[1].name.contains("NOT"))
         assertEquals(2 * (5.2 + 2.4) * 0.6, rows[2].quantity, 1e-9)
     }
 
@@ -215,11 +215,57 @@ class BoqEstimatorTest {
             footing, "F1", excavationDepthM = 1.5, workingSpaceM = 0.5, blindingThicknessM = 0.1
         )
 
-        assertEquals(5, rows.size)
+        assertEquals(6, rows.size)
         // (2 + 1) * (2 + 1) * 0.1
         assertEquals(0.9, rows[3].quantity, 1e-9)
         // (2 + 1) * (2 + 1) * 1.5
         assertEquals(13.5, rows[4].quantity, 1e-9)
+        // Backfill is its own line: 13.5 excavation minus 2.0 footing minus 0.9 blinding.
+        assertEquals(10.6, rows[5].quantity, 1e-9)
+        assertTrue(rows[5].name.startsWith("Backfill"))
+    }
+
+    @Test
+    fun `backfill is never negative when the footing fills the dig`() {
+        val footing = CalculatorEngine.FootingResult(
+            type = FootingType.ISOLATED, width = 2000.0, length = 2000.0, thickness = 500.0,
+            soilPressure = 150.0, allowablePressure = 200.0,
+            reinforcementBottom = ReinforcementBar(numBars = 12, diameter = 16, spacing = 150.0),
+            isSafe = true, code = DesignCode.ECP,
+            concreteVolume = 20.0, steelWeight = 80.0, cost = 0.0
+        )
+
+        val rows = BoqEstimator.footingRows(footing, "F1", excavationDepthM = 1.5, workingSpaceM = 0.5)
+
+        assertEquals(0.0, rows.last().quantity, 1e-9)
+        assertTrue(rows.last().name.startsWith("Backfill"))
+    }
+
+    @Test
+    fun `column concrete and formwork follow the caller height, not the design height`() {
+        val result = ColumnResult(width = 300.0, depth = 600.0, concreteVolume = 0.54, steelWeight = 50.0)
+
+        val rows = BoqEstimator.columnRows(result, 1.0, "C1")
+
+        // The engine's 0.54 m3 is for the 3 m design height; a 1 m neck prices 0.18 m3.
+        assertEquals(0.18, rows[0].quantity, 1e-9)
+        assertEquals(1.8, rows[2].quantity, 1e-9)
+    }
+
+    @Test
+    fun `schedule steel replaces the engine estimate on the steel row`() {
+        val footing = CalculatorEngine.FootingResult(
+            type = FootingType.ISOLATED, width = 2000.0, length = 2000.0, thickness = 500.0,
+            soilPressure = 150.0, allowablePressure = 200.0,
+            reinforcementBottom = ReinforcementBar(numBars = 12, diameter = 16, spacing = 150.0),
+            isSafe = true, code = DesignCode.ECP,
+            concreteVolume = 2.0, steelWeight = 80.0, cost = 0.0
+        )
+
+        val rows = BoqEstimator.footingRows(footing, "F1", scheduleSteelKg = 123.4)
+
+        assertEquals(123.4, rows[1].quantity, 1e-9)
+        assertTrue(rows[1].name.contains("bar schedule total"))
     }
 
     @Test

@@ -10,9 +10,9 @@ import com.civileg.app.pricing.Currency
  * يدير تكاليف جميع المواد (حديد، رمل، سن، إسمنت) لكافة العناصر الإنشائية
  * مع دعم التسعير المالي المتغير (Variable Pricing) عبر PriceManager و SettingsManager.
  *
- * الأسعار تُجلب ديناميكياً من PriceManager (SharedPreferences / تحديث من الإنترنت)
- * بدلاً من كونها قيم ثابتة (hard-coded)، مما يسمح للمستخدم بتعديل أسعار المواد
- * لكل مشروع أو لكل دولة.
+ * الأسعار تُقرأ من مدخلات المستخدم فقط عبر PriceManager (SharedPreferences). لا يوجد
+ * تحديث من الإنترنت ولا أسعار افتراضية: بند بلا سعر أدخله المستخدم يُطبع NOT PRICED
+ * والإجمالي يُعلَّم كمجموع جزئي.
  */
 object ComprehensiveCostManager {
 
@@ -21,25 +21,31 @@ object ComprehensiveCostManager {
     // ════════════════════════════════════════════════════════════════════════════
 
     /**
-     * أسعار المواد المستخدمة في حسابات التكلفة (EGP افتراضياً، قابلة للتعديل ديناميكياً).
+     * A rate the user entered, with the date of entry. Every printed rate carries this date.
+     */
+    data class UserRate(val price: Double, val enteredDate: String) {
+        /** Same rate expressed per kg (the stored rate is per ton). */
+        fun perKg() = UserRate(price / 1000.0, enteredDate)
+    }
+
+    /**
+     * أسعار المواد المستخدمة في حسابات التكلفة. كل سعر هو [UserRate] أدخله المستخدم أو null.
+     * No defaults: a null rate prices nothing, and the line reads NOT PRICED.
      */
     data class MaterialPrices(
-        var steelPricePerTon: Double = 28000.0,
-        var concretePricePerM3: Double = 1200.0,
-        var sandPricePerM3: Double = 250.0,
-        var gravelPricePerM3: Double = 350.0,
-        var cementPricePerBag: Double = 110.0,
-        var laborCostPerM3: Double = 300.0,
-        var formworkPricePerM2: Double = 280.0
+        val steelPricePerTon: UserRate? = null,
+        val concretePricePerM3: UserRate? = null,
+        val sandPricePerM3: UserRate? = null,
+        val gravelPricePerM3: UserRate? = null,
+        val cementPricePerBag: UserRate? = null,
+        val laborCostPerM3: UserRate? = null,
+        val formworkPricePerM2: UserRate? = null,
+        val excavationPerM3: UserRate? = null,
+        val waterproofingPerM2: UserRate? = null,
+        val projectLaborPerM2: UserRate? = null
     )
 
-    data class BOQItem(
-        val name: String,
-        val unit: String,
-        val quantity: Double,
-        val unitPrice: Double,
-        val total: Double = quantity * unitPrice
-    )
+    // The one BOQ row type is the top-level BOQItem in this package (see BOQItem.kt).
 
     data class FullBOQReport(
         val items: List<BOQItem>,
@@ -51,7 +57,7 @@ object ComprehensiveCostManager {
         val exchangeRate: Double = 1.0,
         val elementType: String? = null,
         val elementName: String? = null,
-        /** Cost lines that could not be priced (quantity not established). Non-empty = totalCost is a PARTIAL known subtotal, not a project cost. */
+        /** Cost lines that could not be priced (quantity not established, or no user-entered rate). Non-empty = totalCost is a PARTIAL known subtotal, not a project cost. */
         val missingCostItems: List<String> = emptyList()
     ) {
         val isCostComplete: Boolean get() = missingCostItems.isEmpty()
@@ -68,51 +74,49 @@ object ComprehensiveCostManager {
     // Variable Pricing — بناء الأسعار ديناميكياً من PriceManager
     // ════════════════════════════════════════════════════════════════════════════
 
+    private fun rateOf(p: com.civileg.app.pricing.MaterialPrice?): UserRate? =
+        p?.takeIf { it.price > 0.0 }?.let {
+            UserRate(it.price, java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(it.lastUpdated)))
+        }
+
     /**
-     * يبني [MaterialPrices] من [PriceManager] بناءً على الأسعار المحفوظة في SharedPreferences
-     * (أو المحدثة من الإنترنت). إذا لم يوجد سعر محفوظ يُستخدم افتراضي (fallback).
-     *
-     * هذه الدالة هي مدخلة "التسعير المالي المتغير" — الأسعار لا تُركّب في الكود بل تُقرأ من
-     * إعدادات المستخدم ويمكن تحديثها anytime عبر PriceManager.updatePrice / updatePricesFromInternet.
+     * يبني [MaterialPrices] من الأسعار التي أدخلها المستخدم فقط (SharedPreferences).
+     * No catalog defaults and no internet: a material the user never priced comes back null,
+     * and its lines read NOT PRICED with the total labelled a partial subtotal.
      */
     fun materialPricesFromContext(context: Context): MaterialPrices {
-        val pm = PriceManager
-
-        // سعر الحديد للطن (EGP/ton) — المعرّف steel_16 كمرجع قياسي
-        val steelPricePerTon = pm.getMaterialPrice(context, "steel_16")?.price ?: 28000.0
-
-        // سعر الخرسانة للمتر المكعب (EGP/m3) — C25 كافتراضي
-        val concretePricePerM3 = pm.getMaterialPrice(context, "conc_c25")?.price ?: 1200.0
-
-        // سعر الرمل للمتر المكعب (EGP/m3)
-        val sandPricePerM3 = pm.getMaterialPrice(context, "sand")?.price ?: 250.0
-
-        // سعر السن/الزلط للمتر المكعب (EGP/m3)
-        val gravelPricePerM3 = pm.getMaterialPrice(context, "agg_20")?.price ?: 350.0
-
-        // سعر الأسمنت للطن → تحويل إلى كيس 50 كجم
-        val cementPricePerTon = pm.getMaterialPrice(context, "cement_ordinary")?.price ?: 2200.0
-        val cementPricePerBag = cementPricePerTon * 0.05 // 50 kg = 0.05 ton
-
-        // سعر الشدات الخشبية للمتر المربع (EGP/m2)
-        val formworkPricePerM2 = pm.getMaterialPrice(context, "formwork_wood")?.price ?: 280.0
-
-        // تكلفة العمل للمتر المكعب (EGP/m3) — fallback إذا لم يوجد سعر عمل منفصل
-        val laborCostPerM3 = pm.getMaterialPrice(context, "labor_concrete")?.price ?: 300.0
-
+        val entered = PriceManager.getUserEnteredPrices(context)
+        val cementPerTon = rateOf(entered["cement_ordinary"])
         return MaterialPrices(
-            steelPricePerTon = steelPricePerTon,
-            concretePricePerM3 = concretePricePerM3,
-            sandPricePerM3 = sandPricePerM3,
-            gravelPricePerM3 = gravelPricePerM3,
-            cementPricePerBag = cementPricePerBag,
-            laborCostPerM3 = laborCostPerM3,
-            formworkPricePerM2 = formworkPricePerM2
+            steelPricePerTon = rateOf(entered["steel_16"]),
+            concretePricePerM3 = rateOf(entered["conc_c25"]),
+            sandPricePerM3 = rateOf(entered["sand"]),
+            gravelPricePerM3 = rateOf(entered["agg_20"]),
+            // 50 kg bag = 0.05 ton; the bag rate keeps the ton rate's entry date.
+            cementPricePerBag = cementPerTon?.let { UserRate(it.price * 0.05, it.enteredDate) },
+            laborCostPerM3 = rateOf(entered["labor_concrete"]),
+            formworkPricePerM2 = rateOf(entered["formwork_wood"]),
+            excavationPerM3 = rateOf(entered["equipment_excavator"]),
+            waterproofingPerM2 = null,
+            projectLaborPerM2 = null
         )
     }
 
-    private fun item(name: String, unit: String, qty: Double, unitPrice: Double): BOQItem =
-        BOQItem(name, unit, qty, unitPrice)
+    private fun item(name: String, unit: String, qty: Double, rate: UserRate?): BOQItem =
+        BOQItem(name = name, unit = unit, quantity = qty, unitPrice = rate?.price, priceDate = rate?.enteredDate ?: "")
+
+    /**
+     * Builds the report and records every unpriced line in missingCostItems, so totalCost is
+     * labelled a partial known subtotal whenever any line reads NOT PRICED.
+     */
+    private fun report(
+        items: List<BOQItem>, vol: Double, steelKg: Double, cementBags: Int,
+        elementType: String, elementName: String?, extraMissing: List<String> = emptyList()
+    ) = FullBOQReport(
+        items, items.sumOf { it.total }, vol, steelKg, cementBags,
+        elementType = elementType, elementName = elementName,
+        missingCostItems = (extraMissing + items.filter { !it.priced }.map { "${it.name}: no user-entered rate" }).distinct()
+    )
 
     /**
      * حساب تكاليف قاعدة منفردة (Isolated Footing).
@@ -129,18 +133,15 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Footing)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
         items.add(item("Wooden Formwork", "m2", vol * 5.0, prices.formworkPricePerM2))
-        items.add(item("Excavation & Backfill", "m3", vol * 1.5, 100.0))
+        items.add(item("Excavation & Backfill", "m3", vol * 1.5, prices.excavationPerM3))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "FOOTING", elementName = elementName
-        )
+        return report(items, vol, steelKg, cementBags, "FOOTING", elementName)
     }
 
     /**
@@ -158,17 +159,14 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Column)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
         items.add(item("Column Formwork", "m2", vol * 6.0, prices.formworkPricePerM2))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "COLUMN", elementName = elementName
-        )
+        return report(items, vol, steelKg, cementBags, "COLUMN", elementName)
     }
 
     /**
@@ -186,17 +184,14 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Beam)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
         items.add(item("Beam Formwork", "m2", vol * 5.0, prices.formworkPricePerM2))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "BEAM", elementName = elementName
-        )
+        return report(items, vol, steelKg, cementBags, "BEAM", elementName)
     }
 
     /**
@@ -214,17 +209,14 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Slab)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
         items.add(item("Slab Formwork", "m2", vol * 6.0, prices.formworkPricePerM2))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "SLAB", elementName = elementName
-        )
+        return report(items, vol, steelKg, cementBags, "SLAB", elementName)
     }
 
     /**
@@ -242,17 +234,14 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Stair)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
         items.add(item("Stair Formwork", "m2", vol * 5.0, prices.formworkPricePerM2))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "STAIR", elementName = elementName
-        )
+        return report(items, vol, steelKg, cementBags, "STAIR", elementName)
     }
 
     /**
@@ -270,17 +259,14 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Shear Wall)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("High Tensile Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("High Tensile Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
         items.add(item("Shear Wall Formwork (2 faces)", "m2", vol * 4.0, prices.formworkPricePerM2))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "SHEAR_WALL", elementName = elementName
-        )
+        return report(items, vol, steelKg, cementBags, "SHEAR_WALL", elementName)
     }
 
     /**
@@ -298,18 +284,15 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (Pile)", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
-        items.add(item("Pile Boring/Excavation", "m3", vol * 1.2, 120.0))
+        items.add(item("Pile Boring/Excavation", "m3", vol * 1.2, prices.excavationPerM3))
         items.add(item("Pile Formwork", "m2", vol * 4.0, prices.formworkPricePerM2))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "PILE", elementName = elementName
-        )
+        return report(items, vol, steelKg, cementBags, "PILE", elementName)
     }
 
     /**
@@ -335,11 +318,8 @@ object ComprehensiveCostManager {
         items.add(item("Flat Slab Formwork", "m2", vol * 6.0, prices.formworkPricePerM2))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(
-            items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "FLAT_SLAB", elementName = elementName,
-            missingCostItems = listOf("Reinforcement steel" + (elementName?.let { " ($it)" } ?: "") + ": flat-slab bar schedule incomplete")
-        )
+        return report(items, vol, steelKg, cementBags, "FLAT_SLAB", elementName,
+            extraMissing = listOf("Reinforcement steel" + (elementName?.let { " ($it)" } ?: "") + ": flat-slab bar schedule incomplete"))
     }
 
     /**
@@ -354,18 +334,17 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Ready-mix Concrete (${result.code.displayName})", "m3", vol, prices.concretePricePerM3))
-        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
+        items.add(item("Reinforcement Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
 
         // Detailed breakdown
         val cementBags = (vol * 7.0).toInt() // 7 bags per m3 for tanks
         items.add(item("Cement (Estimated)", "bags", cementBags.toDouble(), prices.cementPricePerBag))
         items.add(item("Sand", "m3", vol * 0.4, prices.sandPricePerM3))
         items.add(item("Gravel/Stone", "m3", vol * 0.8, prices.gravelPricePerM3))
-        items.add(item("Waterproofing/Insulation", "m2", vol * 5.0, 150.0)) // Approx 5m2 per m3 of structure
+        items.add(item("Waterproofing/Insulation", "m2", vol * 5.0, prices.waterproofingPerM2)) // Approx 5m2 per m3 of structure
         items.add(item("Labor & Formwork", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(items, items.sumOf { it.total }, vol, steelKg, cementBags,
-            elementType = "TANK", elementName = "Tank")
+        return report(items, vol, steelKg, cementBags, "TANK", "Tank")
     }
 
     /**
@@ -380,12 +359,11 @@ object ComprehensiveCostManager {
 
         val items = mutableListOf<BOQItem>()
         items.add(item("Concrete", "m3", vol, prices.concretePricePerM3))
-        items.add(item("High Tensile Steel", "kg", steelKg, prices.steelPricePerTon / 1000.0))
-        items.add(item("Excavation/Backfill", "m3", vol * 2.0, 100.0))
+        items.add(item("High Tensile Steel", "kg", steelKg, prices.steelPricePerTon?.perKg()))
+        items.add(item("Excavation/Backfill", "m3", vol * 2.0, prices.excavationPerM3))
         items.add(item("Labor", "m3", vol, prices.laborCostPerM3))
 
-        return FullBOQReport(items, items.sumOf { it.total }, vol, steelKg, (vol * 7).toInt(),
-            elementType = "RETAINING_WALL", elementName = "Retaining Wall")
+        return report(items, vol, steelKg, (vol * 7).toInt(), "RETAINING_WALL", "Retaining Wall")
     }
 
     /**
@@ -411,12 +389,11 @@ object ComprehensiveCostManager {
 
         val items = listOf(
             item("Total Concrete Structural Work", "m3", totalVol, prices.concretePricePerM3),
-            item("Total Reinforcement Steel", "kg", totalSteel, prices.steelPricePerTon / 1000.0),
-            item("Project Labor Estimation", "m2", builtArea, 500.0)
+            item("Total Reinforcement Steel", "kg", totalSteel, prices.steelPricePerTon?.perKg()),
+            item("Project Labor Estimation", "m2", builtArea, prices.projectLaborPerM2)
         )
 
-        return FullBOQReport(items, items.sumOf { it.total }, totalVol, totalSteel, totalCement,
-            elementType = "PROJECT", elementName = "Project Estimate")
+        return report(items, totalVol, totalSteel, totalCement, "PROJECT", "Project Estimate")
     }
 
     /**
@@ -460,14 +437,9 @@ object ComprehensiveCostManager {
             totalCement += report.cementBags
         }
 
-        return FullBOQReport(
-            items = allItems,
-            totalCost = allItems.sumOf { it.total },
-            concreteM3 = totalConcrete,
-            steelKg = totalSteel,
-            cementBags = totalCement,
-            elementType = "PROJECT", elementName = "Project Summary",
-            missingCostItems = missing
+        return report(
+            items = allItems, vol = totalConcrete, steelKg = totalSteel, cementBags = totalCement,
+            elementType = "PROJECT", elementName = "Project Summary", extraMissing = missing
         )
     }
 
@@ -483,8 +455,9 @@ object ComprehensiveCostManager {
         if (report.currency.equals(targetCurrency.name, ignoreCase = true)) {
             return report
         }
+        // total recomputes from quantity x unitPrice; unpriced lines stay unpriced.
         val convertedItems = report.items.map { item ->
-            item.copy(unitPrice = item.unitPrice * rate, total = item.total * rate)
+            item.copy(unitPrice = item.unitPrice?.let { it * rate })
         }
         return report.copy(
             items = convertedItems,

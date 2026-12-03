@@ -5,7 +5,7 @@ import com.civileg.app.domain.PileDesignResult
 import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResult
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
+import com.civileg.app.domain.calculations.utils.BOQItem
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -19,10 +19,10 @@ import kotlin.math.sqrt
  */
 object BoqEstimator {
 
-    private fun item(no: Int, description: String, unit: String, quantity: Double): BoqRow =
-        BoqRow(no.toString(), description, unit, quantity.coerceAtLeast(0.0))
+    private fun item(no: Int, description: String, unit: String, quantity: Double): BOQItem =
+        BOQItem(no.toString(), description, unit, quantity.coerceAtLeast(0.0))
 
-    fun beamRows(result: BeamResult, mark: String = "Beam"): List<BoqRow> {
+    fun beamRows(result: BeamResult, mark: String = "Beam"): List<BOQItem> {
         val formwork = result.span * (2 * result.depth + result.width) / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
@@ -32,12 +32,23 @@ object BoqEstimator {
     }
 
     fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column", steelIsDesigned: Boolean = false,
-        designedBasis: String = "designed bars"): List<BoqRow> {
+        designedBasis: String = "designed bars",
+        /** Bar-schedule total; when given, the steel row is the schedule, never the engine estimate. */
+        scheduleSteelKg: Double? = null): List<BOQItem> {
         val basis = if (steelIsDesigned) designedBasis else "steel basis not recorded"
         val formwork = 2 * (result.width + result.depth) * heightM / 1000.0
+        // The engine's concreteVolume is for the design clear height; the caller's heightM is
+        // what this BOQ prices (on the plan it is the neck). For a rectangular column both
+        // agree when heightM is the design height, so this changes nothing off-plan.
+        val concrete = if (result.columnType.startsWith("RECTANGULAR"))
+            result.width * result.depth * (heightM * 1000.0) / 1e9
+        else result.concreteVolume
         return listOf(
-            item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($basis)", "kg", result.steelWeight),
+            item(1, "Concrete - $mark", "m3", concrete),
+            if (scheduleSteelKg != null)
+                item(2, "Reinforcement steel - $mark (bar schedule total)", "kg", scheduleSteelKg)
+            else
+                item(2, "Reinforcement steel - $mark ($basis)", "kg", result.steelWeight),
             item(3, "Formwork - $mark (four faces)", "m2", formwork)
         )
     }
@@ -49,24 +60,35 @@ object BoqEstimator {
         workingSpaceM: Double = 0.5,
         blindingThicknessM: Double = 0.0,
         steelIsDesigned: Boolean = false,
-        designedBasis: String = "designed bars"
-    ): List<BoqRow> {
+        designedBasis: String = "designed bars",
+        /** Bar-schedule total; when given, the steel row is the schedule, never the engine estimate. */
+        scheduleSteelKg: Double? = null
+    ): List<BOQItem> {
         val basis = if (steelIsDesigned) designedBasis else "steel basis not recorded"
         val formwork = 2 * (result.width + result.length) * result.thickness / 1_000_000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark ($basis)", "kg", result.steelWeight),
+            if (scheduleSteelKg != null)
+                item(2, "Reinforcement steel - $mark (bar schedule total)", "kg", scheduleSteelKg)
+            else
+                item(2, "Reinforcement steel - $mark ($basis)", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
+        var blindingM3 = 0.0
         if (blindingThicknessM > 0.0) {
             val blL = (result.length / 1000.0) + 2 * workingSpaceM
             val blW = (result.width / 1000.0) + 2 * workingSpaceM
-            rows.add(item(rows.size + 1, "Blinding concrete - $mark", "m3", blL * blW * blindingThicknessM))
+            blindingM3 = blL * blW * blindingThicknessM
+            rows.add(item(rows.size + 1, "Blinding concrete - $mark", "m3", blindingM3))
         }
         if (excavationDepthM > 0.0) {
             val excL = (result.length / 1000.0) + 2 * workingSpaceM
             val excW = (result.width / 1000.0) + 2 * workingSpaceM
-            rows.add(item(rows.size + 1, "Excavation - $mark", "m3", excL * excW * excavationDepthM))
+            val excavationM3 = excL * excW * excavationDepthM
+            rows.add(item(rows.size + 1, "Excavation - $mark", "m3", excavationM3))
+            // Backfill is its own line: what goes back is what came out minus what stays in.
+            rows.add(item(rows.size + 1, "Backfill - $mark (excavation minus footing minus blinding)", "m3",
+                excavationM3 - result.concreteVolume - blindingM3))
         }
         return rows
     }
@@ -78,7 +100,7 @@ object BoqEstimator {
         mark: String = "Slab",
         steelIsDesigned: Boolean = false,
         designedBasis: String = "designed bars"
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         val basis = if (steelIsDesigned) designedBasis else "steel basis not recorded"
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
@@ -91,7 +113,7 @@ object BoqEstimator {
         result: StairResult,
         widthM: Double,
         mark: String = "Stair"
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         require(com.civileg.app.utils.StairResultGate.isDesignUsable(result.analysisStatus)) {
             "Stair BOQ is not available: the case is not an assessed design (${result.analysisStatus})"
         }
@@ -106,7 +128,7 @@ object BoqEstimator {
         )
     }
 
-    fun tankRows(result: TankResult, mark: String = "Tank"): List<BoqRow> =
+    fun tankRows(result: TankResult, mark: String = "Tank"): List<BOQItem> =
         tankRows(result.concreteVolume, result.steelWeight, result.length, result.width, result.height, mark,
             isCircular = result.type.name.contains("CIRCULAR"))
 
@@ -120,7 +142,7 @@ object BoqEstimator {
         // Whole-wall steel from the bar schedule. When given, the BOQ row is that total, so the BOQ and the schedule print one number.
         // Without it the row falls back to the per-metre stem-steel estimate x length (an estimate, not the schedule).
         scheduleSteelKg: Double? = null
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume * wallLengthM),
             item(2, "Reinforcement steel - $mark (${if (scheduleSteelKg != null) "designed bars from the bar schedule" else "stem main bars x length, not the bar schedule"})", "kg", scheduleSteelKg ?: (result.steelWeight * wallLengthM)),
@@ -144,7 +166,7 @@ object BoqEstimator {
         blindingThicknessM: Double = 0.0,
         steelIsDesigned: Boolean = false,
         designedBasis: String = "designed bars"
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         val basis = if (steelIsDesigned) designedBasis else "steel basis not recorded"
         val lengthM = result.footingLength
         val widthM = result.footingWidth
@@ -173,7 +195,7 @@ object BoqEstimator {
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.5,
         blindingThicknessM: Double = 0.0
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         val n = result.numberOfPiles
         val pileLengthMm = result.pileLengthM * 1000.0
         val d = result.pileDiameterMm
@@ -205,7 +227,7 @@ object BoqEstimator {
         mark: String = "Strap footing",
         steelIsDesigned: Boolean = false,
         designedBasis: String = "designed bars"
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         val basis = if (steelIsDesigned) designedBasis else "steel basis not recorded"
         val f1 = result.footing1
         val f2 = result.footing2
@@ -226,7 +248,7 @@ object BoqEstimator {
         mark: String = "Waffle slab",
         steelIsDesigned: Boolean = false,
         designedBasis: String = "designed bars"
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         if (!result.assessed) return emptyList()
         val basis = if (steelIsDesigned) designedBasis else "steel basis not recorded"
         return listOf(
@@ -255,7 +277,7 @@ object BoqEstimator {
         blindingThicknessM: Double = 0.0,
         waterproofingAreaM2: Double = 0.0,
         isCircular: Boolean = false
-    ): List<BoqRow> {
+    ): List<BOQItem> {
         // Circular tank: lengthM is the diameter.
         val wallFormArea = if (isCircular) Math.PI * lengthM * heightM else 2 * (lengthM + widthM) * heightM
         val baseArea = if (isCircular) Math.PI * lengthM * lengthM / 4.0 else lengthM * widthM
@@ -283,7 +305,7 @@ object BoqEstimator {
     fun hordiReviewRows(
         spanMm: Double, totalMm: Double, toppingMm: Double, ribWidthMm: Double,
         spacingMm: Double, mainBarBodiesWeightKg: Double?, partialPanelBottomWeightKg: Double? = null
-    ): List<BoqRow> = buildList {
+    ): List<BOQItem> = buildList {
         add(item(1, "Net ribs+topping concrete per 1 m periodic strip; excludes support/cross-rib zones", "m3",
             HordiReviewTakeoff.concreteM3(spanMm, totalMm, toppingMm, ribWidthMm, spacingMm)))
         if (partialPanelBottomWeightKg != null) {
@@ -300,7 +322,7 @@ object BoqEstimator {
         totalThicknessM: Double,
         steelWeightKgPerMetre: Double,
         mark: String = "Hordi slab"
-    ): List<BoqRow> = listOf(
+    ): List<BOQItem> = listOf(
         item(1, "Concrete - $mark (per 1 m width)", "m3", spanM * totalThicknessM),
         item(2, "Reinforcement steel - $mark (per 1 m width)", "kg", steelWeightKgPerMetre),
         item(3, "Formwork - $mark soffit (per 1 m width)", "m2", spanM)
@@ -320,7 +342,7 @@ object BoqEstimator {
         mark: String = "Flat slab panel",
         /** Total of the straight-bar schedule (FlatSlabDetailing.scheduleSteelKg); null = no schedule, steel not issued. */
         scheduleSteelKg: Double? = null
-    ): List<BoqRow> = listOf(
+    ): List<BOQItem> = listOf(
         item(1, "Concrete - $mark", "m3", result.concreteVolumePerPanel),
         // The engine value steelWeightPerPanel is an upper bound and is never used. Steel is the bar-schedule total only.
         if (scheduleSteelKg != null)

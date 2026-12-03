@@ -6,16 +6,22 @@ import com.civileg.app.domain.entities.BuildingColumnCategory
 import com.civileg.app.domain.entities.BuildingModel
 import com.civileg.app.domain.entities.BuildingNode
 import com.civileg.app.domain.entities.BuildingQuantitySummary
+import com.civileg.app.pricing.MaterialPrice
 import kotlin.math.PI
 
 object BuildingQuantityEngine {
 
+    private fun enteredDate(m: MaterialPrice): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(m.lastUpdated))
+
     /**
      * Computes high-precision execution quantities, BBS, and BOQ items for the entire building model.
+     * priceMap carries only user-entered rates (see PriceManager.getUserEnteredPrices); a missing
+     * entry prices nothing. Each priced line also records the date its rate was entered.
      */
     fun calculateQuantities(
         model: BuildingModel,
-        priceMap: Map<String, Double> = emptyMap()
+        priceMap: Map<String, MaterialPrice> = emptyMap()
     ): BuildingQuantitySummary {
         val nodeMap = model.nodes.associateBy { it.id }
 
@@ -168,11 +174,11 @@ object BuildingQuantityEngine {
         val totalRebarTon = rebarByDia.values.sum()
         val totalFormwork = footingFormworkArea + columnFormworkArea + slabFormworkArea
 
-        // Price mapping from priceMap or defaults
-        val concPricePerM3 = priceMap["conc_c30"] ?: 1550.0
-        val rebarPricePerTon = priceMap["steel_16"] ?: 31000.0
-        val formworkPricePerM2 = priceMap["formwork_wood"] ?: 180.0
-        val excavationPricePerM3 = priceMap["equipment_excavator"] ?: 80.0
+        // Only user-entered rates price a line; a missing rate means NOT PRICED, not a default.
+        val concRate = priceMap["conc_c30"]
+        val rebarRate = priceMap["steel_16"]
+        val formworkRate = priceMap["formwork_wood"]
+        val excavationRate = priceMap["equipment_excavator"]
 
         val boqItems = mutableListOf<BuildingBoqItem>()
 
@@ -185,8 +191,9 @@ object BuildingQuantityEngine {
                     descriptionEn = "Excavation Works for Foundations",
                     unitAr = "م³",
                     quantity = Math.round(footingExcavationVol * 10.0) / 10.0,
-                    unitPrice = excavationPricePerM3,
-                    totalPrice = footingExcavationVol * excavationPricePerM3,
+                    unitPrice = excavationRate?.price,
+                    priceDate = excavationRate?.let { enteredDate(it) },
+                    totalPrice = footingExcavationVol * (excavationRate?.price ?: 0.0),
                     category = "Substructure"
                 )
             )
@@ -201,8 +208,9 @@ object BuildingQuantityEngine {
                     descriptionEn = "Reinforced Concrete C30",
                     unitAr = "م³",
                     quantity = Math.round(totalConcreteVol * 10.0) / 10.0,
-                    unitPrice = concPricePerM3,
-                    totalPrice = totalConcreteVol * concPricePerM3,
+                    unitPrice = concRate?.price,
+                    priceDate = concRate?.let { enteredDate(it) },
+                    totalPrice = totalConcreteVol * (concRate?.price ?: 0.0),
                     category = "Concrete"
                 )
             )
@@ -217,15 +225,17 @@ object BuildingQuantityEngine {
                     descriptionEn = "High-Tensile Steel Rebar",
                     unitAr = "طن",
                     quantity = Math.round(totalRebarTon * 100.0) / 100.0,
-                    unitPrice = rebarPricePerTon,
-                    totalPrice = totalRebarTon * rebarPricePerTon,
+                    unitPrice = rebarRate?.price,
+                    priceDate = rebarRate?.let { enteredDate(it) },
+                    totalPrice = totalRebarTon * (rebarRate?.price ?: 0.0),
                     category = "Steel"
                 )
             )
         }
 
         if (steelProfileWeightTon > 0) {
-            val steelProfilePriceTon = rebarPricePerTon * 1.35 // profile premium
+            // No profile-steel rate exists in the price book, and the rebar rate is not a profile
+            // rate (the old x1.35 premium was invented). The line stays NOT PRICED.
             boqItems.add(
                 BuildingBoqItem(
                     id = "BOQ_PROFILE",
@@ -234,8 +244,8 @@ object BuildingQuantityEngine {
                     descriptionEn = "Structural Steel Framing (IPE/HEB)",
                     unitAr = "طن",
                     quantity = Math.round(steelProfileWeightTon * 100.0) / 100.0,
-                    unitPrice = steelProfilePriceTon,
-                    totalPrice = steelProfileWeightTon * steelProfilePriceTon,
+                    unitPrice = null,
+                    totalPrice = 0.0,
                     category = "Steel Structure"
                 )
             )
@@ -250,14 +260,16 @@ object BuildingQuantityEngine {
                     descriptionEn = "Wooden & Metal Formwork",
                     unitAr = "م²",
                     quantity = Math.round(totalFormwork * 10.0) / 10.0,
-                    unitPrice = formworkPricePerM2,
-                    totalPrice = totalFormwork * formworkPricePerM2,
+                    unitPrice = formworkRate?.price,
+                    priceDate = formworkRate?.let { enteredDate(it) },
+                    totalPrice = totalFormwork * (formworkRate?.price ?: 0.0),
                     category = "Formwork"
                 )
             )
         }
 
         val totalCost = boqItems.sumOf { it.totalPrice }
+        val missing = boqItems.filter { !it.priced }.map { "${it.descriptionEn}: no user-entered rate" }
 
         return BuildingQuantitySummary(
             totalConcreteVolumeM3 = Math.round(totalConcreteVol * 10.0) / 10.0,
@@ -268,7 +280,8 @@ object BuildingQuantityEngine {
             totalCost = Math.round(totalCost * 100.0) / 100.0,
             rebarByDiameterTon = rebarByDia.mapValues { Math.round(it.value * 100.0) / 100.0 },
             boqItems = boqItems,
-            bbsItems = bbsList
+            bbsItems = bbsList,
+            missingCostItems = missing
         )
     }
 

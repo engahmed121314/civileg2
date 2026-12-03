@@ -39,6 +39,9 @@ class Plan2DViewModel @Inject constructor(
 
     fun setGrid(grid: GridSpec) = update { it.copy(grid = grid, elements = it.elements.filter { e -> grid.contains(e.gridI, e.gridJ) }) }
 
+    /** Site inputs (dig depth, working space, blinding, neck height); quantities recompute on update. */
+    fun setSiteInputs(site: PlanSiteInputs) = update { it.copy(site = site) }
+
     fun addColumnType(t: ColumnTypeDef) = update { it.copy(columnTypes = it.columnTypes.filterNot { x -> x.id == t.id } + t) }
 
     fun addFootingType(t: FootingTypeDef) = update { it.copy(footingTypes = it.footingTypes.filterNot { x -> x.id == t.id } + t) }

@@ -2930,6 +2930,14 @@
     <string name="plan2d_row_element">%1$s %2$s: خرسانة %3$.3f م3، شدات %4$.2f م2، حديد %5$.1f كجم%6$s</string>
     <string name="plan2d_row_dia">قطر %1$d مم: %2$d سيخ، %3$.1f م، %4$.1f كجم</string>
     <string name="plan2d_row_total">الإجمالي: خرسانة %1$.3f م3، شدات %2$.2f م2، حديد %3$.1f كجم</string>
+    <string name="plan2d_site_title">مدخلات الموقع</string>
+    <string name="plan2d_site_excavation">عمق الحفر (مم)</string>
+    <string name="plan2d_site_working">مساحة العمل من كل جانب (مم، افتراضي التطبيق 500)</string>
+    <string name="plan2d_site_blinding">سماكة الخرسانة العادية (مم)</string>
+    <string name="plan2d_site_neck">ارتفاع الرقبة (مم، افتراضي التطبيق 1000)</string>
+    <string name="plan2d_apply_site">تطبيق مدخلات الموقع</string>
+    <string name="plan2d_err_site">أدخل أرقاماً غير سالبة؛ ارتفاع الرقبة يجب أن يكون موجباً</string>
+    <string name="plan2d_row_site"> | حفر %1$.2f م3، ردم %2$.2f م3، عادية %3$.2f م3</string>
     <string name="col_dwg_elevation">الواجهة</string>
     <string name="col_dwg_cross_section">القطاع العرضي</string>
     <string name="col_dwg_section_aa">القطاع A-A</string>
@@ -3413,6 +3421,8 @@
     <string name="bd_total_formwork">إجمالي الشدات الخشبية: %1$s م²</string>
     <string name="bd_total_excavation">إجمالي الحفر: %1$s م³</string>
     <string name="bd_total_cost">التكلفة الإجمالية التقديرية: %1$s ج.م</string>
+    <string name="bd_not_priced">غير مسعّر (لا يوجد سعر أدخله المستخدم)</string>
+    <string name="bd_partial_suffix">(مجموع جزئي - بنود غير مسعّرة)</string>
     <string name="bd_boq_items">بنود جدول الكميات (BOQ):</string>
     <string name="bd_close">إغلاق</string>
     <string name="inv_total_items">إجمالي الأصناف</string>
@@ -3505,4 +3515,11 @@
     <string name="frame_governing_axial">القوة المحورية تحكمها: %1$s</string>
     <string name="frame_governing_differ">العزم والقص تحكمهما توافيق أحمال مختلفة.</string>
     <string name="frame_combo_special_check">(يتطلب فحصًا خاصًا معتمدًا)</string>
+    <string name="rates_title">أسعار المواد</string>
+    <string name="rates_note">أدخل أسعارك بنفسك. أي خانة تُترك فارغة تبقى بلا تسعير؛ لا يُستخدم أي سعر افتراضي أو مقترح.</string>
+    <string name="rates_save">حفظ الأسعار</string>
+    <string name="rates_entered_on">أُدخل في %1$s</string>
+    <string name="rates_err_number">أدخل رقماً صحيحاً</string>
+    <string name="rates_entry_action">الأسعار</string>
+    <string name="bd_rate_entered_on">سعر أُدخل في %1$s</string>
 </resources>
