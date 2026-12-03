@@ -16,6 +16,7 @@
     <string name="home_strap_footing">Strap Footing</string>
     <string name="home_strap_footing_sub">Design for Boundary Columns</string>
     <string name="home_strip_sub">Continuous Footing under a Wall or Column Line</string>
+    <string name="home_raft_sub">Mat foundation under the whole building footprint</string>
     <string name="home_waffle_slab">Waffle Slab</string>
     <string name="home_waffle_slab_sub">Two-Way Ribbed Slab Design</string>
     <string name="home_hordi_slab">Hordi Slab</string>
