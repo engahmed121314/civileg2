@@ -296,6 +296,8 @@ class CalculatorEngine @Inject constructor(
         val coverMm: Double = 0.0,
         val stirrupDiaMm: Double = 0.0,
         val stirrupSpacingMm: Double = 0.0,
+        /** True: [steelWeight] sums the designed bars (both pads and the strap, the same bars the schedule lists). */
+        val steelIsDesigned: Boolean = false,
         val col1WidthMm: Double = 0.0, val col1DepthMm: Double = 0.0,
         val col2WidthMm: Double = 0.0, val col2DepthMm: Double = 0.0,
         val distanceMm: Double = 0.0
@@ -2555,6 +2557,8 @@ class CalculatorEngine @Inject constructor(
             steelWeight = totalSteelW,
             utilizationRatio = utilization,
             safetyChecks = safetyChecks,
+            // totalSteelW sums the designed bars (pads + strap), the same bars the schedule lists.
+            steelIsDesigned = true,
             coverMm = 60.0, // StrapFootingDesignEngine COVER const (code value not verified)
             stirrupDiaMm = res.strapBeam.stirrupDiameter,
             stirrupSpacingMm = res.strapBeam.stirrupSpacing,

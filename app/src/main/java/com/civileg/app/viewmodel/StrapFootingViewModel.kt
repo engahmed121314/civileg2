@@ -194,7 +194,8 @@ class StrapFootingViewModel @Inject constructor(
                         com.civileg.app.domain.calculations.utils.BbsGenerator.generateStrapFootingBbs("SF1", res, lastDistanceMm)
                     }.getOrDefault(emptyList()),
                     boqRows = com.civileg.app.domain.calculations.utils.BoqEstimator.strapFootingRows(
-                        res, lastDistanceMm / 1000.0, "SF1"
+                        res, lastDistanceMm / 1000.0, "SF1",
+                        steelIsDesigned = res.steelIsDesigned
                     ),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath

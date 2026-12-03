@@ -336,7 +336,8 @@ fun StrapFootingScreen(
 
                     val boqRows = runCatching {
                         BoqEstimator.strapFootingRows(
-                            res, distance.toDoubleOrNull() ?: 5.0, "SF1"
+                            res, distance.toDoubleOrNull() ?: 5.0, "SF1",
+                            steelIsDesigned = res.steelIsDesigned
                         )
                     }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
