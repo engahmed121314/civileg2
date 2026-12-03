@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * CAP-THICK-1 (ECP): pile cap thickness iterates +50 mm from the ECP lower bound
  * max(spacing/3, 400) until punching (ECP 203-2025 Eq 4-44/4-46) and one-way shear
- * (Eq 4-29, printed 4-25) pass; capped at 2500 mm, where the result still fails honestly.
+ * (Eq 4-29, printed 4-19) pass; capped at 2500 mm, where the result still fails honestly.
  *
  * Hand case: P=6000 kN service, 9 piles D600 @ 1800 (3x3), col 500x500, cover 75,
  * fcu=30, fy=400, lf=1.6. Cap 5000x5000 (edge 400). Centre pile inside the

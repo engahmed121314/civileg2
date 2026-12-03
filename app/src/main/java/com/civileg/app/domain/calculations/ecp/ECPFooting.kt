@@ -200,7 +200,7 @@ class ECPFooting : FootingDesign {
         val Vu_x = q_design * (L / 1000.0) * max(cantX - dSafe / 2000.0, 0.0)  // kN
         val Vu_y = q_design * (B / 1000.0) * max(cantY - dSafe / 2000.0, 0.0)  // kN
 
-        // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): footings concrete only, qcu = 0.16 sqrt(fcu/gc)
+        // ECP 203-2025 Eq 4-29 (printed 4-19): footings concrete only, qcu = 0.16 sqrt(fcu/gc)
         val qcu = ECP2025ConcreteShear.oneWayQcu(fcu, GAMMA_C)  // MPa
         val Vc_x = qcu * (L / 1000.0) * dSafe / 1000.0 * 1000.0  // kN
         val Vc_y = qcu * (B / 1000.0) * dSafe / 1000.0 * 1000.0  // kN

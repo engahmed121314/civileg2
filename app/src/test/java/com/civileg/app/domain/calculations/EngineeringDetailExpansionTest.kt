@@ -320,7 +320,7 @@ class EngineeringDetailExpansionTest {
     fun `ECP tank base one-way shear is a real check with the exact hand capacity`() {
         // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
         // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
-        // (ECP 203-2025 Eq 4-29, printed 4-22), Vc = qsu x 1000 x d / 1000 kN/m.
+        // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND

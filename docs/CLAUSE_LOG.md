@@ -326,7 +326,7 @@ Source of record: ECP 203-2020 PDF (489-page scan), verified by direct
 page renders this date (PDF = printed 4-16..4-22, الباب الرابع).
 All page numbers below are the printed page of the PDF of record.
 
-1. **Concrete-only shear threshold** — Eq. [4-29], printed 4-18:
+1. **Concrete-only shear threshold** — Eq. [4-29], printed 4-19 (corrected 2026-12-03; this entry first said 4-18):
    q_cu(uncracked) = 0.16 × √(fcu/γc). Applied as the capacity below which only
    minimum web reinforcement is required.
 2. **Concrete share in stirrup design** — Eq. [4-30] + Eq. [4-33], printed 4-20:

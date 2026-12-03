@@ -404,7 +404,7 @@ class ECPPileFoundation : PileFoundationDesign {
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
         notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
 
-        // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
+        // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
 
         // Thickness iteration (CAP-THICK-1): punching and one-way shear both gain from a deeper cap.

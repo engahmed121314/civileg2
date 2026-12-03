@@ -22,7 +22,7 @@ import kotlin.math.sqrt
  *    (no T-flange credit in this estimate), lever-arm cap y ≤ 0.95d (doc 4-5),
  *    ductility c/d ≤ Table 4-1 (doc 4-5/4-6).
  *  - Minimum steel: §4-2-1-2-ج Eq. 4-9 via ECP2020JoistRules (doc 4-9).
- *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 (doc 4-18) through
+ *  - Shear: §4-2-2-1 concrete-only basis Eq. 4-29 (doc 4-19) through
  *    ECP2020JoistRules, gated by the shallow-rib exception §4-2-2-1-6-د-2
  *    (doc 4-22). The exception only waives the link requirement when eligible;
  *    the code does not prohibit links. Shear reinforcement DESIGN is outside
