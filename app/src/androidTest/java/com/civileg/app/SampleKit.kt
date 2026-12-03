@@ -201,13 +201,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun dump(name: String): String {
         val seen = LinkedHashSet<String>()
         toTop()
+        // Small steps, sampled after every one: a swipe over most of the viewport can carry a short
+        // card - the utilization card is about one card tall - past the sample points between two
+        // reads, and its text then never enters the union even though it is on the page.
         var quiet = 0
-        for (pass in 0 until 150) {
+        for (pass in 0 until 220) {
             val before = seen.size
             seen.addAll(allTexts().filter { it.isNotBlank() })
             quiet = if (seen.size == before) quiet + 1 else 0
-            if (quiet >= 6) break
-            bigUp()
+            if (quiet >= 8) break
+            smallUp()
             rule.waitForIdle()
         }
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
@@ -223,14 +226,6 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         lastDump = seen.joinToString("\n")
         File(out, "$name.txt").writeText(lastDump)
         return lastDump
-    }
-
-    /** A swipe over most of the viewport: crosses a tall table in two or three passes. */
-    private fun bigUp() {
-        runCatching {
-            rule.onAllNodes(hasScrollAction())[0]
-                .performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.15f, durationMillis = 250) }
-        }
     }
 
     /** Texts currently composed, without scrolling. */
