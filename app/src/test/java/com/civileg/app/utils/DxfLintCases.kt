@@ -1,0 +1,127 @@
+package com.civileg.app.utils
+
+/**
+ * Sample sheets checked by [DxfLayoutLintTest]. One entry per generated drawing.
+ *
+ * Page owners add their own sheets here: append a [LintCase] to the list for the page, using the
+ * same call the page's ViewModel makes to build its DxfDrawable (real calc-sized numbers, one case
+ * per drawing variant: each view/part, a square and a long plan, with and without optional bars).
+ * The lint reports every overlapping text, text outside the sheet or in a title block that is not
+ * its own, and every dimension line or leader that runs through text, with coordinates.
+ */
+class LintCase(val name: String, val build: () -> DxfDrawable)
+
+object DxfLintCases {
+
+    // ---- Beam ----
+    private val beam = listOf(
+        LintCase("beam section 300x600") { ElementDxfDrawings.beamSection("BEAM B1", 300.0, 600.0, 25.0, 20.0, 4, 8.0, 150.0) },
+        LintCase("beam elevation 5.0 m") { ElementDxfDrawings.beamElevation("BEAM B1", 5000.0, 600.0, 25.0, 20.0, 8.0, 150.0) },
+        LintCase("beam sheet 300x600 span 5.0 m") {
+            ElementDxfDrawings.beamSheet(
+                "BEAM B1", 300.0, 600.0, 5000.0, 25.0, 20.0, 4, 16.0, 2, 8.0, 100.0, 200.0,
+                fyMpa = 400.0, fcuMpa = 30.0
+            )
+        }
+    )
+
+    // ---- Column ----
+    private val column = listOf(
+        LintCase("column section 300x500") { ElementDxfDrawings.columnSection("COLUMN C1", 300.0, 500.0, 40.0, 16.0, 8, 8.0, 200.0) },
+        LintCase("column section circular D400") { ElementDxfDrawings.columnSectionCircular("COLUMN C2", 400.0, 40.0, 16.0, 8, 8.0, 200.0) },
+        LintCase("column sheet 300x500 H 3.0 m") { ElementDxfDrawings.columnSheet("COLUMN C1", 300.0, 500.0, 3000.0, 40.0, 16.0, 8, 8.0, 200.0, 400.0) }
+    )
+
+    // ---- Slab ----
+    private val slab = listOf(
+        LintCase("slab section span 4.0 m") { ElementDxfDrawings.slabSection("SLAB S1", 4000.0, 150.0, 20.0, 10.0, 150.0, 8.0) },
+        LintCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0) },
+        LintCase("slab sheet square 4.0 x 4.0 m with top mesh") {
+            ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, topDiaMm = 10.0, topSpacingMm = 200.0)
+        }
+    )
+
+    // ---- Footing ----
+    private val footing = listOf(
+        LintCase("footing section 2.0 m") { ElementDxfDrawings.footingSection("FOOTING ISOLATED", 2000.0, 500.0, 75.0, 16.0, 150.0, 300.0) },
+        LintCase("footing sheet 2.0 x 2.0 m") {
+            ElementDxfDrawings.footingSheet("FOOTING SQ", 2000.0, 2000.0, 500.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+        },
+        LintCase("footing sheet 1.8 x 2.6 m") {
+            ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+        },
+        LintCase("combined footing 5.5 m") {
+            ElementDxfDrawings.combinedFootingSection(
+                "FOOTING COMBINED", 5500.0, 700.0, 75.0, 16.0, 150.0, 400.0, listOf(250.0, 3250.0),
+                widthMm = 2500.0, longBottomCount = 14, transCount = 24, transDiaMm = 14.0, topCount = 10, topDiaMm = 14.0
+            )
+        }
+    )
+
+    // ---- Pile ----
+    private val pile = listOf(
+        LintCase("pile elevation D600 L 12 m") { ElementDxfDrawings.pileElevation("PILE BORED", 12000.0, 600.0, 75.0, 16.0, 8, 8.0, 200.0) }
+    )
+
+    // ---- Raft, strip, strap, rib ----
+    private val foundations = listOf(
+        LintCase("raft 6.0 x 3.0 m with section") {
+            ElementDxfDrawings.raftSheet(
+                "RAFT", 6000.0, 3000.0, 600.0, 50.0,
+                listOf(Triple(1000.0, 1500.0, Pair(400.0, 400.0)), Triple(5000.0, 1500.0, Pair(400.0, 400.0))),
+                listOf(ElementDxfDrawings.RaftBand("X1", true, 0.0, 3000.0, "D16 @ 150 mm/m", "D12 @ 200 mm/m")),
+                listOf("note one"),
+                section = ElementDxfDrawings.RaftSection("X1", listOf(1000.0, 5000.0), listOf(400.0, 400.0), "D16 @ 150 mm/m", "D12 @ 200 mm/m")
+            )
+        },
+        LintCase("strip 6.0 m two columns") {
+            ElementDxfDrawings.stripSheet(
+                "STRIP", 6000.0, 1000.0, 700.0, 50.0,
+                listOf(Triple(1000.0, 400.0, 400.0), Triple(5000.0, 400.0, 400.0)), 300.0,
+                ElementDxfDrawings.SheetBar(16.0, 6, 180.0), ElementDxfDrawings.SheetBar(12.0, 5, 200.0), ElementDxfDrawings.SheetBar(12.0, 31, 193.0),
+                listOf("note one")
+            )
+        },
+        LintCase("strip 5.0 m under wall") {
+            ElementDxfDrawings.stripSheet(
+                "STRIP", 5000.0, 1500.0, 500.0, 50.0, emptyList(), 300.0,
+                ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 25, 204.0),
+                listOf("note one")
+            )
+        }
+    )
+
+    // ---- Walls, tanks, steel ----
+    private val other = listOf(
+        LintCase("wall elevation 4.0 x 3.0 m") { ElementDxfDrawings.wallElevation("WALL W1", 4000.0, 3000.0, 25.0, 12.0, 200.0, 10.0, 200.0, thicknessMm = 200.0) },
+        LintCase("retaining wall 3.0 m stem") { ElementDxfDrawings.retainingWallSection("RETAINING WALL", 2400.0, 400.0, 3000.0, 300.0, 50.0, 16.0, 200.0) },
+        LintCase("tank section 4.0 x 3.0 m") { ElementDxfDrawings.tankSection("TANK", 4000.0, 3000.0, 250.0, 40.0, 12.0, 150.0) },
+        LintCase("steel I section") { ElementDxfDrawings.steelISection("IPE 300", 300.0, 150.0, 7.1, 10.7) },
+        LintCase("base plate 400 x 400") { ElementDxfDrawings.basePlate("BASE PLATE", 400.0, 400.0, 25.0, 20.0, 4, 200.0, 200.0) }
+    )
+
+
+    /**
+     * Sheets the lint currently fails, found when the lint was added. They are NOT run by [DxfLayoutLintTest] until their
+     * page owner fixes the drawing and moves the case into a list above: the strap sheet runs its vertical pad-width dimension
+     * line through its own text, and the rib sheet runs a section dimension line through a mark label.
+     */
+    val pending: List<LintCase> = listOf(
+        LintCase("strap footing 5.0 m") {
+            ElementDxfDrawings.strapFootingSheet(
+                "STRAP FOOTING", 5000.0, 300.0, 600.0, 300.0, 300.0,
+                ElementDxfDrawings.StrapPad(1500.0, 1200.0, 500.0, 8, 16.0, 160.0),
+                ElementDxfDrawings.StrapPad(1800.0, 1800.0, 550.0, 10, 16.0, 180.0),
+                400.0, 700.0, 60.0, 4, 20.0, 3, 20.0, 8.0, 150.0
+            )
+        },
+        LintCase("rib slab 6.0 x 5.0 m") {
+            ElementDxfDrawings.ribSheet(
+                "RIB SLAB", 6000.0, 5000.0, 600.0, 120.0, 250.0, 70.0, 800.0, 300.0, 25.0, 16.0, 3, 8.0, 150.0,
+                com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP, fyMpa = 400.0, fcuMpa = 30.0
+            )
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + other
+}

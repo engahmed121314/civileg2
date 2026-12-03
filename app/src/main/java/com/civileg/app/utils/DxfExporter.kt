@@ -313,8 +313,14 @@ class DxfExporter {
         entities.append("1\n").append(value).append('\n')
         entities.append("50\n").append(fmt(rotation)).append('\n')
         entities.append("7\nStandard\n")
-        updateBounds(x, y)
-        updateBounds(x + value.length * height * 0.62, y + height)
+        if (kotlin.math.abs(rotation - 90.0) < 1.0) {
+            // Vertical text runs upward from (x, y) with its glyph height to the left of x.
+            updateBounds(x - height, y)
+            updateBounds(x, y + value.length * height * 0.62)
+        } else {
+            updateBounds(x, y)
+            updateBounds(x + value.length * height * 0.62, y + height)
+        }
     }
 
     fun addMText(
@@ -423,15 +429,22 @@ class DxfExporter {
         val pad = (maxOf(contentWidth, contentHeight) * 0.08).coerceIn(40.0, 260.0)
         val blockWidth = (contentWidth * 0.55).coerceIn(150.0, 2100.0)
         val blockHeight = blockWidth * 0.28
-        val left = -pad
-        val right = contentWidth + pad
+        // Content (left-hand vertical dimensions, callout bubbles, wide labels) can reach past the nominal
+        // pad: the border must enclose it, not run through it.
+        var left = -pad
+        var right = contentWidth + pad
+        if (minX != Double.POSITIVE_INFINITY) {
+            left = minOf(left, minX - 0.3 * pad)
+            right = maxOf(right, maxX + 0.3 * pad)
+        }
         // Content can extend below y=0 (dimension lines and text, soil bands, pressure diagrams).
         // The frame and its notes must start below the real content bottom, not the nominal one.
         var bottom = -pad - blockHeight - 40.0 - extraBottom
         if (minY != Double.POSITIVE_INFINITY) {
             bottom = minOf(bottom, minY - 1.25 * blockHeight - 0.5 * pad)
         }
-        val top = contentHeight + pad
+        var top = contentHeight + pad
+        if (maxY != Double.NEGATIVE_INFINITY) top = maxOf(top, maxY + 0.3 * pad)
 
         // Sheet border
         addPolyline(

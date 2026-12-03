@@ -1372,7 +1372,8 @@ object ElementDxfDrawings {
             ex.addText(cx + size.first / 2.0 + th * 0.3, cy - th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
         }
         dimensionOutline(ex, widthMm, lengthMm)
-        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+        // The plan outline dimension hangs below y = 0 with its arrow ticks; the notes start below that band.
+        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes, topGap = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0))
     }
 
     /**
