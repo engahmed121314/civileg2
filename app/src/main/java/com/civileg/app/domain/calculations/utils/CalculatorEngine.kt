@@ -1208,11 +1208,10 @@ class CalculatorEngine @Inject constructor(
             val applyX = designMx > 0.0 || (noMoment && depth < width)
             val applyY = designMy > 0.0 || (noMoment && !(depth < width))
             fun additional(m: Double, t: Double): Pair<Double, Double> {
-                val m2 = max(m, puN * com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(t) / 1e6)
-                val lambda = clearHeight / t
-                if (lambda <= limitLambda) return Pair(m2, m2)
-                val deltaMm = lambda * lambda * t / 2000.0
-                return Pair(m2, m2 + puN * deltaMm / 1e6)
+                val r = com.civileg.app.domain.calculations.ecp.EcpColumnRules.additionalMomentBraced(
+                    m, puDesign, t, clearHeight, limitLambda, lowAxial = false
+                )
+                return Pair(r.m2, r.design)
             }
             var ratio = 1.0
             if (applyX) {
