@@ -38,8 +38,6 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via ECP 201-2012"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
-        const val RW_STABILITY = "ECP 203: Section 8-2 (Stability Checks) (clause not verified)"
         const val SW_SHEAR = "ECP 203: Section 8-3 (Shear Walls) (clause not verified)"
         
         // الأساسات الخازوقية والقواعد المشتركة
@@ -129,8 +127,6 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "ACI seismic method: governing seismic code not supplied, indicative only"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "ACI 318: Section 13.2 (Walls) (clause not verified)"
-        const val RW_STABILITY = "ACI 318: Section 13.2.2 (Stability) (clause not verified)"
         const val SW_SHEAR = "ACI 318: Section 11.5 (Wall Shear) (clause not verified)"
         
         // الأساسات الخازوقية والقواعد المشتركة
@@ -225,8 +221,6 @@ object CodeReference {
         const val SEISMIC_RESPONSE_SPECTRUM = "SBC seismic method: governing seismic code not supplied, indicative only"
         
         // الحوائط (السند والقِص)
-        const val RW_LATERAL_EARTH = "SBC 304: Section 11.5 (Walls — Lateral Earth) (clause not verified)"
-        const val RW_STABILITY = "SBC 304: Section 11.5 (Wall Stability) (clause not verified)"
         const val SW_SHEAR = "SBC 304: Section 11.5 (Wall Shear) (clause not verified)"
         
         // الأساسات الخازوقية والقواعد المشتركة
