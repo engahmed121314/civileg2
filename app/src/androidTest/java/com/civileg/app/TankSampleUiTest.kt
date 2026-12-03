@@ -192,6 +192,77 @@ class TankSampleUiTest {
     }
 
     /**
+     * Ports of the master closure-audit cases whose intent the old engine evidenced and which fail
+     * on the model change: an evidence case is a promise that a state is checked, so each failing
+     * case is re-evidenced here against the notes-based engine instead of being deleted. Old case 2
+     * (elevated + confirmed support) -> case 5, old case 6 (underground, during-repair earth case)
+     * -> case 6, old case 3 (ground circular; CASE3/4 above cover elevated circular) -> case 7,
+     * old case 5 (stale result cleared on input change) -> case 8. Old case 1 (ground default) is
+     * CASE1 above. Only deterministic values are pinned (thicknesses, pressures, concrete volumes,
+     * the concrete-only wall shear row); engine-run steel stays presence-only.
+     */
+    @Test fun tankClosureAuditPorts() {
+        k.open("home_tank")
+        k.step("5-ecp-elevated-confirmed") {
+            k.tapClickable(hasText("ECP 203"))
+            k.tapClickable(hasText("Elevated Tank"))
+            k.setField("Capacity (m³)", "50.0")
+            k.setField("Height (m)", "3.0")
+            k.setField("Concrete fcu (MPa)", "30")
+            k.setField("Steel fy (MPa)", "350")
+            k.setChecked(k.L("I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)"), true)
+            design("5")
+            k.expect("5",
+                "Caution: Preliminary Design Only",
+                "300 mm", "275 mm", "26.5 kN/m²", "7Ø12",
+                "Floor Support Confirmation", "Wall Shear Capacity", "50.06 / 192.48",
+                "Base One-Way Shear", "Tank calculation steps")
+            k.expectAbsent("5", "Not assessed: outside the sourced scope")
+            k.export("5-ecp-elevated-confirmed", k.L("PDF Report"))
+        }
+        k.step("6-ecp-underground") {
+            k.tapClickable(hasText("Underground Tank"))
+            sampleInputs("100")
+            design("6")
+            k.expect("6",
+                "Caution: Preliminary Design Only",
+                "350 mm", "500 mm", "40.0 kN/m²",
+                "Stage II Steel (Wall span, earth case (water))",
+                "Wall One-Way Shear", "Floor One-Way Shear",
+                "Tank calculation steps")
+            k.expectAbsent("6", "Not assessed: outside the sourced scope", "Uplift, empty tank (user GWT)")
+        }
+        k.step("7-ecp-circular-ground") {
+            k.tapClickable(hasText("Ground Tank"))
+            k.tapClickable(hasText("Circular"))
+            sampleInputs("100")
+            design("7")
+            k.expect("7",
+                "Caution: Preliminary Design Only",
+                "500 mm", "40.0 kN/m²",
+                "Stage II Ring Steel (Wall ring at max tension)",
+                "Wall One-Way Shear", "Floor One-Way Shear",
+                "Tank calculation steps")
+            k.expectAbsent("7", "Not assessed: outside the sourced scope", "Base One-Way Shear")
+        }
+        k.step("8-stale-clear") {
+            k.tapClickable(hasText("Rectangular"))
+            k.setField("Capacity (m³)", "50.0")
+            k.setField("Height (m)", "3.5")
+            k.setField("Concrete fcu (MPa)", "30")
+            k.setField("Steel fy (MPa)", "400")
+            design("8a")
+            k.expect("8a", "400 mm", "1.997 m³", "Tank calculation steps")
+            k.setField("Capacity (m³)", "60.0")
+            k.dump("8-stale")
+            k.expectAbsent("8-stale", "Tank calculation steps", "PDF Report")
+            design("8b")
+            k.expect("8b", "400 mm", "2.188 m³", "Tank calculation steps")
+        }
+        k.finish()
+    }
+
+    /**
      * Circular sample (ECP elevated circular tank, the tank design notes' circular method). CASE3 is
      * the notes' circular Example 1 (D = 5 m, water depth 4.0 m, fcu 25, fy 360; capacity 78.54 m3 at
      * height 4.3 m): wall 350 mm, floor 300 mm, ring 5 dia 10/m each face, wall vertical 7 dia 12/m,
