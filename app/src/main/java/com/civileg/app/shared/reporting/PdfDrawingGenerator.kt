@@ -3711,6 +3711,9 @@ object PdfDrawingGenerator {
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
         if (anchorageMm > 0.0) row("Lintel bars anchored ${anchorageMm.toInt()} mm into each pier")
+        // Clause 4-2-5-1 minimum development length is max(40*db, 300 mm); the pier width can cap the drawn extension below it.
+        if (anchorageMm > 0.0 && anchorageMm < maxOf(40.0 * lintelBarDia, 300.0))
+            row("WARNING: pier width limits anchorage below the ${maxOf(40.0 * lintelBarDia, 300.0).toInt()} mm minimum (ECP 203-2025 4-2-5-1)")
         if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
         if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
         if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
