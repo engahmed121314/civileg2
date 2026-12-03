@@ -28,7 +28,9 @@ object BeamDesignEnginePart2 {
         val condensationZone: Double,
         val avMin: Double, val maxSpacing: Double, val minSpacing: Double,
         val steps: List<CalculationStep>,
-        val warnings: List<String>, val codeNotes: List<String>
+        val warnings: List<String>, val codeNotes: List<String>,
+        /** False when even Ø12 (2 legs) at 75 mm does not carry the shear: the section must grow. */
+        val stirrupsAdequate: Boolean = true
     )
 
     fun designShear(
@@ -51,33 +53,18 @@ object BeamDesignEnginePart2 {
         // Shear stress at critical section (at d from face of support)
         val qu = (vu * 1000.0) / (b * d) // MPa
 
-        // Concrete shear capacity
-        val (vc, vcFormula) = when (code) {
-            DesignCode.ECP -> {
-                // ECP 203: qcu = 0.24√(f'cu/γc)
-                val vcVal = 0.24 * sqrt(fcu / GAMMA_C_ECP)
-                Pair(vcVal, "qcu = 0.24√(f'cu/γc) = 0.24×√${String.format("%.2f", fcu/GAMMA_C_ECP)} = ${String.format("%.3f", vcVal)} MPa")
-            }
-            else -> {
-                // ACI 318: Vc = 0.17λ√f'c  (λ=1 for normal weight)
-                val fcPrime = fcu * 0.8
-                val vcVal = 0.17 * sqrt(fcPrime)
-                Pair(vcVal, "Vc = 0.17√f'c = 0.17×√${String.format("%.1f", fcPrime)} = ${String.format("%.3f", vcVal)} MPa")
-            }
-        }
-
-        // Maximum shear stress
-        val quMax = when (code) {
-            DesignCode.ECP -> 0.7 * sqrt(fcu / GAMMA_C_ECP)  // ECP 203
-            else -> 0.5 * sqrt(fcu * 0.8) // ACI 318 simplified
-        }
+        // One shear core per code (BeamShearCore): ECP 203-2025 0.16/0.12 model, ACI/SBC phi-corrected Vc/Vs.
+        val lim = BeamShearCore.limits(code, fcu, fy)
+        val vc = lim.concreteStress
+        val vcFormula = lim.formulaText
+        val quMax = lim.quMax
 
         steps.add(CalculationStep(
             1, "Shear Design",
-            codeReference = when(code) { DesignCode.ECP -> "ECP 203 §4-2-6" else -> "ACI 318 §22.5" },
+            codeReference = lim.reference,
             formula = "qu = Vu/(b×d), qcu = concrete capacity, qu,max = max allowed",
             formulaWithValues = "qu = ${String.format("%.1f", vu)}×1000/($b × ${String.format("%.0f", d)}) = ${String.format("%.3f", qu)} MPa\n$vcFormula\nqu,max = ${String.format("%.3f", quMax)} MPa",
-            result = "qu = ${String.format("%.3f", qu)} MPa ${if (qu <= vc) "≤ qcu = ${String.format("%.3f", vc)} → No stirrups needed (min only)" else if (qu <= quMax) "→ Stirrups required" else "> qu,max → SECTION TOO SMALL"}",
+            result = "qu = ${String.format("%.3f", qu)} MPa ${if (qu <= lim.noStirrupLimit) "≤ ${String.format("%.3f", lim.noStirrupLimit)} MPa → No calculated stirrups (minimum only)" else if (qu <= quMax) "→ Stirrups required" else "> qu,max → SECTION TOO SMALL"}",
             unit = "MPa",
             isPass = qu <= quMax,
             status = if (qu <= quMax) StepStatus.CALCULATION else StepStatus.CHECK_FAIL
@@ -90,36 +77,30 @@ object BeamDesignEnginePart2 {
         var spacingSupport = 200.0
         var spacingMidspan = 250.0
         val legs = 2
+        var stirrupsAdequate = true
+        val maxSpacingCap = if (code == DesignCode.ECP) minOf(d / 2.0, 200.0) else minOf(d / 2.0, 300.0)
 
-        if (qu > vc) {
-            vs = qu - vc / 2.0 // ECP approach: vs = qu - qcu/2
-            avRequired = vs * b / (fy / when(code) { DesignCode.ECP -> GAMMA_S_ECP else -> 1.0 }) * spacingSupport
-
-            // Try 8mm stirrups first
-            val av8 = legs * PI * 8.0.pow(2) / 4.0
-            var s8 = (av8 * (fy / when(code) { DesignCode.ECP -> GAMMA_S_ECP else -> 1.0 }) * d) / (vs * b)
-            val limit8 = if (code == DesignCode.ECP) minOf(d / 2.0, 200.0) else minOf(d / 2.0, 300.0)
-            s8 = minOf(s8, limit8)
-            s8 = floor(s8 / 25.0) * 25.0 // round down to 25mm
-            s8 = maxOf(s8, 75.0)
-
-            if (s8 >= 75.0) {
-                stirrupDia = 8
-                spacingSupport = s8
-            } else {
-                // Try 10mm
-                val av10 = legs * PI * 10.0.pow(2) / 4.0
-                var s10 = (av10 * (fy / when(code) { DesignCode.ECP -> GAMMA_S_ECP else -> 1.0 }) * d) / (vs * b)
-                val limit10 = if (code == DesignCode.ECP) minOf(d / 2.0, 200.0) else minOf(d / 2.0, 300.0)
-                s10 = minOf(s10, limit10)
-                s10 = floor(s10 / 25.0) * 25.0
-                s10 = maxOf(s10, 75.0)
-                stirrupDia = 10
-                spacingSupport = s10
+        if (qu > lim.noStirrupLimit) {
+            vs = BeamShearCore.stirrupStress(code, qu, fcu)
+            avRequired = vs * b / lim.fyd * maxSpacingCap // mm2 within the spacing cap
+            // Smallest of 8, 10, 12 mm whose required spacing is at least 75 mm; spacing rounded down to 25 mm.
+            var chosen = false
+            for (dia in intArrayOf(8, 10, 12)) {
+                val av = legs * PI * dia.toDouble().pow(2) / 4.0
+                val raw = BeamShearCore.requiredSpacing(av, vs, b, lim.fyd)
+                if (raw >= 75.0 || dia == 12) {
+                    stirrupDia = dia
+                    spacingSupport = max(75.0, floor(minOf(raw, maxSpacingCap) / 25.0) * 25.0)
+                    if (raw < 75.0) stirrupsAdequate = false
+                    chosen = true
+                    break
+                }
             }
+            check(chosen)
+            if (!stirrupsAdequate) warnings.add("Required stirrup spacing is below 75 mm even with Ø12 (2 legs): increase the section or add legs")
         } else {
             // Minimum shear reinforcement
-            spacingSupport = if (code == DesignCode.ECP) minOf(d / 2.0, 200.0) else minOf(d / 2.0, 300.0)
+            spacingSupport = maxSpacingCap
         }
 
         // Midspan spacing (reduced shear at midspan for SS/FH)
@@ -133,15 +114,15 @@ object BeamDesignEnginePart2 {
             DesignCode.ECP -> 0.4 * b / (fy / GAMMA_S_ECP)
             else -> 0.062 * sqrt(fcu * 0.8) * b / fy
         }
-        val maxSpacing = if (code == DesignCode.ECP) minOf(d / 2.0, 200.0) else minOf(d / 2.0, 300.0)
+        val maxSpacing = maxSpacingCap
         val minSpacing = maxOf(75.0, if (code == DesignCode.SBC) 100.0 else 75.0)
 
         val stirrupDesc = "${ceil(span*1000.0/spacingSupport).toInt()}Ø$stirrupDia @ ${spacingSupport.toInt()}mm c/c"
-        codeNotes.add(when(code) { DesignCode.ECP -> "ECP 203 §4-2-6-2"; DesignCode.ACI -> "ACI 318 §25.5"; else -> "SBC 304" })
+        codeNotes.add(lim.reference)
 
         steps.add(CalculationStep(
             2, "Stirrup Design",
-            formula = when(code) { DesignCode.ECP -> "Av/s = (qu - qcu/2) × b / (fy/γs)" else -> "Av/s = (Vu - φVc) / (φ×fy×d)" },
+            formula = lim.stirrupFormula,
             formulaWithValues = "Stirrups: $stirrupDesc\nAv = $legs×Ø$stirrupDia = ${String.format("%.1f", avProvided)} mm²\nAv/min = ${String.format("%.2f", avMin)} mm²/m",
             result = "Support zone: Ø$stirrupDia @ ${spacingSupport.toInt()}mm c/c\nMidspan: Ø$stirrupDia @ ${spacingMidspan.toInt()}mm c/c\nCondensation zone: ${String.format("%.0f", condensationZone)}mm from supports",
             unit = "mm"
@@ -156,7 +137,8 @@ object BeamDesignEnginePart2 {
             spacingSupport = spacingSupport, spacingMidspan = spacingMidspan,
             condensationZone = condensationZone,
             avMin = avMin, maxSpacing = maxSpacing, minSpacing = minSpacing,
-            steps = steps, warnings = warnings, codeNotes = codeNotes
+            steps = steps, warnings = warnings, codeNotes = codeNotes,
+            stirrupsAdequate = stirrupsAdequate
         )
     }
 
