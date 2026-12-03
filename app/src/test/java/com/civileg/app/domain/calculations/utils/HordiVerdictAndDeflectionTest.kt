@@ -82,7 +82,7 @@ class HordiVerdictAndDeflectionTest {
         val v = HordiVerdict.classify(r)
         assertEquals(HordiVerdict.Kind.FAIL, v.kind)
         assertTrue(v.failReasons.isNotEmpty())
-        assertTrue(v.failReasons.none { it.startsWith("Deflection not assessed") || it.startsWith("Bar surface/bond class UNKNOWN") })
+        assertTrue(v.failReasons.none { it.startsWith("Enter the inputs for the deflection check") || it.startsWith("Bar surface/bond class UNKNOWN") })
     }
 
     @Test fun `SBC joist path with unspecified support is not safe`() {

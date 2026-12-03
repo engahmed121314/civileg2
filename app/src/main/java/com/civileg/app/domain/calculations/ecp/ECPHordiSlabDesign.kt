@@ -227,7 +227,7 @@ class ECPHordiSlabDesign : HordiSlabDesign {
         val serv = HordiDeemedToSatisfy.ecp(span, totalThickness, fy, supportCondition, loadingApplicability, ribWidth, ribSpacing)
         if (!serv.assessed) {
             // Unknown exemption conditions can never be SAFE: INCOMPLETE until declared/computed.
-            warnings.add("Deflection not assessed: ${serv.summary}")
+            warnings.add("Enter the inputs for the deflection check: ${serv.summary}")
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or verify by detailed deflection calculation (§4-4-9)")
         } else {

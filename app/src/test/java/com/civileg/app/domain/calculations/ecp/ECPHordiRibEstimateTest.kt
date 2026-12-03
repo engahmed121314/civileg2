@@ -185,7 +185,7 @@ class ECPHordiRibEstimateTest {
         assertFalse(r.serviceabilityAssessed)
         assertFalse(r.engineeringAcceptance)
         assertFalse(r.isSafe) // deflection not assessed can never be SAFE
-        assertTrue(r.warnings.any { it.startsWith("Deflection not assessed") })
+        assertTrue(r.warnings.any { it.startsWith("Enter the inputs for the deflection check") })
         assertTrue(r.warnings.any { it.contains("detailed deflection") })
     }
 
