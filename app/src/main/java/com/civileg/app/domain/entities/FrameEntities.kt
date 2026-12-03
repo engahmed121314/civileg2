@@ -324,6 +324,7 @@ data class ConcreteMemberDesignResult(
     // تصميم القص
     val stirrupDia: Double = 0.0,        // mm
     val stirrupSpacing: Double = 0.0,    // mm
+    val stirrupLegs: Int = 2,            // عدد فروع الكانة (ECP 4-2-2-1-6 ب: 4+ للكمرات العريضة)
     val vuCapacity: Double = 0.0,        // kN
     //checks
     val momentUtilization: Double = 0.0,
