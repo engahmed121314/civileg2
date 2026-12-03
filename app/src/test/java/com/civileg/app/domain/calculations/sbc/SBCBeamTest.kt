@@ -510,8 +510,10 @@ class SBCBeamTest {
 }
 
 /**
- * SBC 304-CR-2018 Table 25.4.2.2 "Other cases" row and Table 25.4.2.4 factors, hand values. The engine passes no bar spacing or cover, so it
- * cannot claim the first row (k = 2.1 / 1.7); since commit 4c408625 it uses k = 1.4 (db <= 20 mm) and 1.1 (larger), the conservative row.
+ * Hand values for the engine as it stands (commit 4c408625): SBCBeam.calculateDevelopmentLength uses the app's RcDevelopmentLength.aciSbcTension.
+ * The caller passes no bar spacing or cover, so the helper uses its conservative k = 1.4 (db <= 20 mm) and 1.1 (larger), not the 2.1 / 1.7 the old
+ * test encoded. The table and factor numbering in that helper is ACI 318 numbering; no printed ACI 318 or SBC page for it is held, so it is
+ * NOT assessed as a clause here and the values are the app's own. Replace this note once the SBC tension development length table is read.
  * Common inputs: fcu 25 -> f'c = 0.8 x 25 = 20, sqrt = 4.47214; fy 420; result rounded up to the next 25 mm by the engine.
  */
 class SBCBeamDevelopmentLengthTableTest {
