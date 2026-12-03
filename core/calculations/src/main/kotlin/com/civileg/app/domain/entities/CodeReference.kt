@@ -40,7 +40,7 @@ object CodeReference {
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "ECP 203: Section 8-1 (Lateral Earth Pressure) (clause not verified)"
         const val RW_STABILITY = "ECP 203: Section 8-2 (Stability Checks) (clause not verified)"
-        const val SW_SHEAR = "ECP 203: Section 8-3 (Shear Walls) (clause not verified)"
+        const val SW_SHEAR = "ECP 203-2025: Sections 6-5 & 6-8-3 (Shear Walls)"
         
         // الأساسات الخازوقية والقواعد المشتركة
         const val PILE_CAPACITY = "ECP 203: Section 7-5 (Pile Caps) (clause not verified)"
@@ -227,7 +227,7 @@ object CodeReference {
         // الحوائط (السند والقِص)
         const val RW_LATERAL_EARTH = "SBC 304: Section 11.5 (Walls — Lateral Earth) (clause not verified)"
         const val RW_STABILITY = "SBC 304: Section 11.5 (Wall Stability) (clause not verified)"
-        const val SW_SHEAR = "SBC 304: Section 11.5 (Wall Shear) (clause not verified)"
+        const val SW_SHEAR = "SBC 304: Section 11.5.4 (Wall Shear)"
         
         // الأساسات الخازوقية والقواعد المشتركة
         const val PILE_CAPACITY = "SBC 304: Section 13.3 (Pile Caps) (clause not verified)"
