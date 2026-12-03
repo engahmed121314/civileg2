@@ -3,8 +3,8 @@
     "products": [
       {
         "name": "default",
-        "compileSdkVersion": "6.0.0(20)",
-        "compatibleSdkVersion": "6.0.0(20)",   // TODO: must be <= the phone's API level; confirm against CLT SDK 26.0.1 and the phone
+        "compileSdkVersion": 20,
+        "compatibleSdkVersion": 20,   // TODO: must be <= the phone's API level; confirm against CLT SDK 26.0.1 and the phone
         "runtimeOS": "OpenHarmony"
         // signingConfig is added AFTER Ahmed's .cer/.p7b exist; unsigned build needs none
       }
