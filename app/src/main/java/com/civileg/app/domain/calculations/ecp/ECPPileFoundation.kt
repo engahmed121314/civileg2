@@ -148,6 +148,11 @@ class ECPPileFoundation : PileFoundationDesign {
         val loadPerPile = input.axialLoad / input.numberOfPiles
         val maxAxialOnPile = loadPerPile + negFriction
         val pileReinforcement = designPileReinforcement(input, maxAxialOnPile, maxMomentOnPile)
+        // The 0.5% floor is an app value (no ECP 203-2025 clause; the design-reference value is not
+        // in the scan): when it governs, the page says so instead of reading like a code minimum.
+        if (pileReinforcement.minRatioApplied) codeNotes.add(
+            "Pile longitudinal minimum 0.5% of the gross section applied: an app value, not an ECP 203-2025 clause"
+        )
 
         // 8. Overall checks and utilisation (PILE-UTIL-1).
         // Every ratio below is demand / capacity for ONE pile. The old utilisation was
@@ -901,7 +906,8 @@ class ECPPileFoundation : PileFoundationDesign {
             tiesDiameter = tiesDia,
             tiesSpacing = tiesSpacing,
             isSafe = isSafe,
-            ratio = ratio
+            ratio = ratio,
+            minRatioApplied = asRequired < asMin
         )
     }
 

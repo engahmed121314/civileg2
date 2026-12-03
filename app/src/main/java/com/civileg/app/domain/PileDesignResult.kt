@@ -68,7 +68,9 @@ data class PileReinforcementResult(
     val tiesDiameter: Int,                // mm
     val tiesSpacing: Int,                 // mm
     val isSafe: Boolean,
-    val ratio: Double                     // As/Ac ratio
+    val ratio: Double,                    // As/Ac ratio
+    /** True when the ECP 0.5% floor governed the design: an app value, not a code clause; the page says so in its notes. */
+    val minRatioApplied: Boolean = false
 ) {
     val barString: String
         get() = if (longitudinalBars > 0) {
