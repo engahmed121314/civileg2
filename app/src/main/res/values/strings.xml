@@ -636,6 +636,8 @@
     <string name="wind_terrain_cat">Terrain Category</string>
     <string name="wind_shape">Building Shape</string>
     <string name="wind_floors">No. of Floors</string>
+    <string name="wind_tbl_z">z (m)</string>
+    <string name="wind_tbl_vz">Vz (m/s)</string>
     <string name="wind_topo">Topography</string>
     <string name="wind_roof_openings">Roof &amp; Openings</string>
     <string name="wind_windward_openings">Windward Openings</string>
@@ -1192,6 +1194,12 @@
     <string name="drawing_info_desc">Info</string>
     <string name="beam_name_hint">Beam Name</string>
     <string name="beam_final_results">Final Design Results</string>
+    <string name="calculating">Calculating...</string>
+    <string name="beam_shear_checks_format">Shear checks - %1$s</string>
+    <string name="beam_shear_check_row_format">%1$s: %2$s [%3$s]</string>
+    <string name="beam_result_not_acceptance">This result is not an implementation approval. Complete the case data and the checks shown below.</string>
+    <string name="warnings">Warnings</string>
+    <string name="code_notes">Code Notes</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>
     <string name="beam_top_reinforcement">Top Reinforcement</string>
     <string name="beam_max_moment">Max Moment (Mu)</string>

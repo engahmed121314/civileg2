@@ -633,6 +633,8 @@
     <string name="wind_terrain_cat">فئة المنطقة</string>
     <string name="wind_shape">شكل المنشأ</string>
     <string name="wind_floors">عدد الأدوار</string>
+    <string name="wind_tbl_z">z (م)</string>
+    <string name="wind_tbl_vz">Vz (م/ث)</string>
     <string name="wind_topo">الطبوغرافيا</string>
     <string name="wind_roof_openings">السقف والفتحات</string>
     <string name="wind_windward_openings">فتحات في جهة الرياح</string>
@@ -1188,6 +1190,12 @@
     <string name="drawing_info_desc">معلومات</string>
     <string name="beam_name_hint">اسم الكمرة</string>
     <string name="beam_final_results">نتائج التصميم النهائية</string>
+    <string name="calculating">جاري الحساب...</string>
+    <string name="beam_shear_checks_format">فحوص القص - %1$s</string>
+    <string name="beam_shear_check_row_format">%1$s: %2$s [%3$s]</string>
+    <string name="beam_result_not_acceptance">هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.</string>
+    <string name="warnings">تحذيرات</string>
+    <string name="code_notes">ملاحظات الكود</string>
     <string name="beam_bottom_reinforcement">التسليح السفلي</string>
     <string name="beam_top_reinforcement">التسليح العلوي</string>
     <string name="beam_max_moment">أقصى عزم (Mu)</string>
