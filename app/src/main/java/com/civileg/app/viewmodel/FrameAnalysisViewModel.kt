@@ -617,6 +617,17 @@ class FrameAnalysisViewModel @Inject constructor(
         _nodalLoads.value = current
     }
 
+    /** Sets every load whose trimmed label equals [from] (a label that is not DL, LL or WL) to [to]. */
+    fun remapLoadCase(from: String, to: String) {
+        val target = to.trim().uppercase()
+        if (target != "DL" && target != "LL" && target != "WL") return
+        val key = from.trim()
+        recordUndo()
+        _nodalLoads.value = _nodalLoads.value?.map { if (it.loadCase.trim() == key) it.copy(loadCase = target) else it }
+        _memberLoads.value = _memberLoads.value?.map { if (it.loadCase.trim() == key) it.copy(loadCase = target) else it }
+        _slabs.value = _slabs.value?.map { if (it.loadCase.trim() == key) it.copy(loadCase = target) else it }
+    }
+
     fun removeNodalLoad(index: Int) {
         val current = _nodalLoads.value ?: return
         if (index !in current.indices) return
