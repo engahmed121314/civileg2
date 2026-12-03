@@ -203,8 +203,8 @@ class TankSampleUiTest {
         k.open("home_tank")
         k.step("3-ecp-circular-sample") {
             circularInputs("78.54")
-            design("3")
-            k.expect("3",
+            design("8")
+            k.expect("8",
                 "Caution: Preliminary Design Only", "100%",
                 "350 mm", "300 mm", "40.0 kN/m²",
                 "5Ø10", "7Ø12", "9Ø12",
@@ -215,21 +215,21 @@ class TankSampleUiTest {
                 "Stage II Steel (Floor center (water))", "1017.88 / 916.79 mm2/m",
                 "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
-            k.scrollTo(hasText("Stage II Ring Steel", substring = true)); k.shot("3-checks")
+            k.scrollTo(hasText("Stage II Ring Steel", substring = true)); k.shot("8-checks")
             k.export("3-ecp-circular-sample", k.L("PDF Report"))
         }
         k.step("4-input-change") {
             circularInputs("50.27")
-            design("4")
-            k.expect("4",
+            design("9")
+            k.expect("9",
                 "Caution: Preliminary Design Only",
                 "300 mm", "5Ø12", "6Ø12",
                 "provided 679 mm²/m at 160 mm spacing",
                 "Stage II Steel (Floor center (water))", "678.58 / 621.16 mm2/m",
                 "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
-            k.expectAbsent("4", "350 mm")
-            k.shot("4-viewall")
+            k.expectAbsent("9", "350 mm")
+            k.shot("9-viewall")
         }
         k.finish()
     }
