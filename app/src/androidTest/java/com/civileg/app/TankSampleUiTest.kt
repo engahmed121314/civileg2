@@ -143,6 +143,9 @@ class TankSampleUiTest {
                 "5Ø12", "6Ø12/m'", "8Ø12", "provided 905 mm²/m at 120 mm spacing",
                 "Stage I Water-Tightness (Floor midspan (water))", "1.40 / 1.80 MPa",
                 "Stage II Steel (Floor (sec 1-1))", "904.78 / 831.87 mm2/m",
+                // ECP one-way shear rows alongside the reference method: presence asserted here;
+                // the value strings are pinned once the engine run prints them.
+                "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
             k.scrollTo(hasText("Stage I Water-Tightness", substring = true)); k.shot("6-checks")
             k.export("6-ecp-sample", k.L("PDF Report"))
@@ -174,6 +177,7 @@ class TankSampleUiTest {
                 "Caution: Preliminary Design Only",
                 "400 mm", "provided 679 mm²/m at 160 mm spacing",
                 "Stage II Steel (Floor (sec 1-1))", "678.58 / 641.85 mm2/m",
+                "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
             k.expectAbsent("7", "500 mm")
             k.shot("7-viewall")
@@ -209,6 +213,7 @@ class TankSampleUiTest {
                 "Stage II Steel (Wall base VL (water))", "791.68 / 710.37 mm2/m",
                 "Stage II Ring Steel (Wall ring at max tension)", "785.40 / 785.40 mm2/m",
                 "Stage II Steel (Floor center (water))", "1017.88 / 916.79 mm2/m",
+                "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
             k.scrollTo(hasText("Stage II Ring Steel", substring = true)); k.shot("3-checks")
             k.export("3-ecp-circular-sample", k.L("PDF Report"))
@@ -221,6 +226,7 @@ class TankSampleUiTest {
                 "300 mm", "5Ø12", "6Ø12",
                 "provided 679 mm²/m at 160 mm spacing",
                 "Stage II Steel (Floor center (water))", "678.58 / 621.16 mm2/m",
+                "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
             k.expectAbsent("4", "350 mm")
             k.shot("4-viewall")

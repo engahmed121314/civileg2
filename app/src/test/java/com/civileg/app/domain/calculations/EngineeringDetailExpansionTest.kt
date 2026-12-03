@@ -332,14 +332,17 @@ class EngineeringDetailExpansionTest {
     }
 
     @Test
-    fun `ECP circular tank carries no one-way shear row and no NOT ASSESSED marker`() {
-        // Circular tanks use the notes' axisymmetric shell method: the floor is the notes' plain
-        // circular slab (no one-way shear row - the notes run no shear check on it), and every
-        // reported row is sourced.
+    fun `ECP circular tank carries the ECP one-way shear rows and no NOT ASSESSED marker`() {
+        // Circular tanks use the notes' axisymmetric shell method, which runs no shear check of
+        // its own; the Wall/Floor One-Way Shear rows are the ECP code requirement (6-7-2-3-2 +
+        // Fig 6-33-a, section at d/2; Eq 4-29, concrete only) evaluated on the shell analysis'
+        // own shears, sitting alongside the reference method. Every reported row is sourced.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
+        assertTrue(r.safetyChecks.any { it.name == "Wall One-Way Shear" })
+        assertTrue(r.safetyChecks.any { it.name == "Floor One-Way Shear" })
         assertTrue(r.safetyChecks.none { it.name.contains("Base One-Way Shear") })
         assertTrue(r.safetyChecks.none { it.notAssessed })
         assertTrue("no NOT ASSESSED marker remains",

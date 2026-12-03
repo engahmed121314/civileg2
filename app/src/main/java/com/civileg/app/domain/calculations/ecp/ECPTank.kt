@@ -939,6 +939,34 @@ class ECPTank : TankDesign {
         ).forEach { (label, s) ->
             checks.add(TankSafetyCheck("Stage II Steel ($label)", s.asProvided, s.asRequired, "mm2/m", stage2Safe(s), "the tank design notes: 1.5 x working, J = 0.826, beta_cr = ${"%.2f".format(s.betaCr)}"))
         }
+        // One-way shear code checks alongside the reference method: the tank design notes run no
+        // shear check on their tank sections, so these rows apply the code requirement to the
+        // notes' own analysis shears - ECP 203-2025 6-7-2-3-2 (printed 6-71) + Fig 6-33-a
+        // (printed 6-72): critical section at d/2 from the support face (the floor face for the
+        // wall, the wall face for the floor); resistance 4-2-2-2 (printed 4-25), Eq 4-29
+        // (printed 4-19), concrete only; demand factored 1.4 (Eq 3-3 note, printed 3-3). The
+        // reference method's own steps are unaltered.
+        val dWallShear = tw - 40.0 - vertWater.dia / 2.0
+        val xShear = dWallShear / 2000.0
+        val vuWallWater = (full.rb - GAMMA_W_NOTES * (hW * xShear - xShear * xShear / 2.0)).coerceAtLeast(0.0)
+        val vuWallEarth = earth?.let { (it.rb - KA_SOIL * GAMMA_SOIL * (H * xShear - xShear * xShear / 2.0)).coerceAtLeast(0.0) } ?: 0.0
+        val vuWall = max(vuWallWater, vuWallEarth) * GAMMA_Q_WATER
+        val vcWall = 0.16 * sqrt(fcu / GAMMA_C) * 1000.0 * dWallShear / 1000.0
+        checks.add(TankSafetyCheck(
+            "Wall One-Way Shear", vuWall, vcWall, "kN/m", vuWall <= vcWall,
+            "ECP 203-2025 6-7-2-3-2 + Fig 6-33-a: section at d/2 from the floor face; Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c), concrete only; demand = the strip analysis base shear, factored 1.4"
+        ))
+        if (vuWall > vcWall) warnings.add("ECP 203: Wall one-way shear FAILED - increase wall thickness")
+        // The full (water) case governs the floor: the empty-tank net reaction is the wall weight
+        // alone (no ring-beam allowance), never larger, so only the full case is checked.
+        val dFloorShear = tf - 40.0 - sec1.dia / 2.0
+        val vuFloor = fNet / (1.0 + rf4) * (l1 / 2.0 - dFloorShear / 2000.0).coerceAtLeast(0.0) * GAMMA_Q_WATER
+        val vcFloor = 0.16 * sqrt(fcu / GAMMA_C) * 1000.0 * dFloorShear / 1000.0
+        checks.add(TankSafetyCheck(
+            "Floor One-Way Shear", vuFloor, vcFloor, "kN/m", vuFloor <= vcFloor,
+            "ECP 203-2025 6-7-2-3-2 + Fig 6-33-a: section at d/2 from the wall face; Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c), concrete only; demand = the strip net reaction, factored 1.4"
+        ))
+        if (vuFloor > vcFloor) warnings.add("ECP 203: Floor one-way shear FAILED - increase floor thickness")
         allowableBearing?.let { qa ->
             checks.add(TankSafetyCheck("Soil Bearing (user input)", fGross, qa, "kN/m2", fGross <= qa + 1e-9, "the tank design notes: f_gross = SigmaW/A vs the allowable bearing entered by the user"))
         }
@@ -1284,6 +1312,32 @@ class ECPTank : TankDesign {
         listOf(secWallBase, secWallBaseAir, secRing, secFloorCenter, secFloorEdge, secFloorEdgeAir).forEach { s ->
             if (s.barsPerM > 10) warnings.add("${s.name}: ${s.barsPerM} bars/m is over the 5-10 bars/m detailing rule (the tank design notes); increase the member thickness")
         }
+        // One-way shear code checks alongside the reference method (same basis as the rectangular
+        // path): the tank design notes run no shear check on their circular sections, so these rows
+        // apply the code requirement to the shell analysis' own shears - ECP 203-2025 6-7-2-3-2
+        // (printed 6-71) + Fig 6-33-a (printed 6-72): critical section at d/2 from the support
+        // face; resistance 4-2-2-2 (printed 4-25), Eq 4-29 (printed 4-19), concrete only; demand
+        // factored 1.4. The wall row keeps the base shear unreduced, conservative at the d/2
+        // section. The reference method's own steps are unaltered.
+        val dWallShearC = tw - 40.0 - secWallBase.dia / 2.0
+        val vuWallC = max(abs(full.vBase), earth?.let { abs(it.vBase) } ?: 0.0) * GAMMA_Q_WATER
+        val vcWallC = 0.16 * sqrt(fcu / GAMMA_C) * 1000.0 * dWallShearC / 1000.0
+        checks.add(TankSafetyCheck(
+            "Wall One-Way Shear", vuWallC, vcWallC, "kN/m", vuWallC <= vcWallC,
+            "ECP 203-2025 6-7-2-3-2 + Fig 6-33-a: section at d/2 from the floor face; Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c), concrete only; demand = the shell analysis base shear, factored 1.4"
+        ))
+        if (vuWallC > vcWallC) warnings.add("ECP 203: Wall one-way shear FAILED - increase wall thickness")
+        // Floor edge shear of the plain circular floor under its load wf at d/2 from the wall face;
+        // the empty underground case carries the same wall weight without the water, never larger.
+        val dFloorShearC = tf - 40.0 - secFloorEdge.dia / 2.0
+        val rShearC = (r - dFloorShearC / 2000.0).coerceAtLeast(0.0)
+        val vuFloorC = wf * rShearC / 2.0 * GAMMA_Q_WATER
+        val vcFloorC = 0.16 * sqrt(fcu / GAMMA_C) * 1000.0 * dFloorShearC / 1000.0
+        checks.add(TankSafetyCheck(
+            "Floor One-Way Shear", vuFloorC, vcFloorC, "kN/m", vuFloorC <= vcFloorC,
+            "ECP 203-2025 6-7-2-3-2 + Fig 6-33-a: section at d/2 from the wall face; Eq 4-29: qsu = 0.16*sqrt(fcu/gamma_c), concrete only; demand = the floor edge shear, factored 1.4"
+        ))
+        if (vuFloorC > vcFloorC) warnings.add("ECP 203: Floor one-way shear FAILED - increase floor thickness")
         allowableBearing?.let { qa ->
             checks.add(TankSafetyCheck("Soil Bearing (user input)", fGross, qa, "kN/m2", fGross <= qa + 1e-9, "the tank design notes: f_gross = SigmaW/A vs the allowable bearing entered by the user"))
         }
