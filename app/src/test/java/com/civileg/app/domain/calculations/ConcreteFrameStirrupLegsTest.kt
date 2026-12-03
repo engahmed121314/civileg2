@@ -7,6 +7,7 @@ import com.civileg.app.domain.entities.FrameMember
 import com.civileg.app.domain.entities.FrameMemberType
 import com.civileg.app.domain.entities.MemberEndForces
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -107,5 +108,26 @@ class ConcreteFrameStirrupLegsTest {
         // s = 100.53·365.2·440/146.111/1000 = 110.6 mm (with 500/1.15 it would be 131.6 mm).
         val r = design(250.0, 500.0, 200.0, DesignCode.ECP, fy = 500.0)
         assertEquals(110.6, r.stirrupSpacing, 0.5)
+    }
+
+    // ── Patch B: qu,max (Eq 4-27) ──
+
+    @Test
+    fun `ECP section too small for its shear is flagged instead of passing on closer stirrups`() {
+        // b350 h300, d = 240, fcu 25: qu,max = min(0.70·4.0825, 4.4) = 2.858 MPa (Eq 4-27) -> Vmax = 2.858·350·240/1000 = 240.1 kN.
+        // Vu = 250 kN -> qu = 250000/(350·240) = 2.976 MPa > 2.858. 4 legs (b > h), Vc = 41.15 kN,
+        // s = 201.06·(400/1.15)·240/(250 - 41.15)/1000 = 80.4 mm, so the stirrups alone would carry 250 kN (utilization 1.00).
+        // With the section limit the capacity is 240.1 kN, utilization = 250/240.1 = 1.041, and a warning cites Eq 4-27.
+        val r = design(350.0, 300.0, 250.0, DesignCode.ECP)
+        assertEquals(240.1, r.vuCapacity, 0.2)
+        assertEquals(1.041, r.shearUtilization, 0.002)
+        assertTrue(r.warnings.any { it.contains("4-27") })
+    }
+
+    @Test
+    fun `no qu max warning when the section is large enough`() {
+        // b250 h500, Vu = 200 kN: qu = 200000/(250·440) = 1.818 MPa < 2.858 MPa.
+        val r = design(250.0, 500.0, 200.0, DesignCode.ECP)
+        assertTrue(r.warnings.none { it.contains("4-27") })
     }
 }

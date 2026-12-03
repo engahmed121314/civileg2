@@ -287,7 +287,17 @@ object ConcreteFrameDesign {
             ShearDesign(stirrupDia, sClamped, vcWithStirrups + vsActual, legs)
         }
 
-        return vuCapacity
+        if (!ecp) return vuCapacity
+
+        // ECP 203-2025 معادلة (4-27): qu,max = 0.70·√(fcu/γc) وبحد أقصى 4.4 MPa (الجدول 4-3). إذا زاد qu عنه فالمقطع
+        // صغير على القص مهما زادت الكانات: السعة تُقيَّد بـ qu,max·b·d فتظهر النسبة > 1 مع تحذير، بدلاً من الاكتفاء بتقليل التباعد.
+        val quMax = min(0.70 * root, 4.4)
+        val vMax = quMax * b * d / 1000.0 // kN
+        val qu = Vu * 1000.0 / (b * d)
+        if (qu > quMax) {
+            warnings.add("إجهاد القص qu = ${String.format("%.2f", qu)} MPa أكبر من qu,max = ${String.format("%.2f", quMax)} MPa (معادلة 4-27): زد أبعاد المقطع أو fcu")
+        }
+        return vuCapacity.copy(capacity = min(vuCapacity.capacity, vMax))
     }
 
     /**
