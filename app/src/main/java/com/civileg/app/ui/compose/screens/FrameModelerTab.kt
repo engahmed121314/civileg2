@@ -405,6 +405,7 @@ fun FrameModelerTab(
             .focusable()
             .onPreviewKeyEvent { handleShortcut(it) }
     ) {
+        UnknownLoadCaseBanner(nodalLoads, memberLoads, slabs) { from, to -> viewModel.remapLoadCase(from, to) }
         Surface(color = Color(0xFFE3F2FD)) {
             Column {
                 Row(
@@ -1745,7 +1746,7 @@ private fun NodalLoadDialog(
     var fx by remember(initial) { mutableStateOf(initial?.fx?.let(::formatCoord) ?: "0") }
     var fy by remember(initial) { mutableStateOf(initial?.fy?.let(::formatCoord) ?: "-10") }
     var mz by remember(initial) { mutableStateOf(initial?.mz?.let(::formatCoord) ?: "0") }
-    var loadCase by remember(initial) { mutableStateOf(initial?.loadCase ?: "DL") }
+    var loadCase by remember(initial) { mutableStateOf(validLoadCaseOrDl(initial?.loadCase)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1765,7 +1766,7 @@ private fun NodalLoadDialog(
                 Row {
                     NumberField(mz, { mz = it }, t("Mz (kN·m)", "Mz (kN·m)"), Modifier.weight(1f))
                     Spacer(Modifier.width(6.dp))
-                    NumberField(loadCase, { loadCase = it }, t("الحمل", "Case"), Modifier.weight(1f))
+                    LoadCaseChips(loadCase, { loadCase = it })
                 }
             }
         },
@@ -1805,7 +1806,7 @@ private fun MemberLoadDialog(
     var loadType by remember(initial) { mutableStateOf(initial?.loadType ?: MemberLoadType.UDL) }
     var value by remember(initial) { mutableStateOf(initial?.value?.let(::formatCoord) ?: "20") }
     var position by remember(initial) { mutableStateOf(initial?.position?.let(::formatCoord) ?: "0") }
-    var loadCase by remember(initial) { mutableStateOf(initial?.loadCase ?: "DL") }
+    var loadCase by remember(initial) { mutableStateOf(validLoadCaseOrDl(initial?.loadCase)) }
     var typeExpanded by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1861,7 +1862,7 @@ private fun MemberLoadDialog(
                     NumberField(position, { position = it }, t("الموقع (م)", "Position (m)"), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                NumberField(loadCase, { loadCase = it }, t("الحمل", "Case"), Modifier.fillMaxWidth())
+                LoadCaseChips(loadCase, { loadCase = it })
             }
         },
         confirmButton = {
@@ -1954,7 +1955,7 @@ private fun SlabDialog(
                     NumberField(load, { load = it }, t("الحمل (kN/m²)", "Load (kN/m²)"), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                NumberField(loadCase, { loadCase = it }, t("الحمل", "Case"), Modifier.fillMaxWidth())
+                LoadCaseChips(loadCase, { loadCase = it })
                 Spacer(Modifier.height(8.dp))
                 AppText(t("توزيع الحمل", "Load distribution"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2006,7 +2007,7 @@ private fun EditSlabDialog(
 ) {
     var thickness by remember { mutableStateOf(panel.thicknessMm.toString()) }
     var load by remember { mutableStateOf(panel.loadKNm2.toString()) }
-    var loadCase by remember { mutableStateOf(panel.loadCase) }
+    var loadCase by remember { mutableStateOf(validLoadCaseOrDl(panel.loadCase)) }
     var distribution by remember { mutableStateOf(panel.distribution) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2019,7 +2020,7 @@ private fun EditSlabDialog(
                     NumberField(load, { load = it }, t("الحمل (kN/m²)", "Load (kN/m²)"), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                NumberField(loadCase, { loadCase = it }, t("الحمل", "Case"), Modifier.fillMaxWidth())
+                LoadCaseChips(loadCase, { loadCase = it })
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
@@ -2071,4 +2072,62 @@ private fun EditSlabDialog(
             }
         }
     )
+}
+
+
+private val knownLoadCases = listOf("DL", "LL", "WL")
+
+/** A saved label that is not DL, LL or WL shows as DL in an edit dialog: the selected chip is visible. */
+private fun validLoadCaseOrDl(label: String?): String =
+    label?.trim()?.uppercase()?.takeIf { it in knownLoadCases } ?: "DL"
+
+@Composable
+private fun LoadCaseChips(selected: String, onSelect: (String) -> Unit) {
+    Column {
+        AppText(stringResource(R.string.frame_load_case), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row {
+            for (lc in knownLoadCases) {
+                FilterChip(
+                    selected = selected == lc,
+                    onClick = { onSelect(lc) },
+                    label = { AppText(lc, fontSize = 11.sp) },
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Offers a one-tap remap for load-case labels that are not DL, LL or WL (e.g. in a saved model). */
+@Composable
+private fun UnknownLoadCaseBanner(
+    nodalLoads: List<NodalLoad>,
+    memberLoads: List<MemberLoad>,
+    slabs: List<SlabPanel>,
+    onRemap: (from: String, to: String) -> Unit
+) {
+    val unknown = (nodalLoads.map { it.loadCase } + memberLoads.map { it.loadCase } + slabs.map { it.loadCase })
+        .map { it.trim() }
+        .filter { it.uppercase() !in knownLoadCases }
+        .distinct()
+    if (unknown.isEmpty()) return
+    Surface(color = Color(0xFFFFF3E0)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+            for (label in unknown) {
+                AppText(
+                    stringResource(R.string.frame_unknown_load_case_format, label),
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100)
+                )
+                Row {
+                    for (lc in knownLoadCases) {
+                        AssistChip(
+                            onClick = { onRemap(label, lc) },
+                            label = { AppText(lc, fontSize = 11.sp) },
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

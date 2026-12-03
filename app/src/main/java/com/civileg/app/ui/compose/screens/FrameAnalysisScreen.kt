@@ -1236,6 +1236,8 @@ private fun LoadsTab(
     var nlFx by remember { mutableStateOf("0") }
     var nlFy by remember { mutableStateOf("-10") }
     var nlMz by remember { mutableStateOf("0") }
+    var nlCase by remember { mutableStateOf("DL") }
+    var mlCase by remember { mutableStateOf("DL") }
 
     // Member load dialog state
     var mlMemberId by remember { mutableStateOf("") }
@@ -1339,6 +1341,14 @@ private fun LoadsTab(
                     Spacer(Modifier.height(4.dp))
                     OutlinedTextField(value = nlMz, onValueChange = { nlMz = it },
                         label = { AppText(stringResource(R.string.frame_load_mz)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(4.dp))
+                    AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row {
+                        for (lc in listOf("DL", "LL", "WL")) {
+                            FilterChip(selected = nlCase == lc, onClick = { nlCase = lc },
+                                label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -1348,7 +1358,7 @@ private fun LoadsTab(
                     style = AppButtonStyle.Text,
                     onClick = {
                         val nid = nlNodeId.toIntOrNull() ?: return@AppButton
-                        viewModel.addNodalLoad(nid, nlFx.toDoubleOrNull() ?: 0.0, nlFy.toDoubleOrNull() ?: 0.0, nlMz.toDoubleOrNull() ?: 0.0, "DL")
+                        viewModel.addNodalLoad(nid, nlFx.toDoubleOrNull() ?: 0.0, nlFy.toDoubleOrNull() ?: 0.0, nlMz.toDoubleOrNull() ?: 0.0, nlCase)
                         showNodalDialog = false
                     }
                 )
@@ -1389,6 +1399,14 @@ private fun LoadsTab(
                         OutlinedTextField(value = mlPosition, onValueChange = { mlPosition = it },
                             label = { AppText(stringResource(R.string.frame_load_position)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                     }
+                    Spacer(Modifier.height(4.dp))
+                    AppText(stringResource(R.string.frame_load_case), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row {
+                        for (lc in listOf("DL", "LL", "WL")) {
+                            FilterChip(selected = mlCase == lc, onClick = { mlCase = lc },
+                                label = { AppText(lc, fontSize = 11.sp) }, modifier = Modifier.padding(end = 4.dp))
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -1398,7 +1416,7 @@ private fun LoadsTab(
                     style = AppButtonStyle.Text,
                     onClick = {
                         val mid = mlMemberId.toIntOrNull() ?: return@AppButton
-                        viewModel.addMemberLoad(mid, mlType, mlValue.toDoubleOrNull() ?: 0.0, mlPosition.toDoubleOrNull() ?: 0.0, "DL")
+                        viewModel.addMemberLoad(mid, mlType, mlValue.toDoubleOrNull() ?: 0.0, mlPosition.toDoubleOrNull() ?: 0.0, mlCase)
                         showMemberDialog = false
                     }
                 )
@@ -1436,13 +1454,15 @@ private fun ResultsTab(
 ) {
     val nodes by viewModel.nodes.observeAsState(emptyList())
     val members by viewModel.members.observeAsState(emptyList())
+    val settings by viewModel.settings.observeAsState(FrameAnalysisSettings())
     ResultsTab(
         result = result,
         concreteResults = concreteResults,
         steelResults = steelResults,
         selectedMemberId = selectedMemberId,
         nodes = nodes,
-        members = members
+        members = members,
+        combinations = settings.loadCombinations
     )
 }
 
@@ -1453,7 +1473,8 @@ private fun ResultsTab(
     steelResults: List<SteelMemberDesignResult>,
     selectedMemberId: Int?,
     nodes: List<FrameNode>,
-    members: List<FrameMember>
+    members: List<FrameMember>,
+    combinations: List<LoadCombinationFrame> = emptyList()
 ) {
     if (result == null || !result.hasResults) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1574,6 +1595,7 @@ private fun ResultsTab(
                         AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
                         Spacer(Modifier.height(2.dp))
                         AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
+                        GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
                         if (cr.numBarsBot > 0) {
@@ -1641,6 +1663,7 @@ private fun ResultsTab(
                         AppText(stringResource(R.string.frame_steel_section_info, sr.sectionWeight, sr.sectionIx, sr.sectionSx), fontSize = 11.sp, color = Color.Gray)
                         Spacer(Modifier.height(2.dp))
                         AppText(stringResource(R.string.frame_max_forces, sr.maxMoment, sr.maxShear, sr.axialForce), fontSize = 11.sp)
+                        GoverningCombinationLines(sr.forcesFromEnvelope, sr.governingMomentCombination, sr.governingShearCombination, sr.governingAxialCombination, combinations)
                         Spacer(Modifier.height(6.dp))
                         FrameSteelSectionDrawing(
                             result = sr,
@@ -1671,6 +1694,31 @@ private fun ResultsTab(
         }
     }
 }
+}
+
+/** Which load combination drove M, V and N, and a plain note when they are not the same one. */
+@Composable
+private fun GoverningCombinationLines(
+    fromEnvelope: Boolean,
+    moment: String,
+    shear: String,
+    axial: String,
+    combinations: List<LoadCombinationFrame>
+) {
+    if (!fromEnvelope) return
+    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    @Composable
+    fun label(name: String): String {
+        val c = combinations.firstOrNull { it.name == name } ?: return name
+        val base = if (!arabic && c.nameEn.isNotBlank()) c.nameEn else c.name
+        return if (c.requiresSpecialCheck) base + " " + stringResource(R.string.frame_combo_special_check) else base
+    }
+    AppText(stringResource(R.string.frame_governing_moment, label(moment)), fontSize = 10.sp, color = Color.Gray)
+    AppText(stringResource(R.string.frame_governing_shear, label(shear)), fontSize = 10.sp, color = Color.Gray)
+    AppText(stringResource(R.string.frame_governing_axial, label(axial)), fontSize = 10.sp, color = Color.Gray)
+    if (moment != shear) {
+        AppText(stringResource(R.string.frame_governing_differ), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+    }
 }
 
 @Composable

@@ -334,6 +334,11 @@ data class ConcreteMemberDesignResult(
     //checks
     val momentUtilization: Double = 0.0,
     val shearUtilization: Double = 0.0,
+    // Governing load combination per force when the design read the load envelope ("" = base solve, no combination).
+    val governingMomentCombination: String = "",
+    val governingShearCombination: String = "",
+    val governingAxialCombination: String = "",
+    val forcesFromEnvelope: Boolean = false,
     val isSafe: Boolean = true,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
@@ -363,6 +368,11 @@ data class SteelMemberDesignResult(
     val shearUtilization: Double,
     val axialUtilization: Double,
     val combinedUtilization: Double,
+    // Governing load combination per force when the design read the load envelope ("" = base solve, no combination).
+    val governingMomentCombination: String = "",
+    val governingShearCombination: String = "",
+    val governingAxialCombination: String = "",
+    val forcesFromEnvelope: Boolean = false,
     val isSafe: Boolean = true,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList()
@@ -396,6 +406,12 @@ data class FrameAnalysisResult(
  * مغلف القوى الداخلية لعضو واحد عبر جميع توافيق الأحمال (C9)
  * القيم signed: maxMoment أقصى عزم موجب (ساغنج)، minMoment أدنى عزم سالب (هوجنج)،
  * maxAxial شد (+) و minAxial ضغط (−).
+ *
+ * LIMIT, read before building column design on this: M, V and N here are each the extreme over ALL
+ * combinations taken independently. The M extreme and the N extreme can come from different
+ * combinations, so (M, N) from this envelope is not a force pair that occurs together. That is
+ * acceptable for beam flexure and shear, which ignore N. It is NOT acceptable for column design
+ * (axial plus bending): a column needs the (M, N) pair of each combination.
  */
 @Parcelize
 data class MemberForceEnvelope(
@@ -406,7 +422,13 @@ data class MemberForceEnvelope(
     val minShear: Double,           // kN
     val maxAxial: Double,           // kN — شد (+)
     val minAxial: Double,           // kN — ضغط (−)
-    val governingCombination: String // اسم التوفيق الحاكم (أقصى |عزم|)
+    val governingCombination: String, // اسم التوفيق الحاكم (أقصى |عزم|) — يساوي governingMomentCombination
+    // Governing combination for each force separately. The three can differ, and a screen that
+    // designs from the envelope must say so instead of naming one combination for everything.
+    val governingMomentCombination: String = governingCombination, // largest |M| over the member length
+    val governingShearCombination: String = governingCombination,  // largest |V|
+    val governingAxialCombination: String = governingCombination,  // largest |N|
+    val maxEndMoment: Double = 0.0     // kN.m, largest |end moment| over all combinations (for support/top steel)
 ) : Parcelable
 
 /**
@@ -434,25 +456,25 @@ data class FrameAnalysisSettings(
         fun defaultLoadCombinations(code: DesignCode): List<LoadCombinationFrame> = when (code) {
             DesignCode.ECP -> listOf(
                 // ECP 203-2025 الباب الثالث (ص 2-3 و 3-3)
-                LoadCombinationFrame("1.4DL + 1.6LL (ECP 203-2025 مع.3-1)", 1.4, 1.6, 0.0),
+                LoadCombinationFrame("1.4DL + 1.6LL (ECP 203-2025 مع.3-1)", 1.4, 1.6, 0.0, "1.4DL + 1.6LL (ECP 203-2025 Eq 3-1)"),
                 // مع.[3-4]: U = 0.8(1.4D+1.6L+1.6W) = 1.12D+1.28L+1.28W
-                LoadCombinationFrame("0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203-2025 مع.3-4)", 1.12, 1.28, 1.28),
+                LoadCombinationFrame("0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203-2025 مع.3-4)", 1.12, 1.28, 1.28, "0.8(1.4DL + 1.6LL + 1.6WL) (ECP 203-2025 Eq 3-4)"),
                 // مع.[3-8]: U = 0.9D + 1.3W
-                LoadCombinationFrame("0.9DL + 1.3WL (ECP 203-2025 مع.3-8)", 0.9, 0.0, 1.3)
+                LoadCombinationFrame("0.9DL + 1.3WL (ECP 203-2025 مع.3-8)", 0.9, 0.0, 1.3, "0.9DL + 1.3WL (ECP 203-2025 Eq 3-8)")
             )
             DesignCode.ACI -> listOf(
                 // ACI 318-19 البند 5.3 (الرياح بمستوى القوة 1.0W منذ ACI 318-11)
-                LoadCombinationFrame("1.2DL + 1.6LL (ACI 318)", 1.2, 1.6, 0.0),
-                LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (ACI 318)", 1.2, 1.0, 1.0),
-                LoadCombinationFrame("0.9DL + 1.0WL (ACI 318)", 0.9, 0.0, 1.0)
+                LoadCombinationFrame("1.2DL + 1.6LL (ACI 318)", 1.2, 1.6, 0.0, "1.2DL + 1.6LL (ACI 318)"),
+                LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (ACI 318)", 1.2, 1.0, 1.0, "1.2DL + 1.0LL + 1.0WL (ACI 318)"),
+                LoadCombinationFrame("0.9DL + 1.0WL (ACI 318)", 0.9, 0.0, 1.0, "0.9DL + 1.0WL (ACI 318)")
             )
             DesignCode.SBC -> listOf(
                 // SBC 304-CR-2018 جدول 5.3.1 (ص 30): الافتراضي 1.4D+1.7L
-                LoadCombinationFrame("1.4DL + 1.7LL (SBC 304 جدول 5.3.1)", 1.4, 1.7, 0.0),
+                LoadCombinationFrame("1.4DL + 1.7LL (SBC 304 جدول 5.3.1)", 1.4, 1.7, 0.0, "1.4DL + 1.7LL (SBC 304 Table 5.3.1)"),
                 // لا يجوز إلا مع مهندس فحص خاص معتمد - ملاحظة [1] من الجدول
-                LoadCombinationFrame("1.2DL + 1.6LL (SBC 304 - فحص خاص معتمد فقط)", 1.2, 1.6, 0.0),
-                LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (SBC 304 جدول 5.3.1)", 1.2, 1.0, 1.0),
-                LoadCombinationFrame("0.9DL + 1.0WL (SBC 304 جدول 5.3.1)", 0.9, 0.0, 1.0)
+                LoadCombinationFrame("1.2DL + 1.6LL (SBC 304 - فحص خاص معتمد فقط)", 1.2, 1.6, 0.0, "1.2DL + 1.6LL (SBC 304, approved special check only)", requiresSpecialCheck = true),
+                LoadCombinationFrame("1.2DL + 1.0LL + 1.0WL (SBC 304 جدول 5.3.1)", 1.2, 1.0, 1.0, "1.2DL + 1.0LL + 1.0WL (SBC 304 Table 5.3.1)"),
+                LoadCombinationFrame("0.9DL + 1.0WL (SBC 304 جدول 5.3.1)", 0.9, 0.0, 1.0, "0.9DL + 1.0WL (SBC 304 Table 5.3.1)")
             )
         }
 
@@ -471,5 +493,7 @@ data class LoadCombinationFrame(
     val name: String,
     val dlFactor: Double,
     val llFactor: Double,
-    val wlFactor: Double
+    val wlFactor: Double,
+    val nameEn: String = "",                    // English name for the PDF and English UI; empty = use [name]
+    val requiresSpecialCheck: Boolean = false   // true: allowed only with an approved special check; the UI must say so
 ) : Parcelable

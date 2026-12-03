@@ -31,7 +31,8 @@ object ConcreteFrameDesign {
         members: List<FrameMember>,
         memberForces: List<MemberEndForces>,
         memberDiagrams: List<MemberDiagram>,
-        code: DesignCode
+        code: DesignCode,
+        envelopes: List<MemberForceEnvelope> = emptyList()
     ): List<ConcreteMemberDesignResult> {
         // ── InputGuard (ADR-010) ──
         InputGuard.notEmpty("members", members)
@@ -39,7 +40,7 @@ object ConcreteFrameDesign {
         return members.filter { it.materialType == FrameMaterialType.Concrete }.map { member ->
             val forces = memberForces.find { it.memberId == member.id }
             val diagram = memberDiagrams.find { it.memberId == member.id }
-            designSingleMember(member, forces, diagram, code)
+            designSingleMember(member, forces, diagram, code, envelopes.find { it.memberId == member.id })
         }
     }
 
@@ -50,7 +51,8 @@ object ConcreteFrameDesign {
         member: FrameMember,
         forces: MemberEndForces?,
         diagram: MemberDiagram?,
-        code: DesignCode
+        code: DesignCode,
+        envelope: MemberForceEnvelope? = null
     ): ConcreteMemberDesignResult {
         // ── InputGuard (ADR-010) ──
         InputGuard.notNull("member", member)
@@ -61,11 +63,18 @@ object ConcreteFrameDesign {
         val fcu = section.fcu
         val fy = section.fy
 
-        val maxM = diagram?.maxMoment ?: forces?.maxMoment ?: 0.0
-        val maxV = diagram?.maxShear ?: forces?.maxShear ?: 0.0
-        val Pu = forces?.axialForce ?: 0.0
+        // Design forces are the governing extremes of the factored load combinations (the envelope).
+        // Without an envelope (no combination defined) the unfactored base solve is used and the result says so.
+        val maxM = envelope?.let { maxOf(abs(it.maxMoment), abs(it.minMoment)) }
+            ?: diagram?.maxMoment ?: forces?.maxMoment ?: 0.0
+        val maxV = envelope?.let { maxOf(abs(it.maxShear), abs(it.minShear)) }
+            ?: diagram?.maxShear ?: forces?.maxShear ?: 0.0
+        val Pu = envelope?.let { maxOf(abs(it.maxAxial), abs(it.minAxial)) } ?: forces?.axialForce ?: 0.0
 
         val warnings = mutableListOf<String>()
+        if (envelope == null) {
+            warnings.add("لم تُطبَّق توافيق أحمال: القوى غير مُعامَلة (حل أساسي) / No load combination applied: forces are unfactored (base solve)")
+        }
         val codeNotes = mutableListOf<String>()
 
         // ── ملاحظات البنود حسب الكود المختار (لم تعد ثابتة على كود واحد) ──
@@ -89,7 +98,7 @@ object ConcreteFrameDesign {
         // Select bars (top and bottom for beams)
         // Top steel of a beam is sized for the support (end) moment with the same flexure routine as the bottom steel,
         // not from invented fractions of the bottom steel (the old 0.4·As and 0.2·Asmin had no clause behind them).
-        val endMoment = forces?.maxMoment ?: maxM
+        val endMoment = envelope?.maxEndMoment ?: forces?.maxMoment ?: maxM
         val asReqTop = CodeProvisions.requiredFlexuralSteel(code, endMoment, b, d, fcu, fy).first
         val (barDia, numTop, numBot, asTop, asBot) = selectBars(
             member.memberType, asReq, asReqTop, b, d, fcu, fy, code, warnings, codeNotes
@@ -132,6 +141,10 @@ object ConcreteFrameDesign {
             vuCapacity = vuCap,
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
+            governingMomentCombination = envelope?.governingMomentCombination ?: "",
+            governingShearCombination = envelope?.governingShearCombination ?: "",
+            governingAxialCombination = envelope?.governingAxialCombination ?: "",
+            forcesFromEnvelope = envelope != null,
             isSafe = momentUtil <= 1.0 && shearUtil <= 1.0,
             warnings = warnings,
             codeNotes = codeNotes

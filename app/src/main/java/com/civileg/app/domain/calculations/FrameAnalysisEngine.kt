@@ -101,7 +101,8 @@ object FrameAnalysisEngine {
         val maxShear: Double,
         val minShear: Double,
         val maxAxial: Double,
-        val minAxial: Double
+        val minAxial: Double,
+        val maxEndMoment: Double = 0.0
     )
 
     // ========================================================================
@@ -131,6 +132,9 @@ object FrameAnalysisEngine {
         val (swMemberLoads, swNodalLoads) = selfWeightLoads(members, nodes, settings)
         val effectiveMemberLoads = memberLoads + swMemberLoads
         val effectiveNodalLoads = nodalLoads + swNodalLoads
+
+        // Unknown load-case labels fail here, before any combination is built.
+        loadCaseLabelError(nodalLoads, memberLoads)?.let { return FrameAnalysisResult(errorMessage = it) }
 
         // ── C9: مغلف القوى عبر توافيق الأحمال (حل منفصل لكل توفيق) ──
         val envelopes = computeLoadEnvelopes(
@@ -420,6 +424,19 @@ object FrameAnalysisEngine {
     // C1/C4/C5 — Supplementary validation (not covered by FrameModelValidator)
     // ========================================================================
 
+    /** Returns an error text when any load carries a label other than DL, LL or WL, else null. */
+    private fun loadCaseLabelError(nodalLoads: List<NodalLoad>, memberLoads: List<MemberLoad>): String? {
+        // Only DL, LL, WL have combination factors. Reject anything else so a load labelled
+        // e.g. "SDL" or "EQ" is never silently factored as dead load.
+        val badLabels = (nodalLoads.map { it.loadCase } + memberLoads.map { it.loadCase })
+            .filter { normalizeLoadCase(it) == null }
+            .map { it.trim() }
+            .distinct()
+        if (badLabels.isEmpty()) return null
+        val shown = badLabels.joinToString(", ") { "\"$it\"" }
+        return "حالة الحمل غير معروفة: $shown. المسموح: DL أو LL أو WL / Unknown load case: $shown. Allowed: DL, LL, WL"
+    }
+
     /**
      * فحوص تكميلية: إحداثيات منتهية، مقاطع صالحة، قيم أحمال منتهية،
      * ومواقع الأحمال المركزة داخل طول العضو. يُعيد رسالة خطأ أو null.
@@ -430,6 +447,7 @@ object FrameAnalysisEngine {
         nodalLoads: List<NodalLoad>,
         memberLoads: List<MemberLoad>
     ): String? {
+        loadCaseLabelError(nodalLoads, memberLoads)?.let { return it }
         // C1: إحداثيات منتهية
         for (n in nodes) {
             if (!n.x.isFinite() || !n.y.isFinite()) {
@@ -798,7 +816,8 @@ object FrameAnalysisEngine {
                         maxShear = diag.shearDiagram.maxOf { it.value },
                         minShear = diag.shearDiagram.minOf { it.value },
                         maxAxial = diag.axialDiagram.maxOf { it.value },
-                        minAxial = diag.axialDiagram.minOf { it.value }
+                        minAxial = diag.axialDiagram.minOf { it.value },
+                        maxEndMoment = result.memberEndForces.firstOrNull { it.memberId == diag.memberId }?.maxMoment ?: 0.0
                     )
                 )
             }
@@ -820,18 +839,30 @@ object FrameAnalysisEngine {
                     minShear = list.minOf { it.minShear },
                     maxAxial = list.maxOf { it.maxAxial },
                     minAxial = list.minOf { it.minAxial },
-                    governingCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—"
+                    governingCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
+                    governingMomentCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
+                    governingShearCombination = list.maxByOrNull { maxOf(abs(it.maxShear), abs(it.minShear)) }?.comboName ?: "—",
+                    governingAxialCombination = list.maxByOrNull { maxOf(abs(it.maxAxial), abs(it.minAxial)) }?.comboName ?: "—",
+                    maxEndMoment = list.maxOf { it.maxEndMoment }
                 )
             }
         }
     }
 
+    /**
+     * Load-case labels the combination factors are keyed to. A label is trimmed and upper-cased
+     * first. Anything else has no factor; it is rejected up front (supplementaryValidation) and
+     * never falls back to the dead-load factor.
+     */
+    private fun normalizeLoadCase(label: String): String? =
+        label.trim().uppercase().takeIf { it == "DL" || it == "LL" || it == "WL" }
+
     private fun combinationFactor(loadCase: String, combo: LoadCombinationFrame): Double =
-        when (loadCase.uppercase()) {
+        when (normalizeLoadCase(loadCase)) {
             "DL" -> combo.dlFactor
             "LL" -> combo.llFactor
             "WL" -> combo.wlFactor
-            else -> combo.dlFactor
+            else -> throw IllegalArgumentException("Unknown load case \"$loadCase\": expected DL, LL or WL")
         }
 
     // ========================================================================

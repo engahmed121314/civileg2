@@ -3497,4 +3497,11 @@
     <string name="trial_remaining_line">النسخة المجانية: متبقي النهارده %1$d تقارير PDF و%2$d رسومات DXF</string>
     <string name="settings_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_privacy_policy_open">فتح</string>
+    <string name="frame_load_case">حالة الحمل</string>
+    <string name="frame_unknown_load_case_format">حالة الحمل "%1$s" ليست DL أو LL أو WL، لذلك لا يمكن حل الإطار. اجعلها:</string>
+    <string name="frame_governing_moment">العزم تحكمه: %1$s</string>
+    <string name="frame_governing_shear">القص تحكمه: %1$s</string>
+    <string name="frame_governing_axial">القوة المحورية تحكمها: %1$s</string>
+    <string name="frame_governing_differ">العزم والقص تحكمهما توافيق أحمال مختلفة.</string>
+    <string name="frame_combo_special_check">(يتطلب فحصًا خاصًا معتمدًا)</string>
 </resources>

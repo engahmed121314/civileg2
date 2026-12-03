@@ -613,8 +613,19 @@ class FrameAnalysisViewModel @Inject constructor(
     fun addNodalLoad(nodeId: Int, fx: Double, fy: Double, mz: Double, loadCase: String) {
         recordUndo()
         val current = _nodalLoads.value?.toMutableList() ?: mutableListOf()
-        current.add(NodalLoad(nodeId, fx, fy, mz, loadCase))
+        current.add(NodalLoad(nodeId, fx, fy, mz, loadCase.trim().uppercase()))
         _nodalLoads.value = current
+    }
+
+    /** Sets every load whose trimmed label equals [from] (a label that is not DL, LL or WL) to [to]. */
+    fun remapLoadCase(from: String, to: String) {
+        val target = to.trim().uppercase()
+        if (target != "DL" && target != "LL" && target != "WL") return
+        val key = from.trim()
+        recordUndo()
+        _nodalLoads.value = _nodalLoads.value?.map { if (it.loadCase.trim() == key) it.copy(loadCase = target) else it }
+        _memberLoads.value = _memberLoads.value?.map { if (it.loadCase.trim() == key) it.copy(loadCase = target) else it }
+        _slabs.value = _slabs.value?.map { if (it.loadCase.trim() == key) it.copy(loadCase = target) else it }
     }
 
     fun removeNodalLoad(index: Int) {
@@ -636,7 +647,7 @@ class FrameAnalysisViewModel @Inject constructor(
     fun addMemberLoad(memberId: Int, loadType: MemberLoadType, value: Double, position: Double, loadCase: String) {
         recordUndo()
         val current = _memberLoads.value?.toMutableList() ?: mutableListOf()
-        current.add(MemberLoad(memberId, loadType, value, position, loadCase))
+        current.add(MemberLoad(memberId, loadType, value, position, loadCase.trim().uppercase()))
         _memberLoads.value = current
     }
 
@@ -679,7 +690,7 @@ class FrameAnalysisViewModel @Inject constructor(
                 nodeIds = nodeIds,
                 thicknessMm = thicknessMm,
                 loadKNm2 = loadKNm2,
-                loadCase = loadCase,
+                loadCase = loadCase.trim().uppercase(),
                 distribution = distribution
             )
         )
@@ -787,7 +798,8 @@ class FrameAnalysisViewModel @Inject constructor(
                     val concreteMembers = members.filter { it.materialType == FrameMaterialType.Concrete }
                     val concreteDesignResults = if (concreteMembers.isNotEmpty()) {
                         ConcreteFrameDesign.designAllConcreteMembers(
-                            members, analysisResult.memberEndForces, analysisResult.memberDiagrams, settings.designCode
+                            members, analysisResult.memberEndForces, analysisResult.memberDiagrams, settings.designCode,
+                            analysisResult.loadEnvelopes
                         )
                     } else emptyList()
 
@@ -796,7 +808,8 @@ class FrameAnalysisViewModel @Inject constructor(
                     val steelDesignResults = if (steelMembers.isNotEmpty()) {
                         SteelFrameDesign.designAllSteelMembers(
                             members, analysisResult.memberEndForces, analysisResult.memberDiagrams,
-                            settings.designCode, _steelFy.value ?: 355.0
+                            settings.designCode, _steelFy.value ?: 355.0,
+                            analysisResult.loadEnvelopes
                         )
                     } else emptyList()
 
