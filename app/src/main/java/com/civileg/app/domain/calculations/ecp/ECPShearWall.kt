@@ -25,7 +25,7 @@ import kotlin.math.*
  *    or Vc = 0.24×√(fcu + 0.1×Nu/(b×d)) × b × d / γc
  *  - Steel shear: Vs = Asv×(fyv/γs)×d / s
  *  - Boundary element: when c/d > 0.3 or compression strain > 0.003 at boundary
- *  - Minimum ρv = 0.0025, ρh = 0.0025
+ *  - Minimum ρv = 0.0025 (ECP 203-2025 6-8-3-3-1 أ), ρh = 0.0025 (6-8-3-3-2 أ)
  *  - Max spacing vertical: min(L/3, 3t, 450mm)
  *  - Max spacing horizontal: min(L/5, 3t, 450mm)
  *  - Coupling beam: diagonal reinforcement when V/(√fcu × bw × d) > 0.15
@@ -45,8 +45,8 @@ class ECPShearWall : ShearWallDesign {
         private const val ES = 200000.0         // steel modulus (MPa)
 
         // Reinforcement limits — ECP 203-2025 §6-8 (structural walls)
-        private const val RHO_V_MIN = 0.0025   // min vertical reinforcement ratio
-        private const val RHO_H_MIN = 0.0025   // min horizontal reinforcement ratio
+        private const val RHO_V_MIN = 0.0025   // min vertical distributed ratio, both faces (ECP 203-2025 6-8-3-3-1 أ)
+        private const val RHO_H_MIN = 0.0025   // min horizontal distributed ratio, both faces (ECP 203-2025 6-8-3-3-2 أ)
         private const val RHO_V_MAX = 0.06     // max vertical reinforcement ratio
 
         // Available bar diameters (mm)
@@ -427,7 +427,8 @@ class ECPShearWall : ShearWallDesign {
         val fyvDesign = fyv / GAMMA_S
 
         // ── Select horizontal reinforcement for Vs ─────────────────
-        // Minimum: ρh = 0.0025 → Asv/s = 0.0025 × bw
+        // Minimum: ρh = 0.0025 (ECP 203-2025 6-8-3-3-2 أ, ductile walls; for ordinary walls this is
+        // conservative over the ch.4 beam-shear route's μmin = 0.4/fy, Eq 4-40) → Asv/s = 0.0025 × bw
         val minAsvPerS = RHO_H_MIN * bw  // mm²/mm
         val designAsvPerS = max(VsRequired * 1000.0 / (fyvDesign * d).coerceAtLeast(1.0), minAsvPerS)
 
