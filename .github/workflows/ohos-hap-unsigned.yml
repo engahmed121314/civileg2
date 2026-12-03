@@ -46,10 +46,10 @@ jobs:
           curl -fSL --retry 3 "$SDK_URL" -o sdk.tar.gz
           sudo tar -xzf sdk.tar.gz
           ls -la; find . -maxdepth 2 | head -30
-          sudo mkdir -p /opt/ohos-clt/sdk/default/openharmony
-          for z in $(find . -name '*.zip'); do sudo unzip -qo "$z" -d /opt/ohos-clt/sdk/default/openharmony; done
-          ls /opt/ohos-clt/sdk/default/openharmony
-          cat /opt/ohos-clt/sdk/default/openharmony/ets/oh-uni-package.json | head -20
+          sudo mkdir -p /opt/ohos-clt/sdk/default/openharmony/20
+          for z in $(find . -name '*.zip'); do sudo unzip -qo "$z" -d /opt/ohos-clt/sdk/default/openharmony/20; done
+          ls /opt/ohos-clt/sdk/default/openharmony/20
+          cat /opt/ohos-clt/sdk/default/openharmony/20/ets/oh-uni-package.json | head -20
           sudo rm -rf /opt/ohos-sdk-dl/sdk.tar.gz
       - name: Stage libkn.so into the shell
         run: |
