@@ -503,6 +503,7 @@ class BbsGeneratorTest {
             baseWidth = 2500.0,
             stemReinforcement = ReinforcementBar(diameter = 16, spacing = 150.0, numBars = 0),
             baseReinforcement = ReinforcementBar(diameter = 16, spacing = 200.0, numBars = 0),
+            stemDistribution = ReinforcementBar(diameter = 10, spacing = 250.0, numBars = 4),
             isSafe = true,
             concreteVolume = 3.0,
             steelWeight = 200.0,
@@ -513,6 +514,11 @@ class BbsGeneratorTest {
         val entries = BbsGenerator.generateRetainingWallBbs("RW1", result, wallLengthM = 10.0)
 
         assertEquals(4, entries.size)
+        val horiz = entries.first { it.barMark == "02" }
+        // Distribution row = the distribution design, one face (as the sheet draws it), layers over the stem
+        assertEquals(10, horiz.diameter)
+        assertEquals(((4000.0 - 100.0) / 250.0).toInt() + 1, horiz.count)
+        assertEquals((10000.0 - 100.0).toInt(), horiz.totalLengthPerBar.toInt())
         val vertical = entries.first { it.barMark == "01" }
         // ((10000 - 100) / 150) + 1 = 67 per face -> 134 both faces
         assertEquals(134, vertical.count)

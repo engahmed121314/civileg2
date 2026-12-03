@@ -392,14 +392,19 @@ class CalculateElementBoq @Inject constructor() {
         horizontalRebarSpacing: Double = 200.0,
         prices: MaterialPrices,
         excavationDepth: Double = 0.0,
-        backfillLength: Double = 0.0 // m (طول الردم خلف الحائط)
+        backfillLength: Double = 0.0, // m (طول الردم خلف الحائط)
+        // When the caller has the wall engine's own steel figure (the saved-design path: the bar schedule,
+        // whole wall), it becomes the single steel row and the dia/spacing params above are ignored: a bar
+        // layout the engine did not design must never be synthesized here. steelIsDesigned picks the label.
+        designedSteelKg: Double? = null,
+        steelIsDesigned: Boolean = false
     ): List<BoqItem> {
         // ── InputGuard: حراس المدخلات ──
         InputGuard.positive("wallLength", wallLength)
         InputGuard.positive("totalHeight", totalHeight)
         InputGuard.positive("baseWidth", baseWidth)
         InputGuard.positive("baseThickness", baseThickness)
-        InputGuard.positive("mainRebarDia", mainRebarDia)
+        if (designedSteelKg == null) InputGuard.positive("mainRebarDia", mainRebarDia)
         InputGuard.positive("concretePerM3", prices.concretePerM3)
         InputGuard.positive("steelPerTon", prices.steelPerTon)
 
@@ -422,6 +427,14 @@ class CalculateElementBoq @Inject constructor() {
         val stemConc = lMm * hMm * avgStemT / 1e9
         items += concreteItem("RW_STEM_001", "RW stem ${wallLength}m × ${totalHeight}m, avg t=${avgStemT.toInt()}mm", stemConc, prices.concretePerM3, "V = L × H × t_avg")
 
+        if (designedSteelKg != null) {
+            // steelItem labels its quantity ton: pass kg / 1000.
+            items += steelItem(
+                "RW_REINF_001",
+                "Reinforcement steel - retaining wall " + if (steelIsDesigned) "(designed bars from the bar schedule)" else "(indicative ratio, not designed bars)",
+                designedSteelKg / 1000.0, prices.steelPerTon
+            )
+        } else {
         // 4. حديد التسليح الرئيسي (عمودي — جانب الأرض)
         val mainBarArea = PI * mainRebarDia * mainRebarDia / 4.0
         val vertBarsCount = (lMm / verticalRebarSpacing).toInt() + 1
@@ -433,6 +446,7 @@ class CalculateElementBoq @Inject constructor() {
         val horBarsCount = (hMm / horizontalRebarSpacing).toInt() + 1
         val horWeight = horBarsCount * horBarArea * lMm * 7850.0 / 1e12
         items += steelItem("RW_REINF_H_001", "Horizontal dist Ø${horizontalRebarDia.toInt()}mm @ ${horizontalRebarSpacing.toInt()}mm", horWeight, prices.steelPerTon)
+        }
 
         // 6. الشدة
         val formArea = (lMm * hMm + lMm * (baseWidth * 1000.0)) / 1e6

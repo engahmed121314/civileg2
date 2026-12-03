@@ -259,7 +259,9 @@ class ECPRetainingWall : RetainingWallDesign {
             stemMainRebar = RetainingWallDesign.formatRebar(numBars, barDia), stemMainRebarArea = AsProvided,
             stemDistributionRebar = distBars,
             toeMoment = toeMomentU, toeShear = toeShear, toeRebar = toeRebarStr,
+            toeAs = toeAsFinal, toeAsFlexure = toeAs,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
+            heelAs = heelAsFinal, heelAsFlexure = heelAs,
             safetyChecks = checks, codeNotes = notes
         )
     }

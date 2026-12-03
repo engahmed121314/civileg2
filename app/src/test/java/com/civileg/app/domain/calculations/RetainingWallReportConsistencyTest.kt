@@ -130,12 +130,34 @@ class RetainingWallReportConsistencyTest {
         val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
         val vert = bbs.first { it.barMark == "01" }
         assertEquals("(4000 - 2 x 50) + 12 x 16", 4092.0, vert.totalLengthPerBar, 1e-6)
-        assertEquals("horizontal stem bars: 10000 - 2 x 50, straight", 9900.0, bbs.first { it.barMark == "02" }.totalLengthPerBar, 1e-6)
+        // 02 is the engine's distribution design (report case: 0.0025 x 1000 x 342 = 855 mm2/m -> 2 phi 25/m),
+        // one face over the stem height (4000 - 400 base = 3600), exactly what the sheet draws as layer 4:
+        // (3600 - 100) / 500 + 1 = 8 bars, straight 10000 - 2 x 50.
+        val dist = bbs.first { it.barMark == "02" }
+        assertEquals("distribution bars come from stemDistribution, not the main bar spec", 25, dist.diameter)
+        assertEquals("one face, layers over the stem", 8, dist.count)
+        assertEquals("horizontal stem bars: 10000 - 2 x 50, straight", 9900.0, dist.totalLengthPerBar, 1e-6)
         val base = bbs.first { it.barMark == "03" }.totalLengthPerBar
         assertEquals("base bar: 2000 - 2 x 50, never longer than the base", 1900.0, base, 1e-6)
         assertEquals("distribution: 10000 - 2 x 50", 9900.0, bbs.first { it.barMark == "04" }.totalLengthPerBar, 1e-6)
         // weight = count x length x d^2/162
         assertEquals(vert.count * 4.092 * (16.0 * 16.0 / 162.0), vert.totalWeightKg, 1e-6)
+    }
+
+    @Test
+    fun `bar schedule lists the designed heel top bars, matching the drawing sheet`() {
+        val r = ecpReportCase()
+        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
+        // Engine heel design, report case: heel = 2.0 - 0.6 - 0.4 = 1.0 m; soil on heel (4.0 - 0.4) x 18 = 64.8 kPa;
+        // Mu = (1.4 x 64.8 + 1.6 x 10) x 1.0^2 / 2 = 53.36 kNm/m; d = 342; As(Mu) = 458 < As,min = 1111.5, so the
+        // minimum governs and selectBars picks 2 phi 28 per m. The sheet draws this top layer as a straight
+        // full-width bar, so the schedule length is 2000 - 2 x 50, the same rule as bar 03.
+        val heel = bbs.first { it.barMark == "05" }
+        assertEquals("the schedule row is the engine's heel design", r.heelReinforcement!!.diameter, heel.diameter)
+        assertEquals(28, heel.diameter)
+        assertEquals("heel top bar: 2000 - 2 x 50, straight like bar 03", 1900.0, heel.totalLengthPerBar, 1e-6)
+        assertEquals("spacing 1000/2 = 500: (10000 - 100) / 500 + 1", 20, heel.count)
+        assertEquals(20 * 1.9 * (28.0 * 28.0 / 162.0), heel.totalWeightKg, 1e-6)
     }
 
     @Test
@@ -155,6 +177,76 @@ class RetainingWallReportConsistencyTest {
         val step7 = r.calculationSteps.first { it.stepNumber == 7 }
         assertEquals("Anchorage insufficient", step7.result)
         assertEquals("a failing check, not a warning", com.civileg.app.domain.entities.StepStatus.CHECK_FAIL, step7.status)
+    }
+
+    @Test
+    fun `heel flexure row values the scheduled heel bars and names the minimum as the governor`() {
+        val r = ecpReportCase()
+        // Engine heel design, carried on the result (not recomputed here): Mu = 53.36 kNm/m,
+        // As(Mu) = 458 < As,min = 1111.5 -> required 1111.5 (minimum governs), provided 2 phi 28 = 1231.5.
+        val heel = r.safetyChecks.first { it.name == "Heel Flexure" }
+        assertEquals(1111.5, heel.limit, 0.01)
+        assertEquals(1231.5, heel.value, 0.01)
+        assertEquals("mm\u00B2/m", heel.unit)
+        assertTrue("1231.5 provided >= 1111.5 required", heel.isSafe)
+        val step8 = r.calculationSteps.first { it.stepNumber == 8 }
+        assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step8.status)
+        assertTrue("the step names the governor", step8.formulaWithValues.contains("minimum steel governs"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step8.formulaWithValues.contains("2\u00D828"))
+        assertFalse("no Greek capital phi (drops out of the PDF font)", step8.formulaWithValues.contains('\u03A6'))
+        assertTrue("heel row feeds the verdict", r.safetyChecks.first { it.name == "Heel Flexure" }.isSafe)
+    }
+
+    @Test
+    fun `toe flexure row values the scheduled toe bars and names the minimum as the governor`() {
+        val r = ecpReportCase()
+        // Engine toe design, carried on the result (not recomputed here): triangular bearing
+        // (qmax = 178.4 kPa, qmin = 0), Mu = 42.8 kNm/m, As(Mu) = 366 < As,min = 1111.5
+        // -> required 1111.5 (minimum governs), provided 2 phi 28 = 1231.5.
+        val toe = r.safetyChecks.first { it.name == "Toe Flexure" }
+        assertEquals(1111.5, toe.limit, 0.01)
+        assertEquals(1231.5, toe.value, 0.01)
+        assertEquals("mm\u00B2/m", toe.unit)
+        assertTrue("1231.5 provided >= 1111.5 required", toe.isSafe)
+        val step9 = r.calculationSteps.first { it.stepNumber == 9 }
+        assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step9.status)
+        assertTrue("the step names the governor", step9.formulaWithValues.contains("minimum steel governs"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("2\u00D828"))
+        assertFalse("no Greek capital phi (drops out of the PDF font)", step9.formulaWithValues.contains('\u03A6'))
+        assertTrue("toe row feeds the verdict", r.safetyChecks.first { it.name == "Toe Flexure" }.isSafe)
+    }
+
+    @Test
+    fun `toe flexure row exists for every code with its own required area`() {
+        for (c in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
+            val toe = r.safetyChecks.first { it.name == "Toe Flexure" }
+            assertTrue("required area carried by the $c engine", toe.limit > 0.0)
+            assertTrue("provided covers required ($c)", toe.value + 1e-6 >= toe.limit)
+            assertEquals("mm\u00B2/m", toe.unit)
+        }
+    }
+
+    @Test
+    fun `stem shear step prints the engine stress check`() {
+        val r = ecpReportCase()
+        // Engine stem shear, ECP: qu = Vu/(b d) vs qcu = 0.16 x sqrt(fcu/gamma_c) (Eq 4-29).
+        val step10 = r.calculationSteps.first { it.stepNumber == 10 }
+        assertEquals("OK", step10.result)
+        assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step10.status)
+        assertTrue("prints qu and qcu", step10.formulaWithValues.contains("qu =") && step10.formulaWithValues.contains("qcu ="))
+        assertTrue("mirrors the Shear row", step10.isPass == r.safetyChecks.first { it.name == "Shear" }.isSafe)
+    }
+
+    @Test
+    fun `heel flexure row exists for every code with its own required area`() {
+        for (c in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
+            val heel = r.safetyChecks.first { it.name == "Heel Flexure" }
+            assertTrue("required area carried by the $c engine", heel.limit > 0.0)
+            assertTrue("provided covers required ($c)", heel.value + 1e-6 >= heel.limit)
+            assertEquals("mm\u00B2/m", heel.unit)
+        }
     }
 
     @Test

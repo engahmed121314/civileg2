@@ -551,7 +551,7 @@ class EngineeringDetailExpansionTest {
             height = 4.0, soilDensity = 18.0, frictionAngle = 30.0, surcharge = 10.0,
             fcu = 25.0, fy = 360.0, preferredDiameter = 16, code = DesignCode.ECP
         )
-        assertEquals("seven traceable steps expected (step 7 is the ECP stem anchorage check)", 7, r.calculationSteps.size)
+        assertEquals("ten traceable steps expected (step 7 is the ECP stem anchorage check, step 8 the heel top steel, step 9 the toe bottom steel, step 10 the stem shear)", 10, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("stability checks must be present", r.calculationSteps.any { it.title == "Overturning Stability" })
         assertEquals("step 7 is now the computed ECP anchorage check (this wall's 542 mm hooked embedment is short of the 640 mm floor)",

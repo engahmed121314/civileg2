@@ -2594,8 +2594,11 @@
     <string name="lbl_utilization">نسبة الاستغلال</string>
     <string name="lbl_concrete_volume">حجم الخرسانة</string>
     <string name="lbl_steel_weight">وزن الحديد</string>
-    <string name="rw_steel_schedule">وزن الحديد (جدول ثني الحديد، الحائط بالكامل)</string>
-    <string name="rw_steel_per_m">وزن الحديد (حديد الساق الرئيسي فقط، للمتر الطولي)</string>
+    <string name="rw_steel_schedule">وزن الحديد (أسياخ مصممة، جدول ثني الحديد، الحائط بالكامل)</string>
+    <string name="rw_steel_per_m">وزن الحديد (حديد الساق الرئيسي المصمم فقط، للمتر الطولي)</string>
+    <string name="bx_rw_schedule_steel" formatted="false">أسياخ مصممة من جدول التسليح</string>
+    <string name="bx_designed_bars" formatted="false">أسياخ مصممة</string>
+    <string name="bx_basis_not_recorded" formatted="false">أساس الحديد غير مسجل</string>
     <string name="lbl_fos_overturning">عامل أمان الانقلاب</string>
     <string name="lbl_fos_sliding">عامل أمان الانزلاق</string>
     <string name="lbl_cost">التكلفة</string>

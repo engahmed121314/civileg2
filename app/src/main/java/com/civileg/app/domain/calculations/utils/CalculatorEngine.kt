@@ -472,7 +472,9 @@ class CalculatorEngine @Inject constructor(
         // Geometry and bars the drawing needs, taken from the same values the engine designed with (mm). 0 / null = not recorded.
         val coverMm: Double = 0.0,
         val heelReinforcement: ReinforcementBar? = null,
-        val stemDistribution: ReinforcementBar? = null
+        val stemDistribution: ReinforcementBar? = null,
+        /** True when [steelWeight] sums designed bars (stem main, both faces, per m run); the bar schedule totals the whole wall. */
+        val steelIsDesigned: Boolean = false
     ) : Parcelable
 
     // SteelMemberResult moved to SteelEntities.kt
@@ -3067,6 +3069,7 @@ class CalculatorEngine @Inject constructor(
             parseBarSpec(res.stemMainRebar, res.stemMainRebarArea)
         }
         val baseBar = parseBarSpec(res.toeRebar, 0.0)
+        val heelBar = parseBarSpec(res.heelRebar, 0.0)
 
         // The steel that is DRAWN and printed is stemBar. The engine's own selection (selectBars: fewest bars, first diameter in its list) can be a
         // different arrangement (2 phi 28 = 1231.5 mm2) from the preferred-diameter one the sheet shows (6 phi 16 = 1206.4 mm2), and the safety row,
@@ -3081,6 +3084,8 @@ class CalculatorEngine @Inject constructor(
         fun checkUnit(name: String) = when (name) {
             "Bearing" -> "kPa"
             "Stem Flexure" -> "mm\u00B2/m"
+            "Heel Flexure" -> "mm\u00B2/m"
+            "Toe Flexure" -> "mm\u00B2/m"
             "Shear" -> "MPa"
             else -> ""   // OT FS and Sliding FS are dimensionless factors of safety
         }
@@ -3120,11 +3125,25 @@ class CalculatorEngine @Inject constructor(
         }
         val stemAnchorOk = checks.firstOrNull { it.name == "Stem Anchorage" }?.isSafe ?: true
 
+        // Heel top steel: the engine designs it (cantilever under the soil over the heel) and the schedule
+        // (BBS row 05) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
+        // engine's required area, exactly like the Stem Flexure row.
+        val heelProvided = heelBar.area.takeIf { it > 0.0 } ?: 0.0
+        checks += DesignSafetyCheck("Heel Flexure", heelProvided, res.heelAs, checkUnit("Heel Flexure"), heelProvided + 1e-6 >= res.heelAs)
+        val heelBarsOk = checks.firstOrNull { it.name == "Heel Flexure" }?.isSafe ?: true
+
+        // Toe bottom steel: the engine designs it from the bearing pressure under the toe and the schedule
+        // (BBS row 03) and the DXF sheet draw the same bars, so the row values the scheduled bars against the
+        // engine's required area, exactly like the Stem and Heel Flexure rows.
+        val toeProvided = baseBar.area
+        checks += DesignSafetyCheck("Toe Flexure", toeProvided, res.toeAs, checkUnit("Toe Flexure"), toeProvided + 1e-6 >= res.toeAs)
+        val toeBarsOk = checks.firstOrNull { it.name == "Toe Flexure" }?.isSafe ?: true
+
         // Utilisation = demand / capacity of the governing check, from the rows above (nothing new is assumed):
         // FS rows: target / FS; bearing and shear: value / limit; flexure: required / provided. Above 1.0 means a check fails.
         val utilisation = checks.maxOfOrNull {
             when (it.name) {
-                "OT FS", "Sliding FS", "Stem Flexure", "Stem Anchorage" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
+                "OT FS", "Sliding FS", "Stem Flexure", "Stem Anchorage", "Heel Flexure", "Toe Flexure" -> if (it.value > 0.0) it.limit / it.value else Double.POSITIVE_INFINITY
                 else -> if (it.limit > 0.0) it.value / it.limit else Double.POSITIVE_INFINITY
             }
         } ?: 0.0
@@ -3196,7 +3215,34 @@ class CalculatorEngine @Inject constructor(
                 result = "NOT ASSESSED", unit = "",
                 codeReference = ref,
                 status = StepStatus.WARNING
-            )
+            ),
+            CalculationStep(
+                stepNumber = 8, title = "Heel Top Steel",
+                formula = "Mu = wu x heel^2 / 2 (cantilever under the soil over the heel); As = Mu x 1e6 / (fyd x z)",
+                formulaWithValues = "Mu = ${"%.1f".format(res.heelMoment)} kNm/m; As,req = ${"%.0f".format(res.heelAs)} mm\u00B2/m (${if (res.heelAs > res.heelAsFlexure + 1e-6) "minimum steel governs; flexure needs ${"%.0f".format(res.heelAsFlexure)} mm\u00B2/m" else "flexure governs"}); provided ${heelBar.barString} per m = ${"%.0f".format(heelProvided)} mm\u00B2/m",
+                result = if (heelBarsOk) "OK" else "Increase heel steel", unit = "mm\u00B2/m",
+                codeReference = ref, isPass = heelBarsOk,
+                status = if (heelBarsOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+            ),
+            CalculationStep(
+                stepNumber = 9, title = "Toe Bottom Steel",
+                formula = "Mu from the bearing pressure under the toe (third-point trapezoid); As = Mu x 1e6 / (fyd x z)",
+                formulaWithValues = "Mu = ${"%.1f".format(res.toeMoment)} kNm/m; As,req = ${"%.0f".format(res.toeAs)} mm\u00B2/m (${if (res.toeAs > res.toeAsFlexure + 1e-6) "minimum steel governs; flexure needs ${"%.0f".format(res.toeAsFlexure)} mm\u00B2/m" else "flexure governs"}); provided ${baseBar.barString} per m = ${"%.0f".format(toeProvided)} mm\u00B2/m",
+                result = if (toeBarsOk) "OK" else "Increase toe steel", unit = "mm\u00B2/m",
+                codeReference = ref, isPass = toeBarsOk,
+                status = if (toeBarsOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+            ),
+            run {
+                val shearRow = checks.first { it.name == "Shear" }
+                CalculationStep(
+                    stepNumber = 10, title = "Stem Shear",
+                    formula = if (code == DesignCode.ECP) "qu = Vu/(b d) vs qcu = 0.16 x sqrt(fcu / gamma_c) (Eq 4-29)" else "Vu/(b d) vs phi Vc/(b d)",
+                    formulaWithValues = "qu = ${"%.3f".format(shearRow.value)} MPa vs qcu = ${"%.3f".format(shearRow.limit)} MPa",
+                    result = if (shearRow.isSafe) "OK" else "Shear capacity exceeded", unit = "MPa",
+                    codeReference = if (code == DesignCode.ECP) "ECP 203-2025 Eq 4-29" else ref, isPass = shearRow.isSafe,
+                    status = if (shearRow.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                )
+            }
         )
 
         return RetainingWallResult(
@@ -3204,7 +3250,7 @@ class CalculatorEngine @Inject constructor(
             stemTopThicknessMm = stemTopThick * 1000.0, baseThicknessMm = baseThick * 1000.0,
             toeLengthMm = toeLength * 1000.0, heelLengthMm = heelLength * 1000.0,
             stemReinforcement = stemBar, baseReinforcement = baseBar,
-            safetyChecks = checks, isSafe = res.isSafe && stemBarsOk && stemAnchorOk,
+            safetyChecks = checks, isSafe = res.isSafe && stemBarsOk && stemAnchorOk && heelBarsOk && toeBarsOk,
             concreteVolume = concreteVolume, steelWeight = steelWeight, cost = cost, code = code,
             factorOfSafetyOverturning = res.overturningFS, factorOfSafetySliding = res.slidingFS,
             // Rankine resultant per metre run, dry backfill (waterTableDepth is H + 1 above): 0.5*ka*gamma*H^2 + ka*q*H, the engine's paSoil + paSurcharge.
@@ -3215,8 +3261,9 @@ class CalculatorEngine @Inject constructor(
             calculationSteps = steps,
             // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
-            heelReinforcement = parseBarSpec(res.heelRebar, 0.0),
-            stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0)
+            heelReinforcement = heelBar,
+            stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0),
+            steelIsDesigned = true
         )
     }
 

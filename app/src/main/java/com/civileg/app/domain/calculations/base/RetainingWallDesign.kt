@@ -40,9 +40,17 @@ data class RetainingWallResult(
     val toeMoment: Double,
     val toeShear: Double,
     val toeRebar: String,
+    /** Required toe bottom steel, mm2/m, after the code's minimum-steel floor: the governing requirement. */
+    val toeAs: Double,
+    /** Toe bottom steel the moment alone needs, mm2/m, before the minimum-steel floor; toeAs above this means the minimum governs. */
+    val toeAsFlexure: Double,
     val heelMoment: Double,
     val heelShear: Double,
     val heelRebar: String,
+    /** Required heel top steel, mm2/m, after the code's minimum-steel floor: the governing requirement. */
+    val heelAs: Double,
+    /** Heel top steel the cantilever moment alone needs, mm2/m, before the minimum-steel floor; heelAs above this means the minimum governs. */
+    val heelAsFlexure: Double,
     val safetyChecks: List<WallSafetyCheck>,
     val codeNotes: List<String>
 )
