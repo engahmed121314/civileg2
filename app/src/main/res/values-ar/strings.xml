@@ -540,8 +540,8 @@
     <string name="save_design_in_project">حفظ في خزنة المشاريع</string>
     <string name="select_project">اختر المشروع</string>
     <string name="no_projects_available">لا توجد مشاريع متاحة</string>
-    <string name="safe_check">آمن ✓</string>
-    <string name="unsafe_check">غير آمن ✗</string>
+    <string name="safe_check">اجتاز الفحص (أولي)</string>
+    <string name="unsafe_check">لم يجتز الفحص ✗</string>
     <string name="safety_checks">فحوصات الأمان</string>
     <string name="status">الحالة</string>
     <string name="type">النوع</string>
@@ -952,7 +952,7 @@
     <string name="steel_bracing">تربيط X</string>
     <string name="steel_total_purlin_count">إجمالي الأعضاء: %d</string>
     <string name="steel_safe">آمن</string>
-    <string name="steel_fail">فشل</string>
+    <string name="steel_fail">غير مطابق</string>
     <string name="steel_recommendations">توصيات التصميم</string>
     <string name="steel_section_dictionary">قاموس القطاعات المعدنية</string>
     <string name="steel_design_code_metal">الكود الحاكم: ECP 205 / AISC 360 / SBC 306</string>
@@ -1365,7 +1365,7 @@
     <string name="frame_result_displacements">الإزاحات</string>
     <string name="frame_result_reactions">ردود الأفعال</string>
     <string name="frame_result_concrete_design">تصميم الخرسانة</string>
-    <string name="frame_result_steel_design">تصميم المعدني</string>
+    <string name="frame_result_steel_design">تصميم المنشآت المعدنية</string>
     <string name="frame_node_displacements">إزاحات العقد</string>
     <string name="frame_reactions">ردود أفعال الركائز</string>
     <string name="frame_internal_forces">القوى الداخلية</string>
@@ -1741,7 +1741,7 @@
     <string name="exec_approve_save">اعتماد وحفظ</string>
     <string name="exec_record_pour_title">تسجيل صب خرسانة</string>
     <string name="exec_element_id_label">رقم العنصر (مثل B1-L2)</string>
-    <string name="exec_slump_mm_label">الانهيار (mm)</string>
+    <string name="exec_slump_mm_label">الهبوط (مم)</string>
     <string name="exec_volume_m3_label">الحجم (m³)</string>
     <string name="exec_record_button">تسجيل</string>
     <string name="exec_site_engineer">مهندس الموقع</string>
@@ -1816,7 +1816,7 @@
     <string name="execution_approve_save">اعتماد وحفظ</string>
     <string name="execution_record_pour">تسجيل صب خرسانة</string>
     <string name="execution_element_id_hint">معرف العنصر (مثال B1-L2)</string>
-    <string name="execution_slump_hint">الهطول (مم)</string>
+    <string name="execution_slump_hint">الهبوط (مم)</string>
     <string name="execution_volume_hint">الحجم (م³)</string>
     <string name="execution_record">تسجيل</string>
     <string name="execution_inspection_format">فحص: %s</string>
@@ -3101,7 +3101,7 @@
     <string name="ed_tools">الأدوات:</string>
     <string name="ed_tool_footing">قاعدة</string>
     <string name="ed_tool_column">عمود</string>
-    <string name="ed_tool_slab">سقف</string>
+    <string name="ed_tool_slab">بلاطة</string>
     <string name="ed_tool_steel_beam">كمر ستيل</string>
     <string name="ed_tool_erase">مسح</string>
     <string name="ed_status_zoom">التكبير: %1$s× | الشبكة: %2$s</string>
