@@ -36,6 +36,7 @@ import com.civileg.app.db.DesignType
 import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
+import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.SteelSectionDrawing
@@ -665,6 +666,9 @@ private fun NodesTab(
     var editX by remember { mutableStateOf("") }
     var editY by remember { mutableStateOf("") }
     var editSupport by remember { mutableStateOf(SupportType.Free) }
+    var editTransCount by remember { mutableIntStateOf(0) }
+    var editTransWidth by remember { mutableStateOf("") }
+    val jointSettings by viewModel.settings.observeAsState(FrameAnalysisSettings())
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Header
@@ -682,6 +686,8 @@ private fun NodesTab(
                     editX = ""
                     editY = ""
                     editSupport = SupportType.Free
+                    editTransCount = 0
+                    editTransWidth = ""
                     editingNode = null
                     showAddDialog = true
                 },
@@ -737,6 +743,9 @@ private fun NodesTab(
                         editX = node.x.toString()
                         editY = node.y.toString()
                         editSupport = node.support
+                        val tb = jointSettings.jointTransverseBeams.firstOrNull { it.nodeId == node.id }
+                        editTransCount = tb?.count ?: 0
+                        editTransWidth = tb?.widthMm?.let { if (it > 0) it.toString() else "" } ?: ""
                         showAddDialog = true
                     }) {
                         Icon(Icons.Default.Edit, stringResource(R.string.frame_edit), modifier = Modifier.size(18.dp), tint = Color(0xFF1565C0))
@@ -779,6 +788,35 @@ private fun NodesTab(
                             AppText(st.displayName, fontSize = 13.sp)
                         }
                     }
+                    if (editingNode != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AppText(stringResource(R.string.frame_joint_transverse_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        AppText(stringResource(R.string.frame_joint_transverse_hint), fontSize = 11.sp, color = Color.Gray)
+                        Row {
+                            val labels = listOf(
+                                R.string.frame_joint_transverse_none,
+                                R.string.frame_joint_transverse_one,
+                                R.string.frame_joint_transverse_both
+                            )
+                            for ((n, res) in labels.withIndex()) {
+                                FilterChip(
+                                    selected = editTransCount == n,
+                                    onClick = { editTransCount = n },
+                                    label = { AppText(stringResource(res), fontSize = 12.sp) },
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                            }
+                        }
+                        if (editTransCount > 0) {
+                            OutlinedTextField(
+                                value = editTransWidth, onValueChange = { editTransWidth = it },
+                                label = { AppText(stringResource(R.string.frame_joint_transverse_width)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
+                    }
                 }
             },
             confirmButton = {
@@ -791,6 +829,9 @@ private fun NodesTab(
                         val y = editY.toDoubleOrNull() ?: return@AppButton
                         if (editingNode != null) {
                             viewModel.updateNode(editingNode!!.id, x, y, editSupport)
+                            viewModel.setJointTransverseBeams(
+                                editingNode!!.id, editTransCount, editTransWidth.toDoubleOrNull() ?: 0.0
+                            )
                         } else {
                             viewModel.addNode(x, y, editSupport)
                         }
@@ -1394,7 +1435,9 @@ private fun ResultsTab(
         selectedMemberId = selectedMemberId,
         nodes = nodes,
         members = members,
-        combinations = settings.loadCombinations
+        combinations = settings.loadCombinations,
+        settings = settings,
+        onJointTypeChange = { viewModel.setJointLoadingType(it) }
     )
 }
 
@@ -1406,7 +1449,9 @@ private fun ResultsTab(
     selectedMemberId: Int?,
     nodes: List<FrameNode>,
     members: List<FrameMember>,
-    combinations: List<LoadCombinationFrame> = emptyList()
+    combinations: List<LoadCombinationFrame> = emptyList(),
+    settings: FrameAnalysisSettings = FrameAnalysisSettings(),
+    onJointTypeChange: (JointLoadingType) -> Unit = {}
 ) {
     if (result == null || !result.hasResults) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1503,6 +1548,9 @@ private fun ResultsTab(
 
         // === Concrete Design Results ===
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
+            item {
+                JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
+            }
             items(concreteResults) { cr ->
                 Card(
                     modifier = Modifier
@@ -1802,6 +1850,82 @@ private fun FramePillBar(
                     label = { AppText(stringResource(R.string.frame_export_pdf), fontSize = 12.sp) },
                     leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// Joints card: classification (Table 6-15) and joint shear (Eq 6-57, 6-58)
+// ============================================================================
+@Composable
+private fun JointsCard(
+    result: FrameAnalysisResult,
+    concreteResults: List<ConcreteMemberDesignResult>,
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    settings: FrameAnalysisSettings,
+    onJointTypeChange: (JointLoadingType) -> Unit
+) {
+    val joints = JointClassifier.classifyAll(nodes, members, settings.jointLoadingType, settings.jointTransverseBeams)
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F8E9))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_joints_title), fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            AppText(stringResource(R.string.frame_joint_type_label), fontSize = 12.sp)
+            Row {
+                FilterChip(
+                    selected = settings.jointLoadingType == JointLoadingType.TypeI,
+                    onClick = { onJointTypeChange(JointLoadingType.TypeI) },
+                    label = { AppText(stringResource(R.string.frame_joint_type_i), fontSize = 12.sp) },
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                FilterChip(
+                    selected = settings.jointLoadingType == JointLoadingType.TypeII,
+                    onClick = { onJointTypeChange(JointLoadingType.TypeII) },
+                    label = { AppText(stringResource(R.string.frame_joint_type_ii), fontSize = 12.sp) }
+                )
+            }
+            if (settings.jointLoadingType == JointLoadingType.TypeII) {
+                AppText(stringResource(R.string.frame_joint_type_ii_note), fontSize = 11.sp, color = Color(0xFFE65100))
+            }
+            AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_joint_quc_zero), fontSize = 11.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_joint_app_grouping), fontSize = 11.sp, color = Color.Gray)
+            for (j in joints) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                val level = stringResource(if (j.columnContinuesAbove) R.string.frame_joint_floor else R.string.frame_joint_roof)
+                val conf = stringResource(
+                    when (j.confinement) {
+                        JointConfinement.FourSides -> R.string.frame_joint_conf_four
+                        JointConfinement.ThreeSides -> R.string.frame_joint_conf_three
+                        JointConfinement.Other -> R.string.frame_joint_conf_other
+                    }
+                )
+                val type = stringResource(
+                    if (j.loadingType == JointLoadingType.TypeI) R.string.frame_joint_type_i else R.string.frame_joint_type_ii
+                )
+                AppText(
+                    stringResource(R.string.frame_joint_node_fmt, j.nodeId) + " - " + level + " - " + conf + " - " + type,
+                    fontWeight = FontWeight.Bold, fontSize = 12.sp
+                )
+                AppText(stringResource(R.string.frame_joint_kj_fmt, j.kj), fontSize = 12.sp)
+                val sc = JointClassifier.shearCheck(j, nodes, members, concreteResults, result.loadEnvelopes, settings.designCode)
+                if (!sc.assessed) {
+                    AppText(stringResource(R.string.frame_joint_not_assessed, sc.notAssessedReason), fontSize = 12.sp, color = Color(0xFFE65100))
+                } else {
+                    AppText(stringResource(R.string.frame_joint_demand_fmt, sc.demand57aKn, sc.demand57bKn, sc.demandKn), fontSize = 12.sp)
+                    AppText(stringResource(R.string.frame_joint_capacity_fmt, sc.capacityKn, sc.bjMm, sc.ajMm2), fontSize = 12.sp)
+                    AppText(
+                        stringResource(R.string.frame_joint_util_fmt, sc.utilization),
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        color = if (sc.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
+                    )
+                }
             }
         }
     }
