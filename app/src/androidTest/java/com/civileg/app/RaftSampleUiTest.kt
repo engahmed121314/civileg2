@@ -79,7 +79,9 @@ class RaftSampleUiTest {
             k.export("3-ecp-prompt", k.R_("export_pdf"))
         }
         k.step("4-sbc") {
-            k.tapClickable(k.L("Saudi Code")); design("4")
+            k.tapClickable(k.L("Saudi Code"))
+            // Switching from ECP to SBC clears the strength field (cube vs cylinder, no conversion): enter f'c 25 again.
+            k.setField("f'c (cylinder) (MPa)", "25"); design("4")
             k.expect("4", "M+ 128 / M- 600 kN.m", "SBC 304-CR-2018: a mat foundation is designed per 13.3.4")
             k.expectAbsent("4", "Rigidity (ECP 203-2025 6-7-3-2)")
         }

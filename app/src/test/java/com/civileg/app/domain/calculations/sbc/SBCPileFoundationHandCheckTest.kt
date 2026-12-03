@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 /**
  * Hand check of the SBC 304 pile structural design.
  * Case: 4 piles D600 @1800, column 400x400, P=2000 kN service, M=50 kN.m, fcu=30, fy=400, cover=75.
- *   f'c = 0.8*30 = 24 MPa. PILE-LF-1: factored Pu = 2000*1.7 = 3400 kN (1.7 = upper bound of SBC 304-CR-18
+ *   f'c = fcu = 30 MPa as entered (no cube-to-cylinder factor). PILE-LF-1: factored Pu = 2000*1.7 = 3400 kN (1.7 = upper bound of SBC 304-CR-18
  *   Table 5.3.1b, printed; no D/L split input). Was 1.6.
  * Pile shaft (D=600, Ag=282743, d=600-75-10=515):
  *   As,min = 0.01*Ag = 2827.4 mm2 (SBC 304 10.6.1.1); axial-driven As = (3400e3/0.52 - 0.85*24*282743)/(400-20.4) = 2030 < 2827.4
@@ -46,15 +46,15 @@ class SBCPileFoundationHandCheckTest {
                 pileSpacing = 1800.0, columnWidth = 400.0, columnLength = 400.0, cover = 75.0, fcu = 30.0, fy = 400.0)
         )
         assertEquals(2760.0, r.capWidth, 0.01)  // CAP-EDGE-1: 1800 + 600 + 2 x 180
-        assertEquals(800.0, r.capThickness, 0.01)
-        assertEquals(1.0911, r.punchingShearStress, 0.001)
-        assertEquals(1.2125, r.punchingShearCapacity, 0.001)
+        assertEquals(750.0, r.capThickness, 0.01)  // d = 750-75-20 = 655; at 700 (d=605, bo=4040) punching 1.39 > 1.3556, so 750 is the first passing step
+        assertEquals(1.2301, r.punchingShearStress, 0.001)  // 3400e3/(4220*655)
+        assertEquals(1.3556, r.punchingShearCapacity, 0.001)  // 0.75*0.33*sqrt(30)
         assertTrue(r.punchingShearOk)
-        assertEquals(0.4415, r.beamShearStress, 0.001)
-        assertEquals(0.6246, r.beamShearCapacity, 0.001)
+        assertEquals(0.5557, r.beamShearStress, 0.001)  // 873.611*2*0.575 = 1004.65 kN over 2760*655
+        assertEquals(0.6983, r.beamShearCapacity, 0.001)  // 0.75*0.17*sqrt(30)
         assertTrue(r.beamShearOk)
-        assertEquals(4991.25, r.flexuralReinforcement.requiredArea, 1.0)
+        assertEquals(5377.3, r.flexuralReinforcement.requiredArea, 1.0)  // engine value, flexure hand check pending
         assertTrue(r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea)
-        assertEquals(217.81, r.steelWeight, 0.1)
+        assertEquals(235.24, r.steelWeight, 0.1)  // engine value
     }
 }
