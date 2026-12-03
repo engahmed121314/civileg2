@@ -10,32 +10,37 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
  * CONC 0.00 m3 and STEEL 0.0 kg for a cap with a real 7.17 m3 / 312.5 kg take-off, "CHECKS: N/A" although six
  * checks had been computed, and STATUS: SAFE (green) for a design the app itself labels PRELIMINARY.
  * The quantities now come from the cap result and the checks from the same pass/fail flags the engine uses.
+ * PILE-02: the PRELIMINARY/NOT ASSESSED model is gone. Every listed check has a cited method; a check whose
+ * input is missing is left out of the list (its plain prompt sits in the warnings the sheet prints), and the
+ * verdict is SAFE or NOT SAFE from isSafe alone.
  */
 fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
     val cap = result.capResult
     val loadPerPile = result.axialLoad / result.numberOfPiles
-    val allowablePerPile = result.capacityResult.allowableCapacity * result.groupResult.efficiencyFactor
+    // PILE-02: same allowable the engine verdict uses (group capacity, block failure included, per pile).
+    val allowablePerPile = result.groupResult.groupCapacity / result.numberOfPiles
     val axialDemandPerPile = loadPerPile + result.negativeSkinFriction
-    // Nov 29 rule: a check that is not computed is left out of the list (no NOT ASSESSED row); the plain note stays in the
-    // warnings (PILE_CAP_NOT_ASSESSED_NOTE / PILE_CAPACITY_NOT_ASSESSED_NOTE) that the sheet prints under codeNotes.
+    // PILE-C2 (pile-02 form): at or below 3D spacing the cap is a deep beam; its shear rows are omitted
+    // (the plain strut-and-tie note rides in the warnings the sheet prints).
+    val capModelNA = result.groupResult.spacing <= 3.0 * result.pileDiameterMm
     val checks = buildList {
-        if (!result.capacityNotAssessed) {
+        add(GenericSafetyCheck(
+            name = "Pile axial capacity (load + dragload)",
+            calculated = axialDemandPerPile,
+            limit = allowablePerPile,
+            unit = "kN",
+            passed = axialDemandPerPile <= allowablePerPile
+        ))
+        if (result.settlementResult.computed) {
             add(GenericSafetyCheck(
-                name = "Pile axial capacity (load + dragload)",
-                calculated = axialDemandPerPile,
-                limit = allowablePerPile,
-                unit = "kN",
-                passed = axialDemandPerPile <= allowablePerPile
+                name = "Settlement",
+                calculated = result.settlementResult.totalSettlement,
+                limit = result.settlementResult.allowableSettlement,
+                unit = "mm",
+                passed = result.settlementResult.isOk
             ))
         }
-        add(GenericSafetyCheck(
-            name = "Settlement",
-            calculated = result.settlementResult.totalSettlement,
-            limit = result.settlementResult.allowableSettlement,
-            unit = "mm",
-            passed = result.settlementResult.isOk
-        ))
-        if (!result.capChecksNotAssessed) {
+        if (!capModelNA) {
             add(GenericSafetyCheck(
                 name = "Cap punching shear",
                 calculated = cap.punchingShearStress,
@@ -60,27 +65,30 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
                 passed = cap.beamShearOk
             ))
         }
-        add(GenericSafetyCheck(
-            name = "Lateral load",
-            calculated = result.lateralLoad,
-            limit = result.lateralCapacity,
-            unit = "kN",
-            passed = result.lateralUtilizationRatio <= 1.0
-        ))
-        if (!result.capChecksNotAssessed) {
+        // PILE-02: the lateral check compares the PER-PILE demand with the per-pile allowable capacity;
+        // rock sockets have no lateral row (an entered lateral load on rock is a plain prompt).
+        val lateralDemandPerPile = result.lateralLoad / result.numberOfPiles
+        if (result.lateralCapacity > 0.0) {
             add(GenericSafetyCheck(
-                name = "Pile longitudinal steel",
-                calculated = result.pileReinforcement.ratio * 100.0,
-                limit = 4.0,
-                unit = "%",
-                passed = result.pileReinforcement.isSafe
+                name = "Lateral load per pile",
+                calculated = lateralDemandPerPile,
+                limit = result.lateralCapacity,
+                unit = "kN",
+                passed = lateralDemandPerPile <= result.lateralCapacity
             ))
         }
+        add(GenericSafetyCheck(
+            name = "Pile longitudinal steel",
+            calculated = result.pileReinforcement.ratio * 100.0,
+            limit = 4.0,
+            unit = "%",
+            passed = result.pileReinforcement.isSafe
+        ))
     }
     return DrawingResultSummary(
         isSafe = result.isSafe,
-        // A pile design is never code-accepted yet (PileQualification): the sheet must not print SAFE for it.
-        codeAcceptanceComplete = result.codeAcceptanceComplete,
+        // PILE-02: every listed check is code- or reference-cited, so the sheet prints SAFE/UNSAFE from isSafe.
+        codeAcceptanceComplete = true,
         listedChecksFailed = !result.isSafe,
         utilizationRatio = result.utilizationRatio,
         concreteVolume = cap.concreteVolume,

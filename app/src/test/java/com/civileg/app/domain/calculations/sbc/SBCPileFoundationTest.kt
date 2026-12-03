@@ -19,7 +19,7 @@ import org.junit.Test
  *  - designPileCap: pile cap structural design
  *  - calculateSettlement: settlement estimation
  *  - checkGroupEfficiency: pile group efficiency
- *  - calculateLateralCapacity: Broms method
+ *  - calculateLateralCapacity: limit-equilibrium method (FHWA GEC-9 6.5)
  *  - calculateNegativeSkinFriction: negative skin friction
  *  - designPileReinforcement: structural design
  *  - InputGuard validation
@@ -157,7 +157,8 @@ class SBCPileFoundationTest {
 
     @Test
     fun `settlement - typical inputs produce valid result`() {
-        val result = engine.calculateSettlement(typicalInput())
+        // PILE-02: settlement needs the entered soil modulus and limit (0 = not entered, plain prompt).
+        val result = engine.calculateSettlement(typicalInput().copy(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
         assertTrue("Total settlement should be non-negative", result.totalSettlement >= 0)
         assertTrue("Allowable settlement should be positive", result.allowableSettlement > 0)
     }

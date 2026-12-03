@@ -142,20 +142,26 @@ class ACIPileFoundationTest {
     }
 
     // ---------------------------------------------------------------
-    // 4. CHARACTERIZATION: rock socket + water table correction
+    // 4. VERIFIED: rock socket capacity (FHWA GEC-10, NHI-18-024, 10.3.5.3)
     // ---------------------------------------------------------------
 
     @Test
-    fun `characterization rock socket capacity`() {
-        // Qs = 0.2*cu*pi*D*embedment; Qb = 5*cu*pi*D^2/4 (cu used as rock strength)
+    fun `verified rock socket capacity`() {
+        // PILE-02 hand check, "normal" socket: fSN = pa*C*sqrt(qu/pa) (Eq 10-21, C = 1.0, pa = 101.325 kPa),
+        // qBN = Ncr* x qu = 2.5 x qu (Eq 10-23). The cu input is the intact rock strength qu (2000 kPa,
+        // below the concrete-strength cap at fcu 30 MPa), the socket length is the entered embedment.
+        //   fSN = 101.325 * sqrt(2000/101.325) = 101.325 * 4.443108 = 450.158 kPa
+        //   Qs  = 450.158 * (pi*0.6) * 1.5 = 1272.81 kN
+        //   Qb  = 2.5 * 2000 * (pi*0.6^2/4) = 5000 * 0.282743 = 1413.72 kN
+        // The old 0.2 x cu shaft and 5 x cu base factors had no printed source and are removed.
         val input = PileInput(
             pileType = PileType.BORED, pileDiameter = 600.0, pileLength = 8.0,
             soilType = SoilType.ROCK, cu = 2000.0, embedmentDepth = 1.5,
             waterTableDepth = 8.0, safetyFactor = 3.0, axialLoad = 0.0
         )
         val r = engine.calculatePileCapacity(input)
-        assertClose(0.2 * 2000.0 * PI * 0.6 * 1.5, r.shaftResistance, "Qs rock")
-        assertClose(2000.0 * 5.0 * PI * 0.36 / 4.0, r.endBearingResistance, "Qb rock")
+        assertClose(1272.81, r.shaftResistance, "Qs rock")
+        assertClose(1413.72, r.endBearingResistance, "Qb rock")
     }
 
     // ---------------------------------------------------------------
@@ -233,28 +239,32 @@ class ACIPileFoundationTest {
     }
 
     // ---------------------------------------------------------------
-    // 6. CHARACTERIZATION: group efficiency (Converse-Labarre variant)
+    // 6. VERIFIED: group efficiency + block failure (FHWA GEC-12 7.2.2)
     // ---------------------------------------------------------------
 
     @Test
-    fun `verified group efficiency is standard Converse-Labarre`() {
-        // Owner decision 2026-11-21 (CLAUSE_LOG P-07): standard
-        // Converse-Labarre, eta = 1 - theta*((m-1)*nc + (nc-1)*m)/(90*m*nc),
-        // theta = atan(d/s) in degrees. For 3x3 at s = 3d:
-        //   theta = atan(1/3) = 18.4349 deg
-        //   eta = 1 - 18.4349 * 12 / 810 = 0.726890
+    fun `verified group efficiency follows the GEC-12 rules`() {
+        // PILE-02 hand check (defaults: BORED, D 600 mm, L 15 m, clay cu 50 kPa, SF 3.0):
+        // single Q_ult = 494.8008 + 127.2345 = 622.0353 kN (see PileBookGeotechSharedHandCheckTest).
+        // Bored piles in clay keep eta = 1.0 (GEC-12 7.2.2.2; the 0.65-at-2.5D reduction is only for
+        // driven piles in clay softer than 2 ksf with the cap not in firm contact).
+        // 3x3 at 3D: block B = Z = 2*1.8 + 0.6 = 4.2 m; Nc = 5(1 + 15/21)(1 + 4.2/21) = 10.29 -> 9;
+        //   Rng = 2*15*8.4*50 + 4.2*4.2*50*9 = 12600 + 7938 = 20538 kN > 9 x 622.0353 = 5598.318,
+        //   so the eta path governs: group = 5598.318 / 3 = 1866.106 kN, reported eta = 1.0.
         val r = engine.checkGroupEfficiency(
             PileGroupInput(numberOfPiles = 9, pileDiameter = 600.0, spacing = 3.0)
         )
-        assertEquals(0.726890, r.efficiencyFactor, 0.002)
+        assertEquals(1.0, r.efficiencyFactor, 0.002)
+        assertEquals(1866.106, r.groupCapacity, 0.01)
         assertTrue(r.pattern.startsWith("3×3"))
         assertEquals(9, r.numberOfPiles)
 
-        // 2x2 at s = 3d: eta = 1 - 18.4349 * 4 / 360 = 0.795168
+        // 2x2 at 3D: block 9792 kN does not govern; group = 4 x 622.0353 / 3 = 829.380 kN.
         val r2 = engine.checkGroupEfficiency(
             PileGroupInput(numberOfPiles = 4, pileDiameter = 600.0, spacing = 3.0)
         )
-        assertEquals(0.795168, r2.efficiencyFactor, 0.002)
+        assertEquals(1.0, r2.efficiencyFactor, 0.002)
+        assertEquals(829.380, r2.groupCapacity, 0.01)
     }
 
     // ---------------------------------------------------------------
