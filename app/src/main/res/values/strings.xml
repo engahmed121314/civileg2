@@ -2594,6 +2594,7 @@
     <string name="check_sliding_fs">Sliding FS</string>
     <string name="check_bearing">Bearing</string>
     <string name="check_stem_flexure">Stem Flexure</string>
+    <string name="check_flexure">Flexure</string>
     <string name="check_shear">Shear</string>
     <string name="check_one_way_shear">One-Way Shear</string>
     <string name="check_punching_shear">Punching Shear</string>
