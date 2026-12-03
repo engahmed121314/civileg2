@@ -28,7 +28,8 @@ import kotlin.math.*
 class ECPPileFoundation : PileFoundationDesign {
 
     companion object {
-        // Material partial safety factors (ECP 203)
+        // Material partial safety factors (ECP 203) - the flat values; the shaft design scales them by
+        // the eccentricity brace of 3-2-1-2 case (ب) inside designPileReinforcement.
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0       // kN/m³
@@ -153,6 +154,18 @@ class ECPPileFoundation : PileFoundationDesign {
         if (pileReinforcement.minRatioApplied) codeNotes.add(
             "Pile longitudinal minimum 0.5% of the gross section applied: an app value, not an ECP 203-2025 clause"
         )
+        // The shaft material factors carry the 3-2-1-2 case (ب) eccentricity brace; the page says what was applied.
+        if (pileReinforcement.gammaBrace > 1.0) {
+            codeNotes.add(
+                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat".format(
+                    1.5 * pileReinforcement.gammaBrace, 1.15 * pileReinforcement.gammaBrace, pileReinforcement.gammaBrace
+                )
+            )
+        } else {
+            codeNotes.add(
+                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203-2025 3-2-1-2 case (ب) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
+            )
+        }
 
         // 8. Overall checks and utilisation (PILE-UTIL-1).
         // Every ratio below is demand / capacity for ONE pile. The old utilisation was
@@ -935,8 +948,21 @@ class ECPPileFoundation : PileFoundationDesign {
         val Nu = axialLoad * 1000.0 * lf  // factored axial load, N
         val Mu = moment * 1e6 * lf         // factored moment, N.mm
 
-        // Eccentricity
-        val e = if (Nu > 0) abs(Mu) / Nu else 0.0  // mm
+        // ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b: under axial load with bending the material
+        // factors grow as the eccentricity shrinks (a compression-dominated section is governed by
+        // the concrete, so the factors rise toward the pure-axial values):
+        //   gamma_c = 1.5  x max(7/6 - (e/t)/3, 1)
+        //   gamma_s = 1.15 x max(7/6 - (e/t)/3, 1)
+        // The demand eccentricity e = max(Mu, Pu x e_min)/Pu is used as entered: the demand moment is
+        // the conservative choice. e/t is floored at 0.05 (the minimum eccentricity), Pu = 0 keeps the
+        // flat factors, and t is the bending-direction dimension (the pile diameter here). The shear
+        // factors are left flat.
+        val gammaBrace = if (Nu > 0) {
+            val eOverT = maxOf(abs(Mu) / Nu / D, 0.05)
+            maxOf(7.0 / 6.0 - eOverT / 3.0, 1.0)
+        } else 1.0
+        val gammaC = GAMMA_C * gammaBrace
+        val gammaS = GAMMA_S * gammaBrace
 
         // Check if the section is compression-controlled or tension-controlled
         // Using simplified interaction approach per ECP 203
@@ -948,12 +974,12 @@ class ECPPileFoundation : PileFoundationDesign {
         val dPrime = PILE_COVER + 10.0  // mm
 
         // Concrete contribution
-        val concreteCapacity = 0.45 * fcu * Ag / GAMMA_C  // N
+        val concreteCapacity = 0.45 * fcu * Ag / gammaC  // N
 
         // Required steel area
         val leverArm = (d - dPrime).coerceAtLeast(50.0)  // mm
         val steelDemand = (abs(Mu) - concreteCapacity * leverArm / 2.0).coerceAtLeast(0.0)
-        val asRequired = steelDemand / (fy / GAMMA_S * leverArm)
+        val asRequired = steelDemand / (fy / gammaS * leverArm)
 
         // Minimum reinforcement: app value 0.5% Ag (not a located ECP clause)
         val asMin = MIN_LONGITUDINAL_RATIO * Ag
@@ -994,7 +1020,8 @@ class ECPPileFoundation : PileFoundationDesign {
             tiesSpacing = tiesSpacing,
             isSafe = isSafe,
             ratio = ratio,
-            minRatioApplied = asRequired < asMin
+            minRatioApplied = asRequired < asMin,
+            gammaBrace = gammaBrace
         )
     }
 
