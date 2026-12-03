@@ -147,23 +147,9 @@ class FlatSlabViewModel @Inject constructor(
                 else -> "ECP 203-2025"
             },
             concreteLabel = if (lastCode == DesignCode.ECP)
-                "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)",
-            // The schedule is part of the sheet, so the DXF file, the PDF drawing page and the
-            // app's DXF view all show it. DxfExporter's appended block is not used here.
-            bbsEntries = flatSlabBbsEntries(res, input)
+                "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)"
         )
     }
-
-    /** Real schedule rows from BbsGenerator; empty when the code's bar-length rules are not implemented. */
-    private fun flatSlabBbsEntries(
-        res: com.civileg.app.domain.FlatSlabResult,
-        input: FlatSlabInput
-    ): List<com.civileg.app.domain.calculations.utils.BbsEntry> = runCatching {
-        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs(
-            "FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth,
-            input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP
-        )
-    }.getOrDefault(emptyList())
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
@@ -172,9 +158,12 @@ class FlatSlabViewModel @Inject constructor(
             drawing = buildDxfDrawing(),
             baseName = "FlatSlab",
             scope = viewModelScope,
-            // The schedule is drawn on the sheet itself (FlatSlabDxfSheet), so the exporter must
-            // not append a second copy below the border.
-            bbsEntries = emptyList(),
+            bbsEntries = run {
+                val r = _result.value; val i = lastInput
+                if (r == null || i == null) emptyList() else runCatching {
+                    com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", r, i.lx, i.ly, i.clearCover, i.columnWidth, i.columnDepth, i.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP)
+                }.getOrDefault(emptyList())
+            },
             onComplete = onComplete
         )
     }

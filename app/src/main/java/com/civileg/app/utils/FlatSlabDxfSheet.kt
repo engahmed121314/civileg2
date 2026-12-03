@@ -4,7 +4,6 @@ import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.RebarResult
-import com.civileg.app.domain.calculations.utils.BbsEntry
 
 /**
  * FlatSlabDxfSheet — the flat slab "typical designed panel" sheet as a [DxfDrawable].
@@ -39,14 +38,12 @@ object FlatSlabDxfSheet {
     private const val LAYER_AXIS = "AXIS"
     private const val LAYER_TEXT = "TEXT"
     private const val LAYER_DIM = "DIMENSIONS"
-    private const val LAYER_BBS = "0_BBS_TABLE"
 
     fun typicalPanelSheet(
         input: FlatSlabInput,
         res: FlatSlabResult,
         codeLabel: String,
-        concreteLabel: String,
-        bbsEntries: List<BbsEntry> = emptyList()
+        concreteLabel: String
     ): DxfDrawable = DxfDrawable { ex ->
         val lx = input.lx
         val ly = input.ly
@@ -331,99 +328,9 @@ object FlatSlabDxfSheet {
             ex.addText(planX0, 2050.0 - i * 250.0, line, noteH, LAYER_TEXT)
         }
 
-        // ── Bar bending schedule, on the sheet under the design notes ────────
-        // DxfExporter's appendBbsTable writes at a fixed y below the drawing, which on a framed
-        // sheet lands outside the border, and the PDF drawing bitmap is rendered from the drawing
-        // without entries, so it carried no schedule at all. Drawing it here keeps the DXF file,
-        // the PDF drawing page and the app's DXF view on one sheet.
-        val bbsTop = -800.0
-        val bbsRowH = 300.0
-        if (bbsEntries.isNotEmpty()) drawBbsSchedule(ex, bbsEntries, planX0, bbsTop, bbsRowH)
-
         // ── Sheet frame over the full content ────────────────────────────────
         val contentW = secX0 + lx + 900.0
         val contentH = planTop + 1600.0
-        // The schedule must sit inside the border, so grow the frame downwards when it is drawn.
-        val pad = (maxOf(contentW, contentH) * 0.08).coerceIn(40.0, 260.0)
-        val titleBlockH = (contentW * 0.55).coerceIn(150.0, 2100.0) * 0.28
-        val frameBottomDefault = -pad - titleBlockH - 40.0
-        val bbsBottom = bbsTop - bbsRowH * (2 + bbsEntries.size) - 420.0
-        val extraBottom = if (bbsEntries.isEmpty()) 0.0 else maxOf(0.0, frameBottomDefault - (bbsBottom - 150.0))
-        ex.addSheetFrame(
-            contentW, contentH, "FLAT SLAB PANEL", "$codeLabel - ${input.panelType.displayName}",
-            extraBottom = extraBottom
-        )
-    }
-
-    /**
-     * Bar bending schedule table, same columns and row order as [DxfExporter]'s appended block,
-     * drawn at a position on the sheet instead of below it. Rows come from BbsGenerator.
-     */
-    private fun drawBbsSchedule(
-        ex: DxfExporter,
-        entries: List<BbsEntry>,
-        x0: Double,
-        top: Double,
-        rowH: Double
-    ) {
-        val colWidths = doubleArrayOf(1200.0, 900.0, 900.0, 900.0, 800.0, 1600.0, 1400.0)
-        val totalW = colWidths.sum()
-        val headers = listOf("Member", "Bar Mark", "Dia (mm)", "Shape", "Qty", "Length/bar (mm)", "Total (kg)")
-        val tableBottom = top - rowH * (2 + entries.size)
-
-        // Banner
-        ex.addPolyline(
-            listOf(x0 to top, x0 + totalW to top, x0 + totalW to top - rowH, x0 to top - rowH),
-            LAYER_BBS, closed = true
-        )
-        ex.addText(x0 + 60.0, top - rowH + 45.0, "BAR BENDING SCHEDULE (BBS)", 210.0, LAYER_BBS)
-
-        // Column headers
-        var cx = x0
-        headers.forEachIndexed { i, h ->
-            ex.addText(cx + 30.0, top - 2 * rowH + 60.0, h, 140.0, LAYER_BBS)
-            cx += colWidths[i]
-        }
-
-        // Rows
-        entries.forEachIndexed { r, entry ->
-            val rowBottom = top - rowH * (3 + r)
-            val cells = listOf(
-                entry.memberMark,
-                entry.barMark,
-                "${entry.diameter}",
-                "Code ${entry.shapeCode}",
-                "${entry.count}",
-                String.format(java.util.Locale.US, "%.0f", entry.totalLengthPerBar),
-                String.format(java.util.Locale.US, "%.2f", entry.totalWeightKg)
-            )
-            var cellX = x0
-            cells.forEachIndexed { i, cell ->
-                ex.addText(cellX + 30.0, rowBottom + 60.0, cell, 130.0, LAYER_BBS)
-                cellX += colWidths[i]
-            }
-            ex.addLine2D(x0, rowBottom, x0 + totalW, rowBottom, LAYER_BBS)
-        }
-
-        // Outer border and column dividers
-        ex.addPolyline(
-            listOf(x0 to top, x0 + totalW to top, x0 + totalW to tableBottom, x0 to tableBottom),
-            LAYER_BBS, closed = true
-        )
-        var divX = x0
-        for (w in colWidths) {
-            divX += w
-            ex.addLine2D(divX, top - rowH, divX, tableBottom, LAYER_BBS)
-        }
-        ex.addLine2D(x0, top - rowH, x0 + totalW, top - rowH, LAYER_BBS)
-        ex.addLine2D(x0, top - 2 * rowH, x0 + totalW, top - 2 * rowH, LAYER_BBS)
-
-        // Summary
-        val totalWeight = entries.sumOf { it.totalWeightKg }
-        ex.addText(
-            x0 + 60.0, tableBottom - 260.0,
-            "TOTAL STEEL WEIGHT = " + String.format(java.util.Locale.US, "%.2f", totalWeight) + " kg",
-            180.0, LAYER_BBS
-        )
+        ex.addSheetFrame(contentW, contentH, "FLAT SLAB PANEL", "$codeLabel - ${input.panelType.displayName}")
     }
 }
