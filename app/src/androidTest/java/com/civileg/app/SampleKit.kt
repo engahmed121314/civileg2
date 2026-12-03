@@ -74,6 +74,21 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList()).isEmpty())
             runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
     }
+    /**
+     * Test-delivery only, no assertion: after an export the share sheet of the previous case can still be the
+     * foreground window while the app's Compose tree stays queryable, so a tap goes to the sheet and never reaches
+     * the app. Press Back until the app's own window is in front again (never when the app is already in front,
+     * so it cannot leave the app).
+     */
+    fun settleForeground() {
+        repeat(6) {
+            val pkg = runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            if (pkg == null || pkg == context.packageName) return
+            runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+            android.os.SystemClock.sleep(700)
+        }
+        rule.waitForIdle()
+    }
     @Volatile var last = ""
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
@@ -203,11 +218,12 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         try {
             for (attempt in 1..2) {
                 if (attempt == 2) heal()
+                settleForeground()
                 tapClickable(button)
                 val deadline = System.currentTimeMillis() + waitMs / 2
                 while (System.currentTimeMillis() < deadline) {
                     val f = newFile(existing, ext)
-                    if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); return File(out, "$name.$ext") }
+                    if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); settleForeground(); return File(out, "$name.$ext") }
                     android.os.SystemClock.sleep(1000)
                 }
             }

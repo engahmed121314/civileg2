@@ -33,6 +33,7 @@ class CivilEGApplication : Application() {
 
         // Seed the synchronous default-design-code cache from persisted settings
         com.civileg.app.ui.DesignCodeStore.init(this)
+        com.civileg.app.trial.TrialQuota.init(this)
 
         // Initialize LocaleHelper with app context so enum displayName properties
         // can query the current language without needing a Context parameter.

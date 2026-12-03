@@ -23,6 +23,10 @@ object FrameDxfExporter {
         dimensions: List<Dimension> = emptyList(),
         layers: ModelerLayerVisibility = ModelerLayerVisibility()
     ): File {
+        // Free-trial limit: one drawing per file written.
+        if (!com.civileg.app.trial.TrialQuota.tryExport(com.civileg.app.trial.TrialKind.DRAWING)) {
+            throw com.civileg.app.trial.TrialEndedException(com.civileg.app.trial.TrialKind.DRAWING, com.civileg.app.trial.TrialQuota.endedMessage())
+        }
         val directory = context.getExternalFilesDir(null) ?: context.cacheDir
         val file = File(directory, "FrameModel_${System.currentTimeMillis()}.dxf")
         val content = FrameDxfBuilder.build(nodes, members, nodalLoads, memberLoads, slabs, dimensions, layers)

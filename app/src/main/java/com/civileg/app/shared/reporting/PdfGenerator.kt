@@ -192,7 +192,7 @@ object PdfGenerator {
         val fileName = "CivilEngPro_${designType}_${System.currentTimeMillis()}.pdf"
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, fileName)
 
-        val writer = PdfWriter(file)
+        val writer = com.civileg.app.trial.TrialQuota.pdfWriter(file)
         val pdf = PdfDocument(writer)
         val document = Document(pdf)
         val arabicFont = getArabicFont(context)
@@ -305,7 +305,7 @@ object PdfGenerator {
         val fileName = "SteelWarehouse_Full_Design_${System.currentTimeMillis()}.pdf"
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, fileName)
 
-        val writer = PdfWriter(file)
+        val writer = com.civileg.app.trial.TrialQuota.pdfWriter(file)
         val pdf = PdfDocument(writer)
         val document = Document(pdf)
         val arabicFont = getArabicFont(context)
@@ -484,7 +484,7 @@ object PdfGenerator {
         val fileName = "SteelSection_Analysis_${System.currentTimeMillis()}.pdf"
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, fileName)
 
-        val writer = PdfWriter(file)
+        val writer = com.civileg.app.trial.TrialQuota.pdfWriter(file)
         val pdf = PdfDocument(writer)
         val document = Document(pdf)
         val arabicFont = getArabicFont(context)
@@ -593,7 +593,7 @@ object PdfGenerator {
         val fileName = "CivilEngPro_BOQ_${System.currentTimeMillis()}.pdf"
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, fileName)
 
-        val document = Document(PdfDocument(PdfWriter(file)))
+        val document = Document(PdfDocument(com.civileg.app.trial.TrialQuota.pdfWriter(file)))
         val arabicFont = getArabicFont(context)
 
         createReportHeader(
@@ -644,7 +644,7 @@ object PdfGenerator {
         val fileName = "CivilEngPro_Estimation_${System.currentTimeMillis()}.pdf"
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, fileName)
 
-        val document = Document(PdfDocument(PdfWriter(file)))
+        val document = Document(PdfDocument(com.civileg.app.trial.TrialQuota.pdfWriter(file)))
         val arabicFont = getArabicFont(context)
 
         createReportHeader(
@@ -726,7 +726,7 @@ object PdfGenerator {
         val fileName = "CivilEG_Inventory_${System.currentTimeMillis()}.pdf"
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, fileName)
 
-        val document = Document(PdfDocument(PdfWriter(file)))
+        val document = Document(PdfDocument(com.civileg.app.trial.TrialQuota.pdfWriter(file)))
         val arabicFont = getArabicFont(context)
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
@@ -820,7 +820,7 @@ object PdfGenerator {
         val fileName = "Water_Level_Survey_${System.currentTimeMillis()}.pdf"
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, fileName)
 
-        val document = Document(PdfDocument(PdfWriter(file)))
+        val document = Document(PdfDocument(com.civileg.app.trial.TrialQuota.pdfWriter(file)))
         val arabicFont = getArabicFont(context)
 
         document.add(createStyledParagraph(title, arabicFont, 18f, isBold = true)

@@ -77,7 +77,7 @@ object FrameAnalysisPdfExporter {
     ): File {
         val file = File(context.getExternalFilesDir(null) ?: context.cacheDir, "FrameAnalysis_${System.currentTimeMillis()}.pdf")
         try {
-        val writer = PdfWriter(file)
+        val writer = com.civileg.app.trial.TrialQuota.pdfWriter(file)
         val pdfDoc = PdfDocument(writer)
         val document = Document(pdfDoc, PageSize.A4)
         document.setMargins(36f, 36f, 36f, 36f)

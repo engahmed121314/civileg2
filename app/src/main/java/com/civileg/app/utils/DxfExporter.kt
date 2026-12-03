@@ -213,6 +213,8 @@ class DxfExporter {
         outputPath: String,
         bbsEntries: List<BbsEntry> = emptyList()
     ): File? {
+        // Free-trial limit: one drawing per file written. Refused exports return null.
+        if (!com.civileg.app.trial.TrialQuota.tryExport(com.civileg.app.trial.TrialKind.DRAWING)) return null
         val content = renderToString(drawing, bbsEntries)
         return try {
             val file = File(outputPath)
