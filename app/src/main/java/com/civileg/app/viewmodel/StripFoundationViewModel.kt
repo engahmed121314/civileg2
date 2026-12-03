@@ -95,7 +95,13 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     } + " to complete the ECP 203-2025 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
                     StripFootingEngine.RigidStatus.NOT_REQUIRED -> ""
                 }
-            ) + res.notes
+            ) + res.notes,
+            // C-3: pass the solved code and grades through, or the sheet silently defaults to SBC and
+            // the ECP stock-split laps (and the over-32mm no-lap warning) never engage. The ECP path
+            // uses the cube strength fcu as entered; no cube-to-cylinder factor anywhere.
+            fyMpa = inp.fy,
+            fcuMpa = inp.fcu,
+            code = inp.code.name
         )
     }
 
