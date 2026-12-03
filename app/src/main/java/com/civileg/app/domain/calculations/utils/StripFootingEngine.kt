@@ -262,8 +262,8 @@ object StripFootingEngine {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * b * dLong / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * b * dLong / 1000.0
         }
-        val bottom = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, dLong, mBot / bM, FootingDirection.LONG)
-        val top = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, dLong, mTop / bM, FootingDirection.LONG)
+        val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mBot / bM, FootingDirection.LONG)
+        val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dLong, mTop / bM, FootingDirection.LONG)
         val longitudinal = Longitudinal(alpha, mBot, mTop, vMax, capLong, vMax <= capLong, bottom, top, dLong)
 
         // 3. Transverse cantilever, per metre of strip, loaded by the largest factored pressure
@@ -276,7 +276,7 @@ object StripFootingEngine {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * 1000.0 * dTrans / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * 1000.0 * dTrans / 1000.0
         }
-        val transBars = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, dTrans, mT, FootingDirection.SHORT)
+        val transBars = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, dTrans, mT, FootingDirection.SHORT)
         val transverse = Transverse(cant, qT, mT, vT, capT, vT <= capT, transBars, dTrans)
 
         // Quantities

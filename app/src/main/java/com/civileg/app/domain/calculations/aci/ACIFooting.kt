@@ -258,6 +258,19 @@ class ACIFooting : FootingDesign {
         direction: FootingDirection
     ): ReinforcementResult {
         InputGuard.positive("fcu", fcu)
+        return flexurePerMeterFc(0.8 * fcu, fy, footingDepth, effectiveDepth, designMoment, direction)
+    }
+
+    /** Same flexure design with f'c (cylinder) entered directly: no conversion from fcu is applied. */
+    fun flexurePerMeterFc(
+        fcPrime: Double,
+        fy: Double,
+        footingDepth: Double,
+        effectiveDepth: Double,
+        designMoment: Double,
+        direction: FootingDirection
+    ): ReinforcementResult {
+        InputGuard.positive("fcPrime", fcPrime)
         InputGuard.positive("fy", fy)
         InputGuard.positive("footingDepth", footingDepth)
         InputGuard.positive("effectiveDepth", effectiveDepth)
@@ -269,8 +282,8 @@ class ACIFooting : FootingDesign {
         val b = 1000.0  // mm/م
         val d = effectiveDepth
         
-        // f'c = 0.8 × fcu (تحويل من مكعب لأسطوانة)
-        val fc_prime = 0.8 * fcu
+        // f'c (cylinder) is the value passed in
+        val fc_prime = fcPrime
         
         // Rn = Mu / (φ × b × d²)
         val Rn = Mu / (PHI_BENDING * b * d * d)
