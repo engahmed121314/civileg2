@@ -863,10 +863,12 @@ fun SeismicScreen(
                                     FilterChip(
                                         selected = selectedViewMode == idx,
                                         onClick = { selectedViewMode = idx },
+                                        modifier = Modifier.testTag("seismic_view_mode_$idx"),
                                         label = { AppText(label, style = MaterialTheme.typography.labelSmall) }
                                     )
                                 }
                             }
+                            Box(Modifier.testTag("seismic_drawing_mode_$selectedViewMode")) {
                             ProfessionalSeismicDrawing(
                                 buildingHeight = totalHeight,
                                 totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
@@ -886,6 +888,7 @@ fun SeismicScreen(
                                 designSpectralAccel = res.spectralAccel,
                                 modifier = Modifier.fillMaxWidth().height(400.dp)
                             )
+                            }
                         }
                     }
                 }
