@@ -15,7 +15,8 @@ import org.junit.Test
  *   cap 3200 x 3200 x 700 mm -> concrete 3.2 * 3.2 * 0.7 = 7.168 m3, steel 312.511 kg
  *   PILE-C2 (pile-02 form): at the default 3.0D spacing the cap is a deep beam, so the cap shear
  *   rows are omitted and the strut-and-tie note rides in the warnings. Listed checks: axial
- *   945.321/207.345 FAIL, lateral per pile 25/481.622 PASS, pile steel PASS - so 3 checks, 1 failed.
+ *   945.321/207.345 FAIL, lateral per pile 25/481.230 PASS, pile steel 4.111% > 4% FAIL (the demand is
+ *   clamped at the 4% cap and the bar round-up overshoots it) - so 3 checks, 2 failed.
  *   The settlement row is NOT listed either: Es was not entered, the row is not computed, and its
  *   plain prompt rides in the warnings the sheet prints (PILE-02).
  */
@@ -33,7 +34,8 @@ class PileDrawingSummaryTest {
     fun sheetListsTheComputedChecksAndOmitsTheUncomputedSettlement() {
         val s = pileDrawingSummary(result)
         assertEquals(3, s.safetyChecks.size)
-        assertEquals(1, s.failedCheckCount)
+        // axial (945.321/207.345) and pile steel (4.111% > 4%) fail; lateral passes.
+        assertEquals(2, s.failedCheckCount)
         assertEquals(0, s.notAssessedCheckCount)
         assertTrue(s.safetyChecks.none { it.name.contains("Settlement") })
         assertTrue(s.safetyChecks.none { it.name.startsWith("Cap") })

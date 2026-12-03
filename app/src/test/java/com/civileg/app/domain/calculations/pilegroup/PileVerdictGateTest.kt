@@ -16,9 +16,10 @@ import org.junit.Test
  *   is a plain prompt that keeps the page out of SAFE; the settlement row itself is omitted
  *   (computed = false), never labelled.
  *
- * Harness-verified on the SBC engine: PileInput(axialLoad = 600, Es = 20 MPa, allowable 25 mm) is
- * SAFE; the same input without Es is NOT SAFE with both prompts in the warnings; spacing 2.5D blocks
- * SAFE with the minimum-spacing warning.
+ * Harness-verified: PileInput(axialLoad = 600, spacing = 3.5, pileDiameter = 1200, embedmentDepth = 15,
+ * Es = 20 MPa, allowable 25 mm) is SAFE on all three engines (engine runs: ECP util 0.300, SBC/ACI 0.463);
+ * the same input without Es is NOT SAFE with both prompts in the warnings; spacing 2.5D blocks SAFE with
+ * the minimum-spacing warning.
  */
 class PileVerdictGateTest {
     private val engines = listOf(ECPPileFoundation(), SBCPileFoundation(), ACIPileFoundation())
@@ -26,9 +27,14 @@ class PileVerdictGateTest {
     @Test
     fun completePassingInputIsSafe() {
         // PILE-C2: the cap verdict needs the beam model, allowed only above 3D, so this passing case
-        // runs at 3.5D.
+        // runs at 3.5D. The pile is fully embedded (embedment = length), so there is no compressible
+        // layer and no dragload: the ECP clay dragload is the adhesion over pileLength - embedmentDepth
+        // (PILE-NSF-1), which for the default 600 mm / 1.5 m embedment case is 445.3 kN per pile against
+        // a 207.3 kN allowable - that case was only ever harness-verified on the SBC engine and is NOT
+        // SAFE on the ECP engine, so it cannot pin a passing verdict. D = 1200 mm, embedment 15 m:
+        // engine runs ECP util 0.300, SBC/ACI util 0.463, all SAFE.
         for (e in engines) {
-            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.5, pileDiameter = 1200.0, embedmentDepth = 15.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
             assertTrue(r.warnings.none { it.contains("soil modulus") || it.contains("allowable settlement") })
             assertTrue(r.isSafe)
         }
