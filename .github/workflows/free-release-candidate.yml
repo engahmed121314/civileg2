@@ -1,0 +1,51 @@
+name: Free release candidate (debug-key signed)
+
+# Builds the free RELEASE variant exactly as shipped (R8 minify and resource shrink on, no CI keep rules),
+# signed with a debug-style key generated in this job. No repository secrets are used.
+# Manual dispatch, or a push to review/free-release-candidate.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "review/free-release-candidate" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Create debug-style signing key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US"
+      - name: Build free release APK (minified)
+        env:
+          KEY_ALIAS: androiddebugkey
+          KEY_PASSWORD: android
+          KEYSTORE_FILE: ${{ runner.temp }}/debug.keystore
+          KEYSTORE_PASSWORD: android
+        run: ./gradlew :app:assembleFreeRelease --no-daemon
+      - name: Name, checksum, verify
+        run: |
+          mkdir -p out
+          SHA=$(git rev-parse --short HEAD)
+          cp app/build/outputs/apk/free/release/app-free-release.apk "out/CivilEngineerPro-free-release-debugkey-$SHA.apk"
+          (cd out && sha256sum *.apk | tee SHA256.txt)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs out/*.apk | head -5
+          "$BT/aapt2" dump badging out/*.apk | grep -E "^package:|^sdkVersion|^targetSdkVersion|debuggable" | head
+          echo "$GITHUB_SHA" > out/HEAD_SHA.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: free-release-candidate
+          path: out
+          retention-days: 14
