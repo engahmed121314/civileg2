@@ -752,7 +752,7 @@
     <string name="fs_drop_size_y">طول السقوط Y (مم)</string>
     <string name="fs_materials_section">خصائص المواد</string>
     <string name="fs_fcu">f\'cu (MPa)</string>
-    <string name="fs_fc">f\'c (MPa)</string>
+    <string name="fs_fc">f\'c (ميجاباسكال)</string>
     <string name="fs_fy">fy (MPa)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>
@@ -1088,8 +1088,8 @@
     <!-- Site Layout & Frame Canvas Localization -->
     <string name="frame_add_nodes_to_start">أضف عقد وأعضاء لبدء التحليل</string>
     <string name="frame_longitudinal_no_data">قطاع طولي — لا توجد بيانات</string>
-    <string name="frame_longitudinal_section_title">LONGITUDINAL SECTION (قطاع طولي)</string>
-    <string name="frame_cross_section_title">CROSS SECTION (قطاع عرضي)</string>
+    <string name="frame_longitudinal_section_title">قطاع طولي</string>
+    <string name="frame_cross_section_title">قطاع عرضي</string>
     <string name="frame_no_members_display">لا توجد أعضاء للعرض</string>
     <string name="frame_column_section_label">قطاع عمود — %s</string>
     <string name="frame_beam_section_label">قطاع كمرة — %s</string>
@@ -1961,7 +1961,7 @@
     <string name="frame_view_frame_ar">الإطار</string>
     <string name="frame_view_long_section_en">Long. Section</string>
     <string name="frame_view_long_section_ar">قطاع طولي</string>
-    <string name="frame_view_cross_section_en">قطاع عرضي</string>
+    <string name="frame_view_cross_section_en">Cross Section</string>
     <string name="frame_view_cross_section_ar">قطاع عرضي</string>
     <string name="frame_view_plan_en">Plan</string>
     <string name="frame_view_plan_ar">مسقط أفقي</string>
