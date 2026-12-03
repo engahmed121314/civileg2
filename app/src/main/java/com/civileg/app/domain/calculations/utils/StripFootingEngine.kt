@@ -22,15 +22,15 @@ import kotlin.math.sqrt
  *  2. Longitudinal beam (when there are columns, and for the wall too): the strip carries the upward factored pressure scaled so
  *     the strip is in equilibrium (alpha = sum of factored loads / pressure resultant) against the column loads and the wall
  *     line load. M(x) and V(x) are exact for that loading. Tension at the bottom (under columns) designs the bottom steel, tension at
- *     the top (between columns) the top steel, each over the strip width B. Moments are taken at the column face for every code
- *     (ACI 318M-14 Table 13.2.7.1; the app has no verified ECP 203-2025 or SBC 304 text for the section, so the same convention is used).
+ *     the top (between columns) the top steel, each over the strip width B. Moments are taken at the face of the column or
+ *     reinforced-concrete wall (ECP 203-2025 6-7-2-2 with Fig 6-31-a; ACI 318M-14 Table 13.2.7.1 for ACI and SBC).
  *  3. Transverse cantilever: the projection beyond the column or wall face, loaded by the largest factored pressure of the strip
- *     (conservative), per metre of strip. Moment and one-way shear (at d from the face) per metre.
+ *     (conservative), per metre of strip. Moment and one-way shear per metre (section at d/2 from the face for ECP 203-2025, at d for ACI/SBC).
  *  4. Punching at each column (not for the wall), critical section d/2 from the column faces clipped by the strip outline.
- *  5. One-way shear of the longitudinal beam at d from each column face.
+ *  5. One-way shear of the longitudinal beam at d/2 (ECP 203-2025 6-7-2-3-2, Fig 6-33-a) or d (ACI/SBC) from each column face.
  *
  * Code-dependent parts are the same as RaftFoundationEngine: ECP 203-2025 Eq 4-46 and Eq 4-29 through ECP2025ConcreteShear,
- * ACI 318M-14 Table 22.6.5.2 (phi 0.75, f'c = 0.8 fcu as in the rest of the app) and 22.5.5.1 for ACI and SBC, reinforcement from
+ * ACI 318M-14 Table 22.6.5.2 (phi 0.75, f'c as entered, no conversion factor) and 22.5.5.1 for ACI and SBC, reinforcement from
  * the selected code's footing engine. No ECP 203-2025 strip-footing clause is cited (no verified text in the app references).
  */
 object StripFootingEngine {
@@ -49,7 +49,23 @@ object StripFootingEngine {
         val soilAllowableKpa: Double,
         val fcu: Double, val fy: Double,
         val code: DesignCode,
-        val coverMm: Double? = null
+        val coverMm: Double? = null,
+        /** Soil modulus of elasticity, MPa. Needed for the ECP 203-2025 6-7-3-2 rigidity check. Null = not entered. */
+        val esoilMpa: Double? = null,
+        /** Modulus of subgrade reaction K, kN/m3. Needed for the column-spacing limit of 6-7-3-2 (b). Null = not entered. */
+        val subgradeKnM3: Double? = null
+    )
+
+    /** ECP 203-2025 6-7-3-2 rigid-foundation test. [status] decides whether the linear-pressure (rigid) method may be used. */
+    enum class RigidStatus { RIGID, NOT_RIGID, NOT_ASSESSED, NOT_REQUIRED }
+
+    data class Rigidity(
+        val status: RigidStatus,
+        val kr: Double?, val krOk: Boolean?,
+        val beta: Double?, val meanSpacingMm: Double?, val spacingLimitMm: Double?, val spacingOk: Boolean?,
+        /** True when the spacing condition (Eq 6-60b) applies: two or more columns, so K is an input to the check. */
+        val needsK: Boolean,
+        val note: String
     )
 
     data class Longitudinal(
@@ -86,8 +102,14 @@ object StripFootingEngine {
         val thicknessOk: Boolean, val minThicknessMm: Double,
         val concreteVolumeM3: Double, val steelWeightKg: Double,
         val isSafe: Boolean,
-        val notes: List<String>
-    )
+        val notes: List<String>,
+        val rigidity: Rigidity,
+        /** Every numeric check passes (bearing, contact, thickness, punching, shear, steel). False = a known failure, which outranks INCOMPLETE. */
+        val checksOk: Boolean
+    ) {
+        /** SAFE needs every check and a met rigidity status; otherwise the checks pass but the rigid method is not shown to apply. */
+        val verdictIncomplete: Boolean get() = checksOk && !isSafe
+    }
 
     fun design(input: Input): Result {
         val len = input.lengthMm
@@ -148,7 +170,11 @@ object StripFootingEngine {
         val requiredWidth = serviceTotal / (lenM * netAllow) * 1000.0
         if (!contactOk) notes += "Contact lost: the load resultant is outside the middle third of the strip, part of it would lift off. The design below assumes full contact and is not valid until the layout is changed."
 
-        val fcPrime = 0.8 * input.fcu
+        // ACI 318-14 / SBC 304-CR-18 expressions use f'c as entered (the value typed in the f'c field); no cube-to-cylinder factor is applied.
+        val fcPrime = input.fcu
+        // One-way shear section measured from the support face: ECP 203-2025 6-7-2-3-2 with Fig 6-33-a and 4-2-2-1-1 item c puts it at d/2;
+        // ACI 318-14 / SBC 304-CR-18 (22.5) put it at d.
+        fun shearOffsetMm(d: Double): Double = if (input.code == DesignCode.ECP) d / 2.0 else d
         val faceCut = true
         // 4. Punching
         val punching = input.columns.mapIndexed { i, c ->
@@ -227,7 +253,7 @@ object StripFootingEngine {
         }
         var vMax = 0.0
         pts.forEach { p ->
-            val off = p.third / 2000.0 + dLong / 1000.0
+            val off = p.third / 2000.0 + shearOffsetMm(dLong) / 1000.0
             for (xs in listOf(p.first - off, p.first + off)) {
                 if (xs > 0 && xs < lenM) vMax = max(vMax, abs(shear(xs)))
             }
@@ -245,7 +271,7 @@ object StripFootingEngine {
         val cant = (b - across) / 2.0
         val qT = max(q0, q1)
         val mT = qT * (cant / 1000.0) * (cant / 1000.0) / 2.0
-        val vT = qT * max(cant - dTrans, 0.0) / 1000.0
+        val vT = qT * max(cant - shearOffsetMm(dTrans), 0.0) / 1000.0
         val capT = when (input.code) {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * 1000.0 * dTrans / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * 1000.0 * dTrans / 1000.0
@@ -260,21 +286,90 @@ object StripFootingEngine {
         val steelKg = ((RaftFoundationEngine.barCount(bottom, b) * barArea(bottom) + RaftFoundationEngine.barCount(top, b) * barArea(top)) * longLenM +
             RaftFoundationEngine.barCount(transBars, len) * barArea(transBars) * transLenM) * 7850.0
 
-        notes += "Rigid method: valid only when the strip is stiff compared with the soil; no soil spring or settlement is computed. Transverse bending uses the largest factored pressure of the strip. No punching steel, no eccentric (boundary) strip."
-        notes += "Moments are taken at the column or wall face as in ACI 318M-14 Table 13.2.7.1 for every code; the app has no verified ECP 203-2025 or SBC 304 text for this section."
+        notes += "Rigid method: the strip is taken as stiff compared with the soil, so the contact pressure under it is linear; a flexible strip needs an elastic-foundation analysis. Transverse bending uses the largest factored pressure of the strip. Punching is checked without shear reinforcement."
         when (input.code) {
-            DesignCode.ECP -> notes += "Not computed: the ECP 203-2025 strip-footing method and minimum thickness (no verified clause text in the app references); the minimum thickness used is the footing minimum of the ECP footing engine."
-            DesignCode.SBC -> notes += "Not computed: SBC 304 strip-footing clauses and the SBC minimum-steel formula are not verified against the SBC text; the numbers follow the app's SBC footing engine and ACI-form shear equations."
-            else -> {}
+            DesignCode.ECP -> {
+                notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203-2025 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
+                notes += "Minimum thickness (ECP 203-2025 6-7-1-5): not less than 300 mm and not less than the smaller column dimension."
+            }
+            DesignCode.SBC -> notes += "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1); moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1); reinforcement distributed uniformly across the whole width (13.3.2.2)."
+            else -> notes += "ACI 318, its provisions read from the SBC 304-CR-2018 text: moments at the column or wall face (9.4.2.1); one-way shear at d from the face (9.4.3.2); one-way shear capacity Vc = 0.17 lambda sqrt(f'c) bw d (22.5.5.1)."
         }
-        val minT = engine.getMinFootingThickness()
+        val rigidity = rigidityCheck(input)
+        if (rigidity.note.isNotBlank()) notes += rigidity.note
+        // ECP 203-2025 6-7-1-5: strip thickness not under 300 mm and not under the smaller column dimension.
+        val minT = if (input.code == DesignCode.ECP)
+            maxOf(engine.getMinFootingThickness(), 300.0, input.columns.minOfOrNull { minOf(it.widthMm, it.depthMm) } ?: 0.0)
+        else engine.getMinFootingThickness()
         val thicknessOk = h >= minT
         val volume = b * len * h / 1e9
-        val safe = bearingOk && contactOk && thicknessOk && punching.all { it.ok } &&
+        // A known numeric failure is a failure whatever the rigidity status says; the rigid method only gives SAFE when 6-7-3-2 is met (ECP).
+        val checksOk = bearingOk && contactOk && thicknessOk && punching.all { it.ok } &&
             longitudinal.oneWayOk && transverse.oneWayOk && bottom.isSafe && top.isSafe && transBars.isSafe
+        val safe = checksOk &&
+            (rigidity.status == RigidStatus.RIGID || rigidity.status == RigidStatus.NOT_REQUIRED)
         return Result(
             input.code, h, cover, listOf(sEnds[0], sEnds[1]), uEnds, netAllow, bearingOk, contactOk, requiredWidth,
-            longitudinal, transverse, punching, thicknessOk, minT, volume, steelKg, safe, notes
+            longitudinal, transverse, punching, thicknessOk, minT, volume, steelKg, safe, notes, rigidity, checksOk
         )
+    }
+
+    /**
+     * ECP 203-2025 6-7-3-2 (Eq 6-60a, 6-60b): the rigid method (linear soil pressure) is allowed only when
+     *  (a) Kr = Ec I_B / (Esoil b^3) >= 0.5, I_B the strip inertia per unit length of the strip (B h^3 / 12 divided by L), b the strip width, and
+     *  (b) the average spacing of adjacent columns is below 1.75 / beta, beta = (K b / (4 Ec I))^(1/4) (N and m), Ec I the strip bending stiffness.
+     * Ec = 4400 sqrt(fcu) (4-1-1-1). Without two columns there is no column spacing, so (b) does not apply.
+     * Other codes: no rigidity criterion is read for them here (status NOT_REQUIRED, stated in the note).
+     */
+    internal fun rigidityCheck(input: Input): Rigidity {
+        if (input.code != DesignCode.ECP) {
+            // No rigidity criterion exists in the ACI/SBC text to cite, so nothing is written: empty note, no gate.
+            return Rigidity(RigidStatus.NOT_REQUIRED, null, null, null, null, null, null, false, "")
+        }
+        val esoil = input.esoilMpa
+        val cols = input.columns.sortedBy { it.xMm }
+        val needK = cols.size >= 2
+        // 6-7-3-2 makes the strip rigid when EITHER condition is met: (a) Kr >= 0.5 (needs Esoil),
+        // (b) mean column spacing < 1.75 / beta (needs K and at least two columns).
+        // Each condition is checked only when its own input exists; Kr is left uncomputed when Esoil is blank.
+        var kr: Double? = null; var krOk: Boolean? = null
+        if (esoil != null) {
+            val ec = 4400.0 * sqrt(input.fcu)                                        // MPa
+            val iTotal = input.widthMm * input.thicknessMm * input.thicknessMm * input.thicknessMm / 12.0   // mm4
+            val iB = iTotal / input.lengthMm                                         // mm3 per unit length
+            kr = ec * iB / (esoil * input.widthMm * input.widthMm * input.widthMm)
+            krOk = kr >= 0.5
+        }
+        var beta: Double? = null; var mean: Double? = null; var limit: Double? = null; var spOk: Boolean? = null
+        if (needK && input.subgradeKnM3 != null) {
+            val ec = 4400.0 * sqrt(input.fcu)
+            val iTotal = input.widthMm * input.thicknessMm * input.thicknessMm * input.thicknessMm / 12.0
+            val kSoil = input.subgradeKnM3 * 1000.0                              // N/m3
+            val bM = input.widthMm / 1000.0
+            val ecI = ec * 1e6 * (iTotal / 1e12)                                 // N.m2
+            val bt = Math.pow(kSoil * bM / (4.0 * ecI), 0.25)                    // 1/m
+            beta = bt
+            mean = (cols.last().xMm - cols.first().xMm) / (cols.size - 1)
+            limit = 1.75 / bt * 1000.0
+            spOk = mean < limit
+        }
+        val rigid = krOk == true || spOk == true
+        val notRigidProven = (!needK && krOk == false) || (krOk == false && spOk == false)
+        val status = when {
+            rigid -> RigidStatus.RIGID
+            notRigidProven -> RigidStatus.NOT_RIGID
+            else -> RigidStatus.NOT_ASSESSED          // what could be computed failed; the other condition needs its input
+        }
+        val krPart = if (kr != null) String.format(java.util.Locale.US, "Kr = %.3f (Eq 6-60a, need >= 0.5; I_B = B h^3 / 12 per unit length, as read from the clause text)", kr)
+            else "Kr needs the soil modulus Esoil"
+        val spPart = if (needK && beta != null) String.format(java.util.Locale.US, "; beta = %.4f 1/m, mean column spacing %.0f mm vs 1.75/beta = %.0f mm (Eq 6-60b)", beta, mean, limit)
+            else if (needK) "; the spacing check needs the subgrade modulus K" else "; no column spacing to check (fewer than two columns)"
+        val concl = when (status) {
+            RigidStatus.RIGID -> ": a 6-7-3-2 condition is met, the rigid method applies."
+            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met; the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
+            else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met)."
+        }
+        val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-3-2): %s%s%s", krPart, spPart, concl)
+        return Rigidity(status, kr, krOk, beta, mean, limit, spOk, needK, msg)
     }
 }

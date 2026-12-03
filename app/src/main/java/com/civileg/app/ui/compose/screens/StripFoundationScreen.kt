@@ -63,6 +63,8 @@ fun StripFoundationScreen(
     var wallT by remember { mutableStateOf("") } // all three wall fields blank = no wall
     var wallPu by remember { mutableStateOf("") }
     var wallPs by remember { mutableStateOf("") }
+    var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
+    var kSub by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val columns = remember {
         mutableStateListOf(
@@ -73,7 +75,8 @@ fun StripFoundationScreen(
     }
     fun currentForm() = StripFormParser.Form(
         stripL, stripB, thickness, soil, fcu, fy, cover, selectedCode, wallT, wallPu, wallPs,
-        columns.map { StripFormParser.ColumnText(it.x, it.w, it.d, it.pu, it.ps) }
+        columns.map { StripFormParser.ColumnText(it.x, it.w, it.d, it.pu, it.ps) },
+        esoil, kSub
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
     val signature = StripFormParser.signature(currentForm())
@@ -111,6 +114,12 @@ fun StripFoundationScreen(
                     StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StrapInputField(esoil, stringResource(R.string.strip_esoil), { esoil = it }, Modifier.weight(1f))
+                    StrapInputField(kSub, stringResource(R.string.strip_k_subgrade), { kSub = it }, Modifier.weight(1f))
                 }
             }
             item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
@@ -173,11 +182,37 @@ fun StripFoundationScreen(
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AppText(
-                                if (res.isSafe) stringResource(R.string.raft_safe) else stringResource(R.string.raft_unsafe),
-                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                                color = if (res.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            // Verdict: SAFE or NOT SAFE only. Checks pass but the rigid method is not shown to apply:
+                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-3-2 gets its own line.
+                            val rigidityPrompt = stringResource(
+                                when {
+                                    res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> R.string.strip_rigidity_enter_esoil_k
+                                    res.rigidity.kr == null -> R.string.strip_rigidity_enter_esoil
+                                    else -> R.string.strip_rigidity_enter_k
+                                }
                             )
+                            AppText(
+                                when {
+                                    res.isSafe -> stringResource(R.string.raft_safe)
+                                    !res.checksOk -> stringResource(R.string.raft_unsafe)
+                                    res.rigidity.status == StripFootingEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.strip_rigidity_not_rigid)
+                                    else -> rigidityPrompt
+                                },
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                color = if (res.isSafe) MaterialTheme.colorScheme.primary
+                                    else if (res.checksOk && res.rigidity.status != StripFootingEngine.RigidStatus.NOT_RIGID) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.error
+                            )
+                            if (res.code == com.civileg.app.domain.entities.DesignCode.ECP) {
+                                StripRow(
+                                    stringResource(R.string.strip_rigidity),
+                                    when (res.rigidity.status) {
+                                        StripFootingEngine.RigidStatus.RIGID -> stringResource(R.string.strip_rigidity_rigid)
+                                        StripFootingEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.strip_rigidity_not_rigid)
+                                        else -> rigidityPrompt
+                                    }
+                                )
+                            }
                             StripRow(stringResource(R.string.strip_end_pressure), res.serviceEndPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa")
                             StripRow(stringResource(R.string.raft_allow_net), "%.1f kPa".format(res.allowableNetKpa))
                             StripRow(stringResource(R.string.raft_soil_bearing), stripOkText(failLabel, res.bearingOk))

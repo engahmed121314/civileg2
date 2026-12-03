@@ -31,6 +31,17 @@ class StripFormParserTest {
         assertEquals(Parsed.Rejected(Problem.WALL), StripFormParser.parse(form.copy(wallThickness = "300", wallPu = "x", wallPs = "150")))
     }
 
+    @Test fun soilModuliAreOptionalButNeverDefaultedOrGuessed() {
+        val blank = StripFormParser.parse(form) as Parsed.Ok
+        assertNull(blank.input.esoilMpa); assertNull(blank.input.subgradeKnM3)
+        val ok = StripFormParser.parse(form.copy(esoil = "20", kSubgrade = "20000")) as Parsed.Ok
+        assertEquals(20.0, ok.input.esoilMpa!!, 0.0); assertEquals(20000.0, ok.input.subgradeKnM3!!, 0.0)
+        assertEquals(Parsed.Rejected(Problem.FIELDS), StripFormParser.parse(form.copy(esoil = "abc")))
+        assertEquals(Parsed.Rejected(Problem.FIELDS), StripFormParser.parse(form.copy(kSubgrade = "-1")))
+        assertNotEquals(StripFormParser.signature(form), StripFormParser.signature(form.copy(esoil = "20")))
+        assertNotEquals(StripFormParser.signature(form), StripFormParser.signature(form.copy(kSubgrade = "20000")))
+    }
+
     @Test fun blankOrBadFieldsAreRejectedNotDefaulted() {
         assertEquals(Parsed.Rejected(Problem.FIELDS), StripFormParser.parse(form.copy(width = "")))
         assertEquals(Parsed.Rejected(Problem.FIELDS), StripFormParser.parse(form.copy(fcu = "abc")))

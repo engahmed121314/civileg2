@@ -15,6 +15,7 @@
     <string name="home_pile_sub">Pile Foundation Design</string>
     <string name="home_strap_footing">Strap Footing</string>
     <string name="home_strap_footing_sub">Design for Boundary Columns</string>
+    <string name="home_strip_sub">Continuous Footing under a Wall or Column Line</string>
     <string name="home_waffle_slab">Waffle Slab</string>
     <string name="home_waffle_slab_sub">Two-Way Ribbed Slab Design</string>
     <string name="home_hordi_slab">Hordi Slab</string>
@@ -3389,6 +3390,14 @@
     <string name="strip_length">Length L (mm, along)</string>
     <string name="strip_columns_hint">Columns on the strip axis: x from the left end. Pu factored, Ps service load (kN)</string>
     <string name="strip_wall_hint">Wall on the whole length (leave all three blank for none): line loads in kN per metre</string>
+    <string name="strip_esoil">Soil modulus Esoil (MPa, optional)</string>
+    <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
+    <string name="strip_rigidity">Rigid-method check (6-7-3-2)</string>
+    <string name="strip_rigidity_rigid">Rigid</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-3-3)</string>
+    <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
+    <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
+    <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_wall_thickness">Wall thk. (mm)</string>
     <string name="strip_err_fields">Check the strip, soil and material fields: every one must be a number greater than zero</string>
     <string name="strip_err_wall">Complete the wall (thickness, Pu, Ps) or clear all three</string>

@@ -66,6 +66,10 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
     private fun barText(r: ReinforcementResult): String =
         if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
 
+    private fun sheetBar(r: ReinforcementResult, bandMm: Double) = ElementDxfDrawings.SheetBar(
+        r.barDiameter, com.civileg.app.domain.calculations.utils.RaftFoundationEngine.barCount(r, bandMm), r.spacing
+    )
+
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
@@ -74,12 +78,23 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             lengthMm = inp.lengthMm, widthMm = inp.widthMm, thicknessMm = inp.thicknessMm, coverMm = res.coverMm,
             columns = inp.columns.map { Triple(it.xMm, it.widthMm, it.depthMm) },
             wallThicknessMm = inp.wall?.thicknessMm,
-            bottomText = "${res.longitudinal.bottom.barString} (whole width)",
-            topText = "${res.longitudinal.top.barString} (whole width)",
-            transverseText = barText(res.transverse.bars),
+            bottomBar = sheetBar(res.longitudinal.bottom, inp.widthMm),
+            topBar = sheetBar(res.longitudinal.top, inp.widthMm),
+            transverseBar = sheetBar(res.transverse.bars, inp.lengthMm),
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                "Rigid method. Longitudinal bars over the whole strip width, from the calc result."
+                // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
+                // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
+                "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
+                    StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
+                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis."
+                    StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
+                        res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
+                        res.rigidity.kr == null -> "Esoil"
+                        else -> "K"
+                    } + " to complete the ECP 203-2025 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
+                    StripFootingEngine.RigidStatus.NOT_REQUIRED -> ""
+                }
             ) + res.notes
         )
     }
@@ -106,7 +121,8 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Strip (L x B x h)" to "${inp.lengthMm.toInt()} x ${inp.widthMm.toInt()} x ${inp.thicknessMm.toInt()} mm",
                     "Allowable Soil Pressure" to "${inp.soilAllowableKpa} kPa",
                     "fcu / fy" to "${inp.fcu} / ${inp.fy} MPa"
-                ) + (inp.wall?.let { mapOf("Wall" to "${it.thicknessMm.toInt()} mm, Pu=${it.puKnPerM} kN/m, Ps=${it.psKnPerM} kN/m") } ?: emptyMap()) +
+                ) + (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
+                    (inp.subgradeKnM3?.let { mapOf("Subgrade modulus K" to "$it kN/m3") } ?: emptyMap()) + (inp.wall?.let { mapOf("Wall" to "${it.thicknessMm.toInt()} mm, Pu=${it.puKnPerM} kN/m, Ps=${it.psKnPerM} kN/m") } ?: emptyMap()) +
                     inp.columns.mapIndexed { i, c ->
                         "Column ${i + 1}" to "x=${c.xMm.toInt()} ${c.widthMm.toInt()}x${c.depthMm.toInt()} mm, Pu=${c.puKn} kN, Ps=${c.psKn} kN"
                     }
@@ -116,8 +132,10 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Longitudinal bottom / top" to "${res.longitudinal.bottom.barString} / ${res.longitudinal.top.barString}",
                     "Transverse" to barText(res.transverse.bars),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
-                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg),
-                    "Is Safe" to if (res.isSafe) "YES" else "NO"
+                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
+                // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
+                // with the rigid method not shown to apply (blank soil values or 6-7-3-2 unmet) is carried by the notes instead.
+                ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
                 val checks = ArrayList<GenericSafetyCheck>()
                 checks += GenericSafetyCheck("Soil bearing (service, max)", res.serviceEndPressuresKpa.max(), res.allowableNetKpa, "kPa", res.bearingOk)
@@ -133,7 +151,9 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     drawingBitmap = drawingBitmap,
                     bbsEntries = StripTakeoff.bbs(inp, res),
                     boqRows = StripTakeoff.boq(inp, res),
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // All numeric checks pass but the rigidity check is unmet or still waiting for an input: the banner reads PENDING, not UNSAFE.
+                    assessmentPending = res.verdictIncomplete
                 ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {
