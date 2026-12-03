@@ -372,7 +372,7 @@ class ColumnViewModel @Inject constructor(
                 
                 // Validate consistency & Dead Load (Axial logic)
                 val report = CalculationValidator.validateColumn(res)
-                val dlReport = CalculationValidator.inspectDeadLoadConsistency("COLUMN", mapOf("width" to w, "depth" to d, "height" to h), load)
+                val dlReport = CalculationValidator.inspectDeadLoadConsistency("COLUMN", mapOf("width" to w, "depth" to d, "height" to h), deadKn)
                 
                 val combinedWarnings = report.warnings + dlReport.warnings
                 _uiState.update {
