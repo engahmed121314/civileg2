@@ -13,3 +13,9 @@
 -keep class com.google.common.util.concurrent.** { *; }
 -keep class com.google.common.base.** { *; }
 -dontwarn com.google.common.**
+
+# Tests call app members by name (AppDatabase.close, ArabicUiTypography, locale API), so keep member names
+# (shrinking and class/package obfuscation of the app still apply otherwise).
+-keepnames class com.civileg.app.** { *; }
+-keep class androidx.appcompat.app.AppCompatDelegate { *; }
+-keep class androidx.core.os.LocaleListCompat { *; }
