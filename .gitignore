@@ -118,3 +118,8 @@ core/calculations/build/
 artifacts/
 node_modules/
 .next/
+
+# ملفات git المتبقية من حل التعارضات (تُتجاهل بالكامل)
+*.orig
+*.rej
+.queued/
