@@ -195,14 +195,21 @@ class ACIPileFoundation : PileFoundationDesign {
         val axialOk = capNotAssessed || axialUtil <= 1.0
         val capLoadNA = !input.capLoadCombinationAssessed  // PILE-LF-1
         if (capLoadNA) warnings.add(com.civileg.app.domain.PILE_CAP_NOT_ASSESSED_NOTE)
+        // PILE-C2: at pile-centre spacing of 3 diameters or less the cap works as a deep beam and the
+        // beam-shear and flexure checks do not apply (the designPileCap note says so); strut-and-tie is
+        // not implemented on this page, so the cap checks are NOT ASSESSED here: never a pass, never a
+        // failure, and out of the utilisation, so the page cannot issue a verdict from that model.
+        val capModelNA = input.spacing <= 3.0
+        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+        val capNA = capLoadNA || capModelNA
         val lateralUtilRatio = if (lateralResult.allowableLateralCapacity > 0) {
             input.lateralLoad / lateralResult.allowableLateralCapacity
         } else 0.0
         val settlementUtil = if (settlement.allowableSettlement > 0.0)
             settlement.totalSettlement / settlement.allowableSettlement else 0.0
-        val punchingUtil = if (capLoadNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
+        val punchingUtil = if (capNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
-        val beamShearUtil = if (capLoadNA || capResult.beamShearCapacity <= 0.0) 0.0 else
+        val beamShearUtil = if (capNA || capResult.beamShearCapacity <= 0.0) 0.0 else
             capResult.beamShearStress / capResult.beamShearCapacity
         val steelUtil = if (capLoadNA || pileReinf.isSafe) 0.0 else 1.0  // PILE-LF-1
         val governingCheck = listOf(
@@ -217,7 +224,7 @@ class ACIPileFoundation : PileFoundationDesign {
         val maxUtil = maxOf(axialUtilVerdict, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
         // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
         val overallSafe = axialOk && lateralOk && settlement.isOk && (capLoadNA || pileReinf.isSafe) &&
-            (capLoadNA || (capResult.punchingShearOk && capResult.beamShearOk)) && concreteUtil <= 1.0
+            (capNA || (capResult.punchingShearOk && capResult.beamShearOk)) && concreteUtil <= 1.0
 
         if (capNotAssessed) warnings.add(com.civileg.app.domain.PILE_CAPACITY_NOT_ASSESSED_NOTE)
         if (!axialOk) warnings.add(String.format(
@@ -251,7 +258,7 @@ class ACIPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
             capacityNotAssessed = capNotAssessed,
-            capChecksNotAssessed = capLoadNA,
+            capChecksNotAssessed = capNA,
             utilizationRatio = maxUtil,
             warnings = warnings,
             codeNotes = codeNotes
