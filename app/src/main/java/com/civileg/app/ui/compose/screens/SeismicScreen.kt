@@ -614,6 +614,16 @@ fun SeismicScreen(
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.seismic_results), R.drawable.ic_calculator) }
 
+                // A known failed limit is stated at the top of the results, not only in the detail list below.
+                if (res.sbcElf?.heightLimitOk == false) item {
+                    AppText(
+                        text = SeismicDxfSheet.statusLine(false, totalHeight, res.sbcElf.heightLimit),
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth().testTag("seismic_fail_banner")
+                    )
+                }
+
                 // ── Base Shear Card with Utilization Bar ──────────────────────
                 item {
                     val utilization = (res.baseShearResult.baseShear / (totalWeight.toDoubleOrNull() ?: 5000.0)).coerceIn(0.0, 1.0)

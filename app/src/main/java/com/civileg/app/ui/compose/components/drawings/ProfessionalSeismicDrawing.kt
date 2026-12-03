@@ -142,7 +142,9 @@ fun ProfessionalSeismicDrawing(
             if (showForces) add("Forces")
             if (showTable) add("Table")
         }
-        drawCombinedSectionLabel(cfg.headerHeight, w, visibleSections, cfg, C.AccentCyan)
+        // The helper draws its top bracket at y - 0.6 x text, so y = headerHeight puts that
+        // line inside the header band. Shift the label one text height down to clear it.
+        drawCombinedSectionLabel(cfg.headerHeight + cfg.annotationTextSmall, w, visibleSections, cfg, C.AccentCyan)
 
         // ── Section separator & zone label: Elevation ───────────────
         if (showElevation) {
@@ -377,7 +379,9 @@ fun ProfessionalSeismicDrawing(
             )
             // Fit the rows into the space left below the table top instead of overflowing.
             val availH = (h - margin - tblTop - cfg.tableHeaderHeight).coerceAtLeast(rows.size * 8f)
-            val fitRowH = minOf(cfg.tableRowHeight, availH / rows.size)
+            // Row height floor: below ~1.45 x the smallest annotation text the cell text is
+            // unreadable. Prefer a slight overflow over text nobody can read.
+            val fitRowH = minOf(cfg.tableRowHeight, availH / rows.size).coerceAtLeast(cfg.annotationTextSmall * 1.45f)
 
             drawReinforcementTable(
                 x = tblLeft, y = tblTop,
@@ -389,7 +393,7 @@ fun ProfessionalSeismicDrawing(
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = minOf(cfg.dimTextSize, fitRowH * 0.7f)
+                textSize = minOf(cfg.dimTextSize, fitRowH * 0.7f).coerceAtLeast(cfg.annotationTextSmall)
             )
         } // end results table
 

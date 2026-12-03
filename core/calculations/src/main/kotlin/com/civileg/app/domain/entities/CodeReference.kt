@@ -34,7 +34,7 @@ object CodeReference {
         const val FOOTING_REINFORCEMENT = "ECP 203: Section 7-4 (clause not verified)"
         
         // الزلازل
-        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W/g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule) - via the lecture notes"
+        const val SEISMIC_BASE_SHEAR = "ECP 201-2012: Fb = Sd(T1) x lambda x W, Sd in g (Eq. 8-13; zones Table 8-1, soil Table 8-3, lambda rule)"
         const val SEISMIC_RESPONSE_SPECTRUM = "ECP 201-2012: design spectrum Sd(T), Type (1) (Tables 8-1/8-3, Eq. 8-13) - via the lecture notes"
         
         // الحوائط (السند والقِص)
