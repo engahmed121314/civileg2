@@ -8,13 +8,16 @@ import kotlin.math.*
 class ECPRetainingWall : RetainingWallDesign {
 
     companion object {
+        // ECP 203-2025 3-2-1-2, Eqs 3-15-a/b (printed p.3-5): gamma_c 1.50, gamma_s 1.15 for axial
+        // and eccentric tension, bending, shear, torsion, punching and bond. 3-15 applies to the
+        // stem, not 3-16 (bending with axial compression): this page designs the stem as a pure
+        // cantilever with no axial term, and a retaining stem's e/t (large lateral moment over
+        // self-weight only) exceeds 0.5, where 3-16 reduces to the same base values.
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val LOAD_FACTOR_DEAD = 1.4
         private const val LOAD_FACTOR_LIVE = 1.6
         private const val COVER_EARTH = 50.0
-        // Lower bound only; actual minimum includes 0.26√fcu/fy term (applied at usage sites)
-        private const val MIN_STEEL_RATIO = 0.0013
         // رملي: 1.5/1.5 - طيني (متماسك): 2.0/2.0
         // (قيم ممارسة جيوتقنية، ليست بند كود)
         private const val OT_FS_GRANULAR = 1.5
@@ -22,6 +25,27 @@ class ECPRetainingWall : RetainingWallDesign {
         private const val OT_FS_COHESIVE = 2.0
         private const val SLIDE_FS_COHESIVE = 2.0
         private const val CRACK_WIDTH_LIMIT = 0.3
+
+        // ECP 203-2025 6-5-2-2, Table 6-14 (printed pp.6-61/6-62), bending row - this page's
+        // reading: 6-5 covers plate members and has no retaining-wall section (stated on the
+        // result notes). Per vertical mesh, of the ACTUAL concrete area: 0.25% for fy 240;
+        // 0.15% (fcu <= 30) / 0.18% (fcu >= 40) for fy >= 350, linear between; 240 < fy < 350
+        // is not in the table, so the 240 row is used. The two vertical meshes must also total
+        // >= 0.40% of Ac, so each mesh is floored at the larger of the row and 0.20% of Ac.
+        fun minVerticalMeshRatio(fcu: Double, fy: Double): Double {
+            val row = if (fy >= 350.0) {
+                when {
+                    fcu <= 30.0 -> 0.0015
+                    fcu >= 40.0 -> 0.0018
+                    else -> 0.0015 + (fcu - 30.0) / 10.0 * 0.0003
+                }
+            } else 0.0025
+            return max(row, 0.0020)
+        }
+
+        // Horizontal (distribution) steel, ECP 203-2025 6-5-2-2-2 (printed p.6-62): 0.30% of the
+        // actual Ac for fy 240, 0.25% for fy >= 350 (240 < fy < 350 not in the clause: 0.30% used).
+        fun minHorizontalMeshRatio(fy: Double): Double = if (fy >= 350.0) 0.0025 else 0.0030
     }
 
     override fun designRetainingWall(input: RetainingWallInput): RetainingWallResult {
@@ -188,14 +212,19 @@ class ECPRetainingWall : RetainingWallDesign {
         val K = Mu * 1e6 / (fcu * b * d * d)
         val z = d * (0.5 + sqrt(max(0.0, 0.25 - K / 0.893)))
         val As = Mu * 1e6 / (fy / GAMMA_S * z)
-        val AsMin = max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * d
+        // Table 6-14 floor on the ACTUAL section area (b x stem base thickness), not b x d.
+        val AsMin = minVerticalMeshRatio(fcu, fy) * b * (tBase * 1000)
         val AsReq = max(As, AsMin)
 
-        val (numBars, barDia) = RetainingWallDesign.selectBars(AsReq)
+        val (numBars, barDia) = RetainingWallDesign.selectWallBars(AsReq)
         val AsProvided = numBars * PI * (barDia / 2.0).pow(2)
-        // ECP 203: distribution steel = 0.25% of b×d (min for walls)
-        val distAsMin = 0.0025 * b * d
-        val distBars = RetainingWallDesign.selectBars(distAsMin).let { "${it.first}\u03A6${it.second}" }
+        // Horizontal (distribution) steel: 6-5-2-2-2 percentage of the ACTUAL area, with the
+        // clause's bar limits: diameter >= max(0.25 x vertical bar, 8 mm) and
+        // spacing <= min(15 x vertical bar, 200 mm).
+        val distAsMin = minHorizontalMeshRatio(fy) * b * (tBase * 1000)
+        val distMinBars = kotlin.math.ceil(1000.0 / min(15.0 * barDia, 200.0)).toInt()
+        val distMinDia = max(8, (0.25 * barDia).toInt())
+        val distBars = RetainingWallDesign.selectWallBars(distAsMin, minBars = distMinBars, minDia = distMinDia).let { "${it.first}\u03A6${it.second}" }
 
         // Shear check
         val qu = Vu * 1000 / (b * d)
@@ -259,8 +288,9 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
-        val toeAsFinal = max(toeAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * toeD)
-        val toeBars = RetainingWallDesign.selectBars(toeAsFinal)
+        // Table 6-14 floor on the actual footing area (b x base thickness), not b x d.
+        val toeAsFinal = max(toeAs, minVerticalMeshRatio(fcu, fy) * b * (tFooting * 1000))
+        val toeBars = RetainingWallDesign.selectWallBars(toeAsFinal)
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
@@ -292,9 +322,20 @@ class ECPRetainingWall : RetainingWallDesign {
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
-        val heelAsFinal = max(heelAs, max(0.26 * sqrt(fcu) / fy, MIN_STEEL_RATIO) * b * heelD)
-        val heelBars = RetainingWallDesign.selectBars(heelAsFinal)
+        // Table 6-14 floor on the actual footing area (b x base thickness), not b x d.
+        val heelAsFinal = max(heelAs, minVerticalMeshRatio(fcu, fy) * b * (tFooting * 1000))
+        val heelBars = RetainingWallDesign.selectWallBars(heelAsFinal)
         val heelRebarStr = "${heelBars.first}\u03A6${heelBars.second}"
+
+        // Table 6-14 bar limits also cap the steel ratio at 4% of the actual section; the row
+        // reports the largest of the three designed members.
+        val toeAsProv = toeBars.first * PI * (toeBars.second / 2.0).pow(2)
+        val heelAsProv = heelBars.first * PI * (heelBars.second / 2.0).pow(2)
+        val stemRatio = AsProvided / (b * tBase * 1000)
+        val toeRatio = toeAsProv / (b * tFooting * 1000)
+        val heelRatio = heelAsProv / (b * tFooting * 1000)
+        val maxRatio = max(stemRatio, max(toeRatio, heelRatio))
+        val maxRatioMember = if (maxRatio == stemRatio) "stem" else if (maxRatio == toeRatio) "toe" else "heel"
 
         val checks = listOf(
             WallSafetyCheck("OT FS", overturningFS >= otLimit, overturningFS, otLimit,
@@ -310,7 +351,9 @@ class ECPRetainingWall : RetainingWallDesign {
             WallSafetyCheck("Toe One-Way Shear", toeQu <= qcu, toeQu, qcu,
                 "qu=${"%.2f".format(toeQu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2 at d from the stem face (ECP 203-2025 Eq 4-29 (printed 4-19))"),
             WallSafetyCheck("Heel One-Way Shear", heelQu <= qcu, heelQu, qcu,
-                "qu=${"%.2f".format(heelQu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2 at d from the stem face (ECP 203-2025 Eq 4-29 (printed 4-19))")
+                "qu=${"%.2f".format(heelQu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2 at d from the stem face (ECP 203-2025 Eq 4-29 (printed 4-19))"),
+            WallSafetyCheck("Max Steel Ratio", maxRatio <= 0.04, maxRatio * 100, 4.0,
+                "rho=${"%.2f".format(maxRatio * 100)}% <= 4% of the actual area (Table 6-14 bar limits; $maxRatioMember)")
         )
 
         val isSafe = checks.all { it.isSafe }
@@ -319,12 +362,15 @@ class ECPRetainingWall : RetainingWallDesign {
             // design checks only; the stability method itself is geotechnical practice, and the
             // code has no retaining-wall design method (the printed 2025 edition has no such section).
             "Method: an app method built on geotechnical practice with ECP 203-2025 member design checks. ECP 203-2025 has no retaining wall design method.",
-            // The material factors stay app values until a printed page verifies them: a read
-            // once tied them to p.3-5 (Eq 3-15a/b) and that read was later withdrawn as unverified.
-            "\u03B3c=${GAMMA_C}, \u03B3s=${GAMMA_S} (app values, not print-verified)",
+            "\u03B3c=${GAMMA_C}, \u03B3s=${GAMMA_S} (ECP 203-2025 3-2-1-2, Eqs 3-15-a/b, printed p.3-5)",
             "Ka = ${"%.3f".format(Ka)} (Rankine)",
             "Cover = ${COVER_EARTH}mm (earth contact)",
-            "Min steel = ${"%.4f".format(MIN_STEEL_RATIO)} (${MIN_STEEL_RATIO * 100}%)"
+            // The bending row is this page's reading: 6-5 covers plate members, no retaining-wall
+            // section - the result must say so where the user reads it.
+            "Min vertical steel: ECP 203-2025 6-5-2-2, Table 6-14 bending row (our reading - 6-5 covers plate members, no retaining-wall section): ${"%.2f".format(minVerticalMeshRatio(fcu, fy) * 100)}% of the actual concrete area per mesh, min bar 10 mm, spacing <= 250 mm, ratio <= 4%",
+            "Table 6-14 needs the two vertical meshes to total >= 0.40% of Ac, so each mesh is floored at the larger of its row and 0.20% of Ac",
+            "A paragraph beside the table reads 'not less than 0.50% of Ac(required)'; it does not reconcile with the table values and is unresolved - the table values above are the ones used",
+            "Distribution (horizontal) steel: ECP 203-2025 6-5-2-2-2 (printed p.6-62): ${"%.2f".format(minHorizontalMeshRatio(fy) * 100)}% of the actual concrete area; bar >= max(0.25 x vertical bar, 8 mm), spacing <= min(15 x vertical bar, 200 mm)"
         )
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included; weights below it at buoyant unit weight")
         notes.add("Toe steel: ${if (toeSteelOnTop) "TOP" else "BOTTOM"} face (net moment ${if (toeSteelOnTop) "downward" else "upward bearing"} governs; relieving side at service load)")

@@ -82,6 +82,21 @@ interface RetainingWallDesign {
             return Pair(maxBars, diameters.last())
         }
 
+        /**
+         * Wall-mesh bar selection: like [selectBars] but honoring ECP 203-2025 Table 6-14 bar limits -
+         * at least [minBars] bars per metre (4 -> spacing <= 250 mm) and no bar below [minDia].
+         */
+        fun selectWallBars(requiredArea: Double, minBars: Int = 4, minDia: Int = 10, maxBars: Int = 12): Pair<Int, Int> {
+            val diameters = intArrayOf(8, 10, 12, 13, 16, 18, 20, 22, 25, 28, 32).filter { it >= minDia }
+            for (n in minBars..maxBars) {
+                for (d in diameters) {
+                    val area = n * Math.PI * (d / 2.0).pow(2)
+                    if (area >= requiredArea) return Pair(n, d)
+                }
+            }
+            return Pair(maxBars, diameters.last())
+        }
+
         fun formatRebar(count: Int, dia: Int): String = "${count}\u03A6${dia}"
     }
 }
