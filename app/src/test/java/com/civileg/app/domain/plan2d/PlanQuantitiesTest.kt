@@ -34,8 +34,50 @@ class PlanQuantitiesTest {
     @Test fun `steel equals the BbsGenerator weight of the engine result`() {
         val r = engine.designColumn(width = 300.0, depth = 600.0, pu = 1200.0, fcu = 30.0, fy = 400.0,
             code = DesignCode.ECP, clearHeight = 3000.0)
-        val expected = BbsGenerator.generateColumnBbs("C1", r, 3000.0).sumOf { it.totalWeightKg }
+        // The design still runs at the type's clear height (3000 mm); the plan's schedule and
+        // quantities are for the neck, the default site neck height of 1000 mm.
+        val expected = BbsGenerator.generateColumnBbs("C1", r, 1000.0).sumOf { it.totalWeightKg }
         assertEquals(expected, q.compute(state(0 to 0)).totalBbsSteelKg, 1e-9)
+    }
+
+    @Test fun `neck height drives the column concrete and formwork rows`() {
+        val t = q.compute(state(0 to 0))
+        val row = t.elements.single()
+        // 300 x 600 mm column, 1000 mm neck.
+        assertEquals(0.3 * 0.6 * 1.0, row.concreteM3, 1e-9)
+        assertEquals(2 * (0.3 + 0.6) * 1.0, row.formworkM2, 1e-9)
+        val steel = row.boq.single { it.unit == "kg" }
+        assertEquals(row.bbsSteelKg, steel.quantity, 1e-9)
+    }
+
+    @Test fun `site inputs add excavation backfill and blinding rows to a footing`() {
+        val ftg = FootingTypeDef("FT1", "FT1", 1200.0, 850.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+        val s = PlanState(
+            grid = GridSpec(listOf(5000.0), listOf(4000.0)),
+            footingTypes = listOf(ftg),
+            site = PlanSiteInputs(excavationDepthMm = 1500.0, workingSpaceMm = 500.0, blindingThicknessMm = 100.0)
+        ).place(PlanElementKind.FOOTING, "FT1", 0, 0)
+        val t = q.compute(s)
+        assertTrue(t.complete)
+        val row = t.elements.single()
+        assertTrue(row.excavationM3 > 0.0)
+        assertTrue(row.blindingM3 > 0.0)
+        // Backfill is its own line: excavation minus footing concrete minus blinding.
+        assertEquals(row.excavationM3 - row.concreteM3 - row.blindingM3, row.backfillM3, 1e-9)
+        assertEquals(row.excavationM3, t.totalExcavationM3, 1e-9)
+        assertEquals(row.boq, t.boqItems)
+    }
+
+    @Test fun `default site inputs add no site rows`() {
+        val ftg = FootingTypeDef("FT1", "FT1", 1200.0, 850.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+        val s = PlanState(
+            grid = GridSpec(listOf(5000.0), listOf(4000.0)),
+            footingTypes = listOf(ftg)
+        ).place(PlanElementKind.FOOTING, "FT1", 0, 0)
+        val row = q.compute(s).elements.single()
+        assertEquals(0.0, row.excavationM3, 0.0)
+        assertEquals(0.0, row.backfillM3, 0.0)
+        assertEquals(0.0, row.blindingM3, 0.0)
     }
 
     @Test fun `invalid type shows a failure and adds nothing`() {

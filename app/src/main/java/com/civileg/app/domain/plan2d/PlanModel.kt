@@ -78,12 +78,36 @@ data class GridSpec(
     }
 }
 
+/**
+ * Site inputs for plan quantities. These are not design values: the engine does not know
+ * the dig, the blinding or the neck, so the user enters them here.
+ * workingSpaceMm = 500 and neckHeightMm = 1000 are app defaults, labelled as such on the
+ * plan page and editable. excavationDepthMm = 0 and blindingThicknessMm = 0 mean the user
+ * has not asked for those BOQ rows, and the rows stay off the sheet.
+ * [neckHeightMm] replaces the old habit of pricing a full clear-height column under every
+ * footing: concrete, formwork and the bar schedule for a placed column all use the neck.
+ */
+data class PlanSiteInputs(
+    val excavationDepthMm: Double = 0.0,
+    val workingSpaceMm: Double = 500.0,
+    val blindingThicknessMm: Double = 0.0,
+    val neckHeightMm: Double = 1000.0
+) {
+    init {
+        require(excavationDepthMm >= 0.0) { "Dig depth must not be negative" }
+        require(workingSpaceMm >= 0.0) { "Working space must not be negative" }
+        require(blindingThicknessMm >= 0.0) { "Blinding thickness must not be negative" }
+        require(neckHeightMm > 0.0) { "Neck height must be positive" }
+    }
+}
+
 data class PlanState(
     val grid: GridSpec = GridSpec.uniform(3, 5000.0, 2, 4000.0),
     val columnTypes: List<ColumnTypeDef> = emptyList(),
     val footingTypes: List<FootingTypeDef> = emptyList(),
     val elements: List<PlacedElement> = emptyList(),
-    val nextId: Int = 1
+    val nextId: Int = 1,
+    val site: PlanSiteInputs = PlanSiteInputs()
 ) {
     fun columnType(id: String) = columnTypes.firstOrNull { it.id == id }
     fun footingType(id: String) = footingTypes.firstOrNull { it.id == id }

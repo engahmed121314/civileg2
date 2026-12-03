@@ -94,6 +94,8 @@ fun Plan2DScreen(
 
             PlanCanvas(state, table, onNode = { i, j -> viewModel.tapNode(i, j) })
 
+            SiteInputsEditor(state.site) { viewModel.setSiteInputs(it) }
+
             table?.let { QuantitiesTable(it) }
 
             Button(
@@ -199,6 +201,35 @@ private fun num(value: String, label: String, modifier: Modifier, onChange: (Str
     OutlinedTextField(value, onChange, label = { Text(label) }, modifier = modifier, singleLine = true)
 }
 
+private fun fmtMm(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
+
+@Composable
+private fun SiteInputsEditor(site: PlanSiteInputs, onChange: (PlanSiteInputs) -> Unit) {
+    var exc by remember(site) { mutableStateOf(fmtMm(site.excavationDepthMm)) }
+    var ws by remember(site) { mutableStateOf(fmtMm(site.workingSpaceMm)) }
+    var bl by remember(site) { mutableStateOf(fmtMm(site.blindingThicknessMm)) }
+    var neck by remember(site) { mutableStateOf(fmtMm(site.neckHeightMm)) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val errSite = stringResource(R.string.plan2d_err_site)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.plan2d_site_title), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(exc, stringResource(R.string.plan2d_site_excavation), Modifier.weight(1f)) { exc = it }
+            num(ws, stringResource(R.string.plan2d_site_working), Modifier.weight(1f)) { ws = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            num(bl, stringResource(R.string.plan2d_site_blinding), Modifier.weight(1f)) { bl = it }
+            num(neck, stringResource(R.string.plan2d_site_neck), Modifier.weight(1f)) { neck = it }
+        }
+        Button(onClick = {
+            val v = listOf(exc, ws, bl, neck).map { it.trim().toDoubleOrNull() }
+            if (v.any { it == null } || v[0]!! < 0.0 || v[1]!! < 0.0 || v[2]!! < 0.0 || v[3]!! <= 0.0) err = errSite
+            else { err = null; onChange(PlanSiteInputs(v[0]!!, v[1]!!, v[2]!!, v[3]!!)) }
+        }) { Text(stringResource(R.string.plan2d_apply_site)) }
+        err?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
 @Composable
 private fun PlanCanvas(
     state: PlanState,
@@ -273,6 +304,7 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
     val rowElementFmt = stringResource(R.string.plan2d_row_element)
     val rowDiaFmt = stringResource(R.string.plan2d_row_dia)
     val rowTotalFmt = stringResource(R.string.plan2d_row_total)
+    val rowSiteFmt = stringResource(R.string.plan2d_row_site)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.plan2d_quantities_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.plan2d_quantities_note), style = MaterialTheme.typography.bodySmall)
@@ -282,15 +314,19 @@ private fun QuantitiesTable(t: PlanQuantities.PlanQuantityTable) {
         if (!t.complete) Text(stringResource(R.string.plan2d_incomplete), color = MaterialTheme.colorScheme.error)
         t.elements.forEach { r ->
             val flag = if (r.designConfirmed) "" else "  " + notConfirmed
+            val siteSuffix = if (r.excavationM3 > 0.0 || r.backfillM3 > 0.0 || r.blindingM3 > 0.0)
+                String.format(Locale.US, rowSiteFmt, r.excavationM3, r.backfillM3, r.blindingM3) else ""
             Text(String.format(Locale.US, rowElementFmt,
-                r.mark, r.typeName, r.concreteM3, r.formworkM2, r.bbsSteelKg, flag), style = MaterialTheme.typography.bodySmall)
+                r.mark, r.typeName, r.concreteM3, r.formworkM2, r.bbsSteelKg, flag + siteSuffix), style = MaterialTheme.typography.bodySmall)
         }
         HorizontalDivider()
         t.byDiameter.forEach { d ->
             Text(String.format(Locale.US, rowDiaFmt, d.diameterMm, d.barCount, d.lengthM, d.weightKg),
                 style = MaterialTheme.typography.bodySmall)
         }
+        val totalSiteSuffix = if (t.totalExcavationM3 > 0.0 || t.totalBackfillM3 > 0.0 || t.totalBlindingM3 > 0.0)
+            String.format(Locale.US, rowSiteFmt, t.totalExcavationM3, t.totalBackfillM3, t.totalBlindingM3) else ""
         Text(String.format(Locale.US, rowTotalFmt,
-            t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg), style = MaterialTheme.typography.bodyMedium)
+            t.totalConcreteM3, t.totalFormworkM2, t.totalBbsSteelKg) + totalSiteSuffix, style = MaterialTheme.typography.bodyMedium)
     }
 }
