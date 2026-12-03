@@ -131,8 +131,8 @@ object JointClassifier {
      *    be negative; that joint is reported "not assessed", not guessed.
      *  - As is the PROVIDED beam steel (asTop, asBot of the beam design result), each beam's end taken as that
      *    single uniform area. fy is the beam's fy. gamma_s and gamma_c from the ECP provisions.
-     *  - Qu,col is the larger factored shear (envelope, max |V|) of the columns at the joint. It is an envelope
-     *    extreme, not a shear concurrent with the beam steel forces.
+     *  - Qu,col is taken as ZERO (main's decision). The envelope column shear is not concurrent with the beam
+     *    steel forces, and subtracting it would move the result toward the unsafe side. The result row says so.
      *  - A joint is "assessed" only when both 57a and 57b could be evaluated. Passing means the larger of the two
      *    is within capacity. A joint that passes one direction only is reported as failing.
      *  - ECP only. Other codes are not assessed.
@@ -167,9 +167,7 @@ object JointClassifier {
             val area = if (top) d.asTop else d.asBot
             return area * lambda * m.concreteSection!!.fy / p.gammaS / 1000.0
         }
-        val colShear = columns.mapNotNull { c ->
-            envelopes.firstOrNull { it.memberId == c.id }?.let { maxOf(kotlin.math.abs(it.maxShear), kotlin.math.abs(it.minShear)) }
-        }.maxOrNull() ?: return no("no factored column shear (no load envelope)")
+        val colShear = 0.0 // Qu,col taken as zero, see the note above
 
         val interior = left != null && right != null
         val a: Double?
