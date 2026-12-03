@@ -59,7 +59,7 @@ class ACITank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: ACI clauses are verified only as printed in SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) are NOT ASSESSED",
+            "NOT ASSESSED as a tank: ACI clauses are verified per SBC 304-CR-18, whose 1.4.8 excludes tanks and reservoirs; no ACI 350 reference is verified. The rows below are generic member checks, not a tank design; ACI 350 environmental provisions (min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) are NOT ASSESSED",
             notAssessed = true
         ))
 
@@ -236,7 +236,7 @@ class ACITank : TankDesign {
         val shearSafe = maxShear <= Vc
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear", maxShear, Vc, "kN/m",
-            shearSafe, "ACI 318-14 Table 22.5.5.1 (as printed in SBC 304-CR-18, printed): Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b))"
+            shearSafe, "ACI 318-14 Table 22.5.5.1 (per SBC 304-CR-18): Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b))"
         ))
 
         // ضبط الشقوق: fs من العزم غير المعامل (§24.3.2.1, printed) ثم حد التباعد
@@ -249,20 +249,20 @@ class ACITank : TankDesign {
         val crackSafe = spacing <= sMax
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (spacing)", spacing, sMax, "mm",
-            crackSafe, "ACI 318-14 Table 24.3.2 (printed): s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs unfactored (24.3.2.1,)"
+            crackSafe, "ACI 318-14 Table 24.3.2: s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs unfactored (24.3.2.1)"
         ))
 
         // فحص نسبة التسليح
         val rhoActual = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rhoActual, if (fy >= 420.0) 0.0012 else 0.0015, "-",
-            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304/ACI 318-14 Table 11.6.1 (printed): longitudinal min on gross area"
+            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304/ACI 318-14 Table 11.6.1: longitudinal min on gross area"
         ))
 
         val rhoActualD = asProvided / (b * d)
         safetyChecks.add(TankSafetyCheck(
             "Wall Flexural Minimum", rhoActualD * 100.0, rhoMinFlex * 100.0, "%",
-            rhoActualD >= rhoMinFlex - 1e-9, "ACI 318-14 9.6.1.2 (as printed in SBC 304-CR-18): ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d"
+            rhoActualD >= rhoMinFlex - 1e-9, "ACI 318-14 9.6.1.2 (per SBC 304-CR-18): ρ >= max(0.25√f'c/fy, 1.4/fy) on b×d"
         ))
 
         codeNotes.add(CodeReference.ACI.TANK_HYDROSTATIC)
@@ -344,7 +344,7 @@ class ACITank : TankDesign {
 
         safetyChecks.add(TankSafetyCheck(
             "Hoop Tension Stress (service)", hoopStress, fct, "MPa",
-            isCrackSafe, "ACI 318-14 §19.2.3.1 (printed): service hoop stress vs fr = 0.62*sqrt(fc')"
+            isCrackSafe, "ACI 318-14 §19.2.3.1: service hoop stress vs fr = 0.62*sqrt(fc')"
         ))
 
         codeNotes.add("ACI 318-14: Circular Tank - Hoop Tension")
@@ -423,7 +423,7 @@ class ACITank : TankDesign {
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "ACI 318-14 §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d at d from wall face"
+            baseShearSafe, "ACI 318-14 §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d at d from wall face"
         ))
         if (!baseShearSafe) warnings.add("ACI 318: Base one-way shear FAILED — increase base thickness")
 

@@ -38,18 +38,10 @@ class ECPTank : TankDesign {
             doubleArrayOf(16.0, 140.0), doubleArrayOf(20.0, 120.0), doubleArrayOf(32.0, 100.0)
         )
 
-        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74) مع استيفاء خطي بين أقطار الجدول */
+        /** إجهاد التشغيل المسموح (Tables 4-14/4-15, printed 4-74): الجدول بلا استيفاء - يُؤخذ صف أكبر قطر جدولي */
         internal fun allowableServiceStress(barDiameter: Double, fy: Double): Double {
             val table = if (fy <= 300.0) CRACK_STRESS_MILD else CRACK_STRESS_HG
-            if (barDiameter <= table.first()[0]) return table.first()[1]
-            for (i in 1 until table.size) {
-                if (barDiameter <= table[i][0]) {
-                    val d1 = table[i - 1][0]; val s1 = table[i - 1][1]
-                    val d2 = table[i][0]; val s2 = table[i][1]
-                    return s1 + (s2 - s1) * (barDiameter - d1) / (d2 - d1)
-                }
-            }
-            return table.last()[1]
+            return (table.firstOrNull { it[0] >= barDiameter } ?: table.last())[1]
         }
 
         private const val GAMMA_Q_WATER = 1.4 // ECP 203-2025 §3-2-1-1 Eq 3-3 note (printed 3-3): للسوائل المحصورة داخل عناصر محددة الأبعاد مثل الخزانات تُستبدل 1.60E بالقيمة 1.40E
@@ -323,7 +315,7 @@ class ECPTank : TankDesign {
         val crackSafe = fsService <= fsAllowable || !crackAssessed
         safetyChecks.add(TankSafetyCheck(
             "Service Steel Stress (Crack)", fsService, fsAllowable, "MPa",
-            fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15 (printed 4-74): service fs limit by bar diameter, exposure 3&4",
+            fsService <= fsAllowable, "ECP 203-2025 Tables 4-14/4-15: service fs limit by bar diameter, exposure 3&4",
             notAssessed = !crackAssessed
         ))
 
@@ -403,7 +395,7 @@ class ECPTank : TankDesign {
         val asMin = minRhoTension(fy) * b * baseThickness  // ECP 203-2025 printed 6-61, gross area (same rule as the wall)
         if (asRequired < asMin) {
             asRequired = asMin
-            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 printed 6-61)")
+            codeNotes.add("تم تطبيق التسليح الأدنى للقاعدة (ECP 203-2025 Eq 6-61)")
         }
 
         // اختيار التسليح
@@ -1088,13 +1080,14 @@ class ECPTank : TankDesign {
             tMax = max(tMax, load.eval(x)[2] + release.eval(x)[2])
             depth += 0.05
         }
-        val mJoint = -(femWallBook + dMbook) // magnitude of the final joint moment
+        // Final joint moment (the notes' worked table, book signs): Mf = FEM_wall + DF_wall * balance
+        val mJoint = femWallBook + dMbook
         return CircularCase(
             mBaseWall = abs(load.eval(0.0)[3] - dMbook),
             vBase = load.eval(0.0)[4] + release.eval(0.0)[4],
             tRingMax = tMax,
             mFloorCenter = wf * r * r / 5.0 - mJoint, // the notes' simple floor method
-            mFloorEdge = mJoint,
+            mFloorEdge = mJoint, // radial edge moment = the joint moment, hogging (the notes)
             nf = nf
         )
     }
@@ -1250,7 +1243,9 @@ class ECPTank : TankDesign {
         }
 
         fun stage2Ok(s: StripSection) = s.asProvided >= s.asRequired - 1e-6 && s.barsPerM <= 10
-        listOf(secWallBase, secRing, secFloorCenter, secFloorEdge).forEach { s ->
+        // Stage I (uncracked water-tightness) applies to the wall sections only; the notes run the
+        // circular floor on Stage II crack control alone (their Example 1 floor kept t = 300 at ft > fct).
+        listOf(secWallBase, secRing).forEach { s ->
             checks.add(TankSafetyCheck("Stage I Water-Tightness (${s.name})", s.ft, s.fctAllow, "MPa", s.stage1Pass, "the tank design notes: ft <= fct = 0.6 sqrt(fcu)/1.7, uncracked section"))
         }
         listOfNotNull(secWallBase, secWallBaseAir, secFloorCenter, secFloorEdge, secFloorEdgeAir, secWallBaseEarth, secFloorCenterEarth).forEach { s ->

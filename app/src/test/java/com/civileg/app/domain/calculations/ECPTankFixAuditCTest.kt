@@ -43,10 +43,13 @@ class ECPTankFixAuditCTest {
 
     @Test
     fun allowableServiceStress_matchesTable415() {
-        // Table 4-15 (HG), exposure 3&4: db=10->220, db=32->120; db=16 interpolates to 186.67
+        // Tables 4-14/4-15 state no interpolation: a non-tabulated diameter takes the next larger
+        // tabulated row (same clamp as betaCr), never an interpolated value the code does not give.
+        // Table 4-15 (HG), exposure 3&4: db=10->220, db=12->200, db=18->180, db=32->120
         assertEquals(220.0, ECPTank.allowableServiceStress(10.0, 400.0), 0.01)
         assertEquals(120.0, ECPTank.allowableServiceStress(32.0, 400.0), 0.01)
-        assertEquals(186.67, ECPTank.allowableServiceStress(16.0, 400.0), 0.01)
+        assertEquals(180.0, ECPTank.allowableServiceStress(16.0, 400.0), 0.01) // 16 not tabulated -> 18 mm row
+        assertEquals(180.0, ECPTank.allowableServiceStress(14.0, 400.0), 0.01) // 14 not tabulated -> 18 mm row
         // Table 4-14 (mild), exposure 3&4: db=16->140, db=32->100
         assertEquals(140.0, ECPTank.allowableServiceStress(16.0, 240.0), 0.01)
         assertEquals(100.0, ECPTank.allowableServiceStress(32.0, 240.0), 0.01)

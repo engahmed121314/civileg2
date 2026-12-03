@@ -180,4 +180,51 @@ class TankSampleUiTest {
         }
         k.finish()
     }
+
+    private fun circularInputs(capacity: String) {
+        sampleInputs(capacity)
+        k.tapClickable(hasText("Elevated Tank"))
+        k.tapClickable(hasText("Circular"))
+    }
+
+    /**
+     * Circular sample (ECP elevated circular tank, the tank design notes' circular method). CASE3 is
+     * the notes' circular Example 1 (D = 5 m, water depth 4.0 m, fcu 25, fy 360; capacity 78.54 m3 at
+     * height 4.3 m): wall 350 mm, floor 300 mm, ring 5 dia 10/m each face, wall vertical 7 dia 12/m,
+     * floor 9 dia 12/m - the numbers pinned by ECPCircularTankHandCheckTest. CASE4 changes only the
+     * capacity to 50.27 m3 (D = 4 m) and asserts the results move (wall 300 mm, vertical 5 dia 12/m,
+     * floor 6 dia 12/m): the input-change proof for the circular path.
+     */
+    @Test fun circularSampleAndInputChange() {
+        k.open("home_tank")
+        k.step("3-ecp-circular-sample") {
+            circularInputs("78.54")
+            design("3")
+            k.expect("3",
+                "Caution: Preliminary Design Only", "100%",
+                "350 mm", "300 mm", "40.0 kN/m²",
+                "5Ø10", "7Ø12", "9Ø12",
+                "provided 393 mm²/m at 200 mm spacing", "provided 1018 mm²/m at 110 mm spacing",
+                "Stage I Water-Tightness (Wall base VL (water))", "1.51 / 1.76 MPa",
+                "Stage II Steel (Wall base VL (water))", "791.68 / 710.37 mm2/m",
+                "Stage II Ring Steel (Wall ring at max tension)", "785.40 / 785.40 mm2/m",
+                "Stage II Steel (Floor center (water))", "1017.88 / 916.79 mm2/m",
+                "Tank calculation steps")
+            k.scrollTo(hasText("Stage II Ring Steel", substring = true)); k.shot("3-checks")
+            k.export("3-ecp-circular-sample", k.L("PDF Report"))
+        }
+        k.step("4-input-change") {
+            circularInputs("50.27")
+            design("4")
+            k.expect("4",
+                "Caution: Preliminary Design Only",
+                "300 mm", "5Ø12", "6Ø12",
+                "provided 679 mm²/m at 160 mm spacing",
+                "Stage II Steel (Floor center (water))", "678.58 / 621.16 mm2/m",
+                "Tank calculation steps")
+            k.expectAbsent("4", "350 mm")
+            k.shot("4-viewall")
+        }
+        k.finish()
+    }
 }

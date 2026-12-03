@@ -21,7 +21,7 @@ import kotlin.math.*
  * References:
  *  - ECP 203-2025 6-2-2: ribbed slabs, which is what a waffle is (ribs in two directions, solid heads)
  *  - ECP 203-2025 §4-2-1-2: Flexural design
- *  - ECP 203-2025 §4-2-4: Shear limit state
+ *  - ECP 203-2025 §4-2-2: Shear limit state
  *  - ECP 203-2025 §4-3 with Table 4-10: deflection control
  *
  * Waffle slabs are two-way ribbed slabs with ribs in two directions and solid heads at columns.
