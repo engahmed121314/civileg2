@@ -228,8 +228,12 @@ class SBCPileFoundation : PileFoundationDesign {
         // are checks like the rest: a failing cap cannot sit under a passing status.
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
         val overallSafe = axialOk && lateralOk && (!settlement.computed || settlement.isOk) && pileReinf.isSafe &&
-            !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && concreteUtil <= 1.0 &&
+            !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && !capResult.flexureOverReinforced &&
+            concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
+        if (capResult.flexureOverReinforced) warnings.add(
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (SBC 304 / ACI 318-14 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
+        )
 
         if (!axialOk) warnings.add(String.format(
             "Pile axial %.0f kN per pile (load %.0f + dragload %.0f) > allowable %.0f kN per pile",
@@ -428,7 +432,8 @@ class SBCPileFoundation : PileFoundationDesign {
                 val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d)  // MPa
                 val rhoTerm = 2.0 * rn / (0.85 * fpc)
                 val over = rhoTerm >= 1.0
-                val asReq = if (over) b * d * 0.04  // only reachable at the 2500 mm cap
+                // Over-reinforced: no required area is invented; the cap issues no steel and fails the row instead.
+                val asReq = if (over) 0.0
                 else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * d
                 return Triple(asReq, rhoMinSlab * b * capThickness, over)
             }
@@ -465,9 +470,12 @@ class SBCPileFoundation : PileFoundationDesign {
                 ratio = if (asReq > 0) asProv / asReq else 1.0
             )
         }
-        val barsX = selectBars(asReqX, asMinX, capLength)
-        val barsY = selectBars(asReqY, asMinY, capWidth)
-        val flexRebar = if (barsX.requiredArea >= barsY.requiredArea) barsX else barsY
+        // Still over-reinforced at the 2500 mm page limit: no cap steel is issued (a number would
+        // read like a design); the failing warning and the verdict carry it.
+        val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
+        val barsX = if (overReinforced) noSteel else selectBars(asReqX, asMinX, capLength)
+        val barsY = if (overReinforced) noSteel else selectBars(asReqY, asMinY, capWidth)
+        val flexRebar = if (overReinforced) noSteel else (if (barsX.requiredArea >= barsY.requiredArea) barsX else barsY)
         notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
 
         // ── Punching reinforcement (if needed) ────────────────────
@@ -507,7 +515,8 @@ class SBCPileFoundation : PileFoundationDesign {
             notes = notes,
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
-            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0
+            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            flexureOverReinforced = overReinforced
         )
     }
 

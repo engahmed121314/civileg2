@@ -884,9 +884,13 @@ fun PileFoundationScreen(
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                         AppText(stringResource(R.string.pile_reinforcement), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        ResultRow(stringResource(R.string.pile_flexural), cap.flexuralReinforcement.barString)
-                        cap.reinforcementAlongX?.let { ResultRow(stringResource(R.string.pile_flexural_x), it.barString) }
-                        cap.reinforcementAlongY?.let { ResultRow(stringResource(R.string.pile_flexural_y), it.barString) }
+                        if (cap.flexureOverReinforced) {
+                            ResultRow(stringResource(R.string.pile_flexural), stringResource(R.string.pile_cap_over_reinforced))
+                        } else {
+                            ResultRow(stringResource(R.string.pile_flexural), cap.flexuralReinforcement.barString)
+                            cap.reinforcementAlongX?.let { ResultRow(stringResource(R.string.pile_flexural_x), it.barString) }
+                            cap.reinforcementAlongY?.let { ResultRow(stringResource(R.string.pile_flexural_y), it.barString) }
+                        }
                         if (cap.punchingReinforcement != null) {
                             ResultRow(stringResource(R.string.pile_punching_reinf), cap.punchingReinforcement!!.barString)
                         }
