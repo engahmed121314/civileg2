@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
+import com.civileg.app.domain.calculations.utils.BOQItem
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 import java.util.Locale
@@ -36,7 +36,7 @@ import java.util.Locale
  */
 @Composable
 fun BoqTableCard(
-    rows: List<BoqRow>,
+    rows: List<BOQItem>,
     modifier: Modifier = Modifier,
     title: String = "Bill of Quantities"
 ) {
@@ -82,7 +82,7 @@ fun BoqTableCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Cell(row.item, 0.4f, TextAlign.Start)
-                    Cell(localizedBoqText(row.description), 2.2f, TextAlign.Start)
+                    Cell(localizedBoqText(row.name), 2.2f, TextAlign.Start)
                     Cell(row.unit, 0.5f)
                     Cell(format(row.quantity), 0.8f)
                 }

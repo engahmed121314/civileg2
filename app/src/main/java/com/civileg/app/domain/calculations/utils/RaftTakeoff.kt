@@ -1,6 +1,6 @@
 package com.civileg.app.domain.calculations.utils
 
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
+import com.civileg.app.domain.calculations.utils.BOQItem
 
 /** Bar schedule and quantities of a solved raft. Every number comes from the engine result; bars are straight, cover to cover, no laps or hooks. */
 object RaftTakeoff {
@@ -23,12 +23,12 @@ object RaftTakeoff {
         return rows
     }
 
-    fun boq(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result, mark: String = "Raft"): List<BoqRow> {
+    fun boq(input: RaftFoundationEngine.Input, res: RaftFoundationEngine.Result, mark: String = "Raft"): List<BOQItem> {
         val edgeFormwork = 2.0 * (input.raftWidthMm + input.raftLengthMm) * input.thicknessMm / 1e6
         return listOf(
-            BoqRow("1", "Concrete - $mark", "m3", res.concreteVolumeM3),
-            BoqRow("2", "Reinforcement steel - $mark", "kg", bbs(input, res).sumOf { it.totalWeightKg }),
-            BoqRow("3", "Formwork - raft edges", "m2", edgeFormwork)
+            BOQItem("1", "Concrete - $mark", "m3", res.concreteVolumeM3),
+            BOQItem("2", "Reinforcement steel - $mark", "kg", bbs(input, res).sumOf { it.totalWeightKg }),
+            BOQItem("3", "Formwork - raft edges", "m2", edgeFormwork)
         )
     }
 }

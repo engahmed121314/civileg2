@@ -315,12 +315,12 @@ class FlatSlabViewModel @Inject constructor(
         }
     }
 
-    private fun boqRowsWithCost(res: com.civileg.app.domain.FlatSlabResult, input: FlatSlabInput): List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow> {
+    private fun boqRowsWithCost(res: com.civileg.app.domain.FlatSlabResult, input: FlatSlabInput): List<com.civileg.app.domain.calculations.utils.BOQItem> {
         val kg = if (lastCode == DesignCode.ECP)
             com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, lapContext(input)) else null
         val rows = BoqEstimator.flatSlabRows(res, input.lx / 1000.0, input.ly / 1000.0, "FS1", kg)
         val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, unitPriceConcrete, unitPriceSteel)
-        return if (cost == null) rows else rows + com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow(
+        return if (cost == null) rows else rows + com.civileg.app.domain.calculations.utils.BOQItem(
             (rows.size + 1).toString(),
             "Cost from user-entered unit prices (concrete ${"%,.2f".format(java.util.Locale.US, unitPriceConcrete)} per m3, steel ${"%,.2f".format(java.util.Locale.US, unitPriceSteel)} per kg)",
             "cost", cost

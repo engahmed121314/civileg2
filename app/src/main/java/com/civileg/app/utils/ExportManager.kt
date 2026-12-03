@@ -247,7 +247,7 @@ class ExportManager(private val context: Context) {
         /** Disclosure notes printed under the PDF's Bar Bending Schedule. EN only (the PDF is EN-only, ADR-005/009).
          *  Pass the same note list the screen shows (for example BbsGenerator.slabBbsWithheld) so the PDF never differs from the screen. */
         bbsNotes: List<String> = emptyList(),
-        boqRows: List<ProfessionalEnglishPdfReporter.BoqRow> = emptyList(),
+        boqRows: List<com.civileg.app.domain.calculations.utils.BOQItem> = emptyList(),
         outputPath: String,
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,

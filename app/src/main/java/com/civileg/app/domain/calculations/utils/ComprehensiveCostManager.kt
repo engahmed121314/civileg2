@@ -33,13 +33,7 @@ object ComprehensiveCostManager {
         var formworkPricePerM2: Double = 280.0
     )
 
-    data class BOQItem(
-        val name: String,
-        val unit: String,
-        val quantity: Double,
-        val unitPrice: Double,
-        val total: Double = quantity * unitPrice
-    )
+    // The one BOQ row type is the top-level BOQItem in this package (see BOQItem.kt).
 
     data class FullBOQReport(
         val items: List<BOQItem>,
@@ -112,7 +106,7 @@ object ComprehensiveCostManager {
     }
 
     private fun item(name: String, unit: String, qty: Double, unitPrice: Double): BOQItem =
-        BOQItem(name, unit, qty, unitPrice)
+        BOQItem(name = name, unit = unit, quantity = qty, unitPrice = unitPrice)
 
     /**
      * حساب تكاليف قاعدة منفردة (Isolated Footing).

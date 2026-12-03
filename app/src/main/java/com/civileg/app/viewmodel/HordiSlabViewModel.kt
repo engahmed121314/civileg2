@@ -265,7 +265,7 @@ class HordiSlabViewModel @Inject constructor(
         com.civileg.app.domain.calculations.utils.BbsGenerator.fromAdoptedSchedule("H1", it)
     }.orEmpty()
 
-    fun reviewBoqRows(): List<com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow> {
+    fun reviewBoqRows(): List<com.civileg.app.domain.calculations.utils.BOQItem> {
         val snapshot = calculatedCase.snapshot ?: return emptyList()
         val p = snapshot.input
         return com.civileg.app.domain.calculations.utils.BoqEstimator.hordiReviewRows(

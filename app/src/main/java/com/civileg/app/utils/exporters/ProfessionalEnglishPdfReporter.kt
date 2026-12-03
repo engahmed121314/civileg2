@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import com.civileg.app.domain.entities.GenericSafetyCheck
+import com.civileg.app.domain.calculations.utils.BOQItem
 import com.itextpdf.io.font.constants.StandardFonts
 import com.itextpdf.io.image.ImageDataFactory
 import com.itextpdf.kernel.colors.DeviceRgb
@@ -84,13 +85,6 @@ object ProfessionalEnglishPdfReporter {
         val count: Int,
         val totalLengthMm: Double,
         val weightKg: Double
-    )
-
-    data class BoqRow(
-        val item: String,
-        val description: String,
-        val unit: String,
-        val quantity: Double
     )
 
     data class CalculationStep(
@@ -785,25 +779,50 @@ object ProfessionalEnglishPdfReporter {
         document.add(emptyLine())
     }
 
-    private fun addBoqSection(document: Document, rows: List<BoqRow>, incompleteReview: Boolean = false, sectionNumber: Int = 7) {
+    private fun addBoqSection(document: Document, rows: List<BOQItem>, incompleteReview: Boolean = false, sectionNumber: Int = 7) {
         if (rows.isEmpty()) return
         document.add(sectionTitle("$sectionNumber. Bill of Quantities").setKeepWithNext(true))
         document.add(separator().setKeepWithNext(true))
 
-        val table = Table(UnitValue.createPercentArray(floatArrayOf(10f, 55f, 15f, 20f))).useAllAvailableWidth()
+        // Price columns appear only when at least one row carries a user-entered rate;
+        // quantity-only reports keep their original 4-column layout.
+        val anyPriced = rows.any { it.priced }
+        val table = if (anyPriced)
+            Table(UnitValue.createPercentArray(floatArrayOf(7f, 40f, 9f, 14f, 15f, 15f))).useAllAvailableWidth()
+        else
+            Table(UnitValue.createPercentArray(floatArrayOf(10f, 55f, 15f, 20f))).useAllAvailableWidth()
         table.addHeaderCell(headerCell("Item"))
         table.addHeaderCell(headerCell("Description"))
         table.addHeaderCell(headerCell("Unit"))
         table.addHeaderCell(headerCell("Quantity"))
+        if (anyPriced) {
+            table.addHeaderCell(headerCell("Unit Price"))
+            table.addHeaderCell(headerCell("Amount"))
+        }
 
         rows.forEachIndexed { index, row ->
             val bg = if (index % 2 == 0) null else ROW_ALT
             table.addCell(dataCell(row.item, 8f, false, bg, TextAlignment.LEFT))
-            table.addCell(dataCell(row.description, 8f, false, bg, TextAlignment.LEFT))
+            table.addCell(dataCell(row.name, 8f, false, bg, TextAlignment.LEFT))
             table.addCell(dataCell(row.unit, 8f, false, bg))
             table.addCell(dataCell(String.format(Locale.US, if (incompleteReview) "%.3f" else "%.2f", row.quantity), 8f, false, bg))
+            if (anyPriced) {
+                // Every printed rate carries the date it was entered; an unpriced line says so.
+                val priceText = row.unitPrice?.let {
+                    String.format(Locale.US, "%,.2f", it) + if (row.priceDate.isNotEmpty()) " (${row.priceDate})" else ""
+                } ?: "NOT PRICED"
+                val amountText = if (row.priced) String.format(Locale.US, "%,.2f", row.total) else "NOT PRICED"
+                table.addCell(dataCell(priceText, 8f, false, bg))
+                table.addCell(dataCell(amountText, 8f, false, bg))
+            }
         }
         document.add(table)
+        if (anyPriced && rows.any { !it.priced }) {
+            document.add(Paragraph().add(text(
+                "Lines marked NOT PRICED have no user-entered rate; any total over the priced lines is a partial subtotal, not a project cost.",
+                createPdfFont(), 8f, SECONDARY
+            )))
+        }
         document.add(emptyLine())
     }
 
@@ -924,7 +943,7 @@ object ProfessionalEnglishPdfReporter {
         photos: List<Bitmap> = emptyList(),
         calculationSteps: List<CalculationStep> = emptyList(),
         bbsRows: List<BbsRow> = emptyList(),
-        boqRows: List<BoqRow> = emptyList(),
+        boqRows: List<BOQItem> = emptyList(),
         config: ReportConfig = ReportConfig(),
         outputPath: String
     ): File? {
@@ -1029,7 +1048,7 @@ object ProfessionalEnglishPdfReporter {
         outputPath: String,
         calculationSteps: List<CalculationStep> = emptyList(),
         bbsRows: List<BbsRow> = emptyList(),
-        boqRows: List<BoqRow> = emptyList(),
+        boqRows: List<BOQItem> = emptyList(),
         /** Disclosure notes printed under the Bar Bending Schedule (the same text the screen shows). */
         bbsNotes: List<String> = emptyList(),
         incompleteReview: Boolean = false,
