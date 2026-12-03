@@ -1,7 +1,9 @@
 package com.civileg.app
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.os.LocaleListCompat
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -12,6 +14,16 @@ import java.io.File
  * 2 = ECP elevated + floor-support confirmed: the only fully assessed configuration.
  * 3 = circular. 4 = underground. 5 = stale: an input change after a result clears it.
  * Expected values are the ECP engine's own doubles (JVM run) put through the screen formats.
+ *
+ * Cases 6 and 7 are the tank design-notes sample: 6 is the 100 m3 sample tank whose numbers the
+ * hand check in ECPGroundTankHandCheckTest pins (5.0 m side, 4.0 m water depth, wall 350 mm,
+ * floor 500 mm, floor 8 dia 12/m, wall vertical 5 dia 12/m, Stage I floor 1.40/1.80 MPa,
+ * Stage II floor 904.78/831.87 mm2/m), with the Arabic pass over the same sample; 7 changes only
+ * the capacity to 50 m3 and asserts the dependent values move (floor 400 mm, 6 dia 12/m,
+ * Stage II floor 678.58/641.85 mm2/m) - the input-change proof that every result follows the inputs.
+ * Evidence shape (same as flatslab/strip on master): the default case exports the PDF its page
+ * PNGs and text are derived from, the input-change case gives the before/after dump pair, and
+ * finish() writes failures.txt.
  */
 class TankSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
@@ -96,6 +108,75 @@ class TankSampleUiTest {
             k.expectAbsent("5-stale", "Tank calculation steps", "PDF Report")
             design("5b")
             k.expect("5b", "275 mm", "26.374 m³", "8Ø12")
+        }
+        k.finish()
+    }
+
+    /** Case 6/7 design path: wait for the screen itself to move, then dump. */
+    private fun designSample(case: String) {
+        // Same wait-the-screen-moved pattern as FlatSlabSampleUiTest: waiting on "PDF Report" is
+        // satisfied by the previous case's screen, so the dump could read a page that had not yet
+        // replaced the old result. Wait for the screen itself to move, then dump; the dump walks
+        // to the end of the page, safety-check rows included.
+        val before = k.screenTexts()
+        k.tapClickable(k.L("Design Tank Now"))
+        k.waitTextChanged(before)
+        k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+    }
+
+    private fun sampleInputs(capacity: String) {
+        k.tapClickable(hasText("ECP 203"))
+        k.setField("Capacity (m³)", capacity)
+        k.setField("Height (m)", "4.3")
+        k.setField("Concrete fcu (MPa)", "25")
+        k.setField("Steel fy (MPa)", "360")
+    }
+
+    @Test fun tankNotesSample() {
+        k.open("home_tank")
+        k.step("6-ecp-sample") {
+            sampleInputs("100")
+            designSample("6")
+            k.expect("6",
+                "Caution: Preliminary Design Only", "100%",
+                "350 mm", "500 mm", "40.0 kN/m²",
+                "5Ø12", "6Ø12/m'", "8Ø12", "provided 905 mm²/m at 120 mm spacing",
+                "Stage I Water-Tightness (Floor midspan (water))", "1.40 / 1.80 MPa",
+                "Stage II Steel (Floor (sec 1-1))", "904.78 / 831.87 mm2/m",
+                "Tank calculation steps")
+            k.scrollTo(hasText("Stage I Water-Tightness", substring = true)); k.shot("6-checks")
+            k.export("6-ecp-sample", k.L("PDF Report"))
+        }
+        k.step("6-ar-frames") {
+            runCatching {
+                rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar")) }
+                rule.activityRule.scenario.recreate(); rule.waitForIdle()
+                // recreate restores the tank page (nav state saved); inputs are re-set so the sample does not depend on field retention
+                sampleInputs("100")
+                k.tapClickable(k.L("Design Tank Now"))
+                k.waitVisible(k.L("Tank calculation steps"), 30000)
+                k.toTop(); k.shot("6-ar-viewall"); k.dump("6-ar-result")
+                k.scrollTo(hasText("Stage I Water-Tightness", substring = true)); k.shot("6-ar-checks")
+            }
+            rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
+            rule.activityRule.scenario.recreate(); rule.waitForIdle()
+            k.open("home_tank")
+        }
+        k.finish()
+    }
+
+    @Test fun tankNotesInputChange() {
+        k.open("home_tank")
+        k.step("7-input-change") {
+            sampleInputs("50")
+            designSample("7")
+            k.expect("7",
+                "Caution: Preliminary Design Only",
+                "400 mm", "provided 679 mm²/m at 160 mm spacing",
+                "Stage II Steel (Floor (sec 1-1))", "678.58 / 641.85 mm2/m",
+                "Tank calculation steps")
+            k.expectAbsent("7", "500 mm")
+            k.shot("7-viewall")
         }
         k.finish()
     }
