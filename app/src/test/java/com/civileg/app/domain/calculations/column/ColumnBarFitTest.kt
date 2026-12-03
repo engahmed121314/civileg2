@@ -84,4 +84,14 @@ class ColumnBarFitTest {
         assertNotNull(c.reason, c.fit)
         assertTrue(c.fit!!.asProvidedMm2 >= 2785.0)
     }
+
+    // ECP floor: 0.6% of the gross section. 400 x 600 = 240000 mm2 -> 1440 mm2; As required 500 mm2 gives 8 dia 16 = 1608 (not 4 dia 12).
+    @Test fun ecpMinimumSteelIs06PercentOfGross() {
+        val inp = ColumnBarFit.Input(ColumnBarFit.Code.ECP, 400.0, 600.0, false, 40.0, 8.0, 500.0)
+        val f = ColumnBarFit.check(inp, 16)
+        assertEquals(8, f.countForArea)   // 1440 / 201.06 = 7.16 -> 8
+        val low = ColumnBarFit.check(inp, 12, 4)  // 452 mm2 = 0.19%
+        assertFalse(low.fits)
+        assertTrue(low.countError!!.contains("0.6%"))
+    }
 }

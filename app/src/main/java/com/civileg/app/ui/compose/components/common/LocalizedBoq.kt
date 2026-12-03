@@ -26,6 +26,7 @@ fun localizedBoqText(text: String): String {
         "designed bars from the bar schedule" to stringResource(R.string.bx_rw_schedule_steel),
         "Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)" to stringResource(R.string.bx_steel_rough),
         "indicative ratio, not designed bars" to stringResource(R.string.bx_indicative),
+        "designed bars, excludes laps, hooks and starter bars" to stringResource(R.string.bx_designed_bars_excl),
         // Shared flag plumbing: BoqEstimator rows print one of these two fragments from the page's
         // steelIsDesigned flag. Keep after bx_indicative (its text contains "designed bars").
         "designed bars" to stringResource(R.string.bx_designed_bars),

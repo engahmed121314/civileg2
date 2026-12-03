@@ -2679,6 +2679,7 @@
     <string name="note_col_cover_ref">ECP 203: Section 4-1-4 (Cover ≥ 40mm) (clause not verified)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
+    <string name="bx_designed_bars_excl" formatted="false">designed bars, excludes laps, hooks and starter bars</string>
     <string name="bx_blinding" formatted="false">Blinding concrete</string>
     <string name="bx_concrete" formatted="false">Concrete</string>
     <string name="bx_excavation" formatted="false">Excavation</string>

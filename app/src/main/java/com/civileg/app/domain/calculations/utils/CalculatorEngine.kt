@@ -220,7 +220,9 @@ class CalculatorEngine @Inject constructor(
          *  e <= max(0.05t, 20 mm)). Then axialCapacity is 0 only as a placeholder and must be shown as "not assessed". */
         val axialAssessed: Boolean = true,
         /** As required by the engine for the applied loads (mm2), before bar selection. */
-        val astRequiredMm2: Double = 0.0
+        val astRequiredMm2: Double = 0.0,
+        /** True when steelWeight is summed from the bars the design chose (provided main steel x clear height + designed ties). */
+        val steelIsDesigned: Boolean = false
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -1206,11 +1208,10 @@ class CalculatorEngine @Inject constructor(
             val applyX = designMx > 0.0 || (noMoment && depth < width)
             val applyY = designMy > 0.0 || (noMoment && !(depth < width))
             fun additional(m: Double, t: Double): Pair<Double, Double> {
-                val m2 = max(m, puN * com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(t) / 1e6)
-                val lambda = clearHeight / t
-                if (lambda <= limitLambda) return Pair(m2, m2)
-                val deltaMm = lambda * lambda * t / 2000.0
-                return Pair(m2, m2 + puN * deltaMm / 1e6)
+                val r = com.civileg.app.domain.calculations.ecp.EcpColumnRules.additionalMomentBraced(
+                    m, puDesign, t, clearHeight, limitLambda, lowAxial = false
+                )
+                return Pair(r.m2, r.design)
             }
             var ratio = 1.0
             if (applyX) {
@@ -1405,6 +1406,7 @@ class CalculatorEngine @Inject constructor(
                 hasCap -> "RECTANGULAR_WITH_CAP"
                 else -> "RECTANGULAR"
             },
+            steelIsDesigned = true,
             reinforcementArea = res.astProvided,
             minReinforcementArea = minReinforcement,
             maxReinforcementArea = maxReinforcement,

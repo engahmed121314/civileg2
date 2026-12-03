@@ -351,7 +351,7 @@ fun ColumnScreen(
                 }
 
                 val boqRows = runCatching {
-                    BoqEstimator.columnRows(result, solvedHeightM, "C1")
+                    BoqEstimator.columnRows(result, solvedHeightM, "C1", steelIsDesigned = result.steelIsDesigned, designedBasis = "designed bars, excludes laps, hooks and starter bars")
                 }.getOrDefault(emptyList())
                 if (boqRows.isNotEmpty()) {
                     item { BoqTableCard(boqRows, title = stringResource(R.string.column_boq_title)) }

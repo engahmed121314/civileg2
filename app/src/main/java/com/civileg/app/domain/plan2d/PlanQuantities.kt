@@ -63,7 +63,7 @@ class PlanQuantities(private val engine: CalculatorEngine) {
                     val r = res.getOrNull() ?: continue
                     val entries = runCatching { BbsGenerator.generateColumnBbs(mark, r, t.clearHeightMm) }
                         .onFailure { addFailure(failures, t.name, it) }.getOrNull() ?: continue
-                    val boq = BoqEstimator.columnRows(r, t.clearHeightMm / 1000.0, mark)
+                    val boq = BoqEstimator.columnRows(r, t.clearHeightMm / 1000.0, mark, steelIsDesigned = r.steelIsDesigned, designedBasis = "designed bars, excludes laps, hooks and starter bars")
                     bbs += entries
                     rows += ElementRow(
                         mark, e.kind, t.name,

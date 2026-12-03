@@ -46,6 +46,29 @@ object EcpColumnRules {
         return max(h0, min(h0 * (1.0 + 0.15 * (a1 + a2)), h0 * (2.0 + 0.3 * min(a1, a2))))
     }
 
+    /**
+     * Result of the braced-column additional-moment rule for one bending axis.
+     * m2 = larger end moment after the minimum-eccentricity floor, design = moment the steel is designed for.
+     */
+    data class AdditionalMoment(val m2: Double, val design: Double, val lambda: Double, val deltaMm: Double, val applied: Boolean)
+
+    /**
+     * ECP 203-2025 6-4-5 for a braced column, one axis. The single source for the simple page and the advanced page.
+     * m (kN.m) is the entered moment, pu (kN) the factored axial load, t (mm) the section dimension in the bending
+     * direction (the diameter for a circular section), he (mm) the effective length, limit the Table 6-7 short-column
+     * limit for the section type. Madd = Pu x delta, delta = lambda^2 t / 2000 (Eq 6-36, 6-37), M = M2 + Madd.
+     * M1 is not an input, so M1 = M2 (single curvature), the conservative branch of Eq 6-38.
+     * lowAxial: the 6-4-1(c) exemption (Pu <= 0.04 fcu Ac), no additional moment.
+     */
+    fun additionalMomentBraced(m: Double, pu: Double, t: Double, he: Double, limit: Double, lowAxial: Boolean): AdditionalMoment {
+        val puN = pu * 1000.0
+        val m2 = max(m, puN * minEccentricity(t) / 1e6)
+        val lambda = he / t
+        if (lowAxial || lambda <= limit) return AdditionalMoment(m2, m2, lambda, 0.0, false)
+        val deltaMm = lambda * lambda * t / 2000.0
+        return AdditionalMoment(m2, m2 + puN * deltaMm / 1e6, lambda, deltaMm, true)
+    }
+
     /** Table 6-7: short-column limit on lambda_i (general sections only): 50 braced, 35 unbraced. */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 

@@ -130,29 +130,45 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> EcpColumnRules.shortLimitLambdaI(true)
         }
         
-        val isSlender = slendernessRatio > limit
+        // Braced frame is assumed (no bracing input on this page), the same assumption as the simple column page.
+        // 6-4-1(c): a column with Pu <= 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
+        val lowAxial = axialLoad * 1000.0 <= 0.04 * fcu * Ag
+        // Table 6-8, braced upper limit: lambda_t / lambda_b 30, lambda_D 25. A general section has no value read for
+        // lambda_i, so it is checked on its equivalent square (t = sqrt(Ag)) against the lambda_t values: an app approximation.
+        val maxLimit = if (columnType is ColumnType.Circular) EcpColumnRules.maxLambdaD(true) else EcpColumnRules.maxLambdaT(true)
+        val governingLambda = if (columnType is ColumnType.Rectangular || columnType is ColumnType.Circular) slendernessRatio
+            else effectiveLength / sqrt(Ag)
+        val exceedsMax = !lowAxial && governingLambda > maxLimit
+        val isSlender = slendernessRatio > limit && !lowAxial
         if (isSlender) {
-            warnings.add("⚠️ Slender column! Second-order effects (P-Delta) must be considered")
-            codeNotes.add("ECP 203-2025 6-4 / Table 6-7: Slenderness ratio λ=$slendernessRatio > $limit")
+            warnings.add("Slender column (λ=${"%.1f".format(slendernessRatio)} > ${"%.0f".format(limit)}): additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5), braced frame assumed. This is the same method as the simple column page. The EI / Pcr magnifier is not used for braced columns.")
+            codeNotes.add("ECP 203-2025 Table 6-7: slenderness λ=${"%.1f".format(slendernessRatio)} > ${"%.0f".format(limit)}")
+        }
+        if (exceedsMax) {
+            warnings.add("FAIL: slenderness λ=${"%.1f".format(governingLambda)} exceeds the ECP 203-2025 Table 6-8 limit of ${"%.0f".format(maxLimit)} for a braced column. The section or the length must change.")
         }
         
         // حساب القدرة المحورية القصوى
         val axialCapacity = calculateAxialCapacity(fcu, fy, columnType, Ag)
         
-        // ── BUG FIX: حساب تكبير العزوم للأعمدة النحيفة قبل حساب التسليح ──
-        val (designMomentX, designMomentY) = if (isSlender) {
-            val (w, d) = when (columnType) {
-                is ColumnType.Rectangular -> columnType.width to columnType.depth
-                is ColumnType.Circular -> columnType.diameter to columnType.diameter
-                else -> sqrt(Ag) to sqrt(Ag)
-            }
-            val estAs = 0.01 * Ag
-            val magX = calculateMomentMagnification(axialLoad, momentX, unsupportedLength, k, w, d, fcu, fy, estAs)
-            val magY = calculateMomentMagnification(axialLoad, momentY, unsupportedLength, k, w, d, fcu, fy, estAs)
-            codeNotes.add("Moment magnification applied: δx=${String.format("%.2f", magX.delta)}, δy=${String.format("%.2f", magY.delta)}")
-            magX.magnifiedMoment to magY.magnifiedMoment
-        } else {
-            momentX to momentY
+        // Design moments. Braced branch: additional-moment method (6-4-5) through the one shared function, so this
+        // page and the simple page give the same design moment for the same column. Sway branch: not reachable here (no
+        // bracing input); calculateMomentMagnification keeps the magnifier for callers that pass isSwayFrame = true.
+        val (tX, tY) = when (columnType) {
+            is ColumnType.Rectangular -> columnType.depth to columnType.width
+            is ColumnType.Circular -> columnType.diameter to columnType.diameter
+            else -> sqrt(Ag) to sqrt(Ag)
+        }
+        val noMoment = momentX <= 0.0 && momentY <= 0.0
+        val applyX = momentX > 0.0 || (noMoment && tX <= tY)
+        val applyY = momentY > 0.0 || (noMoment && tX > tY)
+        val axisLimit = if (columnType is ColumnType.Circular) EcpColumnRules.shortLimitLambdaD(true) else EcpColumnRules.shortLimitLambdaT(true)
+        val addX = EcpColumnRules.additionalMomentBraced(momentX, axialLoad, tX, effectiveLength, axisLimit, lowAxial)
+        val addY = EcpColumnRules.additionalMomentBraced(momentY, axialLoad, tY, effectiveLength, axisLimit, lowAxial)
+        val designMomentX = if (applyX) addX.design else momentX
+        val designMomentY = if (applyY) addY.design else momentY
+        if (addX.applied || addY.applied) {
+            codeNotes.add("Design moments (additional-moment method): Mx=${"%.1f".format(designMomentX)}, My=${"%.1f".format(designMomentY)} kN.m; M1 = M2 (single curvature) is assumed because the end-moment ratio is not an input")
         }
         
         // حساب التسليح
@@ -233,7 +249,10 @@ class ECPAdvancedColumn : ColumnDesign {
             warnings = warnings,
             codeNotes = codeNotes,
             steelWeightPerMeter = steelWeight / unsupportedLength,
-            concreteVolumePerMeter = Ag / 1e6
+            concreteVolumePerMeter = Ag / 1e6,
+            slendernessLimitExceeded = exceedsMax,
+            designMomentX = designMomentX,
+            designMomentY = designMomentY
         )
     }
     
@@ -525,12 +544,12 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 2) تكبير العزم (P-Delta)  —  ECP 203 البند 4-2-7
+    // 2) تكبير العزم (P-Delta)  —  ECP 203-2025 (6-4 columns, not 4-2-7)
     //    Moment Magnification for Slender Columns
     // ──────────────────────────────────────────────────────────────────────────────
 
     /**
-     * حساب تكبير العزم بسبب النحافة (P-Delta Effects) حسب ECP 203 البند 4-2-7
+     * حساب تكبير العزم بسبب النحافة (P-Delta Effects) حسب ECP 203-2025 (6-4)
      *
      * @param Pu  الحمل المحوري التصميمي (kN)
      * @param Mu  العزم التصميمي (kN.m)
@@ -597,7 +616,7 @@ class ECPAdvancedColumn : ColumnDesign {
         val lambda = effectiveLength / min(b, h)  // lambda_t = He/t (6-4-4)
         val isSlender = lambda > EcpColumnRules.shortLimitLambdaT(true)  // Table 6-7 lambda_t braced 15 (sway not distinguished here)
 
-        codeNotes.add("ECP 203 البند 4-2-7: تكبير العزم بسبب النحافة")
+        codeNotes.add("ECP 203-2025: تكبير العزم بسبب النحافة (إطار جانبي فقط)")
         codeNotes.add(String.format("Ec = 4400√fcu = %.0f MPa", Ec))
         codeNotes.add(String.format("Ig = %.2e mm⁴, Is = %.2e mm⁴", Ig, Is))
         codeNotes.add(String.format("EI = %.2e N.mm²", EI))
@@ -778,6 +797,10 @@ class ECPAdvancedColumn : ColumnDesign {
         if (isSlender) {
             warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, EcpColumnRules.shortLimitLambdaD(true)))
         }
+        val spiralExceedsMax = axialLoad * 1000.0 > 0.04 * fcu * Ag && slendernessRatio > EcpColumnRules.maxLambdaD(true)
+        if (spiralExceedsMax) {
+            warnings.add(String.format("FAIL: slenderness λ=%.1f exceeds the ECP 203-2025 Table 6-8 limit of %.0f for a braced circular column. The section or the length must change.", slendernessRatio, EcpColumnRules.maxLambdaD(true)))
+        }
 
         // ── Axial capacity with spiral φ ──
         val axialCapacity = calculateAxialCapacityWithPhi(fcu, fy, Ag, reinforcementResult.astProvided, ALPHA_SPIRAL)
@@ -809,7 +832,8 @@ class ECPAdvancedColumn : ColumnDesign {
             codeNotes = codeNotes,
             steelWeightPerMeter = reinforcementResult.astProvided * 7850.0 / 1e6 +
                                    (4.0 * asSpiral * PI * coreDiameter / max(sProvided, 1.0)) * 7850.0 / 1e6,
-            concreteVolumePerMeter = Ag / 1e6
+            concreteVolumePerMeter = Ag / 1e6,
+            slendernessLimitExceeded = spiralExceedsMax
         )
     }
 
@@ -829,7 +853,7 @@ class ECPAdvancedColumn : ColumnDesign {
     }
 
     // ──────────────────────────────────────────────────────────────────────────────
-    // 4) تصنيف العمود: قصير أم طويل  —  ECP 203 البند 4-2-7
+    // 4) تصنيف العمود: قصير أم طويل  —  ECP 203-2025 (6-4 columns, not 4-2-7)
     //    Short Column vs Long Column Classification
     // ──────────────────────────────────────────────────────────────────────────────
 
@@ -911,7 +935,7 @@ class ECPAdvancedColumn : ColumnDesign {
         if (isShortColumn) {
             notes.add("✅ العمود قصير (Short Column) — لا حاجة لتكبير العزم")
         } else {
-            notes.add("⚠️ العمود طويل (Long Column) — يجب تطبيق البند 4-2-7 لتكبير العزم (P-Delta)")
+            notes.add("⚠️ العمود طويل (Long Column) — يجب إضافة العزم الإضافي (Madd) حسب كود ECP 203-2025")
         }
 
         // ── Additional checks ──

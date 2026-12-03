@@ -105,7 +105,11 @@ data class AdvancedColumnResult(
     val warnings: List<String>,
     val codeNotes: List<String>,
     val steelWeightPerMeter: Double = 0.0,
-    val concreteVolumePerMeter: Double = 0.0
+    val concreteVolumePerMeter: Double = 0.0,
+    /** True when the slenderness is beyond the code's upper limit: the page verdict is FAIL. */
+    val slendernessLimitExceeded: Boolean = false,
+    val designMomentX: Double = 0.0,
+    val designMomentY: Double = 0.0
 ) : Parcelable
 
 /**
