@@ -233,7 +233,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
             if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
                 st = WallOpeningDesign.Status.NOT_ASSESSED
-                warnings.add("Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
+                warnings.add("Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight. Tick the load-basis box above once confirmed.")
             }
             status = st
             util = max(tr.mu / max(tr.phiMnKNm, 1e-9), max(tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9), tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)))

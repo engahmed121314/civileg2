@@ -274,6 +274,11 @@ fun WallOpeningScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                AppText(
+                    text = stringResource(R.string.wo_load_basis_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             item {
@@ -413,11 +418,17 @@ fun WallOpeningScreen(
                     }
                 }
 
+                // A warning on a NOT_ASSESSED run is advisory (e.g. the load-basis notice); only a
+                // FAIL carries real failures, so only a FAIL paints these cards in the error colour.
+                val warningsAreAdvisory = res.status != WallOpeningDesign.Status.FAIL
                 res.warnings.forEach { warningText ->
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                                containerColor = if (warningsAreAdvisory)
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+                                else
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.padding(vertical = 4.dp)
@@ -425,7 +436,8 @@ fun WallOpeningScreen(
                             AppText(
                                 text = warningText,
                                 modifier = Modifier.padding(12.dp),
-                                color = MaterialTheme.colorScheme.error,
+                                color = if (warningsAreAdvisory) MaterialTheme.colorScheme.onTertiaryContainer
+                                else MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
