@@ -880,6 +880,7 @@ fun SeismicScreen(
                                 designCode = selectedCode.designCode,
                                 spectrumValues = res.spectrumValues,
                                 designPeriod = res.fundamentalPeriod,
+                                designSpectralAccel = res.spectralAccel,
                                 modifier = Modifier.fillMaxWidth().height(400.dp)
                             )
                         }
@@ -1072,6 +1073,7 @@ fun SeismicScreen(
                     designCode = selectedCode.designCode,
                     spectrumValues = res.spectrumValues,
                     designPeriod = res.fundamentalPeriod,
+                    designSpectralAccel = res.spectralAccel,
                     modifier = Modifier.fillMaxWidth().height(400.dp)
                 )
             }
