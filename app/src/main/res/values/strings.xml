@@ -737,7 +737,7 @@
     <string name="pile_flexural_y">Flexural, along Y</string>
     <string name="pile_punching_reinf">Punching Reinf.</string>
     <string name="pile_struct_reinf_card">Structural Reinf.</string>
-    <string name="pile_longitudinal">Longitudinal</string>
+    <string name="pile_longitudinal">Longitudinal Reinf.</string>
     <string name="pile_steel_ratio">Steel Ratio</string>
     <string name="pile_adequate">Adequate</string>
     <string name="pile_increase_bars">Increase Bars</string>
