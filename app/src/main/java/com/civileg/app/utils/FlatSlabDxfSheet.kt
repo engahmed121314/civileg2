@@ -245,6 +245,10 @@ object FlatSlabDxfSheet {
             }
             ex.addLeaderCallout(cx + cw / 2.0 + off, cy, planX0 + lx + 900.0, planY0 + 3500.0,
                 "PUNCHING STUDS: ${studs.bars}φ${studs.diameter}@${studs.spacing} (SCHEMATIC)", LAYER_TEXT, callH)
+        } else if (!res.punchingShearOk) {
+            // No studs and the check fails: the sheet must not claim concrete alone carries Vu.
+            ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, planX0 + lx + 900.0, planY0 + 3500.0,
+                "PUNCHING SHEAR FAILS: Vu > Vc - SEE CALC", LAYER_TEXT, callH)
         } else {
             ex.addLeaderCallout(cx + cw / 2.0 + 200.0, cy, planX0 + lx + 900.0, planY0 + 3500.0,
                 "PUNCHING: CONCRETE ALONE OK", LAYER_TEXT, callH)
@@ -319,6 +323,8 @@ object FlatSlabDxfSheet {
         notes.add("METHOD: ${input.designMethod.displayName}; PANEL: ${input.panelType.displayName}; STRIP WIDTHS PER CALC")
         if (res.punchingReinforcement != null && res.punchingReinforcement.bars > 0) {
             notes.add("STUD RING SCHEMATIC - COUNT AND SPACING FROM THE PUNCHING CALC; LAYOUT PER DESIGNER")
+        } else if (!res.punchingShearOk) {
+            notes.add("PUNCHING: CONCRETE ALONE DOES NOT CARRY Vu - SHEAR REINFORCEMENT OR A THICKER SLAB IS REQUIRED; NONE DESIGNED ON THIS SHEET")
         } else {
             notes.add("PUNCHING: CONCRETE ALONE CARRIES Vu - NO SHEAR REINFORCEMENT REQUIRED")
         }
