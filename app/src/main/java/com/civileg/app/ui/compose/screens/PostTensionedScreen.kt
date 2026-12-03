@@ -394,7 +394,7 @@ private fun PostTensionedResultContent(
             ResultRow("φMn", "${fmt(result.ultimateStrength.flexuralCapacity)} kN.m")
             ResultRow("Mu required", "${fmt(result.ultimateStrength.requiredMoment)} kN.m")
             ResultRow("Flexure utilization", "${fmt(result.ultimateStrength.flexuralUtilization * 100)}%")
-            ResultRow("Shear capacity", "${fmt(result.ultimateStrength.shearCapacity)} kN")
+            ResultRow("Shear capacity", if (result.ultimateStrength.shearCapacity.isNaN()) "Not assessed / لم يُقيَّم" else "${fmt(result.ultimateStrength.shearCapacity)} kN")
             ResultRow("Shear required", "${fmt(result.ultimateStrength.requiredShear)} kN")
             result.ultimateStrength.requiredStirrups?.let { s ->
                 ResultRow("Stirrups", "${s.legs}Ø${s.diameter.toInt()} @ ${fmt(s.spacing)} mm")

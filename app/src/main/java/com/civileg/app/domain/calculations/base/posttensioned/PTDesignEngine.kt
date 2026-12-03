@@ -549,7 +549,7 @@ class PTDesignEngine(private val params: PTCodeParams) {
         if (shearAssessed) {
             notes.add("Vc = ${"%.1f".format(vcForNote)} kN, Vs req = ${"%.1f".format(max(0.0, vuReq / params.shearPhi - vcForNote))} kN")
         } else {
-            notes.add("Shear NOT ASSESSED")
+            notes.add("Shear NOT ASSESSED: ECP 203-2025 5-3-5-3 takes q_cu as the lesser of Eq 5-25-a and 5-25-b, which need γps, the tendon slope β, f_pcc, q_d, q_i and Mcr; these are not inputs of this page. Stirrups are not designed.")
         }
         if (params.code != DesignCode.ECP && epsT < 0.005) {
             notes.add("Section is not tension-controlled — increase depth or reduce reinforcement")
