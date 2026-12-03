@@ -118,8 +118,17 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> sqrt(Ag / 12.0)
         }
         
-        val slendernessRatio = effectiveLength / radiusOfGyration
-        val limit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced
+        val slendernessRatio = when (columnType) {
+            is ColumnType.Rectangular -> effectiveLength / min(columnType.width, columnType.depth)
+            is ColumnType.Circular -> effectiveLength / columnType.diameter
+            else -> effectiveLength / radiusOfGyration
+        }
+        // Table 6-7, braced, each section type on its own definition (6-4-4): lambda_t / lambda_b 15, lambda_D 12, general lambda_i 50.
+        val limit = when (columnType) {
+            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
+            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
+            else -> EcpColumnRules.shortLimitLambdaI(true)
+        }
         
         val isSlender = slendernessRatio > limit
         if (isSlender) {
@@ -585,9 +594,8 @@ class ECPAdvancedColumn : ColumnDesign {
         val PcKn = Pc / 1000.0                  // kN
 
         // ── Slenderness check ──
-        val r = EcpColumnRules.radiusRect(min(b, h))  // Eq 6-32a: i = 0.30 t
-        val lambda = effectiveLength / r
-        val isSlender = lambda > EcpColumnRules.shortLimitLambdaI(true)  // Table 6-7 lambda_i braced 50 (sway not distinguished here)
+        val lambda = effectiveLength / min(b, h)  // lambda_t = He/t (6-4-4)
+        val isSlender = lambda > EcpColumnRules.shortLimitLambdaT(true)  // Table 6-7 lambda_t braced 15 (sway not distinguished here)
 
         codeNotes.add("ECP 203 البند 4-2-7: تكبير العزم بسبب النحافة")
         codeNotes.add(String.format("Ec = 4400√fcu = %.0f MPa", Ec))
@@ -764,12 +772,11 @@ class ECPAdvancedColumn : ColumnDesign {
         // ── Slenderness check ──
         val k = max(endConditions.topCondition.effectiveLengthFactor,
                    endConditions.bottomCondition.effectiveLengthFactor)
-        val r = EcpColumnRules.radiusCircular(diameter)
         val effectiveLength = k * unsupportedLength * 1000.0
-        val slendernessRatio = effectiveLength / r
-        val isSlender = slendernessRatio > EcpColumnRules.shortLimitLambdaI(true)  // Table 6-7 lambda_i
+        val slendernessRatio = effectiveLength / diameter  // lambda_D = He/D (6-4-4)
+        val isSlender = slendernessRatio > EcpColumnRules.shortLimitLambdaD(true)  // Table 6-7 lambda_D braced 12
         if (isSlender) {
-            warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > 50 — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio))
+            warnings.add(String.format("⚠️ عمود حلزوني نحيف! λ = %.1f > %.0f — يجب مراعاة تأثيرات الدرجة الثانية", slendernessRatio, EcpColumnRules.shortLimitLambdaD(true)))
         }
 
         // ── Axial capacity with spiral φ ──
@@ -877,16 +884,25 @@ class ECPAdvancedColumn : ColumnDesign {
 
         // ── Effective length and slenderness ratio ──
         val effectiveLength = kFactor * unsupportedLength * 1000.0  // mm
-        val slendernessRatio = effectiveLength / radiusOfGyration
+        // Table 6-7 (braced): lambda_t / lambda_b = He/t vs 15, lambda_D = He/D vs 12; other sections lambda_i = He/i vs 50. No conversion.
+        val slendernessRatio = when (columnType) {
+            is ColumnType.Rectangular -> effectiveLength / min(columnType.width, columnType.depth)
+            is ColumnType.Circular -> effectiveLength / columnType.diameter
+            else -> effectiveLength / radiusOfGyration
+        }
 
         // ── Short column limits per ECP 203 ──
-        val shortColumnLimit = EcpColumnRules.shortLimitLambdaI(true) // Table 6-7 lambda_i, braced
+        val shortColumnLimit = when (columnType) {
+            is ColumnType.Rectangular -> EcpColumnRules.shortLimitLambdaT(true)
+            is ColumnType.Circular -> EcpColumnRules.shortLimitLambdaD(true)
+            else -> EcpColumnRules.shortLimitLambdaI(true)
+        }
 
         val isShortColumn = slendernessRatio <= shortColumnLimit
         val isLongColumn = !isShortColumn
 
         notes.add(String.format("الطول الفعال KL = %.0f mm (%.2f m)", effectiveLength, effectiveLength / 1000.0))
-        notes.add(String.format("نسبة النحافة λ = KL/r = %.1f", slendernessRatio))
+        notes.add(String.format("نسبة النحافة λ = %.1f", slendernessRatio))
         notes.add(String.format("حد العمود القصير λ_lim = %.0f (%s)", 
             shortColumnLimit,
             if (columnType is ColumnType.Circular) "دائري" else "مستطيل"
