@@ -243,11 +243,9 @@ fun SoilStructureScreen(
                         maxPressureKpa = res.bearing.maxPressureKpa,
                         minPressureKpa = res.bearing.minPressureKpa,
                         averagePressureKpa = res.bearing.averagePressureKpa,
-                        settlementMm = 0.0,
                         overturningFS = res.stability.factorOfSafetyOverturning,
                         slidingFS = res.stability.factorOfSafetySliding,
                         bearingFS = res.stability.factorOfSafetyBearing,
-                        cover = 75.0,
                         columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
                         columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
                         waterTableDepthM = gwtDepthM.toDoubleOrNull(),
@@ -267,11 +265,11 @@ fun SoilStructureScreen(
                     )
                     DesignResultRow(
                         label = "أقصى ضغط تربة",
-                        value = "${res.bearing.maxPressureKpa.toInt()} kPa"
+                        value = "${"%.1f".format(res.bearing.maxPressureKpa)} kPa"
                     )
                     DesignResultRow(
                         label = "أقل ضغط تربة",
-                        value = "${res.bearing.minPressureKpa.toInt()} kPa"
+                        value = "${"%.1f".format(res.bearing.minPressureKpa)} kPa"
                     )
                     DesignResultRow(
                         label = "عامل الأمان الانقلاب",

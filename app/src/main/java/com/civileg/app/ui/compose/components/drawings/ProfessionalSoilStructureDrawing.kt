@@ -32,16 +32,13 @@ import kotlin.math.*
  * Professional Soil-Structure Interaction Engineering Drawing
  *
  * Renders:
- *  - viewMode 0 (All):       Elevation (Foundation + Soil Layers + Pressure) +
+ *  - viewMode 0 (All):       Elevation (Foundation + Soil Strata + Pressure) +
  *                            Plan (Footing + Eccentricity + Kern Zone) +
- *                            Boussinesq Stress Bulb / Settlement + Stability Table
- *  - viewMode 1 (Elevation): Detailed elevation with soil stratification, P & M loads,
+ *                            Contact Pressures + Stability Schedule
+ *  - viewMode 1 (Elevation): Detailed elevation with soil stratification (schematic), P & M loads,
  *                            contact pressure trapezoid/triangle, uplift indicator
  *  - viewMode 2 (Plan & Kern): Plan view with column, center of pressure, kern diamond,
  *                            e_x eccentricity and 100% compression vs partial uplift check
- *  - viewMode 3 (Stress Bulb): Boussinesq stress isobars (0.1q to 0.9q) beneath foundation
- *                            and settlement depth profile
- *  - viewMode 4 (Table):     Complete Geotechnical Capacity & Stability Table with F.S.
  */
 @Composable
 fun ProfessionalSoilStructureDrawing(
@@ -54,11 +51,9 @@ fun ProfessionalSoilStructureDrawing(
     maxPressureKpa: Double,
     minPressureKpa: Double,
     averagePressureKpa: Double,
-    settlementMm: Double,
     overturningFS: Double,
     slidingFS: Double,
     bearingFS: Double,
-    cover: Double,
     columnWidthMm: Double = 500.0,
     columnDepthMm: Double = 500.0,
     // No default depth: null means the user did not enter a groundwater level.
@@ -75,7 +70,6 @@ fun ProfessionalSoilStructureDrawing(
     InputGuard.positive("foundationThicknessMm", foundationThicknessMm)
     InputGuard.positive("columnLoadKN", columnLoadKN)
     InputGuard.positive("soilBearingCapacityKpa", soilBearingCapacityKpa)
-    InputGuard.positive("cover", cover)
 
     val codeLabel = designCode.version
     val cfg = drawingDimensionsConfig()
@@ -174,7 +168,7 @@ fun ProfessionalSoilStructureDrawing(
                 )
             }
             else -> {
-                // viewMode 0 (All): Split into Top (Elevation & Plan side-by-side) + Bottom (Stress Bulb & Table)
+                // viewMode 0 (All): Split into Top (Elevation & Plan side-by-side) + Bottom (Contact Pressures & Stability Schedule)
                 val topH = (H - headerH - margin) * 0.48f
                 val botH = (H - headerH - margin) * 0.44f
                 val topY = headerH + 10f
@@ -369,7 +363,7 @@ private fun DrawScope.drawSoilStructureElevation(
         lineTo(colCenterX + 5f, colY - 8f)
         close()
     }, color = Color(0xFFFF5252))
-    drawTextAnnotated("P = ${columnLoadKN.toInt()} kN", colCenterX, colY - arrowLen - 6f,
+    drawTextAnnotated("P = ${"%.1f".format(columnLoadKN)} kN", colCenterX, colY - arrowLen - 6f,
         Color(0xFFFF5252), cfg.annotationTextSmall, center = true, bold = true)
 
     // Moment curved arrow (if M > 0)
@@ -386,7 +380,7 @@ private fun DrawScope.drawSoilStructureElevation(
             )
         }
         drawPath(mPath, color = warningColor, style = Stroke(2.2f))
-        drawTextAnnotated("M = ${momentKNm.toInt()} kN·m", arcCenter.x + arcR + 4f, arcCenter.y,
+        drawTextAnnotated("M = ${"%.1f".format(momentKNm)} kN·m", arcCenter.x + arcR + 4f, arcCenter.y,
             warningColor, cfg.annotationTextSmall * 0.9f, bold = true)
     }
 
@@ -459,17 +453,17 @@ private fun DrawScope.drawSoilStructureElevation(
     val dashAll = PathEffect.dashPathEffect(floatArrayOf(8f, 4f), 0f)
     drawLine(allowableColor, Offset(footX - 15f, pDiagY + qAllDrawH), Offset(footX + drawL + 15f, pDiagY + qAllDrawH),
         1.5f, pathEffect = dashAll)
-    drawTextAnnotated("q_all = ${soilBearingCapacityKpa.toInt()} kPa", footX + drawL + 20f, pDiagY + qAllDrawH + 3f,
+    drawTextAnnotated("q_all = ${"%.1f".format(soilBearingCapacityKpa)} kPa", footX + drawL + 20f, pDiagY + qAllDrawH + 3f,
         allowableColor, cfg.annotationTextSmall * 0.85f, bold = true)
 
     // Values of q_max and q_min
-    drawTextAnnotated("q_max = ${maxPressureKpa.toInt()} kPa",
+    drawTextAnnotated("q_max = ${"%.1f".format(maxPressureKpa)} kPa",
         footX - 4f, pDiagY + pMaxDrawH + 14f,
         if (maxPressureKpa <= soilBearingCapacityKpa) allowableColor else unsafeColor,
         cfg.annotationTextSmall, bold = true)
 
     if (isFullCompression) {
-        drawTextAnnotated("q_min = ${minPressureKpa.toInt()} kPa",
+        drawTextAnnotated("q_min = ${"%.1f".format(minPressureKpa)} kPa",
             footX + drawL - 10f, pDiagY + pMinDrawH + 14f,
             pressureColor, cfg.annotationTextSmall * 0.9f)
     }
@@ -561,7 +555,7 @@ private fun DrawScope.drawFoundationPlanKern(
         drawLine(pressureColor, Offset(centerX, bY), Offset(pressurePtX, bY), 1.2f)
         drawLine(pressureColor.copy(alpha = 0.5f), Offset(centerX, centerY), Offset(centerX, bY), 0.8f)
         drawLine(pressureColor.copy(alpha = 0.5f), Offset(pressurePtX, centerY), Offset(pressurePtX, bY), 0.8f)
-        drawTextAnnotated("e = ${eccentricityMm.toInt()} mm", (centerX + pressurePtX) / 2f, bY - 4f,
+        drawTextAnnotated("e = ${"%.1f".format(eccentricityMm)} mm", (centerX + pressurePtX) / 2f, bY - 4f,
             pressureColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
     }
 
@@ -598,8 +592,8 @@ private fun DrawScope.drawContactPressureSummary(
         "q_max = ${String.format("%.1f", maxPressureKpa)} kPa",
         "q_min = ${String.format("%.1f", minPressureKpa)} kPa",
         "q_allow = ${String.format("%.1f", soilBearingCapacityKpa)} kPa",
-        "e = M/P = ${String.format("%.0f", eccentricityMm)} mm",
-        "L/6 = ${String.format("%.0f", kernLimitMm)} mm"
+        "e = M/P = ${String.format("%.1f", eccentricityMm)} mm",
+        "L/6 = ${String.format("%.1f", kernLimitMm)} mm"
     )
     val step = cfg.annotationTextSmall * 1.8f
     lines.forEachIndexed { i, t ->
@@ -637,7 +631,7 @@ private fun DrawScope.drawSoilStructureTable(
     if (!slidingFS.isInfinite()) {
         rows.add(listOf("Sliding", "H", "P·tanφ", fs(slidingFS), "—"))
     }
-    rows.add(listOf("Kern e, L/6 (mm)", "${eccentricityMm.toInt()}", "${kernLimitMm.toInt()}",
+    rows.add(listOf("Kern e, L/6 (mm)", "%.1f".format(eccentricityMm), "%.1f".format(kernLimitMm),
         "—", if (isFullCompression) "SAFE ✓" else "FAIL ✗"))
     rows.add(listOf("Overall stability", "—", "—", "—",
         if (brPass && isFullCompression) "INCOMPLETE" else "FAIL ✗"))
