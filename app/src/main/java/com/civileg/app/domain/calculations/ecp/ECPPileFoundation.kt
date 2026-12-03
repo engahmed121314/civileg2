@@ -393,9 +393,13 @@ class ECPPileFoundation : PileFoundationDesign {
         val capWidth = ceil((layout.extentX + Dp + 2 * edgeDist) / 50.0) * 50.0
         val capLength = ceil((layout.extentY + Dp + 2 * edgeDist) / 50.0) * 50.0
 
-        // 2. Cap thickness (CAP-THICK-1): start at max(spacing/3, 400 mm), an app starting value, and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear (Eq 4-29)
-        // pass; capped at 2500 mm, where the checks stay false and the result fails honestly.
-        val minThickness = kotlin.math.max(spacing / 3.0, 400.0)
+        // 2. Cap thickness (CAP-THICK-1): start at max(spacing/3, 400 mm, the smaller column dimension)
+        // and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear (Eq 4-29) pass; capped at
+        // 2500 mm, where the checks stay false and the result fails honestly. The 400 mm floor and the
+        // smaller-column-dimension tail are ECP 203-2025 6-7-1 item 5 (printed p.6-69: 300 mm for
+        // footings, 400 mm for caps, and not less than the smaller column dimension in both cases);
+        // spacing/3 above that floor stays an app starting value.
+        val minThickness = maxOf(spacing / 3.0, 400.0, minOf(colW, colL))
         val startThickness = ceil(minThickness / 50.0) * 50.0
 
         // 3. Pile reactions with eccentricity: R = P/n + Mx*y/Sum(y^2) + My*x/Sum(x^2), from the pile coordinates.
@@ -411,10 +415,9 @@ class ECPPileFoundation : PileFoundationDesign {
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-7-4 states strut-and-tie as the pile-cap model; the beam model is allowed when the pile-centre spacing exceeds 3 pile diameters (6-7-2-7-2-4)" +
-            (if (spacing > 3.0 * Dp) ": here the spacing is %.1f diameters, so the beam-shear and flexure checks below apply".format(spacing / Dp)
-             else ": here the spacing is %.1f diameters, so the beam model below does not apply and strut-and-tie is required".format(spacing / Dp)) +
-            "; main tension steel is spread over 1.5 pile diameters (6-7-2-7-1-4)")
+        notes.add("Deep-member action: ECP 203-2025 permits a strut-and-tie model for pile caps (6-7-2-4, printed p.6-73); this page does not implement it and the beam equations do not cover deep-member action" +
+            (if (spacing > 3.0 * Dp) ": here the spacing is %.1f diameters, above the 3-diameter gate, so the beam checks below stand".format(spacing / Dp)
+             else ": here the spacing is %.1f diameters, so this cap is outside what this page assesses and the beam results are not used for the verdict".format(spacing / Dp)))
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
         notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203-2025 6-7-2-3-2 and Fig 6-33-a, printed p.6-72) with the pile reaction rule of 6-7-2-3-4 (p.6-72, Fig 6-34 p.6-73): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule; capacity from the one-way family 4-27 to 4-30 (Eq 4-29, printed)")
 
@@ -471,6 +474,7 @@ class ECPPileFoundation : PileFoundationDesign {
             if ((punchingOk && beamShearOk && pileOk) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
+        notes.add("Cap thickness satisfies ECP 203-2025 6-7-1 item 5 (printed p.6-69): not less than 400 mm and not less than the smaller column dimension")
 
         if (!punchingOk) {
             warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
