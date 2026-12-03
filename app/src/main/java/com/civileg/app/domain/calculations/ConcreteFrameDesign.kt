@@ -87,14 +87,24 @@ object ConcreteFrameDesign {
         }
 
         // Select bars (top and bottom for beams)
+        // Top steel of a beam is sized for the support (end) moment with the same flexure routine as the bottom steel,
+        // not from invented fractions of the bottom steel (the old 0.4·As and 0.2·Asmin had no clause behind them).
+        val endMoment = forces?.maxMoment ?: maxM
+        val asReqTop = CodeProvisions.requiredFlexuralSteel(code, endMoment, b, d, fcu, fy).first
         val (barDia, numTop, numBot, asTop, asBot) = selectBars(
-            member.memberType, asReq, b, d, fcu, fy, code, warnings, codeNotes
+            member.memberType, asReq, asReqTop, b, d, fcu, fy, code, warnings, codeNotes
         )
 
         // === SHEAR DESIGN ===
-        val (stirrupDia, stirrupSpacing, vuCap) = designShear(
-            maxV, b, d, fcu, fy, Pu, code, warnings, codeNotes
+        if (Pu > 0.0) {
+            codeNotes.add("القوة المحورية (${String.format("%.1f", Pu)} kN) لا تدخل في تصميم القص: لا يوجد في التطبيق معادلة مرجعية لأثرها على Vc")
+        }
+        val shear = designShear(
+            maxV, b, section.depth, section.cover, d, fcu, fy, code, warnings, codeNotes
         )
+        val stirrupDia = shear.dia
+        val stirrupSpacing = shear.spacing
+        val vuCap = shear.capacity
 
         // === CHECKS ===
         val muCapacity = CodeProvisions.momentCapacity(code, b, d, asBot, fcu, fy)
@@ -118,6 +128,7 @@ object ConcreteFrameDesign {
             asBot = asBot,
             stirrupDia = stirrupDia,
             stirrupSpacing = stirrupSpacing,
+            stirrupLegs = shear.legs,
             vuCapacity = vuCap,
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
@@ -155,6 +166,7 @@ object ConcreteFrameDesign {
     private fun selectBars(
         memberType: FrameMemberType,
         asRequired: Double,
+        asRequiredTop: Double,
         b: Double, d: Double, fcu: Double, fy: Double,
         code: DesignCode, warnings: MutableList<String>, codeNotes: MutableList<String>
     ): Tuple4<Double, Int, Int, Double, Double> {
@@ -193,9 +205,8 @@ object ConcreteFrameDesign {
 
         // For beams: top and bottom reinforcement
         val numTop = if (memberType == FrameMemberType.Beam) {
-            val asTopMin = asMin * 0.2 // hanger bars
-            val asTopReq = asRequired * 0.4 // approx for top steel over supports if designed for midspan moment
-            val asTopTarget = maxOf(asTopMin, asTopReq)
+            // الحد الأدنى لنسبة التسليح (ρmin) كحد أدنى لحديد الشد، والعزم عند الركيزة للمطلوب
+            val asTopTarget = maxOf(asMin, asRequiredTop)
             ceil(asTopTarget / (areaPerBar[selectedDia] ?: 201.1)).toInt().coerceAtLeast(2)
         } else numBars
 
@@ -213,62 +224,100 @@ object ConcreteFrameDesign {
 
     /**
      * تصميم القص — السعة الخرسانية وصيغة الكانات حسب الكود:
-     *  - ECP §4-3-1-2: qcu = 0.24·√(fcu/γc) — بدون φ إضافي
+     *  - ECP 203-2025 معادلات (4-29) و(4-30) و(4-33): qcu = 0.16·√(fcu/γc) ثم 0.12·√(fcu/γc) مع الكانات — بدون φ إضافي
      *  - ACI §22.5.5.1 / SBC: φVc = 0.75·0.17·√f'c·b·d
      */
     private fun designShear(
-        Vu: Double, b: Double, d: Double, fcu: Double, fy: Double,
-        Nu: Double, code: DesignCode,
+        Vu: Double, b: Double, h: Double, cover: Double, d: Double, fcu: Double, fy: Double,
+        code: DesignCode,
         warnings: MutableList<String>, codeNotes: MutableList<String>
-    ): Triple<Double, Double, Double> {
-        if (Vu <= 0) return Triple(0.0, 0.0, 0.0)
+    ): ShearDesign {
+        if (Vu <= 0) return ShearDesign(0.0, 0.0, 0.0, 0)
+
+        // عدد فروع الكانة: ECP 203-2025 البند 4-2-2-1-6 (ب) مطبوع ص 4-23 — إذا كان عرض الكمرة
+        // 400 مم أو أكثر أو كان عرضها أكبر من عمقها الكلي: 4 فروع على الأقل والمسافة بين الفروع
+        // لا تزيد عن 250 مم. لا يوجد بند مماثل في ACI 318 / SBC 304، فيبقى فرعان في فرعيهما.
+        val legs = stirrupLegs(code, b, h, cover)
+        if (code == DesignCode.ECP && legs > 2) {
+            codeNotes.add("ECP 203-2025 البند 4-2-2-1-6 (ب): عرض الكمرة ${b.toInt()} مم (400 مم أو أكثر، أو أكبر من العمق ${h.toInt()} مم) — كانات $legs فروع على الأقل، والمسافة بين الفروع لا تزيد عن 250 مم")
+        }
 
         val p = CodeProvisions.forCode(code)
 
         // ── السعة الخرسانية حسب الكود ──
-        val vc = CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
-
-        // Axial load effect (compression raises Vc — تقريب متحفظ موحد)
-        val vcAdjusted = if (Nu > 0) {
-            vc * (1.0 + min(0.25, Nu / (6.0 * b * d * fcu / 1e6)))
-        } else vc
+        // ECP 203-2025: الخرسانة وحدها حتى qcu = 0.16·√(fcu/γc) — معادلة (4-29)؛ ومع الكانات يكون نصيب الخرسانة
+        // 0.12·√(fcu/γc) — معادلة (4-30)؛ qsu = qu − 0.12·√(fcu/γc) — معادلة (4-33). كان الكود يستعمل 0.24
+        // وهي المعادلة (4-39) سقف نصيب الأسياخ المكسّحة وليست مقاومة خرسانة (docs/CLAUSE_LOG.md بند 2).
+        // ACI/SBC: φVc = 0.75·0.17·√f'c·b·d (دالة CodeProvisions).
+        // تأثير القوة المحورية على Vc: أُزيلت الزيادة السابقة (+25% لأي قوة محورية، بوحدات خاطئة بمعامل 1000،
+        // والإشارة مفقودة لأن axialForce = |fi_x|) — لا توجد صيغة مرجعية في المشروع، فلا يُحتسب أثر محوري.
+        val ecp = code == DesignCode.ECP
+        val root = sqrt(fcu / 1.5)
+        val vcUncracked = if (ecp) 0.16 * root * b * d / 1000.0 else CodeProvisions.concreteShearCapacity(code, b, d, fcu) // kN
+        val vcWithStirrups = if (ecp) 0.12 * root * b * d / 1000.0 else vcUncracked // kN
+        val fyStirrup = if (ecp) min(fy, 420.0) / 1.15 else fy // ECP 4-2-2-1-6 (هـ): fy ≤ 420، ثم γs
 
         codeNotes.add(
-            if (code == DesignCode.ECP)
-                "ECP §4-3-1-2: qcu = ${String.format("%.3f", 0.24 * sqrt(fcu / 1.5))} MPa → Vc = ${String.format("%.1f", vcAdjusted)} kN"
+            if (ecp)
+                "ECP 203-2025 معادلة (4-29): qcu = 0.16·√(fcu/γc) = ${String.format("%.3f", 0.16 * root)} MPa → Vc = ${String.format("%.1f", vcUncracked)} kN؛ ومع الكانات 0.12·√(fcu/γc) = ${String.format("%.3f", 0.12 * root)} MPa — معادلة (4-30)، qsu = qu − qcu — معادلة (4-33)"
             else
-                "${if (code == DesignCode.SBC) "SBC 304 §22.5" else "ACI 318 §22.5.5.1"}: φVc = ${String.format("%.1f", vcAdjusted)} kN"
+                "${if (code == DesignCode.SBC) "SBC 304 §22.5" else "ACI 318 §22.5.5.1"}: φVc = ${String.format("%.1f", vcUncracked)} kN"
         )
 
-        val vuCapacity = if (Vu <= vcAdjusted) {
+        val vuCapacity = if (Vu <= vcUncracked) {
             // Minimum shear reinforcement
-            val sMax = min(d / 2.0, if (code == DesignCode.ECP) 200.0 else 300.0)
-            Triple(8.0, sMax, vcAdjusted)
+            val sMax = min(d / 2.0, if (ecp) 200.0 else 300.0)
+            ShearDesign(8.0, sMax, vcUncracked, legs)
         } else {
             // Calculate required steel shear reinforcement
-            val vsRequired = Vu - vcAdjusted
-            // ECP: qsu through Asv·fy/γs / (b·s) — ACI,SBC: Vs = Av·fy·d/s مع φ
+            val vsRequired = Vu - vcWithStirrups
+            // ECP: qsu through Asv·(fy/γs) / (b·s) — ACI,SBC: Vs = Av·fy·d/s مع φ
             val stirrupDia = 8.0
-            val asv = 2.0 * PI * (stirrupDia / 2.0).pow(2) // 2 legs
-            val s = if (code == DesignCode.ECP) {
-                asv * (fy / 1.15) * d / vsRequired / 1000.0
+            val asv = legs * PI * (stirrupDia / 2.0).pow(2) // legs: 4+ for wide ECP beams, else 2
+            val s = if (ecp) {
+                asv * fyStirrup * d / vsRequired / 1000.0
             } else {
                 p.phiShear * asv * fy * d / vsRequired / 1000.0
             }
-            val sClamped = min(max(s, 75.0), min(d, 400.0))
+            // ECP 4-2-2-1-6 (و): كانات رأسية لا تتجاوز 200 مم (كانت min(d, 400) في فرع التصميم)
+            val sUpper = if (ecp) 200.0 else min(d, 400.0)
+            val sClamped = min(max(s, 75.0), sUpper)
 
-            val vsActual = if (code == DesignCode.ECP) {
-                asv * (fy / 1.15) * d / sClamped / 1000.0
+            val vsActual = if (ecp) {
+                asv * fyStirrup * d / sClamped / 1000.0
             } else {
                 p.phiShear * asv * fy * d / sClamped / 1000.0
             }
-            val totalVc = vcAdjusted + vsActual
-            Triple(stirrupDia, sClamped, totalVc)
+            ShearDesign(stirrupDia, sClamped, vcWithStirrups + vsActual, legs)
         }
 
-        return vuCapacity
+        if (!ecp) return vuCapacity
+
+        // ECP 203-2025 معادلة (4-27): qu,max = 0.70·√(fcu/γc) وبحد أقصى 4.4 MPa (الجدول 4-3). إذا زاد qu عنه فالمقطع
+        // صغير على القص مهما زادت الكانات: السعة تُقيَّد بـ qu,max·b·d فتظهر النسبة > 1 مع تحذير، بدلاً من الاكتفاء بتقليل التباعد.
+        val quMax = min(0.70 * root, 4.4)
+        val vMax = quMax * b * d / 1000.0 // kN
+        val qu = Vu * 1000.0 / (b * d)
+        if (qu > quMax) {
+            warnings.add("إجهاد القص qu = ${String.format("%.2f", qu)} MPa أكبر من qu,max = ${String.format("%.2f", quMax)} MPa (معادلة 4-27): زد أبعاد المقطع أو fcu")
+        }
+        return vuCapacity.copy(capacity = min(vuCapacity.capacity, vMax))
+    }
+
+    /**
+     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب), printed p.4-23: b >= 400 mm or b > h
+     * -> at least 4 legs, leg spacing <= 250 mm: legs = max(4, ceil(innerWidth/250) + 1),
+     * innerWidth = b - 2·cover. ACI/SBC have no equivalent item: 2 legs.
+     */
+    internal fun stirrupLegs(code: DesignCode, b: Double, h: Double, cover: Double): Int {
+        if (code != DesignCode.ECP) return 2
+        if (!(b >= 400.0 || b > h)) return 2
+        val innerWidth = max(b - 2.0 * cover, 0.0)
+        return max(4, ceil(innerWidth / 250.0).toInt() + 1)
     }
 }
+
+private data class ShearDesign(val dia: Double, val spacing: Double, val capacity: Double, val legs: Int)
 
 /** Helper data class for returning multiple values */
 private data class Tuple4<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
