@@ -3434,4 +3434,5 @@
     <string name="trial_remaining_line">النسخة المجانية: متبقي النهارده %1$d تقارير PDF و%2$d رسومات DXF</string>
     <string name="settings_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_privacy_policy_open">فتح</string>
+    <string name="frame_load_case">حالة الحمل</string>
 </resources>

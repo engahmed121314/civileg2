@@ -3431,4 +3431,5 @@
     <string name="trial_remaining_line">Free version: %1$d PDF reports and %2$d DXF drawings left today</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_open">Open</string>
+    <string name="frame_load_case">Load case</string>
 </resources>
