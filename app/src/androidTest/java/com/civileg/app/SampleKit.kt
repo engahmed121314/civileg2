@@ -22,6 +22,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures = ArrayList<String>()
+    /** Soft mode: failures.txt is still written but finish() does not throw, so a mismatch is published as evidence instead of failing the run. */
+    var soft = false
     var lastDump: String = ""
 
     private fun localized(l: Locale): Context {
@@ -323,7 +325,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     fun finish() {
         File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
-        if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n"))
+        if (failures.isNotEmpty() && !soft) throw AssertionError(failures.joinToString("\n"))
     }
     fun declineDonation() {
         rule.waitForIdle()

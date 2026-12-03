@@ -304,6 +304,21 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+      - name: Page evidence index (expectations, input-change diffs, PDF text and page images)
+        if: always()
+        run: |
+          sudo apt-get install -y poppler-utils >/dev/null 2>&1 || true
+          python3 tools/ci/page_evidence.py app/build/drawing-samples app/build/page-evidence
+
+      - name: Upload page evidence index
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-evidence
+          path: app/build/page-evidence/
+          retention-days: 14
+          if-no-files-found: warn
+
       - name: Upload actual toolbox portrait and rotation samples
         if: always()
         uses: actions/upload-artifact@v4
