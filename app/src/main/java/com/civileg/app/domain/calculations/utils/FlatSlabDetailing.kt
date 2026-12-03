@@ -2,9 +2,10 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.domain.FlatSlabResult
 import com.civileg.app.domain.RebarResult
+import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
+import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.pow
 
 /**
  * Straight-bar detailing of one flat slab panel from the printed ECP 203-2025 Figure 7-4-b-1 (no drop panel) and
@@ -17,7 +18,11 @@ import kotlin.math.pow
  *    centre line (figure).
  *  - Top bars over the column, column strip: 50% extend d (0.30 Ln) and 50% extend b (0.20 Ln) each side of the column face.
  *  - Top bars over the column, middle strip: all extend c (0.22 Ln) each side of the column face.
- * Not in the schedule: exterior-edge anchorage, hooks, bent bars, laps. No value here comes from outside the figure.
+ * Cutting lengths, the 12 m stock limit, lap splices and weights come from the shared
+ * [SlabBarDetailing] helper: a bar longer than one stock length is cut into pieces and spliced with
+ * lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1). No field cranks are issued on a flat slab: cranking is the
+ * farmat/ghata bottom-mesh rule of the solid slab and hordi/waffle families.
+ * Hooks, exterior-edge anchorage and the bent-bar option stay out of the schedule.
  */
 object FlatSlabDetailing {
     const val EXT_B = 0.20
@@ -37,15 +42,47 @@ object FlatSlabDetailing {
         val lengthMm: Double,
         /** Extension each side of the column face (top bars), 0 for bottom bars. */
         val extensionMm: Double,
-        val extensionLabel: String
-    ) {
-        val weightKg: Double get() = count * lengthMm / 1000.0 * (rebar.diameter.toDouble().pow(2) / 162.0)
-    }
+        val extensionLabel: String,
+        /** Cut pieces of one bar after the stock split; one straight piece when no lap context was supplied. */
+        val pieces: List<SlabBarDetailing.Piece> =
+            listOf(SlabBarDetailing.Piece(count, lengthMm, SlabBarDetailing.PieceKind.STRAIGHT)),
+        /** Whole mark in kg: the sum over pieces of count x cut length x d^2/162. */
+        val weightKg: Double = count * SlabBarDetailing.weightKg(rebar.diameter, lengthMm)
+    )
 
-    data class Layout(val bars: List<Bar>, val skipped: List<String>)
+    data class Layout(
+        val bars: List<Bar>,
+        val skipped: List<String>,
+        /** Notes from the shared helper: stock limit, lap length, splice spacing. Empty without a lap context. */
+        val lapNotes: List<String> = emptyList(),
+        /** true when at least one bar of this panel needed a splice. */
+        val lapsIssued: Boolean = false
+    )
 
     private fun fullCount(stripWidthMm: Double, spacingMm: Double, coverMm: Double): Int =
         (floor((stripWidthMm - 2 * coverMm) / spacingMm).toInt() + 1).coerceAtLeast(1)
+
+    /**
+     * Lap context for [SlabBarDetailing] from the page inputs. Null when the concrete or steel grade is
+     * not known: the schedule then issues one piece per bar and the withheld list says that the 12 m
+     * stock limit and the lap lengths are not applied.
+     * [slabThicknessMm] bounds the concrete cast below a top bar, so the top-bar factor (eta = 1.30)
+     * is applied only to a slab deeper than 300 mm, which is where it can actually apply.
+     */
+    fun codeContext(
+        designCode: DesignCode,
+        fcuMpa: Double,
+        fyMpa: Double,
+        slabThicknessMm: Double
+    ): SlabBarDetailing.CodeContext? {
+        if (fcuMpa <= 0.0 || fyMpa <= 0.0) return null
+        val code = when (designCode) {
+            DesignCode.ECP -> SlabBarDetailing.Code.ECP
+            DesignCode.ACI -> SlabBarDetailing.Code.ACI
+            DesignCode.SBC -> SlabBarDetailing.Code.SBC
+        }
+        return SlabBarDetailing.CodeContext(code, fcuMpa, fyMpa, concreteBelowTopBarMm = slabThicknessMm)
+    }
 
     fun layout(
         result: FlatSlabResult,
@@ -53,7 +90,8 @@ object FlatSlabDetailing {
         lyMm: Double,
         coverMm: Double,
         columnWidthMm: Double,
-        columnDepthMm: Double
+        columnDepthMm: Double,
+        lapContext: SlabBarDetailing.CodeContext? = null
     ): Layout {
         require(lxMm > 0 && lyMm > 0 && columnWidthMm > 0 && columnDepthMm > 0)
         val skipped = mutableListOf<String>()
@@ -102,21 +140,39 @@ object FlatSlabDetailing {
                 bars.add(Bar(mk(), d.alongX, true, Zone.MIDDLE_STRIP, it, fullCount(d.midStripW, it.spacing.toDouble(), coverMm), d.colDim + 2 * EXT_C * ln, EXT_C * ln, "c = 0.22 Ln"))
             }
         }
-        return Layout(bars, skipped)
+        if (lapContext == null || bars.isEmpty()) return Layout(bars, skipped)
+
+        // Stock split and laps for every bar of the panel, from the shared detailing helper.
+        val groups = bars.map { b ->
+            SlabBarDetailing.Group(
+                mark = b.mark,
+                diameterMm = b.rebar.diameter,
+                count = b.count,
+                role = if (b.top) SlabBarDetailing.Role.TOP else SlabBarDetailing.Role.BOTTOM,
+                straightLengthMm = b.lengthMm,
+                barSpacingMm = b.rebar.spacing.toDouble()
+            )
+        }
+        val plan = SlabBarDetailing.plan(groups, lapContext)
+        val scheduled = bars.mapIndexed { i, b ->
+            val s = plan.scheduled[i]
+            b.copy(pieces = s.pieces, weightKg = s.weightKg)
+        }
+        return Layout(scheduled, skipped, plan.notes, plan.scheduled.any { it.lapCount > 0 })
     }
 
     /** Total schedule steel in kg, or null when any strip could not be scheduled (the quantity is then not issued). */
-    fun scheduleSteelKg(result: FlatSlabResult, lxMm: Double, lyMm: Double, coverMm: Double, columnWidthMm: Double, columnDepthMm: Double): Double? {
+    fun scheduleSteelKg(
+        result: FlatSlabResult,
+        lxMm: Double,
+        lyMm: Double,
+        coverMm: Double,
+        columnWidthMm: Double,
+        columnDepthMm: Double,
+        lapContext: SlabBarDetailing.CodeContext? = null
+    ): Double? {
         if (columnWidthMm <= 0.0 || columnDepthMm <= 0.0) return null
-        val l = layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm)
+        val l = layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm, lapContext)
         return if (l.skipped.isEmpty() && l.bars.isNotEmpty()) l.bars.sumOf { it.weightKg } else null
     }
-
-    /** Items the schedule does not cover. Always non-empty: these are detailing items the code figure leaves to the designer. */
-    fun exclusions(): List<String> = listOf(
-        "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars are straight (conservative steel)",
-        "Exterior-edge anchorage (hooks or bends at the slab edge) not scheduled",
-        "No laps and no hooks in the weights",
-        "Panel is taken between support centre lines; bars of neighbouring panels are not merged"
-    )
 }

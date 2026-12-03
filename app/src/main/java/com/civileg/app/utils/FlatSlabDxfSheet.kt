@@ -336,6 +336,7 @@ object FlatSlabDxfSheet {
         }
         if (res.dropRequired && !hasDrop) notes.add("CALC CALLS FOR A DROP PANEL - NOT DIMENSIONED IN THE INPUTS")
         notes.add("NO OPENINGS IN THIS DESIGN. OPENINGS NEAR COLUMNS REQUIRE A PUNCHING RECHECK.")
+        notes.add("REBAR: 12 m STOCK; A BAR OVER 12 m IS SPLICED, LAP = 1.3 lb (ECP 203-2025 4-2-5-4-4-1). NO FIELD CRANKS IN A FLAT SLAB.")
         notes.forEachIndexed { i, line ->
             ex.addText(planX0, 2050.0 - i * 250.0, line, noteH, LAYER_TEXT)
         }

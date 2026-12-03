@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.FlatSlabInput
 import com.civileg.app.domain.calculations.ecp.ECPFlatSlab
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -88,6 +89,44 @@ class BbsGeneratorFlatSlabTest {
     @Test
     fun exclusions_stateBentBarOptionNotIssued() {
         assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true).any { it.contains("Bent-up") })
+    }
+
+    /**
+     * Span 13000 (Ln = 12600): the bottom bar is 13000 + 150 = 13150 mm, longer than the 12 m stock bar.
+     * Hand calc (see SlabBarDetailingTest): lb = 583.32 mm and the splice takes 1.3 lb = 758.32 mm, so the
+     * bar is two pieces of (13150 + 758.32) / 2 = 6954.16 mm and the mark weighs count x 13908.32 mm.
+     */
+    @Test
+    fun bottomBarOverStock_isCutInTwoWithLap() {
+        val ctx = FlatSlabDetailing.codeContext(DesignCode.ECP, 30.0, 400.0, 250.0)!!
+        val longRes = ECPFlatSlab().design(FlatSlabInput(lx = 13000.0))
+        val layout = FlatSlabDetailing.layout(longRes, 13000.0, 7500.0, 25.0, 400.0, 400.0, ctx)
+        val marks = layout.bars.filter { !it.top && Math.abs(it.lengthMm - 13150.0) < 0.5 }.map { it.mark }
+        assertTrue(marks.isNotEmpty())
+        val rows = BbsGenerator.generateFlatSlabBbs(
+            "FS1", longRes, 13000.0, 7500.0, 25.0, 400.0, 400.0, lapContext = ctx
+        )
+        marks.forEach { m ->
+            val markRows = rows.filter { it.barMark == m }
+            assertEquals(2, markRows.size)
+            assertEquals(13150.0 + 758.32, markRows.sumOf { it.lengthA }, 0.2)
+            assertEquals(markRows[0].count, markRows[1].count)
+        }
+        assertTrue("no row may exceed one stock bar", rows.all { it.lengthA <= 12000.0 })
+        val kg = FlatSlabDetailing.scheduleSteelKg(longRes, 13000.0, 7500.0, 25.0, 400.0, 400.0, ctx)!!
+        assertEquals(rows.sumOf { it.totalWeightKg }, kg, 1e-6)
+    }
+
+    @Test
+    fun withoutLapContext_noSpliceIssued_andTheWithheldListSaysSo() {
+        assertTrue(rows().all { it.lengthA <= 12000.0 })
+        assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true).any { it.contains("12 m") })
+        assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true, lapsApplied = true).any { it.contains("1.3 lb") })
+    }
+
+    @Test
+    fun flatSlabWithheld_saysNoFieldCranks() {
+        assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true).any { it.contains("No field cranks") })
     }
 }
 

@@ -302,7 +302,7 @@ object BoqEstimator {
         item(1, "Concrete - $mark", "m3", result.concreteVolumePerPanel),
         // The engine value steelWeightPerPanel is an upper bound and is never used. Steel is the bar-schedule total only.
         if (scheduleSteelKg != null)
-            item(2, "Reinforcement steel - $mark (straight-bar schedule, ECP 203-2025 Figure 7-4-b lengths; no laps, hooks or edge anchorage)", "kg", scheduleSteelKg)
+            item(2, "Reinforcement steel - $mark (bar schedule, ECP 203-2025 Figure 7-4-b lengths; bars over 12 m stock spliced with lap = 1.3 lb; no hooks or edge anchorage)", "kg", scheduleSteelKg)
         else
             item(2, "Reinforcement steel - $mark: NOT AVAILABLE (no bar schedule for this code or input; engine upper bound not used)", "n/a", 0.0),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)

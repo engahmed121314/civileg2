@@ -9,6 +9,7 @@ import com.civileg.app.domain.calculations.base.WaffleSlabDesign.WaffleSlabResul
 import com.civileg.app.domain.calculations.ecp.CombinedFootingResult
 import com.civileg.app.domain.entities.SlabDesignResult
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import kotlinx.parcelize.Parcelize
 import kotlin.math.*
@@ -487,7 +488,10 @@ object BbsGenerator {
 
     /**
      * Flat slab bar schedule, ECP 203-2025 Figure 7-4-b-1 / 7-4-b-2 lengths, all bottom bars straight
-     * (see [FlatSlabDetailing]). Every row length comes from the printed figure; nothing else is added.
+     * (see [FlatSlabDetailing]). Every row length comes from the printed figure plus the shared stock
+     * split and lap of [SlabBarDetailing]: a bar longer than one 12 m stock length is issued as its cut
+     * pieces with lap = 1.3 lb. Without a [lapContext] every bar is one piece and the withheld list says
+     * that the stock limit and the lap lengths are not applied.
      * [columnWidthMm] / [columnDepthMm] must be known (> 0), otherwise no rows are issued.
      * SBC / ACI: no schedule (the lengths are the ECP figure).
      */
@@ -500,7 +504,8 @@ object BbsGenerator {
         columnWidthMm: Double = 0.0,
         columnDepthMm: Double = 0.0,
         @Suppress("UNUSED_PARAMETER") hasDrop: Boolean = false,
-        sourceSupported: Boolean = true
+        sourceSupported: Boolean = true,
+        lapContext: SlabBarDetailing.CodeContext? = null
     ): List<BbsEntry> {
         if (!sourceSupported) return emptyList()
         InputGuard.notBlank("memberMark", mark)
@@ -508,23 +513,35 @@ object BbsGenerator {
         InputGuard.positive("panelWidth", lyMm)
         InputGuard.inRange("cover", coverMm, 10.0, 75.0)
         if (columnWidthMm <= 0.0 || columnDepthMm <= 0.0) return emptyList()
-        return FlatSlabDetailing.layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm).bars.map {
-            BbsEntry(
-                memberMark = mark, barMark = it.mark,
-                diameter = it.rebar.diameter, shapeCode = 0, count = it.count,
-                lengthA = it.lengthMm, totalLengthPerBar = it.lengthMm,
-                totalWeightKg = it.weightKg
-            )
-        }
+        return FlatSlabDetailing.layout(result, lxMm, lyMm, coverMm, columnWidthMm, columnDepthMm, lapContext)
+            .bars.flatMap { bar ->
+                bar.pieces.map { piece ->
+                    BbsEntry(
+                        memberMark = mark, barMark = bar.mark,
+                        diameter = bar.rebar.diameter, shapeCode = 0, count = piece.count,
+                        lengthA = piece.cutLengthMm, totalLengthPerBar = piece.cutLengthMm,
+                        totalWeightKg = piece.count * SlabBarDetailing.weightKg(bar.rebar.diameter, piece.cutLengthMm)
+                    )
+                }
+            }
     }
 
     /** What the flat slab schedule does not cover. Shown under the schedule; a non-empty list is not a withheld quantity. */
-    fun flatSlabBbsWithheld(hasDrop: Boolean, columnKnown: Boolean, sourceSupported: Boolean = true): List<String> {
+    fun flatSlabBbsWithheld(
+        hasDrop: Boolean,
+        columnKnown: Boolean,
+        sourceSupported: Boolean = true,
+        lapsApplied: Boolean = false
+    ): List<String> {
         if (!sourceSupported) return listOf(fsT("جميع القضبان: أطوال الشكل 7-4 من ECP 203-2025 فقط؛ قواعد قطع القضبان والتثبيت في SBC 304-CR-18 (8.7.4, 25.4) غير مُنفَّذة", "All bars: the lengths are ECP 203-2025 Figure 7-4 only; the SBC 304-CR-18 bar cut-off and anchorage rules (8.7.4, 25.4) are not implemented"))
         val out = mutableListOf(
             fsT("خيار القضبان المكسّحة في الشكل 7-4-ب من ECP 203-2025 غير مُصدَر: كل القضبان السفلية مستقيمة (حديد أكثر، أمان أعلى)", "Bent-up bar option of ECP 203-2025 Figure 7-4-b not issued: all bottom bars straight (more steel, conservative)"),
             fsT("تثبيت الحافة الخارجية (خطاطيف) غير مُدرج", "Exterior-edge anchorage (hooks) not included"),
-            fsT("لا وصلات ولا خطاطيف في الأوزان", "No laps or hooks in the weights")
+            fsT("لا ترخيم في الفلات سلاب: كل القضبان مستقيمة بلا كسحات؛ قاعدة الترخيم للفرش والغطاء في البلاطات المصمتة والهوردي", "No field cranks in a flat slab: all bars are straight; cranking is the farmat/ghata rule of the solid and hordi/waffle families"),
+            if (lapsApplied)
+                fsT("الوصلات بالتراكب محسوبة: قصيرة القضبان تُقصّر إلى طول المخزون 12 م وتُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-4-1؛ أماكن الوصلات وتوزيعها على مراحل متروكة للمفصِّل", "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1); splice positions and staggering are left to the detailer")
+            else
+                fsT("لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين (مقاومة الخرسانة والحديد غير معروفة)", "No laps in the weights: the 12 m stock limit and the splice lengths are not applied (concrete and steel grades were not supplied)")
         )
         if (!columnKnown) out.add(fsT("القضبان العلوية فوق العمود: أبعاد العمود غير معلومة", "Top bars over the column: column size unknown"))
         return out

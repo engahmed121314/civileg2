@@ -33,6 +33,7 @@ import com.civileg.app.ui.compose.components.*
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
+import com.civileg.app.domain.calculations.utils.FlatSlabDetailing
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
 import com.civileg.app.ui.compose.components.drawings.ProfessionalFlatSlabDrawing
@@ -93,6 +94,17 @@ fun FlatSlabScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
+
+    // Lap and stock-length context for the bar schedule. The shared detailing helper needs the grades to
+    // size a lap; when a grade does not parse this is null and the schedule says the laps are not applied.
+    val slabLapContext = remember(designCode, fcu, fy, slabThickness) {
+        FlatSlabDetailing.codeContext(
+            runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
+            fcu.toDoubleOrNull() ?: 0.0,
+            fy.toDoubleOrNull() ?: 0.0,
+            slabThickness.toDoubleOrNull() ?: 0.0
+        )
+    }
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -387,7 +399,8 @@ item {
                                 columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
                                 columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
                                 hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
-                                sourceSupported = designCode == "ECP"
+                                sourceSupported = designCode == "ECP",
+                                lapContext = slabLapContext
                             )
                         }.getOrDefault(emptyList())
                         if (designCode != "ECP") item {
@@ -398,7 +411,8 @@ item {
                             item { BbsTableCard(bbsEntries, title = stringResource(R.string.fs_bbs_title)) }
                             item {
                                 val withheld = BbsGenerator.flatSlabBbsWithheld(
-                                    hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true)
+                                    hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0, columnKnown = true,
+                                    lapsApplied = slabLapContext != null)
                                 AppText(stringResource(R.string.fs_bbs_incomplete_exclusions, withheld.joinToString("; ")),
                                     fontSize = AppFontSize.Small, color = Color(0xFFF57C00))
                             }
@@ -573,7 +587,8 @@ item {
                                     clearCover.toDoubleOrNull() ?: 25.0,
                                     columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
                                     showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
-                                    sourceSupported = designCode == "ECP"
+                                    sourceSupported = designCode == "ECP",
+                                    lapContext = slabLapContext
                                 )
                             }.getOrDefault(emptyList())
                         }
@@ -628,7 +643,8 @@ item {
                                     clearCover.toDoubleOrNull() ?: 25.0,
                                     columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
                                     showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
-                                    sourceSupported = designCode == "ECP"
+                                    sourceSupported = designCode == "ECP",
+                                    lapContext = slabLapContext
                                 )
                             }.getOrDefault(emptyList())
                         }
