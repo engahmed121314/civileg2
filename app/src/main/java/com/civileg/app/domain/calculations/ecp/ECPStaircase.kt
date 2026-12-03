@@ -10,8 +10,8 @@ import kotlin.math.*
  *
  * المراجع (ECP 203-2025):
  * - الانحناء: ECP 203-2025 البند 4-2-1-2 وجدول (4-1) بدون إعادة توزيع (مطبوع 4-6/4-7)
- * - القص: ECP 203-2025 معادلة 4-27 (مطبوع 4-18) ومعادلة 4-29 (مطبوع 4-19)
- *   والبند 4-2-4-2-1 (مطبوع 4-25): البلاطات والقواعد تقاوم القص بالخرسانة فقط
+ * - القص: ECP 203-2025 معادلة 4-27 (مطبوع 4-18) ومعادلة 4-29 (مطبوع 4-25)
+ *   والبند 4-2-2-2 (مطبوع 4-25): البلاطات والقواعد تقاوم القص بالخرسانة فقط
  * - الترخيم: ECP 203-2025 البند 4-3 وجدول 4-10 (مطبوع 4-65) ومعادلة 4-81
  * - السمك الأدنى للبلاطات: معادلة 6-6a (مطبوع 6-7): tmin = a/35 بسيطة الارتكاز
  * - تسليح البلاطات ذات الاتجاه الواحد: البند 6-2-1-3-2 (مطبوع 6-5..6-6)
@@ -409,7 +409,7 @@ class ECPStaircase : StaircaseDesign {
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
-        val qcu = 0.16 * sqrt(input.fcu / GAMMA_C)  // ECP 203-2025 Eq. 4-29 (printed 4-19): uncracked slab concrete shear stress
+        val qcu = 0.16 * sqrt(input.fcu / GAMMA_C)  // ECP 203-2025 Eq. 4-29 (printed 4-25): uncracked slab concrete shear stress
         val concreteShearCapacity = qcu * b * d / 1000.0
         // ECP 203-2025 Eq. 4-27: q_umax = 0.70·√(fcu/γc) with an absolute cap of 4.4 N/mm²
         // (Table 4-3 tabulates the capped value: 4.04 at fcu 50, 4.40 at fcu 60). The cap binds
@@ -434,22 +434,22 @@ class ECPStaircase : StaircaseDesign {
         val stirrupDiameter: Double
         val stirrupSpacing: Double
 
-        // §4-2-4-1-6-د-1 (printed 4-23) and §4-2-4-2-1 "البلاطات والقواعد" (printed 4-25):
+        // §4-2-2-1-6(د)(1) (printed 4-23) and §4-2-2-2 "البلاطات والقواعد" (printed 4-25):
         // slabs and footings resist shear by CONCRETE ONLY per Eq. 4-29, and their
         // thickness is set on that basis. Web reinforcement (links) is NOT a permitted
         // shear path for the waist: when Vu exceeds the Eq. 4-29 capacity the compliant
         // response is a thicker waist, not links.
         if ((Vu / 1000.0) <= concreteShearCapacity) {
-            requiredStirrups = "None (links not permitted in slabs, §4-2-4-2-1)"
+            requiredStirrups = "None (links not permitted in slabs, §4-2-2-2)"
             stirrupDiameter = 0.0
             stirrupSpacing = 0.0
             codeNotes.add("Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m ≥ Vu = ${String.format("%.2f", adjustedShear)} kN/m (Eq. 4-29, concrete-only basis)")
-            codeNotes.add("No shear reinforcement: §4-2-4-2-1 (printed 4-25) requires slabs to be designed on a concrete-only shear basis")
+            codeNotes.add("No shear reinforcement: §4-2-2-2 requires slabs to be designed on a concrete-only shear basis")
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = true,
-                description = "ECP 203-2025 Eq. 4-29 (printed 4-19) + §4-2-4-1-6-د-1 (printed 4-23) + §4-2-4-2-1 (printed 4-25): slabs designed on concrete-only shear basis"
+                description = "ECP 203-2025 Eq. 4-29 + §4-2-2-1-6(د)(1) + §4-2-2-2: slabs designed on concrete-only shear basis"
             ))
         } else {
             // Vu > Eq. 4-29 concrete capacity: links are NOT permitted — the waist
@@ -457,12 +457,12 @@ class ECPStaircase : StaircaseDesign {
             requiredStirrups = "None (waist inadequate — increase thickness)"
             stirrupDiameter = 0.0
             stirrupSpacing = 0.0
-            codeNotes.add("WARNING: Vu = ${String.format("%.2f", adjustedShear)} kN/m > Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m (Eq. 4-29). Links are not permitted in slabs (§4-2-4-2-1) — increase waist thickness")
+            codeNotes.add("WARNING: Vu = ${String.format("%.2f", adjustedShear)} kN/m > Vc = ${String.format("%.2f", concreteShearCapacity)} kN/m (Eq. 4-29). Links are not permitted in slabs (§4-2-2-2) — increase waist thickness")
             safetyChecks.add(StairSafetyCheck(
                 name = "Shear (concrete-only, Eq. 4-29)",
                 value = adjustedShear, limit = concreteShearCapacity, unit = "kN/m",
                 isSafe = false,
-                description = "ECP 203-2025 Eq. 4-29 (printed 4-19) + §4-2-4-2-1 (printed 4-25): Vu exceeds concrete-only capacity — increase waist thickness (links not permitted in slabs)"
+                description = "ECP 203-2025 Eq. 4-29 + §4-2-2-2: Vu exceeds concrete-only capacity — increase waist thickness (links not permitted in slabs)"
             ))
         }
 
