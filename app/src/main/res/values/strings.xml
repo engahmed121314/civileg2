@@ -1179,6 +1179,17 @@
     <string name="drawing_view_plan">Plan</string>
     <string name="drawing_default_title">Engineering Drawing</string>
     <string name="drawing_default_subtitle">Structural Detail</string>
+    <string name="drawing_info_title">📌 Title</string>
+    <string name="drawing_info_type">📐 Type</string>
+    <string name="drawing_info_code">📋 Code</string>
+    <string name="drawing_info_device">📱 Device</string>
+    <string name="drawing_device_tablet">Tablet</string>
+    <string name="drawing_device_phone">Phone</string>
+    <string name="drawing_info_scale">📐 Scale</string>
+    <string name="drawing_dxf_label">DXF</string>
+    <string name="drawing_export_dxf_desc">Export DXF (AutoCAD)</string>
+    <string name="drawing_export_pdf_desc">Export PDF</string>
+    <string name="drawing_info_desc">Info</string>
     <string name="beam_name_hint">Beam Name</string>
     <string name="beam_final_results">Final Design Results</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>

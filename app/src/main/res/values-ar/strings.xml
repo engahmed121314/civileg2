@@ -1175,6 +1175,17 @@
     <string name="drawing_view_plan">مسقط أفقي</string>
     <string name="drawing_default_title">رسم هندسي</string>
     <string name="drawing_default_subtitle">تفاصيل إنشائية</string>
+    <string name="drawing_info_title">📌 العنوان</string>
+    <string name="drawing_info_type">📐 النوع</string>
+    <string name="drawing_info_code">📋 الكود</string>
+    <string name="drawing_info_device">📱 الجهاز</string>
+    <string name="drawing_device_tablet">تابلت</string>
+    <string name="drawing_device_phone">هاتف</string>
+    <string name="drawing_info_scale">📐 المقياس</string>
+    <string name="drawing_dxf_label">DXF</string>
+    <string name="drawing_export_dxf_desc">تصدير DXF (AutoCAD)</string>
+    <string name="drawing_export_pdf_desc">تصدير PDF</string>
+    <string name="drawing_info_desc">معلومات</string>
     <string name="beam_name_hint">اسم الكمرة</string>
     <string name="beam_final_results">نتائج التصميم النهائية</string>
     <string name="beam_bottom_reinforcement">التسليح السفلي</string>
