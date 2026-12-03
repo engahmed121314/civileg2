@@ -30,6 +30,18 @@ class ECPTankFixAuditCTest {
     }
 
     @Test
+    fun stripModelWallShear_isEq429_printed419() {
+        // The strip model sizes the wall, but the wall still has a shear capacity to check:
+        // Eq 4-29 on the reported wall thickness and its own d (cover Section 3, governing vertical bar).
+        val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
+        val check = r.safetyChecks.first { it.name == "Wall Shear Capacity" }
+        assertTrue(check.description.contains("Eq 4-29 (printed 4-19)"))
+        assertTrue("wall thickness ${r.wallThickness}", r.wallThickness >= 250.0)
+        assertTrue("Vc must be a real capacity, not zero: ${check.limit}", check.limit > 0.0)
+        assertTrue("Vu must be the factored hydrostatic shear: ${check.value}", check.value > 0.0)
+    }
+
+    @Test
     fun circularWall_minSteel_isFiveDia12PerMetre() {
         // Circular tanks now use the notes' axisymmetric shell method: the wall vertical (main) steel
         // minimum is 5 dia 12/m = 565.5 mm2/m, the ring minimum 5 dia 10/m per face. The printed 6-61

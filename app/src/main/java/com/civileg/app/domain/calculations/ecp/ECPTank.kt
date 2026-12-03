@@ -909,6 +909,19 @@ class ECPTank : TankDesign {
             }
         }
 
+        // A tank wall still has a shear capacity to check, whichever model sized it. Eq 4-29 on the
+        // strip model's own reported wall thickness and its own d (ECP 203-2025, printed 4-19).
+        val coverWallStrip = coverSection3(fcu)
+        val qcuWallStrip = 0.16 * sqrt(fcu / GAMMA_C)
+        val dWallStrip = tw - coverWallStrip - vertWater.dia / 2.0
+        val vuWallStrip = GAMMA_W_NOTES * hW * hW / 2.0 * LOAD_FACTOR_RECT
+        val vcWallStrip = qcuWallStrip * 1000.0 * dWallStrip / 1000.0
+        checks.add(TankSafetyCheck(
+            "Wall Shear Capacity", vuWallStrip, vcWallStrip, "kN/m",
+            vuWallStrip <= vcWallStrip,
+            "ECP 203-2025 Eq 4-29 (printed 4-19): Vu = 1.4·γw·h²/2 vs Vc = 0.16·√(fcu/γc)·b·d on the strip model's wall thickness"
+        ))
+
         // The notes detail 5-10 bars/m; a section needing more than 10 bars/m is under-sized, so its
         // Stage II row fails (increase the member thickness) even when the raw areas compare safe.
         listOf(sec1, vertWater, vertAir, horizWater, horizAir).forEach { s ->
