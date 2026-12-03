@@ -3544,4 +3544,26 @@
     <string name="frame_joint_reason_beam_wider">الكمرة أعرض من العمود، والحالة خارج ما تحسبه الصفحة</string>
     <string name="frame_joint_type_input_note">نوع العقدة (الأول أو الثاني) مُدخل: الكود يحدده بنوع التحميل وليس بالهندسة، فلا يستطيع التطبيق تحديده.</string>
     <string name="frame_n_not_used_note">القوة المحورية N معروضة ولا تدخل في أي فحص تصميمي: القيم القصوى للعزم والقص والقوة المحورية تأتي من توافيق مختلفة، فهي ليست مجموعة متزامنة.</string>
+    <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
+    <string name="frame_mtype_title">نوع العنصر (كود 6-4-1، 6-5-1، 6-3-2)</string>
+    <string name="frame_mtype_member_fmt">العنصر %1$d</string>
+    <string name="frame_mtype_column_fmt">عمود: الضلع الأكبر %1$.2f مرة الضلع الأصغر (لا يزيد على 5، البند 6-4-1 (أ))</string>
+    <string name="frame_mtype_wall_fmt">حائط: الضلع الأكبر %1$.2f مرة الضلع الأصغر (يزيد على 5، البند 6-5-1)</string>
+    <string name="frame_mtype_wall_thick_ok">سمك الحائط لا يقل عن 120 مم (البند 6-5-1)</string>
+    <string name="frame_mtype_wall_thick_short">سمك الحائط أقل من 120 مم (البند 6-5-1)</string>
+    <string name="frame_mtype_beam_fmt">كمرة: L/d = %1$.2f، أكبر من 4.0 (معادلة 6-28)</string>
+    <string name="frame_mtype_deep_fmt">كمرة عميقة: L/d = %1$.2f، لا يزيد على 4.0 (معادلة 6-28)</string>
+    <string name="frame_mtype_deep_simple_ok">التصميم المبسط مسموح (معادلة 6-29a للبحر البسيط، و6-29b للبحر المستمر)</string>
+    <string name="frame_mtype_deep_simple_no">التصميم المبسط غير مسموح: يلزم نموذج الشد والضغط أو تحليل غير خطي (البند 6-3-2-2). الصفحة لا تجري أيًا منهما.</string>
+    <string name="frame_mtype_deep_simple_mixed">أحد الطرفين مستمر والآخر بسيط: حد التصميم المبسط لم يُقيَّم.</string>
+    <string name="frame_mtype_axial_small_fmt">أكبر ضغط %1$.1f ك.ن لا يزيد على 0.04 fcu Ac = %2$.1f ك.ن (معادلة 4-10): يُعامل كعنصر انحناء، ولا تنطبق حدود النحافة في الجدولين 6-7 و6-8 (البند 6-4-1 (ج)).</string>
+    <string name="frame_mtype_axial_large_fmt">أكبر ضغط %1$.1f ك.ن يزيد على 0.04 fcu Ac = %2$.1f ك.ن (معادلة 4-10): تنطبق حدود النحافة في الجدولين 6-7 و6-8 (البند 6-4-1 (ج)).</string>
+    <string name="frame_mtype_axial_none_fmt">لا يوجد غلاف أحمال، فلا يُقارن الضغط بالقيمة 0.04 fcu Ac = %1$.1f ك.ن (معادلة 4-10).</string>
+    <string name="frame_mtype_disagrees">المقطع لا يطابق النوع الذي اخترته. تُبقي الصفحة اختيارك ولا تغير التصميم.</string>
+    <string name="frame_mtype_not_assessed">لم يُقيَّم: %1$s</string>
+    <string name="frame_mtype_reason_ecp_only">متاح للكود المصري فقط</string>
+    <string name="frame_mtype_reason_not_concrete">ليس عنصرًا خرسانيًا</string>
+    <string name="frame_mtype_reason_brace">العناصر المائلة لا تُصنَّف</string>
+    <string name="frame_mtype_reason_geometry">البحر أو عمق المقطع غير متاح</string>
+    <string name="frame_mtype_note">البحر هو الطول بين العقدتين، وd = h - الغطاء - 10 مم، وتُصنَّف المقاطع المستطيلة فقط.</string>
 </resources>
