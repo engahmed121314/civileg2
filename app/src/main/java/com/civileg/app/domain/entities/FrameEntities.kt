@@ -445,7 +445,11 @@ data class FrameAnalysisSettings(
     val eSteel: Double = 200e6,      // kN/m² (200 GPa) - معامل المرونة للحديد
     val loadCombinations: List<LoadCombinationFrame> = defaultLoadCombinations(DesignCode.ECP),
     // C10: تضمين الوزن الذاتي للأعضاء كحمولة موزعة (خرسانة γ=25 kN/m³، حديد من weight kg/m × g)
-    val includeSelfWeight: Boolean = false
+    val includeSelfWeight: Boolean = false,
+    // ECP 203-2025 6-6 joint inputs. Both are geometry or project facts the plane model cannot hold, not code classes
+    // the user picks. Type II only selects the Table 6-15 column; the ductile-frame provisions are not modelled.
+    val jointLoadingType: JointLoadingType = JointLoadingType.TypeI,
+    val jointTransverseBeams: List<JointTransverseBeams> = emptyList()
 ) : Parcelable {
     companion object {
         /**
