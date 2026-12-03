@@ -1713,6 +1713,9 @@
     <string name="tank_default_name">Tank T1</string>
     <string name="tank_fcu_mpa">Concrete fcu (MPa)</string>
     <string name="tank_fy_mpa">Steel fy (MPa)</string>
+    <string name="tank_allowable_bearing">Allowable soil bearing (kN/m², optional)</string>
+    <string name="tank_gwt_depth">Groundwater depth below surface (m, optional)</string>
+    <string name="tank_err_fy_grades">fy must be 360 or 400 for this tank (tabulated crack-control grades)</string>
     <string name="tank_drawing_title">Tank Drawing</string>
     <string name="tank_drawing_subtitle">Cross Section Detail</string>
     <string name="tank_name_hint">Tank Name</string>

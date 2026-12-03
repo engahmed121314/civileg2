@@ -2935,7 +2935,7 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP, floorSupportConfirmed: Boolean = false): TankResult {
+    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP, floorSupportConfirmed: Boolean = false, allowableBearing: Double? = null, gwtDepthM: Double? = null): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -2946,6 +2946,8 @@ class CalculatorEngine @Inject constructor(
         val tankEngine = CalculationFactory.getTankDesign(domainCode)
 
         require(height > 300.0) { "Tank height must exceed the 300 mm freeboard assumed by this design." }
+        if (allowableBearing != null) InputGuard.positive("allowableBearing", allowableBearing)
+        if (gwtDepthM != null) require(gwtDepthM >= 0.0) { "Groundwater depth must be zero or positive." }
         val hM = height / 1000.0
         // Size the plan area for the requested capacity at the depth the design actually uses
         // (water depth = height - 300 mm freeboard). Sizing on the full height delivered less than requested.
@@ -2966,7 +2968,7 @@ class CalculatorEngine @Inject constructor(
         }
 
         val res = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) {
-            tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, floorSupportConfirmed)
+            tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, floorSupportConfirmed, allowableBearing, gwtDepthM)
         } else tankEngine.calculateTank(
             length = sideMm, width = sideMm, height = height, waterDepth = waterDepthMm,
             fcu = fcu, fy = fy, type = baseType

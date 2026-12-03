@@ -82,7 +82,9 @@ class ECPTank : TankDesign {
         fcu: Double,
         fy: Double,
         type: TankType,
-        floorSupportConfirmed: Boolean
+        floorSupportConfirmed: Boolean,
+        allowableBearing: Double? = null,  // user site input: soil bearing check appears only when supplied
+        gwtDepthM: Double? = null          // user site input: underground uplift check appears only when supplied
     ): TankResult {
         InputGuard.positive("length", length)
         InputGuard.positive("width", width)
@@ -108,7 +110,7 @@ class ECPTank : TankDesign {
             return designGroundRectangular(
                 L, B, H, hW, fcu, fy,
                 underground = type == TankType.RECTANGULAR_UNDERGROUND,
-                allowableBearing = null, gwtDepthM = null
+                allowableBearing = allowableBearing, gwtDepthM = gwtDepthM
             )
         }
 

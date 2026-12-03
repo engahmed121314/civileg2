@@ -33,6 +33,25 @@ class ECPGroundTankWiringTest {
         assertEquals("37.0 kN/m²", pressureStep.result)   // 10 x 3.7 (the tank design notes' gamma_w)
     }
 
+    @Test fun siteInputsDriveBearingAndUpliftRows() {
+        // capacity 92.5, H 4.0 -> side 5.0, hW 3.7: f_gross = 70.65 kN/m2; uplift with GWT at 3.0 m:
+        // empty weight (tf 450, tw 300) / buoyancy over 1.0 m = 941.25/250 = 3.765 (hand_check_ground_engine.py)
+        val g = eng.designTank(CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 92.5, heightM = 4.0, fcu = 25.0, fy = 360.0, allowableBearing = 100.0)
+        val bearing = g.safetyChecks.first { it.name == "Soil Bearing (user input)" }
+        assertEquals(70.65, bearing.value, 0.01)
+        assertEquals(100.0, bearing.limit, 1e-9)
+        assertTrue(bearing.isSafe)
+        val u = eng.designTank(CalculatorEngine.TankType.UNDERGROUND, capacity = 92.5, heightM = 4.0, fcu = 25.0, fy = 360.0, gwtDepthM = 3.0)
+        val uplift = u.safetyChecks.first { it.name == "Uplift, empty tank (user GWT)" }
+        assertEquals(3.765, uplift.value, 0.01)
+        assertEquals(1.5, uplift.limit, 1e-9)
+        assertTrue(uplift.isSafe)
+        // unsupplied inputs: no rows (user-input-driven, nothing invented)
+        val bare = eng.designTank(CalculatorEngine.TankType.UNDERGROUND, capacity = 92.5, heightM = 4.0, fcu = 25.0, fy = 360.0)
+        assertTrue(bare.safetyChecks.none { it.name.contains("Soil Bearing") })
+        assertTrue(bare.safetyChecks.none { it.name.contains("Uplift") })
+    }
+
     @Test fun elevatedPathKeepsTheOnePointFourFluidFactor() {
         val e = eng.designTank(CalculatorEngine.TankType.RECTANGULAR_ELEVATED, capacity = 67.5, heightM = 3.0, fcu = 30.0, fy = 420.0)
         assertEquals(45.05, e.mu, 0.05)   // 1.4 x 32.18 (ECP 203-2025 Eq 3-3, printed)

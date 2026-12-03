@@ -1715,6 +1715,9 @@
     <string name="tank_default_name">خزان T1</string>
     <string name="tank_fcu_mpa">مقاومة الخرسانة fcu (MPa)</string>
     <string name="tank_fy_mpa">مقاومة الحديد fy (MPa)</string>
+    <string name="tank_allowable_bearing">إجهاد التربة المسموح (kN/m²، اختياري)</string>
+    <string name="tank_gwt_depth">عمق المياه الجوفية تحت سطح الأرض (م، اختياري)</string>
+    <string name="tank_err_fy_grades">fy يجب أن تكون 360 أو 400 لهذا الخزان (درجات جدول التحكم في الشروخ)</string>
     <string name="tank_drawing_title">رسم الخزان</string>
     <string name="tank_drawing_subtitle">تفاصيل القطاع العرضي</string>
     <string name="tank_name_hint">اسم الخزان</string>

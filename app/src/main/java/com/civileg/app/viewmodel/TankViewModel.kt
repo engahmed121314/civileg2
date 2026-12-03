@@ -61,7 +61,9 @@ class TankViewModel @Inject constructor(
         fy: Double,
         preferredDiameter: Int,
         code: DesignCode,
-        floorSupportConfirmed: Boolean = false
+        floorSupportConfirmed: Boolean = false,
+        allowableBearing: Double? = null,  // user site input (ECP rested/underground); null = check not shown
+        gwtDepthM: Double? = null          // user site input (ECP underground uplift); null = check not shown
     ) {
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("height", height)
@@ -73,7 +75,7 @@ class TankViewModel @Inject constructor(
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
-                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code, floorSupportConfirmed)
+                val res = calculatorEngine.designTank(type, capacity, height, fcu, fy, preferredDiameter, code, floorSupportConfirmed, allowableBearing, gwtDepthM)
                 
                 // Validate Tank Design
                 val report = CalculationValidator.validateTank(res)

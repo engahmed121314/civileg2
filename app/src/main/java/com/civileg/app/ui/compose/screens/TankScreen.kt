@@ -102,18 +102,25 @@ fun TankScreen(
     // Floor-support confirmation (ECP rectangular elevated tank only): default unconfirmed, survives rotation, clears the shown result on change
     var floorSupportConfirmed by rememberSaveable { mutableStateOf(false) }
     val floorConfirmApplies = selectedType == CalculatorEngine.TankType.RECTANGULAR_ELEVATED && selectedCode == com.civileg.app.domain.entities.DesignCode.ECP
+    // Site inputs for the ECP rested/underground method (user-supplied; their checks appear only when entered)
+    var allowableBearing by remember { mutableStateOf("") }
+    var gwtDepth by remember { mutableStateOf("") }
+    val notesMethodApplies = selectedCode == com.civileg.app.domain.entities.DesignCode.ECP &&
+        (selectedType == CalculatorEngine.TankType.RECTANGULAR_GROUND || selectedType == CalculatorEngine.TankType.UNDERGROUND)
 
     // Site quantities (pit excavation / blinding)
     var excavationDepth by remember { mutableStateOf("2.0") }
     var blindingThickness by remember { mutableStateOf("0.1") }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
-    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, floorSupportConfirmed) { viewModel.clearResult() }
+    LaunchedEffect(selectedType, capacity, height, fcu, fy, selectedCode, excavationDepth, blindingThickness, floorSupportConfirmed, allowableBearing, gwtDepth) { viewModel.clearResult() }
 
     // Input validation states
     var capacityError by remember { mutableStateOf("") }
     var heightError by remember { mutableStateOf("") }
     var fcuError by remember { mutableStateOf("") }
     var fyError by remember { mutableStateOf("") }
+    var bearingError by remember { mutableStateOf("") }
+    var gwtError by remember { mutableStateOf("") }
 
     // Validation messages (captured in composable scope)
     val tankErrInvalid = stringResource(R.string.tank_err_invalid_number)
@@ -125,6 +132,7 @@ fun TankScreen(
     val tankErrMaxFcu = stringResource(R.string.tank_err_max_fcu)
     val tankErrMinFy = stringResource(R.string.tank_err_min_fy)
     val tankErrMaxFy = stringResource(R.string.tank_err_max_fy)
+    val tankErrFyGrades = stringResource(R.string.tank_err_fy_grades)
 
     val validateInputs: () -> Boolean = {
         var valid = true
@@ -157,9 +165,14 @@ fun TankScreen(
             y == null -> tankErrInvalid
             y < 240.0 -> tankErrMinFy
             y > 500.0 -> tankErrMaxFy
+            notesMethodApplies && y != 360.0 && y != 400.0 -> tankErrFyGrades // beta_cr tabulated for st 360/520 and st 400/600 (the tank design notes)
             else -> ""
         }
         if (fyError.isNotEmpty()) valid = false
+        bearingError = if (allowableBearing.isNotBlank() && (allowableBearing.toDoubleOrNull() ?: -1.0) <= 0.0) tankErrInvalid else ""
+        if (bearingError.isNotEmpty()) valid = false
+        gwtError = if (gwtDepth.isNotBlank() && (gwtDepth.toDoubleOrNull() ?: -1.0) < 0.0) tankErrInvalid else ""
+        if (gwtError.isNotEmpty()) valid = false
         valid
     }
 
@@ -271,6 +284,17 @@ fun TankScreen(
                 }
             }
 
+            if (notesMethodApplies) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TankInputField(allowableBearing, stringResource(R.string.tank_allowable_bearing), { allowableBearing = it }, Modifier.weight(1f), bearingError)
+                        if (selectedType == CalculatorEngine.TankType.UNDERGROUND) {
+                            TankInputField(gwtDepth, stringResource(R.string.tank_gwt_depth), { gwtDepth = it }, Modifier.weight(1f), gwtError)
+                        }
+                    }
+                }
+            }
+
             item {
                 AppText(stringResource(R.string.boq_site_title), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -294,7 +318,9 @@ fun TankScreen(
                             fy = fy.toDoubleOrNull() ?: 400.0,
                             preferredDiameter = 12,
                             code = selectedCode,
-                            floorSupportConfirmed = floorConfirmApplies && floorSupportConfirmed
+                            floorSupportConfirmed = floorConfirmApplies && floorSupportConfirmed,
+                            allowableBearing = if (notesMethodApplies) allowableBearing.toDoubleOrNull() else null,
+                            gwtDepthM = if (notesMethodApplies) gwtDepth.toDoubleOrNull() else null
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
