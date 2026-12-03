@@ -454,6 +454,7 @@
     <string name="boq_apartment_finish">Apartment Finishing</string>
     <string name="boq_specific_item">Specific Item</string>
     <string name="boq_feasibility_study">Feasibility Study</string>
+    <string name="boq_how_calculated">How are these values calculated?</string>
     <string name="boq_structure_type">Structure Type</string>
     <string name="boq_land_area">Land Area (m²)</string>
     <string name="boq_land_price_per_m">Land Price per m²</string>
@@ -2778,6 +2779,7 @@
     <string name="stp_shear_key" formatted="false">Add shear key</string>
     <string name="stp_with_min" formatted="false">with minimum</string>
     <string name="strap_reactions_label">Reactions (R1, R2)</string>
+    <string name="strap_design_unsafe">⚠ Design Unsafe - Check dimensions</string>
     <string name="stp_col_strip_m" formatted="false">Column Strip Moment</string>
     <string name="stp_col_strip_s" formatted="false">Column Strip Steel</string>
     <string name="stp_mid_strip_m" formatted="false">Middle Strip Moment</string>
