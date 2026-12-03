@@ -92,6 +92,9 @@ object ConcreteFrameDesign {
         )
 
         // === SHEAR DESIGN ===
+        if (Pu > 0.0) {
+            codeNotes.add("القوة المحورية (${String.format("%.1f", Pu)} kN) لا تدخل في تصميم القص: لا يوجد في التطبيق معادلة مرجعية لأثرها على Vc")
+        }
         val shear = designShear(
             maxV, b, section.depth, section.cover, d, fcu, fy, code, warnings, codeNotes
         )
@@ -217,7 +220,7 @@ object ConcreteFrameDesign {
 
     /**
      * تصميم القص — السعة الخرسانية وصيغة الكانات حسب الكود:
-     *  - ECP §4-3-1-2: qcu = 0.24·√(fcu/γc) — بدون φ إضافي
+     *  - ECP 203-2025 معادلات (4-29) و(4-30) و(4-33): qcu = 0.16·√(fcu/γc) ثم 0.12·√(fcu/γc) مع الكانات — بدون φ إضافي
      *  - ACI §22.5.5.1 / SBC: φVc = 0.75·0.17·√f'c·b·d
      */
     private fun designShear(
@@ -252,7 +255,7 @@ object ConcreteFrameDesign {
 
         codeNotes.add(
             if (ecp)
-                "ECP §4-3-1-2: qcu = ${String.format("%.3f", 0.16 * root)} MPa → Vc = ${String.format("%.1f", vcUncracked)} kN"
+                "ECP 203-2025 معادلة (4-29): qcu = 0.16·√(fcu/γc) = ${String.format("%.3f", 0.16 * root)} MPa → Vc = ${String.format("%.1f", vcUncracked)} kN؛ ومع الكانات 0.12·√(fcu/γc) = ${String.format("%.3f", 0.12 * root)} MPa — معادلة (4-30)، qsu = qu − qcu — معادلة (4-33)"
             else
                 "${if (code == DesignCode.SBC) "SBC 304 §22.5" else "ACI 318 §22.5.5.1"}: φVc = ${String.format("%.1f", vcUncracked)} kN"
         )
