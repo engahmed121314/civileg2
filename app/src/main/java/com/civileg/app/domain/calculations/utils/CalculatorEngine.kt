@@ -1158,7 +1158,7 @@ class CalculatorEngine @Inject constructor(
         var designMx = mx
         var designMy = my
         // The ECP engine takes the section shape: a circular section needs at least six longitudinal
-        // bars (ECP 203-2025 6-4-7 (و), printed p.6-55), a rectangular one four (6-4-7 (ج)).
+        // bars (ECP 203-2025 6-4-7 (و)), a rectangular one four (6-4-7 (ج)).
         fun designSteel(mxKnM: Double, myKnM: Double) =
             if (engine is com.civileg.app.domain.calculations.ecp.ECPColumn)
                 engine.calculateReinforcement(
@@ -1609,7 +1609,7 @@ class CalculatorEngine @Inject constructor(
 
         var topRes = designFlexure(topMoment, effectiveDepth)
         var bottomRes = designFlexure(bottomMoment, effectiveDepth)
-        // SBC 304-CR-18 22.5.6.1 (printed p.174) needs Ag = width x overall depth for the axial boost on Vc.
+        // SBC 304-CR-18 22.5.6.1 needs Ag = width x overall depth for the axial boost on Vc.
         fun designShear(vuKn: Double, d: Double) =
             if (beamEngine is com.civileg.app.domain.calculations.sbc.SBCBeam)
                 beamEngine.calculateShearReinforcement(
@@ -1850,7 +1850,7 @@ class CalculatorEngine @Inject constructor(
                         add("ASSUMED INPUT: topping thickness is fixed at 50 mm on this screen (not entered by the user). The result is not an engineering acceptance. Use the Hordi slab screen with the real topping.")
                         val clearRibSpacing = ribSpacing - ribWidth
                         if (domainCode == DesignCode.ECP) {
-                            // ECP 203-2025 6-2-2-1 (printed p. 6-14): the same rules the dedicated Hordi screen enforces.
+                            // ECP 203-2025 6-2-2-1: the same rules the dedicated Hordi screen enforces.
                             if (ribWidth > 0 && ribSpacing > 0 && ts > 50.0) {
                                 com.civileg.app.domain.calculations.ecp.ECP2020JoistRules.geometry(ribWidth, ribSpacing, ts, 50.0)
                                     .filterNot { it.passed }

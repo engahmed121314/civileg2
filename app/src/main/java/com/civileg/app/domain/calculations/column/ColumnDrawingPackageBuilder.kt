@@ -102,7 +102,7 @@ object ColumnDrawingPackageBuilder {
         )
 
         // Group 04: Cross-Ties. The condition is the code rule, not a bar count:
-        // ECP 203-2025 6-4-7 (و), printed p.6-55; SBC 304-CR-18 25.7.2.3, printed p.207.
+        // ECP 203-2025 6-4-7 (و); SBC 304-CR-18 25.7.2.3
         val crosstiesRequired = if (result.designCode == DesignCode.SBC)
             ColumnTieRules.sbcCrosstiesRequired(b, t, barCount, cover)
         else ColumnTieRules.ecpCrosstiesRequired(b, t, barCount, cover)
@@ -120,8 +120,8 @@ object ColumnDrawingPackageBuilder {
                     startLocationMm = 0.0,
                     endLocationMm = h,
                     clause = if (result.designCode == DesignCode.SBC)
-                        "SBC 304-CR-18 25.7.2.3 (printed p.207)"
-                    else "ECP 203-2025 6-4-7 (و) (printed p.6-55)"
+                        "SBC 304-CR-18 25.7.2.3"
+                    else "ECP 203-2025 6-4-7 (و)"
                 )
             )
         }

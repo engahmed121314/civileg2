@@ -101,7 +101,7 @@ data class ShearWallResult(
     val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
     /** Required checks that could not be run because an input is missing. Never counted as a pass. */
     val unassessed: List<String> = emptyList(),
-    /** true only for engines whose every rule was checked against a printed source. Default false: no PASS. */
+    /** true only for engines whose every rule was checked against a code source. Default false: no PASS. */
     val sourceVerified: Boolean = false,
     val verdict: ShearWallVerdict =
         if (safetyChecks.any { !it.isSafe }) ShearWallVerdict.FAIL

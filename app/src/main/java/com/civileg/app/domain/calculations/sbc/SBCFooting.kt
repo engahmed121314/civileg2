@@ -110,8 +110,8 @@ class SBCFooting : FootingDesign {
         val Mu_x = q_factored * (roundedLength / 1000.0) * cantX * cantX / 2.0  // kN.m
         val Mu_y = q_factored * (roundedWidth / 1000.0) * cantY * cantY / 2.0  // kN.m
 
-        // 7. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود (SBC 304 البند 7.4.3.2، ص 44
-        // من الطبعة المطبوعة) — وليس d/2 (d/2 هو مقطع قص الاختراق). استخدام d/2 يبالغ في تقدير الطلب.
+        // 7. فحص القص الأحادي: المقطع الحرج على بعد d من وجه العمود (SBC 304 البند 7.4.3.2)
+        // وليس d/2 (d/2 هو مقطع قص الاختراق). استخدام d/2 يبالغ في تقدير الطلب.
         val Vu_x = q_factored * (roundedLength / 1000.0) * max(cantX - d / 1000.0, 0.0)  // kN
         val Vu_y = q_factored * (roundedWidth / 1000.0) * max(cantY - d / 1000.0, 0.0)  // kN
         // One-way shear capacity: Vc = 0.17 × √f'c × b × d (ACI 318-22.5.5.1)
@@ -200,7 +200,7 @@ class SBCFooting : FootingDesign {
         // SBC 304: f'c = 0.8 × fcu (cube to cylinder)
         val fc_prime = 0.8 * fcu
         val beta = max(columnDepth, columnWidth) / min(columnDepth, columnWidth).coerceAtLeast(1.0)
-        // SBC 304 البند 22.6.5.3 (ص 177 من الطبعة المطبوعة): αs = 40 للأعمدة الداخلية
+        // SBC 304 البند 22.6.5.3: αs = 40 للأعمدة الداخلية
         // (30 للطرفية، 20 للزاوية) — القيمة السابقة 4.0 خطأ في قراءة البند.
         val alphaS = 40.0  // interior column (SBC 304 22.6.5.3)
         val vc = minOf(
@@ -572,7 +572,7 @@ class SBCFooting : FootingDesign {
         val soilPressure = totalLoads / totalArea
         val effectiveDepth = raftThickness - getMinCover() - 10.0
         
-        // SBC 304-CR-18 13.3.4.3 (printed p.96): the pressure distribution under a mat depends on
+        // SBC 304-CR-18 13.3.4.3: the pressure distribution under a mat depends on
         // the soil properties, so mat moments and punching require a plate analysis with real
         // column loads and positions. The previous "max column load = 15% of total load",
         // "column size = sqrt(area)/20" and "moment = q.(sqrt(A)/3)^2/10" values are not from the
@@ -605,7 +605,7 @@ class SBCFooting : FootingDesign {
             punchingShearCheck = punchingCheck,
             isSafe = soilPressure <= soilBearingCapacity,
             warnings = listOf("SBC: raft moments and punching require a plate analysis per 13.3.4.3; result covers bearing and minimum reinforcement only / عزوم وقص اختراق اللبشة يحتاجان تحليل صفيحة حسب 13.3.4.3؛ النتيجة للتحمل والحد الأدنى للتسليح فقط"),
-            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4 (printed p.96): bearing + minimum mat reinforcement only")
+            codeNotes = listOf("SBC 304-CR-18 13.3.4.3/13.3.4.4: bearing + minimum mat reinforcement only")
         )
     }
 

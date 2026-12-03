@@ -129,7 +129,7 @@ class SteelConnectionDesign {
         // ===================== جدول المسافات الدنيا من الحافة (مم) =====================
         // حسب AISC 360 الجدول J3.4 و ECP 205 جدول (5.1)
         // القيمة: المسافة الدنيا من حافة القطاع لمركز المسمار
-        // C-72: AISC 360-16 Table J3.4M (printed p.16.1-132), adopted basis
+        // C-72: AISC 360-16 Table J3.4M, adopted basis
         // (ECP 205 text not available). Values below were unsourced and too large
         // (e.g. 16→28 vs 22, 30→47 vs 38).
         private val MIN_EDGE_DISTANCE = mapOf(

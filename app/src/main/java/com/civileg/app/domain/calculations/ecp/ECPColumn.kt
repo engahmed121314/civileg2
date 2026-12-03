@@ -37,7 +37,7 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025: max 4% middle / 5% edge / 6% corner / 8% only at laps. No position input yet: MIDDLE (4%) used. UNTESTED.
         val Ast = reinforcementArea.coerceAtMost(Ag * EcpColumnRules.maxSteelRatio(EcpColumnRules.Position.MIDDLE))
         
-        // ECP 203-2025 Eq 4-12-a (printed p.4-11), tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
+        // ECP 203-2025 Eq 4-12-a, tied columns with e <= max(0.05t, 20 mm) (Eq 4-11, same page):
         // Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu(applied).
         // Pure-axial capacity only; it does not cover columns with larger eccentricity.
         // The fy <= 420 N/mm2 cap applied below is the app's, not stated on that page.
@@ -64,7 +64,7 @@ class ECPColumn : ColumnDesign {
 
     /**
      * @param circular true for a circular section (width = diameter). ECP 203-2025 6-4-7 (و),
-     * printed p.6-55, requires not fewer than six longitudinal bars in a circular section.
+     *, requires not fewer than six longitudinal bars in a circular section.
      */
     fun calculateReinforcement(
         fcu: Double,
@@ -96,7 +96,7 @@ class ECPColumn : ColumnDesign {
 
         // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
         // Use P-M interaction diagram for proper combined axial-flexural check
-        // Apply minimum eccentricity per ECP 203-2025 Eq 4-11 (printed p.4-11): e_min = max(0.05 t, 20 mm),
+        // Apply minimum eccentricity per ECP 203-2025 Eq 4-11: e_min = max(0.05 t, 20 mm),
         // t being the dimension in the bending direction (b/20 and h/20 below are that 0.05 t).
         // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
         val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
@@ -105,7 +105,7 @@ class ECPColumn : ColumnDesign {
         val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
-            codeNotes.add("ECP 203-2025 Eq 4-11 (printed p.4-11): Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
+            codeNotes.add("ECP 203-2025 Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
         }
         
         // Steel is sized from the P-M interaction diagram of the actual section (ECP 203-2025 4-1,
@@ -142,7 +142,7 @@ class ECPColumn : ColumnDesign {
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
         // El-Leithy Design of Short Columns p.5 (the design reference): bars even in number, symmetric, at least 70 mm between
         // consecutive bars, on the outer perimeter only. Pick the smallest diameter whose even bar count fits on the perimeter.
-        // ECP 203-2025 6-4-7 (و), printed p.6-55: not fewer than six longitudinal bars in a circular section;
+        // ECP 203-2025 6-4-7 (و): not fewer than six longitudinal bars in a circular section;
         // 6-4-7 (ج): a bar in every corner of a rectangular section (four).
         val minBars = EcpColumnRules.minLongitudinalBars(circular)
         fun evenCount(dia: Double): Int {
@@ -176,12 +176,12 @@ class ECPColumn : ColumnDesign {
         val tiesDiameter = max(10.0, EcpColumnRules.tieMinDia(barDiameter)) // app keeps 10 mm floor (stricter than code 8 mm)
         val tiesSpacing = calculateTiesSpacing(barDiameter, tiesDiameter, width, depth)
 
-        // Crossties: ECP 203-2025 6-4-7 (و), printed p.6-55. A circular section uses circular ties.
+        // Crossties: ECP 203-2025 6-4-7 (و) A circular section uses circular ties.
         if (!circular) {
             val crossties = ColumnTieRules.ecpCrosstiesRequired(width, depth, numberOfBars, getMinCover())
             codeNotes.add(
-                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (و), printed p.6-55): the bars are more than 150 mm apart on a side wider than 300 mm"
-                else "Crossties not required (ECP 203-2025 6-4-7 (و), printed p.6-55): corners only, or bars within 150 mm"
+                if (crossties) "Crossties required (ECP 203-2025 6-4-7 (و)): the bars are more than 150 mm apart on a side wider than 300 mm"
+                else "Crossties not required (ECP 203-2025 6-4-7 (و)): corners only, or bars within 150 mm"
             )
         }
         
@@ -219,7 +219,7 @@ class ECPColumn : ColumnDesign {
     }
 
     private fun calculateTiesSpacing(barDiameter: Double, tiesDiameter: Double, width: Double, depth: Double): Double {
-        // ECP 203-2025 6-4-7 (ز), printed p.6-55: s <= min(15 x smallest bar dia, 200 mm).
+        // ECP 203-2025 6-4-7 (ز): s <= min(15 x smallest bar dia, 200 mm).
         // The former cite here (ECP 203 4-2-6, with 16 db / 48 dt / least dimension / 300 mm) has no counterpart in the
         // 2025 text; those four limits are not applied.
         return EcpColumnRules.tieMaxSpacing(barDiameter).coerceAtMost(getMaxSpacing())
@@ -227,8 +227,8 @@ class ECPColumn : ColumnDesign {
 
     /**
      * Slenderness ratio check per ECP 203-2025 6-4: λ = K × L / r with r = sqrt(I/Ag) ≈ 0.30 t for a
-     * rectangular section (Eq 6-32a, printed p.6-42).
-     * The slenderness limit λi is 50 for braced and 35 for unbraced members (Table 6-7, printed p.6-43);
+     * rectangular section (Eq 6-32a).
+     * The slenderness limit λi is 50 for braced and 35 for unbraced members (Table 6-7);
      * above it the member is slender and moment magnification applies.
      *
      * @param effectiveLength effective column length K×L (mm), where K = effective length factor
@@ -266,7 +266,7 @@ class ECPColumn : ColumnDesign {
             recommendation = if (isShort) {
                 "Short column (λ=${"%.1f".format(slendernessRatio)} ≤ ${"%.0f".format(threshold)}) — no moment magnification needed"
             } else {
-                "Long column (λ=${"%.1f".format(slendernessRatio)} > ${"%.0f".format(threshold)}) — moment magnification required per ECP 203-2025 Table 6-7 (printed p.6-43)"
+                "Long column (λ=${"%.1f".format(slendernessRatio)} > ${"%.0f".format(threshold)}) — moment magnification required per ECP 203-2025 Table 6-7"
             }
         )
     }
@@ -324,8 +324,8 @@ class ECPColumn : ColumnDesign {
 
     /**
      * Generate interaction diagram points by strain compatibility with the ECP 203-2025 stress block
-     * (4-2-1-2-4, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1, printed p.4-4);
-     * εy = fy/Es per Eq 4-3 (printed p.4-5).
+     * (4-2-1-2-4, printed pp.4-4 to 4-6) and steel design stress fy/γs (Eq 4-1);
+     * εy = fy/Es per Eq 4-3.
      * Returns list of (Mu, Pu) points for the interaction curve
      *
      * @param fcu concrete cube strength (MPa)
@@ -429,8 +429,8 @@ class ECPColumn : ColumnDesign {
         val d = depth - cover  // effective depth (mm)
         val codeNotes = mutableListOf<String>()
 
-        // Vc = 0.24 × √(fcu/γc) × b × d is Eq 4-29 (q_cu(uncracked) = 0.16 √(fcu/γc), printed p.4-19) times the
-        // ceiling of the axial-compression factor δc = 1 + 0.07 Pu/Ac, not more than 1.5 (Eq 4-31, printed p.4-21):
+        // Vc = 0.24 × √(fcu/γc) × b × d is Eq 4-29 (q_cu(uncracked) = 0.16 √(fcu/γc)) times the
+        // ceiling of the axial-compression factor δc = 1 + 0.07 Pu/Ac, not more than 1.5 (Eq 4-31):
         // 0.16 × 1.5 = 0.24. The app takes δc at its 1.5 ceiling and does not compute it from Pu.
         val Vc = 0.24 * sqrt(fcu / GAMMA_C) * b * d / 1000.0  // kN
 
