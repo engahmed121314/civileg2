@@ -1127,8 +1127,8 @@
     <string name="frame_unit_kn_m">ك.ن.م</string>
     <string name="frame_unit_kn">ك.ن</string>
 
-    <string name="pass">ناجح</string>
-    <string name="fail">راسب</string>
+    <string name="pass">مطابق</string>
+    <string name="fail">غير مطابق</string>
     <string name="l_shaped">على شكل L</string>
     <string name="t_shaped">على شكل T</string>
     <string name="fos">معامل الأمان</string>
@@ -1900,6 +1900,14 @@
     <!-- Quality Engineer -->
     <string name="home_quality_engineer">مهندس الجودة</string>
     <string name="home_quality_engineer_sub">ضبط الجودة الشامل بالموقع</string>
+    <string name="qc_discipline">التخصص</string>
+    <string name="qc_progress">التقدم</string>
+    <string name="qc_progress_count_format">%1$d من %2$d خانة</string>
+    <string name="qc_reset_desc">إعادة ضبط</string>
+    <string name="qc_all_disciplines">كل التخصصات</string>
+    <string name="qc_reset_list_title">إعادة ضبط القائمة</string>
+    <string name="qc_reset_list_confirm">سيتم إلغاء جميع الخانات المحددة. هل تريد المتابعة؟</string>
+    <string name="qc_reset_yes">نعم، أعد الضبط</string>
     <string name="qc_group_concrete">الخرسانة والحديد</string>
     <string name="qc_group_ground">التربة والأساسات</string>
     <string name="qc_group_infra">الطرق والكباري</string>
