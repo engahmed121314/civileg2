@@ -392,11 +392,13 @@ class ECPStaircaseTest {
 
     @Test
     fun `q_umax follows Eq 4-27 uncapped at fcu 25 and 50`() {
-        // 0.70·√(25/1.5) = 2.8577 MPa and 0.70·√(50/1.5) = 4.0415 MPa, both below the cap.
-        listOf(25.0 to 2.8577, 50.0 to 4.0415).forEach { (fcu, q) ->
+        // 0.70·√(25/1.5) = 2.857738 MPa and 0.70·√(50/1.5) = 4.041452 MPa, both below the cap.
+        // The row limit is q_umax × 1000 mm × d / 1000 = q_umax·d kN/m, so divide d back out and
+        // compare the stress itself: comparing q·d would scale the constant's rounding by d.
+        listOf(25.0 to 2.857738, 50.0 to 4.041452).forEach { (fcu, q) ->
             val result = stair.designStaircase(defaultInput(fcu = fcu))
             val row = result.safetyChecks.single { it.name == "Shear Capacity" }
-            assertEquals("q_umax at fcu $fcu", q * result.effectiveDepth, row.limit, 1e-3)
+            assertEquals("q_umax at fcu $fcu", q, row.limit / result.effectiveDepth, 1e-5)
             assertFalse(
                 "no cap note at fcu $fcu",
                 result.codeNotes.any { it.contains("4.4 MPa absolute cap") }
