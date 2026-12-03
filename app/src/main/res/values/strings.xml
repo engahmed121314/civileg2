@@ -1173,6 +1173,12 @@
     <string name="pdf_report">PDF Report</string>
     <string name="beam_drawing_subtitle">Reinforcement Detail</string>
     <string name="view_all">View All</string>
+    <string name="drawing_view_all">All</string>
+    <string name="drawing_view_longitudinal">Longitudinal</string>
+    <string name="drawing_view_cross_section">Cross Section</string>
+    <string name="drawing_view_plan">Plan</string>
+    <string name="drawing_default_title">Engineering Drawing</string>
+    <string name="drawing_default_subtitle">Structural Detail</string>
     <string name="beam_name_hint">Beam Name</string>
     <string name="beam_final_results">Final Design Results</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>

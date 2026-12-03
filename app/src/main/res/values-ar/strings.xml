@@ -1169,6 +1169,12 @@
     <string name="pdf_report">تقرير PDF</string>
     <string name="beam_drawing_subtitle">تفاصيل التسليح</string>
     <string name="view_all">عرض الكل</string>
+    <string name="drawing_view_all">الكل</string>
+    <string name="drawing_view_longitudinal">قطاع طولي</string>
+    <string name="drawing_view_cross_section">قطاع عرضي</string>
+    <string name="drawing_view_plan">مسقط أفقي</string>
+    <string name="drawing_default_title">رسم هندسي</string>
+    <string name="drawing_default_subtitle">تفاصيل إنشائية</string>
     <string name="beam_name_hint">اسم الكمرة</string>
     <string name="beam_final_results">نتائج التصميم النهائية</string>
     <string name="beam_bottom_reinforcement">التسليح السفلي</string>
