@@ -218,7 +218,11 @@ fun ProfessionalSeismicDrawing(
             drawLine(baseShearColor, Offset(vbEndX, bldBase), Offset(vbEndX + 5f, bldBase - 4f), strokeWidth = 2.5f)
             drawLine(baseShearColor, Offset(vbEndX, bldBase), Offset(vbEndX + 5f, bldBase + 4f), strokeWidth = 2.5f)
             // A full text height above the base line; at -8 the label sat on the ground hatch.
-            drawTextAnnotated(String.format(java.util.Locale.US, "Vb=%.1f", safeBaseShear), vbEndX - 5f, bldBase - cfg.dimTextSize, baseShearColor, cfg.dimTextSize, bold = true)
+            // Right-aligned at the arrow end: left-aligned it printed over the arrow and, where the
+            // per-floor labels are kept, over the 1F tag at the same height.
+            val vbText = String.format(java.util.Locale.US, "Vb=%.1f", safeBaseShear)
+            val vbTextW = vbText.length * cfg.dimTextSize * 0.55f
+            drawTextAnnotated(vbText, vbEndX - vbTextW - 6f, bldBase - cfg.dimTextSize, baseShearColor, cfg.dimTextSize, bold = true)
 
             // Height dimension
             drawVerticalDimension(bldTopY, bldBase, bldCenterX - 40f, String.format(java.util.Locale.US, "H=%.1fm", safeHeight), dimColor, cfg.valueLabelTextSize, offset = -30f)
@@ -264,7 +268,9 @@ fun ProfessionalSeismicDrawing(
             val saCaption = "Sa (g)"
             val saCaptionW = saCaption.length * cfg.valueLabelTextSize * 0.55f
             if (plotH >= saCaptionW * 1.3f) {
-                drawTextAnnotated(saCaption, plotLeft - 34f, plotTop + plotH / 2f + saCaptionW / 2f, dimColor, cfg.valueLabelTextSize, rotation = -90f)
+                // plotLeft - 48: the right-aligned tick labels end at plotLeft - 6 and start near
+                // plotLeft - 43; the rotated glyphs reach about one text height left of this x.
+                drawTextAnnotated(saCaption, plotLeft - 48f, plotTop + plotH / 2f + saCaptionW / 2f, dimColor, cfg.valueLabelTextSize, rotation = -90f)
             }
 
             // The curve is the calculated spectrum passed in from the screen; nothing is
@@ -281,7 +287,10 @@ fun ProfessionalSeismicDrawing(
                 for (gi in 1..4) {
                     val gy = plotBottom - gi * plotH / 4f
                     drawLine(Color(0x22FFFFFF), Offset(plotLeft, gy), Offset(plotRight, gy), strokeWidth = 0.5f)
-                    drawTextAnnotated(String.format(java.util.Locale.US, "%.2f", maxSa * gi / 4f), plotLeft - 22f, gy + 3f, dimColor, cfg.annotationTextSmall)
+                    // Right-aligned ending left of the axis; at plotLeft - 22 left-aligned the
+                    // label crossed the axis line.
+                    val tick = String.format(java.util.Locale.US, "%.2f", maxSa * gi / 4f)
+                    drawTextAnnotated(tick, plotLeft - 6f - tick.length * cfg.annotationTextSmall * 0.55f, gy + 3f, dimColor, cfg.annotationTextSmall)
                 }
                 for (gi in 1..4) {
                     val gx = plotLeft + gi * plotW / 4f
