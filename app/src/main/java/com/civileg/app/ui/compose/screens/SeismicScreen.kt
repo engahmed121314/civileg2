@@ -925,6 +925,19 @@ fun SeismicScreen(
                                     labelEquation to res.baseShearResult.calculationFormula,
                                     labelCodeRef to res.baseShearResult.codeReference
                                 )
+                                // Steps printed in section 2 of the PDF: the page's own equations and numbers.
+                                val pdfSteps = res.sbcElf?.let {
+                                    com.civileg.app.viewmodel.SeismicReportSteps.sbc(it, ssText, s1Text, totalWeight.toDoubleOrNull() ?: 0.0)
+                                } ?: com.civileg.app.viewmodel.SeismicReportSteps.ecp(
+                                    ct = selectedCt, heightM = totalHeight, periodS = res.fundamentalPeriod,
+                                    ag = res.baseShearResult.zoneFactor, soilS = res.baseShearResult.soilFactor,
+                                    importance = res.baseShearResult.importanceFactor, r = res.baseShearResult.responseModification,
+                                    sdG = res.spectralAccel, weightKn = totalWeight.toDoubleOrNull() ?: 0.0,
+                                    baseShearKn = res.baseShearResult.baseShear,
+                                    baseShearFormula = res.baseShearResult.calculationFormula,
+                                    reference = res.baseShearResult.codeReference,
+                                    floorForces = res.floorForces.map { it.lateralForce }
+                                )
                                 scope.launch {
                                     try {
                                         // Capture the drawing exactly as it appears on screen at the
@@ -970,7 +983,9 @@ fun SeismicScreen(
                                             isSafe = res.sbcElf?.heightLimitOk != false,
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
-                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
+                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult),
+                                            designCode = selectedCode.displayName,
+                                            calculationSteps = pdfSteps
                                         )
                                         if (filePath == null) {
                                             android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()
