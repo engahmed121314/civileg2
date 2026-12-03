@@ -86,10 +86,10 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                 "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X).",
                 "Bottom bars under the columns, top bars between the columns, per metre width of the band, from the calc result." +
                     // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
-                    // conditions when they were not met, not assessed, or do not apply to the selected code.
+                    // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
                     when (res.rigidity.status) {
                         RaftFoundationEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
-                        RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the raft is flexible and needs analysis on an elastic foundation (6-7-3-3), which is not computed."
+                        RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis."
                         RaftFoundationEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
                             res.rigidity.krX == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
                             res.rigidity.krX == null -> "Esoil"
