@@ -187,9 +187,11 @@ class ECPFlatSlab : FlatSlabDesign {
 
         var applicable = true
         val notApplicableReasons = mutableListOf<String>()
+        val notApplicableReasonsEn = mutableListOf<String>()
         if (lMax / lMin > 1.3) {
             applicable = false
             notApplicableReasons.add(fsT("نسبة الأبعاد > 1.3", "aspect ratio > 1.3"))
+            notApplicableReasonsEn.add("aspect ratio > 1.3")
             warnings.add(String.format(
                 fsT("الطريقة التجريبية غير قابلة للتطبيق: نسبة الأبعاد %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, printed p.6-24). لا تُحسب العزوم بهذه الطريقة.", "Empirical method not applicable: aspect ratio %.2f > 1.3 (ECP 203-2025 6-2-5-5-a, printed p.6-24). Moments are not computed by this method."),
                 lMax / lMin))
@@ -197,6 +199,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (input.liveLoad > 2.0 * totalDeadLoad) {
             applicable = false
             notApplicableReasons.add(fsT("الحمل الحي > 2 × الحمل الميت", "live load > 2 x dead load"))
+            notApplicableReasonsEn.add("live load > 2 x dead load")
             warnings.add(fsT("الطريقة التجريبية غير قابلة للتطبيق: الحمل الحي > 2 × الحمل الميت (6-2-5-5-a).", "Empirical method not applicable: live load > 2 x dead load (6-2-5-5-a)."))
         }
         codeNotes.add(fsT("تتطلب قابلية التطبيق أيضًا ٣ صفوف من الألواح على الأقل وبحورًا متجاورة لا تختلف عن 10 % (6-2-5-5-a)؛ ليست مدخلًا، وتُفترض محققة من المستخدم", "Applicability also needs >= 3 rows of panels and adjacent spans within 10 % (6-2-5-5-a); not an input, assumed by the user"))
@@ -398,6 +401,11 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!applicable) naParts.add(fsT("الطريقة التجريبية (ECP 203-2025 6-2-5-5-a) غير قابلة للتطبيق (", "the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (") + notApplicableReasons.joinToString(", ") + fsT("); لذلك لا تُحسب عزوم الشرائح والانحناء والترخيم", "); strip moments, flexure and deflection are not computed"))
         if (item3bOpen) naParts.add(fsT("مقطع الثقب على d/2 بعد منطقة التسليح (4-2-2-3 البند 3-ب، شكل 4-14) غير مُقيَّم (البند 3-ب)", "the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed"))
         val notAssessedReason = if (!knownFail && naParts.isNotEmpty()) fsT("غير مُقيَّم: ", "Not assessed: ") + naParts.joinToString("; ") else null
+        // English mirror for the English-only PDF report (the string above follows the device locale).
+        val naPartsEn = mutableListOf<String>()
+        if (!applicable) naPartsEn.add("the empirical method (ECP 203-2025 6-2-5-5-a) does not apply (" + notApplicableReasonsEn.joinToString(", ") + "); strip moments, flexure and deflection are not computed")
+        if (item3bOpen) naPartsEn.add("the punching section d/2 beyond the reinforced zone (4-2-2-3 item 3-b, Fig 4-14) is not assessed")
+        val notAssessedReasonEn = if (!knownFail && naPartsEn.isNotEmpty()) "Not assessed: " + naPartsEn.joinToString("; ") else null
 
         val punchingReinforcement = if (punchingResult.needsReinforcement && punchingResult.studDia > 0) {
             val studArea = PI * punchingResult.studDia * punchingResult.studDia / 4
@@ -464,7 +472,8 @@ class ECPFlatSlab : FlatSlabDesign {
             middleStripTopRebarY = dirY.midTop,
             middleStripBotRebarY = dirY.midBot,
             deflectionAssessed = true,
-            notAssessedReason = notAssessedReason
+            notAssessedReason = notAssessedReason,
+            notAssessedReasonEn = notAssessedReasonEn
         )
     }
 

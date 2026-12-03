@@ -222,7 +222,15 @@ class FlatSlabViewModel @Inject constructor(
                         name = it.name, calculated = it.calculated, limit = it.limit,
                         unit = it.unit, passed = it.passed, informational = it.informational
                     )
-                }
+                } + listOfNotNull(res.notAssessedReasonEn?.let {
+                    // Spell the unassessed item out in English right under the banner: a NOT ASSESSED
+                    // row with no invented numbers (the table prints "---" for NaN). It never counts
+                    // as a failure or a pass in the banner logic.
+                    GenericSafetyCheck(
+                        name = it, calculated = Double.NaN, limit = Double.NaN,
+                        unit = "", passed = false, notAssessed = true
+                    )
+                })
 
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: runCatching {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
