@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.RaftFormParser
 import com.civileg.app.domain.calculations.utils.RaftFoundationEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -63,6 +64,8 @@ fun RaftFoundationScreen(
     var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-3-2 rigidity check
     var subgrade by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
+    var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val columns = remember {
         mutableStateListOf(
             RaftColumnRow("1500", "1500", "400", "400", "1500", "1000"),
@@ -108,7 +111,7 @@ fun RaftFoundationScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
+                    StrapInputField(fcu, if (selectedCode == DesignCode.ECP) "fcu (MPa)" else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null }, Modifier.weight(1f))
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
@@ -119,7 +122,23 @@ fun RaftFoundationScreen(
                     StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
                 }
             }
-            item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
+            item {
+                DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { code ->
+                    if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
+                        strengthNotice = Pair(selectedCode == DesignCode.ECP, fcu)
+                        fcu = ""
+                    }
+                    selectedCode = code
+                })
+            }
+            strengthNotice?.let { n ->
+                item {
+                    AppText(
+                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
 
             item {
                 AppText(
