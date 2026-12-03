@@ -65,6 +65,9 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
+import com.civileg.app.utils.DxfQuickExport
+import com.civileg.app.utils.SeismicDxfInput
+import com.civileg.app.utils.SeismicDxfSheet
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
@@ -1007,7 +1010,35 @@ fun SeismicScreen(
 
                         AppButton(
                             label = "DXF",
-                            onClick = { viewModel.exportToDxf(context) },
+                            onClick = {
+                                // The sheet is built from the result on screen; nothing is defaulted.
+                                val dxfInputLines = res.sbcElf?.let {
+                                    listOf(
+                                        "Ss = $ssText g, S1 = $s1Text g, TL = $tlText s, site class ${sbcSite.label}, SDC ${it.sdc}, risk ${sbcRisk.label}",
+                                        "System ${sbcSystemCode}, R = ${it.r}, W = $totalWeight kN, H = ${"%.1f".format(java.util.Locale.US, totalHeight)} m"
+                                    )
+                                } ?: listOf(
+                                    "${zoneLabelForCode(selectedCode, selectedZone)}, ${soilLabelForCode(selectedCode, selectedSoil)}, Ct = $selectedCt",
+                                    "W = $totalWeight kN, H = ${"%.1f".format(java.util.Locale.US, totalHeight)} m (${numFloors} x ${avgFloorHeight} m), I = ${"%.2f".format(java.util.Locale.US, res.baseShearResult.importanceFactor)}, R = ${"%.1f".format(java.util.Locale.US, res.baseShearResult.responseModification)}"
+                                )
+                                val dxfDrawing = SeismicDxfSheet.build(
+                                    SeismicDxfInput(
+                                        codeName = selectedCode.displayName,
+                                        inputLines = dxfInputLines,
+                                        heightM = totalHeight,
+                                        floorForcesKn = res.floorForces.map { it.lateralForce },
+                                        storyShearsKn = res.floorForces.map { it.storyShear },
+                                        momentsKnM = res.floorForces.map { it.overturningMoment },
+                                        baseShearKn = res.baseShearResult.baseShear,
+                                        periodS = res.fundamentalPeriod,
+                                        designSaG = res.spectralAccel,
+                                        spectrum = res.spectrumValues.map { it.period to it.spectralAcceleration },
+                                        statusLine = SeismicDxfSheet.statusLine(res.sbcElf?.heightLimitOk, totalHeight, res.sbcElf?.heightLimit),
+                                        reference = res.baseShearResult.codeReference
+                                    )
+                                )
+                                DxfQuickExport.export(context = context, drawing = dxfDrawing, baseName = "Seismic", scope = scope)
+                            },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
                             fontWeight = FontWeight.Bold
