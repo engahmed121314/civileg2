@@ -3421,6 +3421,8 @@
     <string name="bd_total_formwork">إجمالي الشدات الخشبية: %1$s م²</string>
     <string name="bd_total_excavation">إجمالي الحفر: %1$s م³</string>
     <string name="bd_total_cost">التكلفة الإجمالية التقديرية: %1$s ج.م</string>
+    <string name="bd_not_priced">غير مسعّر (لا يوجد سعر أدخله المستخدم)</string>
+    <string name="bd_partial_suffix">(مجموع جزئي - بنود غير مسعّرة)</string>
     <string name="bd_boq_items">بنود جدول الكميات (BOQ):</string>
     <string name="bd_close">إغلاق</string>
     <string name="inv_total_items">إجمالي الأصناف</string>

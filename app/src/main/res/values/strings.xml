@@ -3418,6 +3418,8 @@
     <string name="bd_total_formwork">Total formwork: %1$s m²</string>
     <string name="bd_total_excavation">Total excavation: %1$s m³</string>
     <string name="bd_total_cost">Total estimated cost: %1$s EGP</string>
+    <string name="bd_not_priced">NOT PRICED (no user-entered rate)</string>
+    <string name="bd_partial_suffix">(partial subtotal - some lines NOT PRICED)</string>
     <string name="bd_boq_items">BOQ items:</string>
     <string name="bd_close">Close</string>
     <string name="inv_total_items">Total Items</string>

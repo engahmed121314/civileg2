@@ -2,10 +2,7 @@ package com.civileg.app.pricing
 
 import android.content.Context
 import android.content.SharedPreferences
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -33,7 +30,6 @@ object PriceManager {
     private const val PREFS_NAME = "price_prefs"
     private const val KEY_PRICES = "material_prices"
     private const val KEY_CURRENCY = "currency"
-    private const val KEY_AUTO_UPDATE = "auto_update"
     private const val KEY_LAST_UPDATE = "last_update"
     
     // أسعار افتراضية (EGP)
@@ -136,6 +132,32 @@ object PriceManager {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
     
+    /**
+     * Only the prices the user actually entered (stored in preferences), never the catalog
+     * defaults. Priced output must use this: a missing entry means NOT PRICED, not a fallback.
+     */
+    fun getUserEnteredPrices(context: Context): Map<String, MaterialPrice> {
+        val pricesJson = getPrefs(context).getString(KEY_PRICES, null) ?: return emptyMap()
+        return try {
+            val json = JSONObject(pricesJson)
+            json.keys().asSequence().mapNotNull { id ->
+                val obj = json.optJSONObject(id) ?: return@mapNotNull null
+                id to MaterialPrice(
+                    id = id,
+                    name = obj.optString("name", id),
+                    nameAr = obj.optString("nameAr", id),
+                    unit = obj.optString("unit", ""),
+                    unitAr = obj.optString("unitAr", ""),
+                    price = obj.getDouble("price"),
+                    category = MaterialCategory.valueOf(obj.getString("category")),
+                    lastUpdated = obj.optLong("lastUpdated", 0L)
+                )
+            }.toMap()
+        } catch (e: Exception) {
+            emptyMap()
+        }
+    }
+
     fun getMaterialPrice(context: Context, materialId: String): MaterialPrice? {
         val prefs = getPrefs(context)
         val pricesJson = prefs.getString(KEY_PRICES, null)
@@ -250,59 +272,10 @@ object PriceManager {
         getPrefs(context).edit().remove(KEY_PRICES).apply()
     }
     
-    // تحديث الأسعار من الإنترنت
-    suspend fun updatePricesFromInternet(context: Context, country: String): Boolean {
-        return withContext(Dispatchers.IO) {
-            try {
-                val newPrices = when (country.lowercase()) {
-                    "egypt", "eg" -> fetchEgyptPrices()
-                    "saudi", "sa" -> fetchSaudiPrices()
-                    "uae", "ae" -> fetchUAEPPrices()
-                    else -> null
-                }
-                
-                newPrices?.let {
-                    updatePrices(context, it)
-                    return@withContext true
-                }
-                return@withContext false
-            } catch (e: Exception) {
-                e.printStackTrace()
-                return@withContext false
-            }
-        }
-    }
-    
-    private fun fetchEgyptPrices(): Map<String, Double> {
-        // في التطبيق الفعلي، هنا سيكون استدعاء API حقيقي
-        // مثال: https://api.example.com/prices/egypt
-        
-        // محاكاة للتحديث (أسعار 2026)
-        return mapOf(
-            "conc_c25" to 1400.0,
-            "steel_16" to 30500.0,
-            "cement_ordinary" to 2500.0
-        )
-    }
-    
-    private fun fetchSaudiPrices(): Map<String, Double> {
-        // محاكاة للأسعار السعودية (بالريال)
-        return mapOf(
-            "conc_c25" to 240.0,
-            "steel_16" to 2800.0,
-            "cement_ordinary" to 280.0
-        )
-    }
-    
-    private fun fetchUAEPPrices(): Map<String, Double> {
-        // محاكاة للأسعار الإماراتية (بالدرهم)
-        return mapOf(
-            "conc_c25" to 235.0,
-            "steel_16" to 2750.0,
-            "cement_ordinary" to 275.0
-        )
-    }
-    
+    // updatePricesFromInternet and its fetch* helpers are deleted: nothing called them, and
+    // their "updated" prices were hard-coded maps masquerading as a network fetch. There is no
+    // internet price path; prices come only from what the user types.
+
     // تحويل العملات
     fun convertPrice(price: Double, from: Currency, to: Currency): Double {
         if (from == to) return price
@@ -329,14 +302,6 @@ object PriceManager {
         getPrefs(context).edit().putString(KEY_CURRENCY, currency.name).apply()
     }
     
-    fun isAutoUpdateEnabled(context: Context): Boolean {
-        return getPrefs(context).getBoolean(KEY_AUTO_UPDATE, false)
-    }
-    
-    fun setAutoUpdate(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_AUTO_UPDATE, enabled).apply()
-    }
-    
     fun getLastUpdateTime(context: Context): Long {
         return getPrefs(context).getLong(KEY_LAST_UPDATE, 0)
     }
@@ -349,65 +314,10 @@ object PriceManager {
         return sdf.format(Date(time))
     }
     
-    // حساب تكلفة عنصر إنشائي
-    fun calculateElementCost(
-        context: Context,
-        concreteGrade: String,
-        concreteVolume: Double,
-        steelRatio: Double,
-        elementVolume: Double
-    ): ElementCost {
-        val concretePrice = getMaterialPrice(context, "conc_$concreteGrade")?.price ?: 950.0
-        val steelPrice = getMaterialPrice(context, "steel_16")?.price ?: 27000.0
-        
-        val steelWeight = steelRatio * elementVolume * 7850 / 1000 // ton
-        
-        val concreteCost = concreteVolume * concretePrice
-        val steelCost = steelWeight * steelPrice
-        
-        // المصنعية (تقريباً 40% من تكلفة المواد)
-        val laborCost = (concreteCost + steelCost) * 0.4
-        
-        return ElementCost(
-            concreteCost = concreteCost,
-            steelCost = steelCost,
-            laborCost = laborCost,
-            totalCost = concreteCost + steelCost + laborCost,
-            steelWeight = steelWeight
-        )
-    }
-    
-    // حساب تكلفة المشروع بالكامل
-    fun calculateProjectCost(context: Context, elements: List<ProjectElement>): ProjectCost {
-        var totalConcrete = 0.0
-        var totalSteel = 0.0
-        var totalLabor = 0.0
-        var totalSteelWeight = 0.0
-        
-        elements.forEach { element ->
-            val cost = calculateElementCost(
-                context,
-                element.concreteGrade,
-                element.volume,
-                element.steelRatio,
-                element.volume
-            )
-            totalConcrete += cost.concreteCost
-            totalSteel += cost.steelCost
-            totalLabor += cost.laborCost
-            totalSteelWeight += cost.steelWeight
-        }
-        
-        return ProjectCost(
-            concreteCost = totalConcrete,
-            steelCost = totalSteel,
-            laborCost = totalLabor,
-            totalCost = totalConcrete + totalSteel + totalLabor,
-            totalSteelWeight = totalSteelWeight,
-            elementCount = elements.size
-        )
-    }
-    
+    // calculateElementCost/calculateProjectCost and their ElementCost/ProjectElement/ProjectCost/
+    // ElementType models are deleted: nothing called them, and they carried fallback rates
+    // (conc 950, steel 27000) plus an invented flat 40% labor factor.
+
     // تصدير الأسعار
     fun exportPrices(context: Context): String {
         val prices = getAllPrices(context)
@@ -448,33 +358,4 @@ object PriceManager {
     }
 }
 
-data class ElementCost(
-    val concreteCost: Double,
-    val steelCost: Double,
-    val laborCost: Double,
-    val totalCost: Double,
-    val steelWeight: Double
-)
 
-data class ProjectElement(
-    val id: String,
-    val name: String,
-    val type: ElementType,
-    val concreteGrade: String,
-    val volume: Double,
-    val steelRatio: Double,
-    val dimensions: String
-)
-
-enum class ElementType {
-    FOOTING, COLUMN, BEAM, SLAB, STAIRCASE, WALL
-}
-
-data class ProjectCost(
-    val concreteCost: Double,
-    val steelCost: Double,
-    val laborCost: Double,
-    val totalCost: Double,
-    val totalSteelWeight: Double,
-    val elementCount: Int
-)

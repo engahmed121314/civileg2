@@ -39,24 +39,17 @@ object TrialRunManager {
         report.append("2. تصميم القواعد: العرض المطلوب = ${footing.requiredWidth} mm\n")
         report.append("   حالة القص الثاقب: ${if(footing.punchingShearCheck.isSafe) "آمن ✅" else "خطر ❌"}\n")
 
-        // 3. تجربة حساب التكاليف الشاملة
-        val prices = ComprehensiveCostManager.MaterialPrices(
-            cementPricePerBag = 100.0,
-            steelPricePerTon = 42000.0,
-            sandPricePerM3 = 150.0,
-            gravelPricePerM3 = 250.0,
-            laborCostPerM3 = 400.0
-        )
-        
+        // 3. تجربة حساب الكميات الشاملة. The trial enters no rates, so nothing here is
+        // priced: invented trial prices (steel 42000 EGP/ton) were removed, not replaced.
         val costs = ComprehensiveCostManager.estimateProjectTotal(
             projectType = null,
             landArea = 200.0,
             buildingRatio = 75.0,
             floors = 5,
-            prices = prices
+            prices = ComprehensiveCostManager.MaterialPrices()
         )
-        report.append("3. تقدير التكاليف: الإجمالي = ${costs.totalCost} EGP\n")
-        report.append("   كمية الخرسانة المقدرة: ${costs.concreteM3} m3\n")
+        report.append("3. تقدير الكميات: الخرسانة = ${costs.concreteM3} m3، الحديد = ${costs.steelKg} kg\n")
+        report.append("   التكلفة: غير مسعّرة (لا أسعار مُدخلة في التشغيل التجريبي)\n")
 
         // 4. تجربة نظام إدارة النسب (RatioManager)
         val ratioConfig = RatioManager.getConfigurationByName("Standard")

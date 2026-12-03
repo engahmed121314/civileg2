@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.utils
 
 import com.civileg.app.pricing.Currency
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,15 +16,47 @@ class ComprehensiveCostManagerTest {
     // أسعار اختبار افتراضية
     // ════════════════════════════════════════════════════════════════════════════
 
+    // Test fixtures enter every rate explicitly, with an entry date, like a user would.
+    private fun r(price: Double) = ComprehensiveCostManager.UserRate(price, "2026-12-03")
+
     private val testPrices = ComprehensiveCostManager.MaterialPrices(
-        steelPricePerTon = 30000.0,
-        concretePricePerM3 = 1300.0,
-        sandPricePerM3 = 280.0,
-        gravelPricePerM3 = 380.0,
-        cementPricePerBag = 120.0,
-        laborCostPerM3 = 350.0,
-        formworkPricePerM2 = 300.0
+        steelPricePerTon = r(30000.0),
+        concretePricePerM3 = r(1300.0),
+        sandPricePerM3 = r(280.0),
+        gravelPricePerM3 = r(380.0),
+        cementPricePerBag = r(120.0),
+        laborCostPerM3 = r(350.0),
+        formworkPricePerM2 = r(300.0),
+        excavationPerM3 = r(100.0),
+        waterproofingPerM2 = r(150.0),
+        projectLaborPerM2 = r(500.0)
     )
+
+    @Test
+    fun noUserRateMeansNotPricedAndPartialSubtotal() {
+        val report = ComprehensiveCostManager.calculateFootingBOQ(
+            concreteVolumeM3 = 10.0, steelWeightKg = 800.0,
+            prices = ComprehensiveCostManager.MaterialPrices(), elementName = "F1"
+        )
+        assertTrue("بلا أسعار مُدخلة لا يُسعَّر أي بند", report.items.none { it.priced })
+        assertEquals(0.0, report.totalCost, 0.0)
+        assertFalse("التقرير غير مكتمل التكلفة", report.isCostComplete)
+        assertEquals(report.items.size, report.missingCostItems.size)
+    }
+
+    @Test
+    fun pricedLinesCarryTheEntryDateAndTotalIsThePricedPartOnly() {
+        val report = ComprehensiveCostManager.calculateFootingBOQ(
+            concreteVolumeM3 = 10.0, steelWeightKg = 800.0,
+            prices = ComprehensiveCostManager.MaterialPrices(concretePricePerM3 = r(1300.0)),
+            elementName = "F1"
+        )
+        val concrete = report.items.single { it.priced }
+        assertEquals("2026-12-03", concrete.priceDate)
+        assertEquals(10.0 * 1300.0, report.totalCost, 0.001)
+        assertFalse(report.isCostComplete)
+        assertTrue(report.missingCostItems.all { it.contains("no user-entered rate") })
+    }
 
     // ════════════════════════════════════════════════════════════════════════════
     // 1. تقارير BOQ للعناصر الفردية
