@@ -148,7 +148,14 @@ class ACIBeam : BeamDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
-        
+
+        // Shear-reinforcement design yield capped at 420 MPa - ACI 318-14 22.5.3.3 -> 20.2.2.4,
+        // Table 20.2.2.4a row "Shear, stirrups, ties, hoops" (550 MPa only for welded deformed wire A1064/A1022)
+        val fyt = minOf(fy, 420.0)
+        if (fy > 420.0) {
+            codeNotes.add("fy = ${"%.0f".format(fy)} MPa capped at 420 MPa for shear reinforcement (ACI 318-14 20.2.2.4, Table 20.2.2.4a)")
+        }
+
         val Vu = designShear * 1000.0  // N - القوة القصية التصميمية
         
         // Concrete shear capacity per ACI 22.5.5.1
@@ -162,14 +169,14 @@ class ACIBeam : BeamDesign {
         if (Vu / 1000 > phiVc / 2) {
             // Minimum reinforcement
             val minAv_s = max(
-                0.062 * sqrt(fc_prime) * width / fy,
-                0.35 * width / fy
+                0.062 * sqrt(fc_prime) * width / fyt,
+                0.35 * width / fyt
             ) * 1000  // mm²/m
             
             if (Vu / 1000 > phiVc) {
                 // Calculate required reinforcement
                 val Vs = (Vu / 1000 - phiVc) / PHI_SHEAR  // kN
-                requiredStirrups = Vs * 1000 / (fy * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
+                requiredStirrups = Vs * 1000 / (fyt * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
                 requiredStirrups = max(requiredStirrups, minAv_s)
             } else {
                 requiredStirrups = minAv_s

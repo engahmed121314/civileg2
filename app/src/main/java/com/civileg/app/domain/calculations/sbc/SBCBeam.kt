@@ -249,6 +249,13 @@ class SBCBeam : BeamDesign {
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
+        // ── Shear-reinforcement design yield capped at 420 MPa — SBC 304-CR-18 22.5.3.3 (printed p.174) -> 20.2.2.4,
+        // Table 20.2.2.4a (printed pp.161-162): 420 MPa for shear, stirrups, ties, hoops (550 MPa only for welded deformed wire A1064/A1022)
+        val fyt = minOf(fy, 420.0)
+        if (fy > 420.0) {
+            codeNotes.add("fy = ${"%.0f".format(fy)} MPa capped at 420 MPa for shear reinforcement (SBC 304-CR-18 20.2.2.4, Table 20.2.2.4a)")
+        }
+
         val Vu = designShear * 1000.0  // N
 
         // ── تحويل المقاومة ──
@@ -278,14 +285,14 @@ class SBCBeam : BeamDesign {
             // ── Minimum shear reinforcement — SBC 304-CR-18 9.6.3.1 / 9.6.3.3, printed pp.68-69:
             // Av,min/s = max(0.062 sqrt(f'c) bw/fy, 0.35 bw/fy)
             val minAv_s = max(
-                0.062 * sqrt(fc) * width / fy,
-                0.35 * width / fy
+                0.062 * sqrt(fc) * width / fyt,
+                0.35 * width / fyt
             ) * 1000  // mm²/m
 
             if (Vu / 1000 > phiVc) {
                 // ── Required shear reinforcement — SBC 304-CR-18 22.5.10 onward ──
                 val Vs = (Vu / 1000 - phiVc) / PHI_SHEAR  // kN
-                requiredStirrups = Vs * 1000 / (fy * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
+                requiredStirrups = Vs * 1000 / (fyt * effectiveDepth.coerceAtLeast(1.0)) * 1000  // mm²/m
                 requiredStirrups = max(requiredStirrups, minAv_s)
             } else {
                 requiredStirrups = minAv_s

@@ -399,4 +399,35 @@ class ACIBeamTest {
     fun calculateDoublyReinforced_zeroFy_throwsException() {
         beam.calculateDoublyReinforcedBeam(DESIGN_MOMENT, WIDTH, TOTAL_DEPTH, FCU, 0.0)
     }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Shear — fyt capped at 420 MPa (ACI 318-14 22.5.3.3 -> 20.2.2.4, Table 20.2.2.4a)
+    // ══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun shear_fyAbove420_cappedAt420() {
+        val capped = beam.calculateShearReinforcement(
+            FCU, 500.0, WIDTH, EFF_DEPTH, DESIGN_SHEAR, 0.0, LoadCombination.DEAD_LIVE
+        )
+        val at420 = beam.calculateShearReinforcement(
+            FCU, 420.0, WIDTH, EFF_DEPTH, DESIGN_SHEAR, 0.0, LoadCombination.DEAD_LIVE
+        )
+        assertEquals(
+            "fy = 500 must design shear reinforcement with fyt = 420",
+            at420.requiredShearReinforcement, capped.requiredShearReinforcement, 1e-9
+        )
+        assertEquals(at420.stirrupSpacing, capped.stirrupSpacing, 1e-9)
+        assertTrue(
+            "the cap must be disclosed in the notes",
+            capped.codeNotes.any { it.contains("capped at 420") }
+        )
+    }
+
+    @Test
+    fun shear_fyAtOrBelow420_noCapNote() {
+        val result = beam.calculateShearReinforcement(
+            FCU, FY, WIDTH, EFF_DEPTH, DESIGN_SHEAR, 0.0, LoadCombination.DEAD_LIVE
+        )
+        assertTrue("no cap note at fy = 400", result.codeNotes.none { it.contains("capped at 420") })
+    }
 }

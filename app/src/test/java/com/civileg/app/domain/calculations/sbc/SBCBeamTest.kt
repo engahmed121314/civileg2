@@ -548,4 +548,42 @@ class SBCBeamDevelopmentLengthTableTest {
         // tension steel: As1 + As'(fs' - 0.85 f'c)/fy = 2671.4 + 1297.6 = 3969.0 mm2 (as selected bars, at least this)
         assertTrue(r.tensionSteelArea >= 3969.0 - 1.0)
     }
+
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Shear — fyt capped at 420 MPa (SBC 304-CR-18 22.5.3.3 -> 20.2.2.4, Table 20.2.2.4a)
+    // ══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun `shear - fy above 420 is capped at 420`() {
+        val capped = engine.calculateShearReinforcement(
+            fcu = TYPICAL_FCU, fy = 500.0, width = TYPICAL_WIDTH,
+            effectiveDepth = TYPICAL_EFF_DEPTH, designShear = TYPICAL_SHEAR,
+            axialLoad = 0.0, loadCombination = LoadCombination.DEAD_LIVE
+        )
+        val at420 = engine.calculateShearReinforcement(
+            fcu = TYPICAL_FCU, fy = 420.0, width = TYPICAL_WIDTH,
+            effectiveDepth = TYPICAL_EFF_DEPTH, designShear = TYPICAL_SHEAR,
+            axialLoad = 0.0, loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertEquals(
+            "fy = 500 must design shear reinforcement with fyt = 420",
+            at420.requiredShearReinforcement, capped.requiredShearReinforcement, 1e-9
+        )
+        assertEquals(at420.stirrupSpacing, capped.stirrupSpacing, 1e-9)
+        assertTrue(
+            "the cap must be disclosed in the notes",
+            capped.codeNotes.any { it.contains("capped at 420") }
+        )
+    }
+
+    @Test
+    fun `shear - fy at 420 boundary is not capped`() {
+        val result = engine.calculateShearReinforcement(
+            fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
+            effectiveDepth = TYPICAL_EFF_DEPTH, designShear = TYPICAL_SHEAR,
+            axialLoad = 0.0, loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertTrue("no cap note at fy = 420", result.codeNotes.none { it.contains("capped at 420") })
+    }
 }
