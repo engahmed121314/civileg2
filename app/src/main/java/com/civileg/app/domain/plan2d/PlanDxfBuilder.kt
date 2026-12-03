@@ -105,15 +105,21 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, "TEXT")
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
-        // Scope notes, stated on the sheet rather than silently assumed.
-        exporter.addText(xs.first(), ys.first() - ext - 1600.0,
+
+        val scheduleBottom = quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+
+        // Scope notes, stated on the sheet rather than silently assumed. When the schedule is drawn the notes go
+        // BELOW its last row: a fixed offset lands them between the schedule's label rows once it has a few rows.
+        val note1Y = scheduleBottom?.let { it - 350.0 } ?: (ys.first() - ext - 1600.0)
+        exporter.addText(xs.first(), note1Y,
             "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
-        exporter.addText(xs.first(), ys.first() - ext - 1850.0,
+        exporter.addText(xs.first(), note1Y - 250.0,
             "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
 
-        quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
-
         // Frame last: the border and title block clamp to everything drawn above, including the schedule.
+        // Flush the queued dimension texts first so their bounds reach the frame; otherwise buildDocument flushes
+        // them after the frame is computed and the leftmost chain text lands outside the border.
+        exporter.flushDimensionText(textH * 0.85)
         exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
     }
 
@@ -166,13 +172,14 @@ class PlanDxfBuilder(
      * totals row, drawn below the span dimensions. Numbers come straight from the table; a mark
      * whose design is not a confirmed pass is listed with an asterisk and named under the table.
      */
+    /** Draws the schedule below [belowY] and returns the y of its last drawn row, so callers can place notes clear of it. */
     private fun quantitiesSchedule(
         ex: DxfExporter,
         table: PlanQuantities.PlanQuantityTable,
         left: Double,
         belowY: Double,
         textH: Double
-    ) {
+    ): Double {
         val h = textH * 0.9
         val charW = 0.62 * h
         val cols = listOf(10.0, 22.0, 15.0, 15.0, 13.0)  // width of each column in chars
@@ -200,6 +207,7 @@ class PlanDxfBuilder(
             y -= 2.2 * h
             ex.addText(left, y, "* DESIGN NOT A CONFIRMED PASS: " + unconfirmed.joinToString(", "), h * 0.9, "TEXT")
         }
+        return y
     }
 
     private fun fmt1(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)

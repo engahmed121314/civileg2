@@ -379,6 +379,7 @@ data class SlabInputData(
     val spanX: Double,
     val spanY: Double,
     val load: Double,
+    /** ECP reads this as cube strength fcu; SBC and ACI read it as cylinder strength f'c (the screen label switches with the code). */
     val fcu: Double,
     val fy: Double,
     val type: CalculatorEngine.SlabType
