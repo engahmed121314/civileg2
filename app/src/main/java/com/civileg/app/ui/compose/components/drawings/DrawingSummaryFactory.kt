@@ -79,7 +79,7 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         designCodeLabel = result.code.version,
         // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
         // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) || it.contains("not verified", ignoreCase = true) },
         listedChecksFailed = !result.isSafe
     )
 
@@ -104,7 +104,7 @@ fun flatSlabDrawingSummary(
         },
         codeNotes = result.codeNotes,
         // The engine lists the clauses it did not assess; with any of them open the sheet must not read SAFE.
-        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) },
+        codeAcceptanceComplete = result.notAssessedReason == null && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("unverified", ignoreCase = true) || it.contains("not verified", ignoreCase = true) },
         punchingShearRatio = if (result.punchingShearVc > 0.0) result.punchingShearVu / result.punchingShearVc else 0.0,
         deflectionRatio = if (result.allowableDeflection > 0.0) result.deflection / result.allowableDeflection else 0.0,
         designCodeLabel = if (designCode == com.civileg.app.domain.entities.DesignCode.ECP) "ECP 203-2025" else designCode.version
@@ -149,7 +149,9 @@ fun retainingWallDrawingSummary(result: CalculatorEngine.RetainingWallResult): D
         concreteVolume = result.concreteVolume,
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
-        codeNotes = listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight basis is not recorded for this result."),
+        // The engine's notes lead: the method basis line and the steel-face statements the user
+        // must read on the sheet; the steel-weight basis line follows.
+        codeNotes = result.codeNotes + listOf(if (result.steelIsDesigned) "Steel weight sums the designed stem main bars, per m run; the bar schedule totals the whole wall." else "Steel weight basis is not recorded for this result."),
         designCodeLabel = result.code.version
     )
 

@@ -12,7 +12,9 @@ import org.junit.Test
  * while the capacity carried phi=0.9: under-designed by the full load factor.
  *
  * Expected value (self-consistent with exposed service pressures):
- *   toeMoment = max(0, maxBP*toe^2/2 - minBP*toe^2/6) * 1.6
+ *   toeMoment = max(0, maxBP*toe^2/2 - minBP*toe^2/6) * 1.6 - toeSelf * toe^2 / 2
+ * The toe's own weight (0.4 x 25 = 10 kN/m2) joins the net moment at SERVICE (1.0) as the
+ * relieving side; upward governing = bottom steel (the usual toe case).
  */
 class SBCRetainingWallToeFactoredTest {
 
@@ -40,7 +42,7 @@ class SBCRetainingWallToeFactoredTest {
         val expected = maxOf(
             0.0,
             r.maxBearingPressure * 0.5 * 0.5 / 2 - r.minBearingPressure * 0.5 * 0.5 / 6
-        ) * 1.6
+        ) * 1.6 - 0.4 * 25.0 * 0.5 * 0.5 / 2.0
         assertEquals(expected, r.toeMoment, expected * 0.01)
     }
 
@@ -50,7 +52,7 @@ class SBCRetainingWallToeFactoredTest {
         val expected = maxOf(
             0.0,
             r.maxBearingPressure * 0.5 * 0.5 / 2 - r.minBearingPressure * 0.5 * 0.5 / 6
-        ) * 1.6
+        ) * 1.6 - 0.4 * 25.0 * 0.5 * 0.5 / 2.0
         assertEquals(expected, r.toeMoment, expected * 0.01)
     }
 }

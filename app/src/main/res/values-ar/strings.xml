@@ -2622,6 +2622,9 @@
     <string name="design_code_sbc">الكود السعودي</string>
     <string name="rw_boq_title">حصر كميات الحائط الساند</string>
     <string name="rw_steps_title">خطوات حساب الحائط الساند</string>
+    <string name="rw_method_basis_ecp">الطريقة: طريقة خاصة بالتطبيق مبنية على الممارسة الجيوتقنية مع اشتراطات تصميم العناصر حسب الكود المصري ECP 203-2025. الكود المصري ECP 203-2025 لا يتضمن طريقة لتصميم الجدران الاستنادية.</string>
+    <string name="rw_method_basis_sbc">الطريقة: طريقة خاصة بالتطبيق مبنية على الممارسة الجيوتقنية مع اشتراطات تصميم العناصر حسب الكود السعودي SBC 304-CR-2018.</string>
+    <string name="rw_method_basis_aci">الطريقة: طريقة خاصة بالتطبيق مبنية على الممارسة الجيوتقنية مع اشتراطات تصميم العناصر حسب الكود الأمريكي ACI 318.</string>
     <string name="lbl_p1_edge">الحمل P1 (طرفي) kN</string>
     <string name="lbl_p2_int">الحمل P2 (داخلي) kN</string>
     <string name="lbl_distance_cc">المسافة بين المحورين (م)</string>

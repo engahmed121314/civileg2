@@ -51,6 +51,10 @@ data class RetainingWallResult(
     val heelAs: Double,
     /** Heel top steel the cantilever moment alone needs, mm2/m, before the minimum-steel floor; heelAs above this means the minimum governs. */
     val heelAsFlexure: Double,
+    /** Face the toe steel belongs to, from the net-moment sign: "BOTTOM" (upward bearing governs, the usual case) or "TOP". */
+    val toeSteelFace: String = "BOTTOM",
+    /** Face the heel steel belongs to, from the net-moment sign: "TOP" (downward load governs, the usual case) or "BOTTOM". */
+    val heelSteelFace: String = "TOP",
     val safetyChecks: List<WallSafetyCheck>,
     val codeNotes: List<String>
 )
@@ -70,6 +74,21 @@ interface RetainingWallDesign {
         fun selectBars(requiredArea: Double, maxBars: Int = 12): Pair<Int, Int> {
             val diameters = intArrayOf(10, 12, 13, 16, 18, 20, 22, 25, 28, 32)
             for (n in 1..maxBars) {
+                for (d in diameters) {
+                    val area = n * Math.PI * (d / 2.0).pow(2)
+                    if (area >= requiredArea) return Pair(n, d)
+                }
+            }
+            return Pair(maxBars, diameters.last())
+        }
+
+        /**
+         * Wall-mesh bar selection: like [selectBars] but honoring ECP 203-2025 Table 6-14 bar limits -
+         * at least [minBars] bars per metre (4 -> spacing <= 250 mm) and no bar below [minDia].
+         */
+        fun selectWallBars(requiredArea: Double, minBars: Int = 4, minDia: Int = 10, maxBars: Int = 12): Pair<Int, Int> {
+            val diameters = intArrayOf(8, 10, 12, 13, 16, 18, 20, 22, 25, 28, 32).filter { it >= minDia }
+            for (n in minBars..maxBars) {
                 for (d in diameters) {
                     val area = n * Math.PI * (d / 2.0).pow(2)
                     if (area >= requiredArea) return Pair(n, d)
