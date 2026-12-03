@@ -37,6 +37,7 @@ import com.civileg.app.db.Project
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
+import com.civileg.app.domain.calculations.MemberTypeClassifier
 import com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.SteelSectionDrawing
@@ -1551,6 +1552,7 @@ private fun ResultsTab(
         // === Concrete Design Results ===
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
             item {
+                MemberTypeCard(result, nodes, members, settings)
                 JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
             }
             items(concreteResults) { cr ->
@@ -1938,6 +1940,82 @@ private fun JointsCard(
                         fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         color = if (sc.passes) Color(0xFF2E7D32) else Color(0xFFC62828)
                     )
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// Member type card: column or wall (6-4-1, 6-5-1), deep beam (6-3-2), small axial force (6-4-1 (ج))
+// ============================================================================
+@Composable
+private fun MemberTypeCard(
+    result: FrameAnalysisResult,
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    settings: FrameAnalysisSettings
+) {
+    val checks = MemberTypeClassifier.classifyAll(nodes, members, result.loadEnvelopes, settings.designCode)
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF6))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_mtype_title), fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.frame_mtype_note), fontSize = 11.sp, color = Color.Gray)
+            for (c in checks) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                AppText(stringResource(R.string.frame_mtype_member_fmt, c.memberId), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (!c.assessed) {
+                    val why = stringResource(
+                        when (c.reason) {
+                            MemberTypeReason.EcpOnly -> R.string.frame_mtype_reason_ecp_only
+                            MemberTypeReason.NotConcrete -> R.string.frame_mtype_reason_not_concrete
+                            MemberTypeReason.Brace -> R.string.frame_mtype_reason_brace
+                            MemberTypeReason.NoGeometry, null -> R.string.frame_mtype_reason_geometry
+                        }
+                    )
+                    AppText(stringResource(R.string.frame_mtype_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    continue
+                }
+                when (c.kind) {
+                    MemberKind.Column -> {
+                        AppText(stringResource(R.string.frame_mtype_column_fmt, c.sectionRatio), fontSize = 12.sp)
+                        val comp = c.maxCompressionKn
+                        AppText(
+                            if (comp == null) stringResource(R.string.frame_mtype_axial_none_fmt, c.smallAxialLimitKn)
+                            else if (c.treatedAsFlexural) stringResource(R.string.frame_mtype_axial_small_fmt, comp, c.smallAxialLimitKn)
+                            else stringResource(R.string.frame_mtype_axial_large_fmt, comp, c.smallAxialLimitKn),
+                            fontSize = 12.sp
+                        )
+                    }
+                    MemberKind.Wall -> {
+                        AppText(stringResource(R.string.frame_mtype_wall_fmt, c.sectionRatio), fontSize = 12.sp)
+                        AppText(
+                            stringResource(if (c.wallThicknessOk == true) R.string.frame_mtype_wall_thick_ok else R.string.frame_mtype_wall_thick_short),
+                            fontSize = 12.sp
+                        )
+                    }
+                    MemberKind.Beam -> AppText(stringResource(R.string.frame_mtype_beam_fmt, c.spanOverDepth), fontSize = 12.sp)
+                    MemberKind.DeepBeam -> {
+                        AppText(stringResource(R.string.frame_mtype_deep_fmt, c.spanOverDepth), fontSize = 12.sp)
+                        AppText(
+                            stringResource(
+                                when (c.simplifiedDesignAllowed) {
+                                    true -> R.string.frame_mtype_deep_simple_ok
+                                    false -> R.string.frame_mtype_deep_simple_no
+                                    null -> R.string.frame_mtype_deep_simple_mixed
+                                }
+                            ),
+                            fontSize = 12.sp
+                        )
+                    }
+                    null -> {}
+                }
+                if (c.disagrees) {
+                    AppText(stringResource(R.string.frame_mtype_disagrees), fontSize = 12.sp, color = Color(0xFFE65100))
                 }
             }
         }
