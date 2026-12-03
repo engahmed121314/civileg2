@@ -24,10 +24,18 @@ class ECP2020JoistBottomTakeoffTest {
         assertFalse(s.executionReady)
         assertEquals(g.totalCount * g.cutLengthMm / 1000 * 0.0061654 * 16 * 16, s.totalWeightKg, 1e-8)
     }
-    @Test fun `stock overrun requires a splice strategy not an invented lap`() {
+    @Test fun `stock overrun is split into pieces with one lap from the shared helper`() {
         val r = takeoff(full.copy(detailing = full.detailing!!.copy(stockLengthMm = 5500.0)))
-        assertNull(r.schedule)
-        assertTrue(r.reasons.single().contains("stock length"))
+        val s = r.schedule!!
+        val ld = ECP2020JoistRules.straightTensionDevelopmentMm(30.0, 400.0, 16, 33.0)
+        val lap = com.civileg.app.domain.calculations.detailing.SlabBarDetailing.lapLengthMm(
+            com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext(
+                com.civileg.app.domain.calculations.detailing.SlabBarDetailing.Code.ECP, 30.0, 400.0),
+            16, com.civileg.app.domain.calculations.detailing.SlabBarDetailing.Role.BOTTOM)
+        assertEquals(2, s.groups.size)
+        assertTrue(s.groups.all { it.cutLengthMm <= 5500.0 + 1e-6 })
+        assertEquals(5000 + 2 * ld + lap, s.groups.sumOf { it.cutLengthMm }, 1e-6) // one bar = its two pieces
+        assertTrue(s.groups.all { it.totalCount == 16 })
     }
     @Test fun `insufficient anchorage cannot make a straight schedule`() {
         assertNull(takeoff(full.copy(leftSupport = support.copy(availableAnchorageMm = 100.0))).schedule)

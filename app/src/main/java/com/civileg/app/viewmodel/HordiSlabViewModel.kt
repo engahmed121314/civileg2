@@ -217,7 +217,8 @@ class HordiSlabViewModel @Inject constructor(
                 isSafe = check.sectionPasses && caseReview.shearDemandWithinConcreteThreshold == true)
         } ?: snapshot.result
         return com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.schedule(
-            source, p.designCode, p.span, p.ribSpacing, p.coverMm
+            source, p.designCode, p.span, p.ribSpacing, p.coverMm,
+            p.fcu, p.fy, p.supportCondition, p.totalThickness, p.toppingThickness
         )
     }
 
@@ -252,7 +253,8 @@ class HordiSlabViewModel @Inject constructor(
     private fun panelBottomTakeoffFor(p: HordiSlabInputParams): com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.Result? {
         if (p.referenceBasis != com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025) return null
         return com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.build(
-            p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness
+            p.detailCase, p.fcu, p.fy, p.ribWidth, p.ribSpacing, p.totalThickness, p.toppingThickness,
+            p.supportCondition, p.coverMm
         )
     }
 
