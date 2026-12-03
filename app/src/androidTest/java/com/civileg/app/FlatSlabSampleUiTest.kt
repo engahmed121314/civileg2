@@ -32,6 +32,7 @@ class FlatSlabSampleUiTest {
             k.shot("1-drawing-viewall-en")
             k.export("1-ecp-default", k.L("PDF Report"), waitMs = 120000)
             k.export("1-ecp-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
+            rule.waitForIdle(); repeat(3) { k.heal() }; android.os.SystemClock.sleep(1500)
         }
         k.step("1-ar-frames") {
             runCatching {

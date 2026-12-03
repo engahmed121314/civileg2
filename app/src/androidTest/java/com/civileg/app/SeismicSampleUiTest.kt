@@ -27,14 +27,14 @@ class SeismicSampleUiTest {
     private fun views(case: String) {
         for ((i, v) in listOf("All", "Elevation", "Spectrum", "Forces").withIndex().sortedBy { if (it.index == 0) 9 else it.index }) {
             k.step("$case-view-$v") {
-                rule.onNodeWithTag("seismic_view_mode_$i").performScrollTo().performClick()
+                k.scrollTo(hasTestTag("seismic_view_mode_$i")); rule.onNodeWithTag("seismic_view_mode_$i").performScrollTo().performClick()
                 rule.waitForIdle(); android.os.SystemClock.sleep(700)
                 rule.onNodeWithTag("seismic_view_mode_$i").assertIsSelected()
                 rule.onNodeWithTag("seismic_drawing_mode_$i").assertExists()
                 k.shot("$case-view-$v"); k.dump("$case-view-$v")
             }
         }
-        runCatching { rule.onNodeWithTag("seismic_view_mode_0").performScrollTo().performClick(); rule.waitForIdle() }
+        runCatching { k.scrollTo(hasTestTag("seismic_view_mode_0")); rule.onNodeWithTag("seismic_view_mode_0").performScrollTo().performClick(); rule.waitForIdle() }
     }
     private fun results(case: String) {
         k.shot("$case-results"); k.dump("$case-results")
