@@ -639,6 +639,14 @@ object ProfessionalEnglishPdfReporter {
         document.add(sectionTitle("3. Design Results"))
         document.add(separator())
 
+        // Some reports print every number in section 1 and the steps in section 2 and pass no results.
+        // An empty heading reads as missing data, so say where the numbers are.
+        if (results.isEmpty()) {
+            document.add(Paragraph("The calculated results are listed in section 1 (Design Parameters) and in the calculation steps of section 2."))
+            document.add(emptyLine())
+            return
+        }
+
         val table = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f))).useAllAvailableWidth()
         var rowIndex = 0
         for ((key, value) in results) {
