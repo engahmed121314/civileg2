@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.calculations.utils.BbsEntry
 import com.civileg.app.domain.PanelType
 import com.civileg.app.domain.RebarResult
 import kotlin.math.*
@@ -43,6 +44,18 @@ import kotlin.math.*
  *  - viewMode 4 (BBS Table):   Full Bar Bending Schedule with bar marks, shapes,
  *                              diameters, counts, lengths, and total steel weight
  */
+/** Conservative width estimate (0.62 x size per char) so long labels shrink to fit instead of overprinting. */
+private fun fitTextSize(text: String, baseSize: Float, maxWidth: Float): Float {
+    val est = text.length * baseSize * 0.62f
+    return if (est > maxWidth && est > 0f) baseSize * maxWidth / est else baseSize
+}
+
+/** Keep a centered label fully inside [minX, maxX]; pair with fitTextSize so the half-width never exceeds the region. */
+private fun clampedCenter(text: String, size: Float, cx: Float, minX: Float, maxX: Float): Float {
+    val half = text.length * size * 0.62f / 2f
+    return if (minX + half > maxX - half) (minX + maxX) / 2f else cx.coerceIn(minX + half, maxX - half)
+}
+
 @Composable
 fun ProfessionalFlatSlabDrawing(
     lx: Double,            // m
@@ -66,6 +79,9 @@ fun ProfessionalFlatSlabDrawing(
     viewMode: Int = 0,
     designCode: DesignCode = DesignCode.ECP,
     resultSummary: DrawingResultSummary? = null,
+    // Real schedule rows from BbsGenerator.generateFlatSlabBbs (same source as the PDF report);
+    // empty = withheld or unavailable, and the BBS view says so instead of drawing estimates.
+    bbsEntries: List<BbsEntry> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     // ── InputGuard ─────────────────────────────────────────────────────────
@@ -75,7 +91,14 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnWidth", columnWidth)
     InputGuard.positive("columnDepth", columnDepth)
 
-    val codeLabel = designCode.version
+    // Verified-edition label, same convention as DrawingSummaryFactory.flatSlabDrawingSummary:
+    // the flat-slab checks are page-cited against these editions, so the sheet names them.
+    val codeLabel = when (designCode) {
+        DesignCode.ECP -> "ECP 203-2025"
+        DesignCode.SBC -> "SBC 304-CR-2018"
+        DesignCode.ACI -> "ACI 318-14 (from SBC 304-CR-18 text)"
+        else -> designCode.version
+    }
     val clauseRef = when (designCode) {
         DesignCode.SBC -> "SBC 304-CR-18 §8.10"
         DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
@@ -163,7 +186,7 @@ fun ProfessionalFlatSlabDrawing(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
-                    topBarColor, botBarColor, dimColor, textColor, cfg
+                    topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
                 )
             }
             else -> {
@@ -175,7 +198,6 @@ fun ProfessionalFlatSlabDrawing(
                 val halfW = (W - 3 * margin) / 2f
 
                 drawSectionSeparator(botY - 7f, W, "SECTIONS & BBS REINFORCEMENT SCHEDULE", cfg)
-                drawCombinedSectionLabel(H * 0.015f, W, listOf("Plan", "Sec A-A", "Sec B-B", "BBS"), cfg)
 
                 // Top-Left: Plan View
                 drawZoneLabel(margin, topY + 2f, "PLAN", cfg)
@@ -219,7 +241,7 @@ fun ProfessionalFlatSlabDrawing(
                     tblLeft, botY + 12f, halfW, botH - 16f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
-                    topBarColor, botBarColor, dimColor, textColor, cfg
+                    topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
                 )
             }
         }
@@ -496,7 +518,7 @@ private fun DrawScope.drawFlatSlabSectionAA(
     }
     drawPath(coneL, color = shearPerimColor, style = Stroke(1.5f,
         pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 3f), 0f)))
-    drawTextAnnotated("45° Shear Cone", secL + colWPx + slabThickPx + 4f, secY - 6f,
+    drawTextAnnotated("45° Shear Cone", secL + colWPx + slabThickPx + 4f, secY + slabThickPx + 14f,
         shearPerimColor, cfg.annotationTextSmall * 0.75f, bold = true)
 
     // ── Top Negative Reinforcement (over columns, curtailed at 0.3 Ln) ────
@@ -519,8 +541,10 @@ private fun DrawScope.drawFlatSlabSectionAA(
     drawLine(color = topBarColor, start = Offset(secR + 10f, topRebarY), end = Offset(secR + 10f, topRebarY + 10f),
         strokeWidth = 3f, cap = StrokeCap.Round)
 
-    drawTextAnnotated("Top Steel: ${colTopRebar.barString}" + (if (dropWPx <= 0f) " (0.30 Ln)" else " (extension not established)"), secL + colWPx + curtailPx / 2f, topRebarY - 8f,
-        topBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
+    val topSteelTxt = "Top Steel: ${colTopRebar.barString}" + (if (dropWPx <= 0f) " (0.30 Ln)" else " (extension not established)")
+    val topSteelSize = fitTextSize(topSteelTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
+    drawTextAnnotated(topSteelTxt, clampedCenter(topSteelTxt, topSteelSize, secL + colWPx + curtailPx / 2f, left + 4f, left + width - 4f), topRebarY - 8f,
+        topBarColor, topSteelSize, center = true, bold = true)
 
     // ── Bottom Positive Reinforcement (continuous through midspan) ────────
     val botRebarY = secY + slabThickPx - 6f
@@ -547,8 +571,10 @@ private fun DrawScope.drawFlatSlabSectionAA(
             drawLine(color = botBarColor, start = Offset(x1, uBot), end = Offset(x1, uTop), strokeWidth = 3f, cap = StrokeCap.Round)
         }
     }
-    drawTextAnnotated("Bot Steel: ${colBotRebar.barString}" + (if (dropWPx <= 0f) " (0.5 As cont. + 0.5 As bent at 0.125 L)" else " (min 0.5 As as U-bars at column; min. 2 bars through column)"), secL + spanPx / 2f, botRebarY + 12f,
-        botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
+    val botSteelTxt = "Bot Steel: ${colBotRebar.barString}" + (if (dropWPx <= 0f) " (0.5 As cont. + 0.5 As bent at 0.125 L)" else " (min 0.5 As as U-bars at column; min. 2 bars through column)")
+    val botSteelSize = fitTextSize(botSteelTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
+    drawTextAnnotated(botSteelTxt, clampedCenter(botSteelTxt, botSteelSize, secL + spanPx / 2f, left + 4f, left + width - 4f), botRebarY + 12f,
+        botBarColor, botSteelSize, center = true, bold = true)
 
     // ── Dimensions ────────────────────────────────────────────────────────
     drawHorizontalDimension(secL, secR, colBelowTop + colBelowH + 4f,
@@ -596,8 +622,10 @@ private fun DrawScope.drawFlatSlabSectionBB(
         strokeWidth = 2.5f, cap = StrokeCap.Round)
     drawLine(color = topBarColor, start = Offset(secR - curtailPx, topY), end = Offset(secR, topY),
         strokeWidth = 2.5f, cap = StrokeCap.Round)
-    drawTextAnnotated("Top: ${midTopRebar.barString} (0.22 Ln)", secL + curtailPx / 2f, topY - 7f,
-        topBarColor, cfg.annotationTextSmall * 0.85f, center = true)
+    val midTopTxt = "Top: ${midTopRebar.barString} (0.22 Ln)"
+    val midTopSize = fitTextSize(midTopTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
+    drawTextAnnotated(midTopTxt, clampedCenter(midTopTxt, midTopSize, secL + curtailPx / 2f, left + 4f, left + width - 4f), topY - 7f,
+        topBarColor, midTopSize, center = true)
 
     // Middle strip bottom rebar (100% continuous)
     val botY = secY + slabThickPx - 6f
@@ -612,8 +640,10 @@ private fun DrawScope.drawFlatSlabSectionBB(
         drawLine(color = botBarColor, start = Offset(secL + bendX, y2), end = Offset(secL + bendX - 8f, yUp), strokeWidth = 2.5f, cap = StrokeCap.Round)
         drawLine(color = botBarColor, start = Offset(secR - bendX, y2), end = Offset(secR - bendX + 8f, yUp), strokeWidth = 2.5f, cap = StrokeCap.Round)
     }
-    drawTextAnnotated("Bottom: ${midBotRebar.barString} (0.5 As cont. + 0.5 As bent at 0.125 L)", secL + spanPx / 2f, botY + 12f,
-        botBarColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
+    val midBotTxt = "Bottom: ${midBotRebar.barString} (0.5 As cont. + 0.5 As bent at 0.125 L)"
+    val midBotSize = fitTextSize(midBotTxt, cfg.annotationTextSmall * 0.85f, width - 8f)
+    drawTextAnnotated(midBotTxt, clampedCenter(midBotTxt, midBotSize, secL + spanPx / 2f, left + 4f, left + width - 4f), botY + 12f,
+        botBarColor, midBotSize, center = true, bold = true)
 
     // Dimensions
     drawHorizontalDimension(secL, secR, secY + slabThickPx + 20f,
@@ -632,56 +662,56 @@ private fun DrawScope.drawFlatSlabBBSTable(
     colTopRebar: RebarResult, colBotRebar: RebarResult,
     midTopRebar: RebarResult, midBotRebar: RebarResult,
     topBarColor: Color, botBarColor: Color, dimColor: Color, textColor: Color,
-    cfg: DrawingDimensionsConfig
+    cfg: DrawingDimensionsConfig,
+    bbsEntries: List<BbsEntry> = emptyList()
 ) {
-    val headers = listOf("Mark", "Location", "Bar Size", "Cut Length", "Shape", "Weight (kg)")
+    // The schedule rows come from BbsGenerator.generateFlatSlabBbs, the same source as the PDF
+    // report: no estimated counts or cut lengths are drawn. When the schedule is withheld (the
+    // SBC/ACI bar-length rules are not implemented) a note replaces the table, never fake rows.
+    if (bbsEntries.isEmpty()) {
+        drawTextAnnotated("BAR SCHEDULE NOT ISSUED", left + width / 2f, top + height * 0.35f,
+            DrawingColorDefaults.UnsafeRed, cfg.annotationTextSmall * 1.1f, center = true, bold = true)
+        drawTextAnnotated("(the results-panel note lists the reason)", left + width / 2f,
+            top + height * 0.35f + cfg.annotationTextSmall * 1.8f,
+            textColor, cfg.annotationTextSmall * 0.85f, center = true)
+        return
+    }
 
-    // Estimate bar counts and cut lengths
-    val colTopLen = (lx * 0.60 + 0.3).coerceAtLeast(1.0)
-    val colBotLen = (lx + 0.2).coerceAtLeast(1.0)
-    val midTopLen = (lx * 0.45).coerceAtLeast(1.0)
-    val midBotLen = (lx).coerceAtLeast(1.0)
+    val headers = listOf("Mark", "Dia mm", "Qty", "Len/bar mm", "Wt kg")
+    val us = java.util.Locale.US
+    val rows = bbsEntries.map {
+        listOf(it.barMark, it.diameter.toString(), it.count.toString(),
+            it.totalLengthPerBar.toInt().toString(), String.format(us, "%.2f", it.totalWeightKg))
+    }
+    val grandTotal = bbsEntries.sumOf { it.count * it.totalWeightKg }
 
-    val cTopDia = colTopRebar.diameter.coerceAtLeast(10).toDouble()
-    val cBotDia = colBotRebar.diameter.coerceAtLeast(10).toDouble()
-    val mTopDia = midTopRebar.diameter.coerceAtLeast(10).toDouble()
-    val mBotDia = midBotRebar.diameter.coerceAtLeast(10).toDouble()
-
-    val colTopCount = if (colTopRebar.spacing > 0) ((ly * 500.0) / colTopRebar.spacing).toInt().coerceAtLeast(6) else 10
-    val colBotCount = if (colBotRebar.spacing > 0) ((ly * 500.0) / colBotRebar.spacing).toInt().coerceAtLeast(6) else 10
-    val midTopCount = if (midTopRebar.spacing > 0) ((ly * 500.0) / midTopRebar.spacing).toInt().coerceAtLeast(6) else 10
-    val midBotCount = if (midBotRebar.spacing > 0) ((ly * 500.0) / midBotRebar.spacing).toInt().coerceAtLeast(6) else 10
-
-    val w1 = colTopCount * colTopLen * cTopDia * cTopDia * 0.00617
-    val w2 = colBotCount * colBotLen * cBotDia * cBotDia * 0.00617
-    val w3 = midTopCount * midTopLen * mTopDia * mTopDia * 0.00617
-    val w4 = midBotCount * midBotLen * mBotDia * mBotDia * 0.00617
-    val totalW = w1 + w2 + w3 + w4
-
-    val rows = listOf(
-        listOf("CS-T", "Col Strip Top", colTopRebar.barString, "${(colTopLen * 1000).toInt()} mm", "Cranked Hook", "%.1f".format(w1)),
-        listOf("CS-B", "Col Strip Bot", colBotRebar.barString, "${(colBotLen * 1000).toInt()} mm", "Straight", "%.1f".format(w2)),
-        listOf("MS-T", "Mid Strip Top", midTopRebar.barString, "${(midTopLen * 1000).toInt()} mm", "Curtailed", "%.1f".format(w3)),
-        listOf("MS-B", "Mid Strip Bot", midBotRebar.barString, "${(midBotLen * 1000).toInt()} mm", "Straight", "%.1f".format(w4))
+    // Shrink the table typography until the widest cell of every column fits; view-all gives this
+    // quadrant half the sheet width.
+    val colFracs = listOf(0.14f, 0.16f, 0.14f, 0.30f, 0.26f)
+    val need = headers.indices.maxOf { c ->
+        val cellW = (listOf(headers[c]) + rows.map { it[c] }).maxOf { it.length } * cfg.tableTextSize * 0.62f
+        cellW / (colFracs[c] * width)
+    }
+    val scale = if (need > 1f) 1f / need else 1f
+    val tcfg = cfg.copy(
+        tableTextSize = cfg.tableTextSize * scale,
+        tableRowHeight = cfg.tableRowHeight * scale.coerceAtLeast(0.7f),
+        tableHeaderHeight = cfg.tableHeaderHeight * scale.coerceAtLeast(0.7f)
     )
-
-    val colFracs = listOf(0.12f, 0.22f, 0.22f, 0.16f, 0.14f, 0.14f)
-    val colWidths = colFracs.map { it * width }
 
     drawResponsiveReinforcementTable(
         x = left, y = top,
-        colWidths = colWidths,
+        colWidths = colFracs.map { it * width },
         headers = headers,
         rows = rows,
-        cfg = cfg,
+        cfg = tcfg,
         headerBg = DrawingColorDefaults.TableHeaderBg,
         altRowBg = DrawingColorDefaults.TableRowAlt,
         textColor = textColor
     )
 
-    // Summary line below table
-    val sumY = top + cfg.tableHeaderHeight + cfg.tableRowHeight * rows.size + 14f
-    drawTextAnnotated("Total Steel: ${String.format("%.1f", totalW)} kg  (≈ ${String.format("%.1f", totalW / (lx * ly))} kg/m²)",
-        left + width / 2f, sumY,
-        DrawingColorDefaults.SafeGreen, cfg.annotationTextSmall, center = true, bold = true)
+    val sumTxt = "Total Steel: ${String.format(us, "%.1f", grandTotal)} kg (straight-bar lengths, ECP 203-2025 Fig 7-4-b; no laps, hooks or edge anchorage)"
+    val sumY = top + tcfg.tableHeaderHeight + tcfg.tableRowHeight * rows.size + 14f
+    drawTextAnnotated(sumTxt, left + width / 2f, sumY,
+        DrawingColorDefaults.SafeGreen, fitTextSize(sumTxt, cfg.annotationTextSmall, width), center = true, bold = true)
 }

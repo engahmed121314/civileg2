@@ -565,6 +565,19 @@ item {
                     item {
                         var selectedViewMode by remember { mutableStateOf(0) }
                         val drawingHeight = if (config.smallestScreenWidthDp >= 600) 580 else 480
+                        val flatSlabBbsEntries = remember(res, designCode) {
+                            runCatching {
+                                BbsGenerator.generateFlatSlabBbs(
+                                    "FS1", res,
+                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    clearCover.toDoubleOrNull() ?: 25.0,
+                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
+                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
+                                    sourceSupported = designCode == "ECP"
+                                )
+                            }.getOrDefault(emptyList())
+                        }
+
                         InteractiveDrawingScreen(
                             onExportDxf = { viewModel.exportToDxf(context) },
                             title = stringResource(R.string.fs_title),
@@ -591,6 +604,7 @@ item {
                                     midBotRebar = res.middleStripBotRebar,
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
+                                    bbsEntries = flatSlabBbsEntries,
                                     viewMode = selectedViewMode,
                                     resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)),
                                     modifier = Modifier.fillMaxSize()
@@ -601,6 +615,18 @@ item {
 
                     // Invisible capture layer for PDF export
                     item {
+                        val flatSlabBbsEntries = remember(res, designCode) {
+                            runCatching {
+                                BbsGenerator.generateFlatSlabBbs(
+                                    "FS1", res,
+                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    clearCover.toDoubleOrNull() ?: 25.0,
+                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
+                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
+                                    sourceSupported = designCode == "ECP"
+                                )
+                            }.getOrDefault(emptyList())
+                        }
                         ComposeDrawingCaptureUtil.DrawingCaptureArea(
                             captureLayer = pdfCaptureLayer,
                             widthPx = screenWidthPx,
@@ -624,6 +650,7 @@ item {
                                     midBotRebar = res.middleStripBotRebar,
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
+                                    bbsEntries = flatSlabBbsEntries,
                                     resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)),
                                     modifier = Modifier.fillMaxSize()
                                 )
