@@ -22,6 +22,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures = ArrayList<String>()
+    /** Logcat tag for the export taps: a tap that never lands must not be silent. */
+    private val TAG_EXPORT = "SAMPLE_EXPORT"
     var lastDump: String = ""
 
     private fun localized(l: Locale): Context {
@@ -216,17 +218,52 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         try {
             for (attempt in 1..2) {
                 if (attempt == 2) heal()
+                // tapClickable already scrolls the button in, so the open question is not whether it
+                // was scrolled to but whether the click landed on a button that was on screen. A tap
+                // that never reaches the screen handler leaves no trace otherwise: the file simply
+                // never appears and the failure says nothing about the tap.
+                logExportTap(name, attempt, button)
                 tapClickable(button)
+                android.util.Log.i(TAG_EXPORT, "export $name attempt $attempt: click dispatched")
                 val deadline = System.currentTimeMillis() + waitMs / 2
                 while (System.currentTimeMillis() < deadline) {
                     val f = newFile(existing, ext)
-                    if (f != null) { android.os.SystemClock.sleep(1500); val g = newFile(existing, ext) ?: f; g.copyTo(File(out, "$name.$ext"), overwrite = true); return File(out, "$name.$ext") }
+                    if (f != null) {
+                        android.os.SystemClock.sleep(1500)
+                        val g = newFile(existing, ext) ?: f
+                        g.copyTo(File(out, "$name.$ext"), overwrite = true)
+                        android.util.Log.i(TAG_EXPORT, "export $name attempt $attempt: file ${g.name} (${g.length()} bytes)")
+                        return File(out, "$name.$ext")
+                    }
                     android.os.SystemClock.sleep(1000)
                 }
+                android.util.Log.w(TAG_EXPORT, "export $name attempt $attempt: no .$ext after ${waitMs / 2}ms")
             }
+            android.util.Log.e(TAG_EXPORT, "export $name: no .$ext file appeared within ${waitMs / 1000}s")
             failures += "EXPORT $name: no .$ext file appeared within ${waitMs / 1000}s"
             return null
         } finally { instrumentation.removeMonitor(monitor) }
+    }
+
+    /**
+     * What the export tap is aimed at, in logcat. Bounds in root separate a button that was on
+     * screen when the click was dispatched from one that was off-screen or outside the root.
+     */
+    private fun logExportTap(name: String, attempt: Int, m: SemanticsMatcher) {
+        val nodes = runCatching { rule.onAllNodes(m).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        val clickable = runCatching { rule.onAllNodes(m and hasClickAction()).fetchSemanticsNodes() }.getOrDefault(emptyList())
+        val root = runCatching { rule.onRoot().fetchSemanticsNode().boundsInRoot }.getOrNull()
+        val b = (clickable.firstOrNull() ?: nodes.firstOrNull())?.boundsInRoot
+        // A soft keyboard left up by the previous field entry is the other way a click lands on the
+        // wrong window, so record it next to the bounds instead of guessing afterwards.
+        val imeUp = runCatching {
+            (rule.activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).isAcceptingText
+        }.getOrDefault(false)
+        android.util.Log.i(
+            TAG_EXPORT,
+            "export $name attempt $attempt: nodes=${nodes.size} clickable=${clickable.size} bounds=$b root=$root imeUp=$imeUp " +
+                "inView=${b != null && root != null && b.left >= root.left && b.top >= root.top && b.right <= root.right && b.bottom <= root.bottom}"
+        )
     }
 
     fun step(name: String, block: () -> Unit) {
