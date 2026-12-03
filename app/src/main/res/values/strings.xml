@@ -3570,12 +3570,12 @@
     <string name="frame_slender_braced">Braced</string>
     <string name="frame_slender_unbraced">Unbraced</string>
     <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
-    <string name="frame_slender_assumptions">Ho is the length between the nodes. alpha is the column to beam stiffness ratio at each end from gross sections (1 at a fixed support, 10 at a pinned support). Where the code gives two He formulas the larger He is used and both are shown. Buckling in the frame plane only. The added moment (Eq. 6-36 on) and the relief of Tables 6-9a, 6-9b are not computed.</string>
+    <string name="frame_slender_assumptions">Ho is the length between the nodes. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\\'s rules, not the code\\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
     <string name="frame_slender_member_fmt">Column %1$d</string>
     <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
     <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f mm, alpha at I = %2$.2f, alpha at J = %3$.2f</string>
-    <string name="frame_slender_he_braced_fmt">He = %1$.0f mm (Eq. 6-33) or %2$.0f mm (second formula, 6-4-5-1); used %3$.0f mm</string>
-    <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34) or %2$.0f mm (second formula, 6-4-5-1); used %3$.0f mm</string>
+    <string name="frame_slender_he_braced_fmt">He = %1$.0f mm (Eq. 6-33a) or %2$.0f mm (Eq. 6-33b); the smaller is used, not above Ho: %3$.0f mm</string>
+    <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34a) or %2$.0f mm (Eq. 6-34b); the smaller is used, not below Ho: %3$.0f mm</string>
     <string name="frame_slender_lambda_fmt">lambda = He / t = %1$.0f / %2$.0f = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
     <string name="frame_slender_short">Short column</string>
     <string name="frame_slender_slender">Slender column: the added moment applies (not computed on this page)</string>
