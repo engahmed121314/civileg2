@@ -167,21 +167,20 @@ class ACIPileFoundationTest {
         // Hand computation on the FACTORED load. The engine factors the service load by 1.6 (ACI 318-14 5.3,
         // max(1.2, 1.6), unknown D/L split), so Vu = 2000 * 1.6 = 3200 kN, reaction per pile 800 kN.
         // minOverhang = max(600*0.3, 150) = 180; capWidth = capLength = 1800 + 600 + 2*180 = 2760 mm (pile edge + overhang)
-        // fc = 30*0.8 = 24 MPa; sqrt(fc) = 4.89898. Thickness search from 450 mm in 50 mm steps until punching,
-        // one-way shear and rho <= 0.025 pass: first passing thickness 750 mm, d = 750 - 75 - 20 = 655.
-        // Punching (Table 22.6.5.2, beta = 1, alpha_s = 40): bo = 4*(400+655) = 4220;
-        //   vc = min(1.61666, 2.49847, 0.083*(2+40*655/4220)*4.89898 = 3.2832) = 1.61666 MPa; phi*vc = 1.21250 MPa
-        //   vu = 3200*1000/(4220*655) = 1.15770 MPa -> passes
-        // Beam shear: section at 200+655 = 855 from the centre, pile centres at 900 -> (900-855+300)/600 = 0.575 each side
-        //   Vu = 800 * 2 rows * 0.575 = 920 kN; vu = 920*1000/(2760*655) = 0.50891 MPa; phi*0.17*sqrt(fc) = 0.62462 MPa
+        // f'c = 30 MPa as entered; sqrt(f'c) = 5.47723. Thickness search from 450 mm in 50 mm steps until punching,
+        // one-way shear and rho <= 0.025 pass: first passing thickness 700 mm, d = 700 - 75 - 20 = 605 (at 650, d = 555, beam shear 0.7962 > 0.6983).
+        // Punching (Table 22.6.5.2, beta = 1, alpha_s = 40): bo = 4*(400+605) = 4020;
+        //   vc = min(0.33*sqrt(30) = 1.80749, 0.17*(1+2/1)*sqrt(30) = 2.79339, 0.083*(2+40*605/4020)*5.47723 = 3.6459) = 1.80749 MPa; phi*vc = 1.35562 MPa
+        //   vu = 3200*1000/(4020*605) = 1.31574 MPa -> passes
+        // Beam shear: section at 200+605 = 805 from the centre, pile centres at 900 (pile spans 600..1200) -> (1200-805)/600 = 0.6583 each side
+        //   Vu = 800 * 2 rows * 0.6583 = 1053.3 kN; vu = 1053.3*1000/(2760*605) = 0.63081 MPa; phi*0.17*sqrt(f'c) = 0.69835 MPa
         // Flexure: lever arm 900 - 200 = 700 mm, 2 piles per side: Mu = 2*800*0.7 = 1120 kN.m each way;
-        //   Rn = 1120e6/(0.9*2760*655^2) = 1.0509; m = 400/(0.85*24) = 19.6078; rhoReq = 0.0026988
-        //   -> As,flexure = 0.0026988*2760*655 = 4878.9 mm2 (bars along x, lower layer)
-        //   The bars along y sit in the upper layer, LAYER_OFFSET = 25 mm higher: d = 630, Rn = 1120e6/(0.9*2760*630^2) = 1.1360,
-        //   rhoReq = 0.0029237 -> As = 0.0029237*2760*630 = 5084.0 mm2; this larger one is the reported flexural steel
-        //   As,min on the gross section, Table 7.6.1.1 (fy < 420: 0.0020 Ag) = 0.0020*2760*750 = 4140 mm2 < 4878.9, so flexure governs
-        //   bar selection on 5084.0: T12 and T14 cannot reach it at 100 mm; T16: n = ceil(5084.0/201.06) = 26,
-        //   spacing floor(2760/26) = 106 mm, AsProv = 26 * 201.06 = 5227.6 mm2
+        //   bars along y sit in the upper layer, LAYER_OFFSET = 25 mm higher: d = 580, Rn = 1120e6/(0.9*2760*580^2) = 1.3403,
+        //   m = 400/(0.85*30) = 15.6863; rhoReq = (1/m)*(1-sqrt(1-2*m*Rn/400)) = 0.003444 -> As = 0.003444*2760*580 = 5512.9 mm2 (reported flexural steel;
+        //   the x bars at d = 605 need 5272.9 mm2)
+        //   As,min on the gross section, Table 7.6.1.1 (fy < 420: 0.0020 Ag) = 0.0020*2760*700 = 3864 mm2 < 5512.9, so flexure governs
+        //   bar selection on 5512.9: T12, T14 and T16 cannot reach it at the 100 mm minimum spacing; T18: n = ceil(5512.9/254.47) = 22,
+        //   spacing floor(2760/22) = 125 mm, AsProv = 22 * 254.47 = 5598.3 mm2
         // NOTE: the 1.6 load factor is an app assumption (no D/L split in PileInput), not a cited page.
         val r = engine.designPileCap(
             PileCapInput(
@@ -192,27 +191,27 @@ class ACIPileFoundationTest {
         )
         assertClose(2760.0, r.capWidth, "capWidth")
         assertClose(2760.0, r.capLength, "capLength")
-        assertClose(750.0, r.capThickness, "capThickness")
+        assertClose(700.0, r.capThickness, "capThickness")
 
         assertTrue("punching passes at the selected thickness", r.punchingShearOk)
-        assertClose(1.15770, r.punchingShearStress, "punching stress")
-        assertClose(1.21250, r.punchingShearCapacity, "punching capacity")
+        assertClose(1.31574, r.punchingShearStress, "punching stress")
+        assertClose(1.35562, r.punchingShearCapacity, "punching capacity")
 
         assertTrue("beam shear passes at the selected thickness", r.beamShearOk)
-        assertClose(0.50891, r.beamShearStress, "beam shear stress")
-        assertClose(0.62462, r.beamShearCapacity, "beam shear capacity")
+        assertClose(0.63081, r.beamShearStress, "beam shear stress")
+        assertClose(0.69835, r.beamShearCapacity, "beam shear capacity")
 
-        assertClose(5084.0, r.flexuralReinforcement.requiredArea, "As required")
-        assertEquals(16, r.flexuralReinforcement.diameter)
-        assertEquals(106, r.flexuralReinforcement.spacing)
-        assertEquals(26, r.flexuralReinforcement.bars)
-        assertClose(5227.6, r.flexuralReinforcement.area, "As provided")
+        assertClose(5512.9, r.flexuralReinforcement.requiredArea, "As required")
+        assertEquals(18, r.flexuralReinforcement.diameter)
+        assertEquals(125, r.flexuralReinforcement.spacing)
+        assertEquals(22, r.flexuralReinforcement.bars)
+        assertClose(5598.3, r.flexuralReinforcement.area, "As provided")
         assertTrue(
             "provided steel must never fall below required",
             r.flexuralReinforcement.area >= r.flexuralReinforcement.requiredArea
         )
 
-        assertClose(5.7132, r.concreteVolume, "concrete volume")
+        assertClose(5.3323, r.concreteVolume, "concrete volume")  // 2.76*2.76*0.70
     }
 
     @Test

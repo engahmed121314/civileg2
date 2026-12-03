@@ -134,6 +134,8 @@ fun PileFoundationScreen(
 
     // ── Design code (ADR-002: per-code engine dispatch) ──
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
+    var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var calculatedCode by remember { mutableStateOf(defaultDesignCode()) }
 
     // ── Expandable sections ──
@@ -183,8 +185,22 @@ fun PileFoundationScreen(
             item {
                 DesignCodeSelectorRow(
                     selectedCode = selectedCode,
-                    onCodeSelected = { selectedCode = it }
+                    onCodeSelected = { code ->
+                        if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
+                            strengthNotice = Pair(selectedCode == DesignCode.ECP, fcu)
+                            fcu = ""
+                        }
+                        selectedCode = code
+                    }
                 )
+            }
+            strengthNotice?.let { n ->
+                item {
+                    AppText(
+                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
             }
 
             // ─── PILE TYPE & SOIL TYPE ────────────────────────────
@@ -356,7 +372,7 @@ fun PileFoundationScreen(
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PileInputField(fcu, stringResource(R.string.pile_fcu), { fcu = it }, Modifier.weight(1f))
+                            PileInputField(fcu, if (selectedCode == DesignCode.ECP) stringResource(R.string.pile_fcu) else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null }, Modifier.weight(1f))
                             PileInputField(fy, stringResource(R.string.pile_fy_cap), { fy = it }, Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(8.dp))

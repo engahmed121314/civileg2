@@ -400,8 +400,7 @@ class ECPPileFoundation : PileFoundationDesign {
         val capWidth = ceil((layout.extentX + Dp + 2 * edgeDist) / 50.0) * 50.0
         val capLength = ceil((layout.extentY + Dp + 2 * edgeDist) / 50.0) * 50.0
 
-        // 2. Cap thickness (CAP-THICK-1): start at max(spacing/3, 400 mm), an app starting value (no ECP 203-2025
-        // clause located for it), and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear (Eq 4-29)
+        // 2. Cap thickness (CAP-THICK-1): start at max(spacing/3, 400 mm), an app starting value, and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear (Eq 4-29)
         // pass; capped at 2500 mm, where the checks stay false and the result fails honestly.
         val minThickness = kotlin.math.max(spacing / 3.0, 400.0)
         val startThickness = ceil(minThickness / 50.0) * 50.0
@@ -419,9 +418,12 @@ class ECPPileFoundation : PileFoundationDesign {
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-beam (strut-and-tie) behaviour of a stocky cap is not checked; the beam-shear and flexure checks here assume a slender cap")
+        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-7-4 states strut-and-tie as the pile-cap model; the beam model is allowed when the pile-centre spacing exceeds 3 pile diameters (6-7-2-7-2-4)" +
+            (if (spacing > 3.0 * Dp) ": here the spacing is %.1f diameters, so the beam-shear and flexure checks below apply".format(spacing / Dp)
+             else ": here the spacing is %.1f diameters, so the beam model below does not apply and strut-and-tie is required".format(spacing / Dp)) +
+            "; main tension steel is spread over 1.5 pile diameters (6-7-2-7-1-4)")
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
-        notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
+        notes.add("Beam shear uses the pile-fraction rule of SBC 304-CR-18 13.4.2.5")
 
         // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
@@ -567,7 +569,7 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
-        val asMin = 0.0015 * b * d  // 0.15% minimum: app value, no ECP 203-2025 clause located for it
+        val asMin = 0.0015 * b * d  // 0.15% minimum: app value
         val asFinal = kotlin.math.max(asRequired, asMin)
 
         // Smallest diameter that fits at >= 100 mm spacing across the width; spacing capped at 250 mm
