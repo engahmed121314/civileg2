@@ -3606,4 +3606,27 @@
     <string name="frame_mtype_reason_geometry">span or section depth is missing</string>
     <string name="frame_mtype_note">Span is the length between the nodes, d is h - cover - 10 mm, and only rectangular sections are classified.</string>
     <string name="frame_mtype_span_d_fmt">Span decided by: L = %1$.0f mm (node to node, not the effective span) and d = %2$.0f mm (h - cover - 10 mm, an assumed bar diameter). A different effective span or d can change the 4.0 limit result.</string>
+    <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
+    <string name="frame_slender_title">Column slenderness (ECP 6-4-2, 6-4-4, 6-4-5)</string>
+    <string name="frame_slender_bracing_label">Braced or unbraced (whole frame)</string>
+    <string name="frame_slender_braced">Braced</string>
+    <string name="frame_slender_unbraced">Unbraced</string>
+    <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
+    <string name="frame_slender_assumptions">Ho is the length between the nodes. alpha is the column to beam stiffness ratio at each end from gross sections (1 at a fixed support, 10 at a pinned support). Where the code gives two He formulas the larger He is used and both are shown. Buckling in the frame plane only. The added moment (Eq. 6-36 on) and the relief of Tables 6-9a, 6-9b are not computed.</string>
+    <string name="frame_slender_member_fmt">Column %1$d</string>
+    <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
+    <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f mm, alpha at I = %2$.2f, alpha at J = %3$.2f</string>
+    <string name="frame_slender_he_braced_fmt">He = %1$.0f mm (Eq. 6-33) or %2$.0f mm (second formula, 6-4-5-1); used %3$.0f mm</string>
+    <string name="frame_slender_he_unbraced_fmt">He = %1$.0f mm (Eq. 6-34) or %2$.0f mm (second formula, 6-4-5-1); used %3$.0f mm</string>
+    <string name="frame_slender_lambda_fmt">lambda = He / t = %1$.0f / %2$.0f = %3$.1f (short limit %4$.0f, Table 6-7; maximum %5$.0f, Table 6-8)</string>
+    <string name="frame_slender_short">Short column</string>
+    <string name="frame_slender_slender">Slender column: the added moment applies (not computed on this page)</string>
+    <string name="frame_slender_not_permitted">Not permitted: lambda is more than the maximum of Table 6-8</string>
+    <string name="frame_slender_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_slender_reason_ecp_only">only available for the Egyptian code</string>
+    <string name="frame_slender_reason_not_concrete">not a concrete member</string>
+    <string name="frame_slender_reason_wall">the section is a wall, not a column</string>
+    <string name="frame_slender_reason_not_vertical">the column is not vertical</string>
+    <string name="frame_slender_reason_geometry">the column length is missing</string>
+    <string name="frame_slender_reason_alpha">no beam at a free end, so the stiffness ratio cannot be formed</string>
 </resources>

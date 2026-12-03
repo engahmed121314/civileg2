@@ -3613,4 +3613,27 @@
     <string name="frame_mtype_reason_geometry">البحر أو عمق المقطع غير متاح</string>
     <string name="frame_mtype_note">البحر هو الطول بين العقدتين، وd = h - الغطاء - 10 مم، وتُصنَّف المقاطع المستطيلة فقط.</string>
     <string name="frame_mtype_span_d_fmt">البحر المستخدم: L = %1$.0f مم (بين العقدتين، وليس البحر الفعال) وd = %2$.0f مم (h - الغطاء - 10 مم، قطر سيخ مفترض). اختلاف البحر الفعال أو d قد يغير نتيجة حد 4.0.</string>
+    <!-- Column slenderness (ECP 203-2025 6-4-2, 6-4-4, 6-4-5) -->
+    <string name="frame_slender_title">نحافة الأعمدة (كود 6-4-2، 6-4-4، 6-4-5)</string>
+    <string name="frame_slender_bracing_label">مقيد جانبيًا أم غير مقيد (للإطار كله)</string>
+    <string name="frame_slender_braced">مقيد جانبيًا</string>
+    <string name="frame_slender_unbraced">غير مقيد جانبيًا</string>
+    <string name="frame_slender_bracing_note">هذا مُدخل: اختبار الكود (معادلة 6-31a و6-31b) يحتاج جساءة حوائط التقييد وعدد الأدوار، والصفحة لا تُنمذجهما. الإطار غير المقيد يعطي طولًا فعالًا أكبر.</string>
+    <string name="frame_slender_assumptions">Ho هو الطول بين العقدتين. alpha هي نسبة جساءة العمود إلى جساءة الكمرات عند كل طرف من المقاطع الكلية (1 عند التثبيت الكامل، 10 عند المفصل). حيث يعطي الكود معادلتين لـ He يُستخدم الأكبر وتُعرض المعادلتان. الانبعاج في مستوى الإطار فقط. لا تُحسب العزم المضاف (معادلة 6-36 وما بعدها) ولا تخفيف الجدولين 6-9a و6-9b.</string>
+    <string name="frame_slender_member_fmt">العمود %1$d</string>
+    <string name="frame_slender_exempt">أكبر ضغط لا يزيد على 0.04 fcu Ac (البند 6-4-1 (ج)): لا تنطبق حدود النحافة في الجدولين 6-7 و6-8.</string>
+    <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f مم، alpha عند I = %2$.2f، alpha عند J = %3$.2f</string>
+    <string name="frame_slender_he_braced_fmt">He = %1$.0f مم (معادلة 6-33) أو %2$.0f مم (المعادلة الثانية، 6-4-5-1)؛ المستخدم %3$.0f مم</string>
+    <string name="frame_slender_he_unbraced_fmt">He = %1$.0f مم (معادلة 6-34) أو %2$.0f مم (المعادلة الثانية، 6-4-5-1)؛ المستخدم %3$.0f مم</string>
+    <string name="frame_slender_lambda_fmt">lambda = He / t = %1$.0f / %2$.0f = %3$.1f (حد العمود القصير %4$.0f، جدول 6-7؛ الحد الأقصى %5$.0f، جدول 6-8)</string>
+    <string name="frame_slender_short">عمود قصير</string>
+    <string name="frame_slender_slender">عمود نحيف: ينطبق العزم المضاف (غير محسوب في هذه الصفحة)</string>
+    <string name="frame_slender_not_permitted">غير مسموح: lambda أكبر من الحد الأقصى في جدول 6-8</string>
+    <string name="frame_slender_not_assessed">لم يُقيَّم: %1$s</string>
+    <string name="frame_slender_reason_ecp_only">متاح للكود المصري فقط</string>
+    <string name="frame_slender_reason_not_concrete">ليس عنصرًا خرسانيًا</string>
+    <string name="frame_slender_reason_wall">المقطع حائط وليس عمودًا</string>
+    <string name="frame_slender_reason_not_vertical">العمود غير رأسي</string>
+    <string name="frame_slender_reason_geometry">طول العمود غير متاح</string>
+    <string name="frame_slender_reason_alpha">لا توجد كمرة عند طرف حر، فلا يمكن تكوين نسبة الجساءة</string>
 </resources>
