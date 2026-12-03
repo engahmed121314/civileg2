@@ -158,6 +158,35 @@ class RetainingWallReportConsistencyTest {
     }
 
     @Test
+    fun `heel flexure row values the scheduled heel bars and names the minimum as the governor`() {
+        val r = ecpReportCase()
+        // Engine heel design, carried on the result (not recomputed here): Mu = 53.36 kNm/m,
+        // As(Mu) = 458 < As,min = 1111.5 -> required 1111.5 (minimum governs), provided 2 phi 28 = 1231.5.
+        val heel = r.safetyChecks.first { it.name == "Heel Flexure" }
+        assertEquals(1111.5, heel.limit, 0.01)
+        assertEquals(1231.5, heel.value, 0.01)
+        assertEquals("mm\u00B2/m", heel.unit)
+        assertTrue("1231.5 provided >= 1111.5 required", heel.isSafe)
+        val step8 = r.calculationSteps.first { it.stepNumber == 8 }
+        assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step8.status)
+        assertTrue("the step names the governor", step8.formulaWithValues.contains("minimum steel governs"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step8.formulaWithValues.contains("2\u00D828"))
+        assertFalse("no Greek capital phi (drops out of the PDF font)", step8.formulaWithValues.contains('\u03A6'))
+        assertTrue("heel row feeds the verdict", r.safetyChecks.first { it.name == "Heel Flexure" }.isSafe)
+    }
+
+    @Test
+    fun `heel flexure row exists for every code with its own required area`() {
+        for (c in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
+            val heel = r.safetyChecks.first { it.name == "Heel Flexure" }
+            assertTrue("required area carried by the $c engine", heel.limit > 0.0)
+            assertTrue("provided covers required ($c)", heel.value + 1e-6 >= heel.limit)
+            assertEquals("mm\u00B2/m", heel.unit)
+        }
+    }
+
+    @Test
     fun `stem anchorage stays not assessed for ACI and SBC until those clauses are computed`() {
         for (c in listOf(DesignCode.ACI, DesignCode.SBC)) {
             val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)

@@ -260,6 +260,7 @@ class ECPRetainingWall : RetainingWallDesign {
             stemDistributionRebar = distBars,
             toeMoment = toeMomentU, toeShear = toeShear, toeRebar = toeRebarStr,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
+            heelAs = heelAsFinal, heelAsFlexure = heelAs,
             safetyChecks = checks, codeNotes = notes
         )
     }
