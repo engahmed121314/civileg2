@@ -15,6 +15,7 @@
     <string name="home_strap_footing">القواعد الشداد</string>
     <string name="home_strap_footing_sub">تصميم القواعد عند حدود الجار</string>
     <string name="home_strip_sub">قاعدة مستمرة تحت حائط أو صف أعمدة</string>
+    <string name="home_raft_sub">لبشة تحت كامل مسطح المبنى</string>
     <string name="home_flat_slab">البلاطات المسطحة</string>
     <string name="home_flat_slab_sub">البلاطات المسطحة مع التيجان</string>
     <string name="home_waffle_slab">بلاطة Waffle</string>
