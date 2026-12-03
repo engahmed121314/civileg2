@@ -29,6 +29,41 @@ class CalculateElementBoqTest {
     }
 
     @Test
+    fun `retaining wall boq with the engine figure prints one designed steel row in tons`() {
+        // Saved-design path: the whole-wall schedule figure (e.g. 1640.82 kg for the 4 m ECP case at 8 m
+        // length) replaces the synthesized bar layout. steelItem labels its quantity ton: pass kg / 1000.
+        val items = useCase.calculateRetainingWallBoq(
+            wallLength = 8.0, totalHeight = 4.0, baseWidth = 2.0,
+            baseThickness = 400.0, stemTopThickness = 250.0, stemBottomThickness = 400.0,
+            mainRebarDia = 0.0, verticalRebarSpacing = 0.0,
+            prices = MaterialPrices(),
+            designedSteelKg = 1640.82, steelIsDesigned = true
+        )
+
+        val steelRows = items.filter { it.category == BoqCategory.REINFORCEMENT }
+        assertEquals("one steel row, not a synthesized bar layout", 1, steelRows.size)
+        assertEquals("RW_REINF_001", steelRows[0].itemId)
+        assertEquals("ton", steelRows[0].unit)
+        assertEquals("kg / 1000 because the label says ton", 1.64082, steelRows[0].quantity, 1e-9)
+        assertTrue(steelRows[0].description.contains("designed bars from the bar schedule"))
+        assertTrue("concrete still priced", items.any { it.category == BoqCategory.CONCRETE })
+    }
+
+    @Test
+    fun `retaining wall boq without the engine figure keeps the manual bar layout`() {
+        // Manual-entry path: dia and spacing are user inputs, not assumptions - unchanged behaviour.
+        val items = useCase.calculateRetainingWallBoq(
+            wallLength = 10.0, totalHeight = 4.0, baseWidth = 2.5,
+            baseThickness = 400.0, stemTopThickness = 200.0, stemBottomThickness = 300.0,
+            mainRebarDia = 16.0, verticalRebarSpacing = 150.0,
+            prices = MaterialPrices()
+        )
+        assertTrue(items.any { it.itemId == "RW_REINF_V_001" })
+        assertTrue(items.any { it.itemId == "RW_REINF_H_001" })
+        assertTrue(items.none { it.itemId == "RW_REINF_001" })
+    }
+
+    @Test
     fun `retaining wall project boq includes earth face waterproofing`() {
         val items = useCase.calculateRetainingWallBoq(
             wallLength = 10.0, totalHeight = 4.0, baseWidth = 2.5,

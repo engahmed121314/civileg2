@@ -225,23 +225,32 @@ class DesignRepository @Inject constructor(
         tankDao.insertTank(tank)
     }
 
-    suspend fun saveRetainingWallDesign(projectId: Long, name: String, result: CalculatorEngine.RetainingWallResult) {
-        // RetainingWallResult already contains fcu, fy, soilDensity, backfillAngle directly
+    suspend fun saveRetainingWallDesign(projectId: Long, name: String, result: CalculatorEngine.RetainingWallResult,
+                                        wallLengthM: Double = 1.0, scheduleSteelKg: Double = 0.0) {
+        // RetainingWallResult already contains fcu, fy, soilDensity, backfillAngle directly.
+        // wallLengthM and scheduleSteelKg let the BOQ page quote the same whole-wall designed figure the
+        // screen, PDF and BOQ card show; records saved before this carry neither and fall back.
         val inputData = JSONObject().apply {
             put("fcu", result.fcu)
             put("fy", result.fy)
             put("height", result.height)
             put("stemThickness", result.stemThickness)
             put("baseWidth", result.baseWidth)
-            put("baseThickness", 500.0)
+            put("baseThickness", result.baseThicknessMm)
             put("soilDensity", result.soilDensity)
             put("backfillAngle", result.backfillAngle)
+            put("wallLengthM", wallLengthM)
+            if (scheduleSteelKg > 0.0) put("scheduleSteelKg", scheduleSteelKg)
+            // Records saved before this flag carry a steel figure of unknown basis (and a hardcoded 500 mm base
+            // thickness). From here on the basis is recorded: the RW steel sums designed bars - the bar schedule
+            // when it could be built, otherwise the stem main bars per m run (partial, not the whole wall).
+            put("steelBasis", if (scheduleSteelKg > 0.0) "designed_bars_schedule" else "designed_stem_bars_per_m_partial")
         }.toString()
         saveGeneralDesign(projectId, DesignType.RETAINING_WALL, name, result.isSafe, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
         
         val wall = RetainingWall(
             projectId = projectId, height = result.height, stemThickness = result.stemThickness,
-            baseWidth = result.baseWidth, baseThickness = 500.0,
+            baseWidth = result.baseWidth, baseThickness = result.baseThicknessMm,
             reinforcement = result.stemReinforcement.barString,
             concreteVolume = result.concreteVolume, steelWeight = result.steelWeight, cost = result.cost,
             utilizationRatio = result.utilizationRatio

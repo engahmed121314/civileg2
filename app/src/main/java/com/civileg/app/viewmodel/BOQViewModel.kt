@@ -82,10 +82,13 @@ class BOQViewModel @Inject constructor(
         }
 
         // خطة بديلة: استخدم القيم المجمعة المخزنة
+        // A retaining wall's stored totals are per m run (the design is per metre); the row must say so,
+        // otherwise a per-metre figure reads as the whole wall's quantity.
+        val perScope = if (design.type == com.civileg.app.db.DesignType.RETAINING_WALL) " (per m run)" else ""
         if (design.concreteVolume > 0) {
             items += BoqItem(
                 itemId = "${typeLabel}_CONC_001",
-                description = "${design.name} — Concrete",
+                description = "${design.name} — Concrete$perScope",
                 category = BoqCategory.CONCRETE,
                 unit = "m³",
                 quantity = design.concreteVolume,
@@ -95,7 +98,7 @@ class BOQViewModel @Inject constructor(
         if (design.steelWeight > 0) {
             items += BoqItem(
                 itemId = "${typeLabel}_REINF_001",
-                description = "${design.name} — Reinforcement Steel",
+                description = "${design.name} — Reinforcement Steel$perScope",
                 category = BoqCategory.REINFORCEMENT,
                 unit = "ton",
                 quantity = steelKgToTons(design.steelWeight),
@@ -328,23 +331,25 @@ class BOQViewModel @Inject constructor(
                     } else emptyList()
                 }
                 com.civileg.app.db.DesignType.RETAINING_WALL -> {
-                    val wallLength = input.optDouble("wallLength", input.optDouble("L", 0.0))
-                    val totalHeight = input.optDouble("totalHeight", input.optDouble("H", 0.0))
-                    val baseWidth = input.optDouble("baseWidth", input.optDouble("B", 0.0))
-                    val baseThickness = input.optDouble("baseThickness", input.optDouble("tb", 0.0))
-                    val stemTopT = input.optDouble("stemTopThickness", input.optDouble("tt", 0.0))
-                    val stemBotT = input.optDouble("stemBottomThickness", input.optDouble("tb2", 0.0))
-                    val mainDia = input.optDouble("mainRebarDia", input.optDouble("d1", 16.0))
-                    val vertSp = input.optDouble("verticalRebarSpacing", input.optDouble("s1", 200.0))
-                    val horDia = input.optDouble("horizontalRebarDia", input.optDouble("d2", 12.0))
-                    val horSp = input.optDouble("horizontalRebarSpacing", input.optDouble("s2", 200.0))
-                    val excDepth = input.optDouble("excavationDepth", 0.0)
-                    val backfillLen = input.optDouble("backfillLength", input.optDouble("bfl", 0.0))
-                    if (wallLength > 0 && totalHeight > 0 && baseWidth > 0 && baseThickness > 0) {
+                    // Steel comes only from the saved engine result: the whole-wall bar-schedule figure the
+                    // retaining wall page, its PDF and its BOQ card show (saved with the design). Synthesizing
+                    // bars from assumed defaults (dia 16 @ 200) here showed steel the engine never designed.
+                    // Geometry comes from the saved result JSON; records saved before wallLengthM /
+                    // scheduleSteelKg existed fall through to the aggregate fallback.
+                    val resHeight = results?.optDouble("height", 0.0) ?: 0.0
+                    val resBaseWidth = results?.optDouble("baseWidth", 0.0) ?: 0.0      // mm
+                    val resBaseThk = results?.optDouble("baseThicknessMm", 0.0) ?: 0.0  // mm
+                    val resStemBot = results?.optDouble("stemThickness", 0.0) ?: 0.0    // mm
+                    val resStemTop = results?.optDouble("stemTopThicknessMm", resStemBot) ?: resStemBot
+                    val wallLen = input.optDouble("wallLengthM", 0.0)
+                    val scheduleKg = input.optDouble("scheduleSteelKg", 0.0)
+                    val steelDesigned = results?.optBoolean("steelIsDesigned", false) ?: false
+                    if (resHeight > 0 && resBaseWidth > 0 && resBaseThk > 0 && wallLen > 0 && scheduleKg > 0) {
                         calculateElementBoq.calculateRetainingWallBoq(
-                            wallLength, totalHeight, baseWidth, baseThickness,
-                            stemTopT, stemBotT, mainDia, vertSp,
-                            horDia, horSp, prices, excDepth, backfillLen
+                            wallLen, resHeight, resBaseWidth / 1000.0, resBaseThk,
+                            resStemTop, resStemBot, 0.0, 0.0,
+                            0.0, 0.0, prices, 0.0, 0.0,
+                            designedSteelKg = scheduleKg, steelIsDesigned = steelDesigned
                         )
                     } else emptyList()
                 }
