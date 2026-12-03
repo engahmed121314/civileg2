@@ -3632,6 +3632,14 @@ object PdfDrawingGenerator {
 
         // Lintel zone: the wall strip above the opening, from the opening head to the wall top
         val lintelH = if (lintelDepth > 0.0) lintelDepth else (wallHeight - openingFromBase - openingHeight)
+        // Lintel bars are anchored into the piers either side of the opening, not stopped at the reveal:
+        // anchorage = min(pier width, 40*db) each side.
+        val anchorageMm = if (lintelBarCount > 0 && lintelBarDia > 0.0)
+            minOf(
+                offset.coerceAtLeast(0.0),
+                (wallLength - offset - openingWidth).coerceAtLeast(0.0),
+                40.0 * lintelBarDia
+            ) else 0.0
         if (lintelBarCount > 0 && lintelBarDia > 0.0) {
             val barY = oT - ((cover + maxOf(stirrupDia, 0.0) + lintelBarDia / 2.0) * sc).toFloat().coerceAtLeast(0f)
             // stirrups at the engine spacing over the opening width
@@ -3644,7 +3652,8 @@ object PdfDrawingGenerator {
                     x += step
                 }
             }
-            canvas.drawLine(oL, barY, oL + oW, barY, rebarP)
+            val anch = (anchorageMm * sc).toFloat()
+            canvas.drawLine(oL - anch, barY, oL + oW + anch, barY, rebarP)
         }
 
         // Dimensions: two rows below the wall (offset, then overall length); sizes inside/right so nothing overprints
@@ -3666,7 +3675,17 @@ object PdfDrawingGenerator {
         canvas.drawRect(bx, secT, bx + bW2, secT + hH2, outlineP)
         val cv = (cover * sc2).toFloat()
         if (stirrupDia > 0.0) {
-            canvas.drawRect(bx + cv, secT + cv, bx + bW2 - cv, secT + hH2 - cv, createPaint(STIRRUP, 2f))
+            val sx0 = bx + cv; val sx1 = bx + bW2 - cv
+            val sy0 = secT + cv; val sy1 = secT + hH2 - cv
+            canvas.drawRect(sx0, sy0, sx1, sy1, createPaint(STIRRUP, 2f))
+            // Inner legs: the engine designed stirrupLegs legs, so the section draws them.
+            if (stirrupLegs > 2 && sx1 > sx0) {
+                val legP = createPaint(STIRRUP, 1.5f)
+                for (i in 1 until (stirrupLegs - 1)) {
+                    val lx = sx0 + (sx1 - sx0) * i / (stirrupLegs - 1)
+                    canvas.drawLine(lx, sy0, lx, sy1, legP)
+                }
+            }
         }
         if (lintelBarCount > 0 && lintelBarDia > 0.0) {
             val r = (lintelBarDia / 2.0 * sc2).toFloat().coerceAtLeast(3f)
@@ -3689,6 +3708,7 @@ object PdfDrawingGenerator {
         if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
+        if (anchorageMm > 0.0) row("Lintel bars anchored ${anchorageMm.toInt()} mm into each pier")
         if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
         if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
         if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
