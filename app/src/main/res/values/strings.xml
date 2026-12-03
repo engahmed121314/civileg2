@@ -3498,7 +3498,7 @@
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_open">Open</string>
     <string name="frame_load_case">Load case</string>
-    <string name="frame_unknown_load_case_format">Load case "%1$s" is not DL, LL or WL, so the frame cannot be solved. Set it to:</string>
+    <string name="frame_unknown_load_case_format">Load case \"%1$s\" is not DL, LL or WL, so the frame cannot be solved. Set it to:</string>
     <string name="frame_governing_moment">Moment governed by: %1$s</string>
     <string name="frame_governing_shear">Shear governed by: %1$s</string>
     <string name="frame_governing_axial">Axial force governed by: %1$s</string>
@@ -3570,7 +3570,7 @@
     <string name="frame_slender_braced">Braced</string>
     <string name="frame_slender_unbraced">Unbraced</string>
     <string name="frame_slender_bracing_note">This is an input: the code test (Eq. 6-31a, 6-31b) needs the stiffness of the bracing walls and the number of storeys, which this page does not model. Unbraced gives the larger effective length.</string>
-    <string name="frame_slender_assumptions">Ho is the length between the nodes. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\\'s rules, not the code\\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
+    <string name="frame_slender_assumptions">Ho is the length between the nodes. alpha is the column to beam stiffness ratio at each end (Eq. 6-35: column Ec Ic / Ho over beam Ec Ib / Lb, gross sections), kept between 1 and 10, with a pinned support at 10 and a fixed support at 1; that range is our reading of the clause. A beam released at the joint counts as zero and a pinned far end is not halved: these are the app\'s rules, not the code\'s. Tables 6-10a and 6-10b are an alternative the page does not use. Buckling in the frame plane only. The added moment and the relief of Tables 6-9a, 6-9b are not part of this card.</string>
     <string name="frame_slender_member_fmt">Column %1$d</string>
     <string name="frame_slender_exempt">Largest compression is not more than 0.04 fcu Ac (6-4-1 (c)): the slenderness limits of Tables 6-7 and 6-8 do not apply.</string>
     <string name="frame_slender_ho_alpha_fmt">Ho = %1$.0f mm, alpha at I = %2$.2f, alpha at J = %3$.2f</string>
