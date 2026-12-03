@@ -13,8 +13,8 @@ import kotlin.math.roundToInt
 /**
  * The stirrup steel weight of designBeam follows the leg count of the design.
  * ECP, b = 600, h = 600, cover 40 (CalculatorEngine ECP cover): clear width and height 520 mm.
- * 4 legs (b >= 400, ECP 4-2-2-1-6): one stirrup = 2 x (520 + 520) + (4 - 2) x 520 = 3120 mm (2 legs: 2080 mm).
- * weight = n x 3.120 m x (pi/4 x dia^2) x 7850 / 1e6, n = max(5, round(span / spacing) + 1), dia and spacing from the result.
+ * 4 legs (b >= 400, ECP 4-2-2-1-6): one stirrup = 2 x (520 + 520) + (4 - 2) x 520 + 100 hook allowance = 3220 mm (2 legs: 2180 mm).
+ * weight = n x 3.220 m x (pi/4 x dia^2) x 7850 / 1e6, n = max(5, round(span / spacing) + 1), dia and spacing from the result.
  */
 class BeamStirrupLegsWeightTest {
     private val engine = CalculatorEngine(mockk(relaxed = true))
@@ -26,8 +26,8 @@ class BeamStirrupLegsWeightTest {
         )
         assertEquals(4, r.stirrups.numLegs)
         val n = max(5, (r.span / (r.stirrups.spacing / 1000.0)).roundToInt() + 1)
-        val expected = n * 3.120 * (PI / 4.0 * r.stirrups.diameter * r.stirrups.diameter) * 7850.0 / 1e6
+        val expected = n * 3.220 * (PI / 4.0 * r.stirrups.diameter * r.stirrups.diameter) * 7850.0 / 1e6
         assertEquals(expected, r.stirrups.weightKg, expected * 1e-6)
-        assertTrue(r.stirrups.weightKg > n * 2.080 * (PI / 4.0 * r.stirrups.diameter * r.stirrups.diameter) * 7850.0 / 1e6)
+        assertTrue(r.stirrups.weightKg > n * 2.180 * (PI / 4.0 * r.stirrups.diameter * r.stirrups.diameter) * 7850.0 / 1e6)
     }
 }

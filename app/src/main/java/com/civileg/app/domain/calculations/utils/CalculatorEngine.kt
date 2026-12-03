@@ -1763,9 +1763,10 @@ class CalculatorEngine @Inject constructor(
 
         // Length of one stirrup set: outer closed stirrup perimeter plus (legs - 2) straight internal legs of clear height h - 2 cover
         // (same internal-leg rule as CalculateElementBoq.calculateStirrupsWeight). Hooks are not added here.
-        // Hand calc, b 600, h 600, cover 40, 4 legs: 2 x (520 + 520) + 2 x 520 = 3120 mm; the old 2-leg-only length was 2080 mm (33% short).
+        // Hand calc, b 600, h 600, cover 40, 4 legs: 2 x (520 + 520) + 2 x 520 + 100 hook = 3220 mm; the old length was 2080 mm.
         val internalLegsMm = (shearRes.numLegs - 2).coerceAtLeast(0) * (height - 2 * cover)
-        val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm) / 1000.0
+        // Flat 100 mm hook allowance per stirrup, the same as CalculateElementBoq.calculateStirrupsWeight (one convention for the card and the BOQ).
+        val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
         val numStirrups = max(5, (span / (stirrupSpacing / 1000.0)).roundToInt() + 1)
         val singleStirrupWeight = stirrupPerimeter * (PI / 4.0 * stirrupDia * stirrupDia) * 7850.0 / 1e6
         val stirrupWeight = numStirrups * singleStirrupWeight
