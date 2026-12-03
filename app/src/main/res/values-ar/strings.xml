@@ -196,7 +196,7 @@
     <string name="export_excel">تصدير Excel</string>
     <string name="load">الحمل (kN)</string>
     <string name="fcu">fcu (MPa)</string>
-    <string name="fy">fy (MPa)</string>
+    <string name="fy">fy (ميجاباسكال)</string>
     <string name="col_width">العرض (m)</string>
     <string name="col_depth">العمق (m)</string>
     <string name="width">العرض (m)</string>
@@ -667,7 +667,7 @@
     <string name="pile_lateral_load">حمل جانبي (kN)</string>
     <string name="pile_moment_load">عزم (kN.m)</string>
     <string name="pile_materials_section">خصائص المواد</string>
-    <string name="pile_fcu">fcu (MPa)</string>
+    <string name="pile_fcu">fcu (ميجاباسكال)</string>
     <string name="pile_fy_cap">fy للقاعدة (MPa)</string>
     <string name="pile_fy_pile">fy للخازوق (MPa)</string>
     <string name="pile_soil_params_section">بارامترات التربة</string>
@@ -751,9 +751,9 @@
     <string name="fs_drop_size_x">عرض السقوط X (مم)</string>
     <string name="fs_drop_size_y">طول السقوط Y (مم)</string>
     <string name="fs_materials_section">خصائص المواد</string>
-    <string name="fs_fcu">f\'cu (MPa)</string>
+    <string name="fs_fcu">f\'cu (ميجاباسكال)</string>
     <string name="fs_fc">f\'c (ميجاباسكال)</string>
-    <string name="fs_fy">fy (MPa)</string>
+    <string name="fs_fy">fy (ميجاباسكال)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>
     <string name="fs_floor_finish">تشطيبات (kN/m²)</string>
@@ -838,11 +838,11 @@
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
     <string name="sw_materials_section">خصائص المواد</string>
-    <string name="sw_fcu">f\'cu (MPa)</string>
+    <string name="sw_fcu">f\'cu (ميجاباسكال)</string>
     <string name="sw_fc_cyl">f\'c أسطوانة (MPa)</string>
-    <string name="wo_fc_cylinder">f\'c (cylinder) (MPa)</string>
-    <string name="sw_fy">fy (MPa)</string>
-    <string name="sw_fyv">fyv (MPa)</string>
+    <string name="wo_fc_cylinder">f\'c (أسطوانة) (ميجاباسكال)</string>
+    <string name="sw_fy">fy (ميجاباسكال)</string>
+    <string name="sw_fyv">fyv (ميجاباسكال)</string>
     <string name="sw_cover">الغطاء (مم)</string>
     <string name="sw_coupling_section">كمرة الربط (Coupling)</string>
     <string name="sw_clear_span">البحر الصافي (مم)</string>
@@ -2089,7 +2089,7 @@
     <string name="qc_rebar_section_inputs">بيانات التسليح</string>
     <string name="qc_rebar_bar_diameter">قطر السيخ (مم)</string>
     <string name="qc_rebar_num_bars">عدد الأسياخ</string>
-    <string name="qc_rebar_fy">fy (MPa)</string>
+    <string name="qc_rebar_fy">fy (ميجاباسكال)</string>
     <string name="qc_rebar_cover">الغطاء (مم)</string>
     <string name="qc_rebar_beam_width">عرض الكمرة (مم)</string>
     <string name="qc_rebar_effective_depth">العمق الفعال d (مم)</string>
@@ -3158,7 +3158,7 @@
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
     <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ⁦ECP 203-2025⁩</string>
-    <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (MPa)</string>
+    <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
     <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم وهو غير مقيّم في هذه الصفحة.</string>
     <string name="slab_price_concrete">سعر المتر المكعب من الخرسانة (اختياري)</string>
