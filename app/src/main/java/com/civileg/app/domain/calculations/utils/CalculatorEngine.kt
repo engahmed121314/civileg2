@@ -1773,7 +1773,9 @@ class CalculatorEngine @Inject constructor(
         val internalLegsMm = (shearRes.numLegs - 2).coerceAtLeast(0) * (height - 2 * cover)
         // Flat 100 mm hook allowance per stirrup, the same as CalculateElementBoq.calculateStirrupsWeight (one convention for the card and the BOQ).
         val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
-        val numStirrups = max(5, (span / (stirrupSpacing / 1000.0)).roundToInt() + 1)
+        // Same count the beam sheet schedules (BeamStirrupLayout): support zone span/4 each end plus the middle. This path designs one
+        // spacing for the whole span, so both zone spacings are stirrupSpacing and no zone length is passed (span/4 default).
+        val numStirrups = BeamStirrupLayout.count(span * 1000.0, 0.0, stirrupSpacing, stirrupSpacing)
         val singleStirrupWeight = stirrupPerimeter * (PI / 4.0 * stirrupDia * stirrupDia) * 7850.0 / 1e6
         val stirrupWeight = numStirrups * singleStirrupWeight
 

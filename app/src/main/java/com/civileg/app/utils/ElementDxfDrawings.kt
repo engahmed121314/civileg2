@@ -262,8 +262,9 @@ object ElementDxfDrawings {
         if (topCount > 0 && topDiaMm > 0.0) {
             shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = split2?.totalCutMm ?: barLen, stock = split2)
         }
-        val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
-        val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
+        // Same count as the weight card: one function (BeamStirrupLayout), not a second formula.
+        val nSup = com.civileg.app.domain.calculations.utils.BeamStirrupLayout.supportCount(spanMm, supportZoneMm, sSup)
+        val nMid = com.civileg.app.domain.calculations.utils.BeamStirrupLayout.midCount(spanMm, supportZoneMm, sMid)
         shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
             Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
