@@ -3609,7 +3609,8 @@
     <string name="frame_mtype_not_assessed">لم يُقيَّم: %1$s</string>
     <string name="frame_mtype_reason_ecp_only">متاح للكود المصري فقط</string>
     <string name="frame_mtype_reason_not_concrete">ليس عنصرًا خرسانيًا</string>
-    <string name="frame_mtype_reason_brace">العناصر المائلة لا تُصنَّف</string>
+    <string name="frame_mtype_reason_brace">العناصر المائلة لا تُصنَّف: التصنيف يعمل على محاور المقطع نفسه، ومحاور العنصر المائل لا تطابق محاور الرسم</string>
     <string name="frame_mtype_reason_geometry">البحر أو عمق المقطع غير متاح</string>
     <string name="frame_mtype_note">البحر هو الطول بين العقدتين، وd = h - الغطاء - 10 مم، وتُصنَّف المقاطع المستطيلة فقط.</string>
+    <string name="frame_mtype_span_d_fmt">البحر المستخدم: L = %1$.0f مم (بين العقدتين، وليس البحر الفعال) وd = %2$.0f مم (h - الغطاء - 10 مم، قطر سيخ مفترض). اختلاف البحر الفعال أو d قد يغير نتيجة حد 4.0.</string>
 </resources>
