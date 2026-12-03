@@ -3546,4 +3546,7 @@
     <string name="site_n_fill">Ground is below formation level in part of the area: %1$s m3 of fill, not counted as backfill.</string>
     <!-- The footing sheet needs the inputs the design was calculated from; a design opened from storage carries none. -->
     <string name="footing_drawing_needs_solved_inputs">This drawing needs the inputs this design was calculated from, and this design was opened without them. Recalculate to draw it.</string>
+    <string name="frame_pill_save">Save</string>
+    <string name="frame_pill_open">Open</string>
+    <string name="frame_pill_templates">Templates</string>
 </resources>

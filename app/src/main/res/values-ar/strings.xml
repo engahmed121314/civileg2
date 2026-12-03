@@ -3553,4 +3553,7 @@
     <string name="site_n_fill">الأرض أقل من منسوب التأسيس في جزء من المساحة: %1$s م٣ ردم لا يُحسب ضمن الردم.</string>
     <!-- The footing sheet needs the inputs the design was calculated from; a design opened from storage carries none. -->
     <string name="footing_drawing_needs_solved_inputs">لم يُرسم الشكل: يحتاج الرسم إلى المدخلات التي حُسب عليها التصميم، وهذا التصميم مفتوح بدونها. أعد الحساب ليُرسم.</string>
+    <string name="frame_pill_save">حفظ</string>
+    <string name="frame_pill_open">فتح</string>
+    <string name="frame_pill_templates">قوالب</string>
 </resources>
