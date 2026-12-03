@@ -26,7 +26,7 @@ class SeismicDxfSheetTest {
         assertTrue(dxf.contains("V=246.0 kN"))
         assertTrue(dxf.contains("F5=82.0 kN"))
         assertTrue(dxf.contains("T1=0.572 s, Sd=0.0492 g"))
-        assertTrue(dxf.contains("H=15.0 m"))
+        assertTrue(dxf.contains("H = 15.0 m"))
         assertTrue(dxf.contains("STATUS: PRELIMINARY - NOT FULLY CHECKED"))
         assertTrue(dxf.contains("FLOOR SCHEDULE"))
         assertFalse(dxf.contains("PASS"))
