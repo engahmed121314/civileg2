@@ -72,7 +72,9 @@ data class PileReinforcementResult(
     /** True when the ECP 0.5% floor governed the design: an app value, not a code clause; the page says so in its notes. */
     val minRatioApplied: Boolean = false,
     /** ECP 203-2025 3-2-1-2 case (ب) eccentricity brace on the material factors (gamma_c = 1.5 x brace, gamma_s = 1.15 x brace). 1.0 on the other codes, at Pu = 0 and at e/t >= 0.5. */
-    val gammaBrace: Double = 1.0
+    val gammaBrace: Double = 1.0,
+    /** How much the case-(ب) brace raised the shaft steel demand versus the flat factors, in per cent; null when the brace is 1.0 or the flat demand was zero (no meaningful percentage). */
+    val steelDemandIncreasePct: Double? = null
 ) {
     val barString: String
         get() = if (longitudinalBars > 0) {

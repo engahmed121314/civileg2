@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.PileInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -34,6 +35,7 @@ class ECPPileGammaCaseBTest {
         val r = engine.designPileReinforcement(input, 2000.0, 300.0)
         assertEquals(1.0666667, r.gammaBrace, 1e-6)
         assertEquals(2059.73, r.requiredLongitudinalArea, 0.5)
+        assertEquals(16.22, r.steelDemandIncreasePct!!, 0.01)
         assertEquals(7, r.longitudinalBars)
         assertEquals(20, r.longitudinalDiameter)
     }
@@ -44,6 +46,7 @@ class ECPPileGammaCaseBTest {
         val atFloor = engine.designPileReinforcement(input, 2000.0, 50.0)   // e = 25 mm, e/t = 0.05
         assertEquals(1.15, floored.gammaBrace, 1e-9)
         assertEquals(1.15, atFloor.gammaBrace, 1e-9)
+        assertNull(floored.steelDemandIncreasePct)  // the flat demand is zero, so no percentage
         assertEquals(atFloor.requiredLongitudinalArea, floored.requiredLongitudinalArea, 1e-9)
         assertEquals(atFloor.longitudinalArea, floored.longitudinalArea, 1e-9)
     }
@@ -51,6 +54,7 @@ class ECPPileGammaCaseBTest {
     @Test fun noAxialKeepsTheFlatFactors() {
         val r = engine.designPileReinforcement(input, 0.0, 300.0)
         assertEquals(1.0, r.gammaBrace, 1e-12)
+        assertNull(r.steelDemandIncreasePct)
         assertEquals(1772.23, r.requiredLongitudinalArea, 0.5)
     }
 
@@ -58,6 +62,7 @@ class ECPPileGammaCaseBTest {
         // e = 600 mm, e/t = 1.2: the brace bottoms out at 1.0 and the old flat numbers stand.
         val r = engine.designPileReinforcement(input, 500.0, 300.0)
         assertEquals(1.0, r.gammaBrace, 1e-12)
+        assertNull(r.steelDemandIncreasePct)
         assertEquals(1772.23, r.requiredLongitudinalArea, 0.5)
     }
 }

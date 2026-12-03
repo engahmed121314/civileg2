@@ -154,11 +154,20 @@ class ECPPileFoundation : PileFoundationDesign {
         if (pileReinforcement.minRatioApplied) codeNotes.add(
             "Pile longitudinal minimum 0.5% of the gross section applied: an app value, not an ECP 203-2025 clause"
         )
-        // The shaft material factors carry the 3-2-1-2 case (ب) eccentricity brace; the page says what was applied.
+        // The shaft material factors carry the 3-2-1-2 case (ب) eccentricity brace; the page says what
+        // was applied and what it costs, as a code-required quantity increase, not a defect.
         if (pileReinforcement.gammaBrace > 1.0) {
+            val costText = when {
+                pileReinforcement.steelDemandIncreasePct != null ->
+                    "That is +%.1f%% more shaft steel demand on this pile than the flat factors: a quantity and cost increase the code requires, not a defect.".format(pileReinforcement.steelDemandIncreasePct)
+                pileReinforcement.minRatioApplied ->
+                    "The minimum steel already governs this pile, so the provided bars do not move."
+                else ->
+                    "The shaft now needs steel above the minimum where the flat factors needed none."
+            }
             codeNotes.add(
-                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat".format(
-                    1.5 * pileReinforcement.gammaBrace, 1.15 * pileReinforcement.gammaBrace, pileReinforcement.gammaBrace
+                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
+                    1.5 * pileReinforcement.gammaBrace, 1.15 * pileReinforcement.gammaBrace, pileReinforcement.gammaBrace, costText
                 )
             )
         } else {
@@ -981,6 +990,12 @@ class ECPPileFoundation : PileFoundationDesign {
         val steelDemand = (abs(Mu) - concreteCapacity * leverArm / 2.0).coerceAtLeast(0.0)
         val asRequired = steelDemand / (fy / gammaS * leverArm)
 
+        // The same demand under the flat factors, so the page can say what the brace costs in steel.
+        val steelDemandFlat = (abs(Mu) - 0.45 * fcu * Ag / GAMMA_C * leverArm / 2.0).coerceAtLeast(0.0)
+        val asRequiredFlat = steelDemandFlat / (fy / GAMMA_S * leverArm)
+        val steelDemandIncreasePct = if (gammaBrace > 1.0 && asRequiredFlat > 0.0)
+            (asRequired - asRequiredFlat) / asRequiredFlat * 100.0 else null
+
         // Minimum reinforcement: app value 0.5% Ag (not a located ECP clause)
         val asMin = MIN_LONGITUDINAL_RATIO * Ag
 
@@ -1021,7 +1036,8 @@ class ECPPileFoundation : PileFoundationDesign {
             isSafe = isSafe,
             ratio = ratio,
             minRatioApplied = asRequired < asMin,
-            gammaBrace = gammaBrace
+            gammaBrace = gammaBrace,
+            steelDemandIncreasePct = steelDemandIncreasePct
         )
     }
 
