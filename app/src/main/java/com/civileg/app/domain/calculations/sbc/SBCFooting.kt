@@ -282,8 +282,17 @@ class SBCFooting : FootingDesign {
     }
 
     override fun calculateFootingReinforcement(fcu: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection): ReinforcementResult {
-        // ── InputGuard (ADR-010) ──
         InputGuard.positive("fcu", fcu)
+        return flexureAtFc(0.8 * fcu, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction)
+    }
+
+    /** Same flexure design with f'c (cylinder) entered directly: no conversion from fcu is applied. */
+    fun calculateFootingReinforcementFc(fcPrime: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection): ReinforcementResult =
+        flexureAtFc(fcPrime, fy, footingWidth, footingLength, effectiveDepth, designMoment, direction)
+
+    private fun flexureAtFc(fcPrime: Double, fy: Double, footingWidth: Double, footingLength: Double, effectiveDepth: Double, designMoment: Double, direction: FootingDirection): ReinforcementResult {
+        // ── InputGuard (ADR-010) ──
+        InputGuard.positive("fcPrime", fcPrime)
         InputGuard.positive("fy", fy)
         InputGuard.positive("footingWidth", footingWidth)
         InputGuard.positive("footingLength", footingLength)
@@ -300,14 +309,14 @@ class SBCFooting : FootingDesign {
         val d = effectiveDepth
         
         // ACI/SBC: K = Mu / (f'c × b × d²) where f'c = 0.8 × fcu
-        val fc_prime = 0.8 * fcu  // SBC 304 follows ACI: f'c = 0.8 x fcu
+        val fc_prime = fcPrime
         // FIX: Use proper ACI Rn-ρ method consistently (no hybrid ECP/ACI mixing)
         // Rn = Mu / (φ × b × d²)   — ACI 318 §22.2
         val phiFlexure = 0.90  // φ for flexure (tension-controlled)
         val Rn = Mu / (phiFlexure * b * d * d)
         
         // ρ = (0.85×f'c/fy) × (1 - √(1 - 2Rn/(0.85×f'c)))   — ACI equation
-        val fc = 0.8 * fcu  // f'c = 0.8 × fcu
+        val fc = fcPrime
         val beta1 = if (fc <= 28.0) 0.85 else max(0.65, 0.85 - 0.05 * (fc - 28.0) / 7.0)
         val rho_bal = 0.85 * beta1 * (fc / fy) * (0.003 / (0.003 + fy / 200000.0))
         val Rn_max = 0.85 * beta1 * (fc / fy) * rho_bal * fy * (1.0 - 0.5 * rho_bal * fy / (0.85 * fc)) / phiFlexure
