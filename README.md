@@ -86,7 +86,7 @@ prompt inside the app can be dismissed with *Not now*, and the same link stays a
 | **Beam Design** | Simply supported, fixed, cantilever & roller-hinged beams — moment/shear diagrams, deflection checks, full reinforcement calculations |
 | **Column Design** | Short & slender columns — effective length (K), axial + uniaxial/biaxial bending (Bresler + load contour), P-M interaction diagrams, circular & rectangular cross-sections |
 | **Slab Design** | One-way & two-way solid, ribbed (hollow block) & waffle on the slabs page; flat slab and post-tensioned slabs have dedicated pages — deflection checks |
-| **Footing Design** | Isolated, combined, strap, strip & pile cap — SBC bearing pressure with eccentricity, punching shear, one-way shear, reinforcement detailing |
+| **Footing Design** | Isolated, combined, strap, strip, raft & pile cap — SBC bearing pressure with eccentricity, punching shear, one-way shear, reinforcement detailing |
 | **Retaining Wall** | Cantilever walls — Rankine earth pressure, surcharge, water table, sliding/overturning/bearing safety checks, stem/toe/heel reinforcement |
 | **Staircase Design** | Straight & dog-leg stairs — waist slab on slope, comfort formula (2R+G), main+distribution reinforcement, shear stirrups, deflection |
 | **Water Tank Design** | Rectangular & circular (ground/elevated/underground) — hydrostatic analysis, hoop tension, crack-width checks, uplift, water-retaining minimums |
@@ -118,7 +118,7 @@ prompt inside the app can be dismissed with *Not now*, and the same link stays a
 | **Bill of Quantities (BOQ)** | Auto quantity takeoff (concrete/steel/formwork/excavation) — 40+ material prices, 8 currencies |
 | **Scientific Calculator** | Engineering calculator with trig & logarithmic functions |
 | **Unit Converter** | Length, area, volume, weight, force, pressure/stress, moment |
-| **Rebar Inventory** | 16 diameters × 5 grades — weight/cost + cutting optimization |
+| **Rebar Inventory** | 14 diameters — weight/development/lap/schedule/crack-width tools |
 | **PDF Export** | Professional reports with Arabic text support + engineering drawings |
 | **CSV Export** | Spreadsheet-compatible data export |
 | **Design Archive** | Save & organize past projects with results and safety status |
@@ -130,7 +130,7 @@ prompt inside the app can be dismissed with *Not now*, and the same link stays a
 | Code | Standards | Country |
 |------|-----------|---------|
 | **ECP** | ECP 203-2025 (concrete selection), ECP 201 (seismic), ECP 205-2007 (steel basis) | 🇪🇬 Egypt |
-| **ACI / ASCE / AISC** | ACI 318 (concrete; 318-14 clause basis), ASCE 7-16 (seismic), AISC 360-22 (steel basis) | 🇺🇸 USA / International |
+| **ACI / ASCE / AISC** | ACI 318 (concrete; 318-14 basis, drawings and selected checks cite 318-19), ASCE 7-16 (seismic), AISC 360-22 (steel basis) | 🇺🇸 USA / International |
 | **SBC** | SBC 304-CR-2018 (concrete), SBC 301 (seismic), SBC 306-2018 (steel basis) | 🇸🇦 Saudi Arabia |
 
 These are the editions identified by the app's current code selector and quality-control labels. Individual calculators may use different assumptions or legacy clause references; confirm the governing edition and provisions for each project.
@@ -375,7 +375,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 | **تصميم الكمرات** | بسيطة ومثبتة وشاربية وقلابة — مخططات العزوم والقص، فحص الانحناء، حسابات التسليح الكاملة |
 | **تصميم الأعمدة** | قصيرة ونحيفة — معامل الطول الفعّال (K)، انحناء أحادي وثنائي المحور (Bresler)، مخططات P-M، مقطع دائري ومستطيل |
 | **تصميم البلاطات** | صلبة باتجاه واحد واتجاهين وأعصبية (هوردي) ووافل في صفحة البلاطات؛ للبلاطات اللاكمرية ولاحقة الإجهاد صفحات مخصصة — فحص الترخيم |
-| **تصميم الأساسات** | منفصلة ومركبة وأحزمة ربط وشريطية وقبعات خازوق — ضغط التربة، قص الثقب، قص أحادي، تفاصيل التسليح |
+| **تصميم الأساسات** | منفصلة ومركبة وأحزمة ربط وشريطية ولبشة وقبعات خازوق — ضغط التربة، قص الثقب، قص أحادي، تفاصيل التسليح |
 | **حوائط السند** | حوائط قنطرية — ضغط رانكين، رصف، منسوب المياه، فحص الانزلاق/الانقلاب/الضغط |
 | **تصميم السلالم** | مستقيمة ورجل كلب — لوح السلم على الميل، معادلة الراحة (2R+G)، تسليح رئيسي وتوزيعي |
 | **تصميم الخزانات** | مستطيلة ودائرية (أرضية/مرتفعة/تحت أرض) — ضغط هيدروستاتيكي، قوى إحاطة، فحوص الشروخ، الطفو |
@@ -407,7 +407,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 | **جداول الكميات** | جرد تلقائي (خرسانة/حديد/قالب/حفر) — 40+ سعر مادة، 8 عملات |
 | **الآلة الحاسبة العلمية** | دوال المثلثات واللوغاريتمات |
 | **محول الوحدات** | طول وسطح وحجم ووزن وقوة وإجهاد وعزم |
-| **جرد التسليح** | 16 قطراً × 5 درجات — وزن/تكلفة + خطط القص المثلى |
+| **جرد التسليح** | 14 قطراً — أدوات الوزن وأطوال التثبيت والوصلات والجداول وعرض الشرخ |
 | **تصدير PDF** | تقارير احترافية مع دعم كامل للنص العربي |
 | **تصدير CSV** | تصدير البيانات بتنسيق جداول البيانات |
 | **أرشيف التصاميم** | حفظ وتنظيم المشاريع السابقة مع النتائج وحالة السلامة |
@@ -419,7 +419,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 | الكود | المعايير | الدولة |
 |-------|---------|--------|
 | **ECP** | ECP 203-2025 (اختيار الخرسانة)، ECP 201 (زلازل)، ECP 205-2007 (أساس الفولاذ) | 🇪🇬 مصر |
-| **ACI / ASCE / AISC** | ACI 318 (الخرسانة؛ أساس بنود 318-14)، ASCE 7-16 (زلازل)، AISC 360-22 (أساس الفولاذ) | 🇺🇸 أمريكا / دولي |
+| **ACI / ASCE / AISC** | ACI 318 (الخرسانة؛ أساس 318-14 والرسومات وبعض الفحوص تشير إلى 318-19)، ASCE 7-16 (زلازل)، AISC 360-22 (أساس الفولاذ) | 🇺🇸 أمريكا / دولي |
 | **SBC** | SBC 304-CR-2018 (الخرسانة)، SBC 301 (زلازل)، SBC 306-2018 (أساس الفولاذ) | 🇸🇦 السعودية |
 
 هذه الإصدارات هي ما تعرضه اختيارات الأكواد وتسميات فحوص الجودة الحالية. قد تستخدم بعض الحاسبات افتراضات أو إحالات لبنود أقدم؛ لذا يجب تأكيد الإصدار والاشتراطات الحاكمة لكل مشروع.
