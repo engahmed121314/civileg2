@@ -2001,9 +2001,13 @@ private fun MemberTypeCard(
                             fontSize = 12.sp
                         )
                     }
-                    MemberKind.Beam -> AppText(stringResource(R.string.frame_mtype_beam_fmt, c.spanOverDepth), fontSize = 12.sp)
+                    MemberKind.Beam -> {
+                        AppText(stringResource(R.string.frame_mtype_beam_fmt, c.spanOverDepth), fontSize = 12.sp)
+                        AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
+                    }
                     MemberKind.DeepBeam -> {
                         AppText(stringResource(R.string.frame_mtype_deep_fmt, c.spanOverDepth), fontSize = 12.sp)
+                        AppText(stringResource(R.string.frame_mtype_span_d_fmt, c.spanMm, c.effectiveDepthMm), fontSize = 11.sp, color = Color.Gray)
                         AppText(
                             stringResource(
                                 when (c.simplifiedDesignAllowed) {

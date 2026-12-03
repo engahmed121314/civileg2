@@ -80,6 +80,8 @@ data class MemberTypeCheck(
     val smallAxialLimitKn: Double = 0.0,            // 0.04 fcu Ac
     val treatedAsFlexural: Boolean = false,         // 6-4-1 (ج)
     val spanOverDepth: Double = 0.0,                // beams
+    val spanMm: Double = 0.0,                       // beams: the L used (node to node)
+    val effectiveDepthMm: Double = 0.0,             // beams: the d used (h - cover - 10 mm)
     val spanCondition: SpanCondition? = null,
     val simplifiedDesignAllowed: Boolean? = null    // deep beams only; null when span condition is mixed
 ) {
