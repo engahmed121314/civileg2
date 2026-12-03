@@ -1252,69 +1252,160 @@ object ElementDxfDrawings {
         )
     }
 
-    /** One strip band of a raft: tag, position across the raft, width and the bar texts printed on the plan. */
-    data class RaftBand(val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottomText: String, val topText: String)
+    /** Bars of one mat layer of one raft band: the calc's bar diameter, the bar count across the band, and the spacing (0 when the calc gave a count only). */
+    data class SheetBar(val diaMm: Double, val count: Int, val spacingMm: Double)
 
-    /** Section through one X strip: raft length along x, the strip's columns, and the bar texts of the calc. */
-    data class RaftSection(val tag: String, val columnX: List<Double>, val columnWidthMm: List<Double>, val bottomText: String, val topText: String)
+    /** One strip band of a raft: tag, position across the raft, width, and the calc's bars of the bottom and top mats. */
+    data class RaftBand(val tag: String, val alongX: Boolean, val startMm: Double, val widthMm: Double, val bottom: SheetBar, val top: SheetBar)
 
-    /** Raft plan: outline, columns with numbers, strip bands with the calc's bar texts, and a notes block. Every number comes from the calc result. */
+    /**
+     * Raft detailing sheet: plan with every band's bottom bars at their true spacing, circled bar marks tied to the schedule,
+     * dimensioned column positions in both directions, a section along the first X band and one along the first Y band, and a
+     * REINFORCEMENT DETAILING panel (shapes, cut lengths, schedule). Every number comes from the calc result.
+     */
     fun raftSheet(
         title: String,
         widthMm: Double,
         lengthMm: Double,
         thicknessMm: Double,
         coverMm: Double,
-        columns: List<Triple<Double, Double, Pair<Double, Double>>>, // x, y, (width, depth)
+        columns: List<Triple<Double, Double, Pair<Double, Double>>>, // x, y, (width along x, depth along y)
         bands: List<RaftBand>,
-        notes: List<String>,
-        section: RaftSection? = null
+        notes: List<String>
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && lengthMm > 0 && thicknessMm > 0)
         val th = (maxOf(widthMm, lengthMm) / 95.0).coerceIn(30.0, 150.0)
         val stub = 600.0
-        val secY = lengthMm + th * 6.0 + stub   // section sits above the plan
-        val sheetH = if (section != null) secY + thicknessMm + stub * 0.0 + th * 3.0 else lengthMm
-        ex.sheetFrame(widthMm, sheetH)
-        if (section != null) {
-            ex.addText(0.0, secY + thicknessMm + th * 1.5, "SECTION ${section.tag} (ALONG X)", th * 1.1, "TEXT")
-            ex.rect(0.0, secY, widthMm, thicknessMm, "FOOTINGS")
-            section.columnX.forEachIndexed { i, cx ->
-                val cw = section.columnWidthMm.getOrElse(i) { 400.0 }
-                ex.rect(cx - cw / 2.0, secY + thicknessMm, cw, stub, "COLUMNS")
+        val xBands = bands.filter { it.alongX }
+        val yBands = bands.filter { !it.alongX }
+        // Mark numbers: X bands first (bottom, top), then Y bands (bottom, top); the schedule uses the same numbers.
+        val markOf = HashMap<String, Int>()
+        var nextMark = 1
+        (xBands + yBands).forEach { b -> markOf[b.tag + "B"] = nextMark++; markOf[b.tag + "T"] = nextMark++ }
+        val secXY = lengthMm + th * 8.0
+        val secYY = secXY + thicknessMm + stub + th * 6.0
+        val panelLeft = widthMm + th * 4.0
+        val panelW = (maxOf(widthMm, lengthMm) * 0.35).coerceIn(1800.0, 4200.0)
+        val sheetH = secYY + thicknessMm + stub + th * 5.0
+        val sheetW = panelLeft + panelW
+        ex.sheetFrame(sheetW, sheetH)
+
+        // SECTION along the first X band: its bars run with the section; the Y bands' bottom bars cross it as dots (inner layer).
+        xBands.firstOrNull()?.let { xb ->
+            ex.addText(0.0, secXY + thicknessMm + stub + th * 1.5, "SECTION ${xb.tag} (ALONG X)", th * 1.1, "TEXT")
+            ex.rect(0.0, secXY, widthMm, thicknessMm, "FOOTINGS")
+            columns.filter { it.second >= xb.startMm && it.second <= xb.startMm + xb.widthMm }.forEach { c ->
+                ex.rect(c.first - c.third.first / 2.0, secXY + thicknessMm, c.third.first, stub, "COLUMNS")
             }
-            val yb = secY + coverMm
-            val yt = secY + thicknessMm - coverMm
+            val yb = secXY + coverMm
+            val yt = secXY + thicknessMm - coverMm
             ex.hLine(coverMm, yb, widthMm - coverMm, "REBAR")
             ex.hLine(coverMm, yt, widthMm - coverMm, "REBAR")
-            ex.addText(coverMm, yb + th * 0.5, "BOTTOM ${section.bottomText}", th * 0.8, "TEXT")
-            ex.addText(coverMm, yt - th * 1.3, "TOP ${section.topText}", th * 0.8, "TEXT")
-            ex.addDimensionV(secY, secY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+            barMark(ex, coverMm + th * 1.2, yb + th * 1.1, markOf[xb.tag + "B"].toString(), th)
+            barMark(ex, coverMm + th * 1.2, yt - th * 0.2, markOf[xb.tag + "T"].toString(), th)
+            yBands.forEach { cb ->
+                val gap = if (cb.bottom.count > 1) (cb.widthMm - 2 * coverMm) / (cb.bottom.count - 1) else 0.0
+                var i = 0
+                while (i < cb.bottom.count) {
+                    ex.rebar(cb.startMm + coverMm + i * gap, yb + (xb.bottom.diaMm + cb.bottom.diaMm) / 2.0, cb.bottom.diaMm)
+                    i += thinStep(cb.bottom.count)
+                }
+            }
+            ex.addDimensionV(secXY, secXY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
         }
+
+        // SECTION along the first Y band, mirrored.
+        yBands.firstOrNull()?.let { yb ->
+            ex.addText(0.0, secYY + thicknessMm + stub + th * 1.5, "SECTION ${yb.tag} (ALONG Y)", th * 1.1, "TEXT")
+            ex.rect(0.0, secYY, lengthMm, thicknessMm, "FOOTINGS")
+            columns.filter { it.first >= yb.startMm && it.first <= yb.startMm + yb.widthMm }.forEach { c ->
+                ex.rect(c.second - c.third.second / 2.0, secYY + thicknessMm, c.third.second, stub, "COLUMNS")
+            }
+            val bb = secYY + coverMm
+            val tt = secYY + thicknessMm - coverMm
+            ex.hLine(coverMm, bb, lengthMm - coverMm, "REBAR")
+            ex.hLine(coverMm, tt, lengthMm - coverMm, "REBAR")
+            barMark(ex, coverMm + th * 1.2, bb + th * 1.1, markOf[yb.tag + "B"].toString(), th)
+            barMark(ex, coverMm + th * 1.2, tt - th * 0.2, markOf[yb.tag + "T"].toString(), th)
+            xBands.forEach { cb ->
+                val gap = if (cb.bottom.count > 1) (cb.widthMm - 2 * coverMm) / (cb.bottom.count - 1) else 0.0
+                var i = 0
+                while (i < cb.bottom.count) {
+                    ex.rebar(cb.startMm + coverMm + i * gap, bb + (yb.bottom.diaMm + cb.bottom.diaMm) / 2.0, cb.bottom.diaMm)
+                    i += thinStep(cb.bottom.count)
+                }
+            }
+            ex.addDimensionV(secYY, secYY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+        }
+
+        // PLAN: outline, cover, band delimiter lines, numbered columns, bottom bars at true spacing with marks and callouts.
         ex.rect(0.0, 0.0, widthMm, lengthMm, "FOOTINGS")
         ex.rect(coverMm, coverMm, widthMm - 2 * coverMm, lengthMm - 2 * coverMm, "REBAR")
-        bands.forEach { b ->
-            if (b.alongX) {
-                val y = b.startMm
-                if (y > 0.0) ex.hLine(0.0, y, widthMm, "AXES")
-                val yc = b.startMm + b.widthMm / 2.0
-                ex.addText(th, yc + th * 0.4, "${b.tag}  BOT ${b.bottomText}", th * 0.8, "TEXT")
-                ex.addText(th, yc - th * 1.2, "${b.tag}  TOP ${b.topText}", th * 0.8, "TEXT")
-            } else {
-                val x = b.startMm
-                if (x > 0.0) ex.vLine(x, 0.0, lengthMm, "AXES")
-                val xc = b.startMm + b.widthMm / 2.0
-                ex.addText(xc - th * 0.6, lengthMm - th * 2.0, b.tag, th * 0.9, "TEXT")
-            }
-        }
+        xBands.forEach { b -> if (b.startMm > 0.0) ex.hLine(0.0, b.startMm, widthMm, "AXES") }
+        yBands.forEach { b -> if (b.startMm > 0.0) ex.vLine(b.startMm, 0.0, lengthMm, "AXES") }
         columns.forEachIndexed { i, c ->
-            val (cx, cy, size) = c
-            ex.rect(cx - size.first / 2.0, cy - size.second / 2.0, size.first, size.second, "COLUMNS")
-            ex.addText(cx + size.first / 2.0 + th * 0.3, cy - th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
+            ex.rect(c.first - c.third.first / 2.0, c.second - c.third.second / 2.0, c.third.first, c.third.second, "COLUMNS")
+            ex.addText(c.first + c.third.first / 2.0 + th * 0.3, c.second - th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
+        }
+        xBands.forEach { b ->
+            val gap = if (b.bottom.count > 1) (b.widthMm - 2 * coverMm) / (b.bottom.count - 1) else 0.0
+            var i = 0
+            while (i < b.bottom.count) {
+                ex.hLine(coverMm, b.startMm + coverMm + i * gap, widthMm - coverMm, "REBAR")
+                i += thinStep(b.bottom.count)
+            }
+            barMark(ex, coverMm + th * 1.2, b.startMm + coverMm + th * 1.1, markOf[b.tag + "B"].toString(), th)
+            ex.addText(coverMm + th * 2.8, b.startMm + coverMm + th * 0.3, "${b.tag} BOTTOM ${barCallout(b.bottom)}", th * 0.8, "TEXT")
+        }
+        yBands.forEach { b ->
+            val gap = if (b.bottom.count > 1) (b.widthMm - 2 * coverMm) / (b.bottom.count - 1) else 0.0
+            var i = 0
+            while (i < b.bottom.count) {
+                ex.vLine(b.startMm + coverMm + i * gap, coverMm, lengthMm - coverMm, "REBAR")
+                i += thinStep(b.bottom.count)
+            }
+            barMark(ex, b.startMm + b.widthMm - coverMm - th * 1.2, lengthMm - coverMm - th * 0.4, markOf[b.tag + "B"].toString(), th)
+            ex.addText(b.startMm + coverMm + th * 0.3, lengthMm - coverMm - th * 1.6, "${b.tag} BOTTOM ${barCallout(b.bottom)}", th * 0.8, "TEXT")
+        }
+        // Column position chain dimensions in both directions.
+        if (columns.isNotEmpty()) {
+            val xs = (listOf(0.0) + columns.map { it.first }.sorted().distinct() + listOf(widthMm)).distinct()
+            for (i in 0 until xs.size - 1)
+                ex.addDimensionH(xs[i], xs[i + 1], lengthMm + th * 3.0, fmt(xs[i + 1] - xs[i]), offset = th * 2.0)
+            val ys = (listOf(0.0) + columns.map { it.second }.sorted().distinct() + listOf(lengthMm)).distinct()
+            val dim = (minOf(widthMm, lengthMm) * 0.22).coerceIn(30.0, 180.0)
+            for (i in 0 until ys.size - 1)
+                ex.addDimensionV(ys[i], ys[i + 1], -dim - th * 4.0, fmt(ys[i + 1] - ys[i]), offset = th * 2.0)
         }
         dimensionOutline(ex, widthMm, lengthMm)
-        ex.notes(title, widthMm, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+
+        // REINFORCEMENT DETAILING: straight bars cover to cover, cut lengths as scheduled.
+        val xLen = widthMm - 2 * coverMm
+        val yLen = lengthMm - 2 * coverMm
+        val shapes = ArrayList<BarShape>()
+        xBands.forEach { b ->
+            shapes += BarShape(mark = markOf[b.tag + "B"].toString(), path = listOf(0.0 to 0.0, xLen to 0.0), diameterMm = b.bottom.diaMm, spacingMm = b.bottom.spacingMm, count = b.bottom.count)
+            shapes += BarShape(mark = markOf[b.tag + "T"].toString(), path = listOf(0.0 to 0.0, xLen to 0.0), diameterMm = b.top.diaMm, spacingMm = b.top.spacingMm, count = b.top.count)
+        }
+        yBands.forEach { b ->
+            shapes += BarShape(mark = markOf[b.tag + "B"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.bottom.diaMm, spacingMm = b.bottom.spacingMm, count = b.bottom.count)
+            shapes += BarShape(mark = markOf[b.tag + "T"].toString(), path = listOf(0.0 to 0.0, yLen to 0.0), diameterMm = b.top.diaMm, spacingMm = b.top.spacingMm, count = b.top.count)
+        }
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes.filter { it.count > 0 && it.diameterMm > 0.0 }, "REINFORCEMENT DETAILING")
+        ex.notes(title, sheetW, sheetH, "${fmt(widthMm)} x ${fmt(lengthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
     }
+
+    /** Circled bar mark tying a drawn bar to the detailing schedule. */
+    private fun barMark(ex: DxfExporter, x: Double, y: Double, mark: String, th: Double) {
+        ex.addCircle(x, y, th * 0.9, "TEXT")
+        ex.addText(x - th * 0.32 * mark.length, y - th * 0.32, mark, th * 0.65, "TEXT")
+    }
+
+    /** Draw at most about 80 bars: dense layers are thinned evenly across the same extent. */
+    private fun thinStep(count: Int): Int = if (count <= 80) 1 else (count + 79) / 80
+
+    private fun barCallout(b: SheetBar): String =
+        if (b.spacingMm > 0.0) "\u00d8${fmt(b.diaMm)} @ ${fmt(b.spacingMm)}" else "${b.count} \u00d8${fmt(b.diaMm)}"
 
     /**
      * Strip footing: plan (length along x, width along y) with the columns and the wall line, and a section along the strip above it with
