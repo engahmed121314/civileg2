@@ -32,16 +32,13 @@ import kotlin.math.*
  * Professional Soil-Structure Interaction Engineering Drawing
  *
  * Renders:
- *  - viewMode 0 (All):       Elevation (Foundation + Soil Layers + Pressure) +
+ *  - viewMode 0 (All):       Elevation (Foundation + Soil Strata + Pressure) +
  *                            Plan (Footing + Eccentricity + Kern Zone) +
- *                            Boussinesq Stress Bulb / Settlement + Stability Table
- *  - viewMode 1 (Elevation): Detailed elevation with soil stratification, P & M loads,
+ *                            Contact Pressures + Stability Schedule
+ *  - viewMode 1 (Elevation): Detailed elevation with soil stratification (schematic), P & M loads,
  *                            contact pressure trapezoid/triangle, uplift indicator
  *  - viewMode 2 (Plan & Kern): Plan view with column, center of pressure, kern diamond,
  *                            e_x eccentricity and 100% compression vs partial uplift check
- *  - viewMode 3 (Stress Bulb): Boussinesq stress isobars (0.1q to 0.9q) beneath foundation
- *                            and settlement depth profile
- *  - viewMode 4 (Table):     Complete Geotechnical Capacity & Stability Table with F.S.
  */
 @Composable
 fun ProfessionalSoilStructureDrawing(
@@ -54,11 +51,9 @@ fun ProfessionalSoilStructureDrawing(
     maxPressureKpa: Double,
     minPressureKpa: Double,
     averagePressureKpa: Double,
-    settlementMm: Double,
     overturningFS: Double,
     slidingFS: Double,
     bearingFS: Double,
-    cover: Double,
     columnWidthMm: Double = 500.0,
     columnDepthMm: Double = 500.0,
     // No default depth: null means the user did not enter a groundwater level.
@@ -75,7 +70,6 @@ fun ProfessionalSoilStructureDrawing(
     InputGuard.positive("foundationThicknessMm", foundationThicknessMm)
     InputGuard.positive("columnLoadKN", columnLoadKN)
     InputGuard.positive("soilBearingCapacityKpa", soilBearingCapacityKpa)
-    InputGuard.positive("cover", cover)
 
     val codeLabel = designCode.version
     val cfg = drawingDimensionsConfig()
@@ -174,7 +168,7 @@ fun ProfessionalSoilStructureDrawing(
                 )
             }
             else -> {
-                // viewMode 0 (All): Split into Top (Elevation & Plan side-by-side) + Bottom (Stress Bulb & Table)
+                // viewMode 0 (All): Split into Top (Elevation & Plan side-by-side) + Bottom (Contact Pressures & Stability Schedule)
                 val topH = (H - headerH - margin) * 0.48f
                 val botH = (H - headerH - margin) * 0.44f
                 val topY = headerH + 10f
