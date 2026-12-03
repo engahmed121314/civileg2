@@ -39,7 +39,7 @@ class ConcreteFrameTopSteelTest {
 
     @Test
     fun `small end moment falls back to the minimum steel`() {
-        // Mu = 10 kN·m: K = 10e6/(25·250·440²) = 0.00826, z = 0.95·440 = 418 cap (z formula gives 437.6), As = 10e6/((400/1.15)·418) = 68.8 mm² < Asmin = 357.5.
+        // Mu = 10 kN·m: K = 10e6/(25·250·440²) = 0.00826, z = 0.95·440 = 418 cap (z formula gives 435.9), As = 10e6/((400/1.15)·418) = 68.8 mm² < Asmin = 357.5.
         // Top target = max(357.5, 68.8) = 357.5 -> with Ø12 (113.1): n = 4, fits (170/37 = 4) -> top = ceil(357.5/113.1) = 4 bars.
         val r = ConcreteFrameDesign.designSingleMember(
             member, MemberEndForces(memberId = 1, mi_z = 10.0, mj_z = -8.0, fi_y = 20.0), null, DesignCode.ECP
