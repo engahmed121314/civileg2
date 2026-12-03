@@ -3413,9 +3413,9 @@
 
     <!-- حد التصدير في النسخة التجريبية المجانية -->
     <string name="trial_ended_title">انتهت النسخة التجريبية المجانية</string>
-    <string name="trial_ended_message">استخدمت كل التصديرات المتاحة في النسخة التجريبية (3 تقارير PDF ورسمتين). التصدير مقفول دلوقتي. الحسابات والشاشات والتصميمات المحفوظة لسه شغالة.</string>
+    <string name="trial_ended_message">استخدمت كل تصديرات النهارده في النسخة المجانية (10 تقارير PDF و10 رسومات DXF). التصدير بيرجع يتفتح بكرة. الحسابات والشاشات والتصميمات المحفوظة لسه شغالة.</string>
     <string name="trial_ended_ok">تمام</string>
-    <string name="trial_remaining_line">النسخة التجريبية: متبقي %1$d تقارير PDF و%2$d رسومات</string>
+    <string name="trial_remaining_line">النسخة المجانية: متبقي النهارده %1$d تقارير PDF و%2$d رسومات DXF</string>
     <string name="settings_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_privacy_policy_open">فتح</string>
 </resources>

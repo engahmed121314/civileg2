@@ -3410,9 +3410,9 @@
 
     <!-- Free trial export limit (free release build only) -->
     <string name="trial_ended_title">Free trial ended</string>
-    <string name="trial_ended_message">You have used all the exports in the free trial (3 PDF reports and 2 drawings). Exporting is now locked. Your calculations, screens and saved designs keep working.</string>
+    <string name="trial_ended_message">You have used all of today\'s free exports (10 PDF reports and 10 DXF drawings). Exporting unlocks again tomorrow. Your calculations, screens and saved designs keep working.</string>
     <string name="trial_ended_ok">OK</string>
-    <string name="trial_remaining_line">Free trial: %1$d PDF reports and %2$d drawings left</string>
+    <string name="trial_remaining_line">Free version: %1$d PDF reports and %2$d DXF drawings left today</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_open">Open</string>
 </resources>

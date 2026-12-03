@@ -1,9 +1,13 @@
 package com.civileg.app.trial
 
-/** The two things a free-trial user can export a limited number of times. */
+/** The two things a free-version user can export a limited number of times per day. */
 enum class TrialKind { REPORT, DRAWING }
 
-data class TrialState(val reportsUsed: Int, val drawingsUsed: Int) {
+/**
+ * Export counters for one local day. [day] is the epoch day the counts belong to;
+ * a state from any other day is stale and counts as zero.
+ */
+data class TrialState(val reportsUsed: Int, val drawingsUsed: Int, val day: Long = 0) {
     fun used(kind: TrialKind) = if (kind == TrialKind.REPORT) reportsUsed else drawingsUsed
 }
 
@@ -16,24 +20,32 @@ interface CounterStore {
 /**
  * Pure quota logic, no Android types, so it is unit tested on the JVM.
  *
- * The counters live in two stores. On every read the higher value of each counter wins
- * and is written back to both, so clearing or editing one place does not reset the trial.
+ * The quota is daily: it resets at local midnight, tracked by the epoch day in [today].
+ * The counters live in two stores. On every read the higher value of each counter for
+ * TODAY wins and is written back to both, so clearing or editing one place does not
+ * reset the day, while yesterday's counts simply do not carry over.
  */
 class TrialQuotaCore(
     val maxReports: Int,
     val maxDrawings: Int,
     private val first: CounterStore,
-    private val second: CounterStore
+    private val second: CounterStore,
+    private val today: () -> Long = { java.time.LocalDate.now().toEpochDay() }
 ) {
     fun max(kind: TrialKind) = if (kind == TrialKind.REPORT) maxReports else maxDrawings
 
+    /** A stored state only counts when it belongs to today. */
+    private fun current(s: TrialState?, t: Long): TrialState? = if (s != null && s.day == t) s else null
+
     @Synchronized
     fun state(): TrialState {
-        val a = runCatching { first.read() }.getOrNull()
-        val b = runCatching { second.read() }.getOrNull()
+        val t = today()
+        val a = current(runCatching { first.read() }.getOrNull(), t)
+        val b = current(runCatching { second.read() }.getOrNull(), t)
         val merged = TrialState(
             maxOf(a?.reportsUsed ?: 0, b?.reportsUsed ?: 0),
-            maxOf(a?.drawingsUsed ?: 0, b?.drawingsUsed ?: 0)
+            maxOf(a?.drawingsUsed ?: 0, b?.drawingsUsed ?: 0),
+            t
         )
         if (a != merged) runCatching { first.write(merged) }
         if (b != merged) runCatching { second.write(merged) }
@@ -44,7 +56,7 @@ class TrialQuotaCore(
 
     /**
      * Spend one export of [kind]. Returns the new state, or null when none is left
-     * (nothing is written in that case).
+     * today (nothing is written in that case).
      */
     @Synchronized
     fun tryConsume(kind: TrialKind): TrialState? {
