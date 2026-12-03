@@ -2916,9 +2916,9 @@ object ElementDxfDrawings {
             return sp.totalCutMm to sp.laps
         }
         fun kgPerM(db: Double) = db * db * 0.006165
-        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits). */
+        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), printed pp.203-204 and 214; sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
         fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
-            maxOf(0.24 * fyMpa * db / kotlin.math.sqrt(fcPrimeMpa), 0.043 * fyMpa * db, 200.0)
+            maxOf(0.24 * fyMpa * db / minOf(kotlin.math.sqrt(fcPrimeMpa), 8.3), 0.043 * fyMpa * db, 200.0)
         /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a), fy up to 420 MPa. */
         fun lsc(db: Double, fyMpa: Double): Double = maxOf(0.071 * fyMpa * db, 300.0)
         /** Minimum flexural steel ratio, SBC 304-CR-2018 Table 8.6.1.1 (deformed bars). */

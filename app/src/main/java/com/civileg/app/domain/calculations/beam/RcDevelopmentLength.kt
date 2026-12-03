@@ -120,9 +120,9 @@ object RcDevelopmentLength {
         max(if (classB) 1.3 * ld else ld, 300.0)
 
     /**
-     * SBC 304-CR-2018 25.4.3.1 standard hook, tension: the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
+     * SBC 304-CR-2018 25.4.3.1 standard hook, tension (printed p.202; Table 25.4.3.2 printed p.214; read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
      * 8 db and 150 mm, taking psi_e = psi_c = psi_r = lambda = 1.0 (uncoated, normalweight; psi_c and psi_r may
-     * be taken as 1.0 per 25.4.3.2).
+     * be taken as 1.0 per 25.4.3.2). Epoxy hooks would take psi_e 1.2 (Table 25.4.3.2); this helper is for uncoated bars, so do not call it for epoxy bars.
      */
     fun sbcHookTension(fcPrimeMpa: Double, fyMpa: Double, dbMm: Double): Double {
         require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "fc', fy and db must be positive" }
