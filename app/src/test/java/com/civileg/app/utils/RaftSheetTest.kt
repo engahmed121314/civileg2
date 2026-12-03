@@ -4,33 +4,43 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RaftSheetTest {
-    @Test fun planCarriesColumnsBandsAndBarTexts() {
-        val d = DxfExporter().renderToString(
-            ElementDxfDrawings.raftSheet(
-                "RAFT", 6000.0, 3000.0, 600.0, 50.0,
-                listOf(Triple(1000.0, 1500.0, Pair(400.0, 400.0)), Triple(5000.0, 1500.0, Pair(400.0, 400.0))),
-                listOf(ElementDxfDrawings.RaftBand("X1", true, 0.0, 3000.0, "D16 @ 150 mm/m", "D12 @ 200 mm/m")),
-                listOf("note one")
-            )
-        )
+    private val cols = listOf(
+        Triple(1000.0, 1500.0, Pair(400.0, 400.0)),
+        Triple(5000.0, 1500.0, Pair(400.0, 400.0))
+    )
+
+    /** X1 spans the whole 3000 mm width; Y1 and Y2 split the 6000 mm length. 21 bars across a 3000 mm band at 150 mm. */
+    private fun bands() = listOf(
+        ElementDxfDrawings.RaftBand("X1", true, 0.0, 3000.0,
+            ElementDxfDrawings.SheetBar(16.0, 21, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0)),
+        ElementDxfDrawings.RaftBand("Y1", false, 0.0, 3000.0,
+            ElementDxfDrawings.SheetBar(16.0, 21, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0)),
+        ElementDxfDrawings.RaftBand("Y2", false, 3000.0, 3000.0,
+            ElementDxfDrawings.SheetBar(16.0, 21, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0))
+    )
+
+    private fun sheet() = DxfExporter().renderToString(
+        ElementDxfDrawings.raftSheet("RAFT", 6000.0, 3000.0, 600.0, 50.0, cols, bands(), listOf("note one"))
+    )
+
+    @Test fun planCarriesColumnsSpacingCalloutsAndChainDimensions() {
+        val d = sheet()
         assertTrue(d.contains("C1") && d.contains("C2"))
-        assertTrue(d.contains("X1  BOT D16 @ 150 mm/m"))
-        assertTrue(d.contains("X1  TOP D12 @ 200 mm/m"))
+        // The diameter sign is written as %%c in DXF text.
+        assertTrue(d.contains("X1 BOTTOM %%c16 @ 150"))
+        assertTrue(d.contains("Y2 BOTTOM %%c16 @ 150"))
+        // Column position chains: x 0-1000-5000-6000, y 0-1500-3000.
+        assertTrue(d.contains("1000") && d.contains("4000") && d.contains("1500"))
         assertTrue(d.contains("note one"))
     }
 
-    @Test fun sectionAboveThePlanShowsTheColumnsAndBothMats() {
-        val d = DxfExporter().renderToString(
-            ElementDxfDrawings.raftSheet(
-                "RAFT", 6000.0, 3000.0, 600.0, 50.0,
-                listOf(Triple(1000.0, 1500.0, Pair(400.0, 400.0))),
-                listOf(ElementDxfDrawings.RaftBand("X1", true, 0.0, 3000.0, "D16 @ 150 mm/m", "D12 @ 200 mm/m")),
-                emptyList(),
-                section = ElementDxfDrawings.RaftSection("X1", listOf(1000.0), listOf(400.0), "D16 @ 150 mm/m", "D12 @ 200 mm/m")
-            )
-        )
+    @Test fun bothDirectionSectionsAndTheDetailingPanelAreDrawn() {
+        val d = sheet()
         assertTrue(d.contains("SECTION X1 (ALONG X)"))
-        assertTrue(d.contains("BOTTOM D16 @ 150 mm/m"))
-        assertTrue(d.contains("TOP D12 @ 200 mm/m"))
+        assertTrue(d.contains("SECTION Y1 (ALONG Y)"))
+        assertTrue(d.contains("REINFORCEMENT DETAILING"))
+        // Six marks: X1 bottom/top, Y1 bottom/top, Y2 bottom/top, scheduled cover to cover (5900 / 2900 cut lengths).
+        assertTrue(d.contains("5900"))
+        assertTrue(d.contains("2900"))
     }
 }

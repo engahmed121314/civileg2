@@ -77,13 +77,8 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     tag = (if (it.axis == RaftFoundationEngine.Axis.X) "X" else "Y") + it.index,
                     alongX = it.axis == RaftFoundationEngine.Axis.X,
                     startMm = it.bandStartMm, widthMm = it.bandWidthMm,
-                    bottomText = barText(it.bottom), topText = barText(it.top)
-                )
-            },
-            section = res.strips.firstOrNull { it.axis == RaftFoundationEngine.Axis.X }?.let { st ->
-                val inBand = inp.columns.filter { it.yMm >= st.bandStartMm && it.yMm <= st.bandStartMm + st.bandWidthMm }
-                ElementDxfDrawings.RaftSection(
-                    "X${st.index}", inBand.map { it.xMm }, inBand.map { it.widthMm }, barText(st.bottom), barText(st.top)
+                    bottom = ElementDxfDrawings.SheetBar(it.bottom.barDiameter, RaftFoundationEngine.barCount(it.bottom, it.bandWidthMm), it.bottom.spacing),
+                    top = ElementDxfDrawings.SheetBar(it.top.barDiameter, RaftFoundationEngine.barCount(it.top, it.bandWidthMm), it.top.spacing)
                 )
             },
             notes = listOf(
