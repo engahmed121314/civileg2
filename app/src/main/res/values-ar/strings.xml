@@ -839,7 +839,7 @@
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
     <string name="sw_materials_section">خصائص المواد</string>
     <string name="sw_fcu">f\'cu (ميجاباسكال)</string>
-    <string name="sw_fc_cyl">f\'c أسطوانة (MPa)</string>
+    <string name="sw_fc_cyl">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="wo_fc_cylinder">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="sw_fy">fy (ميجاباسكال)</string>
     <string name="sw_fyv">fyv (ميجاباسكال)</string>
