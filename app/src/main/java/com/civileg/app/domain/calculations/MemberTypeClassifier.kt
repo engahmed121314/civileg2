@@ -93,7 +93,7 @@ object MemberTypeClassifier {
         return MemberTypeCheck(
             memberId = m.id, declared = m.memberType, assessed = true,
             kind = if (deep) MemberKind.DeepBeam else MemberKind.Beam,
-            spanOverDepth = ld, spanCondition = span, simplifiedDesignAllowed = simplifiedOk
+            spanOverDepth = ld, spanMm = len, effectiveDepthMm = dEff, spanCondition = span, simplifiedDesignAllowed = simplifiedOk
         )
     }
 }
