@@ -268,9 +268,10 @@ fun ProfessionalSeismicDrawing(
             val saCaption = "Sa (g)"
             val saCaptionW = saCaption.length * cfg.valueLabelTextSize * 0.55f
             if (plotH >= saCaptionW * 1.3f) {
-                // plotLeft - 48: the right-aligned tick labels end at plotLeft - 6 and start near
-                // plotLeft - 43; the rotated glyphs reach about one text height left of this x.
-                drawTextAnnotated(saCaption, plotLeft - 48f, plotTop + plotH / 2f + saCaptionW / 2f, dimColor, cfg.valueLabelTextSize, rotation = -90f)
+                // plotLeft - 62: the right-aligned tick labels end at plotLeft - 6 and can start as
+                // far left as about plotLeft - 48; the rotated glyphs reach about one text height
+                // left of this x, so the title cannot touch the mid-height 0.06 tick.
+                drawTextAnnotated(saCaption, plotLeft - 62f, plotTop + plotH / 2f + saCaptionW / 2f, dimColor, cfg.valueLabelTextSize, rotation = -90f)
             }
 
             // The curve is the calculated spectrum passed in from the screen; nothing is
@@ -288,9 +289,13 @@ fun ProfessionalSeismicDrawing(
                     val gy = plotBottom - gi * plotH / 4f
                     drawLine(Color(0x22FFFFFF), Offset(plotLeft, gy), Offset(plotRight, gy), strokeWidth = 0.5f)
                     // Right-aligned ending left of the axis; at plotLeft - 22 left-aligned the
-                    // label crossed the axis line.
-                    val tick = String.format(java.util.Locale.US, "%.2f", maxSa * gi / 4f)
-                    drawTextAnnotated(tick, plotLeft - 6f - tick.length * cfg.annotationTextSmall * 0.55f, gy + 3f, dimColor, cfg.annotationTextSmall)
+                    // label crossed the axis line. On the short All-mode plot the four rows stack
+                    // tighter than the text height, so only the gridlines are drawn there - the
+                    // dedicated Spectrum view carries the values.
+                    if (plotH >= cfg.annotationTextSmall * 6.5f) {
+                        val tick = String.format(java.util.Locale.US, "%.2f", maxSa * gi / 4f)
+                        drawTextAnnotated(tick, plotLeft - 6f - tick.length * cfg.annotationTextSmall * 0.55f, gy + 3f, dimColor, cfg.annotationTextSmall)
+                    }
                 }
                 for (gi in 1..4) {
                     val gx = plotLeft + gi * plotW / 4f
