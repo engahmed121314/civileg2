@@ -731,7 +731,7 @@
     <string name="pile_flexural_y">انحناء، اتجاه Y</string>
     <string name="pile_punching_reinf">تسليح الثقب</string>
     <string name="pile_struct_reinf_card">تسليح الخازوق الإنشائي</string>
-    <string name="pile_longitudinal">طولي</string>
+    <string name="pile_longitudinal">تسليح طولي</string>
     <string name="pile_steel_ratio">نسبة الحديد</string>
     <string name="pile_adequate">" كافٍ"</string>
     <string name="pile_increase_bars">" زيادة الأسياخ"</string>
@@ -1179,7 +1179,7 @@
     <string name="drawing_view_longitudinal">قطاع طولي</string>
     <string name="drawing_view_cross_section">قطاع عرضي</string>
     <string name="drawing_view_plan">مسقط أفقي</string>
-    <string name="drawing_default_title">رسم هندسي</string>
+    <string name="drawing_default_title">الرسم الهندسي</string>
     <string name="drawing_default_subtitle">تفاصيل إنشائية</string>
     <string name="drawing_info_title">📌 العنوان</string>
     <string name="drawing_info_type">📐 النوع</string>
@@ -1194,7 +1194,7 @@
     <string name="drawing_info_desc">معلومات</string>
     <string name="beam_name_hint">اسم الكمرة</string>
     <string name="beam_final_results">نتائج التصميم النهائية</string>
-    <string name="calculating">جاري الحساب...</string>
+    <string name="calculating">جارٍ الحساب...</string>
     <string name="beam_shear_checks_format">فحوص القص - %1$s</string>
     <string name="beam_shear_check_row_format">%1$s: %2$s [%3$s]</string>
     <string name="beam_result_not_acceptance">هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.</string>
@@ -1519,7 +1519,7 @@
     <string name="steel_connection_design">تصميم الوصلة</string>
     <string name="steel_conn_type">نوع الوصلة</string>
     <string name="steel_bolt_dia_hint">القطر (مم)</string>
-    <string name="steel_bolt_spacing_hint">المسافات (مم)</string>
+    <string name="steel_bolt_spacing_hint">المسافة (مم)</string>
     <string name="steel_edge_dist_hint">مسافة الحافة (مم)</string>
     <string name="steel_bolt_grade_label">رتبة المسمار</string>
     <string name="steel_dist_pattern">نمط المسامير</string>
@@ -2017,9 +2017,9 @@
     <string name="frame_view_frame_ar">الإطار</string>
     <string name="frame_view_long_section_en">Long. Section</string>
     <string name="frame_view_long_section_ar">قطاع طولي</string>
-    <string name="frame_view_cross_section_en">Cross Section</string>
+    <string name="frame_view_cross_section_en">قطاع عرضي</string>
     <string name="frame_view_cross_section_ar">قطاع عرضي</string>
-    <string name="frame_view_plan_en">Plan</string>
+    <string name="frame_view_plan_en">مسقط أفقي</string>
     <string name="frame_view_plan_ar">مسقط أفقي</string>
     <string name="frame_member_connectivity">عقدة %1$d ← عقدة %2$d  |  %3$s  |  %4$s</string>
     <string name="frame_concrete_dims">b=%1$s h=%2$s f\'c=%3$s</string>
