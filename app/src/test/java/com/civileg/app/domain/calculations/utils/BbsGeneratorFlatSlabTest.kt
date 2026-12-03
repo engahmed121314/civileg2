@@ -109,7 +109,13 @@ class BbsGeneratorFlatSlabTest {
         marks.forEach { m ->
             val markRows = rows.filter { it.barMark == m }
             assertEquals(2, markRows.size)
-            assertEquals(13150.0 + 758.32, markRows.sumOf { it.lengthA }, 0.2)
+            // The lap is 1.3 lb of THIS bar's diameter (ECP 203-2025 4-2-5-4-4-1). lb is linear in the
+            // diameter (Eq. 4-66), and lb(phi 12) = 583.32 mm at fcu 30 / fy 400, so lb(d) = 48.61 d and
+            // the 13 m span's bottom bar (phi 20) laps 1.3 x 972.20 = 1263.86 mm: 13150 + 1263.86 = 14413.86.
+            // The earlier 758.32 was the phi 12 lap and understated a phi 20 bar by 505.54 mm.
+            val dia = layout.bars.first { it.mark == m }.rebar.diameter.toDouble()
+            val expectedLap = 1.3 * 583.32 / 12.0 * dia
+            assertEquals(13150.0 + expectedLap, markRows.sumOf { it.lengthA }, 0.2)
             assertEquals(markRows[0].count, markRows[1].count)
         }
         assertTrue("no row may exceed one stock bar", rows.all { it.lengthA <= 12000.0 })
