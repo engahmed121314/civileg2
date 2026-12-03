@@ -15,8 +15,8 @@ import com.civileg.app.domain.entities.MaterialPrices
  * added on top of the bar schedule).
  *
  * Pricing rule (see db/DesignPricing.kt): no cost is ever derived from built-in rates. Items are
- * priced only from the prices the user entered; with [prices] null every item carries unit
- * price 0 and [PlanEstimate.priced] is false.
+ * priced only from the prices the user entered; with [prices] null every item carries a null
+ * unit price (NOT PRICED) and [PlanEstimate.priced] is false.
  */
 object PlanBoq {
 
@@ -45,22 +45,24 @@ object PlanBoq {
                 "PLAN_${kindTag}_CONC_${row.mark}",
                 "$what ${row.mark} concrete (${row.typeName})",
                 BoqCategory.CONCRETE, "m3", row.concreteM3,
-                prices?.concretePerM3 ?: 0.0
+                prices?.concretePerM3
             )
             if (row.bbsSteelKg > 0.0) items += BoqItem(
                 "PLAN_${kindTag}_STEEL_${row.mark}",
                 "$what ${row.mark} reinforcement, net BBS (${row.typeName})",
                 BoqCategory.REINFORCEMENT, "ton", row.bbsSteelKg / 1000.0,
-                prices?.steelPerTon ?: 0.0
+                prices?.steelPerTon
             )
             if (row.formworkM2 > 0.0) items += BoqItem(
                 "PLAN_${kindTag}_FORM_${row.mark}",
                 "$what ${row.mark} formwork (${row.typeName})",
                 BoqCategory.FORMWORK, "m2", row.formworkM2,
-                prices?.formworkPerM2 ?: 0.0
+                prices?.formworkPerM2
             )
         }
-        return PlanEstimate(items, prices != null, currency, unconfirmed.distinct())
+        // Priced means every line carries a user-entered rate; a MaterialPrices object whose
+        // fields are all null prices nothing.
+        return PlanEstimate(items, items.isNotEmpty() && items.all { it.priced }, currency, unconfirmed.distinct())
     }
 
     /** The priced bill for the whole plan. Codes can differ per type, so the bill carries the first type's code. */

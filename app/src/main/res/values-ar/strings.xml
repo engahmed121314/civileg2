@@ -1168,6 +1168,7 @@
     <string name="beam_design_now">تصميم الكمرة الآن</string>
     <string name="beam_results_economy">تحقق الاقتصاد</string>
     <string name="boq_not_priced">بدون تسعير</string>
+    <string name="boq_partial_suffix">(جزئي — بنود غير مسعّرة غير مشمولة)</string>
     <string name="mbbs_no_schedule_rows">لا يوجد تصميم محفوظ في هذا المشروع يُنتج جدول تفريد حديد.</string>
     <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
     <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>

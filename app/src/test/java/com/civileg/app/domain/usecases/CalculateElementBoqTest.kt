@@ -24,8 +24,9 @@ class CalculateElementBoqTest {
         assertEquals(BoqCategory.MISCELLANEOUS, waterproofing.category)
         assertEquals("m2", waterproofing.unit)
         assertEquals(4.0 * 3.0 + 2.0 * (4.0 + 3.0) * 2.5, waterproofing.quantity, 1e-9)
-        assertEquals(80.0, waterproofing.unitPrice, 1e-9)
-        assertTrue(waterproofing.total > 0.0)
+        // No rate was entered: the line is NOT PRICED, never a catalog default.
+        assertEquals(null, waterproofing.unitPrice)
+        assertEquals(0.0, waterproofing.total, 1e-9)
     }
 
     @Test
@@ -75,6 +76,7 @@ class CalculateElementBoqTest {
 
         val waterproofing = items.single { it.itemId == "RW_WP_001" }
         assertEquals(40.0, waterproofing.quantity, 1e-9)
-        assertEquals(80.0, waterproofing.unitPrice, 1e-9)
+        // No rate was entered: the line is NOT PRICED, never a catalog default.
+        assertEquals(null, waterproofing.unitPrice)
     }
 }

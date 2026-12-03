@@ -735,11 +735,13 @@ internal fun beamFormworkM2(bMm: Double, hMm: Double, spanM: Double): Double =
  * Without them every line keeps its quantity and carries no price. Lines the user did not price (formwork and the rest) stay unpriced.
  */
 internal fun boqWithUserPrices(items: List<BoqItem>, prices: UserUnitPrices?): List<BoqItem> = items.map { item ->
-    val unitPrice = when {
-        prices == null -> 0.0
+    // A line is priced only by a rate the user entered; anything else stays NOT PRICED (null),
+    // and the totals above remain partial subtotals.
+    val unitPrice: Double? = when {
+        prices == null -> null
         item.category == BoqCategory.CONCRETE -> prices.concretePerM3
         item.category == BoqCategory.REINFORCEMENT && item.unit == "ton" -> prices.steelPerKg * 1000.0
-        else -> 0.0
+        else -> null
     }
-    item.copy(unitPrice = unitPrice, total = item.quantity * unitPrice)
+    item.copy(unitPrice = unitPrice, total = item.quantity * (unitPrice ?: 0.0))
 }
