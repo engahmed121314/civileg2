@@ -664,7 +664,7 @@
     <string name="pile_length">الطول (م)</string>
     <string name="pile_num_piles">عدد الخوازيق</string>
     <string name="pile_pattern">نمط التوزيع</string>
-    <string name="pile_spacing_dia">المسافات (× القطر)</string>
+    <string name="pile_spacing_dia">المسافة (× القطر)</string>
     <string name="pile_loads_section">الأحمال المؤثرة</string>
     <string name="pile_axial_load">حمل محوري (kN)</string>
     <string name="pile_lateral_load">حمل جانبي (kN)</string>
@@ -759,7 +759,7 @@
     <string name="fs_fy">fy (ميجاباسكال)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>
-    <string name="fs_floor_finish">تشطيبات (kN/m²)</string>
+    <string name="fs_floor_finish">التشطيب (kN/m²)</string>
     <string name="fs_clear_cover">الغطاء الخرساني (مم)</string>
     <string name="fs_design_button">تصميم بلاطة مسطحة</string>
     <string name="fs_load_summary">ملخص الأحمال</string>
@@ -855,7 +855,7 @@
     <string name="sw_boundary_element">العناصر الطرفية (Boundary)</string>
     <string name="sw_stability">الاستقرار</string>
     <string name="sw_h_t_ratio">نسبة H/t</string>
-    <string name="sw_limit">الحد المرجعي (غير موثّق)</string>
+    <string name="sw_limit">الحد</string>
     <string name="sw_quantities_story">كميات الدور الواحد</string>
     <string name="sw_wall_drawing">رسم الحائط</string>
     <string name="sw_export_pdf">تصدير تقرير PDF</string>
@@ -1261,7 +1261,7 @@
 
     <!-- أداة الحديد -->
     <string name="rebar_dia_label">القطر (مم)</string>
-    <string name="rebar_bar_spacing_label">المسافات (مم)</string>
+    <string name="rebar_bar_spacing_label">المسافة (مم)</string>
     <string name="rebar_excess_mod">نسبة الزيادة</string>
     <string name="rebar_tab_weight">الوزن</string>
     <string name="rebar_tab_dev">طول التماسك</string>
@@ -1341,7 +1341,7 @@
     <string name="footing_max_right_label">أقصى يمين (م)</string>
     <string name="footing_rebar_options">خيارات الحديد</string>
     <string name="footing_bar_diameter">القطر (مم)</string>
-    <string name="footing_bar_spacing">المسافات (مم)</string>
+    <string name="footing_bar_spacing">المسافة (مم)</string>
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
@@ -1469,10 +1469,10 @@
     <string name="slab_compressive_force">قوة الضغط (Cu)</string>
     <string name="slab_ribbed_dims">أبعاد الأعصاب</string>
     <string name="slab_rib_width_mm">عرض العصب (مم)</string>
-    <string name="slab_rib_spacing_mm">مسافات الأعصاب (مم)</string>
+    <string name="slab_rib_spacing_mm">مسافة الأعصاب (مم)</string>
     <string name="slab_waffle_dims">أبعاد الوافل</string>
-    <string name="slab_waffle_spacing_x_mm">المسافات X (مم)</string>
-    <string name="slab_waffle_spacing_y_mm">المسافات Y (مم)</string>
+    <string name="slab_waffle_spacing_x_mm">المسافة X (مم)</string>
+    <string name="slab_waffle_spacing_y_mm">المسافة Y (مم)</string>
     <string name="slab_design_now">تصميم البلاطة الآن</string>
     <string name="slab_equations_title">معادلات التصميم</string>
     <string name="slab_reinforcement_subtitle">تفاصيل التسليح</string>
