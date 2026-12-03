@@ -222,9 +222,12 @@ class BOQViewModel @Inject constructor(
                     val thickness = input.optDouble("thickness", input.optDouble("h", 0.0))
                     val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
                     val mainSpacing = input.optDouble("mainSpacing", input.optDouble("s1", 0.0))
-                    val distDia = input.optDouble("distDia", input.optDouble("d2", 12.0))
-                    val distSpacing = input.optDouble("distSpacing", input.optDouble("s2", 200.0))
-                    if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0) {
+                    val distDia = input.optDouble("distDia", input.optDouble("d2", 0.0))
+                    val distSpacing = input.optDouble("distSpacing", input.optDouble("s2", 0.0))
+                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                    // input has no rebar keys shows steel the engine never designed; missing keys now return
+                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (spanX > 0 && spanY > 0 && thickness > 0 && mainDia > 0 && mainSpacing > 0 && distDia > 0 && distSpacing > 0) {
                         calculateElementBoq.calculateSlabBoq(
                             spanX, spanY, thickness, mainDia, mainSpacing,
                             distDia, distSpacing, 25.0, prices
@@ -239,9 +242,14 @@ class BOQViewModel @Inject constructor(
                     val mainBars = input.optInt("mainBars", input.optInt("n1", 0))
                     val astRequired = input.optDouble("astRequired", input.optDouble("ast", 0.0))
                     val astProvided = input.optDouble("astProvided", astRequired)
-                    val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 8.0))
-                    val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 200.0))
-                    if (w > 0 && d > 0 && span > 0 && mainDia > 0) {
+                    val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 0.0))
+                    val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 0.0))
+                    val tieDia = input.optDouble("tiesDiameter", input.optDouble("d3", 0.0))
+                    val tieSp = input.optDouble("tiesSpacing", input.optDouble("s3", 0.0))
+                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                    // input has no rebar keys shows steel the engine never designed; missing keys now return
+                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (w > 0 && d > 0 && span > 0 && mainDia > 0 && stirDia > 0 && stirSp > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
                         calculateElementBoq.calculateBeamBoq(
                             w, d, span,
                             ReinforcementResult(
@@ -249,8 +257,8 @@ class BOQViewModel @Inject constructor(
                                 astProvided = astProvided,
                                 barDiameter = mainDia,
                                 numberOfBars = mainBars,
-                                tiesDiameter = 8.0,
-                                tiesSpacing = 200.0,
+                                tiesDiameter = tieDia,
+                                tiesSpacing = tieSp,
                                 isSafe = true,
                                 utilizationRatio = 0.5
                             ),
@@ -270,9 +278,12 @@ class BOQViewModel @Inject constructor(
                     val mainBars = input.optInt("mainBars", input.optInt("n1", 0))
                     val astRequired = input.optDouble("astRequired", input.optDouble("ast", 0.0))
                     val astProvided = input.optDouble("astProvided", astRequired)
-                    val tieDia = input.optDouble("tiesDiameter", input.optDouble("d2", 8.0))
-                    val tieSp = input.optDouble("tiesSpacing", input.optDouble("s2", 200.0))
-                    if (w > 0 && d > 0 && h > 0 && mainDia > 0) {
+                    val tieDia = input.optDouble("tiesDiameter", input.optDouble("d2", 0.0))
+                    val tieSp = input.optDouble("tiesSpacing", input.optDouble("s2", 0.0))
+                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                    // input has no rebar keys shows steel the engine never designed; missing keys now return
+                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (w > 0 && d > 0 && h > 0 && mainDia > 0 && tieDia > 0 && tieSp > 0 && astProvided > 0) {
                         calculateElementBoq.calculateColumnBoq(
                             w, d, h,
                             ReinforcementResult(
@@ -298,11 +309,14 @@ class BOQViewModel @Inject constructor(
                     val riserHeight = input.optDouble("riserHeight", input.optDouble("R", 0.0))
                     val treadWidth = input.optDouble("treadWidth", input.optDouble("T", 0.0))
                     val mainArea = input.optDouble("astRequired", input.optDouble("ast", 0.0))
-                    val mainDia = input.optDouble("mainDia", input.optDouble("d1", 12.0))
-                    val numBars = input.optInt("mainBars", input.optInt("n1", 3))
-                    val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 8.0))
+                    val mainDia = input.optDouble("mainDia", input.optDouble("d1", 0.0))
+                    val numBars = input.optInt("mainBars", input.optInt("n1", 0))
+                    val stirDia = input.optDouble("stirrupDia", input.optDouble("d2", 0.0))
                     val stirSp = input.optDouble("stirrupSpacing", input.optDouble("s2", 200.0))
-                    if (stairWidth > 0 && totalHeight > 0 && stairLength > 0 && waistThickness > 0) {
+                                        // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                    // input has no rebar keys shows steel the engine never designed; missing keys now return
+                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (stairWidth > 0 && totalHeight > 0 && stairLength > 0 && waistThickness > 0 && mainDia > 0 && numBars > 0 && stirDia > 0 && stirSp > 0) {
                         calculateElementBoq.calculateStairBoq(
                             stairWidth, totalHeight, stairLength, slabThickness, waistThickness,
                             riserHeight, treadWidth, mainArea, mainDia, numBars,
@@ -364,16 +378,19 @@ class BOQViewModel @Inject constructor(
                         val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
                         val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
                         val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
-                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 12.0))
-                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 200.0))
-                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 200.0))
+                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
+                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
+                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
                         val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
                         val cover = input.optDouble("cover", 75.0)
-                        if (length > 0 && width > 0 && thickness > 0) {
+                                            // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                    // input has no rebar keys shows steel the engine never designed; missing keys now return
+                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
                             calculateElementBoq.calculateCombinedFootingBoq(
                                 length, width, thickness, fcu,
-                                if (astX > 0) astX else 100.0,
-                                if (astY > 0) astY else 100.0,
+                                astX,
+                                astY,
                                 rebarDia, spacingX, spacingY,
                                 prices, excDepth, cover
                             )
@@ -386,16 +403,19 @@ class BOQViewModel @Inject constructor(
                         val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
                         val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
                         val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
-                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 12.0))
-                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 200.0))
-                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 200.0))
+                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
+                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
+                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
                         val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
                         val cover = input.optDouble("cover", 75.0)
-                        if (length > 0 && width > 0 && thickness > 0) {
+                                            // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                    // input has no rebar keys shows steel the engine never designed; missing keys now return
+                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
                             calculateElementBoq.calculateFootingBoq(
                                 length, width, thickness, fcu,
-                                if (astX > 0) astX else 100.0,
-                                if (astY > 0) astY else 100.0,
+                                astX,
+                                astY,
                                 rebarDia, spacingX, spacingY,
                                 prices, excDepth, cover
                             )
@@ -412,15 +432,18 @@ class BOQViewModel @Inject constructor(
                         val fcu = input.optDouble("fcu", input.optDouble("concreteGrade", 25.0))
                         val astX = input.optDouble("astBottomX", input.optDouble("astX", 0.0))
                         val astY = input.optDouble("astBottomY", input.optDouble("astY", 0.0))
-                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 12.0))
-                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 200.0))
-                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 200.0))
+                        val rebarDia = input.optDouble("rebarDia", input.optDouble("d1", 0.0))
+                        val spacingX = input.optDouble("rebarSpacingX", input.optDouble("s1", 0.0))
+                        val spacingY = input.optDouble("rebarSpacingY", input.optDouble("s2", 0.0))
                         val excDepth = input.optDouble("excavationDepth", input.optDouble("excDepth", 0.0))
-                        if (length > 0 && width > 0 && thickness > 0) {
+                                            // Sweep: no invented bars. A branch that substitutes a bar size or spacing when the saved
+                    // input has no rebar keys shows steel the engine never designed; missing keys now return
+                    // empty and the aggregate fallback (the saved design's own totals) answers instead.
+if (length > 0 && width > 0 && thickness > 0 && astX > 0 && astY > 0 && rebarDia > 0 && spacingX > 0 && spacingY > 0) {
                             calculateElementBoq.calculatePileCapBoq(
                                 length, width, thickness, fcu,
-                                if (astX > 0) astX else 100.0,
-                                if (astY > 0) astY else 100.0,
+                                astX,
+                                astY,
                                 rebarDia, spacingX, spacingY,
                                 prices, excDepth
                             )
