@@ -232,7 +232,11 @@ dependencies {
     implementation(project(":core:calculations"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
-    implementation(libs.firebase.crashlytics)
+    // Crashlytics is play-only: the free (AppGallery/sideload) flavor ships without
+    // Firebase at all, so nothing can leave the device from it. The gms/crashlytics
+    // Gradle plugins stay applied for all flavors (they cannot be flavor-gated in the
+    // plugins block); with no dependency and collection meta-data off they are inert.
+    "playImplementation"(libs.firebase.crashlytics)
     implementation(libs.material)
     implementation(libs.androidx.constraintlayout)
 
