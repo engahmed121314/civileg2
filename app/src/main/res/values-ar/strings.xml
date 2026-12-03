@@ -751,7 +751,7 @@
     <string name="fs_drop_size_y">طول السقوط Y (مم)</string>
     <string name="fs_materials_section">خصائص المواد</string>
     <string name="fs_fcu">f\'cu (MPa)</string>
-    <string name="fs_fc">f\'c (MPa)</string>
+    <string name="fs_fc">f\'c (ميجاباسكال)</string>
     <string name="fs_fy">fy (MPa)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>

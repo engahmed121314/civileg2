@@ -43,6 +43,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.domain.calculations.utils.BbsGenerator
+import com.civileg.app.domain.calculations.utils.SlabLapContext
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.ui.compose.components.common.BbsTableCard
 import com.civileg.app.ui.compose.components.common.BoqTableCard
@@ -65,6 +66,7 @@ import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextRole
+import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.theme.onColorFor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -540,16 +542,26 @@ fun SlabScreen(
                 if (res.calculationSteps.isNotEmpty()) {
                     item { CalculationStepsCard(res.calculationSteps, title = stringResource(R.string.stp_slab_title)) }
 
+                    // Lap and stock-length context for the schedule: null when a grade is missing, and
+                    // then the withheld note under the table says the laps are not applied.
+                    val solLapContext = SlabLapContext.of(sol.code, sol.fcu, sol.fy, sol.ts)
                     val bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs(
                             mark = "S1",
                             result = res,
                             lxMm = (sol.lx) * 1000.0,
-                            lyMm = (sol.ly) * 1000.0
+                            lyMm = (sol.ly) * 1000.0,
+                            lapContext = solLapContext
                         )
                     }.getOrDefault(emptyList())
                     if (bbsEntries.isNotEmpty()) {
                         item { BbsTableCard(bbsEntries, title = stringResource(R.string.slab_bbs_title)) }
+                        item {
+                            AppText(
+                                BbsGenerator.slabBbsWithheld(lapsApplied = solLapContext != null).joinToString("; "),
+                                fontSize = AppFontSize.Small, color = Color(0xFFF57C00)
+                            )
+                        }
                     }
 
                     val boqRows = runCatching {

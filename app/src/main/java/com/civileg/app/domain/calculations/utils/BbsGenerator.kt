@@ -194,17 +194,22 @@ object BbsGenerator {
     }
 
     /**
-     * Generates a Bar Bending Schedule for a designed slab panel.
+     * Generates a Bar Bending Schedule for a designed solid slab panel.
      *
-     * Main bars run along the short span [lxMm] and are distributed across [lyMm];
-     * secondary bars run along the long span. Both use 9d hooks at each end.
+     * Main bars run along the short span [lxMm] and are distributed across [lyMm]; secondary bars run
+     * along the long span; the designed top mesh, when the engine issued one, is scheduled in both
+     * directions. A bar is the panel dimension less the cover at both ends: no hook or bend allowance is
+     * added (the flat 9 phi allowance this schedule used to add had no verified clause behind it), and
+     * end anchorage at the support is not issued. With a [lapContext] a bar longer than one 12 m stock
+     * bar is cut into pieces and spliced with lap = 1.3 lb.
      */
     fun generateSlabBbs(
         mark: String,
         result: SlabResult,
         lxMm: Double,
         lyMm: Double,
-        coverMm: Double = 25.0
+        coverMm: Double = 25.0,
+        lapContext: SlabBarDetailing.CodeContext? = null
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("panelLength", lxMm)
@@ -216,38 +221,77 @@ object BbsGenerator {
         InputGuard.positive("secondarySpacing", result.reinforcementSecondary.spacing)
         InputGuard.require(lxMm > 2 * coverMm && lyMm > 2 * coverMm, "Slab panel must be larger than twice the cover")
 
-        val entries = mutableListOf<BbsEntry>()
+        /** One bar group of the panel: mark, bar, how many, and the length it develops. */
+        data class Row(val barMark: String, val diameter: Int, val count: Int, val lengthMm: Double, val top: Boolean)
 
+        val rows = mutableListOf<Row>()
         val mainDia = result.reinforcementMain.diameter
         val mainSpacing = result.reinforcementMain.spacing
         val mainCount = (((lyMm - 2 * coverMm) / mainSpacing).toInt() + 1).coerceAtLeast(1)
-        val mainLength = (lxMm - 2 * coverMm) + 2 * 9 * mainDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "01",
-                diameter = mainDia, shapeCode = 0, count = mainCount,
-                lengthA = lxMm - 2 * coverMm,
-                totalLengthPerBar = mainLength,
-                totalWeightKg = mainCount * mainLength / 1000.0 * (mainDia.toDouble().pow(2) / 162.0)
-            )
-        )
+        rows.add(Row("01", mainDia, mainCount, lxMm - 2 * coverMm, false))
 
         val secDia = result.reinforcementSecondary.diameter
         val secSpacing = result.reinforcementSecondary.spacing
         val secCount = (((lxMm - 2 * coverMm) / secSpacing).toInt() + 1).coerceAtLeast(1)
-        val secLength = (lyMm - 2 * coverMm) + 2 * 9 * secDia
-        entries.add(
-            BbsEntry(
-                memberMark = mark, barMark = "02",
-                diameter = secDia, shapeCode = 0, count = secCount,
-                lengthA = lyMm - 2 * coverMm,
-                totalLengthPerBar = secLength,
-                totalWeightKg = secCount * secLength / 1000.0 * (secDia.toDouble().pow(2) / 162.0)
-            )
+        rows.add(Row("02", secDia, secCount, lyMm - 2 * coverMm, false))
+
+        // The designed top mesh (ECP 203-2025 6-2-1-2-3 item 9, issued by the engine as topMeshBar for
+        // t > 160 mm) was missing from this schedule: the page showed it in the result and the table
+        // omitted it. Both directions, full panel length, as the engine's mesh covers the panel.
+        val topDia = result.topMeshBar.diameter
+        val topSpacing = result.topMeshBar.spacing
+        if (topDia > 0 && topSpacing > 0.0) {
+            val topCountX = (((lyMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            val topCountY = (((lxMm - 2 * coverMm) / topSpacing).toInt() + 1).coerceAtLeast(1)
+            rows.add(Row("03", topDia, topCountX, lxMm - 2 * coverMm, true))
+            rows.add(Row("04", topDia, topCountY, lyMm - 2 * coverMm, true))
+        }
+
+        // The flat 9 phi end allowance the earlier schedule added to every bar is gone: it has no
+        // verified clause behind it (the same invented allowance that withdrew the beam schedule), and
+        // the bar length here is the panel dimension less the cover at both ends. End anchorage at the
+        // support is not issued, see slabBbsWithheld.
+        fun entry(barMark: String, dia: Int, count: Int, cutLengthMm: Double) = BbsEntry(
+            memberMark = mark, barMark = barMark, diameter = dia, shapeCode = 0, count = count,
+            lengthA = cutLengthMm, totalLengthPerBar = cutLengthMm,
+            totalWeightKg = count * SlabBarDetailing.weightKg(dia, cutLengthMm)
         )
 
-        return entries
+        if (lapContext == null) return rows.map { entry(it.barMark, it.diameter, it.count, it.lengthMm) }
+
+        // 12 m stock split and lap = 1.3 lb where a bar is longer than one stock bar, from the shared helper.
+        val plan = SlabBarDetailing.plan(
+            rows.map { r ->
+                SlabBarDetailing.Group(
+                    mark = r.barMark,
+                    diameterMm = r.diameter,
+                    count = r.count,
+                    role = if (r.top) SlabBarDetailing.Role.TOP else SlabBarDetailing.Role.BOTTOM,
+                    straightLengthMm = r.lengthMm
+                )
+            },
+            lapContext
+        )
+        return plan.scheduled.flatMap { s -> s.pieces.map { p -> entry(s.mark, s.diameterMm, p.count, p.cutLengthMm) } }
     }
+
+    /** What the solid slab schedule does not cover. Shown under the table; not a withheld quantity. */
+    fun slabBbsWithheld(lapsApplied: Boolean): List<String> = listOf(
+        fsT(
+            "تثبيت نهاية القضبان عند الركيزة غير مُدرج: طول القضيب هو بعد البلاطة ناقص الغطاء من الطرفين، وعرض الركيزة ليس مُدخلاً",
+            "End anchorage at the support is not scheduled: the bar length is the panel dimension less the cover at both ends, and the support width is not an input"
+        ),
+        if (lapsApplied)
+            fsT(
+                "الوصلات بالتراكب محسوبة: القضيب الأطول من 12 م يُقص إلى أطوال المخزون ويُوصل بوصلة 1.3 lb حسب ECP 203-2025 بند 4-2-5-4-4-1؛ أماكن الوصلات متروكة للمفصِّل",
+                "Laps are in the schedule: a bar longer than 12 m stock is cut and spliced with lap = 1.3 lb (ECP 203-2025 4-2-5-4-4-1); splice positions are left to the detailer"
+            )
+        else
+            fsT(
+                "لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين",
+                "No laps in the weights: the 12 m stock limit and the splice lengths are not applied"
+            )
+    )
 
     /**
      * Generates a Bar Bending Schedule for a designed staircase flight.

@@ -279,12 +279,15 @@ object SlabBarDetailing {
         )
     }
 
-    /** One line naming the clause and page the lengths come from, for the note under a schedule. */
+    /**
+     * One line naming the clause and equations the lengths come from, for the note under a schedule.
+     * User-visible strings cite clause and equation numbers only; the printed page numbers this was read
+     * from stay in the class comment above (printed 4-51 for lb, 4-53 for Table 4-9, 4-57/4-58 for the lap).
+     */
     fun citationNote(ctx: CodeContext): String = when (ctx.code) {
         Code.ECP ->
-            "Lap lengths: ECP 203-2025 4-2-5-4-4-1 (printed 4-57 and 4-58), lap = 1.3 lb; " +
-                "lb from Eq. 4-66/4-67, minimum max(40 phi, 300 mm) (printed 4-51), " +
-                "fcu = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
+            "Lap lengths: ECP 203-2025 4-2-5-4-4-1 (lap = 1.3 lb), lb from Eq. 4-66 and Eq. 4-67, " +
+                "minimum max(40 phi, 300 mm); fcu = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"
         Code.SBC ->
             "Lap lengths: SBC 304-CR-2018 25.5.2.1 Class B (1.3 ld), ld from 25.4.2.1 with Table 25.4.2.2, " +
                 "f'c = ${fmt(ctx.fcuMpa)} MPa, fy = ${fmt(ctx.fyMpa)} MPa"

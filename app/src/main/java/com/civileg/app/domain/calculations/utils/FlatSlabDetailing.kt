@@ -74,15 +74,7 @@ object FlatSlabDetailing {
         fcuMpa: Double,
         fyMpa: Double,
         slabThicknessMm: Double
-    ): SlabBarDetailing.CodeContext? {
-        if (fcuMpa <= 0.0 || fyMpa <= 0.0) return null
-        val code = when (designCode) {
-            DesignCode.ECP -> SlabBarDetailing.Code.ECP
-            DesignCode.ACI -> SlabBarDetailing.Code.ACI
-            DesignCode.SBC -> SlabBarDetailing.Code.SBC
-        }
-        return SlabBarDetailing.CodeContext(code, fcuMpa, fyMpa, concreteBelowTopBarMm = slabThicknessMm)
-    }
+    ): SlabBarDetailing.CodeContext? = SlabLapContext.of(designCode, fcuMpa, fyMpa, slabThicknessMm)
 
     fun layout(
         result: FlatSlabResult,

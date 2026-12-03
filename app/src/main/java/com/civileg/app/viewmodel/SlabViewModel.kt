@@ -317,7 +317,12 @@ class SlabViewModel @Inject constructor(
                     assessmentPending = safetyChecks.any { it.notAssessed },
                     calculationSteps = res.calculationSteps,
                     bbsEntries = runCatching {
-                        BbsGenerator.generateSlabBbs("S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0)
+                        BbsGenerator.generateSlabBbs(
+                            "S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0,
+                            lapContext = com.civileg.app.domain.calculations.utils.SlabLapContext.of(
+                                inputs.code, inputs.fcu, inputs.fy, inputs.ts
+                            )
+                        )
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),
                     drawingBitmap = drawingBitmap,
