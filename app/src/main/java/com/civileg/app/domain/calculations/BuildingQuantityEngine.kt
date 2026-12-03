@@ -168,11 +168,11 @@ object BuildingQuantityEngine {
         val totalRebarTon = rebarByDia.values.sum()
         val totalFormwork = footingFormworkArea + columnFormworkArea + slabFormworkArea
 
-        // Price mapping from priceMap or defaults
-        val concPricePerM3 = priceMap["conc_c30"] ?: 1550.0
-        val rebarPricePerTon = priceMap["steel_16"] ?: 31000.0
-        val formworkPricePerM2 = priceMap["formwork_wood"] ?: 180.0
-        val excavationPricePerM3 = priceMap["equipment_excavator"] ?: 80.0
+        // Only user-entered rates price a line; a missing rate means NOT PRICED, not a default.
+        val concPricePerM3 = priceMap["conc_c30"]
+        val rebarPricePerTon = priceMap["steel_16"]
+        val formworkPricePerM2 = priceMap["formwork_wood"]
+        val excavationPricePerM3 = priceMap["equipment_excavator"]
 
         val boqItems = mutableListOf<BuildingBoqItem>()
 
@@ -186,7 +186,7 @@ object BuildingQuantityEngine {
                     unitAr = "م³",
                     quantity = Math.round(footingExcavationVol * 10.0) / 10.0,
                     unitPrice = excavationPricePerM3,
-                    totalPrice = footingExcavationVol * excavationPricePerM3,
+                    totalPrice = footingExcavationVol * (excavationPricePerM3 ?: 0.0),
                     category = "Substructure"
                 )
             )
@@ -202,7 +202,7 @@ object BuildingQuantityEngine {
                     unitAr = "م³",
                     quantity = Math.round(totalConcreteVol * 10.0) / 10.0,
                     unitPrice = concPricePerM3,
-                    totalPrice = totalConcreteVol * concPricePerM3,
+                    totalPrice = totalConcreteVol * (concPricePerM3 ?: 0.0),
                     category = "Concrete"
                 )
             )
@@ -218,14 +218,15 @@ object BuildingQuantityEngine {
                     unitAr = "طن",
                     quantity = Math.round(totalRebarTon * 100.0) / 100.0,
                     unitPrice = rebarPricePerTon,
-                    totalPrice = totalRebarTon * rebarPricePerTon,
+                    totalPrice = totalRebarTon * (rebarPricePerTon ?: 0.0),
                     category = "Steel"
                 )
             )
         }
 
         if (steelProfileWeightTon > 0) {
-            val steelProfilePriceTon = rebarPricePerTon * 1.35 // profile premium
+            // No profile-steel rate exists in the price book, and the rebar rate is not a profile
+            // rate (the old x1.35 premium was invented). The line stays NOT PRICED.
             boqItems.add(
                 BuildingBoqItem(
                     id = "BOQ_PROFILE",
@@ -234,8 +235,8 @@ object BuildingQuantityEngine {
                     descriptionEn = "Structural Steel Framing (IPE/HEB)",
                     unitAr = "طن",
                     quantity = Math.round(steelProfileWeightTon * 100.0) / 100.0,
-                    unitPrice = steelProfilePriceTon,
-                    totalPrice = steelProfileWeightTon * steelProfilePriceTon,
+                    unitPrice = null,
+                    totalPrice = 0.0,
                     category = "Steel Structure"
                 )
             )
@@ -251,13 +252,14 @@ object BuildingQuantityEngine {
                     unitAr = "م²",
                     quantity = Math.round(totalFormwork * 10.0) / 10.0,
                     unitPrice = formworkPricePerM2,
-                    totalPrice = totalFormwork * formworkPricePerM2,
+                    totalPrice = totalFormwork * (formworkPricePerM2 ?: 0.0),
                     category = "Formwork"
                 )
             )
         }
 
         val totalCost = boqItems.sumOf { it.totalPrice }
+        val missing = boqItems.filter { !it.priced }.map { "${it.descriptionEn}: no user-entered rate" }
 
         return BuildingQuantitySummary(
             totalConcreteVolumeM3 = Math.round(totalConcreteVol * 10.0) / 10.0,
@@ -268,7 +270,8 @@ object BuildingQuantityEngine {
             totalCost = Math.round(totalCost * 100.0) / 100.0,
             rebarByDiameterTon = rebarByDia.mapValues { Math.round(it.value * 100.0) / 100.0 },
             boqItems = boqItems,
-            bbsItems = bbsList
+            bbsItems = bbsList,
+            missingCostItems = missing
         )
     }
 

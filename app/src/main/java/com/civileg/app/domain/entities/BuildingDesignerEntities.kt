@@ -119,10 +119,14 @@ data class BuildingBoqItem(
     val descriptionEn: String,
     val unitAr: String,
     val quantity: Double,
-    val unitPrice: Double,
-    val totalPrice: Double,
+    /** User-entered rate; null means NOT PRICED, never a fallback. */
+    val unitPrice: Double? = null,
+    /** Priced amount; zero when unpriced so totals stay partial subtotals. */
+    val totalPrice: Double = 0.0,
     val category: String
-)
+) {
+    val priced: Boolean get() = unitPrice != null
+}
 
 data class BuildingQuantitySummary(
     val totalConcreteVolumeM3: Double = 0.0,
@@ -133,5 +137,9 @@ data class BuildingQuantitySummary(
     val totalCost: Double = 0.0,
     val rebarByDiameterTon: Map<Int, Double> = emptyMap(),
     val boqItems: List<BuildingBoqItem> = emptyList(),
-    val bbsItems: List<BbsItem> = emptyList()
-)
+    val bbsItems: List<BbsItem> = emptyList(),
+    /** Lines with no user-entered rate. Non-empty = totalCost is a PARTIAL known subtotal. */
+    val missingCostItems: List<String> = emptyList()
+) {
+    val isCostComplete: Boolean get() = missingCostItems.isEmpty()
+}

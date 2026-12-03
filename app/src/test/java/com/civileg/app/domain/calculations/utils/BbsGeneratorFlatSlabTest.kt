@@ -172,9 +172,18 @@ class FlatSlabBoqGateTest {
         assertTrue(BbsGenerator.flatSlabBbsWithheld(false, true).any { it.contains("hook") })
     }
 
+    private fun r(price: Double) = ComprehensiveCostManager.UserRate(price, "2026-12-03")
+
+    private val fullPrices = ComprehensiveCostManager.MaterialPrices(
+        steelPricePerTon = r(30000.0), concretePricePerM3 = r(1300.0), sandPricePerM3 = r(280.0),
+        gravelPricePerM3 = r(380.0), cementPricePerBag = r(120.0), laborCostPerM3 = r(350.0),
+        formworkPricePerM2 = r(300.0), excavationPerM3 = r(100.0), waterproofingPerM2 = r(150.0),
+        projectLaborPerM2 = r(500.0)
+    )
+
     @Test
     fun flatSlabBoq_isMarkedIncomplete_andSteelIsNotAFreeItem() {
-        val rep = ComprehensiveCostManager.calculateFlatSlabBOQ(10.0, 900.0, ComprehensiveCostManager.MaterialPrices(), "FS1")
+        val rep = ComprehensiveCostManager.calculateFlatSlabBOQ(10.0, 900.0, fullPrices, "FS1")
         assertFalse(rep.isCostComplete)
         assertEquals(0.0, rep.steelKg, 0.0)
         assertTrue(rep.items.none { it.name.contains("Steel", ignoreCase = true) })
@@ -183,7 +192,7 @@ class FlatSlabBoqGateTest {
 
     @Test
     fun projectBoq_partialSubtotal_keepsOtherElementsAndPropagates() {
-        val prices = ComprehensiveCostManager.MaterialPrices()
+        val prices = fullPrices
         val withFs = ComprehensiveCostManager.calculateProjectBOQ(listOf(
             ComprehensiveCostManager.ElementBOQInput("B1", "BEAM", 2.0, 200.0),
             ComprehensiveCostManager.ElementBOQInput("FS1", "FLAT_SLAB", 10.0, 900.0)), prices)
@@ -203,10 +212,18 @@ class FlatSlabBoqGateTest {
 
     @Test
     fun priceSensitivity_isGatedWhenCostIncomplete() {
-        val prices = ComprehensiveCostManager.MaterialPrices()
-        val partial = ComprehensiveCostManager.calculateFlatSlabBOQ(10.0, 900.0, prices, "FS1")
+        val partial = ComprehensiveCostManager.calculateFlatSlabBOQ(10.0, 900.0, fullPrices, "FS1")
         assertTrue(ComprehensiveCostManager.analyzePriceSensitivity(partial, steelPriceChangePercent = 10.0, concretePriceChangePercent = 10.0).isEmpty())
-        val complete = ComprehensiveCostManager.calculateBeamBOQ(2.0, 200.0, prices, "B1")
+        val complete = ComprehensiveCostManager.calculateBeamBOQ(2.0, 200.0, fullPrices, "B1")
         assertTrue(ComprehensiveCostManager.analyzePriceSensitivity(complete, concretePriceChangePercent = 10.0).isNotEmpty())
+    }
+
+    @Test
+    fun emptyPrices_makeEveryReportANotPricedPartial() {
+        val prices = ComprehensiveCostManager.MaterialPrices()
+        val rep = ComprehensiveCostManager.calculateBeamBOQ(2.0, 200.0, prices, "B1")
+        assertFalse(rep.isCostComplete)
+        assertTrue(rep.items.none { it.priced })
+        assertEquals(0.0, rep.totalCost, 0.0)
     }
 }
