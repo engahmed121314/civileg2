@@ -195,6 +195,7 @@ class FlatSlabViewModel @Inject constructor(
         val res = _result.value ?: return
         val input = lastInput ?: return
         viewModelScope.launch(Dispatchers.IO) {
+            android.util.Log.d("FS_EXPORT", "export start free=${Runtime.getRuntime().freeMemory() / 1048576}MB max=${Runtime.getRuntime().maxMemory() / 1048576}MB")
             kotlinx.coroutines.withContext(Dispatchers.Main) { _isExporting.value = true }
             try {
                 val fileName = "FlatSlab_Report_${System.currentTimeMillis()}.pdf"
@@ -254,7 +255,10 @@ class FlatSlabViewModel @Inject constructor(
 
                 // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
                 val bbsEntries = flatSlabBbsEntries(res, input)
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
+                android.util.Log.d("FS_EXPORT", "bbs rows=${bbsEntries.size} t=${input.slabThickness} free=${Runtime.getRuntime().freeMemory() / 1048576}MB")
+                val renderedBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries))
+                android.util.Log.d("FS_EXPORT", "drawing rendered=${renderedBitmap?.width}x${renderedBitmap?.height}")
+                val drawingBitmap = renderedBitmap ?: pendingDrawingBitmap ?: runCatching {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
                         spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
@@ -269,6 +273,7 @@ class FlatSlabViewModel @Inject constructor(
                     )
                 }.getOrNull()
 
+                android.util.Log.d("FS_EXPORT", "report start free=${Runtime.getRuntime().freeMemory() / 1048576}MB")
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم البلاطة المسطحة",
                     titleEn = "Flat Slab Design Report",
@@ -286,6 +291,7 @@ class FlatSlabViewModel @Inject constructor(
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile
+                android.util.Log.d("FS_EXPORT", "report done file=${generated?.name} free=${Runtime.getRuntime().freeMemory() / 1048576}MB")
                 pendingDrawingBitmap = null  // consume after use
 
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
@@ -294,6 +300,7 @@ class FlatSlabViewModel @Inject constructor(
                     _isExporting.value = false
                 }
             } catch (e: Throwable) {
+                android.util.Log.e("FS_EXPORT", "export failed: ${e.javaClass.simpleName}: ${e.message}")
                 e.printStackTrace()
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     _error.value = "PDF export failed: ${e.message}"

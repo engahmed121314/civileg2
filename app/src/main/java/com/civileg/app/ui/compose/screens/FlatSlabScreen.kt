@@ -678,9 +678,11 @@ item {
                         PremiumActionButtons(
                             onExportPdf = {
                                 scope.launch {
+                                    android.util.Log.d("FS_EXPORT", "capture start ${screenWidthPx}x${screenHeightPx}")
                                     val captureBitmap = try {
                                         pdfCaptureLayer.captureToAndroidBitmap()
                                     } catch (_: Exception) { null }
+                                    android.util.Log.d("FS_EXPORT", "capture done ${captureBitmap?.width}x${captureBitmap?.height}")
                                     viewModel.pendingDrawingBitmap = captureBitmap
                                     viewModel.exportToPdf(context) {}
                                 }
