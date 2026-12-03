@@ -1536,11 +1536,12 @@ private fun ResultsTab(
                 Card(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         AppText(stringResource(R.string.frame_internal_forces), fontWeight = FontWeight.Bold)
+                        AppText(stringResource(R.string.frame_member_force_note), fontSize = 10.sp, color = Color.Gray)
                         Spacer(Modifier.height(4.dp))
                         for (mf in result.memberEndForces) {
                             val mname = members.find { it.id == mf.memberId }?.name ?: stringResource(R.string.frame_member_label_format, mf.memberId)
                             AppText(stringResource(R.string.frame_member_force_header, mname, mf.memberId), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            AppText(stringResource(R.string.frame_member_end_i, mf.fi_x, mf.fi_y, mf.mi_z), fontSize = 10.sp, color = Color.Gray)
+                            AppText(stringResource(R.string.frame_member_end_i, -mf.fi_x, mf.fi_y, mf.mi_z), fontSize = 10.sp, color = Color.Gray)
                             AppText(stringResource(R.string.frame_member_end_j, mf.fj_x, mf.fj_y, mf.mj_z), fontSize = 10.sp, color = Color.Gray)
                             Spacer(Modifier.height(4.dp))
                         }

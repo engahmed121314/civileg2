@@ -368,8 +368,9 @@ object FrameAnalysisEngine {
 
                 memberForces.add(MemberEndForces(
                     memberId = member.id,
-                    fi_x = fiX, fi_y = fiY, mi_z = fTotal[2],
-                    fj_x = fjX, fj_y = fjY, mj_z = fTotal[5]
+                    fi_x = fTotal[0], fi_y = fTotal[1], mi_z = fTotal[2],
+                    fj_x = fTotal[3], fj_y = fTotal[4], mj_z = fTotal[5],
+                    gi_x = fiX, gi_y = fiY, gj_x = fjX, gj_y = fjY
                 ))
 
                 // Generate diagrams
@@ -562,8 +563,9 @@ object FrameAnalysisEngine {
 
             memberForces.add(MemberEndForces(
                 memberId = member.id,
-                fi_x = fiX, fi_y = fiY, mi_z = fTotal[2],
-                fj_x = fjX, fj_y = fjY, mj_z = fTotal[5]
+                fi_x = fTotal[0], fi_y = fTotal[1], mi_z = fTotal[2],
+                fj_x = fTotal[3], fj_y = fTotal[4], mj_z = fTotal[5],
+                gi_x = fiX, gi_y = fiY, gj_x = fjX, gj_y = fjY
             ))
             memberDiagrams.add(generateDiagrams(member, nodes, fTotal, memberLoadList, settings))
         }
