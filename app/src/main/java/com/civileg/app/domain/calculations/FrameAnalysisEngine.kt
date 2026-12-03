@@ -101,7 +101,8 @@ object FrameAnalysisEngine {
         val maxShear: Double,
         val minShear: Double,
         val maxAxial: Double,
-        val minAxial: Double
+        val minAxial: Double,
+        val maxEndMoment: Double = 0.0
     )
 
     // ========================================================================
@@ -815,7 +816,8 @@ object FrameAnalysisEngine {
                         maxShear = diag.shearDiagram.maxOf { it.value },
                         minShear = diag.shearDiagram.minOf { it.value },
                         maxAxial = diag.axialDiagram.maxOf { it.value },
-                        minAxial = diag.axialDiagram.minOf { it.value }
+                        minAxial = diag.axialDiagram.minOf { it.value },
+                        maxEndMoment = result.memberEndForces.firstOrNull { it.memberId == diag.memberId }?.maxMoment ?: 0.0
                     )
                 )
             }
@@ -840,7 +842,8 @@ object FrameAnalysisEngine {
                     governingCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
                     governingMomentCombination = list.maxByOrNull { it.maxAbsMoment }?.comboName ?: "—",
                     governingShearCombination = list.maxByOrNull { maxOf(abs(it.maxShear), abs(it.minShear)) }?.comboName ?: "—",
-                    governingAxialCombination = list.maxByOrNull { maxOf(abs(it.maxAxial), abs(it.minAxial)) }?.comboName ?: "—"
+                    governingAxialCombination = list.maxByOrNull { maxOf(abs(it.maxAxial), abs(it.minAxial)) }?.comboName ?: "—",
+                    maxEndMoment = list.maxOf { it.maxEndMoment }
                 )
             }
         }
