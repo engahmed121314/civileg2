@@ -39,4 +39,69 @@ class PlanDxfBuilderTest {
     @Test fun `dxf is ascii only`() {
         assertTrue(render().all { it.code < 128 })
     }
+
+    @Test fun `legend lists placed types with marks sizes and counts`() {
+        val dxf = render()
+        assertTrue(dxf.contains("LEGEND"))
+        assertTrue(dxf.contains("CT1 (C1, C2): 300x600, 2 OFF"))
+        assertTrue(dxf.contains("FT1 (F1): 1800x1800, 1 OFF"))
+    }
+
+    @Test fun `legend sits above the title and the tallest element`() {
+        // A tall footing at the top-right node used to overprint the legend at its old fixed position.
+        val tall = FootingTypeDef("FT9", "FT9", 1200.0, 850.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+        val s = state().copy(footingTypes = state().footingTypes + tall).place(PlanElementKind.FOOTING, "FT9", 1, 1)
+        val dxf = DxfExporter().renderToString(
+            PlanDxfBuilder(s, mapOf("CT1" to (300.0 to 600.0)), mapOf("FT1" to (1800.0 to 1800.0), "FT9" to (4200.0 to 4200.0)))
+        )
+        fun textY(text: String): Double {
+            val m = Regex("""20\n(-?[\d.]+)\n30\n0\n40\n[\d.]+\n1\n""" + Regex.escape(text) + """\n""").find(dxf)
+            assertNotNull("text not found: $text", m)
+            return m!!.groupValues[1].toDouble()
+        }
+        // Grid top is 4000; the footing top edge reaches 4000 + 2100 = 6100, the title baseline is 6000.
+        assertTrue(textY("LEGEND") > 6100.0 + 300.0)
+        assertTrue(textY("LEGEND") > textY("PLAN - COLUMNS AND FOOTINGS"))
+    }
+
+    @Test fun `element whose design failed gets a cross and no rectangle`() {
+        val ft2 = FootingTypeDef("FT2", "FT2", 900.0, 600.0, 150.0, 300.0, 600.0, 30.0, 400.0, DesignCode.ECP)
+        val s = state().copy(footingTypes = state().footingTypes + ft2).place(PlanElementKind.FOOTING, "FT2", 1, 1)
+        // No size for FT2: its design call failed.
+        val dxf = DxfExporter().renderToString(
+            PlanDxfBuilder(s, mapOf("CT1" to (300.0 to 600.0)), mapOf("FT1" to (1800.0 to 1800.0)))
+        )
+        assertTrue(dxf.contains("F2 DESIGN FAILED"))
+        assertTrue(dxf.contains("FAILED"))
+        // The failed footing adds no rectangle: still three closed polylines.
+        assertEquals(3, Regex("LWPOLYLINE").findAll(dxf).count())
+        // The legend names the failed type without inventing a size.
+        assertTrue(dxf.contains("FT2 (F2): DESIGN FAILED, 1 OFF"))
+    }
+
+    @Test fun `unconfirmed design is labelled and drawn on its own layer`() {
+        val dxf = DxfExporter().renderToString(
+            PlanDxfBuilder(state(), mapOf("CT1" to (300.0 to 600.0)), mapOf("FT1" to (1800.0 to 1800.0)),
+                unconfirmedMarks = setOf("F1"))
+        )
+        assertTrue(dxf.contains("F1 1800x1800 NOT CONFIRMED"))
+        assertTrue(dxf.contains("UNCONFIRMED"))
+    }
+
+    @Test fun `long footing label moves above the footing, short one stays below`() {
+        // Two footings of the same 1800x1800 type: the plain label fits below; the NOT CONFIRMED
+        // label would reach the footing's vertical dimension line at x = 1400, so it moves above.
+        val s = state().place(PlanElementKind.FOOTING, "FT1", 1, 1)
+        val dxf = DxfExporter().renderToString(
+            PlanDxfBuilder(s, mapOf("CT1" to (300.0 to 600.0)), mapOf("FT1" to (1800.0 to 1800.0)),
+                unconfirmedMarks = setOf("F1"))
+        )
+        fun textY(text: String): Double {
+            val m = Regex("""20\n(-?[\d.]+)\n30\n0\n40\n[\d.]+\n1\n""" + Regex.escape(text) + """\n""").find(dxf)
+            assertNotNull("text not found: $text", m)
+            return m!!.groupValues[1].toDouble()
+        }
+        assertEquals(1000.0, textY("F1 1800x1800 NOT CONFIRMED"), 0.001)  // above: 0 + 900 + 100
+        assertEquals(2900.0, textY("F2 1800x1800"), 0.001)                // below: 4000 - 900 - 200
+    }
 }
