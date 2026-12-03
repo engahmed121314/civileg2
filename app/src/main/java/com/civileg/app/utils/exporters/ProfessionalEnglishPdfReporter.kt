@@ -17,6 +17,7 @@ import com.itextpdf.kernel.pdf.canvas.draw.SolidLine
 import com.itextpdf.layout.Document
 import com.itextpdf.layout.element.*
 import com.itextpdf.layout.properties.HorizontalAlignment
+import com.itextpdf.layout.properties.Property
 import com.itextpdf.layout.properties.TextAlignment
 import com.itextpdf.layout.properties.UnitValue
 import java.io.ByteArrayOutputStream
@@ -29,7 +30,7 @@ import java.util.*
  * Professional English PDF Report Generator
  *
  * Generates comprehensive, professional structural design reports in English only.
- * Uses Helvetica font exclusively — no Arabic fonts, no RTL, no shaping needed.
+ * Embeds subsetted Noto Sans (Latin, Greek) and Noto Naskh Arabic; Arabic is shaped and right-aligned.
  * This completely eliminates Arabic encoding issues that caused garbled text.
  *
  * Reports include:
@@ -138,6 +139,8 @@ object ProfessionalEnglishPdfReporter {
         val pdf = PdfDocument(writer)
         val document = Document(pdf, com.itextpdf.kernel.geom.PageSize.A4)
         document.setMargins(50f, 50f, 50f, 50f)
+        document.setFontProvider(PdfScriptSupport.newProvider())
+        document.setProperty(Property.FONT, PdfScriptSupport.FAMILIES)
         return Triple(pdf, document, getFont())
     }
 
@@ -155,7 +158,9 @@ object ProfessionalEnglishPdfReporter {
             '\u066C' -> ','
             else -> ch
         } }.joinToString("")
-        val t = Text(latinText).setFont(font).setFontSize(size)
+        val isBold = try { font.fontProgram.fontNames.isBold || font.fontProgram.fontNames.fontName.contains("Bold") } catch (_: Exception) { false }
+        val t = Text(PdfScriptSupport.toVisual(latinText)).setFontSize(size)
+        t.setProperty(Property.FONT, if (isBold) PdfScriptSupport.FAMILIES_BOLD else PdfScriptSupport.FAMILIES)
         color?.let { t.setFontColor(it) }
         return t
     }
@@ -164,7 +169,7 @@ object ProfessionalEnglishPdfReporter {
                           color: DeviceRgb? = null, alignment: TextAlignment? = null): Paragraph {
         val font = if (bold) createBoldFont() else createPdfFont()
         val p = Paragraph().add(text(text, font, fontSize, color))
-        alignment?.let { p.setTextAlignment(it) } ?: p.setTextAlignment(TextAlignment.LEFT)
+        alignment?.let { p.setTextAlignment(it) } ?: p.setTextAlignment(if (PdfScriptSupport.hasArabic(text)) TextAlignment.RIGHT else TextAlignment.LEFT)
         return p
     }
 
@@ -182,8 +187,9 @@ object ProfessionalEnglishPdfReporter {
     private fun dataCell(text: String, fontSize: Float = 9f, bold: Boolean = false,
                          bg: DeviceRgb? = null, align: TextAlignment = TextAlignment.CENTER): Cell {
         val font = if (bold) createBoldFont() else createPdfFont()
-        val cell = Cell().setPadding(4f).setTextAlignment(align)
-        cell.add(Paragraph().add(text(text, font, fontSize)).setTextAlignment(align))
+        val eff = if (align == TextAlignment.LEFT && PdfScriptSupport.hasArabic(text)) TextAlignment.RIGHT else align
+        val cell = Cell().setPadding(4f).setTextAlignment(eff)
+        cell.add(Paragraph().add(text(text, font, fontSize)).setTextAlignment(eff))
         bg?.let { cell.setBackgroundColor(it) }
         return cell
     }
