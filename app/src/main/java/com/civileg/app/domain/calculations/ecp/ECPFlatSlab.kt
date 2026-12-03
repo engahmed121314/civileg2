@@ -383,7 +383,7 @@ class ECPFlatSlab : FlatSlabDesign {
         if (!flexureOk) warnings.add(fsT("الانحناء غير محقق في شريط أو أكثر (التسليح غير كافٍ أو K > Kmax: زِد السماكة)", "Flexure not satisfied in one or more strips (reinforcement insufficient or K > Kmax: increase thickness)"))
 
         // ── 13b. Deflection estimate (ECP 203-2025 4-3-1, labelled estimate) ──
-        val defl = estimateDeflection(input, wu, totalDeadLoad, m0X, m0Y, t65, dirX, dirY, dPos, dPos - ASSUMED_BAR_DIA, dSlab, dSlab - ASSUMED_BAR_DIA)
+        val defl = estimateDeflection(input, wu, totalDeadLoad, m0X, m0Y, t65, dirX, dirY, dSlab)
         val deflOk = defl.total <= defl.limitTotal && defl.live <= defl.limitLive
         safetyChecks.add(SafetyCheckItem("Deflection (estimate)", defl.total, defl.limitTotal, "mm", defl.total <= defl.limitTotal))
         safetyChecks.add(SafetyCheckItem("Live deflection (estimate)", defl.live, defl.limitLive, "mm", defl.live <= defl.limitLive))
@@ -514,7 +514,7 @@ class ECPFlatSlab : FlatSlabDesign {
 
     private fun estimateDeflection(
         input: FlatSlabInput, wu: Double, wDead: Double, m0X: Double, m0Y: Double, t: Table65,
-        dx: DirResult, dy: DirResult, dPosX: Double, dPosY: Double, dNegX: Double, dNegY: Double
+        dx: DirResult, dy: DirResult, dSlab: Double
     ): DeflEst {
         val ec = 4400.0 * sqrt(input.fcu)                 // ECP 203 4-1-1-1
         val n = ES / ec
@@ -525,7 +525,17 @@ class ECPFlatSlab : FlatSlabDesign {
         val limitSpan = max(input.lx, input.ly)           // 4-3-1-2: long span for flat slabs
         val continuousBothEnds = input.panelType == PanelType.INTERIOR
 
-        fun run(dir: String, m0: Double, span: Double, width: Double, r: DirResult, dPos: Double, dNeg: Double): DeflEst {
+        fun run(dir: String, m0: Double, span: Double, width: Double, r: DirResult, under: DirResult?): DeflEst {
+            // d per layer from the designed bars, area-weighted over the two strips; the Y layer lies under the X bar of the same position.
+            // dSlab is h - c - 6; the drop panel is ignored here as before.
+            fun dLayer(a: RebarResult, aUnder: RebarResult?, b: RebarResult, bUnder: RebarResult?): Double {
+                val da = dSlab + ASSUMED_BAR_DIA / 2.0 - (aUnder?.diameter ?: 0) - a.diameter / 2.0
+                val db = dSlab + ASSUMED_BAR_DIA / 2.0 - (bUnder?.diameter ?: 0) - b.diameter / 2.0
+                val wa = a.providedArea; val wb = b.providedArea
+                return if (wa + wb > 0.0) (da * wa + db * wb) / (wa + wb) else da
+            }
+            val dPos = dLayer(r.colBot, under?.colBot, r.midBot, under?.midBot)
+            val dNeg = dLayer(r.colTop, under?.colTop, r.midTop, under?.midTop)
             val ig = width * h * h * h / 12.0
             val mcr = fctr * ig / (h / 2.0) / 1e6          // kN.m
             val asBot = r.colBot.providedArea + r.midBot.providedArea
@@ -551,8 +561,8 @@ class ECPFlatSlab : FlatSlabDesign {
             val live = dDL - dD                              // Eq 4-77
             return DeflEst(dir, width, dD, dDL, alpha, total, live, limitSpan / 250.0, limitSpan / 360.0)
         }
-        val a = run("X", m0X, input.lx, input.ly, dx, dPosX, dNegX)
-        val b = run("Y", m0Y, input.ly, input.lx, dy, dPosY, dNegY)
+        val a = run("X", m0X, input.lx, input.ly, dx, null)
+        val b = run("Y", m0Y, input.ly, input.lx, dy, dx)
         return if (a.total >= b.total) a else b
     }
 
