@@ -56,6 +56,10 @@ private fun clampedCenter(text: String, size: Float, cx: Float, minX: Float, max
     return if (minX + half > maxX - half) (minX + maxX) / 2f else cx.coerceIn(minX + half, maxX - half)
 }
 
+/** drawZoneLabel draws its badge from y down to y + annotationTextSmall*1.5 + margin*0.2; content must clear that. */
+private fun zoneLabelBadgeHeight(cfg: DrawingDimensionsConfig): Float =
+    cfg.annotationTextSmall * 1.5f + cfg.margin * 0.2f
+
 @Composable
 fun ProfessionalFlatSlabDrawing(
     lx: Double,            // m
@@ -181,9 +185,12 @@ fun ProfessionalFlatSlabDrawing(
             }
             4 -> {
                 // BBS Schedule Table View
-                drawZoneLabel(margin, headerH + 6f, "BAR BENDING SCHEDULE (BBS)", cfg)
+                // The table starts below the zone-label badge; its y is the badge top, not its baseline.
+                val labelY = headerH + 6f
+                drawZoneLabel(margin, labelY, "BAR BENDING SCHEDULE (BBS)", cfg)
+                val tblTop = labelY + zoneLabelBadgeHeight(cfg) + 6f
                 drawFlatSlabBBSTable(
-                    margin, headerH + 28f, W - 2 * margin, H - headerH - margin * 2.5f - 12f,
+                    margin, tblTop, W - 2 * margin, H - tblTop - margin * 2.5f - 12f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
@@ -234,11 +241,13 @@ fun ProfessionalFlatSlabDrawing(
                     topBarColor, botBarColor, dimColor, textColor, cfg, designCode
                 )
 
-                // Bottom-Right: BBS Schedule Table
+                // Bottom-Right: BBS Schedule Table, below its zone-label badge
                 val tblLeft = margin + halfW + margin
-                drawZoneLabel(tblLeft, botY + 2f, "BBS SCHEDULE", cfg)
+                val bbsLabelY = botY + 2f
+                drawZoneLabel(tblLeft, bbsLabelY, "BBS SCHEDULE", cfg)
+                val bbsTop = bbsLabelY + zoneLabelBadgeHeight(cfg) + 6f
                 drawFlatSlabBBSTable(
-                    tblLeft, botY + 26f, halfW, botH - 30f,
+                    tblLeft, bbsTop, halfW, botY + botH - bbsTop - 6f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
@@ -694,10 +703,14 @@ private fun DrawScope.drawFlatSlabBBSTable(
         cellW / (colFracs[c] * width)
     }
     val scale = if (need > 1f) 1f / need else 1f
+    // Height cap: nothing clips this table, so the header, every row and the total line must fit
+    // the region it is given. Only shrinks when the region is genuinely too short.
+    val needH = cfg.tableHeaderHeight + cfg.tableRowHeight * rows.size + cfg.annotationTextSmall * 2.4f
+    val hCap = if (height > 0f && needH > height) height / needH else 1f
     val tcfg = cfg.copy(
         tableTextSize = cfg.tableTextSize * scale,
-        tableRowHeight = cfg.tableRowHeight * scale.coerceAtLeast(0.7f),
-        tableHeaderHeight = cfg.tableHeaderHeight * scale.coerceAtLeast(0.7f)
+        tableRowHeight = cfg.tableRowHeight * scale.coerceAtLeast(0.7f) * hCap,
+        tableHeaderHeight = cfg.tableHeaderHeight * scale.coerceAtLeast(0.7f) * hCap
     )
 
     drawResponsiveReinforcementTable(
