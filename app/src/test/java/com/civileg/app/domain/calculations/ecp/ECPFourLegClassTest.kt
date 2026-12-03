@@ -1,13 +1,13 @@
 package com.civileg.app.domain.calculations.ecp
 
-import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.LoadCombination
 import org.junit.Test
 
 /** ECP 203 4-2-2-1-6 (b), printed 4-23: four legs for web width >= 400 mm or width greater than the total depth h. */
 class ECPFourLegClassTest {
     private fun legs(b: Double, h: Double) = ECPBeam().calculateShearReinforcement(
         fcu = 25.0, fy = 360.0, width = b, effectiveDepth = (h - 50.0).coerceAtLeast(50.0), designShear = 100.0,
-        axialLoad = 0.0, loadCombination = CalculatorEngine.LoadCombination.DEAD_LIVE, totalDepthMm = h
+        axialLoad = 0.0, loadCombination = LoadCombination.DEAD_LIVE, totalDepthMm = h
     ).numLegs
 
     @Test fun wideShallowGetsFourLegs() = org.junit.Assert.assertEquals(4, legs(350.0, 300.0))
