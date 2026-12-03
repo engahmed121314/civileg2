@@ -173,6 +173,10 @@ fun ProfessionalSeismicDrawing(
 
             // Floor levels and forces
             val floorStep = bldHeight / safeNumFloors.toFloat()
+            // Dense buildings in a short band (All mode): per-floor tags and force labels would
+            // print over each other, so only the arrows and the outline stay; the values are on
+            // the force bars and in the schedule.
+            val floorLabelsFit = floorStep >= cfg.annotationTextSmall * 1.15f
             for (i in 0..safeNumFloors) {
                 val fy = bldBase - i * floorStep
 
@@ -200,7 +204,9 @@ fun ProfessionalSeismicDrawing(
                     drawLine(forceArrowColor, Offset(arrowEndX, fy), Offset(arrowEndX - 4f, fy + 2.5f), strokeWidth = 1.5f)
 
                     // Force label
-                    drawTextAnnotated(String.format(java.util.Locale.US, "F%d=%.1f", i, fi.force), arrowEndX + 4f, fy + 3f, forceArrowColor, cfg.annotationTextSmall)
+                    if (floorLabelsFit) {
+                        drawTextAnnotated(String.format(java.util.Locale.US, "F%d=%.1f", i, fi.force), arrowEndX + 4f, fy + 3f, forceArrowColor, cfg.annotationTextSmall)
+                    }
                 }
             }
 
@@ -217,9 +223,11 @@ fun ProfessionalSeismicDrawing(
             drawVerticalDimension(bldTopY, bldBase, bldCenterX - 40f, String.format(java.util.Locale.US, "H=%.1fm", safeHeight), dimColor, cfg.valueLabelTextSize, offset = -30f)
 
             // Floor labels
-            for (i in 1..safeNumFloors) {
-                val fy = bldBase - i * floorStep
-                drawTextAnnotated("${i}F", bldCenterX - 30f, fy + 3f, dimColor, cfg.annotationTextSmall, center = true)
+            if (floorLabelsFit) {
+                for (i in 1..safeNumFloors) {
+                    val fy = bldBase - i * floorStep
+                    drawTextAnnotated("${i}F", bldCenterX - 30f, fy + 3f, dimColor, cfg.annotationTextSmall, center = true)
+                }
             }
 
         } // end elevation view
@@ -340,6 +348,19 @@ fun ProfessionalSeismicDrawing(
             }
         } // end bar chart
 
+        // ── Title block geometry (also the space the results table must avoid) ──
+        // Compact title block drawn here: the shared block printed its labels over its values at this
+        // width, and a 1:100 scale does not apply to a stick model.
+        // Sized from the text, not from the shared block size, so the lines stay inside the frame.
+        val tbSize = cfg.annotationTextSmall
+        val tbLine = tbSize * 1.45f
+        val tbW = maxOf(cfg.titleBlockWidth, tbSize * 0.62f * 16f + 12f)
+        val tbH = tbLine * 3f + 8f
+        val tbX = w - tbW - cfg.margin
+        // Spectrum-only: the bottom right corner holds the T axis tick and label, so the block
+        // moves to the empty top right corner of the plot.
+        val tbY = if (viewMode == 2) specTop + cfg.margin else h - tbH - cfg.margin
+
         // ── Section separator & zone label: Table ──────────────────
         if (showTable) {
             drawSectionSeparator(tblTop, w, "RESULTS", cfg, C.ExtensionGray, headerBg)
@@ -352,7 +373,8 @@ fun ProfessionalSeismicDrawing(
         if (showTable) {
             val tblLeft = margin
             // Keep the table clear of the title block / result strip at the bottom-right.
-            val tblWidth = (w - cfg.titleBlockWidth - 3 * margin).coerceAtLeast(w * 0.45f)
+            // Reserve the block's real (text-sized) width, not the shared config's smaller one.
+            val tblWidth = (w - tbW - 3 * margin).coerceAtLeast(w * 0.45f)
             val headers = listOf("Parameter", "Value")
             val colWidths = listOf(tblWidth * 0.55f, tblWidth * 0.45f)
             val loc = java.util.Locale.US
@@ -397,16 +419,7 @@ fun ProfessionalSeismicDrawing(
             )
         } // end results table
 
-        // ── Responsive title block ────────────────────────────────
-        // Compact title block drawn here: the shared block printed its labels over its values at this
-        // width, and a 1:100 scale does not apply to a stick model.
-        // Sized from the text, not from the shared block size, so the lines stay inside the frame.
-        val tbSize = cfg.annotationTextSmall
-        val tbLine = tbSize * 1.45f
-        val tbW = maxOf(cfg.titleBlockWidth, tbSize * 0.62f * 16f + 12f)
-        val tbH = tbLine * 3f + 8f
-        val tbX = w - tbW - cfg.margin
-        val tbY = h - tbH - cfg.margin
+        // ── Responsive title block (geometry computed above, next to the table layout) ──
         drawRect(C.ExtensionGray, Offset(tbX, tbY), Size(tbW, tbH), style = Stroke(width = 1f))
         // Three short lines inside the block; the code name is already in the sheet header.
         drawTextAnnotated("CivilEG  S-001", tbX + 6f, tbY + tbLine * 1f, C.DimensionWhite, tbSize, bold = true)
