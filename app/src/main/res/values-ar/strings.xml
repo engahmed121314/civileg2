@@ -3440,4 +3440,5 @@
     <string name="settings_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_privacy_policy_open">فتح</string>
     <string name="frame_load_case">حالة الحمل</string>
+    <string name="frame_unknown_load_case_format">حالة الحمل "%1$s" ليست DL أو LL أو WL، لذلك لا يمكن حل الإطار. اجعلها:</string>
 </resources>

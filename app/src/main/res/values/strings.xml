@@ -3437,4 +3437,5 @@
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_open">Open</string>
     <string name="frame_load_case">Load case</string>
+    <string name="frame_unknown_load_case_format">Load case "%1$s" is not DL, LL or WL, so the frame cannot be solved. Set it to:</string>
 </resources>
