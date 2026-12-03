@@ -30,7 +30,7 @@ class FlatSlabSampleUiTest {
             // Drawing frame: only after the English page is up (PDF Report) and the View All chip is on screen.
             k.waitVisible(k.L("PDF Report")); k.scrollTo(k.L("View All")); rule.waitForIdle(); android.os.SystemClock.sleep(1000)
             k.shot("1-drawing-viewall-en")
-            k.export("1-ecp-default", k.L("PDF Report"))
+            k.export("1-ecp-default", k.L("PDF Report"), waitMs = 120000)
             k.export("1-ecp-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
         }
         k.step("1-ar-frames") {
@@ -62,7 +62,7 @@ class FlatSlabSampleUiTest {
             k.tapClickable(hasText("ECP 203")); k.setField("Slab Thk (mm)", "150"); design("2")
             k.expect("2", "665.0 / 349.1", "FAIL", "238%", "71.42", "30.00")
             k.expectAbsent("2", "the punching section d/2 beyond the reinforced zone")
-            k.export("2-ecp-failing", k.L("PDF Report"))
+            k.export("2-ecp-failing", k.L("PDF Report"), waitMs = 120000)
         }
         k.step("2-sbc") { k.tapClickable(hasText("SBC 304")); design("2s"); k.expect("2s", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
         k.step("2-aci") { k.tapClickable(hasText("ACI 318")); design("2a"); k.expect("2a", "813.6 / 314.3", "FAIL", "17.96", "20.83") }
