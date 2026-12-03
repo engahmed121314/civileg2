@@ -168,6 +168,7 @@ android {
             if (project.hasProperty("ciReleaseVerify")) {
                 isDebuggable = true
                 signingConfig = signingConfigs.getByName("debug")
+                proguardFiles("proguard-ci-verify.pro")
             }
         }
         debug {
