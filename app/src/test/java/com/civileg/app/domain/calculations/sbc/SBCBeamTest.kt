@@ -510,11 +510,14 @@ class SBCBeamTest {
 }
 
 /**
- * Hand values for the engine as it stands (commit 4c408625): SBCBeam.calculateDevelopmentLength uses the app's RcDevelopmentLength.aciSbcTension.
- * The caller passes no bar spacing or cover, so the helper uses its conservative k = 1.4 (db <= 20 mm) and 1.1 (larger), not the 2.1 / 1.7 the old
- * test encoded. The table and factor numbering in that helper is ACI 318 numbering; no printed ACI 318 or SBC page for it is held, so it is
- * NOT assessed as a clause here and the values are the app's own. Replace this note once the SBC tension development length table is read.
- * Common inputs: fcu 25 -> f'c = 0.8 x 25 = 20, sqrt = 4.47214; fy 420; result rounded up to the next 25 mm by the engine.
+ * SBC 304-CR-2018 25.4.2.1 (printed p.202): ld = greater of the Table 25.4.2.2 value (with the Table 25.4.2.4 factors) and 300 mm.
+ * Table 25.4.2.2 (printed p.212): ld = fy psi_t psi_e / (divisor lambda sqrt(f'c)) x db; divisor 2.1 (Dia 20 and smaller) or 1.7 (Dia 22 and
+ * larger) when clear spacing/cover/stirrup conditions are met, 1.4 or 1.1 for "Other cases". Table 25.4.2.4 (printed p.213): psi_t 1.3 top bars
+ * (more than 300 mm of fresh concrete below), psi_e epoxy 1.2 (1.5 if cover < 3db or spacing < 6db), galvanized 1.0 like uncoated, psi_t x psi_e <= 1.7.
+ * App choices, not clauses: (1) the engine passes no spacing or cover, so it takes the conservative "Other cases" column (commit 4c408625);
+ * the old test encoded the first column. (2) f'c = 0.8 x fcu: SBC Chapter 25 gives no cube conversion. (3) psi_e is fixed at 1.2 because the
+ * layout is unknown, which is below the 1.5 SBC requires for tight cover or spacing; see the open note in the engine.
+ * Common inputs: fcu 25 -> f'c = 20, sqrt = 4.47214 (<= 8.3 MPa, 25.4.1.4); fy 420; result rounded up to the next 25 mm by the engine.
  */
 class SBCBeamDevelopmentLengthTableTest {
     private val engine = SBCBeam()
@@ -522,22 +525,24 @@ class SBCBeamDevelopmentLengthTableTest {
         engine.calculateDevelopmentLength(db, 420.0, 25.0, loc, coat)
 
     @Test fun `Dia 20 uses the 1_4 divisor`() {
-        // 420 / (1.4 x 4.47214) x 20 = 1341.6 -> 1350 (the old first-row test value was 420 / (2.1 x 4.47214) x 20 = 894.4 -> 900)
+        // Table 25.4.2.2, Dia 20, Other cases: 420 / (1.4 x 4.47214) x 20 = 1341.6 -> 1350 (the old first-row test value was 420 / (2.1 x 4.47214) x 20 = 894.4 -> 900)
         assertEquals(1350.0, ld(20.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
     }
-    @Test fun `Dia 25 uses the 1_1 divisor and no size reduction`() {
-        // 420 / (1.1 x 4.47214) x 25 = 2134.6 -> 2150 (the old first-row test value was 420 / (1.7 x 4.47214) x 25 = 1381.1 -> 1400)
+    @Test fun `Dia 25 uses the 1_1 divisor (Dia 22 and larger)`() {
+        // Table 25.4.2.2, Dia 22 and larger, Other cases (Dia 25 here; the boundary is 20/22): 420 / (1.1 x 4.47214) x 25 = 2134.6 -> 2150 (the old first-row test value was 420 / (1.7 x 4.47214) x 25 = 1381.1 -> 1400)
         assertEquals(2150.0, ld(25.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
     }
     @Test fun `top bar psi_t 1_3 and epoxy psi_e 1_2`() {
+        // Table 25.4.2.4: psi_t 1.3 (top), psi_e 1.2 (epoxy, the "all other" condition)
         assertEquals(1750.0, ld(20.0, BarLocation.TOP, CoatingType.UNCOATED), 1e-9)       // 1341.6 x 1.3 = 1744.1
         assertEquals(1625.0, ld(20.0, BarLocation.BOTTOM, CoatingType.EPOXY_COATED), 1e-9) // 1341.6 x 1.2 = 1610.0
     }
     @Test fun `galvanized is treated as uncoated with no extra factor`() {
+        // Table 25.4.2.4: zinc-coated (galvanized) psi_e = 1.0, same as uncoated
         assertEquals(1350.0, ld(20.0, BarLocation.BOTTOM, CoatingType.GALVANIZED), 1e-9)
     }
     @Test fun `psi_t x psi_e product is capped at 1_7`() {
-        // 1.3 x 1.2 = 1.56 < 1.7, so no cap bites here: 1341.6 x 1.56 = 2093.0 -> 2100
+        // Table 25.4.2.4: 1.3 x 1.2 = 1.56 < 1.7, so no cap bites here: 1341.6 x 1.56 = 2093.0 -> 2100
         assertEquals(2100.0, ld(20.0, BarLocation.TOP, CoatingType.EPOXY_COATED), 1e-9)
     }
 
