@@ -8,3 +8,8 @@
 -keep class androidx.compose.** { *; }
 -keepnames class com.civileg.app.**
 -dontwarn **
+
+# Test APK links against these at runtime (androidx.test / Espresso / Compose test)
+-keep class com.google.common.util.concurrent.** { *; }
+-keep class com.google.common.base.** { *; }
+-dontwarn com.google.common.**
