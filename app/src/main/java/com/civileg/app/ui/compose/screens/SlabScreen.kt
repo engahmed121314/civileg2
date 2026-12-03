@@ -119,6 +119,9 @@ fun SlabScreen(
     // Field crank (takreeb) option for the solid slab schedule. Off by default: no existing design
     // silently gains steel.
     var slabCrankOn by remember { mutableStateOf(false) }
+    // Declared support system. UNSPECIFIED means the user stated none: the page presumes nothing and
+    // the Table 4-10 waiver stays off.
+    var slabSupportCondition by remember { mutableStateOf(SlabSupportCondition.UNSPECIFIED) }
     LaunchedEffect(slabCrankOn) { viewModel.setCrankBottomBars(slabCrankOn) }
     
     val result by viewModel.result.observeAsState()
@@ -366,6 +369,24 @@ fun SlabScreen(
                                 }
                             }
                         }
+                        if (selectedCode == DesignCode.ECP) {
+                            AppText(stringResource(R.string.slab_support_condition), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    SlabSupportCondition.UNSPECIFIED to R.string.slab_sup_unspec,
+                                    SlabSupportCondition.SIMPLY_SUPPORTED to R.string.slab_sup_simple,
+                                    SlabSupportCondition.ONE_END_CONTINUOUS to R.string.slab_sup_one_end,
+                                    SlabSupportCondition.BOTH_ENDS_CONTINUOUS to R.string.slab_sup_both_ends
+                                ).forEach { (cond, labelRes) ->
+                                    FilterChip(
+                                        selected = slabSupportCondition == cond,
+                                        onClick = { slabSupportCondition = cond; viewModel.clearResult() },
+                                        label = { AppText(stringResource(labelRes)) }
+                                    )
+                                }
+                            }
+                            AppText(stringResource(R.string.slab_sup_hint), style = MaterialTheme.typography.bodySmall)
+                        }
                         run {  // all codes: the user answer feeds the ECP 4-3-1-3-1 and the SBC/ACI 7.3.1.1 deflection exemptions
                             AppText(stringResource(if (selectedCode == DesignCode.ECP) R.string.slab_deflection_condition_note else R.string.slab_deflection_condition_note_sbc), style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -520,7 +541,8 @@ fun SlabScreen(
                             exposureClass = exposureClass,
                             deflectionConditionsConfirmed = deflectionConditionsConfirmed,
                             unitPriceConcrete = checked.valueOrNull("priceConcrete"),
-                            unitPriceSteel = checked.valueOrNull("priceSteel")
+                            unitPriceSteel = checked.valueOrNull("priceSteel"),
+                            supportCondition = slabSupportCondition
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -559,7 +581,7 @@ fun SlabScreen(
                         clearSpanMm = sol.lx * 1000.0 - sol.columnSize.coerceAtLeast(0.0),
                         // The page has no support-condition input yet, so no continuity is presumed:
                         // both ends are treated as edge supports (the L_clear/7 crank point).
-                        supportCondition = SlabSupportCondition.UNSPECIFIED
+                        supportCondition = slabSupportCondition
                     ) else null
                     item {
                         Card(modifier = Modifier.fillMaxWidth()) {

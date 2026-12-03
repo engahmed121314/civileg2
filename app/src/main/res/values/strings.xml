@@ -2764,6 +2764,12 @@
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
+    <string name="slab_support_condition">Support system (ECP 203-2025 Table 4-10 and 6-2-1-2-1)</string>
+    <string name="slab_sup_unspec">Not declared</string>
+    <string name="slab_sup_simple">Simply supported</string>
+    <string name="slab_sup_one_end">Continuous one end</string>
+    <string name="slab_sup_both_ends">Continuous both ends</string>
+    <string name="slab_sup_hint">Drives the deflection waiver (clear span/t 25/28/31, Eq 4-81) and the minimum thickness (L/30, L/35, L/40). The analysis stays the simply-supported strip: no support negative moment is designed. Not declared = the waiver is off.</string>
     <string name="slab_crank_toggle">Crank half the bottom bars at the supports (45 deg)</string>
     <string name="slab_crank_hint">The cranked leg is the top steel over the support; the designed top mesh stays straight. Off by default: turning it on adds the crank to the cutting lengths and the weights.</string>
     <string name="slab_boq_title">Slab Bill of Quantities</string>

@@ -72,7 +72,10 @@ class SlabViewModel @Inject constructor(
         val openingWidth: Double, val openingLength: Double,
         val ribWidth: Double, val ribSpacing: Double,
         val exposureClass: Int = 1,
-        val deflectionConditionsConfirmed: Boolean = false
+        val deflectionConditionsConfirmed: Boolean = false,
+        /** The user's declared support system; UNSPECIFIED means none was stated (nothing is presumed). */
+        val supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
     )
 
     fun calculateSlabPro(
@@ -96,7 +99,9 @@ class SlabViewModel @Inject constructor(
         exposureClass: Int = 1,
         deflectionConditionsConfirmed: Boolean = false,
         unitPriceConcrete: Double? = null,
-        unitPriceSteel: Double? = null
+        unitPriceSteel: Double? = null,
+        supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
     ) {
         InputGuard.positive("lx", lx)
         InputGuard.positive("ly", ly)
@@ -107,6 +112,7 @@ class SlabViewModel @Inject constructor(
         InputGuard.positive("ts", ts)
         InputGuard.positive("preferredDiameter", preferredDiameter)
 
+        this.slabSupportCondition = supportCondition
         viewModelScope.launch {
             _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
@@ -115,7 +121,8 @@ class SlabViewModel @Inject constructor(
                 val stored = SlabStoredInputs(
                     lx, ly, deadLoad, liveLoad, fcu, fy, ts, preferredDiameter,
                     code, type, prestressForce, dropPanelThickness, columnSize,
-                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass, deflectionConditionsConfirmed
+                    openingWidth, openingLength, ribWidth, ribSpacing, exposureClass, deflectionConditionsConfirmed,
+                    supportCondition
                 )
 
                 val res = calculatorEngine.designSlab(
@@ -126,7 +133,8 @@ class SlabViewModel @Inject constructor(
                     openingWidth = openingWidth, openingLength = openingLength,
                     ribWidth = ribWidth, ribSpacing = ribSpacing, exposureClass = exposureClass,
                     deflectionConditionsConfirmed = deflectionConditionsConfirmed,
-                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel
+                    unitPriceConcrete = unitPriceConcrete, unitPriceSteel = unitPriceSteel,
+                    supportCondition = supportCondition
                 )
                 
                 // Validate consistency & Dead Load logic
@@ -224,6 +232,10 @@ class SlabViewModel @Inject constructor(
 
     /** Screen-declared field-crank option for the solid slab schedule; the PDF must build the same rows. */
     private var crankBottomBars = false
+
+    /** The last declared support system, so the PDF builds the same crank ends and minimum thickness. */
+    private var slabSupportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition =
+        com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
 
     fun setCrankBottomBars(enabled: Boolean) {
         crankBottomBars = enabled
@@ -335,7 +347,7 @@ class SlabViewModel @Inject constructor(
                                 BbsGenerator.slabCrank(
                                     res.thickness, res.coverMm, res.reinforcementMain.diameter,
                                     inputs.lx * 1000.0 - inputs.columnSize,
-                                    com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
+                                    slabSupportCondition
                                 )
                             else null
                         )
