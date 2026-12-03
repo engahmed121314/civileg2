@@ -436,7 +436,8 @@ class SBCBeam : BeamDesign {
         // SBC 304-CR-2018 25.4.2.2 Table 25.4.2.2 via RcDevelopmentLength.aciSbcTension, "other cases" row because the caller
         // passes no spacing or cover: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db, k = 1.4 (db <= 20) or 1.1.
         // psi_t 1.3 top, psi_e 1.2 epoxy, psi_t*psi_e <= 1.7 (Table 25.4.2.4), minimum 300 mm (25.4.2.1). The first-row
-        // assumption (2.1 / 1.7) the code used before was unconservative. f'c = 0.8*fcu. Pending confirmation against the SBC text (not held).
+        // assumption (2.1 / 1.7) the code used before was unconservative. Table 25.4.2.2 printed p.212, Table 25.4.2.4 p.213 (read on the scan).
+        // App choices, not clauses: f'c = 0.8*fcu (SBC gives no cube conversion); psi_e = 1.2 for epoxy because the layout is unknown. SBC requires 1.5 when cover < 3db or spacing < 6db, so epoxy is unconservative here (open).
         var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
             fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 20.0,
             spacingAndCoverMet = false,
