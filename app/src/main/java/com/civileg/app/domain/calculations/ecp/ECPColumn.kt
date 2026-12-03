@@ -265,21 +265,22 @@ class ECPColumn : ColumnDesign {
         effectiveLength: Double,
         width: Double,
         depth: Double,
-        isBraced: Boolean = true
+        isBraced: Boolean = true,
+        isCircular: Boolean = false
     ): SlendernessCheckResult {
         InputGuard.positive("effectiveLength", effectiveLength)
         InputGuard.positive("width", width)
         InputGuard.positive("depth", depth)
 
-        // ECP 203-2025 6-4: radius of gyration for a rectangular section
-        // ECP 203-2025 Eq 6-32a (p.6-42): i = 0.30 t
-        val r = EcpColumnRules.radiusRect(depth)
-        val slendernessRatio = effectiveLength / r.coerceAtLeast(1.0)
+        // ECP 203-2025 6-4-4 (p.6-42): lambda_t = He/t (rectangular, smaller side), lambda_D = He/D (circular), each compared
+        // with its own Table 6-7 entry. No conversion between definitions (lambda_i is for general sections only).
+        val t = if (isCircular) width else min(width, depth)
+        val slendernessRatio = effectiveLength / t
         InputGuard.finite("slendernessRatio", slendernessRatio)
 
         // ECP 203-2025 6-4, threshold slenderness
-        // Table 6-7 (p.6-43): lambda_i limit 50 braced / 35 unbraced (the 15/10 limits apply to He/t, not He/i)
-        val threshold = EcpColumnRules.shortLimitLambdaI(isBraced)
+        // Table 6-7 (p.6-43): lambda_t or lambda_b 15 braced / 10 unbraced; lambda_D 12 / 8
+        val threshold = if (isCircular) EcpColumnRules.shortLimitLambdaD(isBraced) else EcpColumnRules.shortLimitLambdaT(isBraced)
         val isShort = slendernessRatio <= threshold
 
         return SlendernessCheckResult(

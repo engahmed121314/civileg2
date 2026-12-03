@@ -19,7 +19,34 @@ object EcpColumnRules {
     /** Eq 6-32b: circular i = 0.25 D. */
     fun radiusCircular(diameter: Double): Double = 0.25 * diameter
 
-    /** Table 6-7: short-column limit on lambda_i: 50 braced, 35 unbraced. */
+    /** Table 6-7, rectangular column, lambda_t = He/t or lambda_b = He/b: 15 braced, 10 unbraced. */
+    fun shortLimitLambdaT(braced: Boolean): Double = if (braced) 15.0 else 10.0
+
+    /** Table 6-7, circular column, lambda_D = He/D: 12 braced, 8 unbraced. */
+    fun shortLimitLambdaD(braced: Boolean): Double = if (braced) 12.0 else 8.0
+
+    /** Table 6-8, upper limit for slender columns, rectangular lambda_t or lambda_b: 30 braced, 23 unbraced. */
+    fun maxLambdaT(braced: Boolean): Double = if (braced) 30.0 else 23.0
+
+    /** Table 6-8, upper limit for slender columns, circular lambda_D: 25 braced, 18 unbraced. */
+    fun maxLambdaD(braced: Boolean): Double = if (braced) 25.0 else 18.0
+
+    /**
+     * Eq 6-33 a/b (braced), printed p.6-44: He = H0 [0.7 + 0.05 (a1 + a2)] or H0 [0.85 + 0.05 a_min], each <= H0; the smaller governs.
+     * alpha = sum(Ec Ic / H0) / sum(Ec Ib / Lb) (Eq 6-35), taken between 1 (fully fixed) and 10 (hinged), p.6-44.
+     */
+    fun effectiveLengthBraced(h0: Double, alpha1: Double, alpha2: Double): Double {
+        val a1 = alpha1.coerceIn(1.0, 10.0); val a2 = alpha2.coerceIn(1.0, 10.0)
+        return min(h0, min(h0 * (0.7 + 0.05 * (a1 + a2)), h0 * (0.85 + 0.05 * min(a1, a2))))
+    }
+
+    /** Eq 6-34 a/b (unbraced), printed p.6-44: He = H0 [1.0 + 0.15 (a1 + a2)] or H0 [2.0 + 0.3 a_min], each >= H0; the smaller governs. */
+    fun effectiveLengthUnbraced(h0: Double, alpha1: Double, alpha2: Double): Double {
+        val a1 = alpha1.coerceIn(1.0, 10.0); val a2 = alpha2.coerceIn(1.0, 10.0)
+        return max(h0, min(h0 * (1.0 + 0.15 * (a1 + a2)), h0 * (2.0 + 0.3 * min(a1, a2))))
+    }
+
+    /** Table 6-7: short-column limit on lambda_i (general sections only): 50 braced, 35 unbraced. */
     fun shortLimitLambdaI(braced: Boolean): Double = if (braced) 50.0 else 35.0
 
     /** Max longitudinal steel: 4% middle, 5% edge, 6% corner columns; 8% only at laps. */
