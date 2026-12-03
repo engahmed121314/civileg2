@@ -274,5 +274,13 @@ const val PILE_CAPACITY_NOT_ASSESSED_NOTE =
 val PileInput.capLoadCombinationAssessed: Boolean
     get() = loadCase == PileLoadCase.NORMAL
 
+/**
+ * PILE-C2: pile-centre spacing of 3 diameters or less puts the cap in the deep-beam (strut-and-tie)
+ * regime (ECP 203-2025 6-7-2-7-4, beam model allowed only above 3D by 6-7-2-7-2-4). Strut-and-tie is
+ * not implemented on this page, so in that regime the cap checks are NOT ASSESSED.
+ */
+const val PILE_CAP_STRUT_TIE_NOTE =
+    "NOT ASSESSED: at pile-centre spacing of 3 pile diameters or less the cap works as a deep beam and needs a strut-and-tie model, which is not implemented on this page; the cap checks are never a pass, never a failure, and stay out of the utilisation"
+
 const val PILE_CAP_NOT_ASSESSED_NOTE =
     "NOT ASSESSED: pile cap and pile shaft steel checks for the wind and seismic load cases need W or E in the load combination, which the app has no input for (informational values only, not a pass and not in the utilisation)"

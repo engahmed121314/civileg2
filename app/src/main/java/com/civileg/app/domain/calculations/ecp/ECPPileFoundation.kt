@@ -171,9 +171,16 @@ class ECPPileFoundation : PileFoundationDesign {
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
         val capLoadNA = !input.capLoadCombinationAssessed  // PILE-LF-1
         if (capLoadNA) warnings.add(com.civileg.app.domain.PILE_CAP_NOT_ASSESSED_NOTE)
-        val punchingUtil = if (capLoadNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
+        // PILE-C2: at pile-centre spacing of 3 diameters or less the cap works as a deep beam and the
+        // beam-shear and flexure checks do not apply (the designPileCap note says so); strut-and-tie is
+        // not implemented on this page, so the cap checks are NOT ASSESSED here: never a pass, never a
+        // failure, and out of the utilisation, so the page cannot issue a verdict from that model.
+        val capModelNA = input.spacing <= 3.0
+        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+        val capNA = capLoadNA || capModelNA
+        val punchingUtil = if (capNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
-        val beamShearUtil = if (capLoadNA || capResult.beamShearCapacity <= 0.0) 0.0 else
+        val beamShearUtil = if (capNA || capResult.beamShearCapacity <= 0.0) 0.0 else
             capResult.beamShearStress / capResult.beamShearCapacity
         val lateralUtil = if (lateralResult.allowableLateralCapacity > 0.0)
             input.lateralLoad / lateralResult.allowableLateralCapacity else 0.0
@@ -237,7 +244,7 @@ class ECPPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinforcement,
             isSafe = isSafe,
             capacityNotAssessed = capNotAssessed,
-            capChecksNotAssessed = capLoadNA,
+            capChecksNotAssessed = capNA,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes
@@ -423,7 +430,7 @@ class ECPPileFoundation : PileFoundationDesign {
              else ": here the spacing is %.1f diameters, so the beam model below does not apply and strut-and-tie is required".format(spacing / Dp)) +
             "; main tension steel is spread over 1.5 pile diameters (6-7-2-7-1-4)")
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
-        notes.add("Beam shear uses the pile-fraction rule of SBC 304-CR-18 13.4.2.5")
+        notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
 
         // ECP 203-2025 Eq 4-29 (PDF, printed 4-25): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa

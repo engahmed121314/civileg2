@@ -12,9 +12,11 @@ import org.junit.Test
  *
  * Default pile page inputs (ECP, 2x2, 4 piles, D 600 mm, L 15 m, P 2000 kN, clay cu 50 kPa):
  *   cap 3200 x 3200 x 700 mm -> concrete 3.2 * 3.2 * 0.7 = 7.168 m3, steel 312.511 kg
- *   checks (axial line re-verified below, the other numbers in this line are from the first run and were not re-derived): axial FAIL, settlement 102.236/25 FAIL, cap punching 1.2816/1.4132 PASS,
- *           cap one-way shear 0.5362/0.7155 PASS, lateral 100/2892.857 PASS, pile steel 0.569%/4% PASS
- *   so 6 checks, 2 failed, 0 not assessed (the sheet printed "CHECKS: N/A")
+ *   PILE-C2: at 3.0D spacing the cap works as a deep beam, strut-and-tie is not implemented, and the
+ *   cap checks (punching, pile punching, one-way shear, pile steel rows gated with them) are NOT
+ *   ASSESSED and drop out of the sheet; the listed checks are axial FAIL, settlement 102.236/25 FAIL,
+ *   lateral 100/2892.857 PASS - so 3 checks, 2 failed, 0 not assessed (the plain note rides in the
+ *   warnings the sheet prints).
  */
 class PileDrawingSummaryTest {
     private val result = ECPPileFoundation().designPile(PileInput())
@@ -27,10 +29,11 @@ class PileDrawingSummaryTest {
     }
 
     @Test
-    fun sheetListsTheSevenChecksInsteadOfNotAvailable() {
-        // the six checks above plus the pile punching row (passes, so the failed count stays 2)
+    fun sheetListsTheComputedChecksInsteadOfNotAvailable() {
+        // PILE-C2: 3.0D spacing gates the cap checks to NOT ASSESSED, so only the axial, settlement
+        // and lateral rows are listed.
         val s = pileDrawingSummary(result)
-        assertEquals(7, s.safetyChecks.size)
+        assertEquals(3, s.safetyChecks.size)
         assertEquals(2, s.failedCheckCount)
         assertEquals(0, s.notAssessedCheckCount)
     }

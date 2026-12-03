@@ -41,7 +41,10 @@ class PileCapLoadCaseNotAssessedTest {
 
     @Test
     fun deadPlusLiveKeepsTheCapChecks() {
-        listOf(ECPPileFoundation().designPile(input), SBCPileFoundation().designPile(input), ACIPileFoundation().designPile(input)).forEach { r ->
+        // PILE-C2: the cap checks also stay assessed only above 3D spacing (strut-and-tie gate), so
+        // this case runs at 3.5D.
+        val wide = input.copy(spacing = 3.5)
+        listOf(ECPPileFoundation().designPile(wide), SBCPileFoundation().designPile(wide), ACIPileFoundation().designPile(wide)).forEach { r ->
             assertFalse(r.capChecksNotAssessed)
             assertFalse(r.warnings.contains(PILE_CAP_NOT_ASSESSED_NOTE))
             assertTrue(pileDrawingSummary(r).safetyChecks.count { it.name.startsWith("Cap") || it.name.startsWith("Pile longitudinal") } >= 4)
