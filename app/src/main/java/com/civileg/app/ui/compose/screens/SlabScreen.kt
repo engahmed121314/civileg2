@@ -817,6 +817,8 @@ fun SlabScreen(
                                         stirrupDia = HordiSlabDesign.DEFAULT_LINK_DIA_MM,
                                         stirrupSpacing = 200.0,
                                         cover = HordiSlabDesign.DEFAULT_COVER_MM,
+                                        fcuMpa = sol.fcu,
+                                        fyMpa = sol.fy,
                                         viewMode = selectedViewMode,
                                         designCode = sol.code,
                                         modifier = Modifier.fillMaxWidth()
@@ -909,6 +911,8 @@ fun SlabScreen(
                                 stirrupDia = HordiSlabDesign.DEFAULT_LINK_DIA_MM,
                                 stirrupSpacing = 200.0,
                                 cover = HordiSlabDesign.DEFAULT_COVER_MM,
+                                        fcuMpa = sol.fcu,
+                                        fyMpa = sol.fy,
                                 viewMode = 0,
                                 designCode = sol.code,
                                 modifier = Modifier.fillMaxWidth()

@@ -48,4 +48,27 @@ class HordiReviewTakeoffTest {
     @Test fun `unknown required steel cannot produce body quantities`() {
         assertNull(HordiReviewTakeoff.schedule(result().copy(requiredReinforcement = Double.NaN), "SBC", 6000.0, 600.0, 25.0))
     }
+
+    @Test fun `both ends continuous cranks half the bars with the 45 degree extra`() {
+        // 4 bars dia 12, rib height 300 - 50 = 250, cover 25: rise = 250 - 2 x 25 - 12 = 188 mm.
+        // Extra per cranked bar = 2 x (sqrt 2 - 1) x 188 = 155.74 mm. Cranked bars = ceil(4 x 0.5) = 2.
+        val s = HordiReviewTakeoff.schedule(result(), "ECP", 6000.0, 600.0, 25.0, 30.0, 400.0,
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS, 300.0, 50.0)!!
+        assertEquals(2, s.groups.size)
+        assertEquals(2, s.groups[0].totalCount); assertEquals(6000.0, s.groups[0].cutLengthMm, 1e-6)
+        assertEquals(2, s.groups[1].totalCount); assertEquals(6155.74, s.groups[1].cutLengthMm, 0.01)
+    }
+
+    @Test fun `unspecified support condition keeps straight bars`() {
+        val s = HordiReviewTakeoff.schedule(result(), "ECP", 6000.0, 600.0, 25.0, 30.0, 400.0,
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED, 300.0, 50.0)!!
+        assertEquals(1, s.groups.size)
+        assertEquals(6000.0, s.groups.single().cutLengthMm, 0.0)
+    }
+
+    @Test fun `cantilever keeps straight bars`() {
+        val s = HordiReviewTakeoff.schedule(result(), "ECP", 6000.0, 600.0, 25.0, 30.0, 400.0,
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER, 300.0, 50.0)!!
+        assertEquals(1, s.groups.size)
+    }
 }
