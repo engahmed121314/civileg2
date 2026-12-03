@@ -92,9 +92,12 @@ object ConcreteFrameDesign {
         )
 
         // === SHEAR DESIGN ===
-        val (stirrupDia, stirrupSpacing, vuCap) = designShear(
-            maxV, b, d, fcu, fy, Pu, code, warnings, codeNotes
+        val shear = designShear(
+            maxV, b, section.depth, section.cover, d, fcu, fy, Pu, code, warnings, codeNotes
         )
+        val stirrupDia = shear.dia
+        val stirrupSpacing = shear.spacing
+        val vuCap = shear.capacity
 
         // === CHECKS ===
         val muCapacity = CodeProvisions.momentCapacity(code, b, d, asBot, fcu, fy)
@@ -118,6 +121,7 @@ object ConcreteFrameDesign {
             asBot = asBot,
             stirrupDia = stirrupDia,
             stirrupSpacing = stirrupSpacing,
+            stirrupLegs = shear.legs,
             vuCapacity = vuCap,
             momentUtilization = momentUtil,
             shearUtilization = shearUtil,
@@ -217,11 +221,19 @@ object ConcreteFrameDesign {
      *  - ACI §22.5.5.1 / SBC: φVc = 0.75·0.17·√f'c·b·d
      */
     private fun designShear(
-        Vu: Double, b: Double, d: Double, fcu: Double, fy: Double,
+        Vu: Double, b: Double, h: Double, cover: Double, d: Double, fcu: Double, fy: Double,
         Nu: Double, code: DesignCode,
         warnings: MutableList<String>, codeNotes: MutableList<String>
-    ): Triple<Double, Double, Double> {
-        if (Vu <= 0) return Triple(0.0, 0.0, 0.0)
+    ): ShearDesign {
+        if (Vu <= 0) return ShearDesign(0.0, 0.0, 0.0, 0)
+
+        // عدد فروع الكانة: ECP 203-2025 البند 4-2-2-1-6 (ب) مطبوع ص 4-23 — إذا كان عرض الكمرة
+        // 400 مم أو أكثر أو كان عرضها أكبر من عمقها الكلي: 4 فروع على الأقل والمسافة بين الفروع
+        // لا تزيد عن 250 مم. لا يوجد بند مماثل في ACI 318 / SBC 304، فيبقى فرعان في فرعيهما.
+        val legs = stirrupLegs(code, b, h, cover)
+        if (code == DesignCode.ECP && legs > 2) {
+            codeNotes.add("ECP 203-2025 البند 4-2-2-1-6 (ب): عرض الكمرة ${b.toInt()} مم (400 مم أو أكثر، أو أكبر من العمق ${h.toInt()} مم) — كانات $legs فروع على الأقل، والمسافة بين الفروع لا تزيد عن 250 مم")
+        }
 
         val p = CodeProvisions.forCode(code)
 
@@ -243,13 +255,13 @@ object ConcreteFrameDesign {
         val vuCapacity = if (Vu <= vcAdjusted) {
             // Minimum shear reinforcement
             val sMax = min(d / 2.0, if (code == DesignCode.ECP) 200.0 else 300.0)
-            Triple(8.0, sMax, vcAdjusted)
+            ShearDesign(8.0, sMax, vcAdjusted, legs)
         } else {
             // Calculate required steel shear reinforcement
             val vsRequired = Vu - vcAdjusted
             // ECP: qsu through Asv·fy/γs / (b·s) — ACI,SBC: Vs = Av·fy·d/s مع φ
             val stirrupDia = 8.0
-            val asv = 2.0 * PI * (stirrupDia / 2.0).pow(2) // 2 legs
+            val asv = legs * PI * (stirrupDia / 2.0).pow(2) // legs: 4+ for wide ECP beams, else 2
             val s = if (code == DesignCode.ECP) {
                 asv * (fy / 1.15) * d / vsRequired / 1000.0
             } else {
@@ -263,12 +275,26 @@ object ConcreteFrameDesign {
                 p.phiShear * asv * fy * d / sClamped / 1000.0
             }
             val totalVc = vcAdjusted + vsActual
-            Triple(stirrupDia, sClamped, totalVc)
+            ShearDesign(stirrupDia, sClamped, totalVc, legs)
         }
 
         return vuCapacity
     }
+
+    /**
+     * Stirrup legs. ECP 203-2025 §4-2-2-1-6 (ب), printed p.4-23: b >= 400 mm or b > h
+     * -> at least 4 legs, leg spacing <= 250 mm: legs = max(4, ceil(innerWidth/250) + 1),
+     * innerWidth = b - 2·cover. ACI/SBC have no equivalent item: 2 legs.
+     */
+    internal fun stirrupLegs(code: DesignCode, b: Double, h: Double, cover: Double): Int {
+        if (code != DesignCode.ECP) return 2
+        if (!(b >= 400.0 || b > h)) return 2
+        val innerWidth = max(b - 2.0 * cover, 0.0)
+        return max(4, ceil(innerWidth / 250.0).toInt() + 1)
+    }
 }
+
+private data class ShearDesign(val dia: Double, val spacing: Double, val capacity: Double, val legs: Int)
 
 /** Helper data class for returning multiple values */
 private data class Tuple4<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
