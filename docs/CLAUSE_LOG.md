@@ -179,6 +179,13 @@ No production formula was added or changed in this batch.
 
 Golden guard: ECPBeamDeflectionFyTest pins MF behavior at fy = 240/360/400
 (span 6 m, depth 500 mm, ρ = 1.0%): ratio 0.240 / 0.320 / 0.344 respectively.
+
+### E-02 - ECP pile cap: strut-and-tie gate and the thickness floor - 2026-12-03
+
+| ID | Claim | Source | Status |
+|----|-------|--------|--------|
+| E-02 | ECP 203-2025 **permits** a strut-and-tie model for pile caps at pile spacings inside the deep-member range (6-7-2-4, printed p.6-73). It does not require one. The pile page does not implement strut-and-tie, so its cap punching, one-way shear and flexure results are not assessed for the verdict and the page cannot read SAFE. Earlier comments carried a neighbouring clause number from the same family, which is not the gate clause. | ECP 203-2025 6-7-2-4, printed p.6-73 (owner read the scan) | Verified (primary, owner's scan read); engine wording matches |
+| E-03 | Cap and footing thickness floor: 300 mm for footings, 400 mm for caps, and not less than the smaller column dimension in both cases (6-7-1 item 5, printed p.6-69). The pile page enforces max(spacing/3, 400, min(colW, colL)) from the start, so the floor holds by construction. | ECP 203-2025 6-7-1 item 5, printed p.6-69 (owner read the scan) | Verified (primary, owner's scan read); no hand-check number moves, both floors sit below spacing/3 there |
 ---
 
 ## Decision batch - ECPSlab two-way bending coefficients (accessed 2026-11-21)
