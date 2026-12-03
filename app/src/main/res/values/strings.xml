@@ -1113,6 +1113,9 @@
     <string name="frame_legend_slab">Slab</string>
     <string name="frame_legend_beam">Beam</string>
     <string name="frame_legend_column">Column</string>
+    <string name="frame_member_type_beam">Beam</string>
+    <string name="frame_member_type_column">Column</string>
+    <string name="frame_member_type_brace">Brace</string>
     <string name="frame_plan_span_floors_format">L = %1$.2f m (%2$d floors)</string>
     <string name="site_coverage_overlaps_format">Coverage: %1$d%% | Overlaps: %2$d</string>
     <string name="execution_pour_log_format">Slump: %1$d mm | Vol: %2$.1f m³</string>

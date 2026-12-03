@@ -3,6 +3,7 @@ package com.civileg.app.domain.entities
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.RawValue
+import com.civileg.app.R
 import com.civileg.app.utils.LocaleHelper
 import kotlin.math.*
 
@@ -63,7 +64,7 @@ enum class SupportType(val displayNameAr: String, val displayNameEn: String) : P
  * @param nodeI معرف العقدة البداية
  * @param nodeJ معرف العقدة النهاية
  * @param sectionType نوع المادة (خرسانة/حديد)
- * @param memberType نوع العضو (عمود/كمر/كمرية)
+ * @param memberType نوع العضو (عمود/كمرة/عنصر مائل)
  * @param sectionProps خصائص المقطع (حسب نوع المادة)
  * @param name اسم اختياري للعضو
  */
@@ -162,10 +163,14 @@ enum class FrameMaterialType(val displayNameAr: String, val displayNameEn: Strin
 }
 
 @Parcelize
-enum class FrameMemberType(val displayNameAr: String, val displayNameEn: String) : Parcelable {
-    Beam("كمر", "Beam"),
-    Column("عمود", "Column"),
-    Brace("كمرية", "Brace");
+enum class FrameMemberType(private val displayNameArRes: Int, val displayNameEn: String) : Parcelable {
+    Beam(R.string.frame_member_type_beam, "Beam"),
+    Column(R.string.frame_member_type_column, "Column"),
+    Brace(R.string.frame_member_type_brace, "Brace");
+
+    /** Arabic display name, resolved from string resources; English name if the app context is not yet available. */
+    val displayNameAr: String
+        get() = LocaleHelper.getAppContext()?.getString(displayNameArRes) ?: displayNameEn
 
     /** Locale-aware display name */
     val displayName: String get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn

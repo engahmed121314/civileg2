@@ -1110,6 +1110,9 @@
     <string name="frame_legend_slab">بلاطة</string>
     <string name="frame_legend_beam">كمرة</string>
     <string name="frame_legend_column">عمود</string>
+    <string name="frame_member_type_beam">كمرة</string>
+    <string name="frame_member_type_column">عمود</string>
+    <string name="frame_member_type_brace">عنصر مائل</string>
     <string name="frame_plan_span_floors_format">L = %1$.2f م (%2$d أدوار)</string>
     <string name="site_coverage_overlaps_format">التغطية: %1$d%% | التداخلات: %2$d</string>
     <string name="execution_pour_log_format">الهبوط: %1$d مم | الحجم: %2$.1f م³</string>
