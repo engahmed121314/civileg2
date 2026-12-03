@@ -187,6 +187,24 @@ class ECPBeam : BeamDesign {
         designShear: Double,
         axialLoad: Double,
         loadCombination: LoadCombination
+    ): ShearReinforcementResult = calculateShearReinforcement(
+        fcu, fy, width, effectiveDepth, designShear, axialLoad, loadCombination, totalDepthMm = 0.0
+    )
+
+    /**
+     * @param totalDepthMm overall section height h. The interface does not carry it, so callers that know it pass it
+     * here; 0.0 means unknown, and then only the width >= 400 mm class of 4-2-2-1-6(ب) can be applied (the
+     * "width exceeds depth" class needs h).
+     */
+    fun calculateShearReinforcement(
+        fcu: Double,
+        fy: Double,
+        width: Double,
+        effectiveDepth: Double,
+        designShear: Double,
+        axialLoad: Double,
+        loadCombination: LoadCombination,
+        totalDepthMm: Double
     ): ShearReinforcementResult {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -229,7 +247,9 @@ class ECPBeam : BeamDesign {
         val stirrupDiameter = if (width < 250) 8.0 else 10.0
         // الكمرات التي يساوي أو يزيد عرض جانبها عن 400 مم: كانات 4 فروع على الأقل
         // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٢-١-٦(ب)، ص ٤-٢٣
-        val stirrupLegs = if (width >= 400.0) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
+        // Read as "either class" (the broader reading, never fewer legs); compared with the total depth h, not d.
+        val fourLegClass = width >= 400.0 || (totalDepthMm > 0.0 && width > totalDepthMm)
+        val stirrupLegs = if (fourLegClass) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
         // حساب التباعد

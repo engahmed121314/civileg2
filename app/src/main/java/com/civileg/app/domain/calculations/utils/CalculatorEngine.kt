@@ -1700,6 +1700,11 @@ class CalculatorEngine @Inject constructor(
                     fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
                     grossAreaMm2 = width * height
                 )
+            else if (beamEngine is com.civileg.app.domain.calculations.ecp.ECPBeam)
+                beamEngine.calculateShearReinforcement(
+                    fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE,
+                    totalDepthMm = height
+                )
             else beamEngine.calculateShearReinforcement(
                 fcu, fy, width, d.coerceAtLeast(50.0), vuKn, 0.0, LoadCombination.DEAD_LIVE
             )
