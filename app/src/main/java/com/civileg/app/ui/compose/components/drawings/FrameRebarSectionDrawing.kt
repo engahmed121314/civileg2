@@ -40,7 +40,6 @@ fun FrameRebarSectionDrawing(
     val barDia = result.barDia.takeIf { it > 0.0 }?.toInt() ?: 16
     val tieDia = result.stirrupDia.takeIf { it > 0.0 }?.toInt() ?: 8
     val tieSpacing = result.stirrupSpacing.takeIf { it > 0.0 }?.toInt() ?: 150
-    val totalBars = result.numBarsTop + result.numBarsBot
     val mainBars = stringResource(
         R.string.frame_rebar_beam_bot_top_format,
         result.numBarsBot,
@@ -61,7 +60,6 @@ fun FrameRebarSectionDrawing(
         drawRebarSection(
             result = result,
             barDia = barDia,
-            totalBars = totalBars,
             callout = callout,
             textMeasurer = textMeasurer
         )
@@ -71,7 +69,6 @@ fun FrameRebarSectionDrawing(
 private fun DrawScope.drawRebarSection(
     result: ConcreteMemberDesignResult,
     barDia: Int,
-    totalBars: Int,
     callout: String,
     textMeasurer: TextMeasurer
 ) {
