@@ -249,9 +249,9 @@ class ECPBeam : BeamDesign {
         // والمسافة بين الفروع لا تزيد عن 250 مم — البند ٤-٢-٢-١-٦(ب)، ص ٤-٢٣
         // Read as "either class" (the broader reading, never fewer legs); compared with the total depth h, not d.
         val fourLegClass = width >= 400.0 || (totalDepthMm > 0.0 && width > totalDepthMm)
-        // max(4, ceil(width/250)+1) is the app's own leg-spacing choice on top of the code's 250 mm limit, not a code number:
+        // max(4, ceil((width - 2*cover)/250)+1), the 250 mm applying to the clear width between the outer legs, is the app's own leg-spacing choice on top of the code's 250 mm limit, not a code number:
         // when the class applies the floor is 4 legs and the spacing rule can raise it.
-        val stirrupLegs = if (fourLegClass) maxOf(4, ceil(width / 250.0).toInt() + 1) else 2
+        val stirrupLegs = if (fourLegClass) maxOf(4, ceil((width - 2.0 * getMinCover()) / 250.0).toInt() + 1) else 2
         val stirrupArea = stirrupLegs * PI * stirrupDiameter * stirrupDiameter / 4
         
         // حساب التباعد
