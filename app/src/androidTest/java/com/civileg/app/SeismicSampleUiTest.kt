@@ -26,11 +26,14 @@ class SeismicSampleUiTest {
     }
     private fun views(case: String) {
         for (v in listOf("All", "Elevation", "Spectrum", "Forces")) {
-            k.step("$case-view-$v") { k.tapClickable(hasText(v)); k.shot("$case-view-$v") }
+            k.step("$case-view-$v") { k.tapClickable(hasText(v)); rule.waitForIdle(); android.os.SystemClock.sleep(700); k.shot("$case-view-$v"); k.dump("$case-view-$v") }
         }
         k.tapClickable(hasText("All"))
     }
-    private fun results(case: String) { k.shot("$case-results"); k.dump("$case-results") }
+    private fun results(case: String) {
+        k.shot("$case-results"); k.dump("$case-results")
+        runCatching { k.scrollTo(k.L("Seismic Analysis Results")); rule.waitForIdle(); k.shot("$case-results-card") }
+    }
 
     @Test fun seismicCases() {
         k.open("home_seismic")
@@ -38,7 +41,7 @@ class SeismicSampleUiTest {
             ecp("Zone 3", "Class C", "0.075"); building("5", "3.0", "5000", "1.0", "5.0"); k.shot("A-inputs")
             analyze("A"); results("A"); k.expect("A", "Base Shear (V)", "Fund. Period (T)", "Vertical Force Distribution", "TOTAL")
             k.expectAbsent("A", "seismic_calc_errors"); val a = k.lastDump
-            views("A"); k.export("A-ecp", k.L("PDF Report"))
+            views("A"); k.export("A-ecp", k.L("PDF Report")); k.export("A-ecp-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
             java.io.File(k.out, "A-values.txt").writeText(a)
         }
         k.step("B-ecp-zone5B") {
@@ -57,7 +60,7 @@ class SeismicSampleUiTest {
             k.pick("Site class (SBC 301 Ch. 20)", "D"); k.pick("Risk category (Table 1-3)", "II  (Ie = 1.00)")
             k.pick("Seismic force-resisting system (Table 12-1)", "B4  ")
             building("18", "3.0", "50000", null, null); analyze("D"); results("D")
-            k.expect("D", "Table 12-1 row B4: height limit 50.0 m in SDC D", "exceeds it"); k.expectAbsent("D", "PASS"); views("D"); k.export("D-sbc", k.L("PDF Report"))
+            k.expect("D", "Table 12-1 row B4: height limit 50.0 m in SDC D", "exceeds it"); k.expectAbsent("D", "PASS"); views("D"); k.export("D-sbc", k.L("PDF Report")); k.export("D-sbc-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
         }
         k.step("D2-sbc-15floors") { building("15", "3.0", "50000", null, null); analyze("D2"); results("D2"); k.expect("D2", "Table 12-1 row B4: height limit 50.0 m in SDC D", "غير مقيَّم"); k.expectAbsent("D2", "exceeds it") }
         k.step("D3-sbc-C6") {
