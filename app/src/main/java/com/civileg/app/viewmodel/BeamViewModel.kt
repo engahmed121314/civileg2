@@ -215,6 +215,15 @@ class BeamViewModel @Inject constructor(
             supportType = res.supportType,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
+                *(if (res.isSafe) emptyArray<String>() else arrayOf(
+                    run {
+                        // One line, structurally bounded: at most three names (each cut to 28 chars), then "and N more".
+                        val failing = res.safetyChecks.filter { !it.isSafe }.map { it.name.take(28) }
+                        val shown = failing.take(3).joinToString("; ").ifBlank { "one or more checks" }
+                        val more = if (failing.size > 3) " and ${failing.size - 3} more" else ""
+                        "PRELIMINARY - DESIGN FAILS: $shown$more. NOT FOR CONSTRUCTION"
+                    }
+                )),
                 *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
                 *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
                 "Cover 50 mm is the page default, not a verified exposure class",
@@ -255,10 +264,8 @@ class BeamViewModel @Inject constructor(
 
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val res = _result.value ?: return
-        if (!res.isSafe) {
-            onComplete(null)
-            return
-        }
+        // The PDF mirrors the screen: an unsafe design gets the full report and sheet, stamped PRELIMINARY with the
+        // failing checks and the UNSAFE banner (ProfessionalEnglishPdfReporter), instead of no file.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { _isExporting.value = true }
             try {
@@ -279,7 +286,7 @@ class BeamViewModel @Inject constructor(
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: try {
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
                         beamDepth = res.depth.toDouble(),
