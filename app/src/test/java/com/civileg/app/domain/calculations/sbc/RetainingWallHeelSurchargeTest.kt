@@ -14,14 +14,20 @@ import org.junit.Test
  * (printed p.32): 1.4.D + 1.7.L. SBCRetainingWall uses LF_DEAD = 1.4, LF_LIVE = 1.7;
  * ACIRetainingWall keeps ACI 318-14 5.3.1(b) 1.2/1.6.
  *
- * Hand calc (shared input: H=3.0, tBase=0.4, gamma=18, q=10, heel=1.3):
- *   soil = (3.0-0.4) x 18 = 46.8 kN/m; heel^2/2 = 0.845
- *   SBC:     Mu = (46.8x1.4 + 10x1.7) x 0.845 = 69.7294 kN.m/m (was 56.8x0.845x1.2 = 57.59)
- *            Vu = (46.8x1.4 + 10x1.7) x 1.3   = 107.276  kN/m  (was unfactored 73.84)
- *   ACI:     Mu = (46.8x1.2 + 10x1.6) x 0.845 = 60.9752 kN.m/m (ACI 318-14 5.3.1b)
- *            Vu = (46.8x1.2 + 10x1.6) x 1.3   = 93.808  kN/m
- *   ECP:     Mu = (46.8x1.4 + 10x1.6) x 0.845 = 68.8844 kN.m/m (was 67.19)
- *            Vu = (46.8x1.4 + 10x1.6) x 1.3   = 105.976 kN/m  (was 103.58)
+ * Fix 3 (2026-12-04) reworked the heel to the NET moment: the heel's own weight joins the
+ * downward side (dead factor) and the upward bearing diagram under the heel now relieves
+ * the moment at SERVICE (1.0); the face is stated (downward governing = TOP here). The
+ * shear moved to d from the stem back face. Hand calc (shared input: H=3.0, tBase=0.4,
+ * gamma=18, q=10, heel=1.3, B=2.2, toe=0.5, dry):
+ *   soil = 46.8 kN/m2, self = 0.4x25 = 10.0; heel^2/2 = 0.845
+ *   service bearing: qmax = 79.9933, qmin = 17.4749 kPa
+ *   qFace(heel, x=0.9) = 54.4176 -> M_up,service = 54.4176x1.3^2/6 + 17.4749x1.3^2/3 = 25.1718 kNm/m
+ *   ECP:  M_top = (56.8x1.4 + 10x1.6) x 0.845 - 25.1718 = 80.7144 - 25.1718 = 55.5426 kNm/m
+ *         Vu at d=342mm (span 0.958): 95.52x0.958 - R_up(0.958) = 91.508 - 39.092 = 52.4164 kN/m
+ *   SBC:  M_top = (56.8x1.4 + 10x1.7) x 0.845 - 25.1718 = 81.5594 - 25.1718 = 56.3876 kNm/m
+ *         Vu at d=315mm (span 0.985): 96.52x0.985 - R_up(0.985) = 95.072 - 39.816 = 55.2565 kN/m
+ *   ACI:  M_top = (56.8x1.2 + 10x1.6) x 0.845 - 25.1718 = 71.1152 - 25.1718 = 45.9434 kNm/m
+ *         Vu at d=315mm (span 0.985): 84.16x0.985 - R_up(0.985) = 82.898 - 39.816 = 43.0819 kN/m
  */
 class RetainingWallHeelSurchargeTest {
 
@@ -46,21 +52,21 @@ class RetainingWallHeelSurchargeTest {
     @Test
     fun sbcHeelFactorsSurchargeAsLive() {
         val r = SBCRetainingWall().designRetainingWall(input())
-        assertEquals(69.7294, r.heelMoment, 0.01)
-        assertEquals(107.276, r.heelShear, 0.01)
+        assertEquals(56.3876, r.heelMoment, 0.01)
+        assertEquals(55.2565, r.heelShear, 0.01)
     }
 
     @Test
     fun aciHeelFactorsSurchargeAsLive() {
         val r = ACIRetainingWall().designRetainingWall(input())
-        assertEquals(60.9752, r.heelMoment, 0.01)
-        assertEquals(93.808, r.heelShear, 0.01)
+        assertEquals(45.9434, r.heelMoment, 0.01)
+        assertEquals(43.0819, r.heelShear, 0.01)
     }
 
     @Test
     fun ecpHeelFactorsSurchargeAsLive() {
         val r = ECPRetainingWall().designRetainingWall(input())
-        assertEquals(68.8844, r.heelMoment, 0.01)
-        assertEquals(105.976, r.heelShear, 0.01)
+        assertEquals(55.5426, r.heelMoment, 0.01)
+        assertEquals(52.4164, r.heelShear, 0.01)
     }
 }

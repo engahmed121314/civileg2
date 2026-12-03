@@ -11,8 +11,11 @@ import org.junit.Test
  * every component of the toe moment. Pre-fix the design used the service moment (x1.0)
  * while the report showed x1.4.
  *
- * Expected value: toeMoment = (qAvg + deltaQ/3) * toe^2 / 2 * 1.6, with qAvg/deltaQ
- * from the service pressures the engine exposes in the result (self-consistent chain).
+ * Expected value: toeMoment = (qAvg + deltaQ/3) * toe^2 / 2 * 1.6 - toeSelf * toe^2 / 2,
+ * with qAvg/deltaQ from the service pressures the engine exposes in the result
+ * (self-consistent chain). The toe's own weight (baseThickness x 25 kN/m3) now joins the
+ * net moment at SERVICE (1.0) as the relieving side; the face the moment designs is the
+ * one the net sign picks (upward governing = bottom steel here).
  */
 class ECPRetainingWallToeFactoredTest {
     private val wall = ECPRetainingWall()
@@ -39,7 +42,9 @@ class ECPRetainingWallToeFactoredTest {
         val r = wall.designRetainingWall(input)
         val qAvg = (r.maxBearingPressure + r.minBearingPressure) / 2.0
         val deltaQ = r.maxBearingPressure - r.minBearingPressure
-        val expected = (qAvg + deltaQ / 3.0) * input.toeLength * input.toeLength / 2.0 * 1.6
+        val toeSelf = input.baseThickness * 25.0
+        val expected = (qAvg + deltaQ / 3.0) * input.toeLength * input.toeLength / 2.0 * 1.6 -
+            toeSelf * input.toeLength * input.toeLength / 2.0
         assertEquals(expected, r.toeMoment, expected * 0.01)
     }
 }

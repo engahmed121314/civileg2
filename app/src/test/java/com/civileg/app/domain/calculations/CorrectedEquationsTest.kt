@@ -704,9 +704,12 @@ class CorrectedEquationsTest {
 
         val qAvg = (qMax + qMin) / 2.0
         val deltaQ = qMax - qMin
-        val expectedToeMoment = (qAvg + deltaQ / 3.0) * toe * toe / 2.0 * 1.6 // LOAD_FACTOR_LIVE (ECP 203-2025 Eq 3-3)
+        // Net of the toe's own weight (0.4 x 25 = 10 kN/m2) at service, the relieving side.
+        val toeSelf = input.baseThickness * 25.0
+        val expectedToeMoment = (qAvg + deltaQ / 3.0) * toe * toe / 2.0 * 1.6 - // LOAD_FACTOR_LIVE (ECP 203-2025 Eq 3-3)
+            toeSelf * toe * toe / 2.0
 
-        assertEquals("Toe moment should use 3rd-point formula",
+        assertEquals("Toe moment should use 3rd-point formula net of self-weight",
             expectedToeMoment, result.toeMoment, expectedToeMoment * 0.01)
 
         // Sanity: toeMoment > 0

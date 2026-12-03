@@ -241,14 +241,46 @@ class SBCRetainingWall : RetainingWallDesign {
         val phiVc = PHI_SHEAR * 0.17 * sqrt(fc) * b * d  // N
         val shearOk = VuStem * 1000 <= phiVc
 
+        // Bearing pressure at distance x from the toe edge (this page's diagram is the linear
+        // maxBP -> minBP interpolation over the base; minBP is already clamped at zero).
+        fun bearingAt(x: Double): Double = maxBP + (minBP - maxBP) * x / B
+
+        // Upward bearing resultant over [x0, x0 + len] and its moment about x0.
+        // Returns (resultant kN/m, moment kNm/m).
+        fun bearingResultant(x0: Double, len: Double): Pair<Double, Double> {
+            if (len <= 0.0) return 0.0 to 0.0
+            val p0 = bearingAt(x0)
+            val p1 = bearingAt(x0 + len)
+            return (p0 + p1) / 2.0 * len to (p0 * len * len / 6.0 + p1 * len * len / 3.0)
+        }
+
         // ══════════════════════════════════════════════════════════════
         // 5. تصميم الإصبع (Toe) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
         // Design the toe on the FACTORED pressure: maxBP/minBP are service-level; lateral earth
         // pressure carries 1.6 (SBC 304 5.3.8, printed pp.30-31 / ACI 318-14 5.3.1(e)); dead carries
         // less, so LF_LATERAL is conservative for every component. Pre-fix demand was unfactored.
-        val toeMu = max(0.0, (maxBP * toe * toe / 2 - minBP * toe * toe / 6)) * LF_LATERAL * 1e6
+        // Net-moment sign decides the face: the upward bearing (kept on the page's established
+        // trapezoid moment shape) against the toe's own weight; the RELIEVING side enters at
+        // service (1.0). Upward governing = BOTTOM steel (the usual case).
+        val toeSelf = tFooting * 25.0
+        val toeUpMomentServ = max(0.0, maxBP * toe * toe / 2 - minBP * toe * toe / 6)
+        val toeMomentBottom = LF_LATERAL * toeUpMomentServ - toeSelf * toe * toe / 2.0
+        val toeMomentTop = LF_DEAD * toeSelf * toe * toe / 2.0 - toeUpMomentServ
+        val toeSteelOnTop = toeMomentTop > toeMomentBottom
+        val toeMu = max(0.0, max(toeMomentBottom, toeMomentTop)) * 1e6
+        // One-way shear at d from the stem front face (SBC 304 22.5.5.1, concrete only):
+        // the actual bearing diagram over the remaining toe length, either direction.
         val toeD = tFooting * 1000 - COVER_EARTH - 10.0
+        val dToeM = toeD / 1000.0
+        val toeShearSpan = max(0.0, toe - dToeM)
+        val toeUpShearServ = bearingResultant(0.0, toeShearSpan).first
+        val toeShear = max(0.0, max(
+            LF_LATERAL * toeUpShearServ - toeSelf * toeShearSpan,
+            LF_DEAD * toeSelf * toeShearSpan - toeUpShearServ
+        ))
+        val toeQu = toeShear * 1000.0 / (b * toeD)
+        val toePhiVc = PHI_SHEAR * 0.17 * sqrt(fc)  // N/mm2, the phiVc/(b*d) stress shape
         val toeRn = toeMu / (PHI_FLEXURE * b * toeD * toeD)
         val toeRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * toeRn / (0.85 * fc))))
         val toeAs = max(toeRho, rhoMin) * b * toeD
@@ -257,14 +289,31 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         // 6. تصميم الكعب (Heel) — SBC 304 §13
         // ══════════════════════════════════════════════════════════════
-        // SBC 304: وزن التربة = حمل ميت → γD = 1.2
-        // Combo D + L: the soil over the heel is dead load and the surcharge is live load, so
-        // each part takes its own factor instead of multiplying the sum by LF_DEAD. (The 1.2/1.6
-        // constants vs SBC Table 5.3.1's 1.4/1.7, are finding 20 - load-factor scope.)
+        // SBC 304 Table 5.3.1 eq (5.3.1b): 1.4.D + 1.7.L - the soil over the heel and the heel's
+        // own weight are dead load and the surcharge is live load, so each part takes its own factor.
+        // Net-moment sign decides the face: downward (soil + heel self-weight + surcharge) against
+        // the upward bearing diagram under the heel, relieving side at service (1.0) as on the toe.
+        // Downward governing = TOP steel (the usual heel case); upward = BOTTOM steel.
         val heelSoilLoad = (H - tFooting) * gamma
         val heelLoad = heelSoilLoad + q
-        val heelMu = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel * heel / 2 * 1e6  // N.mm
+        val heelSelf = tFooting * 25.0
+        val heelDownFact = (heelSoilLoad + heelSelf) * LF_DEAD + q * LF_LIVE
+        val heelDownServ = heelSoilLoad + heelSelf + q
+        val heelUpMomentServ = bearingResultant(B - heel, heel).second
+        val heelMomentTop = heelDownFact * heel * heel / 2.0 - heelUpMomentServ
+        val heelMomentBottom = LF_LATERAL * heelUpMomentServ - heelDownServ * heel * heel / 2.0
+        val heelSteelOnTop = heelMomentTop >= heelMomentBottom
+        val heelMu = max(0.0, max(heelMomentTop, heelMomentBottom)) * 1e6  // N.mm
+        // One-way shear at d from the stem back face (SBC 304 22.5.5.1), either direction.
         val heelD = tFooting * 1000 - COVER_EARTH - 10.0
+        val dHeelM = heelD / 1000.0
+        val heelShearSpan = max(0.0, heel - dHeelM)
+        val heelUpShearServ = bearingResultant(B - heel, heelShearSpan).first
+        val heelShear = max(0.0, max(
+            heelDownFact * heelShearSpan - heelUpShearServ,
+            LF_LATERAL * heelUpShearServ - heelDownServ * heelShearSpan
+        ))
+        val heelQu = heelShear * 1000.0 / (b * heelD)
         val heelRn = heelMu / (PHI_FLEXURE * b * heelD * heelD)
         val heelRho = 0.85 * fc / fy * (1 - sqrt(max(0.0, 1 - 2 * heelRn / (0.85 * fc))))
         val heelAs = max(heelRho, rhoMin) * b * heelD
@@ -283,7 +332,11 @@ class SBCRetainingWall : RetainingWallDesign {
             WallSafetyCheck("Stem Flexure", AsProv >= As, AsProv, As,
                 "\u03C1=${"%.4f".format(rhoFinal)} (min=${rhoMin})"),
             WallSafetyCheck("Shear", shearOk, qu, phiVc / (b * d),
-                "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2")
+                "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2"),
+            WallSafetyCheck("Toe One-Way Shear", toeQu <= toePhiVc, toeQu, toePhiVc,
+                "Vu=${"%.2f".format(toeQu)} <= \u03C6Vc=${"%.2f".format(toePhiVc)} N/mm\u00B2 at d from the stem face (SBC 304 22.5.5.1)"),
+            WallSafetyCheck("Heel One-Way Shear", heelQu <= toePhiVc, heelQu, toePhiVc,
+                "Vu=${"%.2f".format(heelQu)} <= \u03C6Vc=${"%.2f".format(toePhiVc)} N/mm\u00B2 at d from the stem face (SBC 304 22.5.5.1)")
         )
 
         val isSafe = checks.all { it.isSafe }
@@ -305,6 +358,8 @@ class SBCRetainingWall : RetainingWallDesign {
         if (hWater > 0) {
             notes.add("منسوب الماء عند ${"%.1f".format(zwt)}m — ضغط جوفي مُضمَّن")
         }
+        notes.add("Toe steel: ${if (toeSteelOnTop) "TOP" else "BOTTOM"} face (net moment ${if (toeSteelOnTop) "downward" else "upward bearing"} governs; relieving side at service load)")
+        notes.add("Heel steel: ${if (heelSteelOnTop) "TOP" else "BOTTOM"} face (net moment ${if (heelSteelOnTop) "downward" else "upward bearing"} governs; relieving side at service load)")
 
         // SBC 304 §18: اعتبارات زلزالية
         if (otFS < 2.0) {
@@ -328,12 +383,14 @@ class SBCRetainingWall : RetainingWallDesign {
             stemMainRebarArea = AsProv,
             stemDistributionRebar = "${distBars.first}\u03A6${distBars.second}",
             toeMoment = toeMu / 1e6,
-            toeShear = maxBP * toe * LF_LATERAL,
+            toeShear = toeShear,
             toeRebar = "${tb.first}\u03A6${tb.second}",
             toeAs = toeAs,
             toeAsFlexure = toeRho * b * toeD,
             heelMoment = heelMu / 1e6,
-            heelShear = (heelSoilLoad * LF_DEAD + q * LF_LIVE) * heel,
+            heelShear = heelShear,
+            toeSteelFace = if (toeSteelOnTop) "TOP" else "BOTTOM",
+            heelSteelFace = if (heelSteelOnTop) "TOP" else "BOTTOM",
             heelRebar = "${hb.first}\u03A6${hb.second}",
             heelAs = heelAs,
             heelAsFlexure = heelRho * b * heelD,

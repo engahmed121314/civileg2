@@ -473,6 +473,10 @@ class CalculatorEngine @Inject constructor(
         val coverMm: Double = 0.0,
         val heelReinforcement: ReinforcementBar? = null,
         val stemDistribution: ReinforcementBar? = null,
+        /** Face the toe steel belongs to, from the engine's net-moment sign: "BOTTOM" (usual) or "TOP". */
+        val toeSteelFace: String = "BOTTOM",
+        /** Face the heel steel belongs to, from the engine's net-moment sign: "TOP" (usual) or "BOTTOM". */
+        val heelSteelFace: String = "TOP",
         /** True when [steelWeight] sums designed bars (stem main, both faces, per m run); the bar schedule totals the whole wall. */
         val steelIsDesigned: Boolean = false
     ) : Parcelable
@@ -3163,6 +3167,8 @@ class CalculatorEngine @Inject constructor(
             "Heel Flexure" -> "mm\u00B2/m"
             "Toe Flexure" -> "mm\u00B2/m"
             "Shear" -> "MPa"
+            "Toe One-Way Shear" -> "MPa"
+            "Heel One-Way Shear" -> "MPa"
             else -> ""   // OT FS and Sliding FS are dimensionless factors of safety
         }
         val checks = res.safetyChecks.map {
@@ -3339,6 +3345,8 @@ class CalculatorEngine @Inject constructor(
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
             heelReinforcement = heelBar,
             stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0),
+            toeSteelFace = res.toeSteelFace,
+            heelSteelFace = res.heelSteelFace,
             steelIsDesigned = true
         )
     }

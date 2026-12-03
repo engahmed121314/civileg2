@@ -51,6 +51,10 @@ data class RetainingWallResult(
     val heelAs: Double,
     /** Heel top steel the cantilever moment alone needs, mm2/m, before the minimum-steel floor; heelAs above this means the minimum governs. */
     val heelAsFlexure: Double,
+    /** Face the toe steel belongs to, from the net-moment sign: "BOTTOM" (upward bearing governs, the usual case) or "TOP". */
+    val toeSteelFace: String = "BOTTOM",
+    /** Face the heel steel belongs to, from the net-moment sign: "TOP" (downward load governs, the usual case) or "BOTTOM". */
+    val heelSteelFace: String = "TOP",
     val safetyChecks: List<WallSafetyCheck>,
     val codeNotes: List<String>
 )

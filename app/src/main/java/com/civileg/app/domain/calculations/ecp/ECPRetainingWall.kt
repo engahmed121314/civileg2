@@ -203,19 +203,59 @@ class ECPRetainingWall : RetainingWallDesign {
         val qcuLimit = 0.45 * sqrt(fcu / GAMMA_C)  // ECP 203
         val needStirrups = qu > qcu  // ECP 203: direct comparison
 
+        // Bearing pressure at distance x from the toe edge, honoring both branches of the
+        // diagram: the full-base trapezoid (e <= B/6) and the triangular case (e > B/6), where
+        // pressure dies out at 3*(B/2 - e) from the toe and is zero beyond.
+        fun bearingAt(x: Double): Double = if (e <= B / 6.0) {
+            maxBearing + (minBearing - maxBearing) * x / B
+        } else {
+            val reach = 3.0 * (B / 2.0 - e).coerceAtLeast(0.01)
+            if (x >= reach) 0.0 else maxBearing * (1.0 - x / reach)
+        }
+
+        // Upward bearing resultant over [x0, x0 + len] and its moment about x0, exact for both
+        // branches (the segment is first clamped to the loaded length in the triangular case).
+        // Returns (resultant kN/m, moment kNm/m).
+        fun bearingResultant(x0: Double, len: Double): Pair<Double, Double> {
+            if (len <= 0.0) return 0.0 to 0.0
+            val loaded = if (e > B / 6.0) {
+                val reach = 3.0 * (B / 2.0 - e).coerceAtLeast(0.01)
+                min(len, max(0.0, reach - x0))
+            } else len
+            if (loaded <= 0.0) return 0.0 to 0.0
+            val p0 = bearingAt(x0)
+            val p1 = bearingAt(x0 + loaded)
+            // Pressure varies linearly p0 -> p1 over the segment; moment taken about x0.
+            return (p0 + p1) / 2.0 * loaded to (p0 * loaded * loaded / 6.0 + p1 * loaded * loaded / 3.0)
+        }
+
         // Toe design - q_avg و Δq : M = (q_avg + Δq/3)*toe²/2 حيث q_avg=(max+min)/2, Δq=max-min
         // الضغط محسوب بأحمال الخدمة؛ يضرب عزم وقص الإصبع في 1.6 للتصميم:
         // ECP 203-2025 معادلة 3-3 (ص 3-3 مطبوع): ضغط الأرض الجانبي E بمعامل 1.6، والحمل الحي 1.6
-        // (معادلة 3-1، ص 3-2)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات. سابقاً صُمم التسليح على
-        // العزم غير المضروب بينما عُرض العزم مضروباً في 1.4 فقط.
+        // (معادلة 3-1، ص 3-2)؛ الميت 1.4 أي أن 1.6 متحفظ لكل المركبات.
+        // Net-moment sign decides the face: the upward bearing (kept on the page's established
+        // trapezoid moment approximation) against the toe's own weight. Each direction is checked
+        // with the RELIEVING side at service (1.0): factoring the relieving side would overstate
+        // one case and understate the other. Upward governing = BOTTOM steel (the usual case).
         val qAvg = (maxBearing + minBearing) / 2.0
         val deltaQ = maxBearing - minBearing
-        // Factored design toe moment/shear: 1.6 on the service bearing pressure (ECP 203-2025 Eq 3-3 lateral earth E at 1.6;
-        // 1.4 dead, so 1.6 is conservative for every component). The reinforcement below is designed on the factored value.
-        val toeMoment = LOAD_FACTOR_LIVE * max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
-        val toeMomentU = toeMoment
-        val toeShear = LOAD_FACTOR_LIVE * max(0.0, (maxBearing + minBearing) / 2 * toe)
+        val toeSelf = tFooting * 25.0
+        val toeUpMomentServ = max(0.0, (qAvg + deltaQ / 3.0) * toe * toe / 2.0)
+        val toeMomentBottom = LOAD_FACTOR_LIVE * toeUpMomentServ - toeSelf * toe * toe / 2.0
+        val toeMomentTop = LOAD_FACTOR_DEAD * toeSelf * toe * toe / 2.0 - toeUpMomentServ
+        val toeSteelOnTop = toeMomentTop > toeMomentBottom
+        val toeMomentU = max(0.0, max(toeMomentBottom, toeMomentTop))
+        // One-way shear at d from the stem front face (ECP 203-2025 Eq 4-29 (printed 4-19),
+        // concrete only): the actual bearing diagram over the remaining toe length, either direction.
         val toeD = (tFooting * 1000) - COVER_EARTH - 8.0
+        val dToeM = toeD / 1000.0
+        val toeShearSpan = max(0.0, toe - dToeM)
+        val toeUpShearServ = bearingResultant(0.0, toeShearSpan).first
+        val toeShear = max(0.0, max(
+            LOAD_FACTOR_LIVE * toeUpShearServ - toeSelf * toeShearSpan,
+            LOAD_FACTOR_DEAD * toeSelf * toeShearSpan - toeUpShearServ
+        ))
+        val toeQu = toeShear * 1000.0 / (b * toeD)
         val toeK = toeMomentU * 1e6 / (fcu * b * toeD * toeD)
         val toeZ = toeD * (0.5 + sqrt(max(0.0, 0.25 - toeK / 0.893)))
         val toeAs = toeMomentU * 1e6 / (fy / GAMMA_S * toeZ)
@@ -224,14 +264,31 @@ class ECPRetainingWall : RetainingWallDesign {
         val toeRebarStr = "${toeBars.first}\u03A6${toeBars.second}"
 
         // Heel design
-        // ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L - the soil over the heel is dead
-        // load and the surcharge is live load, so each part takes its own factor instead of
-        // multiplying the sum by 1.4.
+        // ECP 203-2025 Eq 3-3 (printed 3-3): 1.4.D + 1.6.L - the soil over the heel and the heel's
+        // own weight are dead load and the surcharge is live load, so each part takes its own factor.
+        // Net-moment sign decides the face: downward (soil + heel self-weight + surcharge) against
+        // the upward bearing diagram under the heel, relieving side at service (1.0) as on the toe.
+        // Downward governing = TOP steel (the usual heel case); upward = BOTTOM steel.
         val heelSoilLoad = (H - tFooting) * gamma
         val heelLoad = heelSoilLoad + q
-        val heelMoment = (heelSoilLoad * LOAD_FACTOR_DEAD + q * LOAD_FACTOR_LIVE) * heel * heel / 2
-        val heelShear = (heelSoilLoad * LOAD_FACTOR_DEAD + q * LOAD_FACTOR_LIVE) * heel
+        val heelSelf = tFooting * 25.0
+        val heelDownFact = (heelSoilLoad + heelSelf) * LOAD_FACTOR_DEAD + q * LOAD_FACTOR_LIVE
+        val heelDownServ = heelSoilLoad + heelSelf + q
+        val heelUpMomentServ = bearingResultant(B - heel, heel).second
+        val heelMomentTop = heelDownFact * heel * heel / 2.0 - heelUpMomentServ
+        val heelMomentBottom = LOAD_FACTOR_LIVE * heelUpMomentServ - heelDownServ * heel * heel / 2.0
+        val heelSteelOnTop = heelMomentTop >= heelMomentBottom
+        val heelMoment = max(0.0, max(heelMomentTop, heelMomentBottom))
+        // One-way shear at d from the stem back face (Eq 4-29, concrete only), either direction.
         val heelD = (tFooting * 1000) - COVER_EARTH - 8.0
+        val dHeelM = heelD / 1000.0
+        val heelShearSpan = max(0.0, heel - dHeelM)
+        val heelUpShearServ = bearingResultant(B - heel, heelShearSpan).first
+        val heelShear = max(0.0, max(
+            heelDownFact * heelShearSpan - heelUpShearServ,
+            LOAD_FACTOR_LIVE * heelUpShearServ - heelDownServ * heelShearSpan
+        ))
+        val heelQu = heelShear * 1000.0 / (b * heelD)
         val heelK = heelMoment * 1e6 / (fcu * b * heelD * heelD)
         val heelZ = heelD * (0.5 + sqrt(max(0.0, 0.25 - heelK / 0.893)))
         val heelAs = heelMoment * 1e6 / (fy / GAMMA_S * heelZ)
@@ -249,7 +306,11 @@ class ECPRetainingWall : RetainingWallDesign {
             WallSafetyCheck("Stem Flexure", AsProvided >= AsReq, AsProvided, AsReq,
                 "As=${"%.0f".format(AsProvided)} >= Req=${"%.0f".format(AsReq)} mm\u00B2/m"),
             WallSafetyCheck("Shear", !needStirrups, qu, qcu,
-                "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2")
+                "qu=${"%.2f".format(qu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2"),
+            WallSafetyCheck("Toe One-Way Shear", toeQu <= qcu, toeQu, qcu,
+                "qu=${"%.2f".format(toeQu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2 at d from the stem face (ECP 203-2025 Eq 4-29 (printed 4-19))"),
+            WallSafetyCheck("Heel One-Way Shear", heelQu <= qcu, heelQu, qcu,
+                "qu=${"%.2f".format(heelQu)} <= qcu=${"%.2f".format(qcu)} N/mm\u00B2 at d from the stem face (ECP 203-2025 Eq 4-29 (printed 4-19))")
         )
 
         val isSafe = checks.all { it.isSafe }
@@ -260,6 +321,8 @@ class ECPRetainingWall : RetainingWallDesign {
             "Min steel = ${"%.4f".format(MIN_STEEL_RATIO)} (${MIN_STEEL_RATIO * 100}%)"
         )
         if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included; weights below it at buoyant unit weight")
+        notes.add("Toe steel: ${if (toeSteelOnTop) "TOP" else "BOTTOM"} face (net moment ${if (toeSteelOnTop) "downward" else "upward bearing"} governs; relieving side at service load)")
+        notes.add("Heel steel: ${if (heelSteelOnTop) "TOP" else "BOTTOM"} face (net moment ${if (heelSteelOnTop) "downward" else "upward bearing"} governs; relieving side at service load)")
 
         return RetainingWallResult(
             isSafe = isSafe, designCode = DesignCode.ECP,
@@ -272,6 +335,8 @@ class ECPRetainingWall : RetainingWallDesign {
             toeAs = toeAsFinal, toeAsFlexure = toeAs,
             heelMoment = heelMoment, heelShear = heelShear, heelRebar = heelRebarStr,
             heelAs = heelAsFinal, heelAsFlexure = heelAs,
+            toeSteelFace = if (toeSteelOnTop) "TOP" else "BOTTOM",
+            heelSteelFace = if (heelSteelOnTop) "TOP" else "BOTTOM",
             safetyChecks = checks, codeNotes = notes
         )
     }
