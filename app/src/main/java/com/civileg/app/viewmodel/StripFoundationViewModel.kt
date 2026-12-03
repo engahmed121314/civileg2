@@ -87,8 +87,12 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                 // conditions when they were not met, not assessed, or do not apply to the selected code.
                 "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
                     StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
-                    StripFootingEngine.RigidStatus.NOT_RIGID -> " ECP 203-2025 6-7-3-2 conditions NOT met: the strip is flexible and needs analysis on an elastic foundation (6-7-3-3), which is not computed."
-                    StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter Esoil" + (if (res.rigidity.needsK) " and K" else "") + " to run the ECP 203-2025 6-7-3-2 rigidity check."
+                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the strip is flexible and needs analysis on an elastic foundation (6-7-3-3), which is not computed."
+                    StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
+                        res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
+                        res.rigidity.kr == null -> "Esoil"
+                        else -> "K"
+                    } + " to complete the ECP 203-2025 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
                     StripFootingEngine.RigidStatus.NOT_REQUIRED -> ""
                 }
             ) + res.notes

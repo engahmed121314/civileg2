@@ -99,7 +99,8 @@ class StripFootingEngineTest {
     //   Ec = 4400 sqrt(30) = 24100 MPa; I = 1000 x 700^3 / 12 = 2.8583e10 mm4; I_B = I / L = 4.7639e6 mm3.
     //   Esoil 20 MPa: Kr = 24100 x 4.7639e6 / (20 x 1000^3) = 5.74 >= 0.5.
     //   K = 20000 kN/m3: beta = (2e7 x 1 / (4 x 2.41e10 x 2.8583e-2))^(1/4) = 0.2919 1/m, 1.75/beta = 5995 mm > 4000: rigid.
-    //   K = 200000 kN/m3: beta = 0.5191, 1.75/beta = 3372 mm < 4000: not rigid.  Esoil 2000 MPa: Kr = 0.0574 < 0.5: not rigid.
+    //   K = 200000 kN/m3: beta = 0.5191, 1.75/beta = 3372 mm < 4000: condition b fails.  Esoil 2000 MPa: Kr = 0.0574 < 0.5: condition a fails.
+    //   The clause makes the strip rigid when EITHER condition is met, so not-rigid needs BOTH to fail.
     private val ecpCol get() = colInput.copy(code = DesignCode.ECP)
 
     @Test fun ecpRigidWhenKrAndSpacingBothPass() {
@@ -114,26 +115,40 @@ class StripFootingEngineTest {
         assertTrue(r.notes.any { it.contains("I_B = B h^3 / 12 per unit length") })
     }
 
-    @Test fun ecpNotRigidOnSpacingOrOnKrIsNeverSafeButStaysIncompleteNotFailed() {
+    @Test fun ecpEitherConditionAloneMakesTheStripRigid() {
+        // condition a passes (Kr 5.74), condition b fails (3372 < 4000): rigid
         val soft = StripFootingEngine.design(ecpCol.copy(esoilMpa = 20.0, subgradeKnM3 = 200000.0))
-        assertEquals(StripFootingEngine.RigidStatus.NOT_RIGID, soft.rigidity.status)
         assertEquals(3371.5, soft.rigidity.spacingLimitMm!!, 1.0)
-        assertFalse(soft.isSafe); assertTrue(soft.checksOk); assertTrue(soft.verdictIncomplete)
+        assertEquals(false, soft.rigidity.spacingOk)
+        assertEquals(StripFootingEngine.RigidStatus.RIGID, soft.rigidity.status)
+        // condition b passes (4000 < 5995), condition a fails (Kr 0.0574): rigid
         val weak = StripFootingEngine.design(ecpCol.copy(esoilMpa = 2000.0, subgradeKnM3 = 20000.0))
         assertEquals(0.0574, weak.rigidity.kr!!, 0.0005)
-        assertEquals(StripFootingEngine.RigidStatus.NOT_RIGID, weak.rigidity.status)
-        assertFalse(weak.isSafe)
+        assertEquals(false, weak.rigidity.krOk)
+        assertEquals(StripFootingEngine.RigidStatus.RIGID, weak.rigidity.status)
+    }
+
+    @Test fun ecpNotRigidNeedsBothConditionsToFailAndStaysIncompleteNotFailed() {
+        // Esoil 2000 (Kr 0.0574 fails) + K 200000 (limit 3372 < 4000 fails): neither condition is met
+        val r = StripFootingEngine.design(ecpCol.copy(esoilMpa = 2000.0, subgradeKnM3 = 200000.0))
+        assertEquals(StripFootingEngine.RigidStatus.NOT_RIGID, r.rigidity.status)
+        assertFalse(r.isSafe); assertTrue(r.checksOk); assertTrue(r.verdictIncomplete)
+        assertTrue(r.notes.any { it.contains("NEITHER 6-7-3-2 condition is met") })
     }
 
     @Test fun ecpBlankSoilValuesPromptForInputAndAreNeverSafe() {
         val none = StripFootingEngine.design(ecpCol)
         assertEquals(StripFootingEngine.RigidStatus.NOT_ASSESSED, none.rigidity.status)
         assertFalse(none.isSafe); assertTrue(none.verdictIncomplete)
-        // A plain input prompt carries the state (user-input driven); no "not assessed" label is written.
-        assertTrue(none.notes.any { it.startsWith("ECP 203-2025 6-7-3-2 allows the rigid") })
         assertTrue(none.rigidity.needsK)
+        // condition a alone can settle it: Esoil 20 gives Kr 5.74 >= 0.5, rigid even with K blank
         val noK = StripFootingEngine.design(ecpCol.copy(esoilMpa = 20.0))
-        assertEquals(StripFootingEngine.RigidStatus.NOT_ASSESSED, noK.rigidity.status)
+        assertEquals(StripFootingEngine.RigidStatus.RIGID, noK.rigidity.status)
+        // condition a fails (Kr 0.0574) and K is blank: the check stays open with a prompt for K
+        val noKWeak = StripFootingEngine.design(ecpCol.copy(esoilMpa = 2000.0))
+        assertEquals(StripFootingEngine.RigidStatus.NOT_ASSESSED, noKWeak.rigidity.status)
+        assertFalse(noKWeak.isSafe); assertTrue(noKWeak.verdictIncomplete)
+        assertTrue(noKWeak.rigidity.needsK)
     }
 
     @Test fun aWallOnlyStripNeedsEsoilButNoSpacing() {
@@ -198,7 +213,7 @@ class StripFootingEngineTest {
 
     @Test fun everyCodeRunsAndKeepsItsSourcedNote() {
         val ecp = StripFootingEngine.design(colInput.copy(code = DesignCode.ECP))
-        assertTrue(ecp.notes.any { it.startsWith("ECP 203-2025 6-7-3-2 allows the rigid") })
+        assertTrue(ecp.notes.any { it.startsWith("Rigidity (ECP 203-2025 6-7-3-2)") })
         assertEquals(89.6, ecp.longitudinal.mBottomKnM, 1e-6)
         val sbc = StripFootingEngine.design(colInput.copy(code = DesignCode.SBC))
         assertTrue(sbc.notes.any { it.startsWith("SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)") })

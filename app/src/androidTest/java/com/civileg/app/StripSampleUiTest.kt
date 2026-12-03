@@ -10,7 +10,8 @@ import org.junit.Test
  * L 6000, B 1000, h 700, soil 250 kPa, fcu 30, fy 400, cover 50, two 400x400 columns at x 1000 and 5000,
  * Pu 840 / Ps 600 each (service 200 kPa, net allowable 232.5, M+ 89.6 / M- 420 kN.m).
  * CASE1 ECP rigid (Esoil 20, K 20000: Kr 5.740, beta 0.2919, spacing 4000 vs 5995), CASE2 ECP not rigid
- * (Esoil 2000: Kr 0.057), CASE3 ECP blank soil values (input prompt, no verdict), CASE4 SBC, CASE5 ACI
+ * (Esoil 2000, K 200000: Kr 0.057 fails and spacing 4000 vs 3372 fails, both 6-7-3-2 conditions unmet),
+ * CASE3 ECP blank soil values (input prompt, no verdict), CASE4 SBC, CASE5 ACI
  * (shear 325/447, punching 0.44/1.36), CASE6 thickness pair 700 -> 500 (ACI shear 381/307 = a known failure).
  * Frames and dumps per case; PDFs for CASE1 and CASE3. Needs the design-hub strip card to open the page.
  */
@@ -64,12 +65,14 @@ class StripSampleUiTest {
         }
         k.step("2-ecp-not-rigid") {
             k.setField("Soil modulus Esoil (MPa, optional)", "2000")
+            k.setField("Subgrade modulus K (kN/m3, optional)", "200000")
             design("2")
             k.expect("2", "Not rigid: 6-7-3-2 conditions are not met", "Kr = 0.057")
             k.expectAbsent("2", "Design is safe")
         }
         k.step("3-ecp-blank-prompt") {
             k.clearField("Soil modulus Esoil (MPa, optional)")
+            k.clearField("Subgrade modulus K (kN/m3, optional)")
             design("3")
             k.expect("3", "Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check")
             k.expectAbsent("3", "Design is safe"); k.expectAbsent("3", "INCOMPLETE")

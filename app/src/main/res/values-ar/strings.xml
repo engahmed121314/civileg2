@@ -3399,6 +3399,7 @@
     <string name="strip_rigidity_rigid">جاسئة</string>
     <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-3-2 غير متحققة، القاعدة مرنة والتحليل المرن (6-7-3-3) غير محسوب</string>
     <string name="strip_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
+    <string name="strip_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
     <string name="strip_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
     <string name="strip_wall_thickness">سمك الحائط (مم)</string>
     <string name="strip_err_fields">راجع حقول القاعدة والتربة والخامات: كل حقل رقم أكبر من الصفر</string>

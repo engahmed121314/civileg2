@@ -3396,6 +3396,7 @@
     <string name="strip_rigidity_rigid">Rigid</string>
     <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met, the strip is flexible and flexible analysis (6-7-3-3) is not computed</string>
     <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
+    <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_wall_thickness">Wall thk. (mm)</string>
     <string name="strip_err_fields">Check the strip, soil and material fields: every one must be a number greater than zero</string>
