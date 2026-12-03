@@ -7,21 +7,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Hand-checked strip footing cases (ACI, f'c = 0.8 fcu = 24 MPa, cover 50 mm, bar allowance D20).
+ * Hand-checked strip footing cases (ACI, f'c = 30 MPa as entered, cover 50 mm, bar allowance D20).
  *
  * WALL: L = 5000, B = 1500, h = 500, soil 150 kPa, wall 300 mm, 150 kN/m service, 210 kN/m factored.
  *   service pressure 150/1.5 = 100 kPa (both ends), net allowable 150 - 25 x 0.5 = 137.5, width needed 150/137.5 = 1.0909 m.
  *   factored pressure 140 kPa = wall line load / B, so the strip is in equilibrium with no bending along its length.
  *   Transverse: cantilever (1500 - 300)/2 = 600; M = 140 x 0.6^2 / 2 = 25.2 kN.m/m; d = 500 - 50 - 10 = 440;
- *   V at d from the face = 140 x (0.6 - 0.44) = 22.4 kN/m; phiVc = 0.75 x 0.17 x sqrt(24) x 440 = 274.83 kN/m (22.5.5.1).
+ *   V at d from the face = 140 x (0.6 - 0.44) = 22.4 kN/m; phiVc = 0.75 x 0.17 x sqrt(30) x 440 = 307.27 kN/m (22.5.5.1).
+ *   ECP 203-2025 (shear section d/2 = 220 from the face, 6-7-2-3-2): V = 140 x (0.6 - 0.22) = 53.2 kN/m; qcu = 0.16 sqrt(30/1.5) = 0.7155 MPa, Vc = 0.7155 x 440 = 314.84 kN/m (Eq 4-29).
  *
  * COLUMNS: L = 6000, B = 1000, h = 700, soil 250, two 400 x 400 columns at x = 1000 and 5000, Ps = 600, Pu = 840 each.
  *   service 1200/(1 x 6) = 200 kPa, net allowable 250 - 17.5 = 232.5, width needed 1200/(6 x 232.5) = 0.8602 m.
  *   factored 1680/6 = 280 kN/m on the 1 m band: M at the column face (0.8 m): 280 x 0.64/2 = 89.6 kN.m (right face 33.6);
  *   at mid-span 280 x 9/2 - 840 x 2 = -420 kN.m (tension at the top). d = 700 - 50 - 10 = 640; V at d from the face:
- *   |280 x 1.84 - 840| = 324.8 kN vs 0.75 x 0.17 x sqrt(24) x 1000 x 640 = 399.76 kN.
+ *   |280 x 1.84 - 840| = 324.8 kN vs 0.75 x 0.17 x sqrt(30) x 1000 x 640 = 446.94 kN.
+ *   ECP (section d/2 = 320 from the face, 0.2 + 0.32 = 0.52 m from the column axis): |280 x 1.52 - 840| = 414.4 kN vs 0.7155 x 1000 x 640 = 457.95 kN.
  *   Punching, d = 630: the 1030 mm section is cut at both long edges (B = 1000): bo = 2 x 1000, area 1.03 m2,
- *   net 840 - 280 x 1.03 = 551.6 kN, 551.6e3/(2000 x 630) = 0.4378 MPa vs 0.75 x 0.33 x sqrt(24) = 1.2125 (alpha_s = 20 at 2 cut sides).
+ *   net 840 - 280 x 1.03 = 551.6 kN, 551.6e3/(2000 x 630) = 0.4378 MPa vs 0.75 x 0.33 x sqrt(30) = 1.3556 (alpha_s = 20 at 2 cut sides).
  *   Transverse: cantilever 300, M = 280 x 0.3^2/2 = 12.6 kN.m/m, d = 700 - 50 - 30 = 620 > 300, so no shear demand.
  */
 class StripFootingEngineTest {
@@ -54,7 +56,7 @@ class StripFootingEngineTest {
         assertEquals(25.2, r.transverse.mKnMPerM, 1e-9)
         assertEquals(440.0, r.transverse.effectiveDepthMm, 1e-9)
         assertEquals(22.4, r.transverse.vKnPerM, 1e-9)
-        assertEquals(274.83, r.transverse.oneWayCapacityKnPerM, 0.01)
+        assertEquals(307.27, r.transverse.oneWayCapacityKnPerM, 0.01)
         assertTrue(r.transverse.oneWayOk)
         assertTrue(r.punching.isEmpty())
         assertTrue(r.transverse.bars.astProvided > 0.0)
@@ -69,10 +71,28 @@ class StripFootingEngineTest {
         assertEquals(89.6, r.longitudinal.mBottomKnM, 1e-6)
         assertEquals(420.0, r.longitudinal.mTopKnM, 1e-6)
         assertEquals(324.8, r.longitudinal.vMaxKn, 1e-6)
-        assertEquals(399.76, r.longitudinal.oneWayCapacityKn, 0.01)
+        assertEquals(446.94, r.longitudinal.oneWayCapacityKn, 0.01)
         assertTrue(r.longitudinal.oneWayOk)
         assertEquals(12.6, r.transverse.mKnMPerM, 1e-9)
         assertEquals(0.0, r.transverse.vKnPerM, 1e-9)
+    }
+
+    @Test fun ecpTakesOneWayShearAtHalfTheEffectiveDepthFromTheFace() {
+        val w = StripFootingEngine.design(wallInput.copy(code = DesignCode.ECP))
+        assertEquals(53.2, w.transverse.vKnPerM, 1e-9)
+        assertEquals(314.84, w.transverse.oneWayCapacityKnPerM, 0.01)
+        val c = StripFootingEngine.design(colInput.copy(code = DesignCode.ECP))
+        assertEquals(414.4, c.longitudinal.vMaxKn, 1e-6)
+        assertEquals(457.95, c.longitudinal.oneWayCapacityKn, 0.01)
+        assertTrue(c.notes.any { it.contains("6-7-2-3-2") })
+        // ACI keeps the section at d: the ECP demand is larger for the same loads
+        assertTrue(c.longitudinal.vMaxKn > StripFootingEngine.design(colInput).longitudinal.vMaxKn)
+    }
+
+    @Test fun fcPrimeIsUsedAsEntered() {
+        // f'c = 30 (not 24): the ACI capacity moves with sqrt(30), not sqrt(24)
+        val a = StripFootingEngine.design(colInput)
+        assertEquals(0.75 * 0.17 * Math.sqrt(30.0) * 640.0, a.longitudinal.oneWayCapacityKn, 1e-6)
     }
 
     @Test fun narrowStripCutsThePunchingSectionAtBothLongEdges() {
@@ -82,7 +102,7 @@ class StripFootingEngineTest {
         assertEquals(2000.0, p.perimeterMm, 1e-9)
         assertEquals(551.6, p.netForceKn, 1e-6)
         assertEquals(0.43778, p.appliedMpa, 0.0005)
-        assertEquals(1.2125, p.capacityMpa, 0.001)
+        assertEquals(1.3556, p.capacityMpa, 0.001)
         assertTrue(p.ok)
         assertTrue(r.notes.any { it.contains("cut at two or more strip edges") })
     }

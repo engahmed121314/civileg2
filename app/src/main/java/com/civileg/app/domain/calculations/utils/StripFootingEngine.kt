@@ -22,15 +22,15 @@ import kotlin.math.sqrt
  *  2. Longitudinal beam (when there are columns, and for the wall too): the strip carries the upward factored pressure scaled so
  *     the strip is in equilibrium (alpha = sum of factored loads / pressure resultant) against the column loads and the wall
  *     line load. M(x) and V(x) are exact for that loading. Tension at the bottom (under columns) designs the bottom steel, tension at
- *     the top (between columns) the top steel, each over the strip width B. Moments are taken at the column face for every code
- *     (ACI 318M-14 Table 13.2.7.1; the app has no verified ECP 203-2025 or SBC 304 text for the section, so the same convention is used).
+ *     the top (between columns) the top steel, each over the strip width B. Moments are taken at the face of the column or
+ *     reinforced-concrete wall (ECP 203-2025 6-7-2-2 with Fig 6-31-a; ACI 318M-14 Table 13.2.7.1 for ACI and SBC).
  *  3. Transverse cantilever: the projection beyond the column or wall face, loaded by the largest factored pressure of the strip
- *     (conservative), per metre of strip. Moment and one-way shear (at d from the face) per metre.
+ *     (conservative), per metre of strip. Moment and one-way shear per metre (section at d/2 from the face for ECP 203-2025, at d for ACI/SBC).
  *  4. Punching at each column (not for the wall), critical section d/2 from the column faces clipped by the strip outline.
- *  5. One-way shear of the longitudinal beam at d from each column face.
+ *  5. One-way shear of the longitudinal beam at d/2 (ECP 203-2025 6-7-2-3-2, Fig 6-33-a) or d (ACI/SBC) from each column face.
  *
  * Code-dependent parts are the same as RaftFoundationEngine: ECP 203-2025 Eq 4-46 and Eq 4-29 through ECP2025ConcreteShear,
- * ACI 318M-14 Table 22.6.5.2 (phi 0.75, f'c = 0.8 fcu as in the rest of the app) and 22.5.5.1 for ACI and SBC, reinforcement from
+ * ACI 318M-14 Table 22.6.5.2 (phi 0.75, f'c as entered, no conversion factor) and 22.5.5.1 for ACI and SBC, reinforcement from
  * the selected code's footing engine. No ECP 203-2025 strip-footing clause is cited (no verified text in the app references).
  */
 object StripFootingEngine {
@@ -148,7 +148,11 @@ object StripFootingEngine {
         val requiredWidth = serviceTotal / (lenM * netAllow) * 1000.0
         if (!contactOk) notes += "Contact lost: the load resultant is outside the middle third of the strip, part of it would lift off. The design below assumes full contact and is not valid until the layout is changed."
 
-        val fcPrime = 0.8 * input.fcu
+        // ACI 318-14 / SBC 304-CR-18 expressions use f'c as entered (the value typed in the f'c field); no cube-to-cylinder factor is applied.
+        val fcPrime = input.fcu
+        // One-way shear section measured from the support face: ECP 203-2025 6-7-2-3-2 with Fig 6-33-a and 4-2-2-1-1 item c puts it at d/2;
+        // ACI 318-14 / SBC 304-CR-18 (22.5) put it at d.
+        fun shearOffsetMm(d: Double): Double = if (input.code == DesignCode.ECP) d / 2.0 else d
         val faceCut = true
         // 4. Punching
         val punching = input.columns.mapIndexed { i, c ->
@@ -227,7 +231,7 @@ object StripFootingEngine {
         }
         var vMax = 0.0
         pts.forEach { p ->
-            val off = p.third / 2000.0 + dLong / 1000.0
+            val off = p.third / 2000.0 + shearOffsetMm(dLong) / 1000.0
             for (xs in listOf(p.first - off, p.first + off)) {
                 if (xs > 0 && xs < lenM) vMax = max(vMax, abs(shear(xs)))
             }
@@ -245,7 +249,7 @@ object StripFootingEngine {
         val cant = (b - across) / 2.0
         val qT = max(q0, q1)
         val mT = qT * (cant / 1000.0) * (cant / 1000.0) / 2.0
-        val vT = qT * max(cant - dTrans, 0.0) / 1000.0
+        val vT = qT * max(cant - shearOffsetMm(dTrans), 0.0) / 1000.0
         val capT = when (input.code) {
             DesignCode.ECP -> ECP2025ConcreteShear.oneWayQcu(input.fcu) * 1000.0 * dTrans / 1000.0
             else -> 0.75 * 0.17 * sqrt(fcPrime) * 1000.0 * dTrans / 1000.0
@@ -261,7 +265,8 @@ object StripFootingEngine {
             RaftFoundationEngine.barCount(transBars, len) * barArea(transBars) * transLenM) * 7850.0
 
         notes += "Rigid method: valid only when the strip is stiff compared with the soil; no soil spring or settlement is computed. Transverse bending uses the largest factored pressure of the strip. No punching steel, no eccentric (boundary) strip."
-        notes += "Moments are taken at the column or wall face as in ACI 318M-14 Table 13.2.7.1 for every code; the app has no verified ECP 203-2025 or SBC 304 text for this section."
+        notes += if (input.code == DesignCode.ECP) "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203-2025 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
+            else "Moments are taken at the column or wall face (ACI 318M-14 Table 13.2.7.1); one-way shear is taken at d from the face (22.5)."
         when (input.code) {
             DesignCode.ECP -> notes += "Not computed: the ECP 203-2025 strip-footing method and minimum thickness (no verified clause text in the app references); the minimum thickness used is the footing minimum of the ECP footing engine."
             DesignCode.SBC -> notes += "Not computed: SBC 304 strip-footing clauses and the SBC minimum-steel formula are not verified against the SBC text; the numbers follow the app's SBC footing engine and ACI-form shear equations."
