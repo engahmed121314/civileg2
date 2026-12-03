@@ -275,7 +275,7 @@
     <string name="home_footing">القواعد</string>
     <string name="home_footing_sub">تصميم القواعد المنفصلة</string>
     <string name="home_tank">الخزانات</string>
-    <string name="home_tank_sub">خزانات المياه (علوي/أرضي)</string>
+    <string name="home_tank_sub">خزانات المياه (أرضي/مدفون)</string>
     <string name="home_retaining_wall">حوائط السند</string>
     <string name="home_retaining_wall_sub">حوائط السند واستقرار التربة</string>
     <string name="home_stair">السلالم</string>
@@ -288,9 +288,9 @@
     <string name="home_frame_sub">تحليل وتصميم الهياكل ثنائية الأبعاد</string>
     <string name="home_pile_foundation">الخوازيق (Piles)</string>
     <string name="home_pile_foundation_sub">تصميم متكامل للخوازيق</string>
-    <string name="home_flat_slab_v2">البلاطات المسطحة</string>
+    <string name="home_flat_slab_v2">البلاطات المسطحة Pro</string>
     <string name="home_flat_slab_v2_sub">تصميم البلاطات المسطحة المتقدمة</string>
-    <string name="home_shear_wall_v2">حوائط القص</string>
+    <string name="home_shear_wall_v2">حوائط القص Pro</string>
     <string name="home_shear_wall_v2_sub">تصميم حوائط القص الخرسانية</string>
 
     <!-- Home Screen – Quick Tools -->
@@ -324,7 +324,7 @@
     <string name="home_no_designs">لا توجد تصميمات محفوظة</string>
     <string name="home_no_designs_sub">ابدأ تصميمك الأول وسيظهر هنا</string>
     <string name="home_footer_title">محفظة المهندس المدني الاحترافية</string>
-    <string name="home_footer_team">تطوير فريق CivilEG — هندسة برمجية متخصصة</string>
+    <string name="home_footer_team">تطوير المهندس أحمد مجدي، مهندس برمجيات متخصص</string>
 
     <!-- Design Type Labels (for recent designs) -->
     <string name="design_type_beam">كمرات</string>
@@ -1085,7 +1085,7 @@
     <string name="no_pours_recorded">لا توجد سجلات صب مسجلة بعد.</string>
     <string name="quality_inspections">فحص الجودة</string>
     <string name="no_inspections_recorded">لا توجد فحوصات مسجلة.</string>
-    <string name="slump_label_mm">الهبوط (مم)</string>
+    <string name="slump_label_mm">هبوط الخرسانة (مم)</string>
     <string name="vol_label_m3">الحجم (م³)</string>
 
     <!-- Site Layout & Frame Canvas Localization -->
@@ -1133,7 +1133,7 @@
     <string name="l_shaped">على شكل L</string>
     <string name="t_shaped">على شكل T</string>
     <string name="fos">معامل الأمان</string>
-    <string name="settlement_mm">الهبوط (مم)</string>
+    <string name="settlement_mm">هبوط التربة (مم)</string>
     <string name="dynamic_pressure_pz">الضغط الديناميكي (pz)</string>
     <string name="cement_opc">أسمنت بورتلاندي عادي (OPC)</string>
     <string name="cement_src">أسمنت مقاوم للكبريتات (SRC)</string>
@@ -1862,7 +1862,7 @@
     <string name="waffle_slab_loading">الأحمال</string>
     <string name="waffle_slab_engineering_drawing">الرسم الهندسي</string>
     <string name="waffle_slab_design_calculations">نتائج التصميم</string>
-    <string name="waffle_slab_design_button">تصميم البلاطة</string>
+    <string name="waffle_slab_design_button">تصميم البلاطة الوافل</string>
     <string name="waffle_slab_designing">جاري التصميم…</string>
     <string name="waffle_slab_calculating">جاري الحساب…</string>
     <string name="waffle_slab_safety_title">بلاطة Waffle — %s</string>
@@ -1883,7 +1883,7 @@
     <string name="hordi_slab_geometry">الأبعاد</string>
     <string name="hordi_slab_material_properties">خواص المواد</string>
     <string name="hordi_slab_design_forces">قوى التصميم</string>
-    <string name="hordi_slab_design_button">تصميم البلاطة</string>
+    <string name="hordi_slab_design_button">تصميم البلاطة الهوردي</string>
     <string name="hordi_slab_designing">جاري التصميم…</string>
     <string name="hordi_slab_calculating">جاري الحساب…</string>
     <string name="hordi_slab_safety_title">بلاطة هوردي — %s</string>
@@ -1922,7 +1922,7 @@
     <string name="quality_tab_roads">الطرق</string>
     <string name="quality_tab_bridges">الكباري</string>
     <string name="quality_tab_tunnels">الأنفاق</string>
-    <string name="quality_tab_buildings">المباني</string>
+    <string name="quality_tab_buildings">عمارات</string>
     <string name="quality_tab_earthworks">أعمال الحفر</string>
     <string name="quality_tab_piling">الخوازيق</string>
     <string name="quality_tab_retaining">الحوائط الساندة</string>
