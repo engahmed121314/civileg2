@@ -237,6 +237,8 @@ object FrameAnalysisPdfExporter {
                     document.add(styledEnglishParagraph("Section: ${cr.section.width} x ${cr.section.depth} mm | f'c = ${cr.section.fcu} MPa | fy = ${cr.section.fy} MPa", arabicFont, 9f))
                     document.add(styledEnglishParagraph("Max M = ${fmt(cr.maxMoment)} kN.m | Max V = ${fmt(cr.maxShear)} kN | N = ${fmt(cr.axialForce)} kN", arabicFont, 9f))
                     if (cr.memberType == FrameMemberType.Column) {
+                        // Deliberately a literal, not a localized lookup: the PDF is English-only (ADR-005/009).
+                        // This mirrors the screen string R.string.frame_column_not_designed - edit both together.
                         document.add(styledEnglishParagraph("Column design is not performed on this page. Forces only.", arabicFont, 11f))
                     } else {
                         document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
