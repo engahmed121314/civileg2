@@ -3556,4 +3556,30 @@
     <string name="frame_pill_save">حفظ</string>
     <string name="frame_pill_open">فتح</string>
     <string name="frame_pill_templates">قوالب</string>
+    <!-- Joints (ECP 203-2025 Table 6-15, Eq 6-57, 6-58) -->
+    <string name="frame_joints_title">العقد (جدول 6-15، معادلة 6-57 و6-58)</string>
+    <string name="frame_joint_node_fmt">العقدة %1$d</string>
+    <string name="frame_joint_floor">عقدة دور</string>
+    <string name="frame_joint_roof">عقدة سقف</string>
+    <string name="frame_joint_conf_four">محزمة من أربعة جوانب</string>
+    <string name="frame_joint_conf_three">محزمة من ثلاثة جوانب</string>
+    <string name="frame_joint_conf_other">محزمة جزئيًا</string>
+    <string name="frame_joint_type_i">النوع الأول (I)</string>
+    <string name="frame_joint_type_ii">النوع الثاني (II)</string>
+    <string name="frame_joint_type_label">نوع العقدة (للمشروع كله)</string>
+    <string name="frame_joint_type_ii_note">تم اختيار النوع الثاني: يتغير فقط معامل لامدا (1.25) وقيمة kj. اشتراطات الإطارات المطيلة غير مُنمذجة.</string>
+    <string name="frame_joint_transverse_title">كمرات عرضية عند هذه العقدة (خارج المستوى)</string>
+    <string name="frame_joint_transverse_hint">هندسة لا يستطيع النموذج المستوي حملها. هذا مُدخل من التطبيق وليس تصنيفًا في الكود.</string>
+    <string name="frame_joint_transverse_none">لا يوجد</string>
+    <string name="frame_joint_transverse_one">واحدة</string>
+    <string name="frame_joint_transverse_both">اثنتان</string>
+    <string name="frame_joint_transverse_width">عرض الكمرة العرضية (مم)</string>
+    <string name="frame_joint_face_note">في الإطار المستوي، وجه العمود الذي تلاقيه الكمرة هو بُعد العمود خارج المستوى b.</string>
+    <string name="frame_joint_kj_fmt">kj = %1$.2f</string>
+    <string name="frame_joint_demand_fmt">القوة المؤثرة Qujh (معادلة 6-57a: %1$.1f، 6-57b: %2$.1f) = %3$.1f ك.ن</string>
+    <string name="frame_joint_capacity_fmt">المقاومة Qujmax (معادلة 6-58) = %1$.1f ك.ن، bj = %2$.0f مم، Aj = %3$.0f مم²</string>
+    <string name="frame_joint_util_fmt">نسبة الاستخدام %1$.2f</string>
+    <string name="frame_joint_not_assessed">قص العقدة غير مُقيَّم: %1$s</string>
+    <string name="frame_joint_quc_zero">قص العمود Qu,col مأخوذ بصفر: قص العمود الأقصى غير متزامن مع قوى حديد الكمرة. حديد الكمرة هو الحديد المُوفَّر.</string>
+    <string name="frame_joint_app_grouping">الداخلية والطرفية والركنية تجميعات خاصة بالتطبيق وليست تصنيفات في الكود.</string>
 </resources>
