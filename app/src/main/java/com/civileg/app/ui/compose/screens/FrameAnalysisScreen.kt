@@ -1454,13 +1454,15 @@ private fun ResultsTab(
 ) {
     val nodes by viewModel.nodes.observeAsState(emptyList())
     val members by viewModel.members.observeAsState(emptyList())
+    val settings by viewModel.settings.observeAsState(FrameAnalysisSettings())
     ResultsTab(
         result = result,
         concreteResults = concreteResults,
         steelResults = steelResults,
         selectedMemberId = selectedMemberId,
         nodes = nodes,
-        members = members
+        members = members,
+        combinations = settings.loadCombinations
     )
 }
 
@@ -1471,7 +1473,8 @@ private fun ResultsTab(
     steelResults: List<SteelMemberDesignResult>,
     selectedMemberId: Int?,
     nodes: List<FrameNode>,
-    members: List<FrameMember>
+    members: List<FrameMember>,
+    combinations: List<LoadCombinationFrame> = emptyList()
 ) {
     if (result == null || !result.hasResults) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1592,6 +1595,7 @@ private fun ResultsTab(
                         AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
                         Spacer(Modifier.height(2.dp))
                         AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
+                        GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
                         if (cr.numBarsBot > 0) {
@@ -1659,6 +1663,7 @@ private fun ResultsTab(
                         AppText(stringResource(R.string.frame_steel_section_info, sr.sectionWeight, sr.sectionIx, sr.sectionSx), fontSize = 11.sp, color = Color.Gray)
                         Spacer(Modifier.height(2.dp))
                         AppText(stringResource(R.string.frame_max_forces, sr.maxMoment, sr.maxShear, sr.axialForce), fontSize = 11.sp)
+                        GoverningCombinationLines(sr.forcesFromEnvelope, sr.governingMomentCombination, sr.governingShearCombination, sr.governingAxialCombination, combinations)
                         Spacer(Modifier.height(6.dp))
                         FrameSteelSectionDrawing(
                             result = sr,
@@ -1689,6 +1694,31 @@ private fun ResultsTab(
         }
     }
 }
+}
+
+/** Which load combination drove M, V and N, and a plain note when they are not the same one. */
+@Composable
+private fun GoverningCombinationLines(
+    fromEnvelope: Boolean,
+    moment: String,
+    shear: String,
+    axial: String,
+    combinations: List<LoadCombinationFrame>
+) {
+    if (!fromEnvelope) return
+    val arabic = com.civileg.app.utils.LocaleHelper.isArabic()
+    @Composable
+    fun label(name: String): String {
+        val c = combinations.firstOrNull { it.name == name } ?: return name
+        val base = if (!arabic && c.nameEn.isNotBlank()) c.nameEn else c.name
+        return if (c.requiresSpecialCheck) base + " " + stringResource(R.string.frame_combo_special_check) else base
+    }
+    AppText(stringResource(R.string.frame_governing_moment, label(moment)), fontSize = 10.sp, color = Color.Gray)
+    AppText(stringResource(R.string.frame_governing_shear, label(shear)), fontSize = 10.sp, color = Color.Gray)
+    AppText(stringResource(R.string.frame_governing_axial, label(axial)), fontSize = 10.sp, color = Color.Gray)
+    if (moment != shear) {
+        AppText(stringResource(R.string.frame_governing_differ), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+    }
 }
 
 @Composable

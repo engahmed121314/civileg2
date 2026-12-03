@@ -91,6 +91,11 @@ object FrameAnalysisPdfExporter {
         document.add(Paragraph("Frame Structural Analysis Report")
             .setFontSize(20f).setTextAlignment(TextAlignment.CENTER)
             .setMarginBottom(5f))
+        fun comboEn(name: String): String {
+            val c = settings.loadCombinations.firstOrNull { it.name == name } ?: return name
+            val base = if (c.nameEn.isNotBlank()) c.nameEn else c.name
+            return if (c.requiresSpecialCheck) "$base [requires an approved special check]" else base
+        }
         document.add(Paragraph("Design Code: ${settings.designCode.version}")
             .setFontSize(11f).setTextAlignment(TextAlignment.CENTER)
             .setMarginBottom(15f))
@@ -236,6 +241,11 @@ object FrameAnalysisPdfExporter {
                     document.add(styledEnglishParagraph("${cr.memberName} (#${cr.memberId}) - ${cr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
                     document.add(styledEnglishParagraph("Section: ${cr.section.width} x ${cr.section.depth} mm | f'c = ${cr.section.fcu} MPa | fy = ${cr.section.fy} MPa", arabicFont, 9f))
                     document.add(styledEnglishParagraph("Max M = ${fmt(cr.maxMoment)} kN.m | Max V = ${fmt(cr.maxShear)} kN | N = ${fmt(cr.axialForce)} kN", arabicFont, 9f))
+                    if (cr.forcesFromEnvelope) {
+                        document.add(styledEnglishParagraph("Governing combination - M: ${comboEn(cr.governingMomentCombination)} | V: ${comboEn(cr.governingShearCombination)} | N: ${comboEn(cr.governingAxialCombination)}", arabicFont, 9f))
+                        if (cr.governingMomentCombination != cr.governingShearCombination)
+                            document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
+                    }
                     document.add(styledEnglishParagraph("As req = ${String.format("%.0f", cr.asRequired)} mm^2 | Bottom: ${cr.numBarsBot}T${cr.barDia.toInt()} = ${String.format("%.0f", cr.asBot)} mm^2", arabicFont, 9f))
                     if (cr.stirrupDia > 0)
                         document.add(styledEnglishParagraph("Stirrups: T${cr.stirrupDia.toInt()} @ ${cr.stirrupSpacing.toInt()} mm", arabicFont, 9f))
@@ -251,6 +261,11 @@ object FrameAnalysisPdfExporter {
                     document.add(styledEnglishParagraph("${sr.memberName} (#${sr.memberId}) - ${sr.memberType.displayNameEn}", arabicBold, 11f, bold = true).setMarginTop(8f))
                     document.add(styledEnglishParagraph("Selected: ${sr.selectedSection} | W = ${sr.sectionWeight} kg/m | Ix = ${sr.sectionIx} cm^4", arabicFont, 9f))
                     document.add(styledEnglishParagraph("Max M = ${fmt(sr.maxMoment)} kN.m | Max V = ${fmt(sr.maxShear)} kN | N = ${fmt(sr.axialForce)} kN", arabicFont, 9f))
+                    if (sr.forcesFromEnvelope) {
+                        document.add(styledEnglishParagraph("Governing combination - M: ${comboEn(sr.governingMomentCombination)} | V: ${comboEn(sr.governingShearCombination)} | N: ${comboEn(sr.governingAxialCombination)}", arabicFont, 9f))
+                        if (sr.governingMomentCombination != sr.governingShearCombination)
+                            document.add(styledEnglishParagraph("Moment and shear are governed by different load combinations.", arabicFont, 9f))
+                    }
                     // Steel section checks here are not verified against a supplied steel code
                     // edition, so a pass reads PRELIMINARY with the basis stated, never SAFE.
                     document.add(styledEnglishParagraph("Utilization - Flexure: ${String.format("%.0f", sr.flexuralUtilization * 100)}% | Shear: ${String.format("%.0f", sr.shearUtilization * 100)}% | Combined: ${String.format("%.0f", sr.combinedUtilization * 100)}% | ${if (sr.isSafe) "CHECKS PASS (PRELIMINARY - steel code edition unverified)" else "UNSAFE"}", arabicFont, 9f))
