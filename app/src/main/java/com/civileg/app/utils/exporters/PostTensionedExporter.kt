@@ -7,7 +7,7 @@ import com.civileg.app.utils.DxfExporter
 import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.ExcelExporter
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BbsRow
-import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.BoqRow
+import com.civileg.app.domain.calculations.utils.BOQItem
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.CalculationStep
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportConfig
 import com.civileg.app.utils.exporters.ProfessionalEnglishPdfReporter.ReportType
@@ -165,13 +165,13 @@ object PostTensionedExporter {
         )
 
         val boq = listOf(
-            BoqRow("Concrete", "Post-tensioned concrete", "m³", result.quantity.concreteVolume),
-            BoqRow("Mild steel", "Reinforcement (non-prestressed)", "kg", result.quantity.rebarWeight),
-            BoqRow("PT strand", "Prestressing tendons", "kg", result.quantity.ptTendonWeight),
-            BoqRow("Duct", "Corrugated duct", "kg", result.quantity.ductWeight),
-            BoqRow("Anchorage", "Anchor heads and wedges", "kg", result.quantity.anchorageWeight),
-            BoqRow("Grout", "Cementitious grout", "m³", result.quantity.groutVolume),
-            BoqRow("Formwork", "Formwork area", "m²", result.quantity.formworkArea)
+            BOQItem("Concrete", "Post-tensioned concrete", "m³", result.quantity.concreteVolume),
+            BOQItem("Mild steel", "Reinforcement (non-prestressed)", "kg", result.quantity.rebarWeight),
+            BOQItem("PT strand", "Prestressing tendons", "kg", result.quantity.ptTendonWeight),
+            BOQItem("Duct", "Corrugated duct", "kg", result.quantity.ductWeight),
+            BOQItem("Anchorage", "Anchor heads and wedges", "kg", result.quantity.anchorageWeight),
+            BOQItem("Grout", "Cementitious grout", "m³", result.quantity.groutVolume),
+            BOQItem("Formwork", "Formwork area", "m²", result.quantity.formworkArea)
         )
 
         val bbs = mutableListOf<BbsRow>()

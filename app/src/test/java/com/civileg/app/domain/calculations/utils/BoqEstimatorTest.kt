@@ -197,7 +197,7 @@ class BoqEstimatorTest {
         assertEquals(3, rows.size)
         assertEquals(7.5, rows[0].quantity, 1e-9)
         assertEquals(380.0, rows[1].quantity, 1e-9)
-        assertFalse(rows[1].description.contains("NOT"))
+        assertFalse(rows[1].name.contains("NOT"))
         assertEquals(2 * (5.2 + 2.4) * 0.6, rows[2].quantity, 1e-9)
     }
 
