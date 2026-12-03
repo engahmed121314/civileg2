@@ -68,7 +68,7 @@ class SeismicSampleUiTest {
             k.tapClickable(hasText("ECP 201 - Egyptian Code"))
             // the page may never go idle once floors=0 raises its error state: tolerate idle timeouts, poll without idling
             runCatching { building("0", "3.0", "5000", "1.0", "5.0") }
-            runCatching { rule.onAllNodes(k.L("Analyze Base Shear") and hasClickAction())[0].performClick() }
+            k.tapClickable(k.L("Analyze Base Shear"))
             k.waitVisible(hasTestTag("seismic_calc_errors"), 20000)
             runCatching { k.shot("E-floors0") }; runCatching { k.dump("E-floors0") }
         }
