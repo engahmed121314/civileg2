@@ -853,16 +853,16 @@ class CorrectedEquationsTest {
     }
 
     // =====================================================================
-    // SECTION 20: ECPBeam shear design — vc = 0.24√(fcu/γc)
+    // SECTION 20: beam page shear design — ECP 203-2025 qcu = 0.16√(fcu/γc) (Eq 4-29)
     // =====================================================================
 
     @Test
     fun ecpBeamShearDesignVc() {
-        // ECP 203: qcu = 0.24√(f'cu/γc) for concrete shear capacity
+        // ECP 203-2025 Eq 4-29: qcu = 0.16√(fcu/γc) = 0.16 × 4.0825 = 0.6532 MPa (the old 0.24 was the 2018 value)
 
         val fcu = 25.0
         val gammaC = 1.5
-        val expectedVc = 0.24 * sqrt(fcu / gammaC) // = 0.24 * sqrt(16.667) = 0.24 * 4.082 = 0.980 MPa
+        val expectedVc = 0.16 * sqrt(fcu / gammaC) // = 0.6532 MPa
 
         // We can verify indirectly via BeamDesignEnginePart2.designShear
         val result = BeamDesignEnginePart2.designShear(
@@ -871,7 +871,7 @@ class CorrectedEquationsTest {
             code = DesignCode.ECP, span = 6.0
         )
 
-        assertEquals("ECP Vc = 0.24√(fcu/γc)", expectedVc, result.vc, 0.01)
+        assertEquals("ECP qcu = 0.16√(fcu/γc)", expectedVc, result.vc, 0.001)
     }
 
     // =====================================================================
