@@ -76,33 +76,41 @@ object BeamDesignEnginePart2 {
         var stirrupDia = 8
         var spacingSupport = 200.0
         var spacingMidspan = 250.0
-        val legs = 2
+        // ECP: b >= 400 mm takes at least 4 legs with leg spacing <= 250 mm (same rule as ECPBeam.kt); ACI/SBC keep 2 legs.
+        val legs = BeamShearCore.legs(code, b)
         var stirrupsAdequate = true
+        // Minimum stirrup steel, mm2 per mm of length. ECP: Eq 4-40, mu_st,min = max(0.4/fy, floor) on characteristic fy (floors 0.15% for fy <= 280, else 0.10%).
+        // ACI/SBC: the repo's existing 0.062 sqrt(f'c) b / fy, not re-verified here.
+        val avMin = when(code) {
+            DesignCode.ECP -> maxOf(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010) * b
+            else -> 0.062 * sqrt(fcu * 0.8) * b / fy
+        }
         // ECP: s <= 200 mm, clause 4-2-2-1-6(و) (QA-verified; not d/2). ACI/SBC cap unchanged and unverified in-repo.
         val maxSpacingCap = if (code == DesignCode.ECP) 200.0 else minOf(d / 2.0, 300.0)
 
-        if (qu > lim.noStirrupLimit) {
+        // Smallest of 8, 10, 12 mm whose governing spacing is at least 75 mm. Governing spacing = the smaller of the spacing the shear
+        // needs (Av fyd / (vs b)) and the spacing at which the chosen stirrup just gives the minimum steel (Av / avMin); then rounded
+        // down to 25 mm and capped at the maximum spacing.
+        val calculated = qu > lim.noStirrupLimit
+        if (calculated) {
             vs = BeamShearCore.stirrupStress(code, qu, fcu)
             avRequired = vs * b / lim.fyd * maxSpacingCap // mm2 within the spacing cap
-            // Smallest of 8, 10, 12 mm whose required spacing is at least 75 mm; spacing rounded down to 25 mm.
-            var chosen = false
-            for (dia in intArrayOf(8, 10, 12)) {
-                val av = legs * PI * dia.toDouble().pow(2) / 4.0
-                val raw = BeamShearCore.requiredSpacing(av, vs, b, lim.fyd)
-                if (raw >= 75.0 || dia == 12) {
-                    stirrupDia = dia
-                    spacingSupport = max(75.0, floor(minOf(raw, maxSpacingCap) / 25.0) * 25.0)
-                    if (raw < 75.0) stirrupsAdequate = false
-                    chosen = true
-                    break
-                }
-            }
-            check(chosen)
-            if (!stirrupsAdequate) warnings.add("Required stirrup spacing is below 75 mm even with Ø12 (2 legs): increase the section or add legs")
-        } else {
-            // Minimum shear reinforcement
-            spacingSupport = maxSpacingCap
         }
+        var chosen = false
+        for (dia in intArrayOf(8, 10, 12)) {
+            val av = legs * PI * dia.toDouble().pow(2) / 4.0
+            val sShear = if (calculated) BeamShearCore.requiredSpacing(av, vs, b, lim.fyd) else Double.POSITIVE_INFINITY
+            val raw = minOf(sShear, av / avMin)
+            if (raw >= 75.0 || dia == 12) {
+                stirrupDia = dia
+                spacingSupport = max(75.0, floor(minOf(raw, maxSpacingCap) / 25.0) * 25.0)
+                if (raw < 75.0) stirrupsAdequate = false
+                chosen = true
+                break
+            }
+        }
+        check(chosen)
+        if (!stirrupsAdequate) warnings.add("Required stirrup spacing (shear or minimum stirrup steel) is below 75 mm even with Ø12 ($legs legs): increase the section")
 
         // Midspan spacing (reduced shear at midspan for SS/FH)
         val limitMid = if (code == DesignCode.ECP) 250.0 else 300.0
@@ -111,11 +119,6 @@ object BeamDesignEnginePart2 {
 
         val condensationZone = minOf(d, span / 4.0 * 1000.0) // d or L/4
         val avProvided = legs * PI * stirrupDia.toDouble().pow(2) / 4.0
-        val avMin = when(code) {
-            // ECP 203 Eq 4-40 + 4-2-2-1-6(أ)/(و): mu_st,min = 0.4/fy on characteristic fy, floors 0.15% (fy <= 280) / 0.10%; mm2 per mm of length
-            DesignCode.ECP -> maxOf(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010) * b
-            else -> 0.062 * sqrt(fcu * 0.8) * b / fy
-        }
         val maxSpacing = maxSpacingCap
         val minSpacing = maxOf(75.0, if (code == DesignCode.SBC) 100.0 else 75.0)
 
