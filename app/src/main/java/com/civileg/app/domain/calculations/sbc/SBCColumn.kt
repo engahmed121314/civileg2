@@ -10,7 +10,7 @@ import kotlin.math.*
 
 class SBCColumn : ColumnDesign {
     
-    // SBC 304 follows ACI 318 closely with some specific local modifications
+    private val sbcPath = com.civileg.app.domain.calculations.aci.ACIColumn(coverMm = 50.0, sbc = true)
     
     override fun calculateAxialCapacity(
         fcu: Double,
@@ -64,77 +64,14 @@ class SBCColumn : ColumnDesign {
         InputGuard.nonNegative("momentY", momentY)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        val Ag = width * depth
-        val Pu = axialLoad * 1000.0  // N - الحمل المحوري التصميمي
-        
-        val warnings = mutableListOf<String>()
-        val codeNotes = mutableListOf<String>()
-
-        // SBC 304 / ACI 318: حل معادلة القدرة المحورية لإيجاد Ast
-        // fc' = 0.8 × fcu
-        val fc_prime = 0.8 * fcu
-        val phi = 0.65
-        // SBC 304 / ACI 318: As = (Pu/(φ·α) − 0.85·fc'·Ag) / (fy − 0.85·fc')
-        val alpha = 0.80
-        var requiredSteelArea = (Pu / (phi * alpha) - 0.85 * fc_prime * Ag) / (fy - 0.85 * fc_prime)
-        
-        // ── Moment consideration: increase As when eccentricity is significant ──
-        val Mu = sqrt(momentX.pow(2) + momentY.pow(2)) * 1e6 // N.mm
-        val eccentricity = if (Pu > 0) Mu / Pu else 0.0
-        val h = max(width, depth)
-        if (eccentricity > 0.05 * h) {
-            val momentFactor = max(1.0, 1.0 + 2.0 * eccentricity / h)
-            requiredSteelArea *= momentFactor
-            codeNotes.add("SBC 304: Significant moment (e=${String.format("%.1f", eccentricity)}mm > 0.05h), As increased by factor ${String.format("%.2f", momentFactor)}")
-        }
-        
-        val minSteel = getMinReinforcementRatio() * Ag
-        val maxSteel = getMaxReinforcementRatio() * Ag
-        
-        var astRequired = requiredSteelArea.coerceIn(minSteel, maxSteel)
-        
-        if (requiredSteelArea < minSteel) {
-            warnings.add("Minimum reinforcement (1%) applied per SBC 304")
-        }
-        
-        val availableBars = listOf(14.0, 16.0, 20.0, 25.0, 32.0) // Metric sizes common in KSA
-        val barDiameter = availableBars.firstOrNull { 
-            val area = PI * it * it / 4
-            ceil(astRequired / area) <= 12
-        } ?: 16.0
-        
-        val barArea = PI * barDiameter * barDiameter / 4
-        val numberOfBars = ceil(astRequired / barArea).toInt().coerceIn(4, 20)
-        val astProvided = numberOfBars * barArea
-        
-        val tiesDiameter = if (barDiameter <= 32.0) 10.0 else 12.0
-        val tiesSpacing = minOf(
-            16 * barDiameter,
-            48 * tiesDiameter,
-            width, depth,
-            300.0
-        ).coerceIn(getMinSpacing(), getMaxSpacing())
-        
-        val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
-        val utilizationRatio = axialLoad / capacity
-        
-        codeNotes.add(CodeReference.SBC.COLUMN_AXIAL)
-        codeNotes.add(CodeReference.SBC.COLUMN_REINFORCEMENT_MIN)
-        codeNotes.add(CodeReference.SBC.COLUMN_REINFORCEMENT_MAX)
-        codeNotes.add(CodeReference.SBC.COLUMN_COVER)
-        codeNotes.add("phi = 0.65 (Tied)")
-        
-        return ReinforcementResult(
-            astRequired = astRequired,
-            astProvided = astProvided,
-            barDiameter = barDiameter,
-            numberOfBars = numberOfBars,
-            tiesDiameter = tiesDiameter,
-            tiesSpacing = tiesSpacing,
-            isSafe = utilizationRatio <= 1.0,
-            utilizationRatio = utilizationRatio,
-            warnings = warnings,
-            codeNotes = codeNotes
+        // SBC 304-CR-18 follows ACI 318-14 for column strength (Table 21.2.2 phi, Table 22.4.2.1 Pn,max = 0.80 Po,
+        // 22.2 strain compatibility, 25.2.3 bar spacing, 25.7.2 ties), so the strain-compatibility design in
+        // ACIColumn runs here with the SBC cover (50 mm, the value ColumnCover uses for SBC) and SBC notes.
+        // This replaces the removed 1 + 2e/h moment factor, which had no source.
+        return sbcPath.calculateReinforcement(
+            fcu = fcu, fy = fy, width = width, depth = depth,
+            axialLoad = axialLoad, momentX = momentX, momentY = momentY,
+            loadCombination = loadCombination
         )
     }
 

@@ -183,6 +183,20 @@ class SBCColumnTest {
     }
 
     @Test
+    fun `reinforcement - strain compatibility sizes steel for the moment (hand calc, cover 50)`() {
+        // 300x400, fcu 30 (f'c 24), fy 400, Pu 1000 kN, Mx 120 kN.m, cover 50 + tie 10 + db/2.
+        // Hand strain-compatibility check (Table 21.2.2 phi, Table 22.4.2.1): 8 x D16 gives phiMn 106.6 < 120,
+        // 12 x D16 gives 121.1 >= 120 (16 x D14 gives 121.7). So the section needs at least 12 bars.
+        val r = engine.calculateReinforcement(
+            fcu = 30.0, fy = 400.0, width = 300.0, depth = 400.0, axialLoad = 1000.0,
+            momentX = 120.0, momentY = 0.0, loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertTrue("moment must add bars beyond the axial-only 8", r.numberOfBars >= 12)
+        assertTrue("section is adequate", r.isSafe)
+        assertTrue("no unverified clause text", r.codeNotes.none { it.contains("not verified") || it.contains("ACI 318M") })
+    }
+
+    @Test
     fun `reinforcement - result has code notes`() {
         val result = engine.calculateReinforcement(
             fcu = TYPICAL_FCU, fy = TYPICAL_FY, width = TYPICAL_WIDTH,
