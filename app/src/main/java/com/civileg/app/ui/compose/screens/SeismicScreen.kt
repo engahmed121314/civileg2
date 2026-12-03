@@ -65,6 +65,9 @@ import com.civileg.app.ui.compose.components.drawings.ProfessionalSeismicDrawing
 import com.civileg.app.ui.compose.components.drawings.FloorForce
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
 import com.civileg.app.ui.components.AppButton
+import com.civileg.app.utils.DxfQuickExport
+import com.civileg.app.utils.SeismicDxfInput
+import com.civileg.app.utils.SeismicDxfSheet
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
 import com.civileg.app.ui.components.AppTextBlock
@@ -764,6 +767,7 @@ fun SeismicScreen(
                     SeismicResponseChart(
                         spectrumValues = res.spectrumValues,
                         designPeriod = res.fundamentalPeriod,
+                        designSa = res.spectralAccel,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -838,6 +842,7 @@ fun SeismicScreen(
                     SeismicSpectrumCanvas(
                         spectrumValues = res.spectrumValues,
                         designPeriod = res.fundamentalPeriod,
+                        designSa = res.spectralAccel,
                         modifier = Modifier.fillMaxWidth().height(180.dp)
                     )
                 }
@@ -878,6 +883,7 @@ fun SeismicScreen(
                                 designCode = selectedCode.designCode,
                                 spectrumValues = res.spectrumValues,
                                 designPeriod = res.fundamentalPeriod,
+                                designSpectralAccel = res.spectralAccel,
                                 modifier = Modifier.fillMaxWidth().height(400.dp)
                             )
                         }
@@ -922,6 +928,19 @@ fun SeismicScreen(
                                     labelSpectral to "${"%.4f".format(res.spectralAccel)} g",
                                     labelEquation to res.baseShearResult.calculationFormula,
                                     labelCodeRef to res.baseShearResult.codeReference
+                                )
+                                // Steps printed in section 2 of the PDF: the page's own equations and numbers.
+                                val pdfSteps = res.sbcElf?.let {
+                                    com.civileg.app.viewmodel.SeismicReportSteps.sbc(it, ssText, s1Text, totalWeight.toDoubleOrNull() ?: 0.0)
+                                } ?: com.civileg.app.viewmodel.SeismicReportSteps.ecp(
+                                    ct = selectedCt, heightM = totalHeight, periodS = res.fundamentalPeriod,
+                                    ag = res.baseShearResult.zoneFactor, soilS = res.baseShearResult.soilFactor,
+                                    importance = res.baseShearResult.importanceFactor, r = res.baseShearResult.responseModification,
+                                    sdG = res.spectralAccel, weightKn = totalWeight.toDoubleOrNull() ?: 0.0,
+                                    baseShearKn = res.baseShearResult.baseShear,
+                                    baseShearFormula = res.baseShearResult.calculationFormula,
+                                    reference = res.baseShearResult.codeReference,
+                                    floorForces = res.floorForces.map { it.lateralForce }
                                 )
                                 scope.launch {
                                     try {
@@ -968,7 +987,9 @@ fun SeismicScreen(
                                             isSafe = res.sbcElf?.heightLimitOk != false,
                                             drawingBitmap = drawingBitmap,
                                             fileName = "Seismic_Report_${System.currentTimeMillis()}",
-                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult)
+                                            assessmentPending = com.civileg.app.viewmodel.SeismicExportStatus.assessmentPending(res.baseShearResult),
+                                            designCode = selectedCode.displayName,
+                                            calculationSteps = pdfSteps
                                         )
                                         if (filePath == null) {
                                             android.widget.Toast.makeText(context, labelError, android.widget.Toast.LENGTH_LONG).show()
@@ -989,7 +1010,35 @@ fun SeismicScreen(
 
                         AppButton(
                             label = "DXF",
-                            onClick = { viewModel.exportToDxf(context) },
+                            onClick = {
+                                // The sheet is built from the result on screen; nothing is defaulted.
+                                val dxfInputLines = res.sbcElf?.let {
+                                    listOf(
+                                        "Ss = $ssText g, S1 = $s1Text g, TL = $tlText s, site class ${sbcSite.label}, SDC ${it.sdc}, risk ${sbcRisk.label}",
+                                        "System ${sbcSystemCode}, R = ${it.r}, W = $totalWeight kN, H = ${"%.1f".format(java.util.Locale.US, totalHeight)} m"
+                                    )
+                                } ?: listOf(
+                                    "${zoneLabelForCode(selectedCode, selectedZone)}, ${soilLabelForCode(selectedCode, selectedSoil)}, Ct = $selectedCt",
+                                    "W = $totalWeight kN, H = ${"%.1f".format(java.util.Locale.US, totalHeight)} m (${numFloors} x ${avgFloorHeight} m), I = ${"%.2f".format(java.util.Locale.US, res.baseShearResult.importanceFactor)}, R = ${"%.1f".format(java.util.Locale.US, res.baseShearResult.responseModification)}"
+                                )
+                                val dxfDrawing = SeismicDxfSheet.build(
+                                    SeismicDxfInput(
+                                        codeName = selectedCode.displayName,
+                                        inputLines = dxfInputLines,
+                                        heightM = totalHeight,
+                                        floorForcesKn = res.floorForces.map { it.lateralForce },
+                                        storyShearsKn = res.floorForces.map { it.storyShear },
+                                        momentsKnM = res.floorForces.map { it.overturningMoment },
+                                        baseShearKn = res.baseShearResult.baseShear,
+                                        periodS = res.fundamentalPeriod,
+                                        designSaG = res.spectralAccel,
+                                        spectrum = res.spectrumValues.map { it.period to it.spectralAcceleration },
+                                        statusLine = SeismicDxfSheet.statusLine(res.sbcElf?.heightLimitOk, totalHeight, res.sbcElf?.heightLimit),
+                                        reference = res.baseShearResult.codeReference
+                                    )
+                                )
+                                DxfQuickExport.export(context = context, drawing = dxfDrawing, baseName = "Seismic", scope = scope)
+                            },
                             modifier = Modifier.weight(1f),
                             style = AppButtonStyle.Outline,
                             fontWeight = FontWeight.Bold
@@ -1055,6 +1104,7 @@ fun SeismicScreen(
                     designCode = selectedCode.designCode,
                     spectrumValues = res.spectrumValues,
                     designPeriod = res.fundamentalPeriod,
+                    designSpectralAccel = res.spectralAccel,
                     modifier = Modifier.fillMaxWidth().height(400.dp)
                 )
             }
@@ -1245,6 +1295,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
 private fun SeismicSpectrumCanvas(
     spectrumValues: List<SpectrumValue>,
     designPeriod: Double,
+    designSa: Double? = null,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier, shape = RoundedCornerShape(12.dp)) {
@@ -1288,7 +1339,7 @@ private fun SeismicSpectrumCanvas(
 
             // Design period marker
             val designX = toX(designPeriod)
-            val nearestSa = spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
+            val nearestSa = designSa ?: (spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0)
             val designY = toY(nearestSa)
 
             val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)

@@ -440,8 +440,15 @@ fun RetainingWallScreen(
                         3 -> (580 * wRatio).toInt().coerceIn(380, 750)
                         else -> (780 * wRatio).toInt().coerceIn(500, 1000)
                     }
-                    val fittedHeight = androidx.compose.runtime.remember(res, screenW) {
-                        viewModel.buildDxfDrawing()?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
+                    // The strip picks what the card shows: every index is a view of the same sheet the PDF and the DXF use.
+                    val sheetView = when (selectedViewMode) {
+                        1 -> com.civileg.app.utils.ElementDxfDrawings.SheetView.SECTION
+                        2 -> com.civileg.app.utils.ElementDxfDrawings.SheetView.PRESSURE
+                        3 -> com.civileg.app.utils.ElementDxfDrawings.SheetView.REINFORCEMENT
+                        else -> com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL
+                    }
+                    val fittedHeight = androidx.compose.runtime.remember(res, screenW, sheetView) {
+                        viewModel.buildDxfDrawing(sheetView)?.let { com.civileg.app.ui.compose.components.drawings.dxfSheetCardHeightDp(it, screenW.value - 32f, 1000) }
                     }
                     InteractiveDrawingScreen(
                         onExportDxf = { viewModel.exportToDxf(context) },
@@ -453,11 +460,13 @@ fun RetainingWallScreen(
                         drawingHeightDp = fittedHeight ?: drawingHeight,
                         drawingContent = {
                             // The sheet is the same drawing the PDF and the DXF export use.
-                            val rwSheet = androidx.compose.runtime.remember(res) { viewModel.buildDxfDrawing() }
+                            val rwSheet = androidx.compose.runtime.remember(res, sheetView) { viewModel.buildDxfDrawing(sheetView) }
                             if (rwSheet != null) {
-                                com.civileg.app.ui.compose.components.drawings.DxfSheetView(
-                                    rwSheet, Modifier.fillMaxSize()
-                                )
+                                androidx.compose.runtime.key(sheetView) {
+                                    com.civileg.app.ui.compose.components.drawings.DxfSheetView(
+                                        rwSheet, Modifier.fillMaxSize()
+                                    )
+                                }
                             } else {
                             val stemTopT = kotlin.math.max(200.0, res.stemThickness * 0.5)
                             val baseWm = res.baseWidth / 1000.0

@@ -48,6 +48,8 @@ fun ProfessionalSeismicDrawing(
     designCode: DesignCode = DesignCode.ECP,
     spectrumValues: List<SpectrumValue> = emptyList(),
     designPeriod: Double = 0.0,
+    /** Sd(T1) from the engine; the marker uses it instead of the nearest plotted sample. */
+    designSpectralAccel: Double? = null,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -218,7 +220,6 @@ fun ProfessionalSeismicDrawing(
                 drawTextAnnotated("${i}F", bldCenterX - 30f, fy + 3f, dimColor, cfg.annotationTextSmall, center = true)
             }
 
-            drawTextAnnotated("ELEVATION", elevLeft, bldBase + 18f, dimColor, cfg.dimTextSize, bold = true)
         } // end elevation view
 
         // ── Section separator & zone label: Spectrum ───────────────
@@ -234,8 +235,6 @@ fun ProfessionalSeismicDrawing(
             val specLeft = margin + 80f
             val specRight = w - margin
 
-            drawTextAnnotated("RESPONSE SPECTRUM", specLeft, specTop + 4f, dimColor, cfg.dimTextSize, bold = true)
-
             val plotLeft = specLeft + 40f
             val plotRight = specRight - 20f
             val plotTop = specTop + 20f
@@ -247,7 +246,7 @@ fun ProfessionalSeismicDrawing(
             drawLine(dimColor, Offset(plotLeft, plotBottom), Offset(plotRight, plotBottom), strokeWidth = 1f)
             drawLine(dimColor, Offset(plotLeft, plotTop), Offset(plotLeft, plotBottom), strokeWidth = 1f)
             drawTextAnnotated("T (s)", plotRight - 10f, plotBottom + 14f, dimColor, cfg.valueLabelTextSize)
-            drawTextAnnotated("Sa (g)", plotLeft - 20f, plotTop + 4f, dimColor, cfg.valueLabelTextSize)
+            drawTextAnnotated("Sa (g)", plotLeft - 22f, plotTop - 8f, dimColor, cfg.valueLabelTextSize)
 
             // The curve is the calculated spectrum passed in from the screen; nothing is
             // synthesized here, so the sheet always matches the numbers on screen.
@@ -282,7 +281,7 @@ fun ProfessionalSeismicDrawing(
 
                 // Design point at the fundamental period the calculation used
                 val designSa = if (designPeriod > 0.0 && designPeriod <= maxT) {
-                    values.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
+                    designSpectralAccel ?: (values.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0)
                 } else 0.0
                 if (designSa > 0.0) {
                     val dpX = tx(designPeriod)
@@ -313,8 +312,6 @@ fun ProfessionalSeismicDrawing(
                 val barLeft = margin + 80f
                 val barRight = w - margin
                 val barW = barRight - barLeft
-
-                drawTextAnnotated("FORCE DISTRIBUTION", barLeft, barTop + 2f, dimColor, cfg.valueLabelTextSize, bold = true)
 
                 val chartLeft = barLeft + 30f
                 val chartRight = barRight - 20f
@@ -403,12 +400,16 @@ fun ProfessionalSeismicDrawing(
             cfg,
             resultSummary
         )
-        drawResponsiveTitleBlock(
-            w - cfg.titleBlockWidth - cfg.margin,
-            h - cfg.titleBlockHeight - cfg.margin,
-            cfg,
-            "CivilEG", "Seismic Detail", "1:100", "S-001", codeLabel,
-            C.DimensionWhite, C.ExtensionGray
-        )
+        // Compact title block drawn here: the shared block printed its labels over its values at this
+        // width, and a 1:100 scale does not apply to a stick model.
+        val tbX = w - cfg.titleBlockWidth - cfg.margin
+        val tbY = h - cfg.titleBlockHeight - cfg.margin
+        drawRect(C.ExtensionGray, Offset(tbX, tbY), Size(cfg.titleBlockWidth, cfg.titleBlockHeight), style = Stroke(width = 1f))
+        val tbLine = cfg.titleBlockHeight / 4f
+        val tbSize = cfg.annotationTextSmall
+        drawTextAnnotated("CivilEG", tbX + 6f, tbY + tbLine * 1f, C.DimensionWhite, tbSize, bold = true)
+        drawTextAnnotated("Seismic Detail", tbX + 6f, tbY + tbLine * 2f, C.DimensionWhite, tbSize)
+        drawTextAnnotated(codeLabel, tbX + 6f, tbY + tbLine * 3f, C.DimensionWhite, tbSize)
+        drawTextAnnotated("S-001  Not to scale", tbX + 6f, tbY + tbLine * 4f - 4f, C.ExtensionGray, tbSize)
     }
 }

@@ -128,7 +128,7 @@ class RetainingWallViewModel @Inject constructor(
     }
 
     /** Standalone DXF sheet for the current retaining wall design (null when no result). */
-    fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
+    fun buildDxfDrawing(view: com.civileg.app.utils.ElementDxfDrawings.SheetView = com.civileg.app.utils.ElementDxfDrawings.SheetView.ALL): com.civileg.app.utils.DxfDrawable? {
         val currentResult = _result.value ?: return null
         // Results without the engine's own base geometry cannot be drawn truthfully: no sheet, the screen keeps its fallback.
         if (currentResult.baseThicknessMm <= 0.0 || currentResult.coverMm <= 0.0) return null
@@ -147,7 +147,20 @@ class RetainingWallViewModel @Inject constructor(
             toeLengthMm = currentResult.toeLengthMm,
             toeBars = perM(currentResult.baseReinforcement),
             heelBars = perM(currentResult.heelReinforcement),
-            distBars = perM(currentResult.stemDistribution)
+            distBars = perM(currentResult.stemDistribution),
+            view = view,
+            ka = currentResult.ka,
+            paKnPerM = currentResult.pa,
+            soilDensityKnM3 = currentResult.soilDensity,
+            // phi recovered from the engine's Rankine Ka = tan^2(45 - phi/2) (the result's backfillAngle field is not the friction angle).
+            frictionAngleDeg = if (currentResult.ka > 0.0) 90.0 - 2.0 * Math.toDegrees(Math.atan(Math.sqrt(currentResult.ka))) else 0.0,
+            maxBearingKpa = currentResult.maxBearingPressure,
+            minBearingKpa = currentResult.minBearingPressure,
+            codeRefs = when (currentResult.code) {
+                com.civileg.app.domain.entities.DesignCode.ECP -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: APP VALUE, ECP 203 CLAUSE NOT VERIFIED.")
+                com.civileg.app.domain.entities.DesignCode.SBC -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm EARTH CONTACT: SBC 304-CR-18 TABLE 20.6.1.3.1 (ACI 318-14 NUMBERING).")
+                else -> listOf("COVER ${"%.0f".format(currentResult.coverMm)} mm CAST AGAINST GROUND: ACI 318-14 TABLE 20.6.1.3.1.")
+            } + listOf("FS LIMITS AND PASSIVE REDUCTION ARE APP VALUES, NOT CODE CLAUSES.")
         )
     }
 

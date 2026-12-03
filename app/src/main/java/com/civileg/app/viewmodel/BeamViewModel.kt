@@ -351,7 +351,7 @@ class BeamViewModel @Inject constructor(
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
-                    titleAr = "????? ????? ????? - ${lastSupportType.displayNameEn}",
+                    titleAr = "تقرير تصميم الكمرة - ${lastSupportType.displayNameAr}",
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
                     subtitle = "Code: $codeName    Span=${lastSpan}m, ${res.width}x${res.depth}mm",
                     designType = "Beam (${lastSupportType.displayNameEn})",
