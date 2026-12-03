@@ -798,7 +798,8 @@ class FrameAnalysisViewModel @Inject constructor(
                     val concreteMembers = members.filter { it.materialType == FrameMaterialType.Concrete }
                     val concreteDesignResults = if (concreteMembers.isNotEmpty()) {
                         ConcreteFrameDesign.designAllConcreteMembers(
-                            members, analysisResult.memberEndForces, analysisResult.memberDiagrams, settings.designCode
+                            members, analysisResult.memberEndForces, analysisResult.memberDiagrams, settings.designCode,
+                            analysisResult.loadEnvelopes
                         )
                     } else emptyList()
 
@@ -807,7 +808,8 @@ class FrameAnalysisViewModel @Inject constructor(
                     val steelDesignResults = if (steelMembers.isNotEmpty()) {
                         SteelFrameDesign.designAllSteelMembers(
                             members, analysisResult.memberEndForces, analysisResult.memberDiagrams,
-                            settings.designCode, _steelFy.value ?: 355.0
+                            settings.designCode, _steelFy.value ?: 355.0,
+                            analysisResult.loadEnvelopes
                         )
                     } else emptyList()
 

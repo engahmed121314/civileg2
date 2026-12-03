@@ -28,14 +28,15 @@ object SteelFrameDesign {
         memberForces: List<MemberEndForces>,
         memberDiagrams: List<MemberDiagram>,
         code: DesignCode,
-        steelFy: Double = 355.0
+        steelFy: Double = 355.0,
+        envelopes: List<MemberForceEnvelope> = emptyList()
     ): List<SteelMemberDesignResult> {
         InputGuard.atLeastOne("members" to members.size.toDouble())
         InputGuard.inRange("steelFy", steelFy, 200.0, 700.0)
         return members.filter { it.materialType == FrameMaterialType.Steel }.map { member ->
             val forces = memberForces.find { it.memberId == member.id }
             val diagram = memberDiagrams.find { it.memberId == member.id }
-            designSingleMember(member, forces, diagram, code, steelFy)
+            designSingleMember(member, forces, diagram, code, steelFy, envelopes.find { it.memberId == member.id })
         }
     }
 
@@ -47,15 +48,32 @@ object SteelFrameDesign {
         forces: MemberEndForces?,
         diagram: MemberDiagram?,
         code: DesignCode,
-        steelFy: Double
+        steelFy: Double,
+        envelope: MemberForceEnvelope? = null
     ): SteelMemberDesignResult {
         InputGuard.inRange("steelFy", steelFy, 200.0, 700.0)
         InputGuard.notNull("member", member)
-        val maxM = diagram?.maxMoment ?: forces?.maxMoment ?: 0.0
-        val maxV = diagram?.maxShear ?: forces?.maxShear ?: 0.0
-        val Pu = forces?.axialForce ?: 0.0
+        // Design forces are the governing extremes of the factored load combinations (the envelope).
+        // Without an envelope the unfactored base solve is used and the result says so.
+        val maxM = envelope?.let { maxOf(abs(it.maxMoment), abs(it.minMoment)) }
+            ?: diagram?.maxMoment ?: forces?.maxMoment ?: 0.0
+        val maxV = envelope?.let { maxOf(abs(it.maxShear), abs(it.minShear)) }
+            ?: diagram?.maxShear ?: forces?.maxShear ?: 0.0
+        val Pu = envelope?.let { maxOf(abs(it.maxAxial), abs(it.minAxial)) } ?: forces?.axialForce ?: 0.0
 
         val warnings = mutableListOf<String>()
+        if (envelope == null) {
+            warnings.add("لم تُطبَّق توافيق أحمال: القوى غير مُعامَلة (حل أساسي) / No load combination applied: forces are unfactored (base solve)")
+        }
+        // Basis of the capacities below, stated so the page does not imply more than the file knows:
+        //  - ECP phi values (0.85 flexure, 0.80 compression) come from a secondary source (Al-Azhar CERM table), not the code text.
+        //  - KL = 3 m is an assumed default, not a clause value. Shear Vn = 0.6 Fy d tw has no clause cited in this file.
+        warnings.add(
+            (if (code == DesignCode.ECP) "معاملات φ لكود ECP مأخوذة من مرجع ثانوي (جدول CERM جامعة الأزهر) وليست من نص الكود؛ " else "") +
+                "طول التحنيب KL=3 م قيمة افتراضية وقص 0.6·Fy·d·tw بلا بند مذكور / " +
+                (if (code == DesignCode.ECP) "ECP phi values come from a secondary source (Al-Azhar CERM table), not the code text; " else "") +
+                "KL = 3 m is an assumed default and shear 0.6 Fy d tw has no clause cited"
+        )
         val codeNotes = mutableListOf<String>()
         codeNotes.add(CodeReference.getReference(code, "STEEL_BEAM_FLEXURE"))
         codeNotes.add(CodeReference.getReference(code, "STEEL_COMBINED_STRESS"))
@@ -172,6 +190,10 @@ object SteelFrameDesign {
             shearUtilization = shearUtil,
             axialUtilization = axialUtil,
             combinedUtilization = combinedUtil,
+            governingMomentCombination = envelope?.governingMomentCombination ?: "",
+            governingShearCombination = envelope?.governingShearCombination ?: "",
+            governingAxialCombination = envelope?.governingAxialCombination ?: "",
+            forcesFromEnvelope = envelope != null,
             isSafe = isSafe,
             warnings = warnings,
             codeNotes = codeNotes
