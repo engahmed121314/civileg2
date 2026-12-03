@@ -32,7 +32,7 @@ class WallOpeningTest {
     // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam.
     // Mu = 50*1.05^2/8 = 6.89 kN.m; yα = min(0.86*1050, 0.87*861) = 749.1 mm (Eq. 6-30a).
     // As = 6.89e6/(360/1.15*749.1) = 29.4 mm2; Eq. 4-9: 0.225*5/360 = 0.003125 -> As,min = 538 mm2 > 1.3*29.4,
-    // so As = min(538, 38.2) = 38.2 -> 2 bars minimum -> 2 phi 12 = 226 mm2.
+    // so As = min(538, 38.2) = 38.2 (clause 4-2-1-2-ح (1): +30%) -> 2 bars minimum -> 2 phi 12 = 226 mm2.
     @Test
     fun ecpDeepLintelHandCalc() {
         val res = ECPWallOpening().design(baseInputs)
@@ -211,4 +211,18 @@ class WallOpeningTest {
         assertTrue("steps must mention shear", stepsText.contains("القص"))
         assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
     }
+
+    // Clause 4-2-2-1-6 item (ب): at least 4 stirrup legs where the width is 400 mm or more, or where the width exceeds the depth.
+    private fun legsFor(thickness: Double, lintelDepth: Double): Int {
+        val inputs = baseInputs.copy(
+            wallThicknessMm = thickness,
+            openingHeightMm = 3000.0 - 900.0 - lintelDepth,
+            loadAboveOpeningKNm = 5.0
+        )
+        return ECPWallOpening().design(inputs).lintel!!.stirrupLegs
+    }
+
+    @Test fun stirrupLegsNarrowAndShallowLintelGetFour() = assertEquals(4, legsFor(200.0, 150.0))   // width > depth
+    @Test fun stirrupLegsNarrowAndDeepLintelStaysTwo() = assertEquals(2, legsFor(200.0, 900.0))   // 600 deep with a 1000 opening is the unassessed 1.25 < Le/d <= 4 band (0 legs), so 900 is used
+    @Test fun stirrupLegsWideLintelGetsFourWhateverTheDepth() = assertEquals(4, legsFor(400.0, 900.0))   // width >= 400
 }
