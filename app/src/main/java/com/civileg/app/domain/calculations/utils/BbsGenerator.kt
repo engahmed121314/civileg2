@@ -194,6 +194,51 @@ object BbsGenerator {
     }
 
     /**
+     * Field crank (takreeb) of a solid slab, as the page declares it. Half the bottom (farmat) bars of
+     * each direction crank up at both supports at 45 deg and their up-leg is the top steel over the
+     * support; the designed top mesh stays straight and covers the panel between supports.
+     *
+     * @param riseMm slab thickness less two covers less one bar diameter: the bottom-layer centreline to
+     * the top-layer centreline. The caller states it; nothing is assumed here.
+     * @param clearSpanMm clear span between support faces, used for the crank-point note.
+     * @param end1 / end2 which kind of support each end is: the crank point sits L_clear/7 from the
+     * support face at an edge panel and L_clear/5 at an interior one.
+     */
+    data class SlabCrank(
+        val riseMm: Double,
+        val clearSpanMm: Double,
+        val end1: SlabBarDetailing.PanelEnd,
+        val end2: SlabBarDetailing.PanelEnd,
+        val fraction: Double = 0.5
+    )
+
+    /**
+     * Crank geometry for a solid slab panel, or null when it does not apply: a rise that is not positive
+     * (thickness too small for two covers and a bar) or a cantilever span, whose bottom bars do not crank
+     * at a free end. The rise is the page's thickness, cover and bar diameter; nothing is defaulted.
+     */
+    fun slabCrank(
+        thicknessMm: Double,
+        coverMm: Double,
+        barDiaMm: Int,
+        clearSpanMm: Double,
+        supportCondition: com.civileg.app.domain.calculations.base.SlabSupportCondition
+    ): SlabCrank? {
+        if (supportCondition == com.civileg.app.domain.calculations.base.SlabSupportCondition.CANTILEVER) return null
+        if (clearSpanMm <= 0.0) return null
+        val rise = thicknessMm - 2 * coverMm - barDiaMm
+        if (rise <= 0.0) return null
+        val edge = SlabBarDetailing.PanelEnd.EDGE
+        val interior = SlabBarDetailing.PanelEnd.INTERIOR
+        val (e1, e2) = when (supportCondition) {
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.ONE_END_CONTINUOUS -> edge to interior
+            com.civileg.app.domain.calculations.base.SlabSupportCondition.BOTH_ENDS_CONTINUOUS -> interior to interior
+            else -> edge to edge
+        }
+        return SlabCrank(rise, clearSpanMm, e1, e2)
+    }
+
+    /**
      * Generates a Bar Bending Schedule for a designed solid slab panel.
      *
      * Main bars run along the short span [lxMm] and are distributed across [lyMm]; secondary bars run
@@ -209,7 +254,8 @@ object BbsGenerator {
         lxMm: Double,
         lyMm: Double,
         coverMm: Double = 25.0,
-        lapContext: SlabBarDetailing.CodeContext? = null
+        lapContext: SlabBarDetailing.CodeContext? = null,
+        crank: SlabCrank? = null
     ): List<BbsEntry> {
         InputGuard.notBlank("memberMark", mark)
         InputGuard.positive("panelLength", lxMm)
@@ -257,26 +303,44 @@ object BbsGenerator {
             totalWeightKg = count * SlabBarDetailing.weightKg(dia, cutLengthMm)
         )
 
-        if (lapContext == null) return rows.map { entry(it.barMark, it.diameter, it.count, it.lengthMm) }
+        if (lapContext == null && crank == null) return rows.map { entry(it.barMark, it.diameter, it.count, it.lengthMm) }
 
-        // 12 m stock split and lap = 1.3 lb where a bar is longer than one stock bar, from the shared helper.
-        val plan = SlabBarDetailing.plan(
-            rows.map { r ->
-                SlabBarDetailing.Group(
-                    mark = r.barMark,
-                    diameterMm = r.diameter,
-                    count = r.count,
-                    role = if (r.top) SlabBarDetailing.Role.TOP else SlabBarDetailing.Role.BOTTOM,
-                    straightLengthMm = r.lengthMm
-                )
-            },
-            lapContext
-        )
+        // The shared helper does the work: 12 m stock split and lap = 1.3 lb where a bar is longer than one
+        // stock bar, and the field crank on the bottom groups. Without a lap context the helper is still
+        // used for the crank, with no stock split (a lap needs the grades, a crank does not).
+        val groups = rows.map { r ->
+            val bottom = !r.top
+            SlabBarDetailing.Group(
+                mark = r.barMark,
+                diameterMm = r.diameter,
+                count = r.count,
+                role = if (bottom) SlabBarDetailing.Role.BOTTOM else SlabBarDetailing.Role.TOP,
+                straightLengthMm = r.lengthMm,
+                clearSpanMm = if (bottom) (crank?.clearSpanMm ?: 0.0) else 0.0,
+                end1 = crank?.end1 ?: SlabBarDetailing.PanelEnd.EDGE,
+                end2 = crank?.end2 ?: SlabBarDetailing.PanelEnd.EDGE,
+                crankRiseMm = if (bottom) (crank?.riseMm ?: 0.0) else 0.0,
+                crankFraction = if (bottom) (crank?.fraction ?: 0.0) else 0.0
+            )
+        }
+        if (lapContext == null) {
+            // Crank only: one piece per bar, no stock split, because the grades for a lap are missing.
+            return groups.flatMap { g ->
+                val total = g.straightLengthMm + SlabBarDetailing.crankExtraMm(g.crankRiseMm)
+                val cranked = SlabBarDetailing.crankedCount(g.count, g.crankFraction)
+                val plain = g.count - cranked
+                buildList {
+                    if (plain > 0) add(entry(g.mark, g.diameterMm, plain, g.straightLengthMm))
+                    if (cranked > 0) add(entry(g.mark, g.diameterMm, cranked, total))
+                }
+            }
+        }
+        val plan = SlabBarDetailing.plan(groups, lapContext)
         return plan.scheduled.flatMap { s -> s.pieces.map { p -> entry(s.mark, s.diameterMm, p.count, p.cutLengthMm) } }
     }
 
     /** What the solid slab schedule does not cover. Shown under the table; not a withheld quantity. */
-    fun slabBbsWithheld(lapsApplied: Boolean): List<String> = listOf(
+    fun slabBbsWithheld(lapsApplied: Boolean, crank: SlabCrank? = null): List<String> = listOf(
         fsT(
             "تثبيت نهاية القضبان عند الركيزة غير مُدرج: طول القضيب هو بعد البلاطة ناقص الغطاء من الطرفين، وعرض الركيزة ليس مُدخلاً",
             "End anchorage at the support is not scheduled: the bar length is the panel dimension less the cover at both ends, and the support width is not an input"
@@ -290,6 +354,20 @@ object BbsGenerator {
             fsT(
                 "لا وصلات في الأوزان: حد طول السيخ 12 م وأطوال الوصلات غير مطبقين",
                 "No laps in the weights: the 12 m stock limit and the splice lengths are not applied"
+            ),
+        if (crank != null)
+            run {
+                val n1 = SlabBarDetailing.crankPointFromFaceMm(crank.clearSpanMm, crank.end1)
+                val n2 = SlabBarDetailing.crankPointFromFaceMm(crank.clearSpanMm, crank.end2)
+                fsT(
+                    "الترخيم: نصف قضبان الفرش في كل اتجاه مكسوحة عند الركيزتين بزاوية 45 درجة، وارتفاع الكسحة ${"%.0f".format(java.util.Locale.US, crank.riseMm)} مم (سمك البلاطة ناقص غطاءين ناقص قطر السيخ)، ونقطة الكسح على L_clear/7 من وجه الركيزة عند الطرف وL_clear/5 عند الركيزة الوسطية (هذه البلاطة: L_clear = ${"%.0f".format(java.util.Locale.US, crank.clearSpanMm)} مم، أي ${"%.0f".format(java.util.Locale.US, n1)} مم من الوجه عند الطرف الأول و${"%.0f".format(java.util.Locale.US, n2)} مم عند الطرف الثاني)؛ الجزء المكسوح هو تسليح الغطاء فوق الركيزة، وشبكة الغطاء المصممة تبقى مستقيمة",
+                    "Cranks: half the bottom bars of each direction crank at both supports at 45 deg, rise ${"%.0f".format(java.util.Locale.US, crank.riseMm)} mm (slab thickness less two covers less the bar diameter); the crank point is L_clear/7 from the support face at an edge support and L_clear/5 at an interior support (this panel: L_clear = ${"%.0f".format(java.util.Locale.US, crank.clearSpanMm)} mm, so ${"%.0f".format(java.util.Locale.US, n1)} mm from the face at the first end and ${"%.0f".format(java.util.Locale.US, n2)} mm at the second); the up-leg is the top steel over the support, and the designed top mesh stays straight"
+                )
+            }
+        else
+            fsT(
+                "لا ترخيم في هذا الجدول: قضبان الفرش مستقيمة (خيار الترخيم غير مُختار)",
+                "No field cranks in this schedule: the bottom bars are straight (the crank option is off)"
             )
     )
 

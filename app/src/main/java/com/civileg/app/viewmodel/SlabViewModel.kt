@@ -222,6 +222,13 @@ class SlabViewModel @Inject constructor(
         )
     }
 
+    /** Screen-declared field-crank option for the solid slab schedule; the PDF must build the same rows. */
+    private var crankBottomBars = false
+
+    fun setCrankBottomBars(enabled: Boolean) {
+        crankBottomBars = enabled
+    }
+
     fun exportToPdf(context: android.content.Context, onComplete: (java.io.File?) -> Unit) {
         val res = _result.value ?: return
         if(res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK && !res.engineeringAcceptance) {
@@ -321,7 +328,16 @@ class SlabViewModel @Inject constructor(
                             "S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0,
                             lapContext = com.civileg.app.domain.calculations.utils.SlabLapContext.of(
                                 inputs.code, inputs.fcu, inputs.fy, inputs.ts
-                            )
+                            ),
+                            // Same rise as the screen (engine cover); the bar length keeps generateSlabBbs's
+                            // cover default, and aligning the two is a separate change.
+                            crank = if (crankBottomBars && res.coverMm > 0.0)
+                                BbsGenerator.slabCrank(
+                                    res.thickness, res.coverMm, res.reinforcementMain.diameter,
+                                    inputs.lx * 1000.0 - inputs.columnSize,
+                                    com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED
+                                )
+                            else null
                         )
                     }.getOrDefault(emptyList()),
                     boqRows = BoqEstimator.slabRows(res, inputs.lx, inputs.ly, "S1"),

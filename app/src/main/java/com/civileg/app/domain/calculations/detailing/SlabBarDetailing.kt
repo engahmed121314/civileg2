@@ -42,7 +42,12 @@ object SlabBarDetailing {
     /** Field crank angle, degrees. At 45 deg the extra length is 2*(sqrt(2)-1)*rise. */
     const val FIELD_CRANK_ANGLE_DEG = 45.0
 
-    /** Crank point measured from the support face, as a fraction of the clear span. */
+    /**
+     * Crank point measured from the support face, as a fraction of the clear span: the usual
+     * Egyptian detailing convention (L/7 at an edge support, L/5 at an interior one).
+     * ECP 203-2025 does not print a crank-point offset, so this is a detailing convention, not a
+     * clause value; it is a declared input (SlabCrank) and is disclosed in the schedule notes.
+     */
     const val FIELD_CRANK_DIVISOR_EDGE = 7.0
     const val FIELD_CRANK_DIVISOR_INTERIOR = 5.0
 

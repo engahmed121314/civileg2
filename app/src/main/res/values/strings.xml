@@ -2764,6 +2764,8 @@
     <string name="stp_fs_defl_est" formatted="false">Deflection (estimate)</string>
     <string name="lbl_steel_indicative">Steel (indicative ratio, not designed bars)</string>
     <string name="slab_bbs_title">Slab Bar Bending Schedule</string>
+    <string name="slab_crank_toggle">Crank half the bottom bars at the supports (45 deg)</string>
+    <string name="slab_crank_hint">The cranked leg is the top steel over the support; the designed top mesh stays straight. Off by default: turning it on adds the crank to the cutting lengths and the weights.</string>
     <string name="slab_boq_title">Slab Bill of Quantities</string>
     <string name="stp_slab_title">Slab Calculation Steps</string>
     <string name="steel_soil_bearing" formatted="false">Allowable soil bearing (kN/m²), required for the footing size</string>

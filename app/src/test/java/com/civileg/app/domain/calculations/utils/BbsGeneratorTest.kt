@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.utils
 import com.civileg.app.domain.entities.DesignCode
 
 import com.civileg.app.domain.entities.StirrupZone
+import com.civileg.app.domain.calculations.base.SlabSupportCondition
 import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.*
 import org.junit.Assert.*
@@ -382,6 +383,47 @@ class BbsGeneratorTest {
         val lap = SlabBarDetailing.lapLengthMm(ctx, 12, SlabBarDetailing.Role.BOTTOM)
         assertEquals(12950.0 + lap, main.sumOf { it.lengthA }, 0.2)
         assertTrue(entries.all { it.lengthA <= 12000.0 })
+    }
+
+    @Test
+    fun `slab crank geometry is thickness less two covers less one bar`() {
+        // 200 mm slab, 25 mm cover, phi 12: rise = 200 - 2 x 25 - 12 = 138 mm
+        val crank = BbsGenerator.slabCrank(200.0, 25.0, 12, 4000.0, SlabSupportCondition.UNSPECIFIED)!!
+        assertEquals(138.0, crank.riseMm, 1e-9)
+        assertEquals(0.5, crank.fraction, 1e-9)
+        assertEquals(SlabBarDetailing.PanelEnd.EDGE, crank.end1)
+        assertEquals(SlabBarDetailing.PanelEnd.EDGE, crank.end2)
+        // one end continuous: the interior end takes L_clear/5, the edge end L_clear/7
+        val oneEnd = BbsGenerator.slabCrank(200.0, 25.0, 12, 4000.0, SlabSupportCondition.ONE_END_CONTINUOUS)!!
+        assertEquals(SlabBarDetailing.PanelEnd.INTERIOR, oneEnd.end2)
+        assertEquals(SlabBarDetailing.PanelEnd.EDGE, oneEnd.end1)
+        // no crank at a free cantilever end, and none when the slab cannot hold the rise
+        assertNull(BbsGenerator.slabCrank(200.0, 25.0, 12, 4000.0, SlabSupportCondition.CANTILEVER))
+        assertNull(BbsGenerator.slabCrank(40.0, 25.0, 12, 4000.0, SlabSupportCondition.UNSPECIFIED))
+    }
+
+    @Test
+    fun `slab crank splits the bottom group and adds 2 root2 minus 1 rise`() {
+        // validSlabResult: main phi12 at 150 over 5.0 m = 34 bars; secondary phi10 at 200 over 4.0 m = 20 bars.
+        // rise 138 gives 2*(sqrt(2)-1)*138 = 114.33 mm extra on every cranked bar.
+        val crank = BbsGenerator.SlabCrank(
+            138.0, 4000.0, SlabBarDetailing.PanelEnd.EDGE, SlabBarDetailing.PanelEnd.EDGE
+        )
+        val entries = BbsGenerator.generateSlabBbs("S1", validSlabResult(), lxMm = 4000.0, lyMm = 5000.0, crank = crank)
+        val extra = 2.0 * (Math.sqrt(2.0) - 1.0) * 138.0
+        val main = entries.filter { it.barMark == "01" }
+        assertEquals(2, main.size)
+        assertEquals(34, main.sumOf { it.count })
+        // 34 at 50%: ceil(17) = 17 cranked, 17 straight
+        val straight = main.first { Math.abs(it.lengthA - (4000.0 - 50.0)) < 0.5 }
+        val cranked = main.first { Math.abs(it.lengthA - (4000.0 - 50.0 + extra)) < 0.5 }
+        assertEquals(17, straight.count)
+        assertEquals(17, cranked.count)
+        // the designed top mesh never cranks
+        val withTop = validSlabResult().copy(topMeshBar = ReinforcementBar(diameter = 8, spacing = 200.0))
+        val e2 = BbsGenerator.generateSlabBbs("S1", withTop, lxMm = 4000.0, lyMm = 5000.0, crank = crank)
+        assertEquals(1, e2.count { it.barMark == "03" })
+        assertEquals(4000.0 - 50.0, e2.first { it.barMark == "03" }.lengthA, 1e-9)
     }
 
     @Test

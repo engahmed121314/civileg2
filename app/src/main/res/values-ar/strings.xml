@@ -2767,6 +2767,8 @@
     <string name="stp_fs_defl_est" formatted="false">الترخيم (تقدير)</string>
     <string name="lbl_steel_indicative">الحديد (نسبة تقريبية، ليست أسياخًا مصممة)</string>
     <string name="slab_bbs_title">جدول ثني حديد البلاطة</string>
+    <string name="slab_crank_toggle">تكريب نصف قضبان الفرش عند الركائز (45°)</string>
+    <string name="slab_crank_hint">الجزء المكسوح هو تسليح الغطاء فوق الركيزة، وشبكة الغطاء المصممة تبقى مستقيمة. الخيار مغلق افتراضياً: تشغيله يضيف الكسحة إلى أطوال القطع والأوزان.</string>
     <string name="slab_boq_title">حصر كميات البلاطة</string>
     <string name="stp_slab_title">خطوات حساب البلاطة</string>
     <string name="steel_soil_bearing" formatted="false">تحمل التربة المسموح (kN/m²) - مطلوب لحجم القاعدة</string>
