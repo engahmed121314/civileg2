@@ -58,12 +58,12 @@ fun ProfessionalHordiSlabDrawing(
     fcuMpa: Double,
     fyMpa: Double,
     // Expanded engineering parameters with safe defaults
-    solidPartWidthMm: Double = 0.0, // unsourced: 0 = not drawn
+    solidPartWidthMm: Double = 0.0, // 0 = not drawn
     hasCrossRib: Boolean = false,
     crossRibWidthMm: Double = 150.0,
-    toppingMeshDia: Double = 0.0, // unsourced: 0 = not drawn
+    toppingMeshDia: Double = 0.0, // 0 = not drawn
     toppingMeshSpacing: Double = 0.0,
-    topRebarDia: Double = 0.0, // unsourced: 0 = not drawn
+    topRebarDia: Double = 0.0, // 0 = not drawn
     topRebarCount: Int = 0,
     slabWidthM: Double = 4.0,
     viewMode: Int = 0,
@@ -577,7 +577,7 @@ private fun DrawScope.drawHordiSectionBB(
         drawRect(color = Color(0xFF3949AB), topLeft = Offset(crX, secY), size = Size(crWPx, totalHPx), style = Stroke(1.5f))
     }
 
-    // ── Bottom bars: straight body over the span, no hooks or anchorage (unsourced) ──
+    // ── Bottom bars: straight body over the span, no hooks (hooks and anchorage are not drawn here) ──
     val botBarY = secBotY - 6f
     drawLine(color = barBottomColor,
         start = Offset(secL, botBarY),

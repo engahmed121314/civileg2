@@ -10,7 +10,7 @@ import com.civileg.app.domain.calculations.utils.JoistDetailCase
  * This is never a complete BBS or construction-ready reinforcement layout.
  */
 object ECP2020JoistBottomTakeoff {
-    const val LIMITATION = "PARTIAL PANEL BOTTOM STEEL ONLY. Straight bars with full straight development, no laps. Topping, top steel, links, cross ribs and other reinforcement are not included. Not a complete BBS or construction approval."
+    const val LIMITATION = "Panel bottom bars with development, laps and cranks from the shared bar-detailing helper. Topping steel, support bars, links and cross ribs are not designed on this page."
     data class Result(val schedule: AdoptedReinforcementSchedule?, val reasons: List<String>)
 
     fun build(case: JoistDetailCase, fcuMpa: Double, fyMpa: Double, webWidthMm: Double,

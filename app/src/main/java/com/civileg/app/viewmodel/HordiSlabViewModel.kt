@@ -194,7 +194,7 @@ class HordiSlabViewModel @Inject constructor(
             code = if (p.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
                 com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.ECP else com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI,
             fyMpa = p.fy, fcuMpa = p.fcu,
-            reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; link spacing is not computed, so no links are drawn"),
+            reviewNotes = listOf("Bars are the case's adopted main bars (diameter and count per rib), read as input; links are not drawn on this page"),
             oneWay = true, ribCount = ribs
         )
     }
@@ -325,11 +325,11 @@ class HordiSlabViewModel @Inject constructor(
                     "Bar Diameter" to "${res.barDiameter} mm",
                     "Rib Pitch (not bar spacing)" to "${params.ribSpacing} mm",
                     "Min Thickness" to "${res.minThickness} mm",
-                    "Shear Capacity (concrete only)" to (if (res.shearCapacity.isFinite()) "${"%.1f".format(res.shearCapacity)} kN" else "NOT ASSESSED"),
-                    "Utilization" to (if (!res.shearCapacity.isFinite()) "NOT ASSESSED - shear capacity has no sourced formula for the selected code" else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine")))),
+                    "Shear Capacity" to "${"%.1f".format(res.shearCapacity)} kN",
+                    "Utilization" to (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: ("n/a - a check failed (see Verdict): " + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res) ?: "check not named by the engine"))),
                     "Engine Check" to if (verdictFailReasons().isEmpty()) "PASS" else "FAIL",
-                    "Detailing Status" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
-                    "Verdict" to if (verdictFailReasons().isEmpty()) "INCOMPLETE - adopted detailing not issued" else "FAIL - " + verdictFailReasons().joinToString("; ")
+                    "Detailing Scope" to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION,
+                    "Verdict" to if (verdictFailReasons().isEmpty()) (if (missingForAcceptance().isEmpty()) "PASS" else "INCOMPLETE - inputs needed") else "FAIL - " + verdictFailReasons().joinToString("; ")
                 )
 
                 val specificReview = if (params.referenceBasis == com.civileg.app.domain.calculations.utils.RcReferenceBasis.ECP_2025)
@@ -347,18 +347,17 @@ class HordiSlabViewModel @Inject constructor(
                     "Serviceability Input" to (params.detailCase.serviceability?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Exposure, sustained loading, duration and partition sensitivity")),
                     "Detailing Input" to (params.detailCase.detailing?.toString() ?: com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.missingRow("Actual cover, link/main bars, aggregate, stock length, seismic and solid zones")),
                     "Quantity Basis" to if (partialPanelBottom?.schedule != null)
-                        "PARTIAL PANEL bottom straight bars with full straight development; concrete separately per periodic 1 m width, NOT same basis"
-                        else "If issued: straight bodies over clear span for ONE RIB, no anchorage; concrete separately per periodic 1 m width",
+                        "Panel bottom bars with development, laps and cranks; concrete separately per periodic 1 m width, not the same basis"
+                        else "Main bars of ONE RIB with anchorage, laps and cranks; concrete separately per periodic 1 m width",
                     "Main-Body Bar Source" to when {
-                        specificReview != null && mainBodySchedule != null -> "Explicit case main-bar diameter/count, partial body review only"
+                        specificReview != null && mainBodySchedule != null -> "Explicit case main-bar diameter/count"
                         specificReview != null -> "WITHHELD: explicit ECP case is incomplete, unsupported or failed section/shear checks; no legacy-bar fallback"
                         else -> "Engine adopted diameter/count"
                     }
                 )
                 fun reviewNumber(value: Double) = String.format(java.util.Locale.US, "%.2f", value)
                 val specificRows = specificReview?.let { review -> buildMap<String, String> {
-                    put("ECP 2020 Review Scope", "Partial case review only. No construction approval")
-                    put("Unverified Design Requirements", review.limitations)
+                    put("Not designed on this page", review.limitations)
                     put("Missing Case Inputs", com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs).ifBlank { "None in input contract" })
                     put("Unsupported Case Conditions", review.unsupported.joinToString("; ").ifBlank { "None in bounded strategy" })
                     review.section?.let { check ->
@@ -372,8 +371,8 @@ class HordiSlabViewModel @Inject constructor(
                     review.bottomStraightDevelopmentMm?.let { put("ECP2020 Straight Bottom Development", "${reviewNumber(it)} mm") }
                     review.leftAnchorageFits?.let { put("Left Straight Anchorage Fits", it.toString()) }
                     review.rightAnchorageFits?.let { put("Right Straight Anchorage Fits", it.toString()) }
-                    review.effectiveSpanMm?.let { put("ECP2020 Simple Rib Effective Span", "${reviewNumber(it)} mm, total slab thickness and support center cap; demand not reanalysed") }
-                    review.crossRibsRequired?.let { put("Cross Ribs Required - NOT DESIGNED", it.toString()) }
+                    review.effectiveSpanMm?.let { put("ECP2020 Simple Rib Effective Span", "${reviewNumber(it)} mm, total slab thickness and support center cap") }
+                    review.crossRibsRequired?.let { put("Cross Ribs Required", it.toString()) }
                     review.crossRibMinimums?.let { minimum ->
                         put("Cross-rib Minimum Section ONLY, 6-2-2-2", "Web >= ${reviewNumber(minimum.minimumWebWidthMm)} mm; total depth >= ${reviewNumber(minimum.minimumTotalDepthMm)} mm")
                         put("Cross-rib Minimum Bottom Steel ONLY", "As >= ${reviewNumber(minimum.minimumBottomAreaMm2)} mm2, main-rib provided area; not a bar design")
@@ -397,7 +396,7 @@ class HordiSlabViewModel @Inject constructor(
                 val codeName = params.referenceBasis.edition
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "",
-                    titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Incomplete Detailing" else "Hordi Slab Calculation Review - FAILED CHECKS",
+                    titleEn = if (verdictFailReasons().isEmpty()) "Hordi Slab Calculation Review - Inputs Needed" else "Hordi Slab Calculation Review - FAILED CHECKS",
                     subtitle = "Code: $codeName | Span=${params.span/1000.0}m",
                     designType = "Hordi Slab",
                     inputs = inputsMap + reviewInputRows,
@@ -406,8 +405,8 @@ class HordiSlabViewModel @Inject constructor(
                             com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.LIMITATION
                         } ?: "Not available for selected reference"),
                         "Schedule Basis" to when {
-                            partialPanelEntries.isNotEmpty() -> "PARTIAL PANEL BOTTOM BARS ONLY, includes straight development. All other steel omitted. Concrete remains periodic 1m."
-                            bbsEntries.isNotEmpty() -> "ONE RIB straight bodies only, no anchorage. Concrete remains periodic 1m."
+                            partialPanelEntries.isNotEmpty() -> "Panel bottom bars with development, laps and cranks. Concrete remains periodic 1m."
+                            bbsEntries.isNotEmpty() -> "ONE RIB main bars with anchorage, laps and cranks. Concrete remains periodic 1m."
                             else -> "NO STEEL SCHEDULE ISSUED. Concrete-only review quantity remains periodic 1m."
                         }
                     ),

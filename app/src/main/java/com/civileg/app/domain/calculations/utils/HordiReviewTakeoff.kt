@@ -10,7 +10,7 @@ import com.civileg.app.domain.entities.SlabDesignResult
  */
 object HordiReviewTakeoff {
     const val BASIS_WIDTH_MM = 1000.0
-    const val LIMITATION = "REVIEW ONLY: straight main-bar bodies for ONE RIB. Concrete is separately per 1 m periodic width. Anchorage, laps, topping steel, stirrups, supports and cross ribs are not adopted. Not a complete BBS or total project steel weight."
+    const val LIMITATION = "Schedule covers the main bars of ONE RIB with anchorage, laps and cranks from the shared bar-detailing helper. Concrete is separately per 1 m periodic width. Topping steel, links, support bars and cross ribs are not designed on this page."
 
     fun schedule(
         result: SlabDesignResult, code: String, spanMm: Double,

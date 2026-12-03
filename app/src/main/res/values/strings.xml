@@ -3126,7 +3126,7 @@
     <string name="hordi_load_combination_label">Load combination</string>
     <string name="hordi_card_rib_reinforcement">Rib reinforcement (engine result)</string>
     <string name="hordi_card_shear">Shear (concrete-only basis)</string>
-    <string name="hordi_card_drawing_not_issued">Reinforcement drawing not issued</string>
+    <string name="hordi_card_drawing_not_issued">Not drawn on this page</string>
     <string name="hordi_card_panel_takeoff_na">Partial panel takeoff not available</string>
     <string name="hordi_row_failed_check">Failed check</string>
     <string name="hordi_row_status">Status</string>

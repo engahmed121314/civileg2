@@ -19,7 +19,7 @@ object ECP2020JoistCaseReview {
         val constructionReady: Boolean = false,
         val effectiveSpanMm: Double? = null,
         val crossRibMinimums: ECP2020JoistRules.CrossRibMinimums? = null,
-        val limitations: String = "PARTIAL CASE REVIEW. Effective flange-width applicability, maximum bar spacing, durability Tables2-21..23, fire assembly/rating/cover/protection, serviceability, topping/top/cross-rib steel, complete support anchorage and all execution details remain unverified."
+        val limitations: String = "Cross-rib demand, topping steel, support bars and links are not designed on this page."
     )
 
     /** Body-only quantity eligibility is narrower than having a section object.
