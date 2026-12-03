@@ -793,7 +793,7 @@ class SBCSteelDesignEngine {
         val singleBoltShear = PHI_BOLT_SHEAR * 0.45 * fuBolt * Ab / 1000.0  // kN
         val totalBoltShear = singleBoltShear * n
 
-        // مقاومة التحمل - AISC 360-16 J3-6(a) (printed p.16.1-136), adopted basis:
+        // مقاومة التحمل - AISC 360-16 J3-6(a), adopted basis:
         // Rn = min(tearout 1.2·Lc·t·Fu J3-6c, bearing 2.4·d·t·Fu J3-6a) per bolt.
         // Was 2.4·d·t·Fu only (tearout branch dropped).
         val lc = 3.0 * db  // مسافة حافة تقريبية (3 × db)
@@ -1150,7 +1150,7 @@ class SBCSteelDesignEngine {
             // φPn = φ × Fy × Ag (خضوع المقطع الإجمالي)
             val Pn_yield = grade.fy * Ag / 1000.0  // kN
             // C-69: net-section rupture with REAL holes and shear lag (AISC D2/D3, Eq D2-2:
-            // Pn = Fu·Ae, Ae = An·U, printed p.16.1-28). Was An = 0.85·Ag (unsourced).
+            // Pn = Fu·Ae, Ae = An·U). Was An = 0.85·Ag (unsourced).
             val tConn = when (section) {
                 is SteelSectionType.ISection -> section.tf
                 is SteelSectionType.CSection -> section.tf
@@ -1575,7 +1575,7 @@ class SBCSteelDesignEngine {
                 Fy * Zx / 1e6  // kN.m
             }
             SectionClassification.NONCOMPACT -> {
-                // C-69: AISC 360-16 F3-1 (printed p.16.1-49), adopted basis (SBC 306 text
+                // C-69: AISC 360-16 F3-1, adopted basis (SBC 306 text
                 // not available; SBC 306 adopts AISC 360): Mn = Mp − (Mp − 0.7Fy·Sx)·
                 // (λf − λpf)/(λrf − λpf). Was min(Mp, Fy·Sx) — unsourced and wrong limit.
                 val Mp = Fy * Zx / 1e6
@@ -1611,7 +1611,7 @@ class SBCSteelDesignEngine {
         // Lp = 1.76 × ry × √(E/Fy) - AISC F2-5
         val Lp = 1.76 * ry * sqrt(E_STEEL / Fy)
 
-        // C-69: full Lr per AISC 360-16 F2-6 (printed p.16.1-48), adopted basis
+        // C-69: full Lr per AISC 360-16 F2-6, adopted basis
         // (SBC 306 text not available):
         // Lr = 1.95·rts·(E/0.7Fy)·√( Jc/(Sx·h0) + √( (Jc/(Sx·h0))² + 6.76·(0.7Fy/E)² ) )
         // rts² = √(Iy·Cw)/Sx (F2-7), c = 1 (F2-8a). For a doubly symmetric I:
@@ -1635,14 +1635,14 @@ class SBCSteelDesignEngine {
         val Mn_lt = when {
             Lb <= Lp -> Mn_full  // المنطقة البلاستيكية - قدرة كاملة
             Lb <= Lr -> {
-                // المنطقة اللدنة (Inelastic LTB) - AISC F2-2 (printed p.16.1-47):
+                // المنطقة اللدنة (Inelastic LTB) - AISC F2-2:
                 // Mn = Cb·[Mp − (Mp − 0.7FySx)·(Lb−Lp)/(Lr−Lp)] ≤ Mp
                 val Mn_Lr = 0.7 * Fy * Sx / 1e6  // kN.m
                 val t = ((Lb - Lp) / (Lr - Lp).coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
                 (Cb * (Mn_full - (Mn_full - Mn_Lr) * t)).coerceAtMost(Mn_full)
             }
             else -> {
-                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts (printed p.16.1-47)
+                // المنطقة المرنة (Elastic LTB) - AISC F2-3/F2-4 with rts
                 val LbOverRts = Lb / rts.coerceAtLeast(1.0)
                 val Fcr_ltb = Cb * PI * PI * E_STEEL / (LbOverRts * LbOverRts) *
                     sqrt(1.0 + 0.078 * jOverSxh0 * LbOverRts * LbOverRts)

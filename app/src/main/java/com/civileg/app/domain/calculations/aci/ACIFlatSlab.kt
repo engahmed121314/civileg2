@@ -28,7 +28,7 @@ class ACIFlatSlab : FlatSlabDesign {
         code = "ACI 318", designCode = DesignCode.ACI,
         codeRef = "ACI 318-14 evaluated from SBC 304-CR-18 text",
         unitWeight = 25.0, gammaDead = 1.4, gammaLive = 1.7,
-        loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-18 text: الأحمال U = 1.4D + 1.7L هي حالة SBC Table 5.3.1 b (التركيبة الوحيدة المطبوعة في النص المتاح)؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وغير مطبوع في النص", "ACI 318-14 evaluated from SBC 304-CR-18 text: loads U = 1.4D + 1.7L are the SBC Table 5.3.1 b case (the only combination printed in the supplied text); self-weight 25 kN/m3 is the app assumption, not printed in the text")
+        loadNote = fsT("ACI 318-14 evaluated from SBC 304-CR-18 text: الأحمال U = 1.4D + 1.7L هي حالة SBC Table 5.3.1 b (التركيبة الوحيدة في النص المتاح)؛ الوزن الذاتي 25 kN/m3 افتراض من التطبيق وليس من النص", "ACI 318-14 evaluated from SBC 304-CR-18 text: loads U = 1.4D + 1.7L are the SBC Table 5.3.1 b case (the only combination in the supplied text); self-weight 25 kN/m3 is the app assumption, not from the text")
     )
 
     override fun design(input: FlatSlabInput): FlatSlabResult = core.design(input)

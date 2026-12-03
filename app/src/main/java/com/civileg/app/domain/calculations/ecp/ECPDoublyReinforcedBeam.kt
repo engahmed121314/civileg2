@@ -26,7 +26,7 @@ import kotlin.math.*
  * - d = effective depth
  * - d' = depth to compression steel
  *
- * Reference: ECP 203-2025 4-2-1-2-4-د (compression steel, Eqs 4-6 and 4-7, printed p.4-8)
+ * Reference: ECP 203-2025 4-2-1-2-4-د (compression steel, Eqs 4-6 and 4-7)
  */
 data class DoublyReinforcedBeamResult(
     val mu: Double,                        // Applied ultimate moment (kN.m)
@@ -192,12 +192,12 @@ class ECPDoublyReinforcedBeam {
         val muMaxSingle = kBal * fcu * b * d * d / 1e6  // N.mm -> kN.m
 
         // ==================== Min/Max Steel ====================
-        // As_min per ECP 203-2025 Eq 4-9 (printed p.4-10): max(0.225 sqrt(fcu)/fy, 1.1/fy) with the clause's
+        // As_min per ECP 203-2025 Eq 4-9: max(0.225 sqrt(fcu)/fy, 1.1/fy) with the clause's
         // percentage floors, on b x d, through the shared [EcpMinSteel] rule. The former expression here,
         // max(0.26 sqrt(fcu)/fy, 0.0013) b d, is the ACI-style form and is not in the 2025 text; it was always
         // the larger of the two, so this change lowers the minimum to the code value and no other term moves.
         val asMinValue = EcpMinSteel.beamArea(fcu, fy, b, d)
-        // App cap: As_max = 0.04 * b * h. The 2025 text limits the section through c_max/d in Table 4-1 (printed p.4-6), not a 4% cap on beams.
+        // App cap: As_max = 0.04 * b * h. The 2025 text limits the section through c_max/d in Table 4-1, not a 4% cap on beams.
         val asMaxValue = 0.04 * b * h
 
         // ==================== Neutral Axis Depth ====================
@@ -221,7 +221,7 @@ class ECPDoublyReinforcedBeam {
             // Apply minimum steel
             if (asReq < asMinValue) {
                 asReq = asMinValue
-                warnings.add("Minimum reinforcement applied per ECP 203-2025 Eq 4-9 (printed p.4-10)")
+                warnings.add("Minimum reinforcement applied per ECP 203-2025 Eq 4-9")
             }
 
             // Neutral axis depth for current reinforcement
@@ -264,7 +264,7 @@ class ECPDoublyReinforcedBeam {
         }
 
         // ========== DOUBLY REINFORCED DESIGN ==========
-        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-4-د (printed p.4-8)")
+        warnings.add("K > K_bal: Compression steel required per ECP 203-2025 4-2-1-2-4-د")
 
         // Check d - d' for effective compression steel action
         val leverArmExcess = d - dPrime
