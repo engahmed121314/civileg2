@@ -28,13 +28,16 @@ object DxfLayoutLint {
     /** Share of the box removed on each side (width and height) before the intersection tests. */
     const val SHRINK = 0.08
 
+    /** Largest per-side slack, mm: the share is capped so a long label cannot earn a large blind spot. */
+    const val SHRINK_CAP_MM = 5.0
+
     data class Box(val x0: Double, val y0: Double, val x1: Double, val y1: Double) {
         fun overlaps(o: Box): Boolean = x0 < o.x1 && o.x0 < x1 && y0 < o.y1 && o.y0 < y1
         fun contains(o: Box, tol: Double = 0.0): Boolean =
             o.x0 >= x0 - tol && o.x1 <= x1 + tol && o.y0 >= y0 - tol && o.y1 <= y1 + tol
         fun shrunk(f: Double): Box {
-            val dx = (x1 - x0) * f
-            val dy = (y1 - y0) * f
+            val dx = minOf((x1 - x0) * f, SHRINK_CAP_MM)
+            val dy = minOf((y1 - y0) * f, SHRINK_CAP_MM)
             return Box(x0 + dx, y0 + dy, x1 - dx, y1 - dy)
         }
         fun describe(): String = "[x ${f(x0)}..${f(x1)}, y ${f(y0)}..${f(y1)}]"

@@ -56,6 +56,16 @@ class DxfLayoutLintTest {
     }
 
     @Test
+    fun longLabelsWithASmallOverlapAreReported() {
+        // The per-side slack is capped at 5 mm: two long labels overlapping by 20 mm must not hide behind
+        // the 8% share of their own length (the crank-leg label case on the scheduled slab sheet).
+        val a = text(0.0, 0.0, "1896.3", 105.0)       // box x 0..390.6
+        val b = text(370.6, 0.0, "138.6", 105.0)       // 20 mm into a
+        val kinds = DxfLayoutLint.lint(dxf(a, b)).map { it.kind }
+        assertEquals(listOf(DxfLayoutLint.Kind.OVERLAP), kinds)
+    }
+
+    @Test
     fun textOutsideTheSheetBorderIsReported() {
         val issues = DxfLayoutLint.lint(dxf(rect(0.0, 0.0, 1000.0, 800.0, "SHEET"), text(950.0, 100.0, "OVER THE EDGE", 40.0)))
         assertEquals(1, issues.size)
