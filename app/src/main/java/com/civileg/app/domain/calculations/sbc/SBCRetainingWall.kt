@@ -114,9 +114,17 @@ class SBCRetainingWall : RetainingWallDesign {
         // ══════════════════════════════════════════════════════════════
         // 2. قوى المقاومة (أوزان المنشأ + التربة)
         // ══════════════════════════════════════════════════════════════
-        val stemW = 0.5 * (tBase + tTop) * H * 25.0
-        val baseW = B * tFooting * 25.0
-        val soilW = heel * (H - tFooting) * gamma
+        // Below the water table each part keeps its buoyant unit weight (concrete 25 - 9.81, soil
+        // gamma - 9.81) - the same effective-stress convention the pressure and passive terms use;
+        // the lever arms do not move.
+        val gammaCSub = 25.0 - 9.81
+        val gammaSoilSub = gamma - 9.81
+        val stemSub = minOf(H, hWater)
+        val baseSub = minOf(tFooting, hWater)
+        val heelSoilSub = minOf(H - tFooting, maxOf(0.0, hWater - tFooting))
+        val stemW = 0.5 * (tBase + tTop) * (25.0 * (H - stemSub) + gammaCSub * stemSub)
+        val baseW = B * (25.0 * (tFooting - baseSub) + gammaCSub * baseSub)
+        val soilW = heel * (gamma * (H - tFooting - heelSoilSub) + gammaSoilSub * heelSoilSub)
         val totalW = stemW + baseW + soilW
 
         // أذرع القوى من مقدمة القاعدة

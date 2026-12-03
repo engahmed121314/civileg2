@@ -70,10 +70,16 @@ class ECPRetainingWall : RetainingWallDesign {
 
         val momentOverturning = paSoil * paHeight + paWater * (hWater / 3.0 + hSoil) + paSurcharge * surchargeHeight
 
-        // Self-weight components (per meter run)
-        val stemWeight = 0.5 * (tBase + tTop) * H * 25.0
-        val baseWeight = B * tFooting * 25.0
-        val soilOnHeel = heel * (H - tFooting) * gamma
+        // Self-weight components (per meter run). Below the water table each part keeps its buoyant
+        // unit weight (concrete 25 - 9.81, soil gamma - 9.81) - the same effective-stress convention
+        // the lateral pressure and passive terms already use; the lever arms do not move.
+        val gammaCSub = 25.0 - 9.81
+        val stemSub = min(H, hWater)
+        val baseSub = min(tFooting, hWater)
+        val heelSoilSub = min(H - tFooting, max(0.0, hWater - tFooting))
+        val stemWeight = 0.5 * (tBase + tTop) * (25.0 * (H - stemSub) + gammaCSub * stemSub)
+        val baseWeight = B * (25.0 * (tFooting - baseSub) + gammaCSub * baseSub)
+        val soilOnHeel = heel * (gamma * (H - tFooting - heelSoilSub) + gammaSub * heelSoilSub)
         val totalWeight = stemWeight + baseWeight + soilOnHeel
 
         // Lever arms from toe
@@ -246,7 +252,7 @@ class ECPRetainingWall : RetainingWallDesign {
             "Cover = ${COVER_EARTH}mm (earth contact)",
             "Min steel = ${"%.4f".format(MIN_STEEL_RATIO)} (${MIN_STEEL_RATIO * 100}%)"
         )
-        if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included")
+        if (hWater > 0) notes.add("Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included; weights below it at buoyant unit weight")
 
         return RetainingWallResult(
             isSafe = isSafe, designCode = DesignCode.ECP,
