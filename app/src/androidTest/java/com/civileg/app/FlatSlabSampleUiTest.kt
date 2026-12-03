@@ -28,6 +28,7 @@ class FlatSlabSampleUiTest {
                 "جدول حصر حديد البلاطة المسطحة")
             k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1-plan"); k.tapClickable(k.L("View All"))
             k.export("1-ecp-default", k.L("PDF Report"))
+            k.export("1-ecp-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
         }
         k.step("1-ar-frames") {
             runCatching {
