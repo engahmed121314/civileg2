@@ -138,16 +138,16 @@ class FlatSlabViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val input = lastInput ?: return null
-        return com.civileg.app.utils.FlatSlabDxfSheet.build(
-            title = "FLAT SLAB ${input.panelType.displayName}",
+        return com.civileg.app.utils.FlatSlabDxfSheet.typicalPanelSheet(
             input = input,
-            result = res,
+            res = res,
             codeLabel = when (lastCode) {
                 DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
                 DesignCode.SBC -> "SBC 304-CR-18"
                 else -> "ECP 203-2025"
             },
-            scheduleSupported = lastCode == DesignCode.ECP
+            concreteLabel = if (lastCode == DesignCode.ECP)
+                "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)"
         )
     }
 
@@ -158,6 +158,12 @@ class FlatSlabViewModel @Inject constructor(
             drawing = buildDxfDrawing(),
             baseName = "FlatSlab",
             scope = viewModelScope,
+            bbsEntries = run {
+                val r = _result.value; val i = lastInput
+                if (r == null || i == null) emptyList() else runCatching {
+                    com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", r, i.lx, i.ly, i.clearCover, i.columnWidth, i.columnDepth, i.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP)
+                }.getOrDefault(emptyList())
+            },
             onComplete = onComplete
         )
     }
@@ -207,13 +213,13 @@ class FlatSlabViewModel @Inject constructor(
                     "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
-                    "Steel Wt" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
+                    "Steel Wt (upper bound)" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%"
                 )
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
-                        name = com.civileg.app.ui.compose.components.localizedCheckNameText(context, it.name), calculated = it.calculated, limit = it.limit,
+                        name = it.name, calculated = it.calculated, limit = it.limit,
                         unit = it.unit, passed = it.passed, informational = it.informational
                     )
                 }

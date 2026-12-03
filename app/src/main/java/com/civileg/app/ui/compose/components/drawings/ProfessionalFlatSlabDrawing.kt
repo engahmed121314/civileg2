@@ -55,6 +55,7 @@ fun ProfessionalFlatSlabDrawing(
     dropThickness: Double = 0.0, // mm (additional thickness below slab, e.g. 50-100mm)
     colStripWidthX: Double = 0.0,
     colStripWidthY: Double = 0.0,
+    punchingPerimeter: Double = 0.0, // mm, engine value; 0 falls back to the h/2 sketch
     colTopRebar: RebarResult,
     colBotRebar: RebarResult,
     midTopRebar: RebarResult,
@@ -75,6 +76,11 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnDepth", columnDepth)
 
     val codeLabel = designCode.version
+    val clauseRef = when (designCode) {
+        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
+        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
+        else -> "ECP 203-2025 §6-2-5"
+    }
     val cfg = drawingDimensionsConfig()
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -109,7 +115,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -119,7 +125,7 @@ fun ProfessionalFlatSlabDrawing(
                 drawFlatSlabPlanView(
                     margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
-                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY,
+                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
@@ -176,7 +182,7 @@ fun ProfessionalFlatSlabDrawing(
                 drawFlatSlabPlanView(
                     margin, topY + 12f, halfW, topH - 16f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
-                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY,
+                    dropSizeX, dropSizeY, colStripWidthX, colStripWidthY, punchingPerimeter, panelType,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     panelFill, panelStroke, columnFill, columnStroke,
                     dropFill, dropStroke, colStripColor, midStripColor,
@@ -246,22 +252,24 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
+    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
-    drawTextAnnotated(
-        "FLAT SLAB STRUCTURAL DETAIL — ${panelType.displayName.uppercase()} PANEL  |  $codeLabel",
-        W / 2f, cfg.headerHeight * 0.65f,
-        textColor, cfg.headerTextSize, center = true, bold = true
-    )
+    // displayName already ends in "Panel"; shrink the title if it would clip the canvas edges.
+    val title = "FLAT SLAB STRUCTURAL DETAIL — ${panelType.displayName.uppercase()}  |  $codeLabel"
+    val titleSize = run {
+        val est = title.length * cfg.headerTextSize * 0.62f
+        if (est > W * 0.94f) cfg.headerTextSize * (W * 0.94f) / est else cfg.headerTextSize
+    }
+    drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED (method not applicable)" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
+    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per ECP 203 §6 / ACI 318 §13  •  $statusTxt",
-        W / 2f, cfg.headerHeight * 0.90f,
+        "Direct Design Method per $clauseRef  •  $statusTxt",
+        W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )
 }
@@ -274,6 +282,7 @@ private fun DrawScope.drawFlatSlabPlanView(
     left: Float, top: Float, width: Float, height: Float,
     lx: Double, ly: Double, slabThickness: Double, columnWidth: Double, columnDepth: Double,
     dropSizeX: Double, dropSizeY: Double, colStripWidthX: Double, colStripWidthY: Double,
+    punchingPerimeter: Double, panelType: PanelType,
     colTopRebar: RebarResult, colBotRebar: RebarResult,
     midTopRebar: RebarResult, midBotRebar: RebarResult,
     panelFill: Color, panelStroke: Color, columnFill: Color, columnStroke: Color,
@@ -308,39 +317,52 @@ private fun DrawScope.drawFlatSlabPlanView(
     val dropXPx = (dropSizeX / 1000.0 * scaleX).toFloat()
     val dropYPx = (dropSizeY / 1000.0 * scaleY).toFloat()
 
-    val cStripXPx = if (colStripWidthX > 0) (colStripWidthX / 1000.0 * scaleX).toFloat() else panelW * 0.5f
-    val cStripYPx = if (colStripWidthY > 0) (colStripWidthY / 1000.0 * scaleY).toFloat() else panelH * 0.5f
+    // The designed column sits per panelType (edge/corner: its centreline lies on the panel edge,
+    // the same convention as the DXF sheet). Strip bands centre on the column axis, clipped to the
+    // panel. CS-X bars run along X, so the CS-X band's width is measured ALONG Y (and CS-Y along X).
+    val colCx = when (panelType) {
+        PanelType.INTERIOR -> panelX + panelW / 2f
+        PanelType.EDGE, PanelType.CORNER -> panelX
+    }
+    val colCy = when (panelType) {
+        PanelType.INTERIOR, PanelType.EDGE -> panelY + panelH / 2f
+        PanelType.CORNER -> panelY
+    }
+    val cStripXBandPx = if (colStripWidthX > 0) (colStripWidthX / 1000.0 * scaleY).toFloat() else panelH * 0.5f
+    val cStripYBandPx = if (colStripWidthY > 0) (colStripWidthY / 1000.0 * scaleX).toFloat() else panelW * 0.5f
 
     // Panel background
     drawRect(color = panelFill, topLeft = Offset(panelX, panelY), size = Size(panelW, panelH))
     drawRect(color = panelStroke, topLeft = Offset(panelX, panelY), size = Size(panelW, panelH),
         style = Stroke(2f))
 
-    // ── Strip boundaries (dashed) ─────────────────────────────────────────
+    // ── Strip boundaries (dashed), centred on the column axis ─────────────
     val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), 0f)
 
-    // Column strip X boundaries
-    val csLeftX = panelX + (panelW - cStripXPx) / 2f
-    val csRightX = csLeftX + cStripXPx
-    drawLine(colStripColor, Offset(csLeftX, panelY), Offset(csLeftX, panelY + panelH), 1.5f, pathEffect = dash)
-    drawLine(colStripColor, Offset(csRightX, panelY), Offset(csRightX, panelY + panelH), 1.5f, pathEffect = dash)
+    // CS-X band: horizontal, width measured along Y
+    val csTopY = (colCy - cStripXBandPx / 2f).coerceAtLeast(panelY)
+    val csBotY = (colCy + cStripXBandPx / 2f).coerceAtMost(panelY + panelH)
+    if (csTopY > panelY + 1f) drawLine(colStripColor, Offset(panelX, csTopY), Offset(panelX + panelW, csTopY), 1.5f, pathEffect = dash)
+    if (csBotY < panelY + panelH - 1f) drawLine(colStripColor, Offset(panelX, csBotY), Offset(panelX + panelW, csBotY), 1.5f, pathEffect = dash)
 
-    // Column strip Y boundaries
-    val csTopY = panelY + (panelH - cStripYPx) / 2f
-    val csBotY = csTopY + cStripYPx
-    drawLine(colStripColor, Offset(panelX, csTopY), Offset(panelX + panelW, csTopY), 1.5f, pathEffect = dash)
-    drawLine(colStripColor, Offset(panelX, csBotY), Offset(panelX + panelW, csBotY), 1.5f, pathEffect = dash)
+    // CS-Y band: vertical, width measured along X
+    val csLeftX = (colCx - cStripYBandPx / 2f).coerceAtLeast(panelX)
+    val csRightX = (colCx + cStripYBandPx / 2f).coerceAtMost(panelX + panelW)
+    if (csLeftX > panelX + 1f) drawLine(colStripColor, Offset(csLeftX, panelY), Offset(csLeftX, panelY + panelH), 1.5f, pathEffect = dash)
+    if (csRightX < panelX + panelW - 1f) drawLine(colStripColor, Offset(csRightX, panelY), Offset(csRightX, panelY + panelH), 1.5f, pathEffect = dash)
 
-    // Strip labels
-    drawTextAnnotated("Column Strip", panelX + panelW / 2f, panelY + 14f,
-        colStripColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
-    drawTextAnnotated("Mid Strip", csLeftX / 2f + panelX / 2f, panelY + panelH / 2f,
+    // Strip labels, inside their bands
+    drawTextAnnotated("Column Strip X", panelX + 6f, csTopY + 12f,
+        colStripColor, cfg.annotationTextSmall * 0.85f, center = false, bold = true)
+    drawTextAnnotated("Column Strip Y", csLeftX + 4f, panelY + 14f,
+        colStripColor, cfg.annotationTextSmall * 0.85f, center = false, bold = true)
+    drawTextAnnotated("Mid Strip", panelX + panelW - 30f, panelY + panelH - 10f,
         midStripColor, cfg.annotationTextSmall * 0.85f, center = true)
 
-    // ── Drop panel (if present) ───────────────────────────────────────────
+    // ── Drop panel (if present), centred on the column ────────────────────
     if (dropXPx > 0 && dropYPx > 0) {
-        val dropX = panelX + (panelW - dropXPx) / 2f
-        val dropY = panelY + (panelH - dropYPx) / 2f
+        val dropX = colCx - dropXPx / 2f
+        val dropY = colCy - dropYPx / 2f
         drawRect(color = dropFill, topLeft = Offset(dropX, dropY), size = Size(dropXPx, dropYPx))
         drawRect(color = dropStroke, topLeft = Offset(dropX, dropY), size = Size(dropXPx, dropYPx),
             style = Stroke(1.5f))
@@ -348,45 +370,39 @@ private fun DrawScope.drawFlatSlabPlanView(
             textColor, cfg.annotationTextSmall * 0.75f, center = true)
     }
 
-    // ── Punching shear critical perimeter bo (d/2 from column face) ────────
-    val dOffset = ((slabThickness * 0.5) / 1000.0 * scaleX).toFloat().coerceIn(6f, 25f)
-    val punchW = colWPx + 2 * dOffset
-    val punchH = colDPx + 2 * dOffset
-    val punchX = panelX + (panelW - punchW) / 2f
-    val punchY = panelY + (panelH - punchH) / 2f
+    // ── Punching shear critical perimeter (d/2 from the column face) ───────
+    // Engine perimeter when supplied (bo = 2(cw+cd) + 8 x off), else the h/2 sketch.
+    val offMm = if (punchingPerimeter > 2.0 * (columnWidth + columnDepth))
+        (punchingPerimeter - 2.0 * (columnWidth + columnDepth)) / 8.0 else slabThickness * 0.5
+    val dOffsetX = (offMm / 1000.0 * scaleX).toFloat().coerceIn(6f, 25f)
+    val dOffsetY = (offMm / 1000.0 * scaleY).toFloat().coerceIn(6f, 25f)
+    val punchW = colWPx + 2 * dOffsetX
+    val punchH = colDPx + 2 * dOffsetY
+    val punchX = colCx - punchW / 2f
+    val punchY = colCy - punchH / 2f
 
     drawRect(color = shearPerimColor, topLeft = Offset(punchX, punchY), size = Size(punchW, punchH),
         style = Stroke(1.8f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3f), 0f)))
     drawTextAnnotated("bo (d/2)", punchX + punchW + 4f, punchY + punchH / 2f,
         shearPerimColor, cfg.annotationTextSmall * 0.8f, bold = true)
 
-    // ── Columns at 4 corners of the panel ─────────────────────────────────
-    val colCoords = listOf(
-        Offset(panelX, panelY),
-        Offset(panelX + panelW - colWPx, panelY),
-        Offset(panelX, panelY + panelH - colDPx),
-        Offset(panelX + panelW - colWPx, panelY + panelH - colDPx),
-        // Central column
-        Offset(panelX + (panelW - colWPx) / 2f, panelY + (panelH - colDPx) / 2f)
-    )
-    colCoords.forEach { pos ->
-        drawRect(color = columnFill, topLeft = pos, size = Size(colWPx, colDPx))
-        drawRect(color = columnStroke, topLeft = pos, size = Size(colWPx, colDPx), style = Stroke(1.5f))
-        // Hatch lines inside column
-        drawLine(columnStroke, Offset(pos.x, pos.y), Offset(pos.x + colWPx, pos.y + colDPx), 1f)
-        drawLine(columnStroke, Offset(pos.x + colWPx, pos.y), Offset(pos.x, pos.y + colDPx), 1f)
-    }
+    // ── The designed column, in position per panelType ────────────────────
+    val colPos = Offset(colCx - colWPx / 2f, colCy - colDPx / 2f)
+    drawRect(color = columnFill, topLeft = colPos, size = Size(colWPx, colDPx))
+    drawRect(color = columnStroke, topLeft = colPos, size = Size(colWPx, colDPx), style = Stroke(1.5f))
+    drawLine(columnStroke, Offset(colPos.x, colPos.y), Offset(colPos.x + colWPx, colPos.y + colDPx), 1f)
+    drawLine(columnStroke, Offset(colPos.x + colWPx, colPos.y), Offset(colPos.x, colPos.y + colDPx), 1f)
 
-    // ── Reinforcement callouts in strips ───────────────────────────────────
-    val cy = panelY + panelH / 2f
-    drawTextAnnotated("Top: ${colTopRebar.barString}", panelX + panelW / 2f, cy - 16f,
+    // ── Reinforcement callouts: column strip in its band, middle strip outside it ──
+    val cy = (csTopY + csBotY) / 2f
+    drawTextAnnotated("Top: ${colTopRebar.barString}", colCx, punchY - 8f,
         topBarColor, cfg.annotationTextSmall, center = true, bold = true)
-    drawTextAnnotated("Bot: ${colBotRebar.barString}", panelX + panelW / 2f, cy + 4f,
+    drawTextAnnotated("Bot: ${colBotRebar.barString}", colCx, punchY + punchH + 16f,
         botBarColor, cfg.annotationTextSmall, center = true, bold = true)
 
     if (midBotRebar.spacing > 0) {
-        val mx = (panelX + csLeftX) / 2f
-        drawTextAnnotated("B: ${midBotRebar.barString}", mx, cy,
+        val my = if (colCy - cStripXBandPx / 2f > panelY + 20f) (panelY + csTopY) / 2f else (csBotY + panelY + panelH) / 2f
+        drawTextAnnotated("B: ${midBotRebar.barString}", panelX + panelW / 2f, my,
             botBarColor.copy(alpha = 0.8f), cfg.annotationTextSmall * 0.85f, center = true)
     }
 
