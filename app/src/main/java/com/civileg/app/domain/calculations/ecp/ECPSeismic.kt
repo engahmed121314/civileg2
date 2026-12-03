@@ -29,12 +29,12 @@ import kotlin.math.*
  *    الطيف التصميمي Sd يتضمن الاختزال بـ R أصلاً. الحد هو H/500 (الطرف المحافظ من H/500→H/600).
  */
 class ECPSeismic(
-    /** Ct of T1 = Ct × H^0.75 by structural system (the lecture notes). Default: RC moment frames. */
+    /** Ct of T1 = Ct × H^0.75 by structural system (ECP 201-2012). Default: RC moment frames. */
     private val ct: Double = 0.075,
     /**
      * Number of storeys above foundation. lambda = 0.85 applies only for T1 < 2TC AND more than
      * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
-     * the lecture notes show only the period test). null = unknown: lambda = 1.00 (conservative).
+     * ECP 201-2012 shows only the period test). null = unknown: lambda = 1.00 (conservative).
      */
     private val storeys: Int? = null
 ) : SeismicDesign {
@@ -71,7 +71,7 @@ class ECPSeismic(
     private fun soilParams(soilType: SoilType): SoilParameters =
         SOIL_PARAMS[soilType]
             ?: throw IllegalArgumentException(
-                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, the lecture notes); " +
+                "ECP 201 defines subsoil classes A to D only (Type 1 spectrum, ECP 201-2012); " +
                     "class E has no ECP parameters / الكود المصري يعرف فئات التربة A إلى D فقط"
             )
 
