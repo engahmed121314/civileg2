@@ -27,6 +27,9 @@ class FlatSlabSampleUiTest {
                 "10.06", "30.00", "Punching, concrete only (Eq 4-46): studs required", "Punching shear with studs (Eq 4-47)",
                 "جدول حصر حديد البلاطة المسطحة")
             k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1-plan"); k.tapClickable(k.L("View All"))
+            // Drawing frame: only after the English page is up (PDF Report) and the View All chip is on screen.
+            k.waitVisible(k.L("PDF Report")); k.scrollTo(k.L("View All")); rule.waitForIdle(); android.os.SystemClock.sleep(1000)
+            k.shot("1-drawing-viewall-en")
             k.export("1-ecp-default", k.L("PDF Report"))
             k.export("1-ecp-dxf", hasText("DXF"), ext = "dxf", waitMs = 30000)
         }
@@ -39,6 +42,8 @@ class FlatSlabSampleUiTest {
                 k.waitVisible(k.L("Flat Slab Calculation Steps"), 30000)
                 k.toTop(); k.shot("1-ar-viewall"); k.dump("1-ar-result")
                 k.tapClickable((k.L("Plan View") or hasText("مسقط أفقي"))); k.shot("1-ar-plan")
+                k.tapClickable(k.L("View All")); k.scrollTo(k.L("View All")); rule.waitForIdle(); android.os.SystemClock.sleep(1000)
+                k.shot("1-ar-drawing-viewall")
             }
             rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList()) }
             rule.activityRule.scenario.recreate(); rule.waitForIdle()
