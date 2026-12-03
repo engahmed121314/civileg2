@@ -35,6 +35,7 @@ import com.civileg.app.ui.compose.components.common.BoqTableCard
 import com.civileg.app.domain.calculations.utils.BoqEstimator
 import com.civileg.app.ui.compose.components.common.CalculationStepsCard
 import com.civileg.app.ui.compose.components.drawings.InteractiveDrawingScreen
+import com.civileg.app.ui.compose.components.drawings.ProfessionalFlatSlabDrawing
 import com.civileg.app.ui.compose.components.drawings.flatSlabDrawingSummary
 import com.civileg.app.domain.calculations.utils.BbsGenerator
 import com.civileg.app.viewmodel.FlatSlabViewModel
@@ -56,7 +57,6 @@ import com.civileg.app.ui.theme.onColorFor
 @Composable
 fun FlatSlabScreen(
     viewModel: FlatSlabViewModel = hiltViewModel(),
-    projectViewModel: com.civileg.app.viewmodel.ProjectViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
     val pdfCaptureLayer = ComposeDrawingCaptureUtil.rememberDrawingCaptureLayer()
@@ -85,12 +85,6 @@ fun FlatSlabScreen(
     var liveLoad by remember { mutableStateOf("3.0") }
     var floorFinish by remember { mutableStateOf("2.0") }
     var clearCover by remember { mutableStateOf("25") }
-    // Optional unit prices typed by the user. Empty = unpriced; there is no built-in rate.
-    var priceConcrete by remember { mutableStateOf("") }
-    var priceSteel by remember { mutableStateOf("") }
-    val pConc = priceConcrete.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
-    val pSteel = priceSteel.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
-    LaunchedEffect(pConc, pSteel) { viewModel.setUnitPrices(pConc, pSteel) }
     var showDropInputs by remember { mutableStateOf(false) }
     // An edited input makes the shown result stale: drop it so it cannot be read, exported or saved as the new case.
     LaunchedEffect(panelType, designMethod, designCode, lx, ly, slabThickness, dropThickness, dropSizeX, dropSizeY, columnWidth, columnDepth, fcu, fy, liveLoad, floorFinish, clearCover, showDropInputs) { viewModel.clearResult() }
@@ -99,52 +93,6 @@ fun FlatSlabScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
     val isExporting by viewModel.isExporting.observeAsState(false)
     val errorMsg by viewModel.error.observeAsState()
-
-    // Save to a project: same dialog pattern as the footing page.
-    val projects by projectViewModel.allProjects.observeAsState(emptyList())
-    var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
-    val defaultDesignName = stringResource(R.string.home_flat_slab)
-    var designName by remember { mutableStateOf(defaultDesignName) }
-    LaunchedEffect(showSaveDialog, projects) {
-        if (showSaveDialog && projects.isNotEmpty() && projects.none { it.id == selectedProjectId }) selectedProjectId = projects.first().id
-    }
-    if (showSaveDialog) {
-        AlertDialog(
-            onDismissRequest = { showSaveDialog = false },
-            title = { AppText(stringResource(R.string.save_design_in_project)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = designName, onValueChange = { designName = it },
-                        label = { AppText(stringResource(R.string.home_flat_slab)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    AppText(stringResource(R.string.select_project), style = MaterialTheme.typography.labelMedium)
-                    if (projects.isEmpty()) {
-                        AppText(stringResource(R.string.no_projects_available), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        projects.forEach { project ->
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = selectedProjectId == project.id, onClick = { selectedProjectId = project.id })
-                                AppText(project.name, modifier = Modifier.padding(start = 8.dp))
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                AppButton(
-                    label = stringResource(R.string.save), fillMaxWidth = false,
-                    enabled = selectedProjectId != -1L && designName.isNotBlank(),
-                    onClick = { viewModel.saveDesign(selectedProjectId, designName.trim()); showSaveDialog = false }
-                )
-            },
-            dismissButton = {
-                AppButton(label = stringResource(R.string.cancel), onClick = { showSaveDialog = false }, style = AppButtonStyle.Text, fillMaxWidth = false)
-            }
-        )
-    }
 
     // Show errors via Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
@@ -339,13 +287,6 @@ item {
                     )
                 }
 
-                item {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PremiumInputField(priceConcrete, stringResource(R.string.slab_price_concrete), { priceConcrete = it }, modifier = Modifier.weight(1f))
-                        PremiumInputField(priceSteel, stringResource(R.string.slab_price_steel), { priceSteel = it }, modifier = Modifier.weight(1f))
-                    }
-                }
-
                 // ── Calculate Button ──────────────────────────────────
                 item {
                     AppButton(
@@ -443,7 +384,6 @@ item {
                                 result = res,
                                 lxMm = (lx.toDoubleOrNull() ?: 6.0) * 1000.0,
                                 lyMm = (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                coverMm = clearCover.toDoubleOrNull() ?: 25.0,
                                 columnWidthMm = columnWidth.toDoubleOrNull() ?: 400.0,
                                 columnDepthMm = columnDepth.toDoubleOrNull() ?: 400.0,
                                 hasDrop = showDropInputs && (dropSizeX.toDoubleOrNull() ?: 0.0) > 0.0,
@@ -469,25 +409,11 @@ item {
                                 res,
                                 lx.toDoubleOrNull() ?: 6.0,
                                 ly.toDoubleOrNull() ?: 7.5,
-                                "FS1",
-                                if (designCode == "ECP") com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(
-                                    res, (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    clearCover.toDoubleOrNull() ?: 25.0, columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0) else null
+                                "FS1"
                             )
                         }.getOrDefault(emptyList())
                         if (boqRows.isNotEmpty()) {
                             item { BoqTableCard(boqRows, title = stringResource(R.string.fs_boq_title)) }
-                            item {
-                                val kg = if (designCode == "ECP") com.civileg.app.domain.calculations.utils.FlatSlabDetailing.scheduleSteelKg(
-                                    res, (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
-                                    clearCover.toDoubleOrNull() ?: 25.0, columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0) else null
-                                val cost = BoqEstimator.flatSlabCost(res.concreteVolumePerPanel, kg, pConc, pSteel)
-                                AppText(
-                                    if (cost != null) stringResource(R.string.slab_cost_label) + ": " + String.format(java.util.Locale.US, "%,.2f", cost)
-                                    else stringResource(R.string.slab_cost_enter_prices),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
-                                )
-                            }
                         }
                     }
 
@@ -637,29 +563,107 @@ item {
 
                     // Drawing
                     item {
+                        var selectedViewMode by remember { mutableStateOf(0) }
                         val drawingHeight = if (config.smallestScreenWidthDp >= 600) 580 else 480
+                        val flatSlabBbsEntries = remember(res, designCode) {
+                            runCatching {
+                                BbsGenerator.generateFlatSlabBbs(
+                                    "FS1", res,
+                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    clearCover.toDoubleOrNull() ?: 25.0,
+                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
+                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
+                                    sourceSupported = designCode == "ECP"
+                                )
+                            }.getOrDefault(emptyList())
+                        }
+
                         InteractiveDrawingScreen(
                             onExportDxf = { viewModel.exportToDxf(context) },
                             title = stringResource(R.string.fs_title),
                             subtitle = stringResource(R.string.fs_panel_plan_subtitle),
                             drawingHeightDp = drawingHeight,
+                            viewModes = listOf(stringResource(R.string.view_all), stringResource(R.string.slab_view_plan), stringResource(R.string.fs_view_sec_a), stringResource(R.string.fs_view_sec_b), stringResource(R.string.fs_view_bbs)),
+                            selectedViewMode = selectedViewMode,
+                            onViewModeChanged = { selectedViewMode = it },
                             drawingContent = {
-                                val sheet = remember(res) { viewModel.buildDxfDrawing() }
-                                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                                ProfessionalFlatSlabDrawing(
+                                    lx = lx.toDoubleOrNull() ?: 6.0,
+                                    ly = ly.toDoubleOrNull() ?: 7.5,
+                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
+                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
+                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
+                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    colStripWidthX = res.columnStripWidthX,
+                                    colStripWidthY = res.columnStripWidthY,
+                                    punchingPerimeter = res.punchingPerimeter,
+                                    colTopRebar = res.columnStripTopRebar,
+                                    colBotRebar = res.columnStripBotRebar,
+                                    midTopRebar = res.middleStripTopRebar,
+                                    midBotRebar = res.middleStripBotRebar,
+                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
+                                    designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
+                                    bbsEntries = flatSlabBbsEntries,
+                                    viewMode = selectedViewMode,
+                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
+                                        // On the sheet, STEEL reads as the scheduled total so it matches the BBS
+                                        // table beside it and the PDF BOQ. When the schedule is withheld the
+                                        // engine upper bound stays, as in the PDF's "(upper bound)" row.
+                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         )
                     }
 
                     // Invisible capture layer for PDF export
                     item {
+                        val flatSlabBbsEntries = remember(res, designCode) {
+                            runCatching {
+                                BbsGenerator.generateFlatSlabBbs(
+                                    "FS1", res,
+                                    (lx.toDoubleOrNull() ?: 6.0) * 1000.0, (ly.toDoubleOrNull() ?: 7.5) * 1000.0,
+                                    clearCover.toDoubleOrNull() ?: 25.0,
+                                    columnWidth.toDoubleOrNull() ?: 400.0, columnDepth.toDoubleOrNull() ?: 400.0,
+                                    showDropInputs && (dropThickness.toDoubleOrNull() ?: 0.0) > 0.0,
+                                    sourceSupported = designCode == "ECP"
+                                )
+                            }.getOrDefault(emptyList())
+                        }
                         ComposeDrawingCaptureUtil.DrawingCaptureArea(
                             captureLayer = pdfCaptureLayer,
                             widthPx = screenWidthPx,
                             heightPx = screenHeightPx
                         ) {
                             Box(modifier = Modifier.background(Color(0xFF1A1A2E))) {
-                                val sheet = remember(res) { viewModel.buildDxfDrawing() }
-                                if (sheet != null) com.civileg.app.ui.compose.components.drawings.DxfSheetView(sheet, Modifier.fillMaxSize())
+                                ProfessionalFlatSlabDrawing(
+                                    lx = lx.toDoubleOrNull() ?: 6.0,
+                                    ly = ly.toDoubleOrNull() ?: 7.5,
+                                    slabThickness = slabThickness.toDoubleOrNull() ?: 250.0,
+                                    columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
+                                    columnDepth = columnDepth.toDoubleOrNull() ?: 400.0,
+                                    dropSizeX = if (showDropInputs) (dropSizeX.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    dropSizeY = if (showDropInputs) (dropSizeY.toDoubleOrNull() ?: 0.0) else 0.0,
+                                    colStripWidthX = res.columnStripWidthX,
+                                    colStripWidthY = res.columnStripWidthY,
+                                    punchingPerimeter = res.punchingPerimeter,
+                                    colTopRebar = res.columnStripTopRebar,
+                                    colBotRebar = res.columnStripBotRebar,
+                                    midTopRebar = res.middleStripTopRebar,
+                                    midBotRebar = res.middleStripBotRebar,
+                                    isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
+                                    designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
+                                    bbsEntries = flatSlabBbsEntries,
+                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
+                                        // On the sheet, STEEL reads as the scheduled total so it matches the BBS
+                                        // table beside it and the PDF BOQ. When the schedule is withheld the
+                                        // engine upper bound stays, as in the PDF's "(upper bound)" row.
+                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }
@@ -681,7 +685,7 @@ item {
                                     viewModel.exportToPdf(context) {}
                                 }
                             },
-                            onSave = { showSaveDialog = true }, isExporting = isExporting
+                            onSave = {}, isExporting = isExporting
                         )
                     }
 

@@ -536,7 +536,7 @@ class DxfExporter {
             layer = "0_BBS_TABLE",
             closed = true
         )
-        addText(x + 50.0, y + rowHeight * 0.3, "BAR BENDING SCHEDULE (BBS)", 220.0, "0_BBS_TABLE")
+        addText(x + 50.0, y + rowHeight * 0.25, "BAR BENDING SCHEDULE (BBS)", 210.0, "0_BBS_TABLE")
         y -= rowHeight
 
         val headers = listOf("Member", "Bar Mark", "Dia (mm)", "Shape", "Qty", "Length/bar (mm)", "Total (kg)")

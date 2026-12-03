@@ -138,18 +138,41 @@ class FlatSlabViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val input = lastInput ?: return null
-        return com.civileg.app.utils.FlatSlabDxfSheet.build(
-            title = "FLAT SLAB ${input.panelType.displayName}",
+        return buildDxfDrawing(flatSlabBbsEntries(res, input))
+    }
+
+    /** Same drawing with the schedule rows already computed, so an export runs the detailing once. */
+    private fun buildDxfDrawing(
+        bbsEntries: List<com.civileg.app.domain.calculations.utils.BbsEntry>
+    ): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        val input = lastInput ?: return null
+        return com.civileg.app.utils.FlatSlabDxfSheet.typicalPanelSheet(
             input = input,
-            result = res,
+            res = res,
             codeLabel = when (lastCode) {
                 DesignCode.ACI -> "ACI 318-14 from SBC 304-CR-18 text"
                 DesignCode.SBC -> "SBC 304-CR-18"
                 else -> "ECP 203-2025"
             },
-            scheduleSupported = lastCode == DesignCode.ECP
+            concreteLabel = if (lastCode == DesignCode.ECP)
+                "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)",
+            // The schedule is part of the sheet, so the DXF file, the PDF drawing page and the
+            // app's DXF view all show it. DxfExporter's appended block is not used here.
+            bbsEntries = bbsEntries
         )
     }
+
+    /** Real schedule rows from BbsGenerator; empty when the code's bar-length rules are not implemented. */
+    private fun flatSlabBbsEntries(
+        res: com.civileg.app.domain.FlatSlabResult,
+        input: FlatSlabInput
+    ): List<com.civileg.app.domain.calculations.utils.BbsEntry> = runCatching {
+        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs(
+            "FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth,
+            input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP
+        )
+    }.getOrDefault(emptyList())
 
     /** Export just the CAD drawing (no PDF) for the current design. */
     fun exportToDxf(context: android.content.Context, onComplete: (java.io.File?) -> Unit = {}) {
@@ -158,6 +181,9 @@ class FlatSlabViewModel @Inject constructor(
             drawing = buildDxfDrawing(),
             baseName = "FlatSlab",
             scope = viewModelScope,
+            // The schedule is drawn on the sheet itself (FlatSlabDxfSheet), so the exporter must
+            // not append a second copy below the border.
+            bbsEntries = emptyList(),
             onComplete = onComplete
         )
     }
@@ -207,18 +233,28 @@ class FlatSlabViewModel @Inject constructor(
                     "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
-                    "Steel Wt" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
+                    "Steel Wt (upper bound)" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%"
                 )
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
-                        name = com.civileg.app.ui.compose.components.localizedCheckNameText(context, it.name), calculated = it.calculated, limit = it.limit,
+                        name = it.name, calculated = it.calculated, limit = it.limit,
                         unit = it.unit, passed = it.passed, informational = it.informational
                     )
-                }
+                } + listOfNotNull(res.notAssessedReasonEn?.let {
+                    // Spell the unassessed item out in English right under the banner: a NOT ASSESSED
+                    // row with no invented numbers (the table prints "---" for NaN). It never counts
+                    // as a failure or a pass in the banner logic.
+                    GenericSafetyCheck(
+                        name = it, calculated = Double.NaN, limit = Double.NaN,
+                        unit = "", passed = false, notAssessed = true
+                    )
+                })
 
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: runCatching {
+                // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
+                val bbsEntries = flatSlabBbsEntries(res, input)
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
                         spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
@@ -245,9 +281,7 @@ class FlatSlabViewModel @Inject constructor(
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
                         res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
-                    bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP)
-                    }.getOrDefault(emptyList()),
+                    bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath

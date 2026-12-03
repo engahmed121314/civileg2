@@ -11,7 +11,6 @@ import com.civileg.app.domain.calculations.base.FlatSlabDesign.DeflectionResult
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.MomentCoefficients
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.PunchingShearResult
 import com.civileg.app.domain.calculations.base.FlatSlabDesign.ReinforcementDesign
-import com.civileg.app.domain.entities.CodeReference
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.max
 
@@ -27,7 +26,7 @@ class SBCFlatSlab : FlatSlabDesign {
 
     private val core = FlatSlab318Core(
         code = "SBC 304-CR-18", designCode = DesignCode.SBC,
-        codeRef = CodeReference.SBC.SLAB_TWO_WAY + fsT(" | SBC 304-CR-18 بلاطة ذات اتجاهين، أرقام البنود كما في ACI 318-14 (8.10 DDM، 22.6 الثقب، 24.2 الترخيم)", " | SBC 304-CR-18 two-way slab, clause numbers as ACI 318-14 (8.10 DDM, 22.6 punching, 24.2 deflection)"),
+        codeRef = fsT("SBC 304-CR-18 بلاطة ذات اتجاهين، أرقام البنود كما في ACI 318-14 (8.10 DDM، 22.6 الثقب، 24.2 الترخيم)", "SBC 304-CR-18 two-way slab, clause numbers as ACI 318-14 (8.10 DDM, 22.6 punching, 24.2 deflection)"),
         unitWeight = 25.0, gammaDead = 1.4, gammaLive = 1.7,
         loadNote = fsT("الأحمال: U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1 b)؛ التركيبة 1.2D + 1.6L مسموحة فقط مع إشراف خاص (note 1) ولم تُفترض. الوزن الذاتي 25 kN/m3 افتراض من التطبيق وغير مطبوع في النص", "Loads: U = 1.4D + 1.7L (SBC 304-CR-18 Table 5.3.1 b); 1.2D + 1.6L is allowed only with special inspection (note 1), not assumed. Self-weight 25 kN/m3 is the app assumption, not printed in the text")
     )

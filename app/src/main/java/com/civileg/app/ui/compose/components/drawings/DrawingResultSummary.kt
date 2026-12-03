@@ -47,7 +47,7 @@ data class DrawingResultSummary(
     val safetyLabel: String get() = if (listedChecksFailed) "FAIL" else if (acceptanceIncomplete) "UNVERIFIED" else if (isSafe) "PASS" else "FAIL"
 
     /** Number of failed safety checks */
-    val failedCheckCount: Int get() = safetyChecks.count { !it.passed && !it.notAssessed }
+    val failedCheckCount: Int get() = safetyChecks.count { !it.passed && !it.notAssessed && !it.informational }
     val notAssessedCheckCount: Int get() = safetyChecks.count { it.notAssessed }
 
     /** Formatted punching shear status */
