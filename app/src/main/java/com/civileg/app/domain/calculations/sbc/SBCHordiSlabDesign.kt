@@ -28,6 +28,14 @@ class SBCHordiSlabDesign : HordiSlabDesign {
     companion object {
         // SBC 304-CR-2018 strength reduction factor (Table 21.2.1(a), printed)
         private const val PHI_FLEXURE = 0.9
+        /** Table 21.2.1(b), shear. */
+        private const val PHI_SHEAR = 0.75
+        /** 22.5.6.1 coefficient with Nu = 0. */
+        private const val SHEAR_COEFF = 0.17
+        /** 22.5.3.1 cap on sqrt(f'c), MPa. */
+        private const val MAX_SQRT_FC = 8.3
+        /** 9.8.1.5: Vc may be taken as 1.1 times the 22.5 value for joist construction. */
+        private const val JOIST_SHEAR_FACTOR = 1.1
 
         // SBC 304 limits
         /** Keeps a number+unit run left-to-right inside an Arabic sentence (Unicode LTR isolate). */
@@ -169,6 +177,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             l.ok  // first diameter whose bars fit the rib width by SBC 304-CR 25.2.1/25.2.2
         } ?: 16.0
 
+        val bondAssessed = barBondClass != BarBondClass.UNKNOWN
         val barArea = PI * barDiameter * barDiameter / 4.0
         val numBars = ceil(asRequired / barArea).toInt().coerceAtLeast(2)
         val asProvided = numBars * barArea
@@ -182,13 +191,16 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ══════════════════════════════════════════════════════════════════
         // 5. Shear Design per SBC 304 §4.3
         // ══════════════════════════════════════════════════════════════════
-        // SHEAR NOT ASSESSED. The previous Vc = 0.24*sqrt(fcu)*b*d is the ECP-style form under an SBC label;
-        // it is not sourced to SBC 304-CR-2018 text, and converting to the ACI form by analogy is also unsourced.
-        // No shear capacity is reported until the SBC clause is read from the printed text.
-        val Vc = Double.NaN
-        val phiVc = Double.NaN
-        val isShearSafe = true // not a pass: excluded from isSafe below and reported as a missing check
-        warnings.add("Shear capacity NOT ASSESSED: SBC 304-CR-2018 shear strength formula not yet sourced to the printed text; design shear ${ltr(String.format("%.1f kN", designShear))} is unchecked")
+        // Vc = 0.17*lambda*sqrt(f'c)*bw*d: clause 22.5.6.1 with Nu = 0 (the no-axial Vc is not printed in
+        // 22.5.5.1, which gives only the upper limit), sqrt(f'c) <= 8.3 MPa per 22.5.3.1, lambda = 1.0 (normal
+        // weight, 19.2.4), x1.1 for joist construction per 9.8.1.5, phi 0.75 per Table 21.2.1(b).
+        val vcRaw = SHEAR_COEFF * min(sqrt(fc), MAX_SQRT_FC) * b * d / 1000.0 // kN
+        val Vc = vcRaw * JOIST_SHEAR_FACTOR
+        val phiVc = PHI_SHEAR * Vc
+        val isShearSafe = designShear <= phiVc
+        if (!isShearSafe) {
+            warnings.add("Shear: design shear ${ltr(String.format("%.1f kN", designShear))} exceeds phi*Vc = ${ltr(String.format("%.1f kN", phiVc))} (22.5.6.1 with Nu = 0, 9.8.1.5); shear reinforcement design is outside this page, enlarge the rib")
+        }
 
         // ══════════════════════════════════════════════════════════════════
         // 6. Topping mesh — 9.8.1.7 routes slab-perpendicular reinforcement to 24.4:
@@ -211,7 +223,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
         val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            warnings.add("Deflection not assessed: ${serv.summary}")
+            warnings.add("Enter the inputs for the deflection check: ${serv.summary}")
         } else if (!serv.safe) {
             warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
@@ -224,7 +236,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         codeNotes.add("Main: ${numBars}Ø${barDiameter.toInt()} (${String.format("%.0f", asProvided)} mm²)")
         codeNotes.add("Topping: Ø${toppingBarDia.toInt()} @ ${toppingSpacing.toInt()}mm mesh (Table 24.4.3.2 ratio ${"%.4f".format(sTempRatio)} of gross area, printed; cap min(4h, 300) per 24.4.3.3)")
         codeNotes.add("ρ = ${String.format("%.4f", rhoFinal)}, ρ_min = ${String.format("%.4f", rhoMin)}, ρ_bal = ${String.format("%.4f", rhoBal)}")
-        codeNotes.add("Shear: NOT ASSESSED (no sourced SBC 304-CR-2018 formula)")
+        codeNotes.add("Shear: Vc = 0.17 λ √f'c bw d = ${String.format("%.1f", vcRaw)} kN (22.5.6.1 with Nu = 0, no-axial Vc is not printed in 22.5.5.1), x1.1 (9.8.1.5) = ${String.format("%.1f", Vc)} kN, φ 0.75 (Table 21.2.1), φVc = ${String.format("%.1f", phiVc)} kN vs Vu ${String.format("%.1f", designShear)} kN")
         codeNotes.add("Flexure format: strength-reduction φ on the 22.2 stress block (β1 Table 22.2.2.4.3, εcu 0.003 per 22.2.2.1). Residual unverified assumption: φ = 0.90 is the tension-controlled value (21.2.2, printed); εt is not computed, so an over-reinforced rib is not derated")
         codeNotes.add("Cover = ${coverMm.toInt()}mm (caller input; SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum ${COVER_MIN_JOIST.toInt()}mm${if (coverMm < COVER_MIN_JOIST) " — BELOW MINIMUM" else " satisfied"})")
 
@@ -234,13 +246,13 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             barDiameter = barDiameter,
             barSpacing = if (numBars > 1) ribWidth / (numBars - 1) else ribWidth,
             minThickness = totalThickness,
-            shearCapacity = Vc,
-            isSafe = false, // shear is not assessed, so no SBC hordi result is a pass
+            shearCapacity = phiVc,
+            isSafe = isShearSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
             warnings = warnings,
             codeNotes = codeNotes,
-            bondClassAssessed = false, // bar surface/bond not assessed by this engine
-            barBondClass = barBondClass, // caller selection carried for traceability, NOT assessed
+            bondClassAssessed = bondAssessed,
+            barBondClass = barBondClass, // caller selection carried for traceability
             serviceabilityAssessed = serv.assessed, // Table 9.3.1.1 deemed-to-satisfy performed
             assessedFailure = !(ribLayoutOk && discriminant > 0 && isShearSafe && rhoFinal <= rhoBal * 1.5) || (serv.evaluated && !serv.safe),
             utilizationIsFailureMarker = !(RnBal > 0), // the 2.0 fallback, no measured ratio

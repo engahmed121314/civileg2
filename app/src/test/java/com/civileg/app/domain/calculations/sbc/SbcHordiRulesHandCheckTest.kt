@@ -110,4 +110,14 @@ class SbcHordiRulesHandCheckTest {
         val r = design(loadCombination = LoadCombination.DEAD_LIVE_EARTHQUAKE)
         assertFalse(r.codeNotes.any { it.contains("304-21") })
     }
+
+    @Test
+    fun shear_phiVc_handCheck_22_5_6_1_Nu0_joist_factor() {
+        // fc' = 0.8*30 = 24; bw = 120, d = 209 (same section as the min-steel check)
+        // Vc = 0.17*1.0*sqrt(24)*120*209 = 20.888 kN; x1.1 (9.8.1.5) = 22.977; x phi 0.75 = 17.232 kN
+        val r = design()
+        assertEquals(17.232, r.shearCapacity, 0.01)
+        assertFalse(r.warnings.any { it.startsWith("Shear:") }) // Vu = 10 kN is below 17.23 kN
+        assertTrue(r.codeNotes.any { it.contains("22.5.6.1 with Nu = 0") })
+    }
 }
