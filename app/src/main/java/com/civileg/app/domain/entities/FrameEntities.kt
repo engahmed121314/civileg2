@@ -428,7 +428,24 @@ data class MemberForceEnvelope(
     val governingMomentCombination: String = governingCombination, // largest |M| over the member length
     val governingShearCombination: String = governingCombination,  // largest |V|
     val governingAxialCombination: String = governingCombination,  // largest |N|
-    val maxEndMoment: Double = 0.0     // kN.m, largest |end moment| over all combinations (for support/top steel)
+    val maxEndMoment: Double = 0.0,    // kN.m, largest |end moment| over all combinations (for support/top steel)
+    // M, V and N that occur TOGETHER, one set per combination per member end. maxMoment, maxAxial and maxShear above are
+    // independent extremes (possibly from different combinations), so they must not be paired. Column design
+    // takes its (M, N) pairs from here. Empty when the envelope was built without them.
+    val endForceSets: List<ConcurrentEndForces> = emptyList()
+) : Parcelable
+
+/**
+ * Forces at one member end under ONE load combination, so M, N and V here are concurrent.
+ * Values are the engine's end forces for that combination (same sign convention as MemberEndForces).
+ */
+@Parcelize
+data class ConcurrentEndForces(
+    val combinationName: String,
+    val atEndJ: Boolean,        // false = node I end, true = node J end
+    val momentKnM: Double,
+    val axialKn: Double,
+    val shearKn: Double
 ) : Parcelable
 
 /**
