@@ -1197,7 +1197,7 @@
     <string name="calculating">Calculating...</string>
     <string name="beam_shear_checks_format">Shear checks - %1$s</string>
     <string name="beam_shear_check_row_format">%1$s: %2$s [%3$s]</string>
-    <string name="beam_result_not_acceptance">This result is not an implementation approval. Complete the case data and the checks shown below.</string>
+    <string name="beam_result_not_acceptance">This result is not approved for construction. Complete the case data and the checks below.</string>
     <string name="warnings">Warnings</string>
     <string name="code_notes">Code Notes</string>
     <string name="beam_bottom_reinforcement">Bottom Reinforcement</string>
@@ -1978,6 +1978,14 @@
     <!-- Quality Engineer -->
     <string name="home_quality_engineer">Quality Engineer</string>
     <string name="home_quality_engineer_sub">Comprehensive Site Quality Control</string>
+    <string name="qc_discipline">Discipline</string>
+    <string name="qc_progress">Progress</string>
+    <string name="qc_progress_count_format">%1$d of %2$d items</string>
+    <string name="qc_reset_desc">Reset</string>
+    <string name="qc_all_disciplines">All disciplines</string>
+    <string name="qc_reset_list_title">Reset list</string>
+    <string name="qc_reset_list_confirm">All checked items will be cleared. Do you want to continue?</string>
+    <string name="qc_reset_yes">Yes, reset</string>
     <string name="qc_group_concrete">Concrete &amp; Steel</string>
     <string name="qc_group_ground">Ground &amp; Foundation</string>
     <string name="qc_group_infra">Roads &amp; Bridges</string>
