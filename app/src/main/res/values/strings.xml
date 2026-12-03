@@ -3381,6 +3381,12 @@
     <string name="raft_thickness">Thickness (mm)</string>
     <string name="raft_soil">Allowable soil (kPa)</string>
     <string name="raft_cover_optional">Cover (optional)</string>
+    <string name="raft_esoil_optional">Soil modulus Esoil (MPa, optional)</string>
+    <string name="raft_subgrade_optional">Subgrade modulus K (kN/m3, optional)</string>
+    <string name="raft_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met</string>
+    <string name="raft_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
+    <string name="raft_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
+    <string name="raft_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>
     <string name="raft_columns_hint">Columns: coordinates from the bottom-left corner. Pu factored, Ps service load (kN)</string>
     <string name="raft_remove">Remove</string>
     <string name="raft_add_column">Add column</string>
