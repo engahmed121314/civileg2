@@ -1537,6 +1537,7 @@ private fun ResultsTab(
                     Column(modifier = Modifier.padding(12.dp)) {
                         AppText(stringResource(R.string.frame_internal_forces), fontWeight = FontWeight.Bold)
                         AppText(stringResource(R.string.frame_member_force_note), fontSize = 10.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.frame_n_not_used_note), fontSize = 10.sp, color = Color.Gray)
                         Spacer(Modifier.height(4.dp))
                         for (mf in result.memberEndForces) {
                             val mname = members.find { it.id == mf.memberId }?.name ?: stringResource(R.string.frame_member_label_format, mf.memberId)
@@ -1897,6 +1898,7 @@ private fun JointsCard(
             if (settings.jointLoadingType == JointLoadingType.TypeII) {
                 AppText(stringResource(R.string.frame_joint_type_ii_note), fontSize = 11.sp, color = Color(0xFFE65100))
             }
+            AppText(stringResource(R.string.frame_joint_type_input_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_face_note), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_quc_zero), fontSize = 11.sp, color = Color.Gray)
             AppText(stringResource(R.string.frame_joint_app_grouping), fontSize = 11.sp, color = Color.Gray)
@@ -1920,7 +1922,17 @@ private fun JointsCard(
                 AppText(stringResource(R.string.frame_joint_kj_fmt, j.kj), fontSize = 12.sp)
                 val sc = JointClassifier.shearCheck(j, nodes, members, concreteResults, result.loadEnvelopes, settings.designCode)
                 if (!sc.assessed) {
-                    AppText(stringResource(R.string.frame_joint_not_assessed, sc.notAssessedReason), fontSize = 12.sp, color = Color(0xFFE65100))
+                    val why = stringResource(
+                        when (sc.reason) {
+                            JointShearReason.EcpOnly -> R.string.frame_joint_reason_ecp_only
+                            JointShearReason.NodeMissing -> R.string.frame_joint_reason_node_missing
+                            JointShearReason.NoInPlaneBeam -> R.string.frame_joint_reason_no_beam
+                            JointShearReason.BeamNotDesigned -> R.string.frame_joint_reason_not_designed
+                            JointShearReason.BeamWiderThanColumn -> R.string.frame_joint_reason_beam_wider
+                            null -> R.string.frame_joint_reason_no_beam
+                        }
+                    )
+                    AppText(stringResource(R.string.frame_joint_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
                 } else {
                     AppText(stringResource(R.string.frame_joint_demand_fmt, sc.demand57aKn, sc.demand57bKn, sc.demandKn), fontSize = 12.sp)
                     AppText(stringResource(R.string.frame_joint_capacity_fmt, sc.capacityKn, sc.bjMm, sc.ajMm2), fontSize = 12.sp)

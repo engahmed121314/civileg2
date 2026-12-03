@@ -146,9 +146,9 @@ object JointClassifier {
         envelopes: List<MemberForceEnvelope>,
         code: DesignCode
     ): JointShearCheck {
-        fun no(reason: String) = JointShearCheck(cls.nodeId, assessed = false, notAssessedReason = reason)
-        if (code != DesignCode.ECP) return no("ECP only")
-        val node = nodes.firstOrNull { it.id == cls.nodeId } ?: return no("node not found")
+        fun no(reason: JointShearReason) = JointShearCheck(cls.nodeId, assessed = false, reason = reason)
+        if (code != DesignCode.ECP) return no(JointShearReason.EcpOnly)
+        val node = nodes.firstOrNull { it.id == cls.nodeId } ?: return no(JointShearReason.NodeMissing)
         val atNode = members.filter {
             it.materialType == FrameMaterialType.Concrete && it.concreteSection != null &&
                 (it.nodeI == cls.nodeId || it.nodeJ == cls.nodeId)
@@ -158,7 +158,7 @@ object JointClassifier {
         val columns = atNode.filter { it.memberType == FrameMemberType.Column }
         val left = beams.firstOrNull { (other(it)?.x ?: node.x) < node.x - 1e-6 }
         val right = beams.firstOrNull { (other(it)?.x ?: node.x) > node.x + 1e-6 }
-        if (left == null && right == null) return no("no in-plane beam")
+        if (left == null && right == null) return no(JointShearReason.NoInPlaneBeam)
 
         val p = CodeProvisions.forCode(DesignCode.ECP)
         val lambda = cls.loadingType.lambda
@@ -182,7 +182,7 @@ object JointClassifier {
             a = force(single, true)
             b = force(single, false)
         }
-        if (a == null || b == null) return no("beam steel not available (beam not designed)")
+        if (a == null || b == null) return no(JointShearReason.BeamNotDesigned)
         val d57a = maxOf(0.0, a - colShear)
         val d57b = maxOf(0.0, b - colShear)
         val demand = maxOf(d57a, d57b)
@@ -191,7 +191,7 @@ object JointClassifier {
         val bjList = listOfNotNull(left, right).map { bm ->
             val beamB = bm.concreteSection!!.width
             val x = (cls.columnFaceInPlaneMm - beamB) / 2.0
-            if (x < 0.0) return no("beam wider than the column: x is not defined for this case")
+            if (x < 0.0) return no(JointShearReason.BeamWiderThanColumn)
             minOf(beamB + c2, beamB + 2.0 * x)
         }
         val bj = bjList.min()
