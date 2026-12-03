@@ -1410,6 +1410,7 @@
     <string name="slab_err_invalid_values">Invalid input values</string>
     <string name="slab_err_range_check">Value out of range</string>
     <string name="slab_type_label">Slab Type</string>
+    <string name="slab_other_pages_hint">Flat slab and post-tensioned slab have their own screens from the home page: Flat Slab (punching per ECP 4-2-2-3, drop panels) and Post-Tensioned.</string>
     <string name="slab_code_label">Design Code</string>
     <string name="slab_dimensions_loading">Geometry &amp; Loading</string>
     <string name="slab_dl_label">Dead Load (kN/m²)</string>

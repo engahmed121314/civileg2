@@ -196,7 +196,9 @@ fun SlabScreen(
                             shape = RoundedCornerShape(12.dp)
                         )
                         ExposedDropdownMenu(expanded = expandedType, onDismissRequest = { expandedType = false }) {
-                            CalculatorEngine.SlabType.values().forEach { type ->
+                            // Only the types this engine designs: a type that falls through to the
+                            // solid path would come back as a solid-slab design under its own name.
+                            CalculatorEngine.SlabType.values().filter { it.designedBySlabEngine }.forEach { type ->
                                 DropdownMenuItem(
                                     text = { AppText(type.displayName) },
                                     onClick = {
@@ -246,6 +248,15 @@ fun SlabScreen(
                         }
                     }
                 }
+            }
+
+            // Where the two types this page does not design are: the dedicated pages.
+            item {
+                AppText(
+                    stringResource(R.string.slab_other_pages_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // --- Advanced Inputs Section ---

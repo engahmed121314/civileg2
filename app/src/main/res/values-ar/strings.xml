@@ -1412,6 +1412,7 @@
     <string name="slab_err_invalid_values">قيم مدخلات غير صحيحة</string>
     <string name="slab_err_range_check">القيمة خارج النطاق</string>
     <string name="slab_type_label">نوع البلاطة</string>
+    <string name="slab_other_pages_hint">البلاطة المسطحة وما بعد الشد لهما شاشة تصميم مستقلة من الصفحة الرئيسية: البلاطات المسطحة (القص الثاقب طبقاً للبند ECP 4-2-2-3 والإسقاطات) وما بعد الشد.</string>
     <string name="slab_code_label">كود التصميم</string>
     <string name="slab_dimensions_loading">الأبعاد والأحمال</string>
     <string name="slab_dl_label">الحمل الميت (kN/m²)</string>

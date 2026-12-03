@@ -74,6 +74,17 @@ class CalculatorEngine @Inject constructor(
 
         val displayName: String
             get() = if (LocaleHelper.isArabic()) displayNameAr else displayNameEn
+
+        /**
+         * Types [designSlab] actually implements on the slabs page. Flat slab and post-tensioned
+         * slab are not among them: each has its own page and engine, and the solid path here never
+         * read the column size, the drop panel thickness or the prestress force entered for them.
+         */
+        val designedBySlabEngine: Boolean
+            get() = when (this) {
+                SOLID, HOLLOW_BLOCK, WAFFLE -> true
+                FLAT, POST_TENSION -> false
+            }
     }
 
     enum class StairType(val displayNameAr: String, val displayNameEn: String) {
@@ -1808,6 +1819,19 @@ class CalculatorEngine @Inject constructor(
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
         InputGuard.positive("ts", ts)
+
+        // The page used to offer these two types and collect a column size, a drop panel thickness
+        // and a prestress force for them, none of which this engine read: they fell through to the
+        // two-way solid path, punching was never checked, and the result went out labelled flat
+        // slab or post-tensioned. Refuse loudly instead of issuing a solid-slab design under a name
+        // it was never designed for.
+        require(type.designedBySlabEngine) {
+            "Slab type '${type.displayNameEn}' is not designed on this page" + when (type) {
+                SlabType.FLAT -> ": use the Flat Slab page. The column size and the drop panel thickness entered here are not used by this engine."
+                SlabType.POST_TENSION -> ": use the Post-Tensioned page. The prestress force entered here is not used by this engine."
+                else -> ""
+            }
+        }
 
         return try {
             val domainCode = code
