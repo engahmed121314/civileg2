@@ -606,7 +606,12 @@ item {
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
                                     bbsEntries = flatSlabBbsEntries,
                                     viewMode = selectedViewMode,
-                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)),
+                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
+                                        // On the sheet, STEEL reads as the scheduled total so it matches the BBS
+                                        // table beside it and the PDF BOQ. When the schedule is withheld the
+                                        // engine upper bound stays, as in the PDF's "(upper bound)" row.
+                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
+                                    },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -651,7 +656,12 @@ item {
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
                                     designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
                                     bbsEntries = flatSlabBbsEntries,
-                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)),
+                                    resultSummary = flatSlabDrawingSummary(res, runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP)).let { sm ->
+                                        // On the sheet, STEEL reads as the scheduled total so it matches the BBS
+                                        // table beside it and the PDF BOQ. When the schedule is withheld the
+                                        // engine upper bound stays, as in the PDF's "(upper bound)" row.
+                                        if (flatSlabBbsEntries.isNotEmpty()) sm.copy(steelWeight = flatSlabBbsEntries.sumOf { it.totalWeightKg }) else sm
+                                    },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }

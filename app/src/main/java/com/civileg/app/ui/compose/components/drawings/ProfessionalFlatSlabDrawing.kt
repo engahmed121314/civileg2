@@ -183,7 +183,7 @@ fun ProfessionalFlatSlabDrawing(
                 // BBS Schedule Table View
                 drawZoneLabel(margin, headerH + 6f, "BAR BENDING SCHEDULE (BBS)", cfg)
                 drawFlatSlabBBSTable(
-                    margin, headerH + 16f, W - 2 * margin, H - headerH - margin * 2.5f,
+                    margin, headerH + 28f, W - 2 * margin, H - headerH - margin * 2.5f - 12f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
@@ -238,7 +238,7 @@ fun ProfessionalFlatSlabDrawing(
                 val tblLeft = margin + halfW + margin
                 drawZoneLabel(tblLeft, botY + 2f, "BBS SCHEDULE", cfg)
                 drawFlatSlabBBSTable(
-                    tblLeft, botY + 12f, halfW, botH - 16f,
+                    tblLeft, botY + 26f, halfW, botH - 30f,
                     lx, ly, slabThickness, columnWidth, columnDepth,
                     colTopRebar, colBotRebar, midTopRebar, midBotRebar,
                     topBarColor, botBarColor, dimColor, textColor, cfg, bbsEntries
@@ -677,13 +677,14 @@ private fun DrawScope.drawFlatSlabBBSTable(
         return
     }
 
-    val headers = listOf("Mark", "Dia mm", "Qty", "Len/bar mm", "Wt kg")
+    val headers = listOf("Mark", "Dia mm", "Qty", "Len/bar mm", "Total kg")
     val us = java.util.Locale.US
     val rows = bbsEntries.map {
         listOf(it.barMark, it.diameter.toString(), it.count.toString(),
             it.totalLengthPerBar.toInt().toString(), String.format(us, "%.2f", it.totalWeightKg))
     }
-    val grandTotal = bbsEntries.sumOf { it.count * it.totalWeightKg }
+    // BbsEntry.totalWeightKg is already the whole mark (count x per-bar weight) for the flat-slab layout.
+    val grandTotal = bbsEntries.sumOf { it.totalWeightKg }
 
     // Shrink the table typography until the widest cell of every column fits; view-all gives this
     // quadrant half the sheet width.
