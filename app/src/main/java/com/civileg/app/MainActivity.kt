@@ -426,7 +426,13 @@ fun AppNavigation(
                     WindLoadScreen(onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.BuildingDesigner.route) {
-                    BuildingDesignerScreen(onNavigateBack = { navController.popBackStack() })
+                    BuildingDesignerScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToRates = { navController.navigate(AppScreen.MaterialRates.route) }
+                    )
+                }
+                composable(AppScreen.MaterialRates.route) {
+                    MaterialRatesScreen(onNavigateBack = { navController.popBackStack() })
                 }
 
                 // ═══ PROJECT & SETTINGS ═══

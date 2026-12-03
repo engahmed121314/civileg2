@@ -3512,4 +3512,11 @@
     <string name="frame_governing_axial">Axial force governed by: %1$s</string>
     <string name="frame_governing_differ">Moment and shear are governed by different load combinations.</string>
     <string name="frame_combo_special_check">(requires an approved special check)</string>
+    <string name="rates_title">Material rates</string>
+    <string name="rates_note">Enter your own rates. Anything left empty stays unpriced; no default or suggested rate is used.</string>
+    <string name="rates_save">Save rates</string>
+    <string name="rates_entered_on">entered %1$s</string>
+    <string name="rates_err_number">Enter a valid number</string>
+    <string name="rates_entry_action">Rates</string>
+    <string name="bd_rate_entered_on">rate entered %1$s</string>
 </resources>

@@ -121,6 +121,8 @@ data class BuildingBoqItem(
     val quantity: Double,
     /** User-entered rate; null means NOT PRICED, never a fallback. */
     val unitPrice: Double? = null,
+    /** Date the user entered that rate (yyyy-MM-dd); null when unpriced. */
+    val priceDate: String? = null,
     /** Priced amount; zero when unpriced so totals stay partial subtotals. */
     val totalPrice: Double = 0.0,
     val category: String

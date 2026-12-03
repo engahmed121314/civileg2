@@ -6,16 +6,22 @@ import com.civileg.app.domain.entities.BuildingColumnCategory
 import com.civileg.app.domain.entities.BuildingModel
 import com.civileg.app.domain.entities.BuildingNode
 import com.civileg.app.domain.entities.BuildingQuantitySummary
+import com.civileg.app.pricing.MaterialPrice
 import kotlin.math.PI
 
 object BuildingQuantityEngine {
 
+    private fun enteredDate(m: MaterialPrice): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(m.lastUpdated))
+
     /**
      * Computes high-precision execution quantities, BBS, and BOQ items for the entire building model.
+     * priceMap carries only user-entered rates (see PriceManager.getUserEnteredPrices); a missing
+     * entry prices nothing. Each priced line also records the date its rate was entered.
      */
     fun calculateQuantities(
         model: BuildingModel,
-        priceMap: Map<String, Double> = emptyMap()
+        priceMap: Map<String, MaterialPrice> = emptyMap()
     ): BuildingQuantitySummary {
         val nodeMap = model.nodes.associateBy { it.id }
 
@@ -169,10 +175,10 @@ object BuildingQuantityEngine {
         val totalFormwork = footingFormworkArea + columnFormworkArea + slabFormworkArea
 
         // Only user-entered rates price a line; a missing rate means NOT PRICED, not a default.
-        val concPricePerM3 = priceMap["conc_c30"]
-        val rebarPricePerTon = priceMap["steel_16"]
-        val formworkPricePerM2 = priceMap["formwork_wood"]
-        val excavationPricePerM3 = priceMap["equipment_excavator"]
+        val concRate = priceMap["conc_c30"]
+        val rebarRate = priceMap["steel_16"]
+        val formworkRate = priceMap["formwork_wood"]
+        val excavationRate = priceMap["equipment_excavator"]
 
         val boqItems = mutableListOf<BuildingBoqItem>()
 
@@ -185,8 +191,9 @@ object BuildingQuantityEngine {
                     descriptionEn = "Excavation Works for Foundations",
                     unitAr = "م³",
                     quantity = Math.round(footingExcavationVol * 10.0) / 10.0,
-                    unitPrice = excavationPricePerM3,
-                    totalPrice = footingExcavationVol * (excavationPricePerM3 ?: 0.0),
+                    unitPrice = excavationRate?.price,
+                    priceDate = excavationRate?.let { enteredDate(it) },
+                    totalPrice = footingExcavationVol * (excavationRate?.price ?: 0.0),
                     category = "Substructure"
                 )
             )
@@ -201,8 +208,9 @@ object BuildingQuantityEngine {
                     descriptionEn = "Reinforced Concrete C30",
                     unitAr = "م³",
                     quantity = Math.round(totalConcreteVol * 10.0) / 10.0,
-                    unitPrice = concPricePerM3,
-                    totalPrice = totalConcreteVol * (concPricePerM3 ?: 0.0),
+                    unitPrice = concRate?.price,
+                    priceDate = concRate?.let { enteredDate(it) },
+                    totalPrice = totalConcreteVol * (concRate?.price ?: 0.0),
                     category = "Concrete"
                 )
             )
@@ -217,8 +225,9 @@ object BuildingQuantityEngine {
                     descriptionEn = "High-Tensile Steel Rebar",
                     unitAr = "طن",
                     quantity = Math.round(totalRebarTon * 100.0) / 100.0,
-                    unitPrice = rebarPricePerTon,
-                    totalPrice = totalRebarTon * (rebarPricePerTon ?: 0.0),
+                    unitPrice = rebarRate?.price,
+                    priceDate = rebarRate?.let { enteredDate(it) },
+                    totalPrice = totalRebarTon * (rebarRate?.price ?: 0.0),
                     category = "Steel"
                 )
             )
@@ -251,8 +260,9 @@ object BuildingQuantityEngine {
                     descriptionEn = "Wooden & Metal Formwork",
                     unitAr = "م²",
                     quantity = Math.round(totalFormwork * 10.0) / 10.0,
-                    unitPrice = formworkPricePerM2,
-                    totalPrice = totalFormwork * (formworkPricePerM2 ?: 0.0),
+                    unitPrice = formworkRate?.price,
+                    priceDate = formworkRate?.let { enteredDate(it) },
+                    totalPrice = totalFormwork * (formworkRate?.price ?: 0.0),
                     category = "Formwork"
                 )
             )

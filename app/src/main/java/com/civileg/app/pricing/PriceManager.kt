@@ -31,6 +31,8 @@ object PriceManager {
     private const val KEY_PRICES = "material_prices"
     private const val KEY_CURRENCY = "currency"
     private const val KEY_LAST_UPDATE = "last_update"
+    /** Ids the user actually entered. Only these count as entered; nothing else in prefs does. */
+    private const val KEY_ENTERED_IDS = "entered_price_ids"
     
     // أسعار افتراضية (EGP)
     private val defaultPrices = mapOf(
@@ -132,11 +134,8 @@ object PriceManager {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
     
-    /**
-     * Only the prices the user actually entered (stored in preferences), never the catalog
-     * defaults. Priced output must use this: a missing entry means NOT PRICED, not a fallback.
-     */
-    fun getUserEnteredPrices(context: Context): Map<String, MaterialPrice> {
+    /** Raw stored entries, without catalog defaults. Internal; may contain legacy full maps. */
+    private fun readStoredPrices(context: Context): Map<String, MaterialPrice> {
         val pricesJson = getPrefs(context).getString(KEY_PRICES, null) ?: return emptyMap()
         return try {
             val json = JSONObject(pricesJson)
@@ -156,6 +155,18 @@ object PriceManager {
         } catch (e: Exception) {
             emptyMap()
         }
+    }
+
+    /**
+     * Only the prices the user actually entered, never the catalog defaults. An id counts as
+     * entered only when it is marked in KEY_ENTERED_IDS; a stored value alone does not count,
+     * because older versions wrote the whole catalog to prefs on any save. Priced output must
+     * use this: a missing entry means NOT PRICED, not a fallback.
+     */
+    fun getUserEnteredPrices(context: Context): Map<String, MaterialPrice> {
+        val ids = getPrefs(context).getStringSet(KEY_ENTERED_IDS, emptySet()) ?: emptySet()
+        if (ids.isEmpty()) return emptyMap()
+        return readStoredPrices(context).filterKeys { it in ids }
     }
 
     fun getMaterialPrice(context: Context, materialId: String): MaterialPrice? {
@@ -232,23 +243,24 @@ object PriceManager {
     }
     
     fun updatePrice(context: Context, materialId: String, newPrice: Double) {
-        val prices = getAllPrices(context).toMutableMap()
-        prices[materialId]?.let {
-            prices[materialId] = it.copy(price = newPrice, lastUpdated = System.currentTimeMillis())
-        }
-        savePrices(context, prices)
+        updatePrices(context, mapOf(materialId to newPrice))
     }
-    
+
+    /**
+     * Records user-entered rates. Only entered ids are stored and marked; the catalog defaults
+     * are never written as if the user had entered them. Unknown ids are ignored.
+     */
     fun updatePrices(context: Context, newPrices: Map<String, Double>) {
-        val prices = getAllPrices(context).toMutableMap()
+        val entered = getUserEnteredPrices(context).toMutableMap()
+        val now = System.currentTimeMillis()
         newPrices.forEach { (id, price) ->
-            prices[id]?.let {
-                prices[id] = it.copy(price = price, lastUpdated = System.currentTimeMillis())
-            }
+            val base = entered[id] ?: defaultPrices[id] ?: return@forEach
+            entered[id] = base.copy(price = price, lastUpdated = now)
         }
-        savePrices(context, prices)
+        savePrices(context, entered)
+        getPrefs(context).edit().putStringSet(KEY_ENTERED_IDS, entered.keys).apply()
     }
-    
+
     private fun savePrices(context: Context, prices: Map<String, MaterialPrice>) {
         val json = JSONObject()
         prices.forEach { (id, price) ->
@@ -269,7 +281,7 @@ object PriceManager {
     }
     
     fun resetToDefaults(context: Context) {
-        getPrefs(context).edit().remove(KEY_PRICES).apply()
+        getPrefs(context).edit().remove(KEY_PRICES).remove(KEY_ENTERED_IDS).apply()
     }
     
     // updatePricesFromInternet and its fetch* helpers are deleted: nothing called them, and
