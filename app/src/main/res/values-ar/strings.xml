@@ -800,6 +800,7 @@
     <string name="wo_wall_h_mesh">حديد الحائط الأفقي (كل وجه)</string>
     <string name="wo_calculate">حساب</string>
     <string name="wo_section_drawing">الرسم الهندسي لفتحة الحائط</string>
+    <string name="wo_calc_steps_title">خطوات الحساب</string>
     <string name="wo_section_results">النتيجة</string>
     <string name="wo_max_stress">أقصى إجهاد</string>
     <string name="wo_opening_rebar">تسليح الفتحة (mm²)</string>

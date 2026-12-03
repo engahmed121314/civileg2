@@ -148,7 +148,7 @@ class WallOpeningViewModel @Inject constructor(
                     "Load Above Opening (factored)" to "$loadAboveOpeningKNm kN/m",
                     "Opening Offset From Left" to "${(res.lintel?.openingOffsetLeftMm ?: openingOffsetFromLeftMm)?.let { "%.0f".format(it) } ?: "centered"} mm",
                     "Clear Cover" to "$coverMm mm",
-                    "fcu" to "$fcu MPa",
+                    (if (code == DesignCode.ECP) "f'cu" else "f'c (cylinder)") to "$fcu MPa",
                     "fy" to "$fy MPa",
                     "Design Code" to code.displayName
                 )
