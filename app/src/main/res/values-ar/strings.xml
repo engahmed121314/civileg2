@@ -1901,6 +1901,7 @@
     <string name="home_quality_engineer">مهندس الجودة</string>
     <string name="home_quality_engineer_sub">ضبط الجودة الشامل بالموقع</string>
     <string name="qc_discipline">التخصص</string>
+    <string name="qc_empty_for_code">لا توجد بنود لهذا الكود والتخصص</string>
     <string name="qc_progress">التقدم</string>
     <string name="qc_progress_count_format">%1$d من %2$d خانة</string>
     <string name="qc_reset_desc">إعادة ضبط</string>
