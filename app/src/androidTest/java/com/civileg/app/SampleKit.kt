@@ -137,7 +137,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
     }
-    fun toTop() { repeat(15) { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeDown() } } }; rule.waitForIdle() }
+    /**
+     * Scrolls back to the top. A fixed fifteen swipes is not enough for the longest pages (flat slab
+     * under ECP: form, steps, bar schedule, result cards, formula card), and once a dump ended with a
+     * jump to the last item, the next case's dump started mid-page: the summary card at the top - the
+     * utilization ratio and its status chip - never entered the dump, so an assertion that reads the
+     * dump reported it missing on a screen that showed it. Swipe until the visible text stops changing.
+     */
+    fun toTop() {
+        var last: Set<String>? = null
+        for (i in 0 until 60) {
+            runCatching {
+                rule.onAllNodes(hasScrollAction())[0]
+                    .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
+            }
+            rule.waitForIdle()
+            val now = screenTexts()
+            if (now == last) break
+            last = now
+        }
+        rule.waitForIdle()
+    }
     fun setField(label: String, value: String) {
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
         scrollTo(m)
@@ -198,6 +218,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         rule.waitForIdle()
         seen.addAll(allTexts().filter { it.isNotBlank() })
+        // Leave the page at the top: the next case's dump must not start from the bottom.
+        toTop()
         lastDump = seen.joinToString("\n")
         File(out, "$name.txt").writeText(lastDump)
         return lastDump
