@@ -55,4 +55,11 @@ class EcpColumnAdditionalMomentTest {
         assertFalse(r.isSafe)
         assertTrue(r.warnings.any { it.startsWith("FAIL: slenderness") })
     }
+
+    @Test fun lowAxialLoadIsNotSlenderFor6_4_1c() {
+        // 0.04 fcu Ac = 0.04 x 30 x 120000 = 144 kN; Pu 100 kN is below it, so Tables 6-7 / 6-8 do not apply: no Madd, Mx stays 20.
+        val r = run(100.0, 20.0, 0.0, 7000.0)
+        assertFalse(r.isSlender)
+        assertEquals(20.0, r.mx, 1e-6)
+    }
 }

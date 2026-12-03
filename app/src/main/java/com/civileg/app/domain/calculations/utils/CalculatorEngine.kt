@@ -1149,7 +1149,9 @@ class CalculatorEngine @Inject constructor(
         val slenderness = clearHeight / radiusOfGyration.coerceAtLeast(1.0)
         // ECP Table 6-7, braced: lambda_t or lambda_b 15 (rectangular), lambda_D 12 (circular).
         val slendernessLimit = if (domainCode == DesignCode.ECP) { if (isCircular) 12.0 else 15.0 } else 22.0
-        val isSlender = slenderness > slendernessLimit
+        // ECP 6-4-1 (c): a member whose factored axial load does not exceed 0.04 fcu Ac is not subject to the Table 6-7 / 6-8 limits.
+        val ecpLowAxial = domainCode == DesignCode.ECP && puDesign * 1000.0 <= 0.04 * fcu * grossArea
+        val isSlender = slenderness > slendernessLimit && !ecpLowAxial
 
         // Entered bars: their area is the steel used by every check below, including the second-order magnifier.
         val manualArea: Double? = manualBars?.let { it * PI * preferredDiameter.toDouble() * preferredDiameter.toDouble() / 4.0 }
