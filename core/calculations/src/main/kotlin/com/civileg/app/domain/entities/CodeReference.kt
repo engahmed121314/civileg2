@@ -9,11 +9,11 @@ object CodeReference {
     // === الكود المصري ECP 203 ===
     object ECP {
         // الأعمدة
-        const val COLUMN_AXIAL = "ECP 203-2020 Eq. 4-12-a (checked against the supplied edition; valid for e <= max(0.05t, 20 mm))"
+        const val COLUMN_AXIAL = "ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e <= max(0.05t, 20 mm))"
         const val COLUMN_REINFORCEMENT_MIN = "ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
         const val COLUMN_REINFORCEMENT_MAX = "ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
         const val COLUMN_TIES = "ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
-        const val COLUMN_COVER = "ECP 203: Section 4-1-4 (Cover ≥ 40mm) (clause not verified)"
+        const val COLUMN_COVER = "Column cover to ties: 40 mm applied"
         
         // الكمرات
         const val BEAM_FLEXURE = "ECP 203: Section 4-2-1 (clause not verified)"
@@ -100,11 +100,11 @@ object CodeReference {
     // === الكود الأمريكي ACI 318 ===
     object ACI {
         // الأعمدة
-        const val COLUMN_AXIAL = "ACI 318: Chapter 10 (clause not verified)"
-        const val COLUMN_REINFORCEMENT_MIN = "ACI 318: Section 10.6.1 (ρmin = 1%) (clause not verified)"
-        const val COLUMN_REINFORCEMENT_MAX = "ACI 318: Section 10.6.1 (ρmax = 8%) (clause not verified)"
-        const val COLUMN_TIES = "ACI 318: Section 25.7.2 (clause not verified)"
-        const val COLUMN_COVER = "ACI 318: Section 20.5.1.3 (Cover ≥ 40mm) (clause not verified)"
+        const val COLUMN_AXIAL = "ACI 318: Table 22.4.2.1 (Pn,max = 0.80 Po, tied) and Table 21.2.2 (phi)"
+        const val COLUMN_REINFORCEMENT_MIN = "ACI 318: Section 10.6.1.1 (ρmin = 1%)"
+        const val COLUMN_REINFORCEMENT_MAX = "ACI 318: Section 10.6.1.1 (ρmax = 8%)"
+        const val COLUMN_TIES = "ACI 318: Section 25.7.2.1 and 25.7.2.2 (tie spacing and size)"
+        const val COLUMN_COVER = "ACI 318: Table 20.6.1.3.1 (cover 40 mm to ties and bars, not exposed)"
         
         // الكمرات
         const val BEAM_FLEXURE = "ACI 318: Chapter 9 (clause not verified)"
@@ -196,11 +196,11 @@ object CodeReference {
     // Ch.24 Serviceability, Ch.25 Reinforcement Details.
     object SBC {
         // الأعمدة
-        const val COLUMN_AXIAL = "SBC 304: Section 10 (clause not verified)"
-        const val COLUMN_REINFORCEMENT_MIN = "SBC 304: Section 10.6.1 (ρmin = 1%) (clause not verified)"
-        const val COLUMN_REINFORCEMENT_MAX = "SBC 304: Section 10.6.1 (ρmax = 8%) (clause not verified)"
-        const val COLUMN_TIES = "SBC 304: Section 10.7.6 (clause not verified)"
-        const val COLUMN_COVER = "SBC 304: Section 20.5.1 (Cover ≥ 40mm) (clause not verified)"
+        const val COLUMN_AXIAL = "SBC 304: Table 22.4.2.1 (Pn,max = 0.80 Po, tied) and Table 21.2.2 (phi)"
+        const val COLUMN_REINFORCEMENT_MIN = "SBC 304: Section 10.6.1.1 (ρmin = 1%)"
+        const val COLUMN_REINFORCEMENT_MAX = "SBC 304: Section 10.6.1.1 (ρmax = 8%)"
+        const val COLUMN_TIES = "SBC 304: Section 25.7.2.1 and 25.7.2.2 (tie spacing and size)"
+        const val COLUMN_COVER = "SBC 304: Table 20.6.1.3.1 (cover 40 mm not exposed, 50 mm exposed with Dia 18 to 50 bars)"
         
         // الكمرات
         const val BEAM_FLEXURE = "SBC 304: Section 9 / 22.2 (Flexure) (clause not verified)"

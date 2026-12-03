@@ -8,7 +8,12 @@ import com.civileg.app.domain.entities.LoadCombination
 import com.civileg.app.domain.entities.ReinforcementResult
 import kotlin.math.*
 
-class ACIColumn : ColumnDesign {
+/**
+ * Tied-column steel design by strain compatibility. SBC 304-CR-18 follows ACI 318-14 for the clauses used
+ * here (Table 21.2.2, 22.4.2.1, 25.2.3, 25.7.2), so SBCColumn runs this same path with its own cover and notes.
+ */
+class ACIColumn(private val coverMm: Double = 40.0, private val sbc: Boolean = false) : ColumnDesign {
+
     
     companion object {
         private const val BETA_1 = 0.85  // Concrete stress block factor
@@ -429,7 +434,7 @@ class ACIColumn : ColumnDesign {
         var astRequired = requiredSteelArea.coerceIn(minSteel, maxSteel)
         
         if (requiredSteelArea < minSteel) {
-            warnings.add("Minimum reinforcement (1%) applied per ACI 318-10.6.1")
+            warnings.add(if (sbc) "Minimum reinforcement (1%) applied per SBC 304 10.6.1.1" else "Minimum reinforcement (1%) applied per ACI 318-10.6.1")
         }
         
         // Selection of bar diameters مع بدائل اقتصادية وآمنة
@@ -474,7 +479,7 @@ class ACIColumn : ColumnDesign {
         outer@ for (dia in diameters) {
             barArea = PI * dia * dia / 4
             val tiesD = if (dia <= 32.0) 10.0 else 12.0
-            dPrime = getMinCover() + tiesD + dia / 2.0
+            dPrime = coverMm + tiesD + dia / 2.0
             var n = ceil(astRequired / barArea).toInt().coerceIn(4, 24)
             if (n % 2 == 1) n += 1
             while (n <= 24) {
@@ -503,13 +508,13 @@ class ACIColumn : ColumnDesign {
         }
         if (!interactionOk) {
             barArea = PI * barDiameter * barDiameter / 4
-            warnings.add("Section inadequate for the axial-moment combination per ACI 318M-14 22.2 interaction and 25.2.3 spacing - increase section dimensions")
+            warnings.add("Section inadequate for the axial-moment combination (strain-compatibility interaction and bar clear spacing) - increase section dimensions")
             numberOfBars = numberOfBars.coerceAtMost(24)
         } else if (Mux > 0.0 || Muy > 0.0) {
-            codeNotes.add("Axial-moment interaction checked by strain compatibility incl. biaxial contour (ACI 318M-14 22.2.1.1/22.2.4.1/22.2.4.2, Table 21.2.2)")
+            codeNotes.add(if (sbc) "Axial-moment interaction checked by strain compatibility incl. biaxial contour (SBC 304 Table 21.2.2, 22.4.2.1)" else "Axial-moment interaction checked by strain compatibility incl. biaxial contour (ACI 318M-14 22.2.1.1/22.2.4.1/22.2.4.2, Table 21.2.2)")
         }
         val astProvided = numberOfBars * barArea
-        codeNotes.add("Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318M-14 25.2.3; the (4/3)dagg term is UNVERIFIED - the app has no aggregate-size input")
+        codeNotes.add((if (sbc) "Bar clear spacing checked vs max(40 mm, 1.5db) per SBC 304 25.2.3" else "Bar clear spacing checked vs max(40mm, 1.5db) per ACI 318M-14 25.2.3") + "; the (4/3)dagg term is not applied because the app has no aggregate-size input")
 
         // Ties per ACI 318M-14 §25.7.2.2 (Ø10 for longitudinal bars ≤ Ø32)
         val tiesDiameter = if (barDiameter <= 32.0) 10.0 else 12.0
@@ -524,12 +529,19 @@ class ACIColumn : ColumnDesign {
         val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
         val utilizationRatio = axialLoad / capacity
         
-        codeNotes.add(CodeReference.ACI.COLUMN_AXIAL)
-        codeNotes.add(CodeReference.ACI.COLUMN_REINFORCEMENT_MIN)
-        codeNotes.add(CodeReference.ACI.COLUMN_REINFORCEMENT_MAX)
-        codeNotes.add(CodeReference.ACI.COLUMN_COVER)
+        if (sbc) {
+            codeNotes.add(CodeReference.SBC.COLUMN_AXIAL)
+            codeNotes.add(CodeReference.SBC.COLUMN_REINFORCEMENT_MIN)
+            codeNotes.add(CodeReference.SBC.COLUMN_REINFORCEMENT_MAX)
+            codeNotes.add(CodeReference.SBC.COLUMN_COVER)
+        } else {
+            codeNotes.add(CodeReference.ACI.COLUMN_AXIAL)
+            codeNotes.add(CodeReference.ACI.COLUMN_REINFORCEMENT_MIN)
+            codeNotes.add(CodeReference.ACI.COLUMN_REINFORCEMENT_MAX)
+            codeNotes.add(CodeReference.ACI.COLUMN_COVER)
+        }
         codeNotes.add("phi = 0.65 for tied columns")
-        codeNotes.add("Min cover: ${getMinCover()}mm for cast-in-place")
+        codeNotes.add(if (sbc) "Cover to ties ${getMinCover().toInt()} mm assumed for the bar position (weather-exposed, Dia 18 to 50 bars)" else "Min cover: ${getMinCover()}mm for cast-in-place")
         
         return ReinforcementResult(
             astRequired = astRequired,
@@ -549,7 +561,7 @@ class ACIColumn : ColumnDesign {
     override fun getMaxReinforcementRatio(): Double = 0.08   // 8% ACI 10.6.1
     override fun getMinSpacing(): Double = 40.0
     override fun getMaxSpacing(): Double = 300.0
-    override fun getMinCover(): Double = 40.0
+    override fun getMinCover(): Double = coverMm
 
     // ── Shear Design per ACI 318 §22.5 ─────────────────────────────────────
 
