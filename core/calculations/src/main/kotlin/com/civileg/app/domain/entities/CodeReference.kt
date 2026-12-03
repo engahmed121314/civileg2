@@ -13,7 +13,7 @@ object CodeReference {
         const val COLUMN_REINFORCEMENT_MIN = "ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)"
         const val COLUMN_REINFORCEMENT_MAX = "ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)"
         const val COLUMN_TIES = "ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)"
-        const val COLUMN_COVER = "Column cover to ties: 40 mm applied"
+        const val COLUMN_COVER = "ECP 203-2025: Table 2-21 gives minimum cover by exposure (35 mm moderate humidity, 40 mm wet-dry cycles; more with chlorides, Table 2-22). App rule: 40 mm to ties, exposure class is not an input"
         
         // الكمرات
         const val BEAM_FLEXURE = "ECP 203: Section 4-2-1 (clause not verified)"
