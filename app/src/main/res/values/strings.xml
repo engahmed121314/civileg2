@@ -675,6 +675,9 @@
     <string name="pile_fy_pile">Steel fy Pile (MPa)</string>
     <string name="pile_soil_params_section">Soil Parameters</string>
     <string name="pile_cu">Cu - Undrained Shear (kPa)</string>
+    <string name="pile_qu_rock">qu - Intact Rock Strength (kPa)</string>
+    <string name="pile_soil_modulus_es">Soil Modulus Es (MPa)</string>
+    <string name="pile_allowable_settlement">Allowable Settlement (mm)</string>
     <string name="pile_phi">Phi - Friction Angle (°)</string>
     <string name="pile_gamma">Gamma Soil (kN/m³)</string>
     <string name="pile_water_table">Water Table Depth (m)</string>
@@ -3220,8 +3223,7 @@
     <string name="pile_calc_steps_title">Pile Calculation Steps</string>
     <string name="pile_bbs_title">Pile Bar Bending Schedule</string>
     <string name="pile_boq_title">Pile Bill of Quantities</string>
-    <string name="pile_status_preliminary">PRELIMINARY: estimates pass, not a code-accepted design</string>
-    <string name="pile_status_failed">CHECK FAILED (approximate estimate): resolve inputs and soil data; not a final engineering verdict</string>
+    <string name="pile_status_failed">Design is NOT SAFE</string>
     <string name="pile_dragload">Dragload per pile (negative skin friction)</string>
     <string name="pile_design_axial">Design axial per pile (load + dragload)</string>
     <string name="pile_calculating">Calculating...</string>

@@ -672,6 +672,9 @@
     <string name="pile_fy_pile">fy للخازوق (MPa)</string>
     <string name="pile_soil_params_section">بارامترات التربة</string>
     <string name="pile_cu">Cu - مقاومة القص غير المصرفة (kPa)</string>
+    <string name="pile_qu_rock">qu - مقاومة الصخر السليم (kPa)</string>
+    <string name="pile_soil_modulus_es">معامل مرونة التربة Es (MPa)</string>
+    <string name="pile_allowable_settlement">الهبوط المسموح به (مم)</string>
     <string name="pile_phi">Phi - زاوية الاحتكاك (°)</string>
     <string name="pile_gamma">γ للتربة (kN/m³)</string>
     <string name="pile_water_table">مستوى الماء (م)</string>
@@ -3223,8 +3226,7 @@
     <string name="pile_calc_steps_title">خطوات حساب الخازوق</string>
     <string name="pile_bbs_title">جدول تسليح الخازوق</string>
     <string name="pile_boq_title">حصر كميات الخازوق</string>
-    <string name="pile_status_preliminary">مبدئي: التقديرات مقبولة وليست تصميمًا معتمدًا بالكود</string>
-    <string name="pile_status_failed">فشل الفحص (تقدير تقريبي): راجع المدخلات وبيانات التربة، وليس حكمًا هندسيًا نهائيًا</string>
+    <string name="pile_status_failed">التصميم غير آمن</string>
     <string name="pile_dragload">الحمل الإضافي على الخازوق (احتكاك سالب)</string>
     <string name="pile_design_axial">الحمل المحوري التصميمي للخازوق (الحمل + الحمل الإضافي)</string>
     <string name="pile_calculating">جارٍ الحساب...</string>

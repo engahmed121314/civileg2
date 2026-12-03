@@ -111,6 +111,10 @@ fun PileFoundationScreen(
     // ── Soil parameters ──
     var cu by remember { mutableStateOf("50") }
     var phi by remember { mutableStateOf("30") }
+    // PILE-02: blank means not entered; the engine then asks for the value with a plain prompt
+    // instead of estimating settlement from an assumed modulus.
+    var soilModulusEs by remember { mutableStateOf("") }
+    var allowableSettlement by remember { mutableStateOf("") }
     var gammaSoil by remember { mutableStateOf("18") }
     var waterTableDepth by remember { mutableStateOf("5") }
     var embedmentDepth by remember { mutableStateOf("1.5") }
@@ -412,12 +416,28 @@ fun PileFoundationScreen(
                             Spacer(Modifier.height(12.dp))
 
                             // Dynamic soil fields based on type
-                            if (selectedSoilType == SoilType.CLAY || selectedSoilType == SoilType.MIXED) {
-                                PileInputField(cu, stringResource(R.string.pile_cu), { cu = it }, Modifier.fillMaxWidth())
+                            // PILE-02: the cu field doubles as intact rock strength qu for rock sockets,
+                            // same pattern as the cube/cylinder strength field convention.
+                            if (selectedSoilType == SoilType.CLAY || selectedSoilType == SoilType.ROCK) {
+                                PileInputField(
+                                    cu,
+                                    stringResource(if (selectedSoilType == SoilType.ROCK) R.string.pile_qu_rock else R.string.pile_cu),
+                                    { cu = it },
+                                    Modifier.fillMaxWidth()
+                                )
                                 Spacer(Modifier.height(8.dp))
                             }
-                            if (selectedSoilType == SoilType.SAND || selectedSoilType == SoilType.MIXED) {
+                            if (selectedSoilType == SoilType.SAND) {
                                 PileInputField(phi, stringResource(R.string.pile_phi), { phi = it }, Modifier.fillMaxWidth())
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            // PILE-02: settlement needs the soil modulus and the limit from the user;
+                            // rock sockets have no settlement row, so no fields there.
+                            if (selectedSoilType != SoilType.ROCK) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    PileInputField(soilModulusEs, stringResource(R.string.pile_soil_modulus_es), { soilModulusEs = it }, Modifier.weight(1f))
+                                    PileInputField(allowableSettlement, stringResource(R.string.pile_allowable_settlement), { allowableSettlement = it }, Modifier.weight(1f))
+                                }
                                 Spacer(Modifier.height(8.dp))
                             }
 
@@ -624,7 +644,9 @@ fun PileFoundationScreen(
                             capConcreteCover = capCover.toDoubleOrNull() ?: 75.0,
                             columnWidth = columnWidth.toDoubleOrNull() ?: 400.0,
                             columnLength = columnLength.toDoubleOrNull() ?: 400.0,
-                            code = selectedCode
+                            code = selectedCode,
+                            soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
+                            allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -664,12 +686,8 @@ fun PileFoundationScreen(
                     }
                 }
                 item {
-                    val pileStatus = com.civileg.app.domain.PileQualification.status(res.isSafe, res.codeAcceptanceComplete)
-                    val statusColor = when (pileStatus) {
-                        com.civileg.app.domain.PileStatus.ACCEPTED -> Color(0xFF2E7D32)
-                        com.civileg.app.domain.PileStatus.PRELIMINARY -> Color(0xFFEF6C00)
-                        com.civileg.app.domain.PileStatus.CHECKS_FAILED -> Color(0xFFC62828)
-                    }
+                    // PILE-02: one verdict, SAFE or NOT SAFE, from the engine's isSafe alone.
+                    val statusColor = if (res.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -685,16 +703,12 @@ fun PileFoundationScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (pileStatus == com.civileg.app.domain.PileStatus.ACCEPTED) Icons.Default.Verified else Icons.Default.Warning,
+                                            if (res.isSafe) Icons.Default.Verified else Icons.Default.Warning,
                                             contentDescription = null, tint = statusColor
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
-                                            when (pileStatus) {
-                                                com.civileg.app.domain.PileStatus.ACCEPTED -> stringResource(R.string.pile_safe)
-                                                com.civileg.app.domain.PileStatus.PRELIMINARY -> stringResource(R.string.pile_status_preliminary)
-                                                com.civileg.app.domain.PileStatus.CHECKS_FAILED -> stringResource(R.string.pile_status_failed)
-                                            },
+                                            stringResource(if (res.isSafe) R.string.pile_safe else R.string.pile_status_failed),
                                             fontWeight = FontWeight.Bold,
                                             color = statusColor
                                         )
@@ -732,13 +746,6 @@ fun PileFoundationScreen(
                                 }
                             }
 
-                            if (!res.codeAcceptanceComplete) {
-                                Spacer(Modifier.height(8.dp))
-                                res.qualificationNotes.forEach { n ->
-                                    AppText(n, fontSize = 12.sp, color = Color(0xFFEF6C00))
-                                    Spacer(Modifier.height(2.dp))
-                                }
-                            }
                             // Warnings
                             if (res.warnings.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
@@ -791,6 +798,8 @@ fun PileFoundationScreen(
                 }
 
                 // ── Settlement Card ──
+                // PILE-02: hidden when the settlement inputs were not entered (the prompt sits in the warnings).
+                if (settlement.computed) {
                 item {
                     ResultCard(
                         title = stringResource(R.string.pile_settlement_card),
@@ -814,6 +823,7 @@ fun PileFoundationScreen(
                             )
                         }
                     }
+                }
                 }
 
                 // ── Lateral Capacity Card ──
@@ -848,8 +858,10 @@ fun PileFoundationScreen(
                         AppText(stringResource(R.string.pile_shear_checks), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        // Nov 29 rule: when the load case is not computed the rows are left out; the plain note shows in the warnings.
-                        if (!res.capChecksNotAssessed) {
+                        // PILE-C2 (pile-02 form): at or below 3D spacing the cap is a deep beam; the
+                        // shear rows are left out and the plain strut-and-tie note shows in the warnings.
+                        val capModelNA = group.spacing <= 3.0 * res.pileDiameterMm
+                        if (!capModelNA) {
                             ShearCheckRow(
                                 stringResource(R.string.pile_punching_shear),
                                 cap.punchingShearStress, cap.punchingShearCapacity, "MPa",

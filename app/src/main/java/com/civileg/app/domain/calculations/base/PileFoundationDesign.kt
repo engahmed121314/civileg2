@@ -31,20 +31,21 @@ interface PileFoundationDesign {
     fun designPileCap(input: PileCapInput): PileCapResult
 
     /**
-     * Pile settlement estimation
-     * (immediate + consolidation, per Meyerhof's method).
+     * Pile settlement: immediate settlement of one pile from the service load
+     * (open foundation text Eq 6.92 + Fig 6.66), group settlement factor Eq 6.96.
      */
     fun calculateSettlement(input: PileInput): PileSettlementResult
 
     /**
-     * Pile group efficiency analysis (Converse-Labarre formula)
-     * and group capacity.
+     * Pile group efficiency (FHWA GEC-12 section 7.2.2) and group capacity,
+     * including the block-failure check (GEC-12 Eq 7-36/7-37) for clay groups.
      */
     fun checkGroupEfficiency(input: PileGroupInput): PileGroupResult
 
     /**
-     * Lateral load capacity using Broms method.
-     * @return ultimate lateral capacity in kN
+     * Lateral load capacity: short-pile free-head limit-equilibrium method
+     * (FHWA GEC-9 section 6.5). No row for rock sockets (computed = false).
+     * @return ultimate lateral capacity of one pile in kN
      */
     fun calculateLateralCapacity(input: PileInput): LateralLoadResult
 
@@ -112,11 +113,14 @@ data class RebarDetail(
 }
 
 data class PileSettlementResult(
-    val immediateSettlement: Double,     // mm
-    val consolidationSettlement: Double, // mm
-    val totalSettlement: Double,         // mm
-    val allowableSettlement: Double,     // mm
-    val isOk: Boolean
+    val immediateSettlement: Double,     // mm (single pile, at the average per-pile service load)
+    val consolidationSettlement: Double, // mm (not computed separately; kept 0)
+    val totalSettlement: Double,         // mm (group settlement = Rs x single)
+    val allowableSettlement: Double,     // mm (user input)
+    val isOk: Boolean,
+    /** PILE-02: false when an input the method needs is missing (Es, allowable settlement) or the soil
+     *  has no settlement row (rock): the page shows a plain input prompt or no row, never a fake number. */
+    val computed: Boolean = true
 )
 
 data class PileGroupResult(
@@ -129,12 +133,14 @@ data class PileGroupResult(
 )
 
 /**
- * Result for lateral load analysis via Broms method.
+ * Result for the lateral load analysis of ONE pile (FHWA GEC-9 section 6.5).
  */
 data class LateralLoadResult(
     val ultimateLateralCapacity: Double,  // kN
-    val allowableLateralCapacity: Double, // kN
+    val allowableLateralCapacity: Double, // kN (ultimate / effective safety factor of the load case)
     val maxBendingMoment: Double,         // kN.m
-    val depthToFixity: Double,            // m
-    val deflectionAtHead: Double          // mm
+    val depthToFixity: Double,            // m (0: the short-pile limit-equilibrium method has no fixity depth)
+    val deflectionAtHead: Double,         // mm (0: the method gives no deflection)
+    /** PILE-02: false for rock sockets, which have no lateral row. */
+    val computed: Boolean = true
 )

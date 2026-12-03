@@ -13,18 +13,17 @@ import kotlin.math.*
  * Covers:
  *  - Single pile capacity (shaft friction + end bearing) for driven, bored, CFA, micropile
  *  - Pile cap design: punching shear, beam shear, flexure
- *  - Pile group efficiency (Converse-Labarre formula)
- *  - Settlement calculation (Meyerhof's method)
+ *  - Pile group efficiency and block failure (FHWA GEC-12 section 7.2.2)
+ *  - Settlement (open foundation text Eq 6.92/6.96)
  *  - Negative skin friction
- *  - Lateral load capacity (Broms method)
+ *  - Lateral load capacity (FHWA GEC-9 section 6.5)
  *  - Pile structural reinforcement design
  *
  * References:
  *  - ECP 203 (clause unverified) (Pile Foundations)
  *  - ECP 203 Clause 4-3-2 (Punching Shear)
- *  - Meyerhof (1951, 1956) bearing capacity & settlement
- *  - Broms (1964) lateral load analysis
- *  - Converse-Labarre (1937) group efficiency
+ *  - Geotechnical methods (PILE-02): the design reference (clay/sand capacity); FHWA GEC-12 7.2.2
+ *    (group), GEC-9 6.5 (lateral), GEC-10 10.3.5.3 (rock socket); settlement Eq 6.92/6.96
  */
 class ECPPileFoundation : PileFoundationDesign {
 
@@ -48,8 +47,6 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // Settlement parameters
         private const val MAX_UNIT_SHAFT = 100.0  // kN/m2, the design reference
-        private const val Es_SOIL = 25.0      // MPa (typical modulus for clay)
-        private const val ALLOWABLE_SETTLEMENT = 25.0  // mm (typical)
 
         // Pile-shaft cover: app value 75 mm (matches SBC 304-CR-18 Table 20.6.1.3.1, cast against ground); ECP 203-2025 clause not located. Old cite "Table 4-3" removed (unverified)
         private const val PILE_COVER = 75.0   // mm
@@ -137,7 +134,7 @@ class ECPPileFoundation : PileFoundationDesign {
         )
         val capResult = designPileCap(capInput)
 
-        // 5. Lateral capacity (Broms)
+        // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
 
         // 6. Negative skin friction
@@ -159,39 +156,41 @@ class ECPPileFoundation : PileFoundationDesign {
         // "capacity" per pile and printed UTIL 5235% on the pile page. Negative skin friction is a per-pile
         // dragload: it is added to the per-pile design load (the same treatment the pile shaft steel gets
         // above), and the capacity is the group efficiency times the single-pile allowable capacity.
-        val allowablePerPile = capacityResult.allowableCapacity * groupResult.efficiencyFactor
+        // PILE-02: the allowable per pile is the group capacity over the pile count, so the block-failure
+        // limit (inside groupResult.groupCapacity) governs the axial check when it is the smaller value.
+        val allowablePerPile = groupResult.groupCapacity / input.numberOfPiles
         val axialDemandPerPile = loadPerPile + negFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
-        val capNotAssessed = input.capacityNotAssessed  // PILE-NA-1
-        val axialUtilVerdict = if (capNotAssessed) 0.0 else axialUtil
-        if (capNotAssessed) warnings.add(com.civileg.app.domain.PILE_CAPACITY_NOT_ASSESSED_NOTE)
+        // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
+        val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
+        warnings.addAll(inputPrompts)
         // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
-        val settlementUtil = if (settlementResult.allowableSettlement > 0.0)
+        val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
-        val capLoadNA = !input.capLoadCombinationAssessed  // PILE-LF-1
-        if (capLoadNA) warnings.add(com.civileg.app.domain.PILE_CAP_NOT_ASSESSED_NOTE)
-        // PILE-C2: at pile-centre spacing of 3 diameters or less the cap works as a deep beam and the
-        // beam-shear and flexure checks do not apply (the designPileCap note says so); strut-and-tie is
-        // not implemented on this page, so the cap checks are NOT ASSESSED here: never a pass, never a
-        // failure, and out of the utilisation, so the page cannot issue a verdict from that model.
-        val capModelNA = input.spacing <= 3.0
+        // PILE-C2 (pile-02 form): at spacing <= 3D the cap works as a deep beam; strut-and-tie is not
+        // implemented, so the cap ratios leave the utilisation, the cap rows are omitted downstream,
+        // and SAFE stays out of reach. The plain note says why.
+        val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
         if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
-        val capNA = capLoadNA || capModelNA
-        val punchingUtil = if (capNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
+        val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
-        val beamShearUtil = if (capNA || capResult.beamShearCapacity <= 0.0) 0.0 else
+        val beamShearUtil = if (capModelNA || capResult.beamShearCapacity <= 0.0) 0.0 else
             capResult.beamShearStress / capResult.beamShearCapacity
-        val lateralUtil = if (lateralResult.allowableLateralCapacity > 0.0)
-            input.lateralLoad / lateralResult.allowableLateralCapacity else 0.0
+        val lateralDemandPerPile = input.lateralLoad / input.numberOfPiles
+        val lateralUtil = if (lateralResult.computed && lateralResult.allowableLateralCapacity > 0.0)
+            lateralDemandPerPile / lateralResult.allowableLateralCapacity else 0.0
         // A failed bar check has no continuous demand/capacity ratio (the provided area is always >= the
         // required one); it reports 100% so a steel failure can never sit under a passing utilisation figure.
-        val steelUtil = if (capLoadNA || pileReinforcement.isSafe) 0.0 else 1.0  // PILE-LF-1: not assessed for wind/seismic
+        val steelUtil = if (pileReinforcement.isSafe) 0.0 else 1.0
 
-        val utilizationRatio = maxOf(axialUtilVerdict, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
-        val isSafe = utilizationRatio <= 1.0
+        val utilizationRatio = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
+        // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
+        // printed minimum (pileSpacingBlocksSafety) for SAFE; anything else is NOT SAFE.
+        val isSafe = utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
+            !com.civileg.app.domain.pileSpacingBlocksSafety(input)
         val governingCheck = listOf(
-            "axial capacity (load + dragload)" to axialUtilVerdict,
+            "axial capacity (load + dragload)" to axialUtil,
             "settlement" to settlementUtil,
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
@@ -200,7 +199,14 @@ class ECPPileFoundation : PileFoundationDesign {
             "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
 
-        codeNotes.add("Cap load factor: service load x 1.6 = upper bound of U = 1.40 D + 1.60 L (ECP 203-2025 Eq [3-1], clause 3-2-1-1 (b), printed); the D/L split is not an input, so the exact factor (1.4 to 1.6, or 1.5 (D+L) when L <= 0.75 D, Eq [3-2]) is not applied")
+        codeNotes.add("Cap load factor: service load x 1.6 = upper bound of U = 1.40 D + 1.60 L (ECP 203-2025 Eq [3-1], clause 3-3-1-1 (b), printed); the D/L split is not an input, so the exact factor (1.4 to 1.6, or 1.5 (D+L) when L <= 0.75 D, Eq [3-2]) is not applied")
+        // PILE-LF-1 (PILE-02): wind and earthquake effects are entered inside the service loads. With them
+        // included, every ECP 203-2025 combination of clause 3-3-1-1 stays at or below the 1.6 x service-load
+        // upper bound the cap checks use: Eq [3-4] (wind) is 0.8(1.40 D + 1.6 L + 1.6 W), whose largest
+        // coefficient is 1.28; Eq [3-5] (earthquake) is 1.12 D + a L + S with a <= 1.0, whose largest
+        // coefficient is 1.12; both are also floored at Eq [3-1]. The wind and seismic load cases therefore
+        // keep the same cap checks, conservatively (wind and earthquake are never combined, per the clause).
+        codeNotes.add("Wind/seismic: W/E/S effects are entered inside the service loads; ECP 203-2025 Eq [3-4] (max coefficient 1.28) and Eq [3-5] (max 1.12) stay below the 1.6 upper bound used here, so the cap checks are conservative for those load cases (clause 3-3-1-1, printed)")
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
         codeNotes.add(
@@ -216,7 +222,7 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Allowable capacity: ${"%.1f".format(capacityResult.allowableCapacity)} kN")
         codeNotes.add("Group efficiency: ${"%.2f".format(groupResult.efficiencyFactor)}")
         codeNotes.add("Pile reinforcement: ${pileReinforcement.barString}")
-        codeNotes.add("Literature methods (books, not code clauses): clay capacity alpha-method shaft + Nc*cu end bearing (Skempton 1951, Nc=9); sand end bearing Nq (Berezantzev); lateral Broms (1964); group efficiency Converse-Labarre (1937); elastic settlement estimate. Es(clay)=25 MPa and the 25 mm settlement limit are app values. Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
+        codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
             warnings.add("Negative skin friction (dragload) ${"%.1f".format(negFriction)} kN per pile is added to the design load")
@@ -239,12 +245,10 @@ class ECPPileFoundation : PileFoundationDesign {
             settlementResult = settlementResult,
             capResult = capResult,
             lateralCapacity = lateralResult.allowableLateralCapacity,
-            lateralUtilizationRatio = input.lateralLoad / lateralResult.allowableLateralCapacity,
+            lateralUtilizationRatio = lateralUtil,
             negativeSkinFriction = negFriction,
             pileReinforcement = pileReinforcement,
             isSafe = isSafe,
-            capacityNotAssessed = capNotAssessed,
-            capChecksNotAssessed = capNA,
             utilizationRatio = utilizationRatio,
             warnings = warnings,
             codeNotes = codeNotes
@@ -289,27 +293,16 @@ class ECPPileFoundation : PileFoundationDesign {
                 perimeter = perimeter,
                 area = area
             )
-            com.civileg.app.domain.SoilType.ROCK -> calculateRockCapacity(
-                input = input,
-                D = D,
-                area = area
-            )
-            com.civileg.app.domain.SoilType.MIXED -> {
-                // Split: upper half sand, lower half clay
-                val midLength = effectiveLength / 2.0
-                val (shaftSand, endSand) = calculateSandCapacity(
-                    input = input, D = D, L = midLength,
-                    perimeter = perimeter, area = area
+            com.civileg.app.domain.SoilType.ROCK -> {
+                // PILE-02: FHWA GEC-10 (NHI-18-024) section 10.3.5.3, "normal" rock socket:
+                // side fSN = pa x sqrt(qu / pa) (Eq 10-21, C = 1.0), base qBN = 2.5 x qu (Eq 10-23);
+                // the cu input is the rock qu; socket length is the entered embedment depth.
+                com.civileg.app.domain.PileGeotechSourced.rockSocket(
+                    D, input.embedmentDepth, input.cu, input.fcu
                 )
-                val (shaftClay, endClay) = calculateClayCapacity(
-                    input = input, D = D, L = effectiveLength - midLength,
-                    perimeter = perimeter, area = area
-                )
-                // End bearing uses the stronger layer
-                Pair(shaftSand + shaftClay, kotlin.math.max(endSand, endClay))
             }
-            else -> Pair(0.0, 0.0)
         }
+        // PILE-02: the MIXED split and the 0.15/3 x cu rock formulas had no printed source; removed.
 
         val ultimateCapacity = shaftResistance + endBearingResistance
         val allowableCapacity = ultimateCapacity / input.effectiveSafetyFactor
@@ -325,10 +318,6 @@ class ECPPileFoundation : PileFoundationDesign {
         )
     }
 
-    /**
-     * Clay capacity: alpha-method for shaft, Nc*cu for end bearing.
-     * ECP 203 references Meyerhof (1951) for cohesive soils.
-     */
     /**
      * Unit adhesion on the shaft in clay (kN/m2).
      * DRIVEN (displacement) concrete pile: the design reference printed, table 4-4,
@@ -351,8 +340,9 @@ class ECPPileFoundation : PileFoundationDesign {
      *    middle of the pile length, K_HC table 4-6 (PileType.kHc); Qs = Fs * perimeter * L
      *  - tip: qb = q * Nq, q = effective stress at the tip, Nq from table 4-5
      *    (phi' 25/30/35/40 -> Nq 15/30/75/150, linear between), phi' = (phi + 40)/2 driven, phi - 3 bored
-     * App values (not in the book): CFA and micropile use the bored phi' rule; phi' below 25 uses Nq 15, above 40
-     * uses 150; the embedment factor min(embedment/(5D), 1).
+     * App values (not in the book): CFA and micropile use the bored phi' rule. PILE-02: the phi' clamps
+     * and the embedment factor had no printed source and are removed; a phi' outside 25 to 40 gives no
+     * end bearing and a plain input prompt.
      */
     private fun calculateSandCapacity(
         input: PileInput,
@@ -360,25 +350,7 @@ class ECPPileFoundation : PileFoundationDesign {
         perimeter: Double, area: Double
     ): Pair<Double, Double> = com.civileg.app.domain.BookPileGeotech.sand(input, D, L)
 
-    internal fun nqTable45(phiPrime: Double): Double = com.civileg.app.domain.BookPileGeotech.nqTable45(phiPrime)
-
-    private fun calculateRockCapacity(
-        input: PileInput,
-        D: Double, area: Double
-    ): Pair<Double, Double> {
-        val cu = input.cu  // kPa (used as rock UCS proxy)
-
-        // Shaft resistance in rock socket (typically 10-25% of rock UCS)
-        val rockSocketLength = kotlin.math.min(input.embedmentDepth, 3.0 * D)
-        val shaftStress = 0.15 * cu * input.pileType.betaFactor  // kPa
-        val shaftResistance = shaftStress * PI * D * rockSocketLength  // kN
-
-        // End bearing: 2-5 x UCS for rock (use 3x conservative)
-        val endBearingStress = 3.0 * cu  // kPa
-        val endBearing = endBearingStress * area  // kN
-
-        return Pair(shaftResistance, endBearing)
-    }
+    internal fun nqTable45(phiPrime: Double): Double? = com.civileg.app.domain.BookPileGeotech.nqTable45(phiPrime)
 
     // ══════════════════════════════════════════════════════════
     // PILE CAP DESIGN (ECP 203 (clause unverified))
@@ -641,7 +613,7 @@ class ECPPileFoundation : PileFoundationDesign {
     }
 
     // ══════════════════════════════════════════════════════════
-    // SETTLEMENT CALCULATION (Meyerhof's Method)
+    // SETTLEMENT (PILE-02: Eq 6.92 + Fig 6.66, group factor Eq 6.96)
     // ══════════════════════════════════════════════════════════
 
     override fun calculateSettlement(input: PileInput): PileSettlementResult {
@@ -651,60 +623,39 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.positive("pileLength", input.pileLength)
         InputGuard.nonNegative("axialLoad", input.axialLoad)
 
-        val D = input.pileDiameter / 1000.0  // m
-        val L = input.pileLength
-        val loadPerPile = input.axialLoad / input.numberOfPiles
-
-        // Immediate settlement (Meyerhof, 1956)
-        // Si = Q * sqrt(D) / (Es * L) with Q in kN, Es in MPa, D and L in m: 1 kN / (1 MPa * 1 m) = 1e-3 m
-        // = 1 mm, so the quotient is ALREADY in mm. PILE-SETTLE-1: the old code multiplied by 1000 a second
-        // time, so the default 2x2 case reported 1340 mm of immediate settlement instead of 1.34 mm and failed
-        // the 25 mm limit on a number that was 1000x too large.
-        // Using an average soil modulus based on soil type
-        val Es = when (input.soilType) {
-            SoilType.CLAY -> Es_SOIL
-            SoilType.SAND -> 50.0      // MPa (stiffer)
-            SoilType.ROCK -> 500.0     // MPa (very stiff)
-            SoilType.MIXED -> 35.0
+        // PILE-02: rock sockets have no settlement row (the Fig 6.66 influence chart is for friction
+        // piles in soil); a missing Es or allowable-settlement input is a plain prompt, not a number.
+        if (input.soilType == SoilType.ROCK ||
+            input.soilModulusEsMpa <= 0.0 || input.allowableSettlementMm <= 0.0) {
+            return PileSettlementResult(
+                immediateSettlement = 0.0, consolidationSettlement = 0.0, totalSettlement = 0.0,
+                allowableSettlement = input.allowableSettlementMm, isOk = false, computed = false
+            )
         }
 
-        // Correction factor for pile type
-        val typeFactor = when (input.pileType) {
-            PileType.DRIVEN -> 0.8
-            PileType.BORED -> 1.2
-            PileType.CFA -> 1.0
-            PileType.MICROPILE -> 1.5
-        }
-
-        val immediateSettlement = loadPerPile * sqrt(D) / (Es * L) * typeFactor  // mm
-
-        // Consolidation settlement (for clay layers)
-        val consolidationSettlement = if (input.soilType == SoilType.CLAY || input.soilType == SoilType.MIXED) {
-            // Sc = Cc / (1+e0) * H * log10((sigma0 + delta_sigma)/sigma0)
-            val Cc = 0.009 * (input.cu - 25.0)  // compression index (simplified)
-            val e0 = 0.8  // initial void ratio
-            val H = 2.0   // compressible layer thickness below tip (m)
-            val sigma0 = input.gammaSoil * (L + H / 2.0)  // average effective stress
-            val deltaSigma = loadPerPile / (PI * D * D / 4.0 * 4.0)  // stress increase at midpoint
-            val ratio = (sigma0 + deltaSigma) / sigma0
-            if (ratio > 1.0) Cc / (1 + e0) * H * log10(ratio) * 1000.0 else 0.0  // mm
-        } else {
-            0.0
-        }
-
-        val totalSettlement = immediateSettlement + consolidationSettlement
+        // PILE-AXIAL-1: the single-pile formula takes the load of ONE pile (service load).
+        val qw = input.axialLoad / input.numberOfPiles  // kN per pile
+        val D = input.pileDiameter / 1000.0             // m
+        val L = input.pileLength                        // m
+        val esKpa = input.soilModulusEsMpa * 1000.0
+        // Pile concrete modulus Ec = 4400 sqrt(fcu) MPa (ECP 203 4-1-1-1, the repo's ECP formula), in kPa.
+        val epKpa = 4400.0 * kotlin.math.sqrt(input.fcu) * 1000.0
+        val single = com.civileg.app.domain.PileGeotechSourced.singlePileSettlementMm(qw, esKpa, epKpa, D, L)
+        // Group settlement = Rs x single, Rs = n^0.5 (Eq 6.96, Phi = 0.5)
+        val total = single * com.civileg.app.domain.PileGeotechSourced.groupSettlementFactor(input.numberOfPiles)
 
         return PileSettlementResult(
-            immediateSettlement = immediateSettlement,
-            consolidationSettlement = consolidationSettlement,
-            totalSettlement = totalSettlement,
-            allowableSettlement = ALLOWABLE_SETTLEMENT,
-            isOk = totalSettlement <= ALLOWABLE_SETTLEMENT
+            immediateSettlement = single,
+            consolidationSettlement = 0.0,
+            totalSettlement = total,
+            allowableSettlement = input.allowableSettlementMm,
+            isOk = total <= input.allowableSettlementMm,
+            computed = true
         )
     }
 
     // ══════════════════════════════════════════════════════════
-    // PILE GROUP EFFICIENCY (Converse-Labarre Formula)
+    // PILE GROUP EFFICIENCY (PILE-02: FHWA GEC-12 7.2.2)
     // ══════════════════════════════════════════════════════════
 
     override fun checkGroupEfficiency(input: PileGroupInput): PileGroupResult {
@@ -717,65 +668,57 @@ class ECPPileFoundation : PileFoundationDesign {
         val n = input.numberOfPiles
         val D = input.pileDiameter / 1000.0
         val spacing = D * input.spacing  // actual spacing in m
-
-        // Converse-Labarre formula:
-        // η = 1 - (θ/90) * [(d * (n-1) + (m-1) * sqrt(2) * d) / (m * n * s)]
-        // Simplified: η = 1 - (arctan(D/s) in degrees / 90) * (n-1)/(n) * correction
-
         val (nCols, nRows) = parsePattern(input.pattern, n)
-        val m = nCols.toDouble()
-        val nn = nRows.toDouble()
-        val totalPilesCount = m * nn
 
-        val theta = (atan(D / spacing) * 180.0 / PI)
-        val groupTerm1 = if (m > 1.0) (m - 1.0) else 0.0
-        val groupTerm2 = if (nn > 1.0) (nn - 1.0) else 0.0
-        val numerator = D * (groupTerm1 + groupTerm2) +
-                D * sqrt(2.0) * groupTerm1 * groupTerm2
-        val denominator = totalPilesCount * spacing
-
-        val efficiency = if (denominator > 0.0) {
-            (1.0 - (theta / 90.0) * (numerator / denominator)).coerceIn(0.5, 1.0)
-        } else {
-            1.0
-        }
-
-        // Single pile capacity for reference. PILE-GROUP-EFF-1: this used to hardcode cu 50,
-        // phi 30, gamma 18 and SF 3, so the group capacity was the same for cu = 25 kPa and
-        // cu = 100 kPa. It now takes the user's soil inputs (the design reference,
-        // Q_all is a property of the single pile in that soil: load on pile =
-        // total load / number of piles).
-        val singlePileInput = PileInput(
-            pileType = input.pileType,
-            pileDiameter = input.pileDiameter,
-            pileLength = input.pileLength,
-            numberOfPiles = 1,
-            spacing = input.spacing,
-            axialLoad = 0.0,
-            lateralLoad = 0.0,
-            momentLoad = 0.0,
-            soilType = input.soilType,
-            cu = input.cu,
-            phi = input.phi,
-            gammaSoil = input.gammaSoil,
-            safetyFactor = input.safetyFactor
+        // PILE-02: FHWA GEC-12 (NHI-16-009) section 7.2.2.2 (see the shared module for the case table).
+        val efficiency = com.civileg.app.domain.PileGeotechSourced.groupEfficiency(
+            input.soilType, input.pileType, input.cu, input.spacing
         )
-        val singleCapacity = calculatePileCapacity(singlePileInput)
-        val individualCapacity = singleCapacity.allowableCapacity
-        val groupCapacity = individualCapacity * totalPilesCount * efficiency
+
+        // Single pile capacity from the user's soil inputs (PILE-GROUP-EFF-1).
+        val singleUltimate = calculatePileCapacity(
+            PileInput(
+                pileType = input.pileType,
+                pileDiameter = input.pileDiameter,
+                pileLength = input.pileLength,
+                numberOfPiles = 1,
+                spacing = input.spacing,
+                axialLoad = 0.0,
+                lateralLoad = 0.0,
+                momentLoad = 0.0,
+                soilType = input.soilType,
+                cu = input.cu,
+                phi = input.phi,
+                gammaSoil = input.gammaSoil,
+                safetyFactor = input.safetyFactor
+            )
+        ).ultimateCapacity
+
+        // PILE-02: clay groups also pass the block-failure check, GEC-12 Eq 7-36/7-37 (7.2.2.3).
+        val totalPilesCount = nCols * nRows
+        var groupUltimate = efficiency * totalPilesCount * singleUltimate
+        if (input.soilType == com.civileg.app.domain.SoilType.CLAY && totalPilesCount > 1) {
+            val block = com.civileg.app.domain.PileGeotechSourced.blockFailureCapacityKn(
+                nRows, nCols, D, spacing, input.pileLength, input.cu
+            )
+            groupUltimate = minOf(groupUltimate, block)
+        }
+        val individualCapacity = singleUltimate / input.safetyFactor
+        val groupCapacity = groupUltimate / input.safetyFactor
 
         return PileGroupResult(
-            efficiencyFactor = efficiency,
+            efficiencyFactor = if (totalPilesCount * individualCapacity > 0.0)
+                groupCapacity / (totalPilesCount * individualCapacity) else 1.0,
             groupCapacity = groupCapacity,
             individualCapacity = individualCapacity,
             spacing = spacing * 1000.0,  // mm
-            numberOfPiles = totalPilesCount.toInt(),
+            numberOfPiles = totalPilesCount,
             pattern = input.pattern
         )
     }
 
     // ══════════════════════════════════════════════════════════
-    // LATERAL LOAD CAPACITY (Broms Method, 1964)
+    // LATERAL LOAD CAPACITY (PILE-02: FHWA GEC-9 6.5)
     // ══════════════════════════════════════════════════════════
 
     override fun calculateLateralCapacity(input: PileInput): LateralLoadResult {
@@ -785,119 +728,35 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.positive("pileLength", input.pileLength)
         InputGuard.nonNegative("lateralLoad", input.lateralLoad)
 
-        val D = input.pileDiameter / 1000.0  // m
-        val L = input.pileLength
-        val H = input.lateralLoad             // kN
-
-        // Broms method differentiates between cohesive and cohesionless soil
-        val result = when (input.soilType) {
-            SoilType.CLAY, SoilType.MIXED -> bromsCohesive(input, D, L, H)
-            SoilType.SAND, SoilType.ROCK -> bromsCohesionless(input, D, L, H)
+        // PILE-02: FHWA GEC-9 (HIF-18-031) section 6.5, short pile with a free head in uniform soil
+        // (limit-equilibrium method). No lateral row for rock sockets. Mt is the head moment of ONE pile.
+        if (input.soilType == com.civileg.app.domain.SoilType.ROCK) {
+            return LateralLoadResult(0.0, 0.0, 0.0, 0.0, 0.0, computed = false)
         }
-
-        return result
-    }
-
-    /**
-     * Broms method for piles in cohesive soil (clay).
-     * Uses undrained shear strength (cu).
-     */
-    private fun bromsCohesive(input: PileInput, D: Double, L: Double, H: Double): LateralLoadResult {
-        val cu = input.cu / 1000.0  // convert kPa to MPa... no, keep kN/m²
-        // cu in kN/m²
-        val cu_kPa = input.cu  // kPa = kN/m²
-
-        // Soil resistance per unit length: p = 9 * cu * D — Broms (1964) ultimate lateral soil
-        // resistance for rigid piles in cohesive soil (LITERATURE, not code): Padmavathi, Saibaba Reddy
-        // & Madhav (2008), Lowland Technology International 10(1):27-41,
-        // https://cot.unhas.ac.id/journals/index.php/ialt_lti/article/download/377/271
-        // NOTE: Broms' distribution is zero over the top 1.5*D; applying 9cu over the full
-        // length (as below) overestimates near-surface resistance — flagged to lead.
-        val p = 9.0 * cu_kPa * D  // kN/m
-
-        // Ultimate lateral capacity (free head, short pile)
-        // Hu = 2 * p * L (for short pile, rotation about pile tip)
-        // For long pile: Hu = p * L² / (e + 1.5 * D + 0.5 * L)
-        // Simplified: use both and take minimum
-        val Hu_short = 2.0 * p * L  // short pile assumption
-        val f = 1.5 * D
-        val Hu_long = p * L * L / (f + L / 2.0)  // long pile assumption
-
-        val Hu = kotlin.math.min(Hu_short, Hu_long)
-        val allowableHu = Hu / 2.5  // FS = 2.5 for lateral
-
-        // Maximum bending moment (at depth of zero shear)
-        val depthToMaxMoment = if (Hu_short <= Hu_long) {
-            L * 0.5  // short pile: max moment at mid-depth
-        } else {
-            sqrt(2.0 * H * f / p).coerceAtMost(L * 0.7)  // long pile
+        val Bb = input.pileDiameter / 1000.0  // m
+        val L = input.pileLength              // m
+        val mt = input.momentLoad / input.numberOfPiles  // kN.m per pile
+        val (hu, mmax) = when (input.soilType) {
+            com.civileg.app.domain.SoilType.CLAY ->
+                com.civileg.app.domain.PileGeotechSourced.lateralClay(Bb, L, input.cu, mt)
+            else ->
+                com.civileg.app.domain.PileGeotechSourced.lateralSand(
+                    Bb, L,
+                    com.civileg.app.domain.PileGeotechSourced.effectiveGamma(
+                        input.gammaSoil, input.waterTableDepth, L
+                    ),
+                    input.phi, mt
+                )
         }
-        val maxMoment = H * (input.momentLoad / kotlin.math.max(H, 1.0) + depthToMaxMoment)
-
-        // Depth to fixity
-        val depthToFixity = 1.5 * D * sqrt(p / (H + 1.0))
-            .coerceIn(1.5 * D, L * 0.8)
-
-        // Deflection at pile head (simplified elastic approach)
-        val Ep = 30.0 * 1e6 * PI * D * D / 4.0 * (D / 2.0) * (D / 2.0)  // EI (kN.m²)
-        // EI = E * I = 30e6 kPa * π/64 * D⁴
-        val EI = 30e6 * PI * D.pow(4) / 64.0  // kN.m²
-        val kh = 5.0 * cu_kPa / D  // subgrade modulus kN/m³
-        val nh = kh / D  // rate of increase
-        val deflection = if (nh > 0.01) {
-            (H * L * L * L / (3.0 * EI) * 1000.0).coerceAtMost(25.0)
-        } else {
-            (H * L * L * L / (3.0 * EI) * 1000.0).coerceAtMost(25.0)
-        }
-
+        // PILE-LF-1: the allowable lateral capacity uses the load-case factor of safety, like the axial one.
+        val ha = hu / input.effectiveSafetyFactor
         return LateralLoadResult(
-            ultimateLateralCapacity = Hu,
-            allowableLateralCapacity = allowableHu,
-            maxBendingMoment = maxMoment,
-            depthToFixity = depthToFixity,
-            deflectionAtHead = deflection
-        )
-    }
-
-    /**
-     * Broms method for piles in cohesionless soil (sand).
-     * Uses friction angle and unit weight.
-     */
-    private fun bromsCohesionless(input: PileInput, D: Double, L: Double, H: Double): LateralLoadResult {
-        val phi = input.phi
-        val gamma = input.gammaSoil
-        val Kp = (1.0 + sin(phi * PI / 180.0)) / (1.0 - sin(phi * PI / 180.0))  // passive earth pressure coeff
-
-        // Soil resistance per unit length increases linearly: p = 3 * Kp * gamma * z * D
-        // At depth z: p(z) = 3 * Kp * gamma * z * D
-        // Average over pile length: p_avg = 3 * Kp * gamma * L/2 * D = 1.5 * Kp * gamma * L * D
-        val pAvg = 1.5 * Kp * gamma * L * D  // kN/m (average soil resistance)
-
-        // Ultimate lateral capacity
-        val Hu_short = 1.5 * pAvg * L  // short pile
-        val f = 1.5 * D
-        val Hu_long = pAvg * L * L / (f + L / 2.0)
-        val Hu = kotlin.math.min(Hu_short, Hu_long)
-        val allowableHu = Hu / 2.5
-
-        // Maximum bending moment
-        val depthToMaxMoment = L * 0.4
-        val maxMoment = H * (input.momentLoad / kotlin.math.max(H, 1.0) + depthToMaxMoment)
-
-        // Depth to fixity
-        val depthToFixity = (2.0 * H / (3.0 * Kp * gamma * D)).pow(1.0 / 3.0)
-            .coerceIn(1.5 * D, L * 0.8)
-
-        // Deflection
-        val EI = 30e6 * PI * D.pow(4) / 64.0
-        val deflection = (H * L * L * L / (3.0 * EI) * 1000.0).coerceAtMost(25.0)
-
-        return LateralLoadResult(
-            ultimateLateralCapacity = Hu,
-            allowableLateralCapacity = allowableHu,
-            maxBendingMoment = maxMoment,
-            depthToFixity = depthToFixity,
-            deflectionAtHead = deflection
+            ultimateLateralCapacity = hu,
+            allowableLateralCapacity = ha,
+            maxBendingMoment = mmax,
+            depthToFixity = 0.0,
+            deflectionAtHead = 0.0,
+            computed = true
         )
     }
 
@@ -947,8 +806,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // Clay (and the clay half of a mixed profile) now uses adhesion alpha * cu with the same adhesion factor
         // as the positive shaft resistance; sand keeps the beta method K * sigmaV' * tan(2/3 phi).
         val nsfStress = when (input.soilType) {
-            com.civileg.app.domain.SoilType.CLAY,
-            com.civileg.app.domain.SoilType.MIXED -> clayUnitAdhesion(input.pileType, input.cu)
+            com.civileg.app.domain.SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
             com.civileg.app.domain.SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV  // PILE-NSF-2: the design reference Fs = 0.3 K_HC sigma'
             com.civileg.app.domain.SoilType.ROCK -> 0.0
         }

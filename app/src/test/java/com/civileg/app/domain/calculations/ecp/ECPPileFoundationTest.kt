@@ -202,15 +202,16 @@ class ECPPileFoundationTest {
 
     @Test
     fun `calculateSettlement_validInputs_producesResult`() {
-        val result = pile.calculateSettlement(defaultInput())
+        // PILE-02: settlement needs the entered soil modulus and limit (0 = not entered, plain prompt).
+        val result = pile.calculateSettlement(defaultInput().copy(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
         assertTrue("Total settlement >= 0", result.totalSettlement >= 0)
         assertTrue("Allowable settlement > 0", result.allowableSettlement > 0)
     }
 
     @Test
     fun `calculateSettlement_shorterPile_lessSettlement`() {
-        val longPile = pile.calculateSettlement(defaultInput(pileLength = 20.0))
-        val shortPile = pile.calculateSettlement(defaultInput(pileLength = 8.0))
+        val longPile = pile.calculateSettlement(defaultInput(pileLength = 20.0).copy(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+        val shortPile = pile.calculateSettlement(defaultInput(pileLength = 8.0).copy(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
         // Generally shorter pile may have less or more settlement depending on soil;
         // we just verify both produce valid results
         assertTrue("Both should produce valid results", longPile.totalSettlement >= 0 && shortPile.totalSettlement >= 0)
