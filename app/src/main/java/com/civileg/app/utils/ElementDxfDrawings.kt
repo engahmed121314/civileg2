@@ -265,8 +265,13 @@ object ElementDxfDrawings {
         // Same count as the weight card: one function (BeamStirrupLayout), not a second formula.
         val nSup = com.civileg.app.domain.calculations.utils.BeamStirrupLayout.supportCount(spanMm, supportZoneMm, sSup)
         val nMid = com.civileg.app.domain.calculations.utils.BeamStirrupLayout.midCount(spanMm, supportZoneMm, sMid)
-        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
-            Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
+        // ECP: hook extension 10 phi and bend diameter from Table 4-7 (BeamStirrupLayout, the same function the weight card reads);
+        // other codes keep the SBC/ACI stirrup rule of Detailing.stirrupCut.
+        val ecpStirrup = code == "ECP" && fyMpa > 0.0
+        val stirrupExtMm = if (ecpStirrup) com.civileg.app.domain.calculations.utils.BeamStirrupLayout.ecpHookExtensionMm(stirrupDiaMm) else Detailing.stirrupExt(stirrupDiaMm)
+        val stirrupCutMm = if (ecpStirrup) com.civileg.app.domain.calculations.utils.BeamStirrupLayout.ecpStirrupCutMm(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm, fyMpa)
+            else Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm)
+        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupExtMm), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel, stirrupCutMm)
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
         // the same length rule as CalculatorEngine.designBeam and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
         val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (nSup + nMid)
@@ -291,6 +296,8 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        termNotes += if (ecpStirrup) "Mark 3 cut length (app rule, ECP gives no stirrup cut-length formula): perimeter to the bar axes less 4 corner arcs plus 2 hooks with the ECP 10 phi extension (ECP 203-2025 Fig 4-24, printed 4-54) at bend diameter D = ${fmt(com.civileg.app.domain.calculations.utils.BeamStirrupLayout.ecpBendDiaMm(stirrupDiaMm, fyMpa))} mm (Table 4-7 footnote, printed 4-52); the hook angle drawn is this sheet's detailing choice. The cut length includes hooks and bends."
+            else "Mark 3 cut length includes hooks and bends by the SBC/ACI stirrup rule (135 degree hook, extension greater of 6 db and 75 mm, bend diameter 4 db up to 16 mm, else 6 db): not an ECP rule."
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW

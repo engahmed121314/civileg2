@@ -1772,7 +1772,12 @@ class CalculatorEngine @Inject constructor(
         // Hand calc, b 600, h 600, cover 40, 4 legs: 2 x (520 + 520) + 2 x 520 + 100 hook = 3220 mm; the old length was 2080 mm.
         val internalLegsMm = (shearRes.numLegs - 2).coerceAtLeast(0) * (height - 2 * cover)
         // Flat 100 mm hook allowance per stirrup, the same as CalculateElementBoq.calculateStirrupsWeight (one convention for the card and the BOQ).
-        val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
+        // ECP: the outer stirrup is the same cut length the sheet schedules for mark 3 (BeamStirrupLayout.ecpStirrupCutMm: 10 phi hooks and the
+        // Table 4-7 bend diameter, an app rule built on those two code values) and no flat 100 mm is added. ACI and SBC keep the flat 100 mm,
+        // because their hook text is not read here.
+        val stirrupPerimeter = if (code == DesignCode.ECP) {
+            (BeamStirrupLayout.ecpStirrupCutMm(width - 2 * cover, height - 2 * cover, stirrupDia, fy) + internalLegsMm) / 1000.0
+        } else (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
         // Same count the beam sheet schedules (BeamStirrupLayout): support zone span/4 each end plus the middle. This path designs one
         // spacing for the whole span, so both zone spacings are stirrupSpacing and no zone length is passed (span/4 default).
         val numStirrups = BeamStirrupLayout.count(span * 1000.0, 0.0, stirrupSpacing, stirrupSpacing)

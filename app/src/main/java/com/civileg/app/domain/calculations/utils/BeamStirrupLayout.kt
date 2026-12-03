@@ -22,4 +22,28 @@ object BeamStirrupLayout {
 
     fun count(spanMm: Double, supportZoneMm: Double, supportSpacingMm: Double, midSpacingMm: Double): Int =
         supportCount(spanMm, supportZoneMm, supportSpacingMm) + midCount(spanMm, supportZoneMm, midSpacingMm)
+
+    /**
+     * ECP stirrup bend diameter D, ECP 203-2025 Table 4-7 footnote (printed 4-52): 4 phi for steel 240, 6 phi for phi up to 25 and
+     * 8 phi above 25 for high grade. Plain steel 240 is taken as fy <= 240.
+     */
+    fun ecpBendDiaMm(diaMm: Double, fyMpa: Double): Double =
+        diaMm * (if (fyMpa <= 240.0) 4.0 else if (diaMm <= 25.0) 6.0 else 8.0)
+
+    /** ECP stirrup hook extension: 10 phi on a 90 degree hook, ECP 203-2025 Fig 4-24 (printed 4-54, item 4-2-5-2 b). */
+    fun ecpHookExtensionMm(diaMm: Double): Double = 10.0 * diaMm
+
+    /**
+     * Cut length of one closed stirrup under the ECP basis. [clearWidthMm] and [clearHeightMm] are width and depth less 2 cover (outside of the bar).
+     * APP RULE, not a code number (ECP chapters 4 and 7 give no stirrup cut-length formula): perimeter to the bar axes, less the four
+     * corner arcs at bend diameter D, plus two hooks, each a quarter-circle arc at D plus the 10 phi extension; rounded up to 10 mm.
+     * The code fixes the extension and D only. The drawn hook angle is the sheet's detailing choice.
+     */
+    fun ecpStirrupCutMm(clearWidthMm: Double, clearHeightMm: Double, diaMm: Double, fyMpa: Double): Double {
+        val rc = ecpBendDiaMm(diaMm, fyMpa) / 2.0 + diaMm / 2.0
+        val perimeter = 2.0 * (clearWidthMm - diaMm) + 2.0 * (clearHeightMm - diaMm)
+        val corners = 4.0 * (2.0 * rc - (Math.PI / 2.0) * rc)
+        val hooks = 2.0 * ((Math.PI / 2.0) * rc + ecpHookExtensionMm(diaMm))
+        return ceil((perimeter - corners + hooks) / 10.0) * 10.0
+    }
 }
