@@ -402,7 +402,6 @@ class ECPBeam : BeamDesign {
     private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double = muMax(fcu, fy)
     override fun getMinReinforcementRatio(): Double = 0.0013  // حد أدنى آمن بدون fcu/fy
     override fun getMaxReinforcementRatio(): Double = 0.04   // 4%
-    override fun getMinShearReinforcementRatio(): Double = 0.0015  // 0.15%
     override fun getMaxShearSpacing(): Double = 200.0  // 200 مم كحد أقصى للكانات
     override fun getMinCover(): Double = 40.0
     
