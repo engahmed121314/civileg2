@@ -27,3 +27,4 @@
 -keep class com.civileg.app.domain.calculations.utils.CalculatorEngine { *; }
 -keep class com.civileg.app.domain.calculations.utils.CalculatorEngine$* { *; }
 -keep class com.civileg.app.domain.entities.** { *; }
+-keep class com.civileg.app.domain.calculations.utils.** { *; }
