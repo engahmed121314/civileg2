@@ -99,16 +99,16 @@ fun ColumnScreen(
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    // Item index of each field's row. Result items follow the Design button: header 10, economy card 11,
-    // result card 12, options 13, custom-rebar card 14.
+    // Item index of each field's row. Result items follow the Design button: header 11, economy card 12,
+    // result card 13, options 14, custom-rebar card 15.
     val fieldItemIndex = mapOf(
         "width" to 2, "depth" to 2, "fcu" to 3, "fy" to 3,
-        "deadLoad" to 5, "liveLoad" to 5, "height" to 6, "mx" to 7, "my" to 7,
-        "manualNumBars" to 14, "preferredDiameter" to 14
+        "deadLoad" to 5, "liveLoad" to 5, "height" to 6, "mxD" to 7, "mxL" to 7, "myD" to 8, "myL" to 8,
+        "manualNumBars" to 15, "preferredDiameter" to 15
     )
     // The custom-rebar card sits after the conditional BBS / BOQ / biaxial items; the list builder
     // below records its real index each time it runs.
-    val rebarCardIndex = remember { intArrayOf(14) }
+    val rebarCardIndex = remember { intArrayOf(15) }
     // Every failed Design attempt (button, economy/safe, code, load combination, rebar update)
     // arrives here: show the reasons, scroll the first bad field to the middle and focus it.
     LaunchedEffect(uiState.validationTick) {
@@ -214,8 +214,15 @@ fun ColumnScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "mx", uiState.mx, stringResource(R.string.column_moment_mx), { form.clear("mx"); viewModel.updateInputs(mx = it) }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "my", uiState.my, stringResource(R.string.column_moment_my), { form.clear("my"); viewModel.updateInputs(my = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "mxD", uiState.mxD, stringResource(R.string.column_moment_mx_dead), { form.clear("mxD"); viewModel.updateInputs(mxD = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "mxL", uiState.mxL, stringResource(R.string.column_moment_mx_live), { form.clear("mxL"); viewModel.updateInputs(mxL = it) }, Modifier.weight(1f))
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ValidatedNumberField(form, "myD", uiState.myD, stringResource(R.string.column_moment_my_dead), { form.clear("myD"); viewModel.updateInputs(myD = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "myL", uiState.myL, stringResource(R.string.column_moment_my_live), { form.clear("myL"); viewModel.updateInputs(myL = it) }, Modifier.weight(1f))
                 }
             }
 
@@ -364,7 +371,7 @@ fun ColumnScreen(
                     }
                 }
 
-                rebarCardIndex[0] = 14 + /* BBS card is not issued for columns */ 0 +
+                rebarCardIndex[0] = 15 + /* BBS card is not issued for columns */ 0 +
                     (if (boqRows.isNotEmpty()) 1 else 0) + (if (result.mx != 0.0 || result.my != 0.0) 1 else 0)
                 item {
                     Row(

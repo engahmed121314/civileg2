@@ -15,6 +15,8 @@ import org.junit.Test
  *  CASE3 250 x 250, D 600, L 600: Pu = 840 + 960 = 1800 kN, required steel 4859 mm2 is above the 4% maximum (2500 mm2):
  *        the page stops with "No valid bar layout ... increase the section" and shows no result or drawing.
  *  CASE4 input change: back to the CASE1 loads, the CASE2 steel text must be gone.
+ *  CASE6 300 x 400, D 500, L 187.5 (Pu 700 + 300 = 1000), moments Mx = 1.4 x 20 + 1.6 x 7.5 = 40, My = 1.4 x 10 + 1.6 x 10 = 30 kN.m:
+ *        e is above e_min, so the P-M steel governs, 960 mm2 (hand check in ECPColumnAxialSteelTest), and Eq 4-12-a is not shown.
  *  CASE5 Live load left blank: the field shows the required-value error and no result appears.
  */
 class ColumnSampleUiTest {
@@ -67,6 +69,15 @@ class ColumnSampleUiTest {
             k.toTop(); k.dump("5-result")
             k.expect("5", "Required: enter a value")
             k.expectAbsent("5", "Eq 4-12-a")
+        }
+        k.step("6-moments-factored") {
+            k.setField("Dead Load D (kN)", "500"); k.setField("Live Load L (kN)", "187.5")
+            k.setField("Depth (t) mm", "400")
+            k.setField("Moment Mx from D (kN.m)", "20"); k.setField("Moment Mx from L (kN.m)", "7.5")
+            k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")
+            design("6")
+            k.expect("6", "960")
+            k.expectAbsent("6", "Eq 4-12-a")
         }
         k.finish()
     }

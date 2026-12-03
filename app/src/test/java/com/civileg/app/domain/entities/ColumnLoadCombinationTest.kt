@@ -17,4 +17,9 @@ class ColumnLoadCombinationTest {
         assertEquals(0.0, LoadCombination.DEAD_ONLY.getLoadFactors(DesignCode.ECP).second, 0.0)
         assertEquals(840.0, pu(DesignCode.ECP, LoadCombination.DEAD_ONLY, 600.0, 999.0), 1e-9)
     }
+
+    /** The page factors moments with the same gammas: Mu = gammaD x M_D + gammaL x M_L (M_D 30, M_L 20 kN.m). */
+    @Test fun `ECP moment from D 30 and L 20 is 74`() = assertEquals(74.0, pu(DesignCode.ECP, LoadCombination.DEAD_LIVE, 30.0, 20.0), 1e-9)   // 42 + 32
+    @Test fun `ACI moment from D 30 and L 20 is 68`() = assertEquals(68.0, pu(DesignCode.ACI, LoadCombination.DEAD_LIVE, 30.0, 20.0), 1e-9)   // 36 + 32
+    @Test fun `SBC moment from D 30 and L 20 is 76`() = assertEquals(76.0, pu(DesignCode.SBC, LoadCombination.DEAD_LIVE, 30.0, 20.0), 1e-9)   // 42 + 34
 }

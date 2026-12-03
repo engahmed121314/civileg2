@@ -1188,6 +1188,10 @@
     <string name="column_axial_load_pu">حمل محوري Pu (kN)</string>
     <string name="column_dead_load_d">حمل ميت D (kN)</string>
     <string name="column_live_load_l">حمل حي L (kN)</string>
+    <string name="column_moment_mx_dead">العزم Mx من D (kN.m)</string>
+    <string name="column_moment_mx_live">العزم Mx من L (kN.m)</string>
+    <string name="column_moment_my_dead">العزم My من D (kN.m)</string>
+    <string name="column_moment_my_live">العزم My من L (kN.m)</string>
     <string name="column_height_label">ارتفاع العمود (م)</string>
     <string name="column_design_now">تصميم العمود الآن</string>
     <string name="column_results_economy">حالة الاقتصاد</string>
