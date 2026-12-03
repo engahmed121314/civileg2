@@ -119,9 +119,28 @@ class FlatSlabViewModel @Inject constructor(
                 lastCode = domainCode
                 val designer = CalculationFactory.getFlatSlabDesign(domainCode)
 
+                // One line per design: the inputs that were actually in effect and the two numbers
+                // the result rows are built from. A release build that renders a different Vu/Vc
+                // than a debug build of the same commit is then answerable from logcat instead of
+                // from the screen dump: either the inputs differed, or the design threw.
+                android.util.Log.d(
+                    "FS_DESIGN",
+                    "in panel=${panelType.name} method=${designMethod.name} code=${domainCode.name}" +
+                        " t=$slabThickness drop=$dropThickness/${dropSizeX}x$dropSizeY" +
+                        " col=${columnWidth}x$columnDepth fcu=$fcu fy=$fy ll=$liveLoad dl=$floorFinish" +
+                        " lx=$lx ly=$ly cover=$clearCover floors=$numberOfFloors"
+                )
+
                 val result = designer.design(input)
                 _result.value = result
+                android.util.Log.d(
+                    "FS_DESIGN",
+                    "out t=$slabThickness Vu=${result.punchingShearVu} Vc=${result.punchingShearVc}" +
+                        " safe=${result.isSafe} checks=${result.safetyChecks.size}" +
+                        " util=${result.utilizationRatio}"
+                )
             } catch (e: Exception) {
+                android.util.Log.e("FS_DESIGN", "design threw ${e.javaClass.name}: ${e.message}")
                 _result.value = null  // a failed attempt must not leave the previous design on screen
                 _error.value = "Error: ${e.message}"
                 _errorMessage.value = "Flat slab calculation error / خطأ في حساب البلاطة المسطحة: ${e.message}"
