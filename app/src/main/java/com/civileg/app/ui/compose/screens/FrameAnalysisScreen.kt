@@ -38,6 +38,7 @@ import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.SteelFrameDesign
 import com.civileg.app.domain.calculations.JointClassifier
 import com.civileg.app.domain.calculations.MemberTypeClassifier
+import com.civileg.app.domain.calculations.SlendernessClassifier
 import com.civileg.app.ui.compose.components.drawings.FrameRebarSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.FrameSteelSectionDrawing
 import com.civileg.app.ui.compose.components.drawings.SteelSectionDrawing
@@ -1438,7 +1439,8 @@ private fun ResultsTab(
         members = members,
         combinations = settings.loadCombinations,
         settings = settings,
-        onJointTypeChange = { viewModel.setJointLoadingType(it) }
+        onJointTypeChange = { viewModel.setJointLoadingType(it) },
+        onBracingChange = { viewModel.setColumnBracing(it) }
     )
 }
 
@@ -1452,7 +1454,8 @@ private fun ResultsTab(
     members: List<FrameMember>,
     combinations: List<LoadCombinationFrame> = emptyList(),
     settings: FrameAnalysisSettings = FrameAnalysisSettings(),
-    onJointTypeChange: (JointLoadingType) -> Unit = {}
+    onJointTypeChange: (JointLoadingType) -> Unit = {},
+    onBracingChange: (ColumnBracing) -> Unit = {}
 ) {
     if (result == null || !result.hasResults) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1553,6 +1556,7 @@ private fun ResultsTab(
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
             item {
                 MemberTypeCard(result, nodes, members, settings)
+                SlendernessCard(result, nodes, members, settings, onBracingChange)
                 JointsCard(result, concreteResults, nodes, members, settings, onJointTypeChange)
             }
             items(concreteResults) { cr ->
@@ -2020,6 +2024,83 @@ private fun MemberTypeCard(
                 }
                 if (c.disagrees) {
                     AppText(stringResource(R.string.frame_mtype_disagrees), fontSize = 12.sp, color = Color(0xFFE65100))
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================================
+// Column slenderness card (6-4-2, 6-4-4, 6-4-5, Tables 6-7, 6-8)
+// ============================================================================
+@Composable
+private fun SlendernessCard(
+    result: FrameAnalysisResult,
+    nodes: List<FrameNode>,
+    members: List<FrameMember>,
+    settings: FrameAnalysisSettings,
+    onBracingChange: (ColumnBracing) -> Unit
+) {
+    val checks = SlendernessClassifier.classifyAll(nodes, members, result.loadEnvelopes, settings.columnBracing, settings.designCode)
+    if (checks.isEmpty()) return
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            AppText(stringResource(R.string.frame_slender_title), fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.frame_slender_bracing_label), fontSize = 12.sp)
+            Row {
+                FilterChip(
+                    selected = settings.columnBracing == ColumnBracing.Braced,
+                    onClick = { onBracingChange(ColumnBracing.Braced) },
+                    label = { AppText(stringResource(R.string.frame_slender_braced), fontSize = 12.sp) },
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+                FilterChip(
+                    selected = settings.columnBracing == ColumnBracing.Unbraced,
+                    onClick = { onBracingChange(ColumnBracing.Unbraced) },
+                    label = { AppText(stringResource(R.string.frame_slender_unbraced), fontSize = 12.sp) }
+                )
+            }
+            AppText(stringResource(R.string.frame_slender_bracing_note), fontSize = 11.sp, color = Color.Gray)
+            AppText(stringResource(R.string.frame_slender_assumptions), fontSize = 11.sp, color = Color.Gray)
+            for (c in checks) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                AppText(stringResource(R.string.frame_slender_member_fmt, c.memberId), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (!c.assessed) {
+                    val why = stringResource(
+                        when (c.reason) {
+                            SlendernessReason.EcpOnly -> R.string.frame_slender_reason_ecp_only
+                            SlendernessReason.NotConcrete -> R.string.frame_slender_reason_not_concrete
+                            SlendernessReason.Wall -> R.string.frame_slender_reason_wall
+                            SlendernessReason.NotVertical -> R.string.frame_slender_reason_not_vertical
+                            SlendernessReason.NoGeometry -> R.string.frame_slender_reason_geometry
+                            SlendernessReason.EndRatioUndefined, null -> R.string.frame_slender_reason_alpha
+                        }
+                    )
+                    AppText(stringResource(R.string.frame_slender_not_assessed, why), fontSize = 12.sp, color = Color(0xFFE65100))
+                    continue
+                }
+                if (c.exemptSmallAxial) {
+                    AppText(stringResource(R.string.frame_slender_exempt), fontSize = 12.sp)
+                    continue
+                }
+                AppText(stringResource(R.string.frame_slender_ho_alpha_fmt, c.hoMm, c.alphaI, c.alphaJ), fontSize = 12.sp)
+                AppText(
+                    stringResource(
+                        if (c.bracing == ColumnBracing.Braced) R.string.frame_slender_he_braced_fmt else R.string.frame_slender_he_unbraced_fmt,
+                        c.heFormulaAMm, c.heFormulaBMm, c.heMm
+                    ),
+                    fontSize = 12.sp
+                )
+                AppText(stringResource(R.string.frame_slender_lambda_fmt, c.heMm, c.tMm, c.lambda, c.shortLimit, c.maxLimit), fontSize = 12.sp)
+                when (c.slendernessClass) {
+                    SlendernessClass.Short -> AppText(stringResource(R.string.frame_slender_short), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                    SlendernessClass.Slender -> AppText(stringResource(R.string.frame_slender_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
+                    SlendernessClass.NotPermitted -> AppText(stringResource(R.string.frame_slender_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                    null -> {}
                 }
             }
         }
