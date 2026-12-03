@@ -493,47 +493,64 @@ class PTDesignEngine(private val params: PTCodeParams) {
         }
         val muCap = phiFlexure * mn
 
-        // Shear
-        val shearStrength = input.fcu / params.shearStrengthDivisor
-        val vcN = params.shearConcreteCoeff * sqrt(max(shearStrength, 1.0)) * b * dp
-        val vpN = if (input.span > 0) peForce(input, losses) * (4.0 * e / (input.span * 1000.0)) else 0.0
-        val vc = (vcN + vpN) / 1000.0
-        val vsReq = max(0.0, vuReq / params.shearPhi - vc)
+        // Shear. ECP 203-2025 chapter 5 (5-3-5-2 and 5-3-5-3, printed p.5-18; Eq 5-24 and Eq 5-25-a/b, printed p.5-19):
+        // q_cu is the LESSER of Eq 5-25-a and 5-25-b, which need gamma_ps, the tendon slope beta at the section,
+        // f_pcc, q_d, q_i and Mcr. None of these is an input of this page, so the ECP lane does not assess shear.
+        // The previous ECP result used Vc = 0.24·√(fcu/γc)·b·d + Vp with an ACI-style Av·fy·d/s, which has no clause
+        // behind it (0.24·√(fcu/γc) is the cap q_sub of Eq 4-39, printed p.4-23, not a concrete resistance).
+        val shearAssessed = params.code != DesignCode.ECP
+        var vcForNote = Double.NaN
+        val shearResult: Pair<StirrupDesign?, Double> = if (!shearAssessed) {
+            Pair(null, Double.NaN)
+        } else {
+            val shearStrength = input.fcu / params.shearStrengthDivisor
+            val vcN = params.shearConcreteCoeff * sqrt(max(shearStrength, 1.0)) * b * dp
+            val vpN = if (input.span > 0) peForce(input, losses) * (4.0 * e / (input.span * 1000.0)) else 0.0
+            val vc = (vcN + vpN) / 1000.0
+            val vsReq = max(0.0, vuReq / params.shearPhi - vc)
 
-        val stirrupDia = if (b < 250.0) 8.0 else 10.0
-        val legs = 2
-        val av = legs * PI * stirrupDia * stirrupDia / 4.0
-        val minAvPerS = maxOf(
-            params.minStirrupRatio * b,
-            0.062 * sqrt(fcPrime) * b / input.fy,
-            0.35 * b / input.fy
-        )
-        val avPerS = if (input.fy * dp > 0) vsReq * 1000.0 / (input.fy * dp) else minAvPerS
-        val avPerSFinal = max(avPerS, minAvPerS)
-        var spacing = if (avPerSFinal > 0) av / avPerSFinal else dp / 2.0
-        val maxSpacing = min(dp / 2.0, 300.0)
-        spacing = spacing.coerceIn(min(50.0, maxSpacing), maxSpacing)
-        val providedAvPerS = av / spacing
-        val stirrup = StirrupDesign(
-            diameter = stirrupDia,
-            spacing = spacing,
-            legs = legs,
-            requiredArea = avPerSFinal * 1000.0,
-            providedArea = providedAvPerS * 1000.0,
-            isAdequate = providedAvPerS >= avPerSFinal
-        )
-        val vsCap = params.shearPhi * (vc + input.fy * av / spacing * dp / 1000.0)
-        val shearCap = vsCap
+            val stirrupDia = if (b < 250.0) 8.0 else 10.0
+            val legs = 2
+            val av = legs * PI * stirrupDia * stirrupDia / 4.0
+            val minAvPerS = maxOf(
+                params.minStirrupRatio * b,
+                0.062 * sqrt(fcPrime) * b / input.fy,
+                0.35 * b / input.fy
+            )
+            val avPerS = if (input.fy * dp > 0) vsReq * 1000.0 / (input.fy * dp) else minAvPerS
+            val avPerSFinal = max(avPerS, minAvPerS)
+            var spacing = if (avPerSFinal > 0) av / avPerSFinal else dp / 2.0
+            val maxSpacing = min(dp / 2.0, 300.0)
+            spacing = spacing.coerceIn(min(50.0, maxSpacing), maxSpacing)
+            val providedAvPerS = av / spacing
+            val stirrup = StirrupDesign(
+                diameter = stirrupDia,
+                spacing = spacing,
+                legs = legs,
+                requiredArea = avPerSFinal * 1000.0,
+                providedArea = providedAvPerS * 1000.0,
+                isAdequate = providedAvPerS >= avPerSFinal
+            )
+            val vsCap = params.shearPhi * (vc + input.fy * av / spacing * dp / 1000.0)
 
+            vcForNote = vc
+            Pair(stirrup, vsCap)
+        }
+        val stirrup = shearResult.first
+        val shearCap = shearResult.second
         val flexUtil = if (muCap > 0) muReq / muCap else 2.0
-        val shearUtil = if (shearCap > 0) vuReq / shearCap else 2.0
+        val shearUtil = if (shearCap.isNaN()) Double.NaN else if (shearCap > 0) vuReq / shearCap else 2.0
 
         val notes = mutableListOf<String>()
         notes.add("fps = ${"%.1f".format(fps)} MPa")
         notes.add("a = ${"%.1f".format(a)} mm, dp = ${"%.1f".format(dp)} mm")
         notes.add("εt = ${"%.4f".format(epsT)}, φ = ${"%.2f".format(phiFlexure)}")
         notes.add("φMn = ${"%.1f".format(muCap)} kN.m vs Mu = ${"%.1f".format(muReq)} kN.m")
-        notes.add("Vc = ${"%.1f".format(vc)} kN, Vs req = ${"%.1f".format(vsReq)} kN")
+        if (shearAssessed) {
+            notes.add("Vc = ${"%.1f".format(vcForNote)} kN, Vs req = ${"%.1f".format(max(0.0, vuReq / params.shearPhi - vcForNote))} kN")
+        } else {
+            notes.add("Shear NOT ASSESSED")
+        }
         if (params.code != DesignCode.ECP && epsT < 0.005) {
             notes.add("Section is not tension-controlled — increase depth or reduce reinforcement")
         }
@@ -743,7 +760,7 @@ class PTDesignEngine(private val params: PTCodeParams) {
             )
         }
         warnings.addAll(stressCheck.notes.filter { it.contains("exceed") || it.contains("insufficient") })
-        warnings.addAll(ultimate.notes.filter { it.contains("insufficient") || it.contains("not tension-controlled") })
+        warnings.addAll(ultimate.notes.filter { it.contains("insufficient") || it.contains("not tension-controlled") || it.contains("NOT ASSESSED") })
         warnings.addAll(deflection.notes.filter { it.contains("exceeds") })
         warnings.addAll(anchorage.notes.filter { it.contains("insufficient") })
 
