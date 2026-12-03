@@ -14,6 +14,8 @@ import org.junit.Test
  * Factored pressure qu = 2400 / 18 = 133.33 kPa, one band 3 m wide: w = 400 kN/m, equilibrium scale alpha = 1.
  * M(x) = 400 x^2 / 2 - 1200 (x - 1)+ (x in m):
  *   at the column centre x = 1: 200 kN.m; at the faces x = 0.8 / 1.2: 128 / 48 kN.m; at mid-span x = 3: 1800 - 2400 = -600 kN.m (tension at top).
+ * ACI and SBC cut the design moment at the column face (SBC 304-CR-2018 9.4.2.1): max(128, 48) = 128 kN.m; ECP keeps the
+ *   centre-line moment 200 kN.m (no ECP raft clause for the moment section is read; the centre line is the larger moment).
  * One-way shear at d + c/2 = 0.54 + 0.2 = 0.74 m (ECP d = 600 - 50 - 10 = 540): V(1.74) = 400 x 1.74 - 1200 = -504 kN.
  * Punching, d = 600 - 50 - 20 = 530, interior: critical box 930 x 930, bo = 3720, net = 1200 - 133.33 x 0.8649 = 1084.7 kN, 0.5502 MPa.
  */
@@ -38,11 +40,14 @@ class RaftFoundationEngineTest {
         assertTrue(x.bottom.astRequired > 0 && x.top.astRequired > 0)
     }
 
-    @Test fun aciUsesTheMomentAtTheColumnFace() {
-        val r = RaftFoundationEngine.design(input(DesignCode.ACI))
-        val x = r.strips.first { it.axis == RaftFoundationEngine.Axis.X }
-        assertEquals(128.0, x.mBottomKnM, 0.5)
-        assertEquals(600.0, x.mTopKnM, 0.5)
+    @Test fun aciAndSbcUseTheMomentAtTheColumnFace() {
+        val a = RaftFoundationEngine.design(input(DesignCode.ACI))
+        assertEquals(128.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
+        assertEquals(600.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
+        // SBC 304-CR-2018 9.4.2.1 is the same face rule; the SBC run must cut at the face too (128, not 200).
+        val s = RaftFoundationEngine.design(input(DesignCode.SBC))
+        assertEquals(128.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
+        assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
 
     @Test fun servicePressureAndPunchingMatchTheHandValues() {
@@ -57,7 +62,7 @@ class RaftFoundationEngineTest {
         assertEquals(0.5502, p.appliedMpa, 0.005)
         assertEquals(1.290, p.capacityMpa, 0.005) // ECP 203-2025 Eq 4-46-c governs: 0.316 sqrt(25/1.5)
         val a = RaftFoundationEngine.design(input(DesignCode.ACI)).punching.first()
-        assertEquals(1.107, a.capacityMpa, 0.005) // 0.75 x 0.33 sqrt(20)
+        assertEquals(1.2375, a.capacityMpa, 0.005) // 0.75 x 0.33 sqrt(25): f'c used as entered, SBC 304-CR-2018 22.6.5.2
     }
 
     @Test fun edgeColumnLosesTheSideOutsideTheRaft() {
@@ -67,6 +72,16 @@ class RaftFoundationEngineTest {
         assertEquals(1, p.sidesCritical)
         // x from 0 to 300 + 200 + 265 = 765: width 765, height 930; three sides: 2 x 765 + 930 = 2460
         assertEquals(2460.0, p.perimeterMm, 1e-6)
+    }
+
+    @Test fun codeNotesAreSourcedAndNothingIsLabeledNotComputed() {
+        val ecp = RaftFoundationEngine.design(input(DesignCode.ECP))
+        assertTrue(ecp.notes.any { it.contains("6-7-3-1") && it.contains("6-7-3-2") })
+        val sbc = RaftFoundationEngine.design(input(DesignCode.SBC))
+        assertTrue(sbc.notes.any { it.contains("13.3.4.1") && it.contains("13.3.4.3") })
+        DesignCode.entries.forEach { c ->
+            assertTrue(RaftFoundationEngine.design(input(c)).notes.none { it.contains("Not computed") })
+        }
     }
 
     @Test fun lostContactIsAFailureNotASilentResult() {

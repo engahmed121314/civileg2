@@ -276,6 +276,7 @@
     <string name="home_slab_sub">Solid &amp; Ribbed Slabs</string>
     <string name="home_footing">Footings</string>
     <string name="home_footing_sub">Isolated Footing Design</string>
+    <string name="home_raft_sub">Mat Foundation under the Whole Building</string>
     <string name="home_tank">Tanks</string>
     <string name="home_tank_sub">Water Tanks (Above/Below Ground)</string>
     <string name="home_retaining_wall">Ret. Walls</string>

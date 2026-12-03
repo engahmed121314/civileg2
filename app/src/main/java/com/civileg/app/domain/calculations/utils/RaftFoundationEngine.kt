@@ -29,10 +29,10 @@ import kotlin.math.sqrt
  *  5. One-way shear in each strip at d from the column faces.
  *
  * Code-dependent parts: ECP 203-2025 Eq 4-46 (punching, through ECP2025ConcreteShear), Eq 4-29 (one-way), reinforcement from
- * the selected code's footing engine; ACI 318M-14 Table 22.6.5.2 (punching, phi 0.75, f'c = 0.8 fcu as in the rest of the app),
- * 22.5.5.1 (one-way), moments at the column face (Table 13.2.7.1). SBC uses the same equations as the app's SBC footing engine.
- * ECP and SBC strip moments are taken at the column centre line (conservative). No ECP 203-2025 raft-specific clause is cited:
- * the app has no verified text for one, so none is assumed.
+ * the selected code's footing engine. ACI and SBC: SBC 304-CR-2018 22.6.5.2 (punching, phi 0.75, f'c used as entered),
+ * 22.5.5.1 (one-way), moments at the column face (9.4.2.1; a mat is designed per 13.3.4.1 and Chapter 8).
+ * ECP strip moments are taken at the column centre line: no ECP raft clause for the moment section is read, and the
+ * centre line is the larger moment, so it is the safe side. ECP 203-2025 6-7-3 covers combined footings and rafts.
  */
 object RaftFoundationEngine {
     private const val CONCRETE_UNIT_WEIGHT = 25.0 // kN/m3
@@ -139,7 +139,7 @@ object RaftFoundationEngine {
         val contactOk = sc.min() >= 0.0 && fc.min() >= 0.0
         if (!contactOk) notes += "Contact lost: the load resultant is outside the middle third of the raft, part of the raft would lift off. The strip design below assumes full contact and is not valid until the layout is changed."
 
-        val fcPrime = 0.8 * input.fcu
+        val fcPrime = input.fcu   // f'c used as entered
         val punching = input.columns.mapIndexed { i, c ->
             val x0 = c.xMm - c.widthMm / 2.0 - dPunch / 2.0
             val x1 = c.xMm + c.widthMm / 2.0 + dPunch / 2.0
@@ -217,7 +217,7 @@ object RaftFoundationEngine {
                     pts.forEach { if (xm >= it.first) v -= it.second }
                     return v
                 }
-                val faceCut = input.code == DesignCode.ACI
+                val faceCut = input.code != DesignCode.ECP
                 var mBot = 0.0
                 var mTop = 0.0
                 val n = 2000
@@ -249,10 +249,10 @@ object RaftFoundationEngine {
             }
         }
 
-        notes += "Rigid method: valid only when the raft is stiff compared with the soil; no soil spring or settlement is computed. No punching steel, no edge-strip or cantilever design."
+        notes += "Conventional (rigid) strip method, statics only; no soil spring or settlement is computed. No punching steel, no edge-strip or cantilever design."
         when (input.code) {
-            DesignCode.ECP -> notes += "Not computed: the ECP 203-2025 raft-specific method and raft minimum thickness (no verified clause text in the app references); the minimum thickness used is the footing minimum of the ECP footing engine."
-            DesignCode.SBC -> notes += "Not computed: SBC 304 raft-specific clauses and the SBC minimum-steel formula are not verified against the SBC text; the numbers follow the app's SBC footing engine and ACI-form shear equations."
+            DesignCode.ECP -> notes += "ECP 203-2025 6-7-3: combined footings and rafts follow the relative stiffness of the foundation and the soil (6-7-3-1); the rigid method applies when a 6-7-3-2 condition is met (Kr >= 0.5, Eq 6-60a, or mean column spacing below 1.75/beta, Eq 6-60b), otherwise the raft is flexible and needs an elastic-foundation analysis (6-7-3-3), which is not computed."
+            DesignCode.SBC -> notes += "SBC 304-CR-2018: a mat foundation is designed per 13.3.4 and Chapter 8 (13.3.4.1); the direct design method is not used (13.3.4.2); the bearing-pressure distribution is consistent with the soil and the structure (13.3.4.3, linear here); minimum reinforcement per 8.6.1.1 (13.3.4.4)."
             else -> {}
         }
         val minT = engine.getMinFootingThickness()

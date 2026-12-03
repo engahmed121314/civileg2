@@ -49,6 +49,8 @@ private val designHubItems = listOf(
     DesignHubItem(AppScreen.FootingDesign,   R.string.home_footing,  R.string.home_footing_sub,  listOf("ECP", "ACI", "SBC"), Color(0xFF4E342E), Icons.Default.Layers),
     // Same footing-family accent as the Footings card; strip_title is reused for the card title.
     DesignHubItem(AppScreen.StripFoundation, R.string.strip_title,   R.string.home_strip_sub,    listOf("ECP", "ACI", "SBC"), Color(0xFF4E342E), Icons.Default.ViewStream),
+    // Same footing-family accent as the Footings card; raft_title is reused for the card title.
+    DesignHubItem(AppScreen.RaftFoundation,  R.string.raft_title,    R.string.home_raft_sub,     listOf("ECP", "ACI", "SBC"), Color(0xFF4E342E), Icons.Default.GridOn),
     DesignHubItem(AppScreen.TankDesign,      R.string.home_tank,     R.string.hub_design_tank_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF0277BD), Icons.Default.WaterDrop),
     DesignHubItem(AppScreen.RetainingWall,   R.string.home_retaining_wall, R.string.home_retaining_wall_sub, listOf("ECP", "ACI", "SBC"), Color(0xFF558B2F), Icons.Default.SensorDoor),
     DesignHubItem(AppScreen.StairDesign,     R.string.home_stair,    R.string.home_stair_sub,    listOf("ECP", "ACI", "SBC"), Color(0xFFAD1457), Icons.Default.Stairs),
