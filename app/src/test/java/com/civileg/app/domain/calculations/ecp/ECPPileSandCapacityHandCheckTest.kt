@@ -45,10 +45,10 @@ class ECPPileSandCapacityHandCheckTest {
     }
 
     @Test fun nqTableInterpolation() {
-        assertEquals(15.0, engine.nqTable45(20.0), 1e-9)
-        assertEquals(30.0, engine.nqTable45(30.0), 1e-9)
-        assertEquals(52.5, engine.nqTable45(32.5), 1e-9)
-        assertEquals(112.5, engine.nqTable45(37.5), 1e-9)
-        assertEquals(150.0, engine.nqTable45(45.0), 1e-9)
+        assertEquals(15.0, engine.nqTable45(20.0) ?: Double.NaN, 1e-9)
+        assertEquals(30.0, engine.nqTable45(30.0) ?: Double.NaN, 1e-9)
+        assertEquals(52.5, engine.nqTable45(32.5) ?: Double.NaN, 1e-9)
+        assertEquals(112.5, engine.nqTable45(37.5) ?: Double.NaN, 1e-9)
+        assertEquals(150.0, engine.nqTable45(45.0) ?: Double.NaN, 1e-9)
     }
 }
