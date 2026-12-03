@@ -305,7 +305,8 @@ class ColumnViewModel @Inject constructor(
                     widthMm = w, depthMm = d, circular = state.isCircular,
                     coverMm = com.civileg.app.domain.calculations.column.ColumnCover.mm(engineCode),
                     tieDiaMm = auto.stirrups.diameter.toDouble(),
-                    asRequiredMm2 = auto.astRequiredMm2
+                    asRequiredMm2 = auto.astRequiredMm2,
+                    maxSteelMm2 = auto.maxReinforcementArea
                 )
                 val bar = com.civileg.app.domain.calculations.column.ColumnBarFit
                 var useAuto = state.autoOptimize && mode == RebarMode.CURRENT

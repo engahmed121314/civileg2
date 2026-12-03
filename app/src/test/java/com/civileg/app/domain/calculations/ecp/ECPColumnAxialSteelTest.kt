@@ -36,6 +36,7 @@ class ECPColumnAxialSteelTest {
         // 250 x 250, Pu 1806.56: Eq 4-12-a capacity at 4% steel = 0.35 x 25 x 60000 + 268 x 2500 = 1 195 000 N, ratio 1.512
         val r = run(250.0, 250.0, 1806.5625)
         assertFalse(r.isSafe)
+        assertEquals(4859.0, r.astRequired, 1.0) // (1 806 562.5 - 0.35 x 25 x 62500) / 259.25, not clamped to the 2500 maximum
         assertEquals(1.512, r.utilizationRatio, 0.005)
     }
 }
