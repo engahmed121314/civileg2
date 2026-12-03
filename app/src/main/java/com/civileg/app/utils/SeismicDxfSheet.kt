@@ -82,8 +82,8 @@ object SeismicDxfSheet {
                 }
             }
             ex.addLine2D(cx - half - 700.0, base, cx - half - 100.0, base, "FORCES")
-            ex.addText(cx - half - 760.0, base + 50.0, "V=${f(input.baseShearKn, 1)} kN", T * 0.7, "FORCES")
-            ex.addText(cx - 450.0, panelBottom - 120.0, "H=${f(input.heightM, 1)} m", T * 0.7, "DIMENSIONS")
+            ex.addText(cx - half - 760.0, base - 170.0, "V=${f(input.baseShearKn, 1)} kN", T * 0.7, "FORCES")
+            ex.addText(cx - 450.0, base - 400.0, "H = ${f(input.heightM, 1)} m", T * 0.8, "TEXT")
         }
 
         // 2. Spectrum: x 3700..6700, y 3200..4800
@@ -134,7 +134,7 @@ object SeismicDxfSheet {
         if (n > 0) {
             val x0 = 7300.0
             val rowH = minOf(300.0, (panelTop - panelBottom) / (n + 2.0))
-            val th = rowH * 0.5
+            val th = minOf(rowH * 0.5, T * 0.75) // same size class as the other panel text
             val cols = doubleArrayOf(0.0, 500.0, 1300.0, 2100.0)
             ex.addText(x0, panelTop + 150.0, "FLOOR SCHEDULE", T, "TEXT")
             var ry = panelTop
@@ -149,7 +149,7 @@ object SeismicDxfSheet {
                 input.momentsKnM.getOrNull(i)?.let { ex.addText(x0 + cols[3], ry + rowH * 0.25, f(it, 1), th, "TABLE") }
             }
             ex.addLine2D(x0, ry, x0 + 2900.0, ry, "TABLE")
-            ex.addText(x0, ry - th * 1.6, "Total V = ${f(input.baseShearKn, 2)} kN", th * 1.1, "TABLE")
+            ex.addText(x0, ry - th * 1.8, "Total V = ${f(input.baseShearKn, 2)} kN", th, "TABLE")
         }
     }
 }
