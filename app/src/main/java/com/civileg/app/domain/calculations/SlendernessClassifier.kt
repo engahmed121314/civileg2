@@ -1,0 +1,120 @@
+package com.civileg.app.domain.calculations
+
+import com.civileg.app.domain.entities.*
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Column slenderness class, ECP 203-2025 only. Clauses and printed pages are from main's reads of the scan (not mine).
+ *
+ *  - Radius of gyration i = 0.30 b rectangular (Eq 6-32, p.6-42). Slenderness lambda = He / t for a rectangular section,
+ *    t the side in the buckling direction (6-4-4, p.6-42).
+ *  - Short-column limits, Table 6-7 (p.6-43), rectangular: braced 15, unbraced 10.
+ *  - Slender maximum, 6-4-5, Table 6-8 (p.6-43), rectangular: braced 30, unbraced 23. Above it the column is not permitted.
+ *  - Effective length, 6-4-5-1, p.6-44, Eq 6-33 to 6-35, Tables 6-10a (braced) and 6-10b (unbraced) p.6-45:
+ *      braced:   He = Ho [0.7 + 0.05 (a1 + a2)], not more than Ho,   or   He = Ho [0.85 + 0.05 amin]
+ *      unbraced: He = Ho [1.0 + 0.15 (a1 + a2)], not less than Ho,   or   He = Ho [2.0 + 0.3 amin]
+ *    a is the ratio of column stiffness to beam stiffness at that end, "capped at 10 for a pinned base and 1 for a fixed
+ *    base" (per main's read).
+ *  - Small axial force: 6-4-1 (ج), p.6-41: a member whose maximum compression is not more than 0.04 fcu Ac is not subject to
+ *    the limits of Tables 6-7 and 6-8. See MemberTypeClassifier.
+ *  - NOT built, on main's instruction: the relief of Tables 6-9a/6-9b (pp.6-43, 6-44), whose 0.30 rows carry no braced or
+ *    unbraced label in the print, and Eq 6-48 and 6-49 (slender-column minimum percentages), which read wrong in the print.
+ *
+ * App choices, not code text (all stated on the page):
+ *  - Braced or unbraced is a project INPUT. The test in 6-4-2 (Eq 6-31a/b) needs the bracing walls' Ec Ig and the storey
+ *    count, which the plane model does not hold. Default is Unbraced (the larger effective length).
+ *  - Ho is the node-to-node length of the column (the clause's definition of the unsupported height was not read).
+ *  - a at a joint = sum of column Ec I / L over the columns that meet the node, divided by the same sum for the beams that
+ *    meet it (a beam released at that node counts for nothing). Gross I, no cracking. At a Fixed support the value is 1 and at
+ *    a Pin or Roller support it is 10, as main read the "pinned base 10, fixed base 1" rule. Free top end, no beam: not assessed.
+ *  - Each pair of formulas gives two He values. Which one governs when both are given was not settled in the read, so the
+ *    LARGER He is used (the safe direction) and both are shown. Only the first braced formula is capped at Ho, as read.
+ *  - Buckling in the plane of the frame only: t is the column's in-plane dimension (the section depth h in this app's
+ *    convention). Out-of-plane buckling is not assessed. Only vertical, rectangular columns are handled.
+ *  - The added moment Madd = Pu delta (Eq 6-36 onward) is NOT computed here. That is column design, a later patch.
+ */
+object SlendernessClassifier {
+
+    fun classifyAll(
+        nodes: List<FrameNode>,
+        members: List<FrameMember>,
+        envelopes: List<MemberForceEnvelope>,
+        bracing: ColumnBracing,
+        code: DesignCode
+    ): List<SlendernessCheck> = members.filter { it.memberType == FrameMemberType.Column }
+        .map { classify(it, nodes, members, envelopes.firstOrNull { e -> e.memberId == it.id }, bracing, code) }
+
+    fun classify(
+        m: FrameMember,
+        nodes: List<FrameNode>,
+        members: List<FrameMember>,
+        envelope: MemberForceEnvelope?,
+        bracing: ColumnBracing,
+        code: DesignCode
+    ): SlendernessCheck {
+        fun no(r: SlendernessReason) = SlendernessCheck(m.id, assessed = false, reason = r, bracing = bracing)
+        if (code != DesignCode.ECP) return no(SlendernessReason.EcpOnly)
+        val s = m.concreteSection
+        if (m.materialType != FrameMaterialType.Concrete || s == null) return no(SlendernessReason.NotConcrete)
+        val type = MemberTypeClassifier.classify(m, nodes, members, envelope, code)
+        if (type.kind == MemberKind.Wall) return no(SlendernessReason.Wall)
+        if (type.treatedAsFlexural) return SlendernessCheck(m.id, assessed = true, bracing = bracing, exemptSmallAxial = true)
+        if (kotlin.math.abs(m.getCosTheta(nodes)) > 1e-6) return no(SlendernessReason.NotVertical)
+        val ho = m.getLength(nodes) * 1000.0
+        if (ho <= 0.0) return no(SlendernessReason.NoGeometry)
+
+        val a1 = endRatio(m, m.nodeI, nodes, members) ?: return no(SlendernessReason.EndRatioUndefined)
+        val a2 = endRatio(m, m.nodeJ, nodes, members) ?: return no(SlendernessReason.EndRatioUndefined)
+        val aMin = min(a1, a2)
+        val braced = bracing == ColumnBracing.Braced
+        val heA: Double
+        val heB: Double
+        if (braced) {
+            heA = min(ho * (0.7 + 0.05 * (a1 + a2)), ho)      // Eq 6-33, not more than Ho
+            heB = ho * (0.85 + 0.05 * aMin)
+        } else {
+            heA = maxOf(ho * (1.0 + 0.15 * (a1 + a2)), ho)    // Eq 6-34, not less than Ho
+            heB = ho * (2.0 + 0.3 * aMin)
+        }
+        val he = maxOf(heA, heB)
+        val t = s.depth  // in-plane side, see the note above
+        val lambda = he / t
+        val shortLimit = if (braced) 15.0 else 10.0            // Table 6-7
+        val maxLimit = if (braced) 30.0 else 23.0              // Table 6-8
+        val cls = when {
+            lambda <= shortLimit + 1e-9 -> SlendernessClass.Short
+            lambda <= maxLimit + 1e-9 -> SlendernessClass.Slender
+            else -> SlendernessClass.NotPermitted
+        }
+        return SlendernessCheck(
+            memberId = m.id, assessed = true, bracing = bracing, hoMm = ho, alphaI = a1, alphaJ = a2,
+            heFormulaAMm = heA, heFormulaBMm = heB, heMm = he, tMm = t, lambda = lambda,
+            shortLimit = shortLimit, maxLimit = maxLimit, slendernessClass = cls
+        )
+    }
+
+    private fun ec(s: ConcreteSectionProps) = 4700.0 * sqrt(s.fcu)   // same Ec as the engine, MPa
+
+    /** Ratio of column to beam stiffness at one end of column m, or null when it cannot be formed. */
+    private fun endRatio(m: FrameMember, nodeId: Int, nodes: List<FrameNode>, members: List<FrameMember>): Double? {
+        val node = nodes.firstOrNull { it.id == nodeId } ?: return null
+        when (node.support) {
+            SupportType.Fixed -> return 1.0
+            SupportType.Pin, SupportType.Roller -> return 10.0
+            else -> {}
+        }
+        fun stiff(x: FrameMember): Double {
+            val s = x.concreteSection ?: return 0.0
+            val len = x.getLength(nodes) * 1000.0
+            return if (len > 0) ec(s) * s.inertia / len else 0.0
+        }
+        val at = members.filter { it.nodeI == nodeId || it.nodeJ == nodeId }
+        val cols = at.filter { it.memberType == FrameMemberType.Column }.sumOf { stiff(it) }
+        val beams = at.filter {
+            it.memberType == FrameMemberType.Beam &&
+                !((it.nodeI == nodeId && it.releaseI) || (it.nodeJ == nodeId && it.releaseJ))
+        }.sumOf { stiff(it) }
+        return if (beams > 0.0 && cols > 0.0) cols / beams else null
+    }
+}

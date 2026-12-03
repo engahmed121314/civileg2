@@ -472,7 +472,9 @@ data class FrameAnalysisSettings(
     // ECP 203-2025 6-6 joint inputs. Both are geometry or project facts the plane model cannot hold, not code classes
     // the user picks. Type II only selects the Table 6-15 column; the ductile-frame provisions are not modelled.
     val jointLoadingType: JointLoadingType = JointLoadingType.TypeI,
-    val jointTransverseBeams: List<JointTransverseBeams> = emptyList()
+    val jointTransverseBeams: List<JointTransverseBeams> = emptyList(),
+    // Braced or unbraced is an input: the ECP test (Eq 6-31a/b) needs bracing-wall stiffness and the storey count, which the plane model does not hold.
+    val columnBracing: ColumnBracing = ColumnBracing.Unbraced
 ) : Parcelable {
     companion object {
         /**

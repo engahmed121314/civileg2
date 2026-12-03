@@ -724,6 +724,10 @@ class FrameAnalysisViewModel @Inject constructor(
     // Settings
     // ========================================================================
 
+    fun setColumnBracing(bracing: ColumnBracing) {
+        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(columnBracing = bracing)
+    }
+
     fun setJointLoadingType(type: JointLoadingType) {
         _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(jointLoadingType = type)
     }

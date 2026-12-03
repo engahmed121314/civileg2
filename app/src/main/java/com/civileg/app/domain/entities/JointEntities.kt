@@ -90,3 +90,27 @@ data class MemberTypeCheck(
         get() = assessed && ((declared == FrameMemberType.Column && kind == MemberKind.Wall) ||
             (declared == FrameMemberType.Beam && kind == MemberKind.DeepBeam))
 }
+
+// ECP 203-2025 column slenderness (6-4-2, 6-4-4, 6-4-5). See SlendernessClassifier for clauses and page numbers.
+enum class ColumnBracing { Braced, Unbraced }
+enum class SlendernessClass { Short, Slender, NotPermitted }
+enum class SlendernessReason { EcpOnly, NotConcrete, Wall, NotVertical, NoGeometry, EndRatioUndefined }
+
+data class SlendernessCheck(
+    val memberId: Int,
+    val assessed: Boolean,
+    val reason: SlendernessReason? = null,
+    val bracing: ColumnBracing = ColumnBracing.Unbraced,
+    val exemptSmallAxial: Boolean = false,      // 6-4-1 (ج): Tables 6-7 and 6-8 do not apply
+    val hoMm: Double = 0.0,
+    val alphaI: Double = 0.0,
+    val alphaJ: Double = 0.0,
+    val heFormulaAMm: Double = 0.0,             // Eq 6-33 (braced) or 6-34 (unbraced)
+    val heFormulaBMm: Double = 0.0,             // the second formula of the pair
+    val heMm: Double = 0.0,                     // the larger of the two, used
+    val tMm: Double = 0.0,
+    val lambda: Double = 0.0,
+    val shortLimit: Double = 0.0,               // Table 6-7
+    val maxLimit: Double = 0.0,                 // Table 6-8
+    val slendernessClass: SlendernessClass? = null
+)
