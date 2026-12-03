@@ -14,6 +14,7 @@
     <string name="home_pile_sub">تصميم الأساسات العميقة</string>
     <string name="home_strap_footing">القواعد الشداد</string>
     <string name="home_strap_footing_sub">تصميم القواعد عند حدود الجار</string>
+    <string name="home_strip_sub">قاعدة مستمرة تحت حائط أو صف أعمدة</string>
     <string name="home_flat_slab">البلاطات المسطحة</string>
     <string name="home_flat_slab_sub">البلاطات المسطحة مع التيجان</string>
     <string name="home_waffle_slab">بلاطة Waffle</string>
@@ -3395,10 +3396,10 @@
     <string name="strip_esoil">معامل مرونة التربة Esoil (MPa، اختياري)</string>
     <string name="strip_k_subgrade">معامل رد فعل التربة K (kN/m3، اختياري)</string>
     <string name="strip_rigidity">فحص الجساءة (6-7-3-2)</string>
-    <string name="strip_rigidity_not_assessed">غير مُقيَّم: أدخل خواص التربة</string>
     <string name="strip_rigidity_rigid">جاسئة</string>
-    <string name="strip_rigidity_not_rigid">غير جاسئة: التحليل المرن غير محسوب</string>
-    <string name="strip_rigidity_not_required">غير محسوب لهذا الكود</string>
+    <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-3-2 غير متحققة، القاعدة مرنة والتحليل المرن (6-7-3-3) غير محسوب</string>
+    <string name="strip_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
+    <string name="strip_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
     <string name="strip_wall_thickness">سمك الحائط (مم)</string>
     <string name="strip_err_fields">راجع حقول القاعدة والتربة والخامات: كل حقل رقم أكبر من الصفر</string>
     <string name="strip_err_wall">أكمل بيانات الحائط (السمك، Pu، Ps) أو امسح الثلاثة</string>

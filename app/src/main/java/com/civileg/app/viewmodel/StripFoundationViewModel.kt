@@ -79,7 +79,14 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             transverseText = barText(res.transverse.bars),
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
-                "Rigid method. Longitudinal bars over the whole strip width, from the calc result."
+                // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
+                // conditions when they were not met, not assessed, or do not apply to the selected code.
+                "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
+                    StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
+                    StripFootingEngine.RigidStatus.NOT_RIGID -> " ECP 203-2025 6-7-3-2 conditions NOT met: the strip is flexible and needs analysis on an elastic foundation (6-7-3-3), which is not computed."
+                    StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter Esoil" + (if (res.rigidity.needsK) " and K" else "") + " to run the ECP 203-2025 6-7-3-2 rigidity check."
+                    StripFootingEngine.RigidStatus.NOT_REQUIRED -> ""
+                }
             ) + res.notes
         )
     }
@@ -117,8 +124,10 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     "Longitudinal bottom / top" to "${res.longitudinal.bottom.barString} / ${res.longitudinal.top.barString}",
                     "Transverse" to barText(res.transverse.bars),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
-                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg),
-                    "Verdict" to (if (res.isSafe) "SAFE" else if (res.verdictIncomplete) "INCOMPLETE" else "NOT SAFE")
+                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
+                // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
+                // with the rigid method not shown to apply (blank soil values or 6-7-3-2 unmet) is carried by the notes instead.
+                ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
                 val checks = ArrayList<GenericSafetyCheck>()
                 checks += GenericSafetyCheck("Soil bearing (service, max)", res.serviceEndPressuresKpa.max(), res.allowableNetKpa, "kPa", res.bearingOk)
@@ -134,7 +143,9 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     drawingBitmap = drawingBitmap,
                     bbsEntries = StripTakeoff.bbs(inp, res),
                     boqRows = StripTakeoff.boq(inp, res),
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    // All numeric checks pass but the rigidity check is unmet or not assessed: the banner reads PENDING, not UNSAFE.
+                    assessmentPending = res.verdictIncomplete
                 ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {

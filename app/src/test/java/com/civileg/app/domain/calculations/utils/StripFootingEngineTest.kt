@@ -110,6 +110,8 @@ class StripFootingEngineTest {
         assertEquals(4000.0, r.rigidity.meanSpacingMm!!, 1e-9)
         assertEquals(5995.5, r.rigidity.spacingLimitMm!!, 1.0)
         assertEquals(r.checksOk, r.isSafe)   // rigidity no longer blocks SAFE
+        // The note records the I_B basis: the literal reading of the clause text (no worked example defines it).
+        assertTrue(r.notes.any { it.contains("I_B = B h^3 / 12 per unit length") })
     }
 
     @Test fun ecpNotRigidOnSpacingOrOnKrIsNeverSafeButStaysIncompleteNotFailed() {
@@ -123,11 +125,13 @@ class StripFootingEngineTest {
         assertFalse(weak.isSafe)
     }
 
-    @Test fun ecpBlankSoilValuesAreNotAssessedAndNeverSafe() {
+    @Test fun ecpBlankSoilValuesPromptForInputAndAreNeverSafe() {
         val none = StripFootingEngine.design(ecpCol)
         assertEquals(StripFootingEngine.RigidStatus.NOT_ASSESSED, none.rigidity.status)
         assertFalse(none.isSafe); assertTrue(none.verdictIncomplete)
-        assertTrue(none.notes.any { it.startsWith("Not assessed: ECP 203-2025 6-7-3-2") })
+        // A plain input prompt carries the state (user-input driven); no "not assessed" label is written.
+        assertTrue(none.notes.any { it.startsWith("ECP 203-2025 6-7-3-2 allows the rigid") })
+        assertTrue(none.rigidity.needsK)
         val noK = StripFootingEngine.design(ecpCol.copy(esoilMpa = 20.0))
         assertEquals(StripFootingEngine.RigidStatus.NOT_ASSESSED, noK.rigidity.status)
     }
@@ -145,10 +149,12 @@ class StripFootingEngineTest {
         assertFalse(r.checksOk); assertFalse(r.isSafe); assertFalse(r.verdictIncomplete)
     }
 
-    @Test fun otherCodesKeepTheirPlainNoteAndAreNotGatedByTheEcpCheck() {
+    @Test fun otherCodesAreNotGatedByTheEcpCheckAndCarryNoRigidityNote() {
         val r = StripFootingEngine.design(colInput)
         assertEquals(StripFootingEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
         assertEquals(r.checksOk, r.isSafe)
+        // No rigidity criterion exists in the ACI/SBC text: nothing about 6-7-3-2 is written for them.
+        assertTrue(r.notes.none { it.contains("6-7-3-2") })
     }
 
     @Test fun narrowStripCutsThePunchingSectionAtBothLongEdges() {
@@ -190,13 +196,25 @@ class StripFootingEngineTest {
         assertEquals(540.0, thicker.transverse.effectiveDepthMm, 1e-9)
     }
 
-    @Test fun everyCodeRunsAndKeepsItsPlainNote() {
+    @Test fun everyCodeRunsAndKeepsItsSourcedNote() {
         val ecp = StripFootingEngine.design(colInput.copy(code = DesignCode.ECP))
-        assertTrue(ecp.notes.any { it.startsWith("Not assessed: ECP 203-2025 6-7-3-2") })
+        assertTrue(ecp.notes.any { it.startsWith("ECP 203-2025 6-7-3-2 allows the rigid") })
         assertEquals(89.6, ecp.longitudinal.mBottomKnM, 1e-6)
         val sbc = StripFootingEngine.design(colInput.copy(code = DesignCode.SBC))
-        assertTrue(sbc.notes.any { it.startsWith("Not computed: SBC 304") })
+        assertTrue(sbc.notes.any { it.startsWith("SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)") })
         assertEquals(420.0, sbc.longitudinal.mTopKnM, 1e-6)
+    }
+
+    // ECP 203-2025 6-7-1-5: strip thickness not under 300 mm and not under the smaller column dimension.
+    // Columns 400 x 400: the floor is max(engine minimum, 300, 400) >= 400 mm, so h = 350 must fail.
+    @Test fun ecpMinimumThicknessIs300AndTheSmallerColumnDimension() {
+        val thin = StripFootingEngine.design(ecpCol.copy(thicknessMm = 350.0))
+        assertTrue(thin.minThicknessMm >= 400.0)
+        assertFalse(thin.thicknessOk)
+        assertFalse(thin.checksOk)   // a known failure, whatever the rigidity state
+        val wall = StripFootingEngine.design(wallInput.copy(code = DesignCode.ECP, esoilMpa = 20.0))
+        assertTrue(wall.minThicknessMm >= 300.0)
+        assertTrue(wall.thicknessOk)   // h = 500
     }
 
     @Test fun badInputIsRejectedNotDefaulted() {
