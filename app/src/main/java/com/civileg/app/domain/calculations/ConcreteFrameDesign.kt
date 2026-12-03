@@ -231,6 +231,9 @@ object ConcreteFrameDesign {
         // 400 مم أو أكثر أو كان عرضها أكبر من عمقها الكلي: 4 فروع على الأقل والمسافة بين الفروع
         // لا تزيد عن 250 مم. لا يوجد بند مماثل في ACI 318 / SBC 304، فيبقى فرعان في فرعيهما.
         val legs = stirrupLegs(code, b, h, cover)
+        if (code == DesignCode.ECP && legs > 2) {
+            codeNotes.add("ECP 203-2025 البند 4-2-2-1-6 (ب): عرض الكمرة ${b.toInt()} مم (400 مم أو أكثر، أو أكبر من العمق ${h.toInt()} مم) — كانات $legs فروع على الأقل، والمسافة بين الفروع لا تزيد عن 250 مم")
+        }
 
         val p = CodeProvisions.forCode(code)
 
