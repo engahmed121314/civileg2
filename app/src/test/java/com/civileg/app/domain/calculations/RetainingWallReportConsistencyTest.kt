@@ -139,6 +139,22 @@ class RetainingWallReportConsistencyTest {
     }
 
     @Test
+    fun `bar schedule lists the designed heel top bars, matching the drawing sheet`() {
+        val r = ecpReportCase()
+        val bbs = com.civileg.app.domain.calculations.utils.BbsGenerator.generateRetainingWallBbs("RW1", r, 10.0)
+        // Engine heel design, report case: heel = 2.0 - 0.6 - 0.4 = 1.0 m; soil on heel (4.0 - 0.4) x 18 = 64.8 kPa;
+        // Mu = (1.4 x 64.8 + 1.6 x 10) x 1.0^2 / 2 = 53.36 kNm/m; d = 342; As(Mu) = 458 < As,min = 1111.5, so the
+        // minimum governs and selectBars picks 2 phi 28 per m. The sheet draws this top layer as a straight
+        // full-width bar, so the schedule length is 2000 - 2 x 50, the same rule as bar 03.
+        val heel = bbs.first { it.barMark == "05" }
+        assertEquals("the schedule row is the engine's heel design", r.heelReinforcement!!.diameter, heel.diameter)
+        assertEquals(28, heel.diameter)
+        assertEquals("heel top bar: 2000 - 2 x 50, straight like bar 03", 1900.0, heel.totalLengthPerBar, 1e-6)
+        assertEquals("spacing 1000/2 = 500: (10000 - 100) / 500 + 1", 20, heel.count)
+        assertEquals(20 * 1.9 * (28.0 * 28.0 / 162.0), heel.totalWeightKg, 1e-6)
+    }
+
+    @Test
     fun `stem anchorage into the base is computed for ECP and fails when the hooked bar is too short`() {
         val r = ecpReportCase()
         // Hand (ECP 203-2025 4-2-5-1): fbu = 0.30*sqrt(25/1.5) = 1.2247 (Eq 4-67);

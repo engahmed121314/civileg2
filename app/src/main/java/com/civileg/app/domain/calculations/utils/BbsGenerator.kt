@@ -482,6 +482,29 @@ object BbsGenerator {
                 totalWeightKg = distCount * distLength / 1000.0 * (baseDia.toDouble().pow(2) / 162.0)
             )
         )
+
+        // 05 - Heel top bars: the engine designs the heel as a cantilever carrying the soil above it (top
+        // tension, result.heelReinforcement) and the DXF sheet draws that layer as a straight full-width bar;
+        // the schedule lists the same bar so the sheet, the schedule and the steel total agree. Straight
+        // length = B - 2 cover, the same rule as bar 03.
+        val heelBar = result.heelReinforcement
+        if (heelBar != null && heelBar.numBars > 0) {
+            val heelDia = heelBar.diameter
+            val heelSpacing = heelBar.spacing
+            InputGuard.positive("heelDiameter", heelDia)
+            InputGuard.positive("heelSpacing", heelSpacing)
+            val heelCount = (((lengthMm - 2 * coverMm) / heelSpacing).toInt() + 1).coerceAtLeast(1)
+            val heelLength = baseWidthMm - 2 * coverMm
+            entries.add(
+                BbsEntry(
+                    memberMark = mark, barMark = "05",
+                    diameter = heelDia, shapeCode = 0, count = heelCount,
+                    lengthA = baseWidthMm - 2 * coverMm,
+                    totalLengthPerBar = heelLength,
+                    totalWeightKg = heelCount * heelLength / 1000.0 * (heelDia.toDouble().pow(2) / 162.0)
+                )
+            )
+        }
         return entries
     }
 
