@@ -213,6 +213,27 @@ class ECPShearWall : ShearWallDesign {
             }
             unassessed.add("Vertical steel: Table 6-14 stress-state row not assessed, the largest row (envelope) is drawn")
         }
+
+        // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
+        // The code requires closed cross ties (>= 4/m2, tying both faces) when distributed vertical
+        // steel exceeds 1% of the section or (ordinary) the wall is entirely in compression (c >= Lw).
+        // This app does not schedule cross ties, so the row states the requirement instead of a design.
+        val crossTieClause = if (input.wallType == WallType.ORDINARY) "6-5-2-2-2" else "6-8-3-3-2 ج"
+        val rhoVProv = vertRebar.providedArea / (input.wallThickness * input.wallLength)
+        val rhoTrigger = rhoVProv > 0.01 + 1e-9
+        val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
+        if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Cross ties required, not provided by this app ($crossTieClause)",
+                rhoVProv * 100.0, 1.0, "%", false))
+        } else if (allCompUnknown) {
+            unassessed.add("Cross ties ($crossTieClause): not scheduled by this app; distributed vertical <= 1% " +
+                "but the all-compression trigger needs flexure, which is not assessed")
+        } else {
+            safetyChecks.add(ShearWallSafetyCheck(
+                "Cross ties not required ($crossTieClause)",
+                rhoVProv * 100.0, 1.0, "%", true))
+        }
         if (thicknessRuleApplies(input)) {
             val hu = input.clearHeight
             if (hu == null || hu <= 0.0) {
