@@ -783,7 +783,7 @@
     <string name="fs_long_term_delta">Long Term Δ</string>
     <string name="fs_quantities">Quantities</string>
     <string name="fs_concrete">Concrete</string>
-    <string name="fs_steel">Steel</string>
+    <string name="fs_steel">Reinforcement</string>
     <string name="fs_panel_plan">Panel Plan View</string>
 
     <!-- Wall Openings (standalone module) -->
@@ -1910,7 +1910,7 @@
     <string name="waffle_slab_material_properties">Material Properties</string>
     <string name="waffle_slab_loading">Loading</string>
     <string name="waffle_slab_engineering_drawing">Engineering Drawing</string>
-    <string name="waffle_slab_design_calculations">Design Calculations</string>
+    <string name="waffle_slab_design_calculations">Design Results</string>
     <string name="waffle_slab_design_button">Design Waffle Slab</string>
     <string name="waffle_slab_designing">Designing…</string>
     <string name="waffle_slab_calculating">Calculating…</string>
@@ -1942,7 +1942,7 @@
     <string name="hordi_slab_provided_as">Provided As</string>
     <string name="hordi_slab_warnings">Warnings</string>
     <string name="hordi_slab_engineering_drawing">Engineering Drawing</string>
-    <string name="hordi_slab_design_calculations">Design Calculations</string>
+    <string name="hordi_slab_design_calculations">Design Results</string>
 
     <!-- Quality Engineer -->
     <string name="home_quality_engineer">Quality Engineer</string>
@@ -1964,7 +1964,7 @@
     <string name="quality_tab_piling">Piling</string>
     <string name="quality_tab_retaining">Retaining</string>
     <string name="quality_tab_waterproofing">Waterproof</string>
-    <string name="quality_tab_masonry">Masonry</string>
+    <string name="quality_tab_masonry">Masonry &amp; Plastering</string>
     <string name="quality_tab_flooring">Flooring</string>
     <string name="quality_tab_precast">Precast</string>
     <string name="quality_tab_post_tension">Post-Tension</string>
@@ -3016,7 +3016,7 @@
     <string name="psum_cost_breakdown">Cost Breakdown by Element</string>
     <string name="psum_total_cost">Total Cost</string>
     <string name="psum_concrete">Concrete</string>
-    <string name="psum_steel">Steel</string>
+    <string name="psum_steel">Reinforcement</string>
     <string name="psum_steel_density">Steel Density</string>
     <string name="psum_design_count">Design Count</string>
     <string name="psum_elements">Elements</string>
