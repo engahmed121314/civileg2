@@ -76,6 +76,11 @@ fun ProfessionalFlatSlabDrawing(
     InputGuard.positive("columnDepth", columnDepth)
 
     val codeLabel = designCode.version
+    val clauseRef = when (designCode) {
+        DesignCode.SBC -> "SBC 304-CR-18 §8.10"
+        DesignCode.ACI -> "ACI 318-14 §8.10 (evaluated from SBC 304-CR-18 text)"
+        else -> "ECP 203-2025 §6-2-5"
+    }
     val cfg = drawingDimensionsConfig()
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -110,7 +115,7 @@ fun ProfessionalFlatSlabDrawing(
         val headerH = cfg.headerHeight + 10f
 
         // ── Header band ────────────────────────────────────────────────────
-        drawFlatSlabHeader(W, cfg, codeLabel, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
+        drawFlatSlabHeader(W, cfg, codeLabel, clauseRef, panelType, isSafe, notAssessed, textColor, safeColor, unsafeColor)
 
         // ── Routing by viewMode ────────────────────────────────────────────
         when (viewMode) {
@@ -247,22 +252,24 @@ fun ProfessionalFlatSlabDrawing(
 
 private fun DrawScope.drawFlatSlabHeader(
     W: Float, cfg: DrawingDimensionsConfig,
-    codeLabel: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
+    codeLabel: String, clauseRef: String, panelType: PanelType, isSafe: Boolean, notAssessed: Boolean,
     textColor: Color, safeColor: Color, unsafeColor: Color
 ) {
     val hBg = Color(0xFF263238)
     drawRect(color = hBg, topLeft = Offset(0f, 0f), size = Size(W, cfg.headerHeight))
-    drawTextAnnotated(
-        "FLAT SLAB STRUCTURAL DETAIL — ${panelType.displayName.uppercase()} PANEL  |  $codeLabel",
-        W / 2f, cfg.headerHeight * 0.65f,
-        textColor, cfg.headerTextSize, center = true, bold = true
-    )
+    // displayName already ends in "Panel"; shrink the title if it would clip the canvas edges.
+    val title = "FLAT SLAB STRUCTURAL DETAIL — ${panelType.displayName.uppercase()}  |  $codeLabel"
+    val titleSize = run {
+        val est = title.length * cfg.headerTextSize * 0.62f
+        if (est > W * 0.94f) cfg.headerTextSize * (W * 0.94f) / est else cfg.headerTextSize
+    }
+    drawTextAnnotated(title, W / 2f, cfg.headerHeight * 0.45f, textColor, titleSize, center = true, bold = true)
     // Subtitle
-    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED (method not applicable)" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
+    val statusTxt = if (notAssessed) "STATUS: NOT ASSESSED" else if (isSafe) "STATUS: SAFE ✓" else "STATUS: UNSAFE ✗"
     val statusClr = if (notAssessed) Color(0xFFF57C00) else if (isSafe) safeColor else unsafeColor
     drawTextAnnotated(
-        "Direct Design Method per ECP 203 §6 / ACI 318 §13  •  $statusTxt",
-        W / 2f, cfg.headerHeight * 0.90f,
+        "Direct Design Method per $clauseRef  •  $statusTxt",
+        W / 2f, cfg.headerHeight * 0.94f,
         statusClr, cfg.annotationTextSmall * 0.85f, center = true, bold = true
     )
 }
@@ -388,9 +395,9 @@ private fun DrawScope.drawFlatSlabPlanView(
 
     // ── Reinforcement callouts: column strip in its band, middle strip outside it ──
     val cy = (csTopY + csBotY) / 2f
-    drawTextAnnotated("Top: ${colTopRebar.barString}", panelX + panelW / 2f, cy - 16f,
+    drawTextAnnotated("Top: ${colTopRebar.barString}", colCx, punchY - 8f,
         topBarColor, cfg.annotationTextSmall, center = true, bold = true)
-    drawTextAnnotated("Bot: ${colBotRebar.barString}", panelX + panelW / 2f, cy + 4f,
+    drawTextAnnotated("Bot: ${colBotRebar.barString}", colCx, punchY + punchH + 16f,
         botBarColor, cfg.annotationTextSmall, center = true, bold = true)
 
     if (midBotRebar.spacing > 0) {

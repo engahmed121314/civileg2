@@ -213,13 +213,13 @@ class FlatSlabViewModel @Inject constructor(
                     "Punching Vc (concrete only)" to "${"%.1f".format(res.punchingShearVc)} kN",
                     "Deflection" to "${"%.2f".format(res.deflection)} mm",
                     "Concrete Vol" to "${"%.3f".format(res.concreteVolumePerPanel)} m³",
-                    "Steel Wt" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
+                    "Steel Wt (upper bound)" to "${"%.1f".format(res.steelWeightPerPanel)} kg",
                     "Utilization" to "${(res.utilizationRatio * 100).toInt()}%"
                 )
 
                 val safetyChecks = res.safetyChecks.map {
                     GenericSafetyCheck(
-                        name = com.civileg.app.ui.compose.components.localizedCheckNameText(context, it.name), calculated = it.calculated, limit = it.limit,
+                        name = it.name, calculated = it.calculated, limit = it.limit,
                         unit = it.unit, passed = it.passed, informational = it.informational
                     )
                 }

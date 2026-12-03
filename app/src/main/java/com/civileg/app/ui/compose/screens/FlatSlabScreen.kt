@@ -590,6 +590,7 @@ item {
                                     midTopRebar = res.middleStripTopRebar,
                                     midBotRebar = res.middleStripBotRebar,
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
+                                    designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
                                     viewMode = selectedViewMode,
                                     resultSummary = flatSlabDrawingSummary(res),
                                     modifier = Modifier.fillMaxSize()
@@ -622,6 +623,7 @@ item {
                                     midTopRebar = res.middleStripTopRebar,
                                     midBotRebar = res.middleStripBotRebar,
                                     isSafe = res.isSafe, notAssessed = res.notAssessedReason != null, panelType = panelType,
+                                    designCode = runCatching { DesignCode.valueOf(designCode) }.getOrDefault(DesignCode.ECP),
                                     resultSummary = flatSlabDrawingSummary(res),
                                     modifier = Modifier.fillMaxSize()
                                 )

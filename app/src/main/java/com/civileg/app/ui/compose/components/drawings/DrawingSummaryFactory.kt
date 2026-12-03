@@ -95,7 +95,8 @@ fun flatSlabDrawingSummary(result: com.civileg.app.domain.FlatSlabResult): Drawi
                 calculated = it.calculated,
                 limit = it.limit,
                 unit = it.unit,
-                passed = it.passed
+                passed = it.passed,
+                informational = it.informational
             )
         },
         codeNotes = result.codeNotes,
