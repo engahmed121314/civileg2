@@ -154,4 +154,14 @@ class SlabBarDetailingTest {
         assertTrue(over.notes.any { it.contains("exceeds 32 mm") })
         assertEquals(1, lap(40, SlabBarDetailing.CodeContext(SlabBarDetailing.Code.SBC, 30.0, 420.0)).lapCount)
     }
+
+    @Test
+    fun `every cut piece is within stock once laps are added`() {
+        // dia 20, 24000 mm: lap 1263.9; n = ceil((24000-1263.9)/(12000-1263.9)) = 3 pieces, each <= 12000
+        val s = SlabBarDetailing.plan(listOf(SlabBarDetailing.Group("B1", 20, 4, SlabBarDetailing.Role.BOTTOM, 24000.0)), ecp).scheduled.single()
+        assertEquals(3, s.pieces.size)
+        assertEquals(2, s.lapCount)
+        assertTrue(s.pieces.all { it.cutLengthMm <= 12000.0 + 1e-6 })
+        assertEquals(24000.0 + 2 * s.lapLengthMm, s.pieces.sumOf { it.cutLengthMm }, 1e-6)
+    }
 }

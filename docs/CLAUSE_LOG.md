@@ -398,3 +398,21 @@ Golden guard: ACIFootingTest `designIsolatedFooting_goldenVector_squareNoMoment`
 (P = 1500 kN, 400×400 column, qa = 200, h = 600: B = L = 2450 mm, q = 178.50
 kPa, Mu = 321.62 kN·m, As = 1200 mm²/m at the Table 7.6.1.1 minimum,
 Vu = 469.9 ≤ 719.4 kN, punching φVn = 2086.3 kN).
+
+## Slab detailing citations (ECP 203-2025 scan, read 2026-12-03)
+
+Source of record for every row: the ECP 203-2025 Arabic scan (445 pages, image-only), printed page = PDF page - 40,
+read from the page image. Equation numbers on the development-length pages are contested in this edition: the rows log
+what the page shows and do not reconcile it.
+
+| ID | Clause / value | Printed page | Status |
+|---|---|---|---|
+| SL-01 | Table 4-10, solid slab row, clear span / total depth: simply supported 25, continuous one end 28, continuous both ends 31, cantilever 10; notes: spans <= 6 m (cantilever <= 2 m), no deflection-sensitive elements, no heavy or irregular loads | 4-60 | Verified (primary) |
+| SL-02 | Eq. [4-81]: for fy other than 420 (fy <= 500) the Table 4-10 values are divided by (0.40 + fy/700); above fy 500 the table does not apply (note b) | 4-60 | Verified (primary) |
+| SL-03 | 6-2-1-2-1: one-way solid slab t,min = L/30, L/35, L/40 (simple, one end, both ends), floor 80 mm static loads; L = effective span | 6-4 | Verified (primary) |
+| SL-04 | 1-2-6-1-1-1: effective span = max(clear + t, 1.05 clear), not above the distance between support axes | 6-3 | Verified (primary) |
+| SL-05 | 4-2-5-4-4-1: clause a splices within 150 mm or 20% of lap (4-57); clause b staggered lb; clause c lap = 1.3 lb when > 50% spliced or As,prov < 2 As,req (4-58); item for bars over 32 mm: no lapped splice, weld or mechanical coupler (4-59) | 4-57, 4-58, 4-59 | Verified (primary) for a-c; item on > 32 mm read as logged, flagged for a second reader |
+| SL-06 | Eq. [4-66] Ld = alpha beta eta (fy/gamma_s) phi / (4 fbu); Eq. [4-67] fbu = 0.30 sqrt(fcu/gamma_c); eta 1.30 top bars; min max(40 phi, 300) | 4-50, 4-51 | Verified (primary); numbering contested in this edition, logged as printed |
+| SL-07 | Table 4-9 lb in multiples of phi: 50 phi at fcu 30 deformed fy 400 tension; 55 phi at fcu 25 | 4-53 | Verified (primary) |
+| SL-08 | Figure 7-4-b-1 / 7-4-b-2 flat slab straight-bar lengths from the column face | 7-4 | Used from the drawing as printed; figure page not re-read in this pass |
+| SL-09 | Crank point L_clear/7 (edge), L_clear/5 (interior), 45 deg, half the bars alternating | n/a | Detailing convention confirmed by the owner, NOT a clause value |

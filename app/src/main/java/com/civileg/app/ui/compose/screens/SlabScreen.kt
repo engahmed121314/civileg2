@@ -579,8 +579,8 @@ fun SlabScreen(
                         // Clear span = the panel span less the declared support width; a blank support
                         // width leaves the full span, and the withheld note prints the value used.
                         clearSpanMm = sol.lx * 1000.0 - sol.columnSize.coerceAtLeast(0.0),
-                        // The page has no support-condition input yet, so no continuity is presumed:
-                        // both ends are treated as edge supports (the L_clear/7 crank point).
+                        // The declared support system (chips above) sets the crank ends: edge L_clear/7,
+                        // interior L_clear/5; not declared = both ends edge. Analysis stays simply supported.
                         supportCondition = slabSupportCondition
                     ) else null
                     item {
