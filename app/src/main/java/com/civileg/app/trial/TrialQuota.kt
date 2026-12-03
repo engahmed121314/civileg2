@@ -18,8 +18,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 class TrialEndedException(val kind: TrialKind, message: String) : IOException(message)
 
 /**
- * Free-trial export limit: 3 PDF reports and 2 drawing exports (DXF or IFC) in the free
- * flavor's release build. Debug builds and the play flavor are never limited.
+ * Free-version daily export quota: 10 PDF reports and 10 drawing exports (DXF or IFC)
+ * per day in the free flavor's release build, resetting at local midnight. Debug builds
+ * and the play flavor are never limited.
  *
  * What counts: every PDF file written is one report, every DXF or IFC file written is one
  * drawing, so a combined PDF + DXF export costs one of each. CSV and re-sharing a file that
@@ -27,12 +28,13 @@ class TrialEndedException(val kind: TrialKind, message: String) : IOException(me
  *
  * Only exporting is limited. Screens, calculations and saving stay free.
  *
- * Counters are kept in SharedPreferences and in a file under noBackupFilesDir; the higher
- * value of each wins. This is a deterrent, not DRM: nothing here needs Google Play.
+ * Counters are kept in SharedPreferences and in a file under noBackupFilesDir, stamped with
+ * the local epoch day; the higher value of each of today's counters wins, and yesterday's
+ * counts do not carry over. This is a deterrent, not DRM: nothing here needs Google Play.
  */
 object TrialQuota {
-    const val MAX_REPORTS = 3
-    const val MAX_DRAWINGS = 2
+    const val MAX_REPORTS = 10
+    const val MAX_DRAWINGS = 10
 
     /** True only for the free flavor's release build. */
     val enabled: Boolean get() = enabledOverride ?: (BuildConfig.FLAVOR == "free" && !BuildConfig.DEBUG)
@@ -99,9 +101,10 @@ object TrialQuota {
     private class PrefsStore(context: Context) : CounterStore {
         private val prefs = context.getSharedPreferences("civileg_trial", Context.MODE_PRIVATE)
         override fun read(): TrialState? =
-            if (prefs.contains("r") && prefs.contains("d")) TrialState(prefs.getInt("r", 0), prefs.getInt("d", 0)) else null
+            if (prefs.contains("r") && prefs.contains("d") && prefs.contains("day"))
+                TrialState(prefs.getInt("r", 0), prefs.getInt("d", 0), prefs.getLong("day", 0L)) else null
         override fun write(state: TrialState) {
-            prefs.edit().putInt("r", state.reportsUsed).putInt("d", state.drawingsUsed).commit()
+            prefs.edit().putInt("r", state.reportsUsed).putInt("d", state.drawingsUsed).putLong("day", state.day).commit()
         }
     }
 
@@ -109,15 +112,16 @@ object TrialQuota {
         override fun read(): TrialState? {
             if (!file.exists()) return null
             val p = file.readText().trim().split(":")
-            if (p.size != 3) return null
+            if (p.size != 4) return null
             val r = p[0].toIntOrNull() ?: return null
             val d = p[1].toIntOrNull() ?: return null
-            return if (p[2] == check(r, d)) TrialState(r, d) else null
+            val day = p[2].toLongOrNull() ?: return null
+            return if (p[3] == check(r, d, day)) TrialState(r, d, day) else null
         }
         override fun write(state: TrialState) {
             file.parentFile?.mkdirs()
-            file.writeText("${state.reportsUsed}:${state.drawingsUsed}:${check(state.reportsUsed, state.drawingsUsed)}")
+            file.writeText("${state.reportsUsed}:${state.drawingsUsed}:${state.day}:${check(state.reportsUsed, state.drawingsUsed, state.day)}")
         }
-        private fun check(r: Int, d: Int) = ((r * 31 + d * 17 + 0x5A17) xor 0x3C3C).toString(16)
+        private fun check(r: Int, d: Int, day: Long) = ((r * 31 + d * 17 + day * 13 + 0x5A17) xor 0x3C3C).toString(16)
     }
 }
