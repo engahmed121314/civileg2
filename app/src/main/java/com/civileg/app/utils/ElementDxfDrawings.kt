@@ -98,7 +98,9 @@ object ElementDxfDrawings {
         /** The selected support case: draws the support symbols under the elevation (the on-screen Compose drawing shows the same set). */
         supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.HINGED_HINGED,
         /** Stirrup legs from the design (2 = one closed stirrup; more adds straight internal legs in the section). */
-        stirrupLegs: Int = 2
+        stirrupLegs: Int = 2,
+        /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
+        code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
@@ -250,9 +252,14 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         // Cut lengths are the drawn bar length: no lap splice is added. This sheet does not know the design code and fcu is a cube strength,
         // so no development or lap length is computed here (see the termination notes).
-        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = barLen)
+        val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
+        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-4-1). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
+        val topBarsEta = depthMm > 300.0
+        val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
+        val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
+        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = split1?.totalCutMm ?: barLen, stock = split1)
         if (topCount > 0 && topDiaMm > 0.0) {
-            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = barLen)
+            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = split2?.totalCutMm ?: barLen, stock = split2)
         }
         val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
         val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
@@ -265,7 +272,15 @@ object ElementDxfDrawings {
         val termNotes = ArrayList<String>()
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
-        termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
+        if (ecpLaps) {
+            val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
+            termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
+                (if (topCount > 0 && topDiaMm > 0.0) ", top dia ${fmt(topDiaMm)} = ${fmt(Detailing.lapEcp(topDiaMm, fyMpa, fcuMpa, topBarsEta))} mm" else "") +
+                (if (split1 == null && split2 == null) "; every bar fits the ${fmt(Detailing.STOCK_MM)} mm stock length, no splice added" else "; bars over ${fmt(Detailing.STOCK_MM)} mm are split with this lap and the cut length includes it")
+            if (bottomDiaMm > 32.0 || (topCount > 0 && topDiaMm > 32.0)) termNotes += "ECP: bars over 32 mm may not be lap spliced; use couplers or welding (not drawn)"
+        } else {
+            termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
+        }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
         if (stirrupLegs > 2) termNotes += "Mark 3 is a $stirrupLegs-leg stirrup: the outer closed stirrup is scheduled; the ${stirrupLegs - 2} internal leg(s) are drawn in the section and are NOT in the bar schedule (cut length and weight of mark 3 cover the outer stirrup only)"
         val frameW = when (part) {
