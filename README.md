@@ -10,7 +10,7 @@
 
 [![Android CI](https://github.com/engahmed121314/civileg2/actions/workflows/android.yml/badge.svg)](https://github.com/engahmed121314/civileg2/actions/workflows/android.yml)
 [![API Level](https://img.shields.io/badge/minSDK-26-brightgreen?logo=android)](https://developer.android.com/about/versions)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose BOM](https://img.shields.io/badge/Compose_BOM-2025.06.01-5846BE?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![License: All Rights Reserved](https://img.shields.io/badge/License-All%20Rights%20Reserved-red.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -19,7 +19,7 @@
 
 <br/>
 
-[![Download Latest APK](https://img.shields.io/badge/Download_APK-Direct_Download_(v1.8.0)-success?style=for-the-badge&logo=android&logoColor=white)](https://github.com/engahmed121314/civileg2/releases)
+[![Download Latest APK](https://img.shields.io/badge/Download_APK-Direct_Download_(v1.8.1)-success?style=for-the-badge&logo=android&logoColor=white)](https://github.com/engahmed121314/civileg2/releases)
 [![Monetization Guide](https://img.shields.io/badge/Monetization-Revenue_Guide-blue?style=for-the-badge&logo=googleads)](docs/MONETIZATION_GUIDE.md)
 
 <br/>
@@ -63,12 +63,12 @@ The app provides selections for the **Egyptian Code (ECP)**, **American standard
 Looking to run the app directly on your Android phone without building from source?
 - 📦 **[Download Latest APK from GitHub Releases](https://github.com/engahmed121314/civileg2/releases)**
 - Compatible with **Android 8.0 (Oreo / API 26) through Android 16 (API 36)**.
-- Simply download `CivilEngineerPro-1.8.0.apk`, enable *"Install Unknown Apps"* in settings, and open the app.
+- Simply download `CivilEngineerPro-1.8.1.apk`, enable *"Install Unknown Apps"* in settings, and open the app.
 
 
 ### Support the project (optional)
 
-Civil Engineer Pro is free, ad-free and has no locked features. If it saves you time,
+Civil Engineer Pro is free and ad-free. In the free APK only exporting is limited (10 PDF reports and 10 DXF drawing exports per day, resetting at local midnight); every screen, calculation and saved project stays unlocked. If it saves you time,
 you can sponsor its development on **[GitHub Sponsors](https://github.com/sponsors/engahmed121314)**.
 
 Donating is entirely optional: **declining never disables or limits any feature**. The one-time
@@ -84,9 +84,9 @@ prompt inside the app can be dismissed with *Not now*, and the same link stays a
 | Module | Description |
 |--------|-------------|
 | **Beam Design** | Simply supported, fixed, cantilever & roller-hinged beams — moment/shear diagrams, deflection checks, full reinforcement calculations |
-| **Column Design** | Short & slender columns — effective length (K), axial + uniaxial/biaxial bending (Bresler + load contour), P-M interaction diagrams, 6 cross-sections |
-| **Slab Design** | One-way & two-way: solid, ribbed, waffle, flat plate, flat slab, post-tensioned, precast — ACI Direct Design Method + deflection |
-| **Footing Design** | Isolated, combined, strip, raft, pile cap — SBC bearing pressure with eccentricity, punching shear, one-way shear, reinforcement detailing |
+| **Column Design** | Short & slender columns — effective length (K), axial + uniaxial/biaxial bending (Bresler + load contour), P-M interaction diagrams, circular & rectangular cross-sections |
+| **Slab Design** | One-way & two-way solid, ribbed (hollow block) & waffle on the slabs page; flat slab and post-tensioned slabs have dedicated pages — deflection checks |
+| **Footing Design** | Isolated, combined, strap, strip, raft & pile cap — SBC bearing pressure with eccentricity, punching shear, one-way shear, reinforcement detailing |
 | **Retaining Wall** | Cantilever walls — Rankine earth pressure, surcharge, water table, sliding/overturning/bearing safety checks, stem/toe/heel reinforcement |
 | **Staircase Design** | Straight & dog-leg stairs — waist slab on slope, comfort formula (2R+G), main+distribution reinforcement, shear stirrups, deflection |
 | **Water Tank Design** | Rectangular & circular (ground/elevated/underground) — hydrostatic analysis, hoop tension, crack-width checks, uplift, water-retaining minimums |
@@ -118,7 +118,7 @@ prompt inside the app can be dismissed with *Not now*, and the same link stays a
 | **Bill of Quantities (BOQ)** | Auto quantity takeoff (concrete/steel/formwork/excavation) — 40+ material prices, 8 currencies |
 | **Scientific Calculator** | Engineering calculator with trig & logarithmic functions |
 | **Unit Converter** | Length, area, volume, weight, force, pressure/stress, moment |
-| **Rebar Inventory** | 15 diameters × 5 grades — weight/cost + cutting optimization |
+| **Rebar Inventory** | 14 diameters — weight/development/lap/schedule/crack-width tools |
 | **PDF Export** | Professional reports with Arabic text support + engineering drawings |
 | **CSV Export** | Spreadsheet-compatible data export |
 | **Design Archive** | Save & organize past projects with results and safety status |
@@ -130,8 +130,8 @@ prompt inside the app can be dismissed with *Not now*, and the same link stays a
 | Code | Standards | Country |
 |------|-----------|---------|
 | **ECP** | ECP 203-2025 (concrete selection), ECP 201 (seismic), ECP 205-2007 (steel basis) | 🇪🇬 Egypt |
-| **ACI / ASCE / AISC** | ACI 318-25 (concrete selection), ASCE 7-16 (seismic), AISC 360-22 (steel basis) | 🇺🇸 USA / International |
-| **SBC** | SBC 304-2024 (concrete selection), SBC 301 (seismic), SBC 306-2018 (steel basis) | 🇸🇦 Saudi Arabia |
+| **ACI / ASCE / AISC** | ACI 318 (concrete; 318-14 basis, drawings and selected checks cite 318-19), ASCE 7-16 (seismic), AISC 360-22 (steel basis) | 🇺🇸 USA / International |
+| **SBC** | SBC 304-CR-2018 (concrete), SBC 301 (seismic), SBC 306-2018 (steel basis) | 🇸🇦 Saudi Arabia |
 
 These are the editions identified by the app's current code selector and quality-control labels. Individual calculators may use different assumptions or legacy clause references; confirm the governing edition and provisions for each project.
 
@@ -141,12 +141,12 @@ These are the editions identified by the app's current code selector and quality
 
 | Component | Technology |
 |-----------|------------|
-| **Language** | Kotlin 2.2.20 |
+| **Language** | Kotlin 2.4.21 |
 | **UI Framework** | Jetpack Compose + Material 3 |
 | **Dependency Injection** | Hilt (Dagger) |
-| **Database** | Room (SQLite) — 11 entities, 11 DAOs |
+| **Database** | Room (SQLite) — 21 entities, 18 DAOs |
 | **Navigation** | Jetpack Navigation Compose |
-| **Build System** | Gradle 9.6.0 + Version Catalog |
+| **Build System** | Gradle 9.8.2 + Version Catalog |
 | **Min SDK** | API 26 (Android 8.0 Oreo) |
 | **Target SDK** | API 36 (Android 16) |
 | **JDK** | 17 (Temurin) |
@@ -173,17 +173,17 @@ app/src/main/java/com/civileg/app/
 │   │   ├── drawings/      # Professional engineering drawings (Canvas)
 │   │   ├── charts/        # Analysis charts & diagrams
 │   │   └── interactive/   # Interactive section views
-│   └── screens/           # 22 design & tool screens
-├── viewmodel/             # 16 MVVM ViewModels
+│   └── screens/           # 55 design & tool screens
+├── viewmodel/             # 34 MVVM ViewModels
 ├── utils/                 # PDF/CSV export, steel tables, converters
 └── pricing/               # Material pricing & cost management
 ```
 
 ### Project Statistics
 
-- 📁 **260+ Kotlin source files**
-- 📝 **80,000+ lines of code**
-- 🖥️ **22 design & tool screens**
+- 📁 **900+ Kotlin source files**
+- 📝 **230,000+ lines of code**
+- 🖥️ **55 design & tool screens**
 - 📐 **3 international design codes**
 - 🏗️ **7 RC + 4 Steel + 2 Seismic + 5 tool modules**
 
@@ -193,7 +193,7 @@ app/src/main/java/com/civileg/app/
 
 | Measure | Details |
 |---------|---------|
-| **Play Integrity API** | Tamper detection & genuine device verification |
+| **Play Integrity API** | PlaySafetyChecker integration; the integrity report is logged locally, enforcement is not wired yet |
 | **AES-256 Encryption** | Sensitive local data encrypted at rest |
 | **R8 / ProGuard** | Advanced obfuscation protecting design formulas |
 | **On-device calculations** | Core structural calculations run locally; network-dependent services may require connectivity |
@@ -222,7 +222,7 @@ Civil Engineer Pro is designed with production-ready monetization avenues:
 - **JDK 17** (Temurin recommended)
 - **Android Studio Meerkat** or newer
 - **Android SDK** with API 36
-- **Gradle 9.6.0** (handled automatically by the wrapper)
+- **Gradle 9.8.2** (handled automatically by the wrapper)
 
 ### Build Instructions
 
@@ -297,7 +297,7 @@ The project uses **GitHub Actions** for continuous integration:
 
 | Job | Trigger | Description |
 |-----|---------|-------------|
-| **Android CI** | Push to `master`, pull requests to `master`, or manual dispatch | JVM unit tests, non-blocking lint report, and debug APK artifact; no emulator |
+| **Android CI** | Push to `master`, pull requests to `master`, or manual dispatch | JVM unit tests, lint report, Compose UI tests on an emulator, and debug APK artifact |
 | **Release AAB** | Push a `v*` tag (or dispatch on that tag) | Signed release bundle artifact; requires `KEYSTORE_BASE64`, `KEY_ALIAS`, `KEY_PASSWORD`, and `KEYSTORE_PASSWORD` repository secrets |
 | **Release APK** | Manual dispatch | Signed APK artifact; requires the same signing secrets |
 | **Dependabot** | Weekly | Gradle dependency updates |
@@ -358,7 +358,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 
 ### دعم التطبيق (اختياري)
 
-تطبيق Civil Engineer Pro مجاني بالكامل، بدون إعلانات وبدون ميزات مقفلة. إذا وفّر عليك وقتاً،
+تطبيق Civil Engineer Pro مجاني وبدون إعلانات. في نسخة APK المجانية يقتصر القيد على التصدير فقط (10 تقارير PDF و10 رسومات DXF في اليوم، ويتجدد الحد يومياً)؛ كل الشاشات والحسابات والمشاريع المحفوظة مفتوحة. إذا وفّر عليك وقتاً،
 يمكنك دعم تطويره عبر **[GitHub Sponsors](https://github.com/sponsors/engahmed121314)**.
 
 التبرع اختياري تماماً: **الرفض لا يعطّل أي ميزة ولا يحدّ منها**. تظهر رسالة الدعم مرة واحدة،
@@ -373,9 +373,9 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 | الوحدة | الوصف |
 |--------|-------|
 | **تصميم الكمرات** | بسيطة ومثبتة وشاربية وقلابة — مخططات العزوم والقص، فحص الانحناء، حسابات التسليح الكاملة |
-| **تصميم الأعمدة** | قصيرة ونحيفة — معامل الطول الفعّال (K)، انحناء أحادي وثنائي المحور (Bresler)، مخططات P-M، 6 أشكال مقطعية |
-| **تصميم البلاطات** | صلبة ومرقيقة ووافل ومسطحة وما بعد الشد ومسبقة الصب — طريقة ACI المباشرة + فحص الانحناء |
-| **تصميم الأساسات** | منفصلة ومركبة وشارية ولبشة وقبعات خازوق — ضغط التربة، قص الثقب، قص أحادي، تفاصيل التسليح |
+| **تصميم الأعمدة** | قصيرة ونحيفة — معامل الطول الفعّال (K)، انحناء أحادي وثنائي المحور (Bresler)، مخططات P-M، مقطع دائري ومستطيل |
+| **تصميم البلاطات** | صلبة باتجاه واحد واتجاهين وأعصبية (هوردي) ووافل في صفحة البلاطات؛ للبلاطات اللاكمرية ولاحقة الإجهاد صفحات مخصصة — فحص الترخيم |
+| **تصميم الأساسات** | منفصلة ومركبة وأحزمة ربط وشريطية ولبشة وقبعات خازوق — ضغط التربة، قص الثقب، قص أحادي، تفاصيل التسليح |
 | **حوائط السند** | حوائط قنطرية — ضغط رانكين، رصف، منسوب المياه، فحص الانزلاق/الانقلاب/الضغط |
 | **تصميم السلالم** | مستقيمة ورجل كلب — لوح السلم على الميل، معادلة الراحة (2R+G)، تسليح رئيسي وتوزيعي |
 | **تصميم الخزانات** | مستطيلة ودائرية (أرضية/مرتفعة/تحت أرض) — ضغط هيدروستاتيكي، قوى إحاطة، فحوص الشروخ، الطفو |
@@ -407,7 +407,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 | **جداول الكميات** | جرد تلقائي (خرسانة/حديد/قالب/حفر) — 40+ سعر مادة، 8 عملات |
 | **الآلة الحاسبة العلمية** | دوال المثلثات واللوغاريتمات |
 | **محول الوحدات** | طول وسطح وحجم ووزن وقوة وإجهاد وعزم |
-| **جرد التسليح** | 15 قطر × 5 درجات — وزن/تكلفة + خطط القص المثلى |
+| **جرد التسليح** | 14 قطراً — أدوات الوزن وأطوال التثبيت والوصلات والجداول وعرض الشرخ |
 | **تصدير PDF** | تقارير احترافية مع دعم كامل للنص العربي |
 | **تصدير CSV** | تصدير البيانات بتنسيق جداول البيانات |
 | **أرشيف التصاميم** | حفظ وتنظيم المشاريع السابقة مع النتائج وحالة السلامة |
@@ -419,8 +419,8 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 | الكود | المعايير | الدولة |
 |-------|---------|--------|
 | **ECP** | ECP 203-2025 (اختيار الخرسانة)، ECP 201 (زلازل)، ECP 205-2007 (أساس الفولاذ) | 🇪🇬 مصر |
-| **ACI / ASCE / AISC** | ACI 318-25 (اختيار الخرسانة)، ASCE 7-16 (زلازل)، AISC 360-22 (أساس الفولاذ) | 🇺🇸 أمريكا / دولي |
-| **SBC** | SBC 304-2024 (اختيار الخرسانة)، SBC 301 (زلازل)، SBC 306-2018 (أساس الفولاذ) | 🇸🇦 السعودية |
+| **ACI / ASCE / AISC** | ACI 318 (الخرسانة؛ أساس 318-14 والرسومات وبعض الفحوص تشير إلى 318-19)، ASCE 7-16 (زلازل)، AISC 360-22 (أساس الفولاذ) | 🇺🇸 أمريكا / دولي |
+| **SBC** | SBC 304-CR-2018 (الخرسانة)، SBC 301 (زلازل)، SBC 306-2018 (أساس الفولاذ) | 🇸🇦 السعودية |
 
 هذه الإصدارات هي ما تعرضه اختيارات الأكواد وتسميات فحوص الجودة الحالية. قد تستخدم بعض الحاسبات افتراضات أو إحالات لبنود أقدم؛ لذا يجب تأكيد الإصدار والاشتراطات الحاكمة لكل مشروع.
 
@@ -430,12 +430,12 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 
 | المكوّن | التقنية |
 |---------|---------|
-| **اللغة** | Kotlin 2.2.20 |
+| **اللغة** | Kotlin 2.4.21 |
 | **إطار واجهة المستخدم** | Jetpack Compose + Material 3 |
 | **حقن التبعيات** | Hilt (Dagger) |
-| **قاعدة البيانات** | Room (SQLite) — 11 كيان، 11 واجهة DAO |
+| **قاعدة البيانات** | Room (SQLite) — 21 كياناً، 18 واجهة DAO |
 | **التنقل** | Jetpack Navigation Compose |
-| **نظام البناء** | Gradle 9.6.0 + Version Catalog |
+| **نظام البناء** | Gradle 9.8.2 + Version Catalog |
 | **الحد الأدنى للمصدر** | API 26 (Android 8.0 Oreo) |
 | **المصدر المستهدف** | API 36 (Android 16) |
 | **JDK** | 17 (Temurin) |
@@ -443,9 +443,9 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 
 ### إحصائيات المشروع
 
-- 📁 **أكثر من 260 ملف Kotlin**
-- 📝 **أكثر من 80,000 سطر برمجي**
-- 🖥️ **22 شاشة تصميم وأدوات**
+- 📁 **أكثر من 900 ملف Kotlin**
+- 📝 **أكثر من 230,000 سطر برمجي**
+- 🖥️ **55 شاشة تصميم وأدوات**
 - 📐 **3 كودات تصميم دولية**
 - 🏗️ **7 وحدات خرسانة + 4 فولاذ + 2 زلازل + 5 أدوات**
 
@@ -455,7 +455,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 
 | الإجراء | التفاصيل |
 |---------|---------|
-| **Play Integrity API** | كشف التلاعب والتحقق من الأجهزة الأصيلة |
+| **Play Integrity API** | تكامل PlaySafetyChecker؛ يُسجَّل تقرير السلامة محلياً ولا يُفرض حالياً |
 | **تشفير AES-256** | تشفير البيانات الحساسة المحلية |
 | **R8 / ProGuard** | تشفير متقدم لحماية خوارزميات التصميم والمعادلات الهندسية |
 | **الحسابات على الجهاز** | الحسابات الإنشائية الأساسية تعمل محلياً؛ وقد تتطلب الخدمات المرتبطة اتصالاً بالإنترنت |
@@ -484,7 +484,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 - **JDK 17** (يُنصح بـ Temurin)
 - **Android Studio Meerkat** أو أحدث
 - **Android SDK** مع API 36
-- **Gradle 9.6.0** (يتم التعامل معه تلقائياً عبر Gradle Wrapper)
+- **Gradle 9.8.2** (يتم التعامل معه تلقائياً عبر Gradle Wrapper)
 
 ### أوامر البناء
 
@@ -541,7 +541,7 @@ powershell -File tools\emulator\Test-App.ps1
 
 | المهمة | المُشغِّل | الوصف |
 |--------|---------|-------|
-| **Android CI** | دفع إلى `master` أو طلب دمج إليها أو تشغيل يدوي | اختبارات JVM وتقرير Lint غير حاجب وملف APK تطوير؛ بلا محاكي |
+| **Android CI** | دفع إلى `master` أو طلب دمج إليها أو تشغيل يدوي | اختبارات JVM وتقرير Lint واختبارات Compose على محاكٍ وملف APK تطوير |
 | **إصدار AAB** | دفع وسم `v*` أو تشغيل يدوي عليه | ملف حزمة موقّع؛ يتطلب أسرار التوقيع `KEYSTORE_BASE64` و`KEY_ALIAS` و`KEY_PASSWORD` و`KEYSTORE_PASSWORD` |
 | **إصدار APK** | تشغيل يدوي | ملف APK موقّع؛ يتطلب أسرار التوقيع نفسها |
 | **Dependabot** | أسبوعياً | تحديثات تبعيات Gradle |
