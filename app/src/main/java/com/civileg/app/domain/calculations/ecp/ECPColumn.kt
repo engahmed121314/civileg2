@@ -130,10 +130,26 @@ class ECPColumn : ColumnDesign {
             if (pmCheck(trial).first) { requiredSteelArea = trial; pmFound = true; break }
             trial += 0.0005 * Ag
         }
+        // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
+        // its resistance may be taken from Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu (fy not above 420 N/mm2).
+        // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
+        val axialOnly = eccentricity <= minEccentricity + 1e-9
+        var axialSteelBinding = false
+        if (axialOnly) {
+            val fyEff = minOf(fy, 420.0)
+            val perMm2 = 0.67 * fyEff - 0.35 * fcu
+            val axialSteel = if (perMm2 > 0) max(0.0, (Pu - 0.35 * fcu * Ag) / perMm2) else Double.POSITIVE_INFINITY
+            if (axialSteel > requiredSteelArea + 1e-9) {
+                requiredSteelArea = if (axialSteel.isFinite()) axialSteel else maxSteel
+                axialSteelBinding = true
+                pmFound = pmFound && axialSteel <= maxSteel + 1e-9
+                codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item ج): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
+            }
+        }
         if (!pmFound) {
             requiredSteelArea = maxSteel
             warnings.add("Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
-        } else if (requiredSteelArea <= minSteel + 1e-9) {
+        } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnings.add("Minimum reinforcement governs")
         }
         codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${"%.1f".format(designEccentricity)} mm)")
@@ -194,7 +210,10 @@ class ECPColumn : ColumnDesign {
         if (astProvided > maxSteel + 1e-9) warnings.add("Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
         
         val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
-        val utilizationRatio = max(axialUtilization, momentUtilization)
+        // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
+        // (Pu / Eq 4-12-a capacity) is reported instead when it already shows the overload, so no 200% sentinel is displayed.
+        val momentIsMarker = momentUtilization == 2.0 && !pmSafe
+        val utilizationRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else max(axialUtilization, momentUtilization)
         
         // ملاحظات الكود
         codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
