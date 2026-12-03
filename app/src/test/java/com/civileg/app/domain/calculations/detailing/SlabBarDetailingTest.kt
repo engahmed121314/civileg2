@@ -78,14 +78,16 @@ class SlabBarDetailingTest {
     }
 
     @Test
-    fun stockSplit_exactlyTwoStockLengths_isTwoPieces() {
+    fun stockSplit_exactlyTwoStockLengths_needsThreePiecesOnceLapsAreAdded() {
+        // Two pieces would be (24000 + lap)/2 = 12632 mm each, over the 12000 mm stock. With the lap counted,
+        // n = ceil((24000 - 1263.9)/(12000 - 1263.9)) = 3 pieces and 2 laps (old expectation of 2 pieces / 1 lap ignored the lap).
         val s = SlabBarDetailing.plan(
             listOf(SlabBarDetailing.Group("B3", 20, 2, SlabBarDetailing.Role.BOTTOM, 24000.0)),
             ecp
         ).scheduled.single()
-        assertEquals(2, s.pieces.size)
-        assertEquals(1, s.lapCount)
-        assertEquals(24000.0 + SlabBarDetailing.lapLengthMm(ecp, 20, SlabBarDetailing.Role.BOTTOM), s.totalLengthPerBarMm, 0.05)
+        assertEquals(3, s.pieces.size)
+        assertEquals(2, s.lapCount)
+        assertEquals(24000.0 + 2 * SlabBarDetailing.lapLengthMm(ecp, 20, SlabBarDetailing.Role.BOTTOM), s.totalLengthPerBarMm, 0.05)
     }
 
     @Test
@@ -153,5 +155,15 @@ class SlabBarDetailingTest {
         assertEquals(1, over.pieces.size)
         assertTrue(over.notes.any { it.contains("exceeds 32 mm") })
         assertEquals(1, lap(40, SlabBarDetailing.CodeContext(SlabBarDetailing.Code.SBC, 30.0, 420.0)).lapCount)
+    }
+
+    @Test
+    fun `every cut piece is within stock once laps are added`() {
+        // dia 20, 24000 mm: lap 1263.9; n = ceil((24000-1263.9)/(12000-1263.9)) = 3 pieces, each <= 12000
+        val s = SlabBarDetailing.plan(listOf(SlabBarDetailing.Group("B1", 20, 4, SlabBarDetailing.Role.BOTTOM, 24000.0)), ecp).scheduled.single()
+        assertEquals(3, s.pieces.size)
+        assertEquals(2, s.lapCount)
+        assertTrue(s.pieces.all { it.cutLengthMm <= 12000.0 + 1e-6 })
+        assertEquals(24000.0 + 2 * s.lapLengthMm, s.pieces.sumOf { it.cutLengthMm }, 1e-6)
     }
 }

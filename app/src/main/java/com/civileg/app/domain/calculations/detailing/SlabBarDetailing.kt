@@ -233,10 +233,19 @@ object SlabBarDetailing {
         // welded or mechanically coupled. The sheet refuses it, so the schedule must too: an oversize bar
         // is issued as one piece and the withheld note says a welded or mechanical splice is required.
         val lapRefused = ctx.code == Code.ECP && g.diameterMm > MAX_LAP_DIAMETER_MM_ECP
-        val piecesAcross = if (lapRefused) 1 else ceil(g.straightLengthMm / g.stockLengthMm).toInt().coerceAtLeast(1)
-        val lapCount = if (lapRefused) 0 else piecesAcross - 1
-        val lap = if (lapCount > 0) lapLengthMm(ctx, g.diameterMm, g.role) else 0.0
         val cranked = if (g.crankRiseMm > 0.0) crankedCount(g.count, g.crankFraction) else 0
+        // Pieces needed so that EVERY cut piece is within stock once the laps and the crank are added:
+        // n pieces carry straight + crank + (n-1) laps, split equally, so n >= (L - lap)/(stock - lap).
+        // The old ceil(straight/stock) ignored the laps and overran stock near a multiple of it.
+        val longest = g.straightLengthMm + crankExtraMm(g.crankRiseMm)
+        val lapFull = lapLengthMm(ctx, g.diameterMm, g.role)
+        val piecesAcross = when {
+            lapRefused || longest <= g.stockLengthMm -> 1
+            lapFull >= g.stockLengthMm -> throw IllegalArgumentException("group ${g.mark}: lap ${fmt(lapFull)} mm is not shorter than the stock length")
+            else -> ceil((longest - lapFull) / (g.stockLengthMm - lapFull)).toInt().coerceAtLeast(2)
+        }
+        val lapCount = if (lapRefused) 0 else piecesAcross - 1
+        val lap = if (lapCount > 0) lapFull else 0.0
         val crankExtra = crankExtraMm(g.crankRiseMm)
 
         fun totalForBar(isCranked: Boolean): Double =
