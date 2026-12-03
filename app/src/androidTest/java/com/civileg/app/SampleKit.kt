@@ -60,8 +60,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     /** Sets a checkbox/switch (found by its label text) to the wanted state; clicks only when it differs. */
     fun setChecked(m: SemanticsMatcher, on: Boolean) {
         scrollTo(m)
-        val node = rule.onAllNodes(m)[0]
-        val state = node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+        var node = rule.onAllNodes(m)[0]
+        var state = node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+        if (state == null) {
+            // label and checkbox are siblings: read the state from the toggleable next to the label
+            val sib = isToggleable() and hasParent(hasAnyDescendant(m))
+            if (exists(sib)) { node = rule.onAllNodes(sib)[0]; state = node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState) }
+        }
         val isOn = state == androidx.compose.ui.state.ToggleableState.On
         if (state == null || isOn != on) { node.performClick(); rule.waitForIdle() }
     }

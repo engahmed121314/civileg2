@@ -44,7 +44,7 @@ class WallOpeningSampleUiTest {
         }
         k.step("C4-aci-deep") {
             inputs("American Code", "3000", "200", "1000", "1200", "900", "4000", "25", "400", "50", true); calculate("C4")
-            k.expect("C4", "NOT ASSESSED:", "536")
+            k.expect("C4", "NOT ASSESSED:", "536", "1.16")
         }
         k.step("C5-sbc") {
             inputs("Saudi Code", "4000", "200", "4000", "1500", "1600", "6000", "25", "400", "80", true); calculate("C5")
