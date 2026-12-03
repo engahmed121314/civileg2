@@ -5,7 +5,6 @@ import com.civileg.app.domain.calculations.ecp.ECPTank
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.sqrt
 
 /**
  * Regression tests for Worker C audit fixes on ECPTank (ECP 203-2025).
@@ -13,27 +12,20 @@ import kotlin.math.sqrt
  *  - Eq 4-29 (printed 4-19): qcu = 0.16*sqrt(fcu/1.5)
  *  - Printed 6-61: tension min 0.80% mild / 0.40% high-grade of gross area
  *  - Tables 4-14/4-15 (printed 4-74): service stress limits by bar diameter
+ * The rested/underground rectangular path is covered by ECPGroundTankHandCheckTest
+ * (two-way strip method, the tank design notes).
  */
 class ECPTankFixAuditCTest {
 
     private val engine = ECPTank()
 
     @Test
-    fun wallShearCapacity_usesEq429_notBentUpCap() {
-        // Rectangular wall design (cantilever, stack sizing): H=3000 -> t = max(H/10, 250) = 300; cover 25 (Table 4-13, fcu>25);
-        // first bar tried is 12 mm -> d = 300-25-6 = 269 (steel 5 bars/m governs, spacing 200 >= 100, so 12 mm is kept)
-        val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 400.0, TankType.RECTANGULAR_GROUND)
-        val check = r.safetyChecks.first { it.name == "Wall Shear Capacity" }
-        val expected = 0.16 * sqrt(30.0 / 1.5) * 1000.0 * 269.0 / 1000.0 // 192.5 kN/m (Eq 4-29)
-        assertEquals(expected, check.limit, 0.5)
-        assertTrue(check.description.contains("Eq 4-29 (printed 4-19)"))
-    }
-
-    @Test
-    fun rectangularWall_minSteel_isFlexuralMinimumOrFiveBars() {
-        // Bending wall: rho_min(t=300) = 0.0015+0.0015*(100/400) = 0.001875 -> 562.5 mm2/m; 5 bars 12 mm = 565.5 mm2/m governs.
-        // (The printed 6-61 tension-member minimum 0.4%/0.8% applies to the hoop steel of the circular wall, tested below.)
-        val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND)
+    fun groundWall_minSteel_isFiveDia12PerMetre() {
+        // Rested/underground rectangular tanks now use the two-way strip method (the tank design notes):
+        // the main-steel minimum is 5 dia 12/m = 565.5 mm2/m. (The old cantilever-model shear and
+        // flexural-minimum rows are gone with that model; the hoop minimum of the printed 6-61 still
+        // applies to the circular wall, tested below.)
+        val r = engine.calculateTank(6000.0, 4000.0, 3000.0, 2500.0, 30.0, 360.0, TankType.RECTANGULAR_GROUND)
         assertTrue("asRequired=${r.wallReinforcement.astRequired}", r.wallReinforcement.astRequired >= 565.4)
     }
 

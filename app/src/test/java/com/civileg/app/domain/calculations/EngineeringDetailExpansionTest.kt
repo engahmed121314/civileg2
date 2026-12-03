@@ -562,15 +562,14 @@ class EngineeringDetailExpansionTest {
     fun `tank result exposes calculation steps`() {
         val r = engine.designTank(
             type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
-            capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+            capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 360.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
-        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
-        // floor rests on soil and only the wall-supported floor slab is sourced (the tank design notes),
-        // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
+        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. This ground tank is
+        // now fully sourced (two-way strip method, the tank design notes), so no step reads NOT ASSESSED.
         val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
         assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)
         notAssessedSteps.forEach { step ->

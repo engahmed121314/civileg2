@@ -91,22 +91,9 @@ class ECPTankHandCheckTest {
         assertTrue(check(res, "Cantilever Wall Scope (h <= 3.0 m)").notAssessed)
     }
 
-    @Test fun floorOnSoilIsNotAssessedNotAFailure() {
-        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_GROUND, true)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
-        assertTrue(check(res, "Floor Model (floor on wall supports)").notAssessed)
-    }
-
-    @Test fun upliftIsInformationalNotAFailure() {
-        // The 1.25 limit has no printed source: the computed ratio is shown but never passes or fails the tank.
-        val res = ECPTank().calculateTank(5000.0, 5000.0, 3000.0, 2700.0, 30.0, 420.0, TankType.RECTANGULAR_UNDERGROUND, true)
-        val up = check(res, "Uplift Safety Factor (informational)")
-        assertTrue(up.notAssessed)
-        assertTrue(up.value > 0.0)
-        assertFalse(res.hasFailedCheck)
-        assertFalse(res.assessmentComplete)
-    }
+    // Rested (ground) and underground rectangular tanks moved to the two-way strip method
+    // (the tank design notes): the floor is always designed, and the uplift check runs against the
+    // user's groundwater input instead of an informational row. See ECPGroundTankHandCheckTest.
 
     @Test fun actualStrengthFailureOutranksNotAssessed() {
         // Genuine supported failure: a wall far too thin for the shear it carries cannot be produced through calculateTank
@@ -127,7 +114,7 @@ class ECPTankHandCheckTest {
         assertTrue(ok.floorSupportConfirmed)
         assertFalse(ok.safetyChecks.first { it.name == "Floor Support Confirmation" }.notAssessed)
         // confirmation is ignored outside the rectangular elevated ECP case
-        val g = eng.designTank(EngTankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0, floorSupportConfirmed = true)
+        val g = eng.designTank(EngTankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 360.0, floorSupportConfirmed = true)
         assertFalse(g.floorSupportConfirmed)
     }
 
@@ -139,9 +126,11 @@ class ECPTankHandCheckTest {
 
     @Test fun engineVerdictLabels() {
         val eng = com.civileg.app.domain.calculations.utils.CalculatorEngine(io.mockk.mockk(relaxed = true))
-        val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 420.0)
-        assertEquals("NOT ASSESSED", ground.safetyCheck)
-        assertFalse(ground.codeAcceptanceComplete)
+        // The rested/underground rectangular path is fully sourced (the tank design notes), so a
+        // passing ground tank is SAFE; the elevated/circular paths keep their incomplete assessment.
+        val ground = eng.designTank(com.civileg.app.domain.calculations.utils.CalculatorEngine.TankType.RECTANGULAR_GROUND, capacity = 50.0, heightM = 3.0, fcu = 30.0, fy = 360.0)
+        assertEquals("SAFE", ground.safetyCheck)
+        assertTrue(ground.codeAcceptanceComplete)
     }
 
     @Test fun betaCrAndRhoMinTables() {
