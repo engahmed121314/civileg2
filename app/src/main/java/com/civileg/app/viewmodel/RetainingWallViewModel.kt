@@ -138,7 +138,9 @@ class RetainingWallViewModel @Inject constructor(
             title = "RETAINING WALL",
             baseWidthMm = currentResult.baseWidth,
             baseThicknessMm = currentResult.baseThicknessMm,
-            stemHeightMm = currentResult.height * 1000.0,
+            // The section draws the stem ABOVE the base: stem height = wall height - base thickness
+            // (passing the full wall height drew a wall one base thickness taller than designed).
+            stemHeightMm = currentResult.height * 1000.0 - currentResult.baseThicknessMm,
             stemThicknessMm = currentResult.stemThickness,
             coverMm = currentResult.coverMm,
             barDiaMm = currentResult.stemReinforcement.diameter.toDouble(),
