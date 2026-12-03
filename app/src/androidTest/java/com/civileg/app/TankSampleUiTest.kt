@@ -211,39 +211,39 @@ class TankSampleUiTest {
             k.setField("Concrete fcu (MPa)", "30")
             k.setField("Steel fy (MPa)", "350")
             k.setChecked(k.L("I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)"), true)
-            design("5")
-            k.expect("5",
+            design("10")
+            k.expect("10",
                 "Caution: Preliminary Design Only",
                 "300 mm", "275 mm", "26.5 kN/m²", "7Ø12",
                 "Floor Support Confirmation", "Wall Shear Capacity", "50.06 / 192.48",
                 "Base One-Way Shear", "Tank calculation steps")
-            k.expectAbsent("5", "Not assessed: outside the sourced scope")
+            k.expectAbsent("10", "Not assessed: outside the sourced scope")
             k.export("5-ecp-elevated-confirmed", k.L("PDF Report"))
         }
         k.step("6-ecp-underground") {
             k.tapClickable(hasText("Underground Tank"))
             sampleInputs("100")
-            design("6")
-            k.expect("6",
+            design("11")
+            k.expect("11",
                 "Caution: Preliminary Design Only",
                 "350 mm", "500 mm", "40.0 kN/m²",
                 "Stage II Steel (Wall span, earth case (water))",
                 "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
-            k.expectAbsent("6", "Not assessed: outside the sourced scope", "Uplift, empty tank (user GWT)")
+            k.expectAbsent("11", "Not assessed: outside the sourced scope", "Uplift, empty tank (user GWT)")
         }
         k.step("7-ecp-circular-ground") {
             k.tapClickable(hasText("Ground Tank"))
             k.tapClickable(hasText("Circular"))
             sampleInputs("100")
-            design("7")
-            k.expect("7",
+            design("12")
+            k.expect("12",
                 "Caution: Preliminary Design Only",
                 "500 mm", "40.0 kN/m²",
                 "Stage II Ring Steel (Wall ring at max tension)",
                 "Wall One-Way Shear", "Floor One-Way Shear",
                 "Tank calculation steps")
-            k.expectAbsent("7", "Not assessed: outside the sourced scope", "Base One-Way Shear")
+            k.expectAbsent("12", "Not assessed: outside the sourced scope", "Base One-Way Shear")
         }
         k.step("8-stale-clear") {
             k.tapClickable(hasText("Rectangular"))
@@ -251,13 +251,13 @@ class TankSampleUiTest {
             k.setField("Height (m)", "3.5")
             k.setField("Concrete fcu (MPa)", "30")
             k.setField("Steel fy (MPa)", "400")
-            design("8a")
-            k.expect("8a", "400 mm", "1.997 m³", "Tank calculation steps")
+            design("13a")
+            k.expect("13a", "400 mm", "1.997 m³", "Tank calculation steps")
             k.setField("Capacity (m³)", "60.0")
             k.dump("8-stale")
             k.expectAbsent("8-stale", "Tank calculation steps", "PDF Report")
-            design("8b")
-            k.expect("8b", "400 mm", "2.188 m³", "Tank calculation steps")
+            design("13b")
+            k.expect("13b", "400 mm", "2.188 m³", "Tank calculation steps")
         }
         k.finish()
     }
