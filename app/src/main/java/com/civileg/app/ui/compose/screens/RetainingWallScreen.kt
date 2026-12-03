@@ -574,7 +574,7 @@ fun RetainingWallScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = 14.sp, color = Color.Gray)
+                        AppText(stringResource(R.string.calculating), fontSize = 14.sp, color = Color.Gray)
                     }
                 }
             }

@@ -196,7 +196,7 @@
     <string name="export_excel">تصدير Excel</string>
     <string name="load">الحمل (kN)</string>
     <string name="fcu">fcu (MPa)</string>
-    <string name="fy">fy (MPa)</string>
+    <string name="fy">fy (ميجاباسكال)</string>
     <string name="col_width">العرض (m)</string>
     <string name="col_depth">العمق (m)</string>
     <string name="width">العرض (m)</string>
@@ -275,7 +275,7 @@
     <string name="home_footing">القواعد</string>
     <string name="home_footing_sub">تصميم القواعد المنفصلة</string>
     <string name="home_tank">الخزانات</string>
-    <string name="home_tank_sub">خزانات المياه (علوي/أرضي)</string>
+    <string name="home_tank_sub">خزانات المياه (أرضي/مدفون)</string>
     <string name="home_retaining_wall">حوائط السند</string>
     <string name="home_retaining_wall_sub">حوائط السند واستقرار التربة</string>
     <string name="home_stair">السلالم</string>
@@ -288,9 +288,9 @@
     <string name="home_frame_sub">تحليل وتصميم الهياكل ثنائية الأبعاد</string>
     <string name="home_pile_foundation">الخوازيق (Piles)</string>
     <string name="home_pile_foundation_sub">تصميم متكامل للخوازيق</string>
-    <string name="home_flat_slab_v2">البلاطات المسطحة</string>
+    <string name="home_flat_slab_v2">البلاطات المسطحة Pro</string>
     <string name="home_flat_slab_v2_sub">تصميم البلاطات المسطحة المتقدمة</string>
-    <string name="home_shear_wall_v2">حوائط القص</string>
+    <string name="home_shear_wall_v2">حوائط القص Pro</string>
     <string name="home_shear_wall_v2_sub">تصميم حوائط القص الخرسانية</string>
 
     <!-- Home Screen – Quick Tools -->
@@ -324,7 +324,7 @@
     <string name="home_no_designs">لا توجد تصميمات محفوظة</string>
     <string name="home_no_designs_sub">ابدأ تصميمك الأول وسيظهر هنا</string>
     <string name="home_footer_title">محفظة المهندس المدني الاحترافية</string>
-    <string name="home_footer_team">تطوير فريق CivilEG — هندسة برمجية متخصصة</string>
+    <string name="home_footer_team">تطوير المهندس أحمد مجدي، مهندس برمجيات متخصص</string>
 
     <!-- Design Type Labels (for recent designs) -->
     <string name="design_type_beam">كمرات</string>
@@ -451,6 +451,7 @@
     <string name="boq_apartment_finish">تشطيب شقة</string>
     <string name="boq_specific_item">بند محدد</string>
     <string name="boq_feasibility_study">دراسة جدوى</string>
+    <string name="boq_how_calculated">كيف تُحسب هذه القيم؟</string>
     <string name="boq_structure_type">نوع المنشأ</string>
     <string name="boq_land_area">مساحة الأرض (م²)</string>
     <string name="boq_land_price_per_m">سعر الأرض للمتر</string>
@@ -540,8 +541,8 @@
     <string name="save_design_in_project">حفظ في خزنة المشاريع</string>
     <string name="select_project">اختر المشروع</string>
     <string name="no_projects_available">لا توجد مشاريع متاحة</string>
-    <string name="safe_check">آمن ✓</string>
-    <string name="unsafe_check">غير آمن ✗</string>
+    <string name="safe_check">اجتاز الفحص (أولي)</string>
+    <string name="unsafe_check">لم يجتز الفحص ✗</string>
     <string name="safety_checks">فحوصات الأمان</string>
     <string name="status">الحالة</string>
     <string name="type">النوع</string>
@@ -633,6 +634,8 @@
     <string name="wind_terrain_cat">فئة المنطقة</string>
     <string name="wind_shape">شكل المنشأ</string>
     <string name="wind_floors">عدد الأدوار</string>
+    <string name="wind_tbl_z">z (م)</string>
+    <string name="wind_tbl_vz">Vz (م/ث)</string>
     <string name="wind_topo">الطبوغرافيا</string>
     <string name="wind_roof_openings">السقف والفتحات</string>
     <string name="wind_windward_openings">فتحات في جهة الرياح</string>
@@ -661,13 +664,13 @@
     <string name="pile_length">الطول (م)</string>
     <string name="pile_num_piles">عدد الخوازيق</string>
     <string name="pile_pattern">نمط التوزيع</string>
-    <string name="pile_spacing_dia">المسافات (× القطر)</string>
+    <string name="pile_spacing_dia">المسافة (× القطر)</string>
     <string name="pile_loads_section">الأحمال المؤثرة</string>
     <string name="pile_axial_load">حمل محوري (kN)</string>
     <string name="pile_lateral_load">حمل جانبي (kN)</string>
     <string name="pile_moment_load">عزم (kN.m)</string>
     <string name="pile_materials_section">خصائص المواد</string>
-    <string name="pile_fcu">fcu (MPa)</string>
+    <string name="pile_fcu">fcu (ميجاباسكال)</string>
     <string name="pile_fy_cap">fy للقاعدة (MPa)</string>
     <string name="pile_fy_pile">fy للخازوق (MPa)</string>
     <string name="pile_soil_params_section">بارامترات التربة</string>
@@ -754,12 +757,12 @@
     <string name="fs_drop_size_x">عرض السقوط X (مم)</string>
     <string name="fs_drop_size_y">طول السقوط Y (مم)</string>
     <string name="fs_materials_section">خصائص المواد</string>
-    <string name="fs_fcu">f\'cu (MPa)</string>
+    <string name="fs_fcu">f\'cu (ميجاباسكال)</string>
     <string name="fs_fc">f\'c (ميجاباسكال)</string>
-    <string name="fs_fy">fy (MPa)</string>
+    <string name="fs_fy">fy (ميجاباسكال)</string>
     <string name="fs_loading_section">الأحمال</string>
     <string name="fs_live_load">حمل حي (kN/m²)</string>
-    <string name="fs_floor_finish">تشطيبات (kN/m²)</string>
+    <string name="fs_floor_finish">التشطيب (kN/m²)</string>
     <string name="fs_clear_cover">الغطاء الخرساني (مم)</string>
     <string name="fs_design_button">تصميم بلاطة مسطحة</string>
     <string name="fs_load_summary">ملخص الأحمال</string>
@@ -841,11 +844,11 @@
     <string name="sw_shear_force">قوة القص Vu (kN)</string>
     <string name="sw_bending_moment">عزم الانحناء Mu (kN.m)</string>
     <string name="sw_materials_section">خصائص المواد</string>
-    <string name="sw_fcu">f\'cu (MPa)</string>
-    <string name="sw_fc_cyl">f\'c أسطوانة (MPa)</string>
-    <string name="wo_fc_cylinder">f\'c (cylinder) (MPa)</string>
-    <string name="sw_fy">fy (MPa)</string>
-    <string name="sw_fyv">fyv (MPa)</string>
+    <string name="sw_fcu">f\'cu (ميجاباسكال)</string>
+    <string name="sw_fc_cyl">f\'c (أسطوانة) (ميجاباسكال)</string>
+    <string name="wo_fc_cylinder">f\'c (أسطوانة) (ميجاباسكال)</string>
+    <string name="sw_fy">fy (ميجاباسكال)</string>
+    <string name="sw_fyv">fyv (ميجاباسكال)</string>
     <string name="sw_cover">الغطاء (مم)</string>
     <string name="sw_coupling_section">كمرة الربط (Coupling)</string>
     <string name="sw_clear_span">البحر الصافي (مم)</string>
@@ -855,7 +858,7 @@
     <string name="sw_boundary_element">العناصر الطرفية (Boundary)</string>
     <string name="sw_stability">الاستقرار</string>
     <string name="sw_h_t_ratio">نسبة H/t</string>
-    <string name="sw_limit">الحد المرجعي (غير موثّق)</string>
+    <string name="sw_limit">الحد</string>
     <string name="sw_quantities_story">كميات الدور الواحد</string>
     <string name="sw_wall_drawing">رسم الحائط</string>
     <string name="sw_export_pdf">تصدير تقرير PDF</string>
@@ -955,7 +958,7 @@
     <string name="steel_bracing">تربيط X</string>
     <string name="steel_total_purlin_count">إجمالي الأعضاء: %d</string>
     <string name="steel_safe">آمن</string>
-    <string name="steel_fail">فشل</string>
+    <string name="steel_fail">غير مطابق</string>
     <string name="steel_recommendations">توصيات التصميم</string>
     <string name="steel_section_dictionary">قاموس القطاعات المعدنية</string>
     <string name="steel_design_code_metal">الكود الحاكم: ECP 205 / AISC 360 / SBC 306</string>
@@ -1085,14 +1088,14 @@
     <string name="no_pours_recorded">لا توجد سجلات صب مسجلة بعد.</string>
     <string name="quality_inspections">فحص الجودة</string>
     <string name="no_inspections_recorded">لا توجد فحوصات مسجلة.</string>
-    <string name="slump_label_mm">الهبوط (مم)</string>
+    <string name="slump_label_mm">هبوط الخرسانة (مم)</string>
     <string name="vol_label_m3">الحجم (م³)</string>
 
     <!-- Site Layout & Frame Canvas Localization -->
     <string name="frame_add_nodes_to_start">أضف عقد وأعضاء لبدء التحليل</string>
     <string name="frame_longitudinal_no_data">قطاع طولي — لا توجد بيانات</string>
-    <string name="frame_longitudinal_section_title">LONGITUDINAL SECTION (قطاع طولي)</string>
-    <string name="frame_cross_section_title">CROSS SECTION (قطاع عرضي)</string>
+    <string name="frame_longitudinal_section_title">قطاع طولي</string>
+    <string name="frame_cross_section_title">قطاع عرضي</string>
     <string name="frame_no_members_display">لا توجد أعضاء للعرض</string>
     <string name="frame_column_section_label">قطاع عمود — %s</string>
     <string name="frame_beam_section_label">قطاع كمرة — %s</string>
@@ -1110,6 +1113,9 @@
     <string name="frame_legend_slab">بلاطة</string>
     <string name="frame_legend_beam">كمرة</string>
     <string name="frame_legend_column">عمود</string>
+    <string name="frame_member_type_beam">كمرة</string>
+    <string name="frame_member_type_column">عمود</string>
+    <string name="frame_member_type_brace">عنصر مائل</string>
     <string name="frame_plan_span_floors_format">L = %1$.2f م (%2$d أدوار)</string>
     <string name="site_coverage_overlaps_format">التغطية: %1$d%% | التداخلات: %2$d</string>
     <string name="execution_pour_log_format">الهبوط: %1$d مم | الحجم: %2$.1f م³</string>
@@ -1128,12 +1134,12 @@
     <string name="frame_unit_kn_m">ك.ن.م</string>
     <string name="frame_unit_kn">ك.ن</string>
 
-    <string name="pass">ناجح</string>
-    <string name="fail">راسب</string>
+    <string name="pass">مطابق</string>
+    <string name="fail">غير مطابق</string>
     <string name="l_shaped">على شكل L</string>
     <string name="t_shaped">على شكل T</string>
     <string name="fos">معامل الأمان</string>
-    <string name="settlement_mm">الهبوط (مم)</string>
+    <string name="settlement_mm">هبوط التربة (مم)</string>
     <string name="dynamic_pressure_pz">الضغط الديناميكي (pz)</string>
     <string name="cement_opc">أسمنت بورتلاندي عادي (OPC)</string>
     <string name="cement_src">أسمنت مقاوم للكبريتات (SRC)</string>
@@ -1172,8 +1178,31 @@
     <string name="pdf_report">تقرير PDF</string>
     <string name="beam_drawing_subtitle">تفاصيل التسليح</string>
     <string name="view_all">عرض الكل</string>
+    <string name="drawing_view_all">الكل</string>
+    <string name="drawing_view_longitudinal">قطاع طولي</string>
+    <string name="drawing_view_cross_section">قطاع عرضي</string>
+    <string name="drawing_view_plan">مسقط أفقي</string>
+    <string name="drawing_default_title">رسم هندسي</string>
+    <string name="drawing_default_subtitle">تفاصيل إنشائية</string>
+    <string name="drawing_info_title">📌 العنوان</string>
+    <string name="drawing_info_type">📐 النوع</string>
+    <string name="drawing_info_code">📋 الكود</string>
+    <string name="drawing_info_device">📱 الجهاز</string>
+    <string name="drawing_device_tablet">تابلت</string>
+    <string name="drawing_device_phone">هاتف</string>
+    <string name="drawing_info_scale">📐 المقياس</string>
+    <string name="drawing_dxf_label">DXF</string>
+    <string name="drawing_export_dxf_desc">تصدير DXF (AutoCAD)</string>
+    <string name="drawing_export_pdf_desc">تصدير PDF</string>
+    <string name="drawing_info_desc">معلومات</string>
     <string name="beam_name_hint">اسم الكمرة</string>
     <string name="beam_final_results">نتائج التصميم النهائية</string>
+    <string name="calculating">جاري الحساب...</string>
+    <string name="beam_shear_checks_format">فحوص القص - %1$s</string>
+    <string name="beam_shear_check_row_format">%1$s: %2$s [%3$s]</string>
+    <string name="beam_result_not_acceptance">هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.</string>
+    <string name="warnings">تحذيرات</string>
+    <string name="code_notes">ملاحظات الكود</string>
     <string name="beam_bottom_reinforcement">التسليح السفلي</string>
     <string name="beam_top_reinforcement">التسليح العلوي</string>
     <string name="beam_max_moment">أقصى عزم (Mu)</string>
@@ -1238,7 +1267,7 @@
 
     <!-- أداة الحديد -->
     <string name="rebar_dia_label">القطر (مم)</string>
-    <string name="rebar_bar_spacing_label">المسافات (مم)</string>
+    <string name="rebar_bar_spacing_label">المسافة (مم)</string>
     <string name="rebar_excess_mod">نسبة الزيادة</string>
     <string name="rebar_tab_weight">الوزن</string>
     <string name="rebar_tab_dev">طول التماسك</string>
@@ -1256,6 +1285,18 @@
     <string name="rebar_total_len">إجمالي الطول (م)</string>
     <string name="rebar_bundle_wt">وزن الربطة (طن)</string>
     <string name="rebar_ref_table">الجدول المرجعي</string>
+    <string name="rebar_ref_dia_mm">Ø (مم)</string>
+    <string name="rebar_ref_wt_kgm">الوزن (كجم/م)</string>
+    <string name="rebar_ref_area_mm2">المساحة (مم²)</string>
+    <string name="rebar_class_format">فئة %s</string>
+    <string name="rebar_lap_class_info">فئة A: 1.0×Ld | فئة B: 1.3×Ld</string>
+    <string name="rebar_schedule_title_format">جدول تسليح %1$s</string>
+    <string name="rebar_total_kg_format">الإجمالي: %1$.1f كجم</string>
+    <string name="rebar_total_bars_format">إجمالي الأسياخ: %1$d</string>
+    <string name="rebar_sched_dia">Ø</string>
+    <string name="rebar_sched_no">العدد</string>
+    <string name="rebar_sched_len_m">L (م)</string>
+    <string name="rebar_sched_wt_kg">الوزن (كجم)</string>
     <string name="rebar_dev_len_title">طول التماسك (Ld)</string>
     <string name="rebar_code_label">كود التصميم</string>
     <string name="rebar_fy_label">مقاومة الحديد fy (MPa)</string>
@@ -1306,7 +1347,7 @@
     <string name="footing_max_right_label">أقصى يمين (م)</string>
     <string name="footing_rebar_options">خيارات الحديد</string>
     <string name="footing_bar_diameter">القطر (مم)</string>
-    <string name="footing_bar_spacing">المسافات (مم)</string>
+    <string name="footing_bar_spacing">المسافة (مم)</string>
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
@@ -1362,7 +1403,7 @@
     <string name="frame_result_displacements">الإزاحات</string>
     <string name="frame_result_reactions">ردود الأفعال</string>
     <string name="frame_result_concrete_design">تصميم الخرسانة</string>
-    <string name="frame_result_steel_design">تصميم المعدني</string>
+    <string name="frame_result_steel_design">تصميم المنشآت المعدنية</string>
     <string name="frame_node_displacements">إزاحات العقد</string>
     <string name="frame_reactions">ردود أفعال الركائز</string>
     <string name="frame_internal_forces">القوى الداخلية</string>
@@ -1434,10 +1475,10 @@
     <string name="slab_compressive_force">قوة الضغط (Cu)</string>
     <string name="slab_ribbed_dims">أبعاد الأعصاب</string>
     <string name="slab_rib_width_mm">عرض العصب (مم)</string>
-    <string name="slab_rib_spacing_mm">مسافات الأعصاب (مم)</string>
+    <string name="slab_rib_spacing_mm">مسافة الأعصاب (مم)</string>
     <string name="slab_waffle_dims">أبعاد الوافل</string>
-    <string name="slab_waffle_spacing_x_mm">المسافات X (مم)</string>
-    <string name="slab_waffle_spacing_y_mm">المسافات Y (مم)</string>
+    <string name="slab_waffle_spacing_x_mm">المسافة X (مم)</string>
+    <string name="slab_waffle_spacing_y_mm">المسافة Y (مم)</string>
     <string name="slab_design_now">تصميم البلاطة الآن</string>
     <string name="slab_equations_title">معادلات التصميم</string>
     <string name="slab_reinforcement_subtitle">تفاصيل التسليح</string>
@@ -1738,7 +1779,7 @@
     <string name="exec_approve_save">اعتماد وحفظ</string>
     <string name="exec_record_pour_title">تسجيل صب خرسانة</string>
     <string name="exec_element_id_label">رقم العنصر (مثل B1-L2)</string>
-    <string name="exec_slump_mm_label">الانهيار (mm)</string>
+    <string name="exec_slump_mm_label">الهبوط (مم)</string>
     <string name="exec_volume_m3_label">الحجم (m³)</string>
     <string name="exec_record_button">تسجيل</string>
     <string name="exec_site_engineer">مهندس الموقع</string>
@@ -1813,7 +1854,7 @@
     <string name="execution_approve_save">اعتماد وحفظ</string>
     <string name="execution_record_pour">تسجيل صب خرسانة</string>
     <string name="execution_element_id_hint">معرف العنصر (مثال B1-L2)</string>
-    <string name="execution_slump_hint">الهطول (مم)</string>
+    <string name="execution_slump_hint">الهبوط (مم)</string>
     <string name="execution_volume_hint">الحجم (م³)</string>
     <string name="execution_record">تسجيل</string>
     <string name="execution_inspection_format">فحص: %s</string>
@@ -1827,7 +1868,7 @@
     <string name="waffle_slab_loading">الأحمال</string>
     <string name="waffle_slab_engineering_drawing">الرسم الهندسي</string>
     <string name="waffle_slab_design_calculations">نتائج التصميم</string>
-    <string name="waffle_slab_design_button">تصميم البلاطة</string>
+    <string name="waffle_slab_design_button">تصميم البلاطة الوافل</string>
     <string name="waffle_slab_designing">جاري التصميم…</string>
     <string name="waffle_slab_calculating">جاري الحساب…</string>
     <string name="waffle_slab_safety_title">بلاطة Waffle — %s</string>
@@ -1848,7 +1889,7 @@
     <string name="hordi_slab_geometry">الأبعاد</string>
     <string name="hordi_slab_material_properties">خواص المواد</string>
     <string name="hordi_slab_design_forces">قوى التصميم</string>
-    <string name="hordi_slab_design_button">تصميم البلاطة</string>
+    <string name="hordi_slab_design_button">تصميم البلاطة الهوردي</string>
     <string name="hordi_slab_designing">جاري التصميم…</string>
     <string name="hordi_slab_calculating">جاري الحساب…</string>
     <string name="hordi_slab_safety_title">بلاطة هوردي — %s</string>
@@ -1866,6 +1907,15 @@
     <!-- Quality Engineer -->
     <string name="home_quality_engineer">مهندس الجودة</string>
     <string name="home_quality_engineer_sub">ضبط الجودة الشامل بالموقع</string>
+    <string name="qc_discipline">التخصص</string>
+    <string name="qc_empty_for_code">لا توجد بنود لهذا الكود والتخصص</string>
+    <string name="qc_progress">التقدم</string>
+    <string name="qc_progress_count_format">%1$d من %2$d خانة</string>
+    <string name="qc_reset_desc">إعادة ضبط</string>
+    <string name="qc_all_disciplines">كل التخصصات</string>
+    <string name="qc_reset_list_title">إعادة ضبط القائمة</string>
+    <string name="qc_reset_list_confirm">سيتم إلغاء جميع الخانات المحددة. هل تريد المتابعة؟</string>
+    <string name="qc_reset_yes">نعم، أعد الضبط</string>
     <string name="qc_group_concrete">الخرسانة والحديد</string>
     <string name="qc_group_ground">التربة والأساسات</string>
     <string name="qc_group_infra">الطرق والكباري</string>
@@ -1878,7 +1928,7 @@
     <string name="quality_tab_roads">الطرق</string>
     <string name="quality_tab_bridges">الكباري</string>
     <string name="quality_tab_tunnels">الأنفاق</string>
-    <string name="quality_tab_buildings">المباني</string>
+    <string name="quality_tab_buildings">عمارات</string>
     <string name="quality_tab_earthworks">أعمال الحفر</string>
     <string name="quality_tab_piling">الخوازيق</string>
     <string name="quality_tab_retaining">الحوائط الساندة</string>
@@ -1970,7 +2020,7 @@
     <string name="frame_view_frame_ar">الإطار</string>
     <string name="frame_view_long_section_en">Long. Section</string>
     <string name="frame_view_long_section_ar">قطاع طولي</string>
-    <string name="frame_view_cross_section_en">قطاع عرضي</string>
+    <string name="frame_view_cross_section_en">Cross Section</string>
     <string name="frame_view_cross_section_ar">قطاع عرضي</string>
     <string name="frame_view_plan_en">Plan</string>
     <string name="frame_view_plan_ar">مسقط أفقي</string>
@@ -2092,7 +2142,7 @@
     <string name="qc_rebar_section_inputs">بيانات التسليح</string>
     <string name="qc_rebar_bar_diameter">قطر السيخ (مم)</string>
     <string name="qc_rebar_num_bars">عدد الأسياخ</string>
-    <string name="qc_rebar_fy">fy (MPa)</string>
+    <string name="qc_rebar_fy">fy (ميجاباسكال)</string>
     <string name="qc_rebar_cover">الغطاء (مم)</string>
     <string name="qc_rebar_beam_width">عرض الكمرة (مم)</string>
     <string name="qc_rebar_effective_depth">العمق الفعال d (مم)</string>
@@ -2553,6 +2603,7 @@
     <string name="check_sliding_fs">عامل أمان الانزلاق</string>
     <string name="check_bearing">ضغط التربة</string>
     <string name="check_stem_flexure">انحناء الجذع</string>
+    <string name="check_flexure">الانحناء</string>
     <string name="check_shear">القص</string>
     <string name="check_one_way_shear">القص باتجاه واحد</string>
     <string name="check_punching_shear">القص الثاقب</string>
@@ -2741,6 +2792,7 @@
     <string name="stp_shear_key" formatted="false">أضف مفتاح قص</string>
     <string name="stp_with_min" formatted="false">مع الحد الأدنى</string>
     <string name="strap_reactions_label">ردود الأفعال (R1، R2)</string>
+    <string name="strap_design_unsafe">⚠ التصميم غير آمن - راجع الأبعاد</string>
     <string name="stp_col_strip_m" formatted="false">عزم شريط العمود</string>
     <string name="stp_col_strip_s" formatted="false">حديد شريط العمود</string>
     <string name="stp_mid_strip_m" formatted="false">عزم الشريط الأوسط</string>
@@ -3101,7 +3153,7 @@
     <string name="ed_tools">الأدوات:</string>
     <string name="ed_tool_footing">قاعدة</string>
     <string name="ed_tool_column">عمود</string>
-    <string name="ed_tool_slab">سقف</string>
+    <string name="ed_tool_slab">بلاطة</string>
     <string name="ed_tool_steel_beam">كمر ستيل</string>
     <string name="ed_tool_erase">مسح</string>
     <string name="ed_status_zoom">التكبير: %1$s× | الشبكة: %2$s</string>
@@ -3173,7 +3225,7 @@
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
     <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ⁦ECP 203-2025⁩</string>
-    <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (MPa)</string>
+    <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
     <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم وهو غير مقيّم في هذه الصفحة.</string>
     <string name="slab_price_concrete">سعر المتر المكعب من الخرسانة (اختياري)</string>
@@ -3259,31 +3311,31 @@
     <string name="qt_tab_8">محول الوحدات</string>
     <string name="qt_tab_9">الحفر والردم</string>
     <string name="qt_tab_10">المحارة والدهان</string>
-    <string name="slab_dwg_detail">SLAB DETAIL</string>
-    <string name="slab_dwg_unsafe">UNSAFE</string>
-    <string name="slab_dwg_incomplete">INCOMPLETE</string>
-    <string name="slab_dwg_safe">SAFE</string>
-    <string name="slab_dwg_plan_section">PLAN / SECTION</string>
-    <string name="slab_dwg_section_table">SECTION / TABLE</string>
-    <string name="slab_dwg_plan">PLAN</string>
-    <string name="slab_dwg_section">SECTION</string>
-    <string name="slab_dwg_table">TABLE</string>
-    <string name="slab_dwg_section_aa">SECTION A-A</string>
-    <string name="slab_dwg_schedule">REINFORCEMENT SCHEDULE</string>
-    <string name="slab_dwg_mark">Mark</string>
-    <string name="slab_dwg_direction">Direction</string>
-    <string name="slab_dwg_dia">Dia</string>
-    <string name="slab_dwg_spacing">Spacing</string>
-    <string name="slab_dwg_length_mm">Length (mm)</string>
-    <string name="slab_dwg_as_req">As Req</string>
-    <string name="slab_dwg_as_prov">As Prov</string>
-    <string name="slab_dwg_weight_kg">Weight (kg)</string>
-    <string name="slab_dwg_main_bottom_x">Main Bottom (X)</string>
-    <string name="slab_dwg_dist_bottom_y">Dist. Bottom (Y)</string>
-    <string name="slab_dwg_top_mesh_x">Top Mesh (X)</string>
-    <string name="slab_dwg_top_mesh_y">Top Mesh (Y)</string>
-    <string name="slab_dwg_total_weight">Total Steel Weight</string>
-    <string name="slab_dwg_title">Slab Detail</string>
+    <string name="slab_dwg_detail">تفاصيل البلاطة</string>
+    <string name="slab_dwg_unsafe">غير آمن</string>
+    <string name="slab_dwg_incomplete">غير مكتمل</string>
+    <string name="slab_dwg_safe">آمن</string>
+    <string name="slab_dwg_plan_section">مسقط / قطاع</string>
+    <string name="slab_dwg_section_table">قطاع / جدول</string>
+    <string name="slab_dwg_plan">مسقط أفقي</string>
+    <string name="slab_dwg_section">قطاع</string>
+    <string name="slab_dwg_table">جدول</string>
+    <string name="slab_dwg_section_aa">القطاع A-A</string>
+    <string name="slab_dwg_schedule">جدول التسليح</string>
+    <string name="slab_dwg_mark">العلامة</string>
+    <string name="slab_dwg_direction">الاتجاه</string>
+    <string name="slab_dwg_dia">القطر</string>
+    <string name="slab_dwg_spacing">التباعد</string>
+    <string name="slab_dwg_length_mm">الطول (مم)</string>
+    <string name="slab_dwg_as_req">As المطلوب</string>
+    <string name="slab_dwg_as_prov">As الموفر</string>
+    <string name="slab_dwg_weight_kg">الوزن (كجم)</string>
+    <string name="slab_dwg_main_bottom_x">رئيسي سفلي (X)</string>
+    <string name="slab_dwg_dist_bottom_y">توزيعي سفلي (Y)</string>
+    <string name="slab_dwg_top_mesh_x">شبكة علوية (X)</string>
+    <string name="slab_dwg_top_mesh_y">شبكة علوية (Y)</string>
+    <string name="slab_dwg_total_weight">إجمالي وزن الحديد</string>
+    <string name="slab_dwg_title">تفاصيل البلاطة</string>
     <string name="hordi_in_fcu">مقاومة الخرسانة fcu (MPa)</string>
     <string name="hordi_in_fy">إجهاد الخضوع fy (MPa)</string>
     <string name="hordi_in_rib_width">عرض الضلع (mm)</string>

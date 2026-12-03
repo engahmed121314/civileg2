@@ -599,7 +599,7 @@ fun BeamScreen(
                             color = Color(0xFF1565C0)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        AppText("Calculating...", fontSize = AppFontSize.Body, color = Color.Gray)
+                        AppText(stringResource(R.string.calculating), fontSize = AppFontSize.Body, color = Color.Gray)
                     }
                 }
             }
@@ -705,18 +705,18 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
 
             result.shearCodeReview?.let { review ->
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                AppText("فحوص القص - ${review.basis}", fontWeight = FontWeight.Bold)
+                AppText(stringResource(R.string.beam_shear_checks_format, review.basis), fontWeight = FontWeight.Bold)
                 review.checks.forEach { check ->
-                    AppText("${if(check.passed) "PASS" else "FAIL"}: ${check.name} [${check.clause}]", fontSize = AppFontSize.Small,
+                    AppText(stringResource(R.string.beam_shear_check_row_format, stringResource(if (check.passed) R.string.pass else R.string.fail), check.name, check.clause), fontSize = AppFontSize.Small,
                         color = if(check.passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
                     if (!check.passed) AppText(check.redesign, fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
-                if (!result.codeAcceptanceComplete) AppText("هذه النتيجة ليست اعتماداً تنفيذياً. استكمل بيانات الحالة والفحوص الموضحة أدناه.", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
+                if (!result.codeAcceptanceComplete) AppText(stringResource(R.string.beam_result_not_acceptance), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
             }
 
             if (result.warnings.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText("Warnings", fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                AppText(stringResource(R.string.warnings), fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                 result.warnings.forEach { warning ->
                     AppTextBlock("• $warning", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.error)
                 }
@@ -724,7 +724,7 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
 
             if (result.codeNotes.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-                AppText("Code Notes", fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                AppText(stringResource(R.string.code_notes), fontSize = AppFontSize.Small, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 result.codeNotes.forEach { note ->
                     AppTextBlock("• $note", fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

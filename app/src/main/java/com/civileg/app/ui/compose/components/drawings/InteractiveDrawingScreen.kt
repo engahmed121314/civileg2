@@ -1,5 +1,6 @@
 package com.civileg.app.ui.compose.components.drawings
 
+import com.civileg.app.R
 import com.civileg.app.ui.components.AppText
 
 import com.civileg.app.domain.calculations.InputGuard
@@ -15,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,8 +36,8 @@ import androidx.compose.ui.unit.TextUnit
  */
 @Composable
 fun InteractiveDrawingScreen(
-    title: String = "Engineering Drawing",
-    subtitle: String = "Structural Detail",
+    title: String = stringResource(R.string.drawing_default_title),
+    subtitle: String = stringResource(R.string.drawing_default_subtitle),
     viewModes: List<String> = emptyList(),
     selectedViewMode: Int = 0,
     onViewModeChanged: (Int) -> Unit = {},
@@ -59,10 +61,10 @@ fun InteractiveDrawingScreen(
     var showInfo by remember { mutableStateOf(false) }
 
     val resolvedViewModes = if (viewModes.isEmpty()) listOf(
-        "All",
-        "Longitudinal",
-        "Cross Section",
-        "Plan"
+        stringResource(R.string.drawing_view_all),
+        stringResource(R.string.drawing_view_longitudinal),
+        stringResource(R.string.drawing_view_cross_section),
+        stringResource(R.string.drawing_view_plan)
     ) else viewModes
 
     // Responsive drawing height: use explicit if provided, else from config
@@ -157,11 +159,11 @@ fun InteractiveDrawingScreen(
                         modifier = Modifier.padding(if (cfg.isTablet) 16.dp else 12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (cfg.isTablet) 6.dp else 4.dp)
                     ) {
-                        InfoRow("📌 Title", title, infoFontSize)
-                        InfoRow("📐 Type", subtitle, infoFontSize)
-                        InfoRow("📋 Code", codeLabel, infoFontSize)
-                        InfoRow("📱 Device", if (cfg.isTablet) "Tablet" else "Phone", infoFontSize)
-                        InfoRow("📐 Scale", String.format("%.1fx", cfg.deviceScale), infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_title), title, infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_type), subtitle, infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_code), codeLabel, infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_device), stringResource(if (cfg.isTablet) R.string.drawing_device_tablet else R.string.drawing_device_phone), infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_scale), String.format("%.1fx", cfg.deviceScale), infoFontSize)
                     }
                 }
             }
@@ -224,13 +226,13 @@ private fun DrawingToolbar(
                 ) {
                     Icon(
                         Icons.Default.Architecture,
-                        contentDescription = "Export DXF (AutoCAD)",
+                        contentDescription = stringResource(R.string.drawing_export_dxf_desc),
                         tint = Color(0xFFFFB300),
                         modifier = Modifier.size((iconSize.value * 0.9f).dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     AppText(
-                        "DXF",
+                        stringResource(R.string.drawing_dxf_label),
                         color = Color(0xFFFFB300),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -242,7 +244,7 @@ private fun DrawingToolbar(
                 IconButton(onClick = onExportPdf, modifier = Modifier.size(buttonSize)) {
                     Icon(
                         Icons.Default.PictureAsPdf,
-                        contentDescription = "Export PDF",
+                        contentDescription = stringResource(R.string.drawing_export_pdf_desc),
                         tint = Color(0xFF4CAF50),
                         modifier = Modifier.size((iconSize.value * 0.9f).dp)
                     )
@@ -252,7 +254,7 @@ private fun DrawingToolbar(
             IconButton(onClick = onToggleInfo, modifier = Modifier.size(buttonSize)) {
                 Icon(
                     Icons.Default.Info,
-                    contentDescription = "Info",
+                    contentDescription = stringResource(R.string.drawing_info_desc),
                     tint = if (showInfo) Color(0xFF4A90D9) else Color.White,
                     modifier = Modifier.size((iconSize.value * 0.9f).dp)
                 )

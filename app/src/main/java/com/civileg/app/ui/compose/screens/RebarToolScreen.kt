@@ -246,9 +246,9 @@ private fun WeightCalculatorTab(viewModel: RebarToolViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    AppText("Ø (mm)", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    AppText("Wt (kg/m)", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    AppText("Area (mm²)", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    AppText(stringResource(R.string.rebar_ref_dia_mm), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    AppText(stringResource(R.string.rebar_ref_wt_kgm), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    AppText(stringResource(R.string.rebar_ref_area_mm2), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 }
                 HorizontalDivider()
                 Column {
@@ -431,11 +431,11 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                         listOf("A", "B").forEach { c ->
                             FilterChip(
                                 selected = spliceClass == c, onClick = { spliceClass = c },
-                                label = { AppText("Class $c") }
+                                label = { AppText(stringResource(R.string.rebar_class_format, c)) }
                             )
                         }
                     }
-                    AppText("Class A: 1.0×Ld | Class B: 1.3×Ld", fontSize = 11.sp,
+                    AppText(stringResource(R.string.rebar_lap_class_info), fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
@@ -688,11 +688,11 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        AppText("${r.elementType} Rebar Schedule", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        AppText("Total: ${"%.1f".format(r.totalWeight)} kg", fontWeight = FontWeight.Bold,
+                        AppText(stringResource(R.string.rebar_schedule_title_format, r.elementType), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        AppText(stringResource(R.string.rebar_total_kg_format, r.totalWeight), fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary)
                     }
-                    AppText("Total bars: ${r.totalBars}", fontSize = 12.sp)
+                    AppText(stringResource(R.string.rebar_total_bars_format, r.totalBars), fontSize = 12.sp)
                     HorizontalDivider()
                     // Table header
                     Row(
@@ -700,10 +700,10 @@ private fun RebarScheduleTab(viewModel: RebarToolViewModel) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         AppText(stringResource(R.string.rebar_mark_label), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.5f))
-                        AppText("Ø", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.5f))
-                        AppText("No.", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.5f))
-                        AppText("L (m)", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
-                        AppText("Wt (kg)", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.8f))
+                        AppText(stringResource(R.string.rebar_sched_dia), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.5f))
+                        AppText(stringResource(R.string.rebar_sched_no), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.5f))
+                        AppText(stringResource(R.string.rebar_sched_len_m), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.7f))
+                        AppText(stringResource(R.string.rebar_sched_wt_kg), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.weight(0.8f))
                     }
                     HorizontalDivider()
                     r.items.forEach { item ->
