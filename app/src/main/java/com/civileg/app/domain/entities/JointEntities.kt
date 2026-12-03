@@ -48,7 +48,7 @@ data class JointClassification(
 data class JointShearCheck(
     val nodeId: Int,
     val assessed: Boolean,
-    val notAssessedReason: String = "",
+    val reason: JointShearReason? = null,   // why it was not assessed; the UI maps this to a string resource
     val interior: Boolean = false,          // two in-plane beams (Eq 6-57 interior form); false = exterior form
     val demand57aKn: Double = 0.0,          // Qujh from 57a
     val demand57bKn: Double = 0.0,          // Qujh from 57b (the other sway direction)
@@ -59,3 +59,6 @@ data class JointShearCheck(
     val utilization: Double = 0.0,
     val passes: Boolean = false
 )
+
+/** Why a joint shear check was not assessed. A code, not text: the screen maps it to a string in the user's language. */
+enum class JointShearReason { EcpOnly, NodeMissing, NoInPlaneBeam, BeamNotDesigned, BeamWiderThanColumn }
