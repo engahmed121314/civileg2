@@ -72,4 +72,8 @@ object BeamShearCore {
     /** Stirrup spacing in mm for legs x dia, from Av/s = stirrupStress x b / fyd. Not rounded or capped. */
     fun requiredSpacing(avMm2: Double, stirrupStress: Double, b: Double, fyd: Double): Double =
         if (stirrupStress <= 0.0) Double.POSITIVE_INFINITY else avMm2 * fyd / (stirrupStress * b)
+
+    /** Stirrup legs: ECP 203 beams with b >= 400 mm take at least 4 legs, leg spacing <= 250 mm (as ECPBeam.kt); otherwise 2. */
+    fun legs(code: DesignCode, b: Double): Int =
+        if (code == DesignCode.ECP && b >= 400.0) maxOf(4, kotlin.math.ceil(b / 250.0).toInt() + 1) else 2
 }
