@@ -19,7 +19,7 @@
 
 <br/>
 
-[![Download Latest APK](https://img.shields.io/badge/Download_APK-Direct_Download_(v1.8.0)-success?style=for-the-badge&logo=android&logoColor=white)](https://github.com/engahmed121314/civileg2/releases)
+[![Download Latest APK](https://img.shields.io/badge/Download_APK-Direct_Download_(v1.8.1)-success?style=for-the-badge&logo=android&logoColor=white)](https://github.com/engahmed121314/civileg2/releases)
 [![Monetization Guide](https://img.shields.io/badge/Monetization-Revenue_Guide-blue?style=for-the-badge&logo=googleads)](docs/MONETIZATION_GUIDE.md)
 
 <br/>
@@ -63,12 +63,12 @@ The app provides selections for the **Egyptian Code (ECP)**, **American standard
 Looking to run the app directly on your Android phone without building from source?
 - 📦 **[Download Latest APK from GitHub Releases](https://github.com/engahmed121314/civileg2/releases)**
 - Compatible with **Android 8.0 (Oreo / API 26) through Android 16 (API 36)**.
-- Simply download `CivilEngineerPro-1.8.0.apk`, enable *"Install Unknown Apps"* in settings, and open the app.
+- Simply download `CivilEngineerPro-1.8.1.apk`, enable *"Install Unknown Apps"* in settings, and open the app.
 
 
 ### Support the project (optional)
 
-Civil Engineer Pro is free and ad-free. In the free APK only exporting is limited (3 PDF reports and 2 drawing exports); every screen, calculation and saved project stays unlocked. If it saves you time,
+Civil Engineer Pro is free and ad-free. In the free APK only exporting is limited (10 PDF reports and 10 DXF drawing exports per day, resetting at local midnight); every screen, calculation and saved project stays unlocked. If it saves you time,
 you can sponsor its development on **[GitHub Sponsors](https://github.com/sponsors/engahmed121314)**.
 
 Donating is entirely optional: **declining never disables or limits any feature**. The one-time
@@ -358,7 +358,7 @@ Copyright (c) 2024 Ahmed (engahmed121314)
 
 ### دعم التطبيق (اختياري)
 
-تطبيق Civil Engineer Pro مجاني وبدون إعلانات. في نسخة APK المجانية يقتصر القيد على التصدير فقط (3 تقارير PDF ورسمين)؛ كل الشاشات والحسابات والمشاريع المحفوظة مفتوحة. إذا وفّر عليك وقتاً،
+تطبيق Civil Engineer Pro مجاني وبدون إعلانات. في نسخة APK المجانية يقتصر القيد على التصدير فقط (10 تقارير PDF و10 رسومات DXF في اليوم، ويتجدد الحد يومياً)؛ كل الشاشات والحسابات والمشاريع المحفوظة مفتوحة. إذا وفّر عليك وقتاً،
 يمكنك دعم تطويره عبر **[GitHub Sponsors](https://github.com/sponsors/engahmed121314)**.
 
 التبرع اختياري تماماً: **الرفض لا يعطّل أي ميزة ولا يحدّ منها**. تظهر رسالة الدعم مرة واحدة،
