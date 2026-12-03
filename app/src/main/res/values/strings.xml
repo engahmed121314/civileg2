@@ -2585,8 +2585,9 @@
     <string name="lbl_utilization">Utilization Ratio</string>
     <string name="lbl_concrete_volume">Concrete Volume</string>
     <string name="lbl_steel_weight">Steel Weight</string>
-    <string name="rw_steel_schedule">Steel weight (bar schedule, whole wall)</string>
-    <string name="rw_steel_per_m">Steel weight (stem main bars only, per m run)</string>
+    <string name="rw_steel_schedule">Steel weight (designed bars, bar schedule, whole wall)</string>
+    <string name="rw_steel_per_m">Steel weight (designed stem main bars only, per m run)</string>
+    <string name="bx_rw_schedule_steel" formatted="false">designed bars from the bar schedule</string>
     <string name="lbl_fos_overturning">FOS Overturning</string>
     <string name="lbl_fos_sliding">FOS Sliding</string>
     <string name="lbl_cost">Cost</string>

@@ -472,7 +472,9 @@ class CalculatorEngine @Inject constructor(
         // Geometry and bars the drawing needs, taken from the same values the engine designed with (mm). 0 / null = not recorded.
         val coverMm: Double = 0.0,
         val heelReinforcement: ReinforcementBar? = null,
-        val stemDistribution: ReinforcementBar? = null
+        val stemDistribution: ReinforcementBar? = null,
+        /** True when [steelWeight] sums designed bars (stem main, both faces, per m run); the bar schedule totals the whole wall. */
+        val steelIsDesigned: Boolean = false
     ) : Parcelable
 
     // SteelMemberResult moved to SteelEntities.kt
@@ -3251,7 +3253,8 @@ class CalculatorEngine @Inject constructor(
             // Earth-contact cover of each engine (ECPRetainingWall 50 mm; ACI and SBC 75 mm).
             coverMm = if (code == DesignCode.ECP) 50.0 else 75.0,
             heelReinforcement = heelBar,
-            stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0)
+            stemDistribution = parseBarSpec(res.stemDistributionRebar, 0.0),
+            steelIsDesigned = true
         )
     }
 

@@ -123,7 +123,12 @@ class RetainingWallViewModel @Inject constructor(
 
     fun saveRetainingWall(projectId: Long, name: String, result: CalculatorEngine.RetainingWallResult) {
         viewModelScope.launch {
-            repository.saveRetainingWallDesign(projectId, name, result)
+            // Save the whole-wall schedule steel with the design so the BOQ page quotes the same designed
+            // figure the screen, PDF and BOQ card show; no schedule -> 0 -> the BOQ falls back.
+            val scheduleSteelKg = runCatching {
+                BbsGenerator.generateRetainingWallBbs("RW1", result, wallLengthM).sumOf { it.totalWeightKg }
+            }.getOrDefault(0.0)
+            repository.saveRetainingWallDesign(projectId, name, result, wallLengthM, scheduleSteelKg)
         }
     }
 
@@ -256,7 +261,7 @@ class RetainingWallViewModel @Inject constructor(
                         "Bearing FS" to String.format("%.2f", currentResult.bearingFS),
                         "Utilization (governing check, demand / capacity)" to String.format("%.2f", currentResult.utilizationRatio),
                         "Concrete Volume" to "${String.format("%.3f", currentResult.concreteVolume)} m³",
-                        (if (scheduleSteelKg != null) "Steel Weight (bar schedule, whole $wallLengthM m wall)" else "Steel Weight (stem main bars, per m run)") to
+                        (if (scheduleSteelKg != null) "Steel Weight (designed bars, bar schedule, whole $wallLengthM m wall)" else "Steel Weight (designed stem main bars, per m run)") to
                             "${String.format(if (scheduleSteelKg != null) "%.2f" else "%.1f", scheduleSteelKg ?: currentResult.steelWeight)} kg"
                     )
                     val safetyChecks = currentResult.safetyChecks.map { chk ->

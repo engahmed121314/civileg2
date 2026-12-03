@@ -21,6 +21,9 @@ fun isArabicUi(): Boolean {
 fun localizedBoqText(text: String): String {
     if (!isArabicUi()) return text
     val pairs = listOf(
+        // Long before short: this fragment contains "designed bars", so it must be replaced before any
+        // shorter pair that matches inside it.
+        "designed bars from the bar schedule" to stringResource(R.string.bx_rw_schedule_steel),
         "Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)" to stringResource(R.string.bx_steel_rough),
         "indicative ratio, not designed bars" to stringResource(R.string.bx_indicative),
         "Net flight steel only" to stringResource(R.string.bx_net_flight),
