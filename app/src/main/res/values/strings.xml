@@ -1191,6 +1191,8 @@
     <string name="column_fy_label">Steel fy (MPa)</string>
     <string name="column_applied_loads">Applied Factored Loads</string>
     <string name="column_axial_load_pu">Axial Load Pu (kN)</string>
+    <string name="column_dead_load_d">Dead Load D (kN)</string>
+    <string name="column_live_load_l">Live Load L (kN)</string>
     <string name="column_height_label">Column Height (m)</string>
     <string name="column_design_now">Design Column Now</string>
     <string name="column_results_economy">Economy Status</string>

@@ -131,15 +131,17 @@ class DesignPagesUiTest {
         rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
         rule.waitForIdle()
 
-        // Enter section width and a moderate axial load. (Pu 1500 on 400x300 needs ~3.9%
-        // steel, which no bar layout can fit at the code's 70 mm clear spacing; Pu 400 is
-        // inside what the section can carry, so a real result must appear.)
+        // Enter section width and moderate service loads (D 300, L 100 give Pu = 1.4 x 300 + 1.6 x 100 = 580 kN
+        // for ECP, inside what 400x300 can carry, so a real result must appear).
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
         ).performTextReplacement("400")
         rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_axial_load_pu))
-        ).performTextReplacement("400")
+            hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))
+        ).performTextReplacement("300")
+        rule.onNode(
+            hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
+        ).performTextReplacement("100")
 
         // Run the design.
         val designNow = arString(R.string.column_design_now)
@@ -160,15 +162,18 @@ class DesignPagesUiTest {
         rule.onAllNodesWithText(arString(R.string.home_column))[0].performClick()
         rule.waitForIdle()
 
-        // 400x300 with Pu 1500 needs more steel than fits the perimeter at 70 mm clear
+        // 400x300 with D 1200, L 500 (Pu = 1.4 x 1200 + 1.6 x 500 = 2480 kN) needs more steel than fits the perimeter at 70 mm clear
         // spacing (the design reference), so the page must SAY that
         // instead of failing silently.
         rule.onNode(
             hasSetTextAction() and hasText(arString(R.string.column_width_t_mm))
         ).performTextReplacement("400")
         rule.onNode(
-            hasSetTextAction() and hasText(arString(R.string.column_axial_load_pu))
-        ).performTextReplacement("1500")
+            hasSetTextAction() and hasText(arString(R.string.column_dead_load_d))
+        ).performTextReplacement("1200")
+        rule.onNode(
+            hasSetTextAction() and hasText(arString(R.string.column_live_load_l))
+        ).performTextReplacement("500")
 
         val designNow = arString(R.string.column_design_now)
         scrollToText(designNow)

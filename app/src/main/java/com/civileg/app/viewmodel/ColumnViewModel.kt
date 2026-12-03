@@ -30,7 +30,9 @@ data class ColumnUiState(
     val height: String = "3.0",
     val fcu: String = "25",
     val fy: String = "400",
-    val axialLoad: String = "1000",
+    /** Service (unfactored) dead and live loads in kN. The selected code's own combination turns them into Pu. */
+    val deadLoad: String = "600",
+    val liveLoad: String = "250",
     val mx: String = "0",
     val my: String = "0",
     val isSeismic: Boolean = false,
@@ -68,11 +70,12 @@ data class ColumnUiState(
 data class ColumnCalcSnapshot(
     val widthMm: Double, val depthMm: Double, val heightM: Double,
     val fcu: Double, val fy: Double,
-    val axialLoad: Double, val mx: Double, val my: Double,
+    val deadLoad: Double, val liveLoad: Double, val mx: Double, val my: Double,
     val isSeismic: Boolean, val isCircular: Boolean,
     val connectedSlab: String, val hasCap: Boolean,
     val designCode: DesignCode, val loadCombination: LoadCombination,
-    /** Pu actually sent to the engine = axialLoad x load-combination factor. */
+    /** Pu sent to the engine = gammaD x D + gammaL x L, the factors of the selected code and combination. */
+    val gammaD: Double, val gammaL: Double,
     val adjustedPu: Double,
     val autoOptimize: Boolean, val manualNumBars: Int?, val preferredDiameter: Int,
     val rebarKey: String
@@ -109,7 +112,8 @@ class ColumnViewModel @Inject constructor(
         height: String? = null,
         fcu: String? = null,
         fy: String? = null,
-        axialLoad: String? = null,
+        deadLoad: String? = null,
+        liveLoad: String? = null,
         mx: String? = null,
         my: String? = null,
         isSeismic: Boolean? = null,
@@ -122,7 +126,7 @@ class ColumnViewModel @Inject constructor(
         // Rebar-card edits (manualNumBars / preferredDiameter) keep the shown result until the
         // "update rebar" action; every other edit makes the old result stale.
         val invalidates = width != null || depth != null || height != null || fcu != null || fy != null ||
-            axialLoad != null || mx != null || my != null || isSeismic != null || isCircular != null ||
+            deadLoad != null || liveLoad != null || mx != null || my != null || isSeismic != null || isCircular != null ||
             connectedSlab != null || hasCap != null
         _uiState.update { state ->
             val newManualNumBars = manualNumBars ?: state.manualNumBars
@@ -137,7 +141,8 @@ class ColumnViewModel @Inject constructor(
                 height = height ?: state.height,
                 fcu = fcu ?: state.fcu,
                 fy = fy ?: state.fy,
-                axialLoad = axialLoad ?: state.axialLoad,
+                deadLoad = deadLoad ?: state.deadLoad,
+                liveLoad = liveLoad ?: state.liveLoad,
                 mx = mx ?: state.mx,
                 my = my ?: state.my,
                 isSeismic = isSeismic ?: state.isSeismic,
@@ -237,7 +242,9 @@ class ColumnViewModel @Inject constructor(
                 FieldSpec("depth", state.depth, FieldKind.POSITIVE),
                 FieldSpec("fcu", state.fcu, FieldKind.POSITIVE),
                 FieldSpec("fy", state.fy, FieldKind.POSITIVE),
-                FieldSpec("axialLoad", state.axialLoad, FieldKind.NON_NEGATIVE),
+                FieldSpec("deadLoad", state.deadLoad, FieldKind.NON_NEGATIVE),
+                // A combination without live load (Dead only) does not use L, so L is not required there.
+                FieldSpec("liveLoad", state.liveLoad, FieldKind.NON_NEGATIVE, group = "live"),
                 FieldSpec("height", state.height, FieldKind.POSITIVE),
                 FieldSpec("mx", state.mx, FieldKind.NON_NEGATIVE),
                 FieldSpec("my", state.my, FieldKind.NON_NEGATIVE),
@@ -245,7 +252,8 @@ class ColumnViewModel @Inject constructor(
                 // Custom rebar (auto-optimise off): the bar count is required, not guessed.
                 FieldSpec("manualNumBars", state.manualNumBars, FieldKind.POSITIVE_INT, group = "manualRebar")
             ),
-            activeGroups = if (state.autoOptimize) emptySet() else setOf("manualRebar")
+            activeGroups = (if (state.autoOptimize) emptySet() else setOf("manualRebar")) +
+                (if (state.loadCombination == LoadCombination.DEAD_ONLY) emptySet() else setOf("live"))
         )
     }
 
@@ -272,19 +280,22 @@ class ColumnViewModel @Inject constructor(
         val h = checked.value("height")
         val fcuVal = checked.value("fcu")
         val fyVal = checked.value("fy")
-        val load = checked.value("axialLoad")
+        val deadKn = checked.value("deadLoad")
+        val (gammaD, gammaL) = state.loadCombination.getLoadFactors(state.designCode)
+        val liveKn = if (gammaL == 0.0) 0.0 else checked.value("liveLoad")
         val mxVal = checked.value("mx")
         val myVal = checked.value("my")
         val dia = checked.value("preferredDiameter").toInt()
         val manualBars = checked.valueOrNull("manualNumBars")?.toInt()
-        val adjustedPu = load * state.loadCombination.getFactorForCode(state.designCode)
+        // Pu from the combination of the selected code (factors and clauses are in LoadCombination.getLoadFactors).
+        val adjustedPu = gammaD * deadKn + gammaL * liveKn
         val snap = ColumnCalcSnapshot(
             widthMm = w, depthMm = d, heightM = h, fcu = fcuVal, fy = fyVal,
-            axialLoad = load, mx = mxVal, my = myVal,
+            deadLoad = deadKn, liveLoad = liveKn, mx = mxVal, my = myVal,
             isSeismic = state.isSeismic, isCircular = state.isCircular,
             connectedSlab = state.connectedSlab, hasCap = state.hasCap,
             designCode = state.designCode, loadCombination = state.loadCombination,
-            adjustedPu = adjustedPu,
+            gammaD = gammaD, gammaL = gammaL, adjustedPu = adjustedPu,
             autoOptimize = state.autoOptimize, manualNumBars = manualBars, preferredDiameter = dia,
             rebarKey = state.rebarDraftKey
         )
@@ -515,8 +526,9 @@ class ColumnViewModel @Inject constructor(
                     "Width" to "${res.width} mm",
                     "Depth" to "${res.depth} mm",
                     "Height" to "${h} m",
-                    "Axial Load (input)" to "${String.format("%.1f", snap.axialLoad)} kN",
-                    "Axial Load Pu (adjusted by combination)" to "${String.format("%.1f", snap.adjustedPu)} kN",
+                    "Dead Load D (service)" to "${String.format("%.1f", snap.deadLoad)} kN",
+                    "Live Load L (service)" to "${String.format("%.1f", snap.liveLoad)} kN",
+                    "Axial Load Pu = ${snap.gammaD} D + ${snap.gammaL} L" to "${String.format("%.1f", snap.adjustedPu)} kN",
                     "Moment Mx" to "${snap.mx} kN.m",
                     "Moment My" to "${snap.my} kN.m",
                     "Seismic Confinement" to if (snap.isSeismic) "Yes" else "No",
@@ -525,7 +537,14 @@ class ColumnViewModel @Inject constructor(
                     "Connected Slab" to snap.connectedSlab,
                     "Has Capital" to if (snap.hasCap) "Yes" else "No",
                     "Design Code" to codeName,
-                    "Load Combination" to snap.loadCombination.name
+                    "Load Combination" to snap.loadCombination.name,
+                    "Load Combination Source" to when {
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1: U = 1.4 D + 1.6 L"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.ACI -> "ACI 318 clause 5.3: U = 1.2 D + 1.6 L"
+                        snap.loadCombination == LoadCombination.DEAD_LIVE && snap.designCode == DesignCode.SBC -> "SBC 304-CR-2018 Table 5.3.1: U = 1.4 D + 1.7 L"
+                        snap.loadCombination == LoadCombination.DEAD_ONLY && snap.designCode == DesignCode.ECP -> "ECP 203-2025 Eq 3-1 with L = 0: U = 1.4 D"
+                        else -> "Selected combination of the code: U = ${snap.gammaD} D + ${snap.gammaL} L"
+                    }
                 )
                 val out = com.civileg.app.domain.calculations.column.ColumnOutputModel.from(res)
                 val resultsMap = mutableMapOf(
