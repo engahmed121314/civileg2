@@ -139,11 +139,32 @@ class RetainingWallReportConsistencyTest {
     }
 
     @Test
-    fun `stem anchorage into the base is stated as not assessed, never as a pass or fail`() {
+    fun `stem anchorage into the base is computed for ECP and fails when the hooked bar is too short`() {
         val r = ecpReportCase()
+        // Hand (ECP 203-2025 4-2-5-1): fbu = 0.30*sqrt(25/1.5) = 1.2247 (Eq 4-67);
+        // Ld = 0.75*0.75*(400/1.15)/(4*1.2247)*16 = 639.0 mm (Eq 4-66: alpha 0.75 hook Table 4-7,
+        // beta 0.75 ribbed tension Table 4-8, eta 1.0 vertical bar), flexure-reduced
+        // x1111.5/1206.4 = 588.8 mm (item z); the floor max(40*16, 300) = 640 mm governs (item j).
+        // Available = (400 - 50) + 12*16 = 542 mm < 640 mm -> FAILS.
+        val anchor = r.safetyChecks.first { it.name == "Stem Anchorage" }
+        assertEquals(542.0, anchor.value, 1e-6)
+        assertEquals(640.0, anchor.limit, 1e-6)
+        assertEquals("mm", anchor.unit)
+        assertFalse("542 mm available < 640 mm required", anchor.isSafe)
+        assertFalse("the failing anchorage check must hold the verdict UNSAFE", r.isSafe)
         val step7 = r.calculationSteps.first { it.stepNumber == 7 }
-        assertEquals("NOT ASSESSED", step7.result)
-        assertTrue(step7.formulaWithValues.contains("350 mm vertical"))   // 400 - 50 cover
-        assertEquals("a warning step, not a check", com.civileg.app.domain.entities.StepStatus.WARNING, step7.status)
+        assertEquals("Anchorage insufficient", step7.result)
+        assertEquals("a failing check, not a warning", com.civileg.app.domain.entities.StepStatus.CHECK_FAIL, step7.status)
+    }
+
+    @Test
+    fun `stem anchorage stays not assessed for ACI and SBC until those clauses are computed`() {
+        for (c in listOf(DesignCode.ACI, DesignCode.SBC)) {
+            val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
+            val step7 = r.calculationSteps.first { it.stepNumber == 7 }
+            assertEquals("NOT ASSESSED", step7.result)
+            assertEquals(com.civileg.app.domain.entities.StepStatus.WARNING, step7.status)
+            assertTrue("no anchorage row outside ECP", r.safetyChecks.none { it.name == "Stem Anchorage" })
+        }
     }
 }
