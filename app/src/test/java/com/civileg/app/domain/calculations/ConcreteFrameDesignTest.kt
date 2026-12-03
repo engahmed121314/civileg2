@@ -126,7 +126,7 @@ class ConcreteFrameDesignTest {
         val ecp = ConcreteFrameDesign.designSingleMember(member, f, null, DesignCode.ECP)
         val aci = ConcreteFrameDesign.designSingleMember(member, f, null, DesignCode.ACI)
 
-        // ECP: qcu = 0.24·√(25/1.5)·250·440/1000 = 107.8 kN (خرسانة فقط)
+        // ECP: qcu = 0.16·√(25/1.5)·250·440/1000 = 71.9 kN (Eq 4-29، خرسانة فقط)؛ ومع الكانات 0.12·… = 53.9 kN (Eq 4-30)
         // ACI: φVc = 0.75·0.17·√20·250·440/1000 = 62.7 kN (خرسانة فقط)
         // كلتاهما < Vu=200 → تُضاف الكانات؛ السعة النهائية = السعة الخرسانية + الكانات
         assertTrue("ECP final V capacity must cover Vu", ecp.vuCapacity >= 199.5)
