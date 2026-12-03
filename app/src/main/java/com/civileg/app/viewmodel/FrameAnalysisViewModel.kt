@@ -724,6 +724,18 @@ class FrameAnalysisViewModel @Inject constructor(
     // Settings
     // ========================================================================
 
+    fun setJointLoadingType(type: JointLoadingType) {
+        _settings.value = (_settings.value ?: FrameAnalysisSettings()).copy(jointLoadingType = type)
+    }
+
+    /** Transverse (out of plane) beams at a joint. count 0 removes the entry. */
+    fun setJointTransverseBeams(nodeId: Int, count: Int, widthMm: Double) {
+        val cur = _settings.value ?: FrameAnalysisSettings()
+        val rest = cur.jointTransverseBeams.filter { it.nodeId != nodeId }
+        val next = if (count <= 0) rest else rest + JointTransverseBeams(nodeId, count.coerceAtMost(2), widthMm)
+        _settings.value = cur.copy(jointTransverseBeams = next)
+    }
+
     fun updateDesignCode(code: DesignCode) {
         val current = _settings.value
         val newDefaults = FrameAnalysisSettings.defaultLoadCombinations(code)
