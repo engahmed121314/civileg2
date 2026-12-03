@@ -159,11 +159,11 @@ fun InteractiveDrawingScreen(
                         modifier = Modifier.padding(if (cfg.isTablet) 16.dp else 12.dp),
                         verticalArrangement = Arrangement.spacedBy(if (cfg.isTablet) 6.dp else 4.dp)
                     ) {
-                        InfoRow("📌 Title", title, infoFontSize)
-                        InfoRow("📐 Type", subtitle, infoFontSize)
-                        InfoRow("📋 Code", codeLabel, infoFontSize)
-                        InfoRow("📱 Device", if (cfg.isTablet) "Tablet" else "Phone", infoFontSize)
-                        InfoRow("📐 Scale", String.format("%.1fx", cfg.deviceScale), infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_title), title, infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_type), subtitle, infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_code), codeLabel, infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_device), stringResource(if (cfg.isTablet) R.string.drawing_device_tablet else R.string.drawing_device_phone), infoFontSize)
+                        InfoRow(stringResource(R.string.drawing_info_scale), String.format("%.1fx", cfg.deviceScale), infoFontSize)
                     }
                 }
             }
@@ -226,13 +226,13 @@ private fun DrawingToolbar(
                 ) {
                     Icon(
                         Icons.Default.Architecture,
-                        contentDescription = "Export DXF (AutoCAD)",
+                        contentDescription = stringResource(R.string.drawing_export_dxf_desc),
                         tint = Color(0xFFFFB300),
                         modifier = Modifier.size((iconSize.value * 0.9f).dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     AppText(
-                        "DXF",
+                        stringResource(R.string.drawing_dxf_label),
                         color = Color(0xFFFFB300),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -244,7 +244,7 @@ private fun DrawingToolbar(
                 IconButton(onClick = onExportPdf, modifier = Modifier.size(buttonSize)) {
                     Icon(
                         Icons.Default.PictureAsPdf,
-                        contentDescription = "Export PDF",
+                        contentDescription = stringResource(R.string.drawing_export_pdf_desc),
                         tint = Color(0xFF4CAF50),
                         modifier = Modifier.size((iconSize.value * 0.9f).dp)
                     )
@@ -254,7 +254,7 @@ private fun DrawingToolbar(
             IconButton(onClick = onToggleInfo, modifier = Modifier.size(buttonSize)) {
                 Icon(
                     Icons.Default.Info,
-                    contentDescription = "Info",
+                    contentDescription = stringResource(R.string.drawing_info_desc),
                     tint = if (showInfo) Color(0xFF4A90D9) else Color.White,
                     modifier = Modifier.size((iconSize.value * 0.9f).dp)
                 )
