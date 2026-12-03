@@ -260,8 +260,8 @@ object RaftFoundationEngine {
                     else -> 0.75 * 0.17 * sqrt(fcPrime) * bw * d / 1000.0
                 }
                 val dir = if (axis == Axis.X) FootingDirection.SHORT else FootingDirection.LONG
-                val bottom = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, d, mBot / bwM, dir)
-                val top = engine.calculateFootingReinforcement(input.fcu, input.fy, 1000.0, 1000.0, d, mTop / bwM, dir)
+                val bottom = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mBot / bwM, dir)
+                val top = FootingFlexureAtFc.reinforcement(engine, input.fcu, input.fy, d, mTop / bwM, dir)
                 strips += StripResult(axis, k + 1, s0, bw, alpha, mBot, mTop, vMax, capKn, vMax <= capKn, bottom, top, d)
                 val barLenM = (total - 2.0 * cover) / 1000.0
                 steelKg += (barCount(bottom, bw) * barAreaM2(bottom) + barCount(top, bw) * barAreaM2(top)) * barLenM * 7850.0
