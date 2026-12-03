@@ -15,6 +15,7 @@ plugins {
 }
 
 android {
+    if (project.hasProperty("ciReleaseVerify")) testBuildType = "release"
     namespace = "com.civileg.app"
     compileSdk = 36
 
@@ -161,6 +162,13 @@ android {
             isDebuggable = false
             isJniDebuggable = false
             isProfileable = false
+            // CI-only (release-verify.yml): run the instrumented suites against this minified build.
+            // R8 stays fully on; only debuggable + the debug key are switched so run-as and
+            // instrumentation can attach. Never used for a distributed build.
+            if (project.hasProperty("ciReleaseVerify")) {
+                isDebuggable = true
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
         debug {
             isDebuggable = true
