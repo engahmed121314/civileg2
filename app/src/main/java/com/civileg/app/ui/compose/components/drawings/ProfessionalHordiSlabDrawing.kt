@@ -55,13 +55,15 @@ fun ProfessionalHordiSlabDrawing(
     stirrupDia: Double,
     stirrupSpacing: Double,
     cover: Double,
+    fcuMpa: Double,
+    fyMpa: Double,
     // Expanded engineering parameters with safe defaults
-    solidPartWidthMm: Double = 0.0, // unsourced: 0 = not drawn
+    solidPartWidthMm: Double = 0.0, // 0 = not drawn
     hasCrossRib: Boolean = false,
     crossRibWidthMm: Double = 150.0,
-    toppingMeshDia: Double = 0.0, // unsourced: 0 = not drawn
+    toppingMeshDia: Double = 0.0, // 0 = not drawn
     toppingMeshSpacing: Double = 0.0,
-    topRebarDia: Double = 0.0, // unsourced: 0 = not drawn
+    topRebarDia: Double = 0.0, // 0 = not drawn
     topRebarCount: Int = 0,
     slabWidthM: Double = 4.0,
     viewMode: Int = 0,
@@ -172,7 +174,7 @@ fun ProfessionalHordiSlabDrawing(
                     ribBottomDia, ribBottomCount, topRebarDia, topRebarCount,
                     stirrupDia, stirrupSpacing, toppingMeshDia, toppingMeshSpacing,
                     barBottomColor, barTopColor, stirrupColor, meshColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg, fcuMpa, fyMpa, designCode.name, cover
                 )
             }
             else -> {
@@ -233,7 +235,7 @@ fun ProfessionalHordiSlabDrawing(
                     ribBottomDia, ribBottomCount, topRebarDia, topRebarCount,
                     stirrupDia, stirrupSpacing, toppingMeshDia, toppingMeshSpacing,
                     barBottomColor, barTopColor, stirrupColor, meshColor,
-                    dimColor, textColor, cfg
+                    dimColor, textColor, cfg, fcuMpa, fyMpa, designCode.name, cover
                 )
             }
         }
@@ -575,7 +577,7 @@ private fun DrawScope.drawHordiSectionBB(
         drawRect(color = Color(0xFF3949AB), topLeft = Offset(crX, secY), size = Size(crWPx, totalHPx), style = Stroke(1.5f))
     }
 
-    // ── Bottom bars: straight body over the span, no hooks or anchorage (unsourced) ──
+    // ── Bottom bars: straight body over the span, no hooks (hooks and anchorage are not drawn here) ──
     val botBarY = secBotY - 6f
     drawLine(color = barBottomColor,
         start = Offset(secL, botBarY),
@@ -600,16 +602,27 @@ private fun DrawScope.drawHordiBBSTable(
     ribBottomDia: Double, ribBottomCount: Int, topRebarDia: Double, topRebarCount: Int,
     stirrupDia: Double, stirrupSpacing: Double, toppingMeshDia: Double, toppingMeshSpacing: Double,
     barBottomColor: Color, barTopColor: Color, stirrupColor: Color, meshColor: Color,
-    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig
+    dimColor: Color, textColor: Color, cfg: DrawingDimensionsConfig,
+    fcuMpa: Double, fyMpa: Double, codeName: String, coverMm: Double
 ) {
-    // ONE RIB, straight bodies over the span, no hooks/anchorage, no stirrups/mesh/top bars (unsourced).
-    val botCutLenM = safeSpanMm / 1000.0
-    val wBot = ribBottomCount * botCutLenM * ribBottomDia * ribBottomDia * 0.00617 // d^2/162
+    // ONE RIB. Stock pieces, laps and cranks come from the shared slab detailing helper. This generic page
+    // has no support condition input, so its bars stay straight (no crank) and are split only by stock length.
+    val ribBars = com.civileg.app.domain.calculations.utils.HordiMainBars.groups(
+        markBase = "RB-B", role = "Rib bottom (1 rib)", code = codeName, edition = null, clause = null,
+        diameterMm = ribBottomDia.toInt(), barsPerRib = ribBottomCount, ribCount = 1,
+        straightLengthMm = safeSpanMm, startExtensionMm = 0.0, endExtensionMm = 0.0,
+        startStationMm = 0.0, endStationMm = safeSpanMm, clearSpanMm = safeSpanMm,
+        fcuMpa = fcuMpa, fyMpa = fyMpa,
+        stockLengthMm = com.civileg.app.domain.calculations.detailing.SlabBarDetailing.DEFAULT_STOCK_MM,
+        support = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+        totalMm = totalThickMm, toppingMm = 0.0, coverMm = coverMm
+    )
 
     val headers = listOf("Mark", "Component", "Rebar Size", "Cut Length", "Total No.", "Weight (kg)")
-    val rows = listOf(
-        listOf("RB-B", "Rib Bottom (1 rib)", "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${(botCutLenM * 1000).toInt()} mm", "$ribBottomCount", "%.1f".format(wBot))
-    )
+    val rows = ribBars.map { g ->
+        listOf(g.mark, g.role, "${ribBottomCount}Ø${ribBottomDia.toInt()}", "${g.cutLengthMm.toInt()} mm",
+            "${g.totalCount}", "%.1f".format(g.totalWeightKg))
+    }
 
     val colFracs = listOf(0.10f, 0.24f, 0.22f, 0.16f, 0.14f, 0.14f)
     val colWidths = colFracs.map { it * width }
@@ -626,7 +639,9 @@ private fun DrawScope.drawHordiBBSTable(
     )
 
     val sumY = top + cfg.tableHeaderHeight + cfg.tableRowHeight * rows.size + 14f
-    drawTextAnnotated("One rib, main bar bodies only. Anchorage, stirrups, top steel and mesh not issued.",
+    drawTextAnnotated(com.civileg.app.domain.calculations.detailing.SlabBarDetailing.citationNote(
+        com.civileg.app.domain.calculations.detailing.SlabBarDetailing.CodeContext(
+            com.civileg.app.domain.calculations.utils.HordiMainBars.codeFor(codeName), fcuMpa, fyMpa)),
         left + width / 2f, sumY,
         DrawingColorDefaults.DimensionWhite, cfg.annotationTextSmall, center = true, bold = false)
 }

@@ -137,7 +137,8 @@ class DrawingCoerceGuardTest {
                     span = 6000.0, ribWidth = 150.0, ribSpacing = 650.0,
                     totalThickness = 300.0, toppingThickness = 60.0,
                     ribBottomDia = 14.0, ribBottomCount = 4,
-                    stirrupDia = 8.0, stirrupSpacing = 200.0, cover = 25.0
+                    stirrupDia = 8.0, stirrupSpacing = 200.0, cover = 25.0,
+                    fcuMpa = 25.0, fyMpa = 400.0
                 )
             }
             Box(Modifier.size(24.dp)) {

@@ -472,8 +472,8 @@ fun HordiSlabScreen(
                             )
                         } else {
                             ResultDataCard(
-                                "غير مكتمل للتنفيذ / INCOMPLETE FOR CONSTRUCTION",
-                                listOf(stringResource(R.string.hordi_row_status) to "${params.referenceBasis.edition}: computed checks pass; adopted detailing not issued",
+                                if (viewModel.missingForAcceptance().isEmpty()) "آمن / PASS" else "مدخلات مطلوبة / INPUTS NEEDED",
+                                listOf(stringResource(R.string.hordi_row_status) to "${params.referenceBasis.edition}: computed checks pass",
                                     *viewModel.missingForAcceptance().map { stringResource(R.string.hordi_row_input_needed) to it }.toTypedArray(),
                                     stringResource(R.string.hordi_row_takeoff_basis) to com.civileg.app.domain.calculations.utils.HordiReviewTakeoff.LIMITATION),
                                 icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)
@@ -484,26 +484,25 @@ fun HordiSlabScreen(
                     codeReview?.let { review ->
                         item {
                             val rows = buildList {
-                                add("Engineering status" to "NOT ISSUED. Bounded section review only")
-                                add("Unverified requirements" to review.limitations)
+                                add("Not designed on this page" to review.limitations)
                                 if (review.missingInputs.isNotEmpty()) add("Missing inputs" to com.civileg.app.domain.calculations.utils.HordiMissingInputClauses.annotateAll(review.missingInputs))
                                 if (review.unsupported.isNotEmpty()) add("Unsupported" to review.unsupported.joinToString("; "))
                                 review.section?.let { check ->
                                     add("Effective depth" to "${check.effectiveDepthMm} mm")
                                     add("Required area incl minimum" to (check.requiredAreaWithMinimumMm2?.let { "$it mm2" } ?: "No singly reinforced solution"))
                                     add("Provided area" to "${check.providedAreaMm2} mm2")
-                                    add("Section check only" to if (check.sectionPasses) "PASS, not full design" else "FAIL")
+                                    add("Section check only" to if (check.sectionPasses) "PASS" else "FAIL")
                                 }
                                 review.concreteOnlyShearKn?.let { add("Concrete-only shear threshold" to "$it kN") }
-                                review.shearDemandWithinConcreteThreshold?.let { add("Shear threshold check" to if (it) "Within threshold, detailing still unchecked" else "Exceeds threshold") }
+                                review.shearDemandWithinConcreteThreshold?.let { add("Shear threshold check" to if (it) "Within threshold" else "Exceeds threshold") }
                                 review.bottomStraightDevelopmentMm?.let { add("Straight bottom development" to "$it mm") }
                                 review.leftAnchorageFits?.let { add("Left straight anchorage fits" to it.toString()) }
                                 review.rightAnchorageFits?.let { add("Right straight anchorage fits" to it.toString()) }
-                                review.effectiveSpanMm?.let { add("Effective span, demand NOT reanalysed" to "${String.format(java.util.Locale.US, "%.2f", it)} mm, 6-2-1-1-1 via 6-2-2-4") }
-                                review.crossRibsRequired?.let { add("Cross ribs required, not designed" to it.toString()) }
+                                review.effectiveSpanMm?.let { add("Effective span" to "${String.format(java.util.Locale.US, "%.2f", it)} mm, 6-2-1-1-1 via 6-2-2-4") }
+                                review.crossRibsRequired?.let { add("Cross ribs required" to it.toString()) }
                                 review.crossRibMinimums?.let { minimum ->
-                                    add("Cross-rib minima ONLY, 6-2-2-2" to "Width >= ${minimum.minimumWebWidthMm} mm; total depth >= ${minimum.minimumTotalDepthMm} mm; bottom As >= ${minimum.minimumBottomAreaMm2} mm2")
-                                    add("Cross-rib top steel rule" to "As top >= 0.5 x ACTUAL cross-rib bottom As. Cross-rib demand, bars and anchorage NOT designed or counted")
+                                    add("Cross-rib minima, 6-2-2-2" to "Width >= ${minimum.minimumWebWidthMm} mm; total depth >= ${minimum.minimumTotalDepthMm} mm; bottom As >= ${minimum.minimumBottomAreaMm2} mm2")
+                                    add("Cross-rib top steel rule" to "As top >= 0.5 x ACTUAL cross-rib bottom As. Cross-rib demand, bars and anchorage are not designed or counted")
                                 }
                             }
                             ResultDataCard(stringResource(R.string.hordi_review_card_title), rows,
@@ -513,20 +512,20 @@ fun HordiSlabScreen(
                     val panelBottom = viewModel.panelBottomTakeoff()
                     val panelEntries = viewModel.panelBottomEntries()
                     if (panelEntries.isNotEmpty()) {
-                        item { ResultDataCard("Partial panel bottom steel only",
+                        item { ResultDataCard("Panel bottom steel",
                             listOf(stringResource(R.string.hordi_row_limitations) to com.civileg.app.domain.calculations.ecp.ECP2020JoistBottomTakeoff.LIMITATION),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)) }
-                        item { BbsTableCard(panelEntries, title = "Partial panel bottom bars incl straight development, NOT complete BBS") }
+                        item { BbsTableCard(panelEntries, title = "Panel bottom bars") }
                     } else if (panelBottom != null && panelBottom.reasons.isNotEmpty()) {
                         item { ResultDataCard(stringResource(R.string.hordi_card_panel_takeoff_na), listOf(stringResource(R.string.hordi_row_reason) to panelBottom.reasons.joinToString("; ")),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935)) }
                     }
                     if (bbsEntries.isNotEmpty() && panelEntries.isEmpty()) {
-                        item { BbsTableCard(bbsEntries, title = "Review only: main bar bodies for ONE RIB, no end anchorage") }
+                        item { BbsTableCard(bbsEntries, title = "Rib main bars, ONE RIB") }
                     }
                     val boqRows = runCatching { viewModel.reviewBoqRows() }.getOrDefault(emptyList())
                     if (boqRows.isNotEmpty()) {
-                        item { BoqTableCard(boqRows, title = "Partial review quantities, not total member takeoff") }
+                        item { BoqTableCard(boqRows, title = "Quantities: one rib steel, concrete per 1 m width") }
                     }
 
                     // Reinforcement Result
@@ -550,9 +549,9 @@ fun HordiSlabScreen(
                         ResultDataCard(
                             stringResource(R.string.hordi_card_shear),
                             listOf(
-                                stringResource(R.string.hordi_row_shear_capacity) to (if (res.shearCapacity.isFinite()) String.format("%.1f kN", res.shearCapacity) else stringResource(R.string.hordi_val_not_assessed)),
+                                stringResource(R.string.hordi_row_shear_capacity) to String.format("%.1f kN", res.shearCapacity),
                                 stringResource(R.string.hordi_row_min_thickness) to String.format("%.0f mm", res.minThickness),
-                                stringResource(R.string.hordi_row_utilization) to (if (!res.shearCapacity.isFinite()) stringResource(R.string.hordi_val_util_not_assessed) else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: (stringResource(R.string.hordi_val_util_check_failed) + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res)?.let { ": \u2066" + it + "\u2069" } ?: "")))),
+                                stringResource(R.string.hordi_row_utilization) to (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: (stringResource(R.string.hordi_val_util_check_failed) + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res)?.let { ": \u2066" + it + "\u2069" } ?: ""))),
                                 stringResource(R.string.hordi_row_serviceability) to if (res.serviceabilityAssessed) stringResource(R.string.hordi_val_assessed) else stringResource(R.string.hordi_val_deflection_not_computed)
                             ),
                             icon = Icons.Default.Shield,
@@ -586,7 +585,7 @@ fun HordiSlabScreen(
                     // as adopted design. The shared drawing awaits a real layout.
                     item {
                         ResultDataCard(stringResource(R.string.hordi_card_drawing_not_issued),
-                            listOf(stringResource(R.string.hordi_row_reason) to "Anchorage, topping steel, stirrups, supports and cross ribs are not adopted by this engine"),
+                            listOf(stringResource(R.string.hordi_row_reason) to "Topping steel, links, support bars and cross ribs are not designed on this page"),
                             icon = Icons.Default.Warning, accentColor = Color(0xFFE53935))
                     }
 

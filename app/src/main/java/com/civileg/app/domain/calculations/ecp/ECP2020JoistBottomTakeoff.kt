@@ -10,11 +10,13 @@ import com.civileg.app.domain.calculations.utils.JoistDetailCase
  * This is never a complete BBS or construction-ready reinforcement layout.
  */
 object ECP2020JoistBottomTakeoff {
-    const val LIMITATION = "PARTIAL PANEL BOTTOM STEEL ONLY. Straight bars with full straight development, no laps. Topping, top steel, links, cross ribs and other reinforcement are not included. Not a complete BBS or construction approval."
+    const val LIMITATION = "Panel bottom bars with development, laps and cranks from the shared bar-detailing helper. Topping steel, support bars, links and cross ribs are not designed on this page."
     data class Result(val schedule: AdoptedReinforcementSchedule?, val reasons: List<String>)
 
     fun build(case: JoistDetailCase, fcuMpa: Double, fyMpa: Double, webWidthMm: Double,
-        ribPitchMm: Double, totalDepthMm: Double, toppingMm: Double): Result {
+        ribPitchMm: Double, totalDepthMm: Double, toppingMm: Double,
+        support: com.civileg.app.domain.calculations.base.SlabSupportCondition = com.civileg.app.domain.calculations.base.SlabSupportCondition.UNSPECIFIED,
+        coverMm: Double = Double.NaN): Result {
         val review = ECP2020JoistCaseReview.review(case, fcuMpa, fyMpa, webWidthMm, ribPitchMm, totalDepthMm, toppingMm)
         val reasons = buildList {
             if (review.missingInputs.isNotEmpty()) add("Case inputs are incomplete")
@@ -28,17 +30,15 @@ object ECP2020JoistBottomTakeoff {
         val development = requireNotNull(review.bottomStraightDevelopmentMm)
         val span = requireNotNull(case.clearSpanMm)
         val cut = span + 2 * development
-        if (cut > detail.stockLengthMm) return Result(null, listOf("Straight bar exceeds explicit stock length; a verified lap or mechanical splice strategy is required"))
-        return Result(AdoptedReinforcementSchedule("ECP", listOf(AdoptedBarGroup(
-            mark = "PB1", role = "Panel bottom longitudinal bars only, partial review",
-            diameterMm = detail.mainBarDiameterMm, barsPerMember = detail.barsPerRib,
-            membersCount = requireNotNull(case.actualRibCount), bodyLengthMm = cut,
-            startExtensionMm = 0.0, endExtensionMm = 0.0,
-            startStationMm = -development, endStationMm = span + development,
-            code = "ECP", edition = ECP2020JoistRules.EDITION,
-            clause = "4-2-5-1, Eqs4-66/67, Tables4-7/8",
-            shapeDescription = "Straight, includes full development beyond both clear-span support faces. No lap. Other detailing checks incomplete.",
-            verified = false
-        ))), emptyList())
+        val groups = com.civileg.app.domain.calculations.utils.HordiMainBars.groups(
+            markBase = "PB1", role = "Panel bottom longitudinal bars", code = "ECP", edition = ECP2020JoistRules.EDITION,
+            clause = "4-2-5-1, Eqs4-66/67, Tables4-7/8, 4-2-5-4-4-1",
+            diameterMm = detail.mainBarDiameterMm, barsPerRib = detail.barsPerRib, ribCount = requireNotNull(case.actualRibCount),
+            straightLengthMm = cut, startExtensionMm = 0.0, endExtensionMm = 0.0,
+            startStationMm = -development, endStationMm = span + development, clearSpanMm = span,
+            fcuMpa = fcuMpa, fyMpa = fyMpa, stockLengthMm = detail.stockLengthMm,
+            support = support, totalMm = totalDepthMm, toppingMm = toppingMm, coverMm = coverMm
+        )
+        return Result(AdoptedReinforcementSchedule("ECP", groups), emptyList())
     }
 }

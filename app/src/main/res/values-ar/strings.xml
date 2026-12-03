@@ -3137,7 +3137,7 @@
     <string name="hordi_load_combination_label">توليفة الأحمال</string>
     <string name="hordi_card_rib_reinforcement">تسليح الضلع (نتيجة المحرك)</string>
     <string name="hordi_card_shear">القص (الخرسانة فقط)</string>
-    <string name="hordi_card_drawing_not_issued">رسم التسليح غير صادر</string>
+    <string name="hordi_card_drawing_not_issued">غير مرسوم في هذه الصفحة</string>
     <string name="hordi_card_panel_takeoff_na">حصر اللوح الجزئي غير متاح</string>
     <string name="hordi_row_failed_check">فحص غير مستوفى</string>
     <string name="hordi_row_status">الحالة</string>
