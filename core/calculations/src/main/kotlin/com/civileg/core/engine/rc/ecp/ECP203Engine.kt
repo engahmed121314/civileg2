@@ -179,6 +179,9 @@ object ECP203Engine {
      * qu_max = 0.70 * √(fcu / γc) ≤ 4.0 MPa
      * إذا qu > qu_max -> SectionUnsafeShearException
      */
+    // NOT REACHABLE FROM ANY SCREEN (no caller in app or core main code). qcuMpa below is 0.24*sqrt(fcu/gamma_c),
+    // which is the q_sub cap of Eq 4-39, not a concrete shear resistance (Eq 4-29 is 0.16*sqrt(fcu/gamma_c), printed 4-19).
+    // It overstates capacity by 50 percent. Correct it before anyone calls this function.
     fun checkBeamShear(input: BeamShearInput): BeamShearResult {
         val b = input.widthMm
         val d = input.depthMm

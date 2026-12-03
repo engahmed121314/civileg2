@@ -249,6 +249,10 @@ class UnifiedRetainingWallDesign(
         val distAs = params.retainingWallDistributionAreaMm2(b, d)
         val distSel = selectBars(distAs)
 
+        // NOT REACHABLE FROM ANY SCREEN (UnifiedRetainingWallDesign has no caller in app or core main code).
+        // qcu below is 0.24*sqrt(fcu/gamma_c), the q_sub cap of Eq 4-39, not a concrete shear resistance
+        // (Eq 4-29 is 0.16*sqrt(fcu/gamma_c), printed 4-19). It overstates capacity by 50 percent.
+        // Correct it before anyone calls designEcp. The cited clause 4-3-1-2 is also not verified.
         // ── Stem shear (§4-3-1-2) ──
         val qu = vuStem * 1000.0 / (b * d)
         val qcu = 0.24 * sqrt(concrete.fcuMpa / gammaC)
