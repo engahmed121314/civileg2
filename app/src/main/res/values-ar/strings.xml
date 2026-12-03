@@ -2682,6 +2682,7 @@
     <string name="note_col_cover_ref">‏⁦ECP 203⁩: البند ⁦4-1-4⁩ (الغطاء ≥ 40 مم) (لم يُتحقق من البند)</string>
     <string name="bx_steel_rough" formatted="false">حديد التسليح (تقدير تقريبي وليس للشراء: بدون خطاطيف أو تثبيت أو وصلات أو ثنيات، كانات منتظمة، حديد علوي بطول البحر)</string>
     <string name="bx_steel" formatted="false">حديد التسليح</string>
+    <string name="bx_designed_bars_excl" formatted="false">أسياخ مصممة، بدون وصلات أو خطاطيف أو أسياخ انتظار</string>
     <string name="bx_blinding" formatted="false">خرسانة النظافة</string>
     <string name="bx_concrete" formatted="false">خرسانة</string>
     <string name="bx_excavation" formatted="false">حفر</string>

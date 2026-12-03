@@ -220,7 +220,9 @@ class CalculatorEngine @Inject constructor(
          *  e <= max(0.05t, 20 mm)). Then axialCapacity is 0 only as a placeholder and must be shown as "not assessed". */
         val axialAssessed: Boolean = true,
         /** As required by the engine for the applied loads (mm2), before bar selection. */
-        val astRequiredMm2: Double = 0.0
+        val astRequiredMm2: Double = 0.0,
+        /** True when steelWeight is summed from the bars the design chose (provided main steel x clear height + designed ties). */
+        val steelIsDesigned: Boolean = false
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -1405,6 +1407,7 @@ class CalculatorEngine @Inject constructor(
                 hasCap -> "RECTANGULAR_WITH_CAP"
                 else -> "RECTANGULAR"
             },
+            steelIsDesigned = true,
             reinforcementArea = res.astProvided,
             minReinforcementArea = minReinforcement,
             maxReinforcementArea = maxReinforcement,

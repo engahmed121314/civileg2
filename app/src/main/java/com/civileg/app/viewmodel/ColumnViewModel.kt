@@ -599,7 +599,7 @@ class ColumnViewModel @Inject constructor(
                     assessmentPending = !res.assessmentComplete,
                     calculationSteps = res.calculationSteps,
                     bbsEntries = emptyList(),
-                    boqRows = BoqEstimator.columnRows(res, h, "C1"),
+                    boqRows = BoqEstimator.columnRows(res, h, "C1", steelIsDesigned = res.steelIsDesigned, designedBasis = "designed bars, excludes laps, hooks and starter bars"),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
                 ).pdfFile
