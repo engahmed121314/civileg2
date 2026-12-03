@@ -964,6 +964,8 @@ class ECPTank : TankDesign {
         val sec5 = designTankSection("Wall midspan, horizontal (air)", false, true, full.mHzSpan, full.tHz, twPre, fcu, fy)
         var vertWater = sec2; var vertAir = sec3; var horizWater = sec4; var horizAir = sec5
         var tw = maxOf(sec2.tMm, sec3.tMm, sec4.tMm, sec5.tMm)
+        fun stage2Safe(s: StripSection) = s.asProvided >= s.asRequired - 1e-6 && s.barsPerM <= 10
+
         earth?.let { e ->
             // During-repair case (empty + earth pressure): faces swap, horizontal frame in compression.
             val sec2e = designTankSection("Wall base, earth case (air)", false, false, e.mSupport, e.nWallBase, twPre, fcu, fy)
@@ -983,7 +985,6 @@ class ECPTank : TankDesign {
 
         // The notes detail 5-10 bars/m; a section needing more than 10 bars/m is under-sized, so its
         // Stage II row fails (increase the member thickness) even when the raw areas compare safe.
-        fun stage2Safe(s: StripSection) = s.asProvided >= s.asRequired - 1e-6 && s.barsPerM <= 10
         listOf(sec1, vertWater, vertAir, horizWater, horizAir).forEach { s ->
             if (s.barsPerM > 10) warnings.add("${s.name}: ${s.barsPerM} bars/m is over the 5-10 bars/m detailing rule (the tank design notes); increase the member thickness")
         }
