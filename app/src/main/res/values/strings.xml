@@ -3533,4 +3533,5 @@
     <string name="frame_joint_not_assessed">Joint shear check not assessed: %1$s</string>
     <string name="frame_joint_quc_zero">Column shear Qu,col is taken as zero: the envelope column shear is not concurrent with the beam steel forces. Beam steel is the provided steel.</string>
     <string name="frame_joint_app_grouping">Interior, edge and corner are the app\'s own groupings, not code classes.</string>
+    <string name="frame_member_force_note">End forces in the member\'s own axes: N along the member axis (tension +), V across it.</string>
 </resources>

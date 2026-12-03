@@ -3536,4 +3536,5 @@
     <string name="frame_joint_not_assessed">قص العقدة غير مُقيَّم: %1$s</string>
     <string name="frame_joint_quc_zero">قص العمود Qu,col مأخوذ بصفر: قص العمود الأقصى غير متزامن مع قوى حديد الكمرة. حديد الكمرة هو الحديد المُوفَّر.</string>
     <string name="frame_joint_app_grouping">الداخلية والطرفية والركنية تجميعات خاصة بالتطبيق وليست تصنيفات في الكود.</string>
+    <string name="frame_member_force_note">قوى النهايات في محاور العضو نفسه: N على امتداد محور العضو (الشد موجب)، وV عمودي عليه.</string>
 </resources>
