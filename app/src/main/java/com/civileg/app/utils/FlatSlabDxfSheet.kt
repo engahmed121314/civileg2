@@ -41,6 +41,9 @@ object FlatSlabDxfSheet {
     private const val LAYER_DIM = "DIMENSIONS"
     private const val LAYER_BBS = "0_BBS_TABLE"
 
+    /** Vertical band the schedule may occupy on the sheet, in drawing units. */
+    private const val BBS_BAND = 4200.0
+
     fun typicalPanelSheet(
         input: FlatSlabInput,
         res: FlatSlabResult,
@@ -337,7 +340,9 @@ object FlatSlabDxfSheet {
         // without entries, so it carried no schedule at all. Drawing it here keeps the DXF file,
         // the PDF drawing page and the app's DXF view on one sheet.
         val bbsTop = -800.0
-        val bbsRowH = 300.0
+        // The schedule band is capped so a long schedule cannot grow the sheet without limit:
+        // rows and their text shrink together instead of the frame running off the page.
+        val bbsRowH = if (bbsEntries.isEmpty()) 300.0 else minOf(300.0, BBS_BAND / (2.0 + bbsEntries.size))
         if (bbsEntries.isNotEmpty()) drawBbsSchedule(ex, bbsEntries, planX0, bbsTop, bbsRowH)
 
         // ── Sheet frame over the full content ────────────────────────────────
@@ -366,6 +371,9 @@ object FlatSlabDxfSheet {
         top: Double,
         rowH: Double
     ) {
+        val bannerText = rowH * (210.0 / 300.0)
+        val headerText = rowH * (140.0 / 300.0)
+        val cellText = rowH * (130.0 / 300.0)
         val colWidths = doubleArrayOf(1200.0, 900.0, 900.0, 900.0, 800.0, 1600.0, 1400.0)
         val totalW = colWidths.sum()
         val headers = listOf("Member", "Bar Mark", "Dia (mm)", "Shape", "Qty", "Length/bar (mm)", "Total (kg)")
@@ -376,12 +384,12 @@ object FlatSlabDxfSheet {
             listOf(x0 to top, x0 + totalW to top, x0 + totalW to top - rowH, x0 to top - rowH),
             LAYER_BBS, closed = true
         )
-        ex.addText(x0 + 60.0, top - rowH + 45.0, "BAR BENDING SCHEDULE (BBS)", 210.0, LAYER_BBS)
+        ex.addText(x0 + 60.0, top - rowH + rowH * 0.15, "BAR BENDING SCHEDULE (BBS)", bannerText, LAYER_BBS)
 
         // Column headers
         var cx = x0
         headers.forEachIndexed { i, h ->
-            ex.addText(cx + 30.0, top - 2 * rowH + 60.0, h, 140.0, LAYER_BBS)
+            ex.addText(cx + 30.0, top - 2 * rowH + rowH * 0.20, h, headerText, LAYER_BBS)
             cx += colWidths[i]
         }
 
@@ -399,7 +407,7 @@ object FlatSlabDxfSheet {
             )
             var cellX = x0
             cells.forEachIndexed { i, cell ->
-                ex.addText(cellX + 30.0, rowBottom + 60.0, cell, 130.0, LAYER_BBS)
+                ex.addText(cellX + 30.0, rowBottom + rowH * 0.20, cell, cellText, LAYER_BBS)
                 cellX += colWidths[i]
             }
             ex.addLine2D(x0, rowBottom, x0 + totalW, rowBottom, LAYER_BBS)
@@ -423,7 +431,7 @@ object FlatSlabDxfSheet {
         ex.addText(
             x0 + 60.0, tableBottom - 260.0,
             "TOTAL STEEL WEIGHT = " + String.format(java.util.Locale.US, "%.2f", totalWeight) + " kg",
-            180.0, LAYER_BBS
+            rowH * (180.0 / 300.0), LAYER_BBS
         )
     }
 }
