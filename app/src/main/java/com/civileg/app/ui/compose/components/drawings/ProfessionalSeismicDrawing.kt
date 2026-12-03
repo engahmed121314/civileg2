@@ -48,6 +48,8 @@ fun ProfessionalSeismicDrawing(
     designCode: DesignCode = DesignCode.ECP,
     spectrumValues: List<SpectrumValue> = emptyList(),
     designPeriod: Double = 0.0,
+    /** Sd(T1) from the engine; the marker uses it instead of the nearest plotted sample. */
+    designSpectralAccel: Double? = null,
     resultSummary: DrawingResultSummary? = null,
     modifier: Modifier = Modifier
 ) {
@@ -140,12 +142,14 @@ fun ProfessionalSeismicDrawing(
             if (showForces) add("Forces")
             if (showTable) add("Table")
         }
-        drawCombinedSectionLabel(cfg.headerHeight, w, visibleSections, cfg, C.AccentCyan)
+        // The helper draws its top bracket at y - 0.6 x text, so y = headerHeight puts that
+        // line inside the header band. Shift the label one text height down to clear it.
+        drawCombinedSectionLabel(cfg.headerHeight + cfg.annotationTextSmall, w, visibleSections, cfg, C.AccentCyan)
 
         // ── Section separator & zone label: Elevation ───────────────
         if (showElevation) {
             drawSectionSeparator(elevTop, w, "ELEVATION", cfg, C.ExtensionGray, headerBg)
-            drawZoneLabel(margin, elevTop + cfg.margin, "ELEV", cfg, forceArrowColor, headerBg)
+            drawZoneLabel(margin, elevTop + cfg.margin * 1.6f, "ELEV", cfg, forceArrowColor, headerBg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -160,7 +164,7 @@ fun ProfessionalSeismicDrawing(
             // Building stick
             val bldCenterX = elevLeft + elevW * 0.35f
             val bldBase = elevTop + drawH + 10f
-            val bldTopY = elevTop + 20f
+            val bldTopY = elevTop + 40f
             val bldHeight = bldBase - bldTopY
 
             // Ground line
@@ -169,6 +173,10 @@ fun ProfessionalSeismicDrawing(
 
             // Floor levels and forces
             val floorStep = bldHeight / safeNumFloors.toFloat()
+            // Dense buildings in a short band (All mode): per-floor tags and force labels would
+            // print over each other, so only the arrows and the outline stay; the values are on
+            // the force bars and in the schedule.
+            val floorLabelsFit = floorStep >= cfg.annotationTextSmall * 1.15f
             for (i in 0..safeNumFloors) {
                 val fy = bldBase - i * floorStep
 
@@ -196,7 +204,9 @@ fun ProfessionalSeismicDrawing(
                     drawLine(forceArrowColor, Offset(arrowEndX, fy), Offset(arrowEndX - 4f, fy + 2.5f), strokeWidth = 1.5f)
 
                     // Force label
-                    drawTextAnnotated(String.format(java.util.Locale.US, "F%d=%.1f", i, fi.force), arrowEndX + 4f, fy + 3f, forceArrowColor, cfg.annotationTextSmall)
+                    if (floorLabelsFit) {
+                        drawTextAnnotated(String.format(java.util.Locale.US, "F%d=%.1f", i, fi.force), arrowEndX + 4f, fy + 3f, forceArrowColor, cfg.annotationTextSmall)
+                    }
                 }
             }
 
@@ -207,24 +217,30 @@ fun ProfessionalSeismicDrawing(
             drawLine(baseShearColor, Offset(vbStartX, bldBase), Offset(vbEndX, bldBase), strokeWidth = 2.5f)
             drawLine(baseShearColor, Offset(vbEndX, bldBase), Offset(vbEndX + 5f, bldBase - 4f), strokeWidth = 2.5f)
             drawLine(baseShearColor, Offset(vbEndX, bldBase), Offset(vbEndX + 5f, bldBase + 4f), strokeWidth = 2.5f)
-            drawTextAnnotated(String.format(java.util.Locale.US, "Vb=%.1f", safeBaseShear), vbEndX - 5f, bldBase - 8f, baseShearColor, cfg.dimTextSize, bold = true)
+            // A full text height above the base line; at -8 the label sat on the ground hatch.
+            // Right-aligned at the arrow end: left-aligned it printed over the arrow and, where the
+            // per-floor labels are kept, over the 1F tag at the same height.
+            val vbText = String.format(java.util.Locale.US, "Vb=%.1f", safeBaseShear)
+            val vbTextW = vbText.length * cfg.dimTextSize * 0.55f
+            drawTextAnnotated(vbText, vbEndX - vbTextW - 6f, bldBase - cfg.dimTextSize, baseShearColor, cfg.dimTextSize, bold = true)
 
             // Height dimension
             drawVerticalDimension(bldTopY, bldBase, bldCenterX - 40f, String.format(java.util.Locale.US, "H=%.1fm", safeHeight), dimColor, cfg.valueLabelTextSize, offset = -30f)
 
             // Floor labels
-            for (i in 1..safeNumFloors) {
-                val fy = bldBase - i * floorStep
-                drawTextAnnotated("${i}F", bldCenterX - 30f, fy + 3f, dimColor, cfg.annotationTextSmall, center = true)
+            if (floorLabelsFit) {
+                for (i in 1..safeNumFloors) {
+                    val fy = bldBase - i * floorStep
+                    drawTextAnnotated("${i}F", bldCenterX - 30f, fy + 3f, dimColor, cfg.annotationTextSmall, center = true)
+                }
             }
 
-            drawTextAnnotated("ELEVATION", elevLeft, bldBase + 18f, dimColor, cfg.dimTextSize, bold = true)
         } // end elevation view
 
         // ── Section separator & zone label: Spectrum ───────────────
         if (showSpectrum) {
             drawSectionSeparator(specTop, w, "SPECTRUM", cfg, C.ExtensionGray, headerBg)
-            drawZoneLabel(margin, specTop + cfg.margin, "SPEC", cfg, spectrumColor, headerBg)
+            drawZoneLabel(margin, specTop + cfg.margin * 1.6f, "SPEC", cfg, spectrumColor, headerBg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -234,11 +250,9 @@ fun ProfessionalSeismicDrawing(
             val specLeft = margin + 80f
             val specRight = w - margin
 
-            drawTextAnnotated("RESPONSE SPECTRUM", specLeft, specTop + 4f, dimColor, cfg.dimTextSize, bold = true)
-
             val plotLeft = specLeft + 40f
             val plotRight = specRight - 20f
-            val plotTop = specTop + 20f
+            val plotTop = specTop + 34f
             val plotBottom = specBottom - 20f
             val plotW = plotRight - plotLeft
             val plotH = plotBottom - plotTop
@@ -246,8 +260,18 @@ fun ProfessionalSeismicDrawing(
             // Axes
             drawLine(dimColor, Offset(plotLeft, plotBottom), Offset(plotRight, plotBottom), strokeWidth = 1f)
             drawLine(dimColor, Offset(plotLeft, plotTop), Offset(plotLeft, plotBottom), strokeWidth = 1f)
-            drawTextAnnotated("T (s)", plotRight - 10f, plotBottom + 14f, dimColor, cfg.valueLabelTextSize)
-            drawTextAnnotated("Sa (g)", plotLeft - 20f, plotTop + 4f, dimColor, cfg.valueLabelTextSize)
+            drawTextAnnotated("T (s)", plotRight - 10f, plotBottom + 28f, dimColor, cfg.valueLabelTextSize)
+            // Vertical axis title centered on the axis; the horizontal caption sat on the top tick
+            // label. In a short plot (All mode) even a vertical title is taller than the plot, so the
+            // caption is left out there - the SPEC badge and the tick values carry it, and the
+            // dedicated Spectrum view shows the title.
+            val saCaption = "Sa (g)"
+            val saCaptionW = saCaption.length * cfg.valueLabelTextSize * 0.55f
+            if (plotH >= saCaptionW * 1.3f) {
+                // plotLeft - 48: the right-aligned tick labels end at plotLeft - 6 and start near
+                // plotLeft - 43; the rotated glyphs reach about one text height left of this x.
+                drawTextAnnotated(saCaption, plotLeft - 48f, plotTop + plotH / 2f + saCaptionW / 2f, dimColor, cfg.valueLabelTextSize, rotation = -90f)
+            }
 
             // The curve is the calculated spectrum passed in from the screen; nothing is
             // synthesized here, so the sheet always matches the numbers on screen.
@@ -263,7 +287,10 @@ fun ProfessionalSeismicDrawing(
                 for (gi in 1..4) {
                     val gy = plotBottom - gi * plotH / 4f
                     drawLine(Color(0x22FFFFFF), Offset(plotLeft, gy), Offset(plotRight, gy), strokeWidth = 0.5f)
-                    drawTextAnnotated(String.format(java.util.Locale.US, "%.2f", maxSa * gi / 4f), plotLeft - 22f, gy + 3f, dimColor, cfg.annotationTextSmall)
+                    // Right-aligned ending left of the axis; at plotLeft - 22 left-aligned the
+                    // label crossed the axis line.
+                    val tick = String.format(java.util.Locale.US, "%.2f", maxSa * gi / 4f)
+                    drawTextAnnotated(tick, plotLeft - 6f - tick.length * cfg.annotationTextSmall * 0.55f, gy + 3f, dimColor, cfg.annotationTextSmall)
                 }
                 for (gi in 1..4) {
                     val gx = plotLeft + gi * plotW / 4f
@@ -282,7 +309,7 @@ fun ProfessionalSeismicDrawing(
 
                 // Design point at the fundamental period the calculation used
                 val designSa = if (designPeriod > 0.0 && designPeriod <= maxT) {
-                    values.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
+                    designSpectralAccel ?: (values.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0)
                 } else 0.0
                 if (designSa > 0.0) {
                     val dpX = tx(designPeriod)
@@ -302,7 +329,7 @@ fun ProfessionalSeismicDrawing(
         // ── Section separator & zone label: Forces ────────────────
         if (showForces) {
             drawSectionSeparator(barTop, w, "FORCES", cfg, C.ExtensionGray, headerBg)
-            drawZoneLabel(margin, barTop + cfg.margin, "F-DIST", cfg, barColor, headerBg)
+            drawZoneLabel(margin, barTop + cfg.margin * 1.6f, "F-DIST", cfg, barColor, headerBg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -313,8 +340,6 @@ fun ProfessionalSeismicDrawing(
                 val barLeft = margin + 80f
                 val barRight = w - margin
                 val barW = barRight - barLeft
-
-                drawTextAnnotated("FORCE DISTRIBUTION", barLeft, barTop + 2f, dimColor, cfg.valueLabelTextSize, bold = true)
 
                 val chartLeft = barLeft + 30f
                 val chartRight = barRight - 20f
@@ -341,10 +366,23 @@ fun ProfessionalSeismicDrawing(
             }
         } // end bar chart
 
+        // ── Title block geometry (also the space the results table must avoid) ──
+        // Compact title block drawn here: the shared block printed its labels over its values at this
+        // width, and a 1:100 scale does not apply to a stick model.
+        // Sized from the text, not from the shared block size, so the lines stay inside the frame.
+        val tbSize = cfg.annotationTextSmall
+        val tbLine = tbSize * 1.45f
+        val tbW = maxOf(cfg.titleBlockWidth, tbSize * 0.62f * 16f + 12f)
+        val tbH = tbLine * 3f + 8f
+        val tbX = w - tbW - cfg.margin
+        // Spectrum-only: the bottom right corner holds the T axis tick and label, so the block
+        // moves to the empty top right corner of the plot.
+        val tbY = if (viewMode == 2) specTop + cfg.margin else h - tbH - cfg.margin
+
         // ── Section separator & zone label: Table ──────────────────
         if (showTable) {
             drawSectionSeparator(tblTop, w, "RESULTS", cfg, C.ExtensionGray, headerBg)
-            drawZoneLabel(margin, tblTop + cfg.margin, "TABLE", cfg, C.DimensionWhite, headerBg)
+            drawZoneLabel(margin, tblTop + cfg.margin * 1.6f, "TABLE", cfg, C.DimensionWhite, headerBg)
         }
 
         // ══════════════════════════════════════════════════════════
@@ -353,7 +391,8 @@ fun ProfessionalSeismicDrawing(
         if (showTable) {
             val tblLeft = margin
             // Keep the table clear of the title block / result strip at the bottom-right.
-            val tblWidth = (w - cfg.titleBlockWidth - 3 * margin).coerceAtLeast(w * 0.45f)
+            // Reserve the block's real (text-sized) width, not the shared config's smaller one.
+            val tblWidth = (w - tbW - 3 * margin).coerceAtLeast(w * 0.45f)
             val headers = listOf("Parameter", "Value")
             val colWidths = listOf(tblWidth * 0.55f, tblWidth * 0.45f)
             val loc = java.util.Locale.US
@@ -378,12 +417,17 @@ fun ProfessionalSeismicDrawing(
                 listOf("Building Height", String.format(loc, "%.1f m", safeHeight)),
                 listOf("Number of Floors", "$safeNumFloors")
             )
+            // The RESULTS separator pill and the TABLE badge hang below tblTop; the table body
+            // starts clear of both or the badge prints over the first rows and the pill over "Value".
+            val tableBodyTop = tblTop + cfg.margin * 1.6f + (cfg.annotationTextSmall * 1.5f + cfg.margin * 0.2f) + cfg.margin * 0.5f
             // Fit the rows into the space left below the table top instead of overflowing.
-            val availH = (h - margin - tblTop - cfg.tableHeaderHeight).coerceAtLeast(rows.size * 8f)
-            val fitRowH = minOf(cfg.tableRowHeight, availH / rows.size)
+            val availH = (h - margin - tableBodyTop - cfg.tableHeaderHeight).coerceAtLeast(rows.size * 8f)
+            // Row height floor: below ~1.45 x the smallest annotation text the cell text is
+            // unreadable. Prefer a slight overflow over text nobody can read.
+            val fitRowH = minOf(cfg.tableRowHeight, availH / rows.size).coerceAtLeast(cfg.annotationTextSmall * 1.45f)
 
             drawReinforcementTable(
-                x = tblLeft, y = tblTop,
+                x = tblLeft, y = tableBodyTop,
                 colWidths = colWidths,
                 headers = headers,
                 rows = rows,
@@ -392,23 +436,15 @@ fun ProfessionalSeismicDrawing(
                 headerBg = tableHeaderBg,
                 altRowBg = Color(0x1AFFFFFF),
                 textColor = textColor,
-                textSize = minOf(cfg.dimTextSize, fitRowH * 0.7f)
+                textSize = minOf(cfg.dimTextSize, fitRowH * 0.7f).coerceAtLeast(cfg.annotationTextSmall)
             )
         } // end results table
 
-        // ── Responsive title block ────────────────────────────────
-        drawSheetAnnotations(
-            w - cfg.titleBlockWidth - cfg.margin,
-            h - cfg.titleBlockHeight - cfg.margin,
-            cfg,
-            resultSummary
-        )
-        drawResponsiveTitleBlock(
-            w - cfg.titleBlockWidth - cfg.margin,
-            h - cfg.titleBlockHeight - cfg.margin,
-            cfg,
-            "CivilEG", "Seismic Detail", "1:100", "S-001", codeLabel,
-            C.DimensionWhite, C.ExtensionGray
-        )
+        // ── Responsive title block (geometry computed above, next to the table layout) ──
+        drawRect(C.ExtensionGray, Offset(tbX, tbY), Size(tbW, tbH), style = Stroke(width = 1f))
+        // Three short lines inside the block; the code name is already in the sheet header.
+        drawTextAnnotated("CivilEG  S-001", tbX + 6f, tbY + tbLine * 1f, C.DimensionWhite, tbSize, bold = true)
+        drawTextAnnotated("Seismic Detail", tbX + 6f, tbY + tbLine * 2f, C.DimensionWhite, tbSize)
+        drawTextAnnotated("Not to scale", tbX + 6f, tbY + tbLine * 3f, C.ExtensionGray, tbSize)
     }
 }
