@@ -5,6 +5,7 @@ import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import kotlin.math.sqrt
 
 /**
  * Unit tests for ECPStaircase — ECP 203-2020 staircase design engine.
@@ -364,5 +365,42 @@ class ECPStaircaseTest {
         assertEquals(3.0, narrower.analysisSpanM, 1e-9)
         assertEquals(3000.0, narrower.adoptedRunMm, 1e-9)
         assertTrue(narrower.codeNotes.any { it.contains("Adopted discrete run") })
+    }
+
+    // ═════════════════════════════════════════════════════════════
+    // 10. Shear stress limit q_umax = min(0.70√(fcu/γc), 4.4) — Eq. 4-27
+    // ═════════════════════════════════════════════════════════════
+
+    @Test
+    fun `q_umax takes the 4_4 MPa absolute cap at fcu 60`() {
+        // Eq. 4-27: 0.70·√(60/1.5) = 0.70·√40 = 4.4272 MPa, above the 4.4 MPa absolute cap,
+        // so q_umax = 4.4 MPa and the capacity is 4.4 N/mm² × 1000 mm × d / 1000 = 4.4·d kN/m.
+        // Table 4-3 gives 4.40 for fcu 60.
+        val result = stair.designStaircase(defaultInput(fcu = 60.0))
+        val row = result.safetyChecks.single { it.name == "Shear Capacity" }
+        assertEquals(4.4272, 0.7 * sqrt(60.0 / 1.5), 1e-4)
+        assertEquals(4.4 * result.effectiveDepth, row.limit, 1e-6)
+        assertTrue(
+            "the cap must pull the limit below the uncapped formula: ${row.limit}",
+            row.limit < 0.7 * sqrt(60.0 / 1.5) * result.effectiveDepth
+        )
+        assertTrue(
+            "the binding cap is stated in the notes",
+            result.codeNotes.any { it.contains("4.4 MPa absolute cap") }
+        )
+    }
+
+    @Test
+    fun `q_umax follows Eq 4-27 uncapped at fcu 25 and 50`() {
+        // 0.70·√(25/1.5) = 2.8577 MPa and 0.70·√(50/1.5) = 4.0415 MPa, both below the cap.
+        listOf(25.0 to 2.8577, 50.0 to 4.0415).forEach { (fcu, q) ->
+            val result = stair.designStaircase(defaultInput(fcu = fcu))
+            val row = result.safetyChecks.single { it.name == "Shear Capacity" }
+            assertEquals("q_umax at fcu $fcu", q * result.effectiveDepth, row.limit, 1e-3)
+            assertFalse(
+                "no cap note at fcu $fcu",
+                result.codeNotes.any { it.contains("4.4 MPa absolute cap") }
+            )
+        }
     }
 }

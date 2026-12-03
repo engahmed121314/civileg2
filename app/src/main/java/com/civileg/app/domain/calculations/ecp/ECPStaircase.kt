@@ -28,6 +28,7 @@ class ECPStaircase : StaircaseDesign {
         private const val GAMMA_S = 1.15      // معامل أمان الحديد
         private const val GAMMA_G = 1.4       // معامل حمل الميت
         private const val GAMMA_Q = 1.6       // معامل حمل الحي
+        private const val Q_UMAX_CAP_MPA = 4.4  // N/mm² — الحد الأقصى المطلق لإجهاد القص q_umax (ECP 203-2025 معادلة 4-27 وجدول 4-3)
         private const val COVER_INTERIOR = 25.0  // mm - ECP 203-2025 جدول 21-2 (كربنة، عناصر داخلية محمية من الأمطار، مطبوع 2-32)
         private const val COVER_EXTERIOR = 40.0  // mm - جدول 21-2 (دورات بلل وجفاف، مطبوع 2-32) — غير مستعمل: ليس مدخلاً
         const val MIN_WAIST = 120.0     // mm - أقل سماكة عملية للبلاطة (افتراض عملي، ليس بند كود)
@@ -410,15 +411,23 @@ class ECPStaircase : StaircaseDesign {
         val Vu = adjustedShear * 1000.0
         val qcu = 0.16 * sqrt(input.fcu / GAMMA_C)  // ECP 203-2025 Eq. 4-29 (printed 4-19): uncracked slab concrete shear stress
         val concreteShearCapacity = qcu * b * d / 1000.0
-        val maxShearStress = 0.7 * sqrt(input.fcu / GAMMA_C)  // ECP 203-2025 Eq. 4-27 (printed 4-18)
+        // ECP 203-2025 Eq. 4-27: q_umax = 0.70·√(fcu/γc) with an absolute cap of 4.4 N/mm²
+        // (Table 4-3 tabulates the capped value: 4.04 at fcu 50, 4.40 at fcu 60). The cap binds
+        // once 0.70·√(fcu/γc) > 4.4, i.e. above fcu ≈ 59.3 N/mm², where the formula alone would
+        // overstate the limit; the min() is part of the equation, not an extra rule.
+        val qUmaxFromFcu = 0.7 * sqrt(input.fcu / GAMMA_C)
+        val maxShearStress = min(qUmaxFromFcu, Q_UMAX_CAP_MPA)
         val maxShearCapacity = maxShearStress * b * d / 1000.0
+        if (qUmaxFromFcu > Q_UMAX_CAP_MPA) {
+            codeNotes.add("q_umax from Eq. 4-27 = ${String.format("%.2f", qUmaxFromFcu)} MPa is above the 4.4 MPa absolute cap, so 4.40 MPa governs (Table 4-3)")
+        }
 
         val shearSafe = (Vu / 1000.0) <= maxShearCapacity
         safetyChecks.add(StairSafetyCheck(
             name = "Shear Capacity",
             value = adjustedShear, limit = maxShearCapacity, unit = "kN/m",
             isSafe = shearSafe,
-            description = "ECP 203-2025 Eq. 4-27 (printed 4-18): q_umax = 0.70·√(fcu/γc)"
+            description = "ECP 203-2025 Eq. 4-27: q_umax = min(0.70·√(fcu/γc), 4.4) = ${String.format("%.2f", maxShearStress)} MPa"
         ))
 
         val requiredStirrups: String
