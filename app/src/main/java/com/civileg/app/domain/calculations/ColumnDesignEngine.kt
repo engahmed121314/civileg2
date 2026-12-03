@@ -243,6 +243,7 @@ object ColumnDesignEngine {
         val MdesOut_Nmm = MdesOut * 1e6
 
         var ecpPmSafe = true
+        var ecpAxialInDomain = true
         val reinf = when (code) {
             DesignCode.ECP -> {
                 // Steel from the P-M interaction of the section at the design moments (ECP 203-2025
@@ -252,6 +253,8 @@ object ColumnDesignEngine {
                 val ecpPm = com.civileg.app.domain.calculations.ecp.ECPColumn().calculateReinforcement(
                     fcu, fy, b, t, Pu, MdesIn, MdesOut, LoadCombination.DEAD_LIVE)
                 ecpPmSafe = ecpPm.isSafe
+                // ECPColumn lists the Eq 4-12-a note only when e <= max(0.05 t, 20 mm); the same domain gates the equation text below.
+                ecpAxialInDomain = ecpPm.codeNotes.contains(com.civileg.app.domain.entities.CodeReference.ECP.COLUMN_AXIAL)
                 val asReqCalc = ecpPm.astRequired
                 // ECP 203-2025 p.6-55 (PDF 246). ASSUMPTION: required concrete area = Ag (no calculated area in app).
                 val asMinECP = EcpColumnRules.minSteelArea(ag, ag, classification == "Long", lambdaB = lambdaMax)
@@ -309,7 +312,7 @@ object ColumnDesignEngine {
             stepNum, "Reinforcement Design",
             codeReference = when(code) { DesignCode.ECP -> "ECP 203 §7-9"; DesignCode.ACI -> "ACI 318 §10.6"; else -> "SBC 304" },
             formula = when(code) {
-                DesignCode.ECP -> "As from P-M interaction at (Pu, Mdes); Pu0 = 0.35*fcu*(Ag-As) + 0.67*fy*As (Eq 4-12-a)"
+                DesignCode.ECP -> if (ecpAxialInDomain) "As from P-M interaction at (Pu, Mdes); Pu0 = 0.35*fcu*(Ag-As) + 0.67*fy*As (Eq 4-12-a)" else "As from P-M interaction at (Pu, Mdes); e > max(0.05t, 20 mm): the axial formula does not apply"
                 else -> "As = (Pu/(phi*alpha) - 0.85*f'c*Ag) / (f'y - 0.85*f'c)"
             },
             formulaWithValues = "As_req = ${String.format("%.1f", AsReq)} mm^2\n" +

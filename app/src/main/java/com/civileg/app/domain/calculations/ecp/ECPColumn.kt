@@ -156,7 +156,7 @@ class ECPColumn : ColumnDesign {
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnings.add("Minimum reinforcement governs")
         }
-        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${"%.1f".format(designEccentricity)} mm)")
+        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${"%.1f".format(designEccentricity)} mm): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
@@ -220,7 +220,8 @@ class ECPColumn : ColumnDesign {
         val utilizationRatio = if (momentIsMarker && axialUtilization > 1.0) axialUtilization else max(axialUtilization, momentUtilization)
         
         // ملاحظات الكود
-        codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
+        // Eq 4-12-a (and its note) is listed only where it applies: e <= max(0.05 t, 20 mm).
+        if (axialOnly) codeNotes.add(CodeReference.ECP.COLUMN_AXIAL)
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MIN)
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MAX)
         codeNotes.add(CodeReference.ECP.COLUMN_COVER)
