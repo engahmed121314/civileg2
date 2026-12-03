@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.detailing.SlabBarDetailing
+
 /**
  * Sample sheets checked by [DxfLayoutLintTest]. One entry per generated drawing.
  *
@@ -46,6 +48,20 @@ object DxfLintCases {
         // ECP with a Ø40 main bar over the stock: no lapped schedule, the no-lap warning prints under the shape.
         LintCase("slab sheet ECP 14.0 m oversize bar no-lap warning") {
             ElementDxfDrawings.slabSheet("SLAB S4", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
+        },
+        // Scheduled path: the shared slab helper's lists drive the panel (stock split + 1.3 lb lap on the
+        // 14 m mark, half the bottom bars cranked at 45 deg), one schedule row per piece.
+        LintCase("slab sheet scheduled ECP laps and cranks") {
+            ElementDxfDrawings.slabSheet("SLAB S5", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
+                SlabBarDetailing.Group("1", 12, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, clearSpanMm = 13960.0, crankRiseMm = 98.0, crankFraction = 0.5, barSpacingMm = 150.0),
+                SlabBarDetailing.Group("2", 10, 70, SlabBarDetailing.Role.BOTTOM, 4960.0, clearSpanMm = 4960.0, crankRiseMm = 100.0, crankFraction = 0.5, barSpacingMm = 200.0)
+            ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
+        },
+        // Scheduled path with an oversize ECP bar: geometric cut and the no-lap warning, no lapped pieces.
+        LintCase("slab sheet scheduled ECP oversize no-lap warning") {
+            ElementDxfDrawings.slabSheet("SLAB S6", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0, slabGroups = listOf(
+                SlabBarDetailing.Group("1", 40, 34, SlabBarDetailing.Role.BOTTOM, 13960.0, barSpacingMm = 150.0)
+            ), slabCtx = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.ECP, 30.0, 400.0))
         }
     )
 
