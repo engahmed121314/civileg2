@@ -133,8 +133,8 @@
     <string name="axial_load_label">Axial Load (Pu):</string>
     <string name="moment_x_label">Moment X:</string>
     <string name="moment_y_label">Moment Y:</string>
-    <string name="span_x_label">Span Lx (m):</string>
-    <string name="span_y_label">Span Ly (m):</string>
+    <string name="span_x_label">Span Lx, centre-to-centre (m):</string>
+    <string name="span_y_label">Span Ly, centre-to-centre (m):</string>
     <string name="thickness_label">Thickness (t):</string>
     <string name="bottom_reinforcement">Bottom Reinforcement</string>
     <string name="top_reinforcement">Top Reinforcement</string>

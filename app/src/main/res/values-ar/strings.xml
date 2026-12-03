@@ -130,8 +130,8 @@
     <string name="axial_load_label">الحمل المحوري (Pu):</string>
     <string name="moment_x_label">عزم X:</string>
     <string name="moment_y_label">عزم Y:</string>
-    <string name="span_x_label">البحر Lx (m):</string>
-    <string name="span_y_label">البحر Ly (m):</string>
+    <string name="span_x_label">البحر Lx محور لمحور (م):</string>
+    <string name="span_y_label">البحر Ly محور لمحور (م):</string>
     <string name="thickness_label">السمك (t):</string>
     <string name="bottom_reinforcement">تسليح سفلي</string>
     <string name="top_reinforcement">تسليح علوي</string>
