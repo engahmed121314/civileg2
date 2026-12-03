@@ -2087,8 +2087,8 @@ private fun SlendernessCard(
                     continue
                 }
                 if (c.exemptSmallAxial) {
-                    AppText(stringResource(R.string.frame_slender_exempt), fontSize = 12.sp)
-                    continue
+                    AppText(stringResource(R.string.frame_slender_exempt), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    if (c.hoMm <= 0.0) continue   // lambda could not be formed; the exemption still stands
                 }
                 AppText(stringResource(R.string.frame_slender_ho_alpha_fmt, c.hoMm, c.alphaI, c.alphaJ), fontSize = 12.sp)
                 AppText(
@@ -2099,7 +2099,7 @@ private fun SlendernessCard(
                     fontSize = 12.sp
                 )
                 AppText(stringResource(R.string.frame_slender_lambda_fmt, c.heMm, c.tMm, c.lambda, c.shortLimit, c.maxLimit), fontSize = 12.sp)
-                when (c.slendernessClass) {
+                when (if (c.exemptSmallAxial) null else c.slendernessClass) {
                     SlendernessClass.Short -> AppText(stringResource(R.string.frame_slender_short), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                     SlendernessClass.Slender -> AppText(stringResource(R.string.frame_slender_slender), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
                     SlendernessClass.NotPermitted -> AppText(stringResource(R.string.frame_slender_not_permitted), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
