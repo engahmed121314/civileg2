@@ -3367,6 +3367,12 @@
     <string name="raft_thickness">السمك (مم)</string>
     <string name="raft_soil">تحمل التربة (kPa)</string>
     <string name="raft_cover_optional">الغطاء (اختياري)</string>
+    <string name="raft_esoil_optional">معامل التربة Esoil (MPa، اختياري)</string>
+    <string name="raft_subgrade_optional">معامل الرد K (kN/m3، اختياري)</string>
+    <string name="raft_rigidity_not_rigid">غير جاسئة: شرطا 6-7-3-2 غير متحققين</string>
+    <string name="raft_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
+    <string name="raft_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
+    <string name="raft_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>
     <string name="raft_columns_hint">الأعمدة: الإحداثيات من الركن السفلي الأيسر. Pu حمل مُعامَل، Ps حمل خدمة (kN)</string>
     <string name="raft_remove">حذف</string>
     <string name="raft_add_column">إضافة عمود</string>

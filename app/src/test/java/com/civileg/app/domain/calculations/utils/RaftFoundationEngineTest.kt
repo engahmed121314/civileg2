@@ -18,6 +18,14 @@ import org.junit.Test
  *   centre-line moment 200 kN.m (no ECP raft clause for the moment section is read; the centre line is the larger moment).
  * One-way shear at d + c/2 = 0.54 + 0.2 = 0.74 m (ECP d = 600 - 50 - 10 = 540): V(1.74) = 400 x 1.74 - 1200 = -504 kN.
  * Punching, d = 600 - 50 - 20 = 530, interior: critical box 930 x 930, bo = 3720, net = 1200 - 133.33 x 0.8649 = 1084.7 kN, 0.5502 MPa.
+ *
+ * ECP 203-2025 6-7-3-2 rigidity, same raft (B 6000, L 3000, h 600, fcu 25): Ec = 4400 sqrt(25) = 22000 MPa.
+ *   x direction (strip length B, width L): I_B = (3000 x 600^3 / 12) / 6000 = 9.0e6 mm3, Kr = 22000 x 9.0e6 / (Esoil x 3000^3) = 7.333 / Esoil.
+ *   y direction (strip length L, width B): I_B = (6000 x 600^3 / 12) / 3000 = 3.6e7 mm3, Kr = 22000 x 3.6e7 / (Esoil x 6000^3) = 3.667 / Esoil.
+ *   Esoil 5: Kr 1.467 / 0.733, both >= 0.5. Esoil 10: 0.733 / 0.367, condition (a) fails. Esoil 20: 0.367 / 0.183, fails.
+ *   beta = (K x 1000 x b / (4 Ec I))^(1/4) is the same in both directions here (3/(4 x 1.188e9) = 6/(4 x 2.376e9) = 6.313e-10):
+ *   K 20000 kN/m3: beta = (2e7 x 6.313e-10)^(1/4) = 0.3352 1/m, 1.75/beta = 5221 mm > mean column spacing 4000 mm (one line in y): condition (b) met.
+ *   K 200000 kN/m3: beta = 0.5961 1/m, 1.75/beta = 2936 mm < 4000 mm: condition (b) fails.
  */
 class RaftFoundationEngineTest {
     private fun cols(pu: Double = 1200.0, ps: Double = 800.0) = listOf(
@@ -111,5 +119,51 @@ class RaftFoundationEngineTest {
         assertEquals(2, lines.size)
         assertEquals(1050.0, lines[0], 1e-9)
         assertEquals(4950.0, lines[1], 1e-9)
+    }
+
+    private fun ecp(esoil: Double? = null, k: Double? = null) =
+        RaftFoundationEngine.design(input(DesignCode.ECP).copy(esoilMpa = esoil, subgradeKnM3 = k))
+
+    @Test fun ecpKrNeedsBothDirectionsAndSpacingAloneCanMakeItRigid() {
+        val a = ecp(5.0)
+        assertEquals(1.467, a.rigidity.krX!!, 0.005)
+        assertEquals(0.733, a.rigidity.krY!!, 0.005)
+        assertEquals(RaftFoundationEngine.RigidStatus.RIGID, a.rigidity.status)
+        assertEquals(a.checksOk, a.isSafe)
+        // Kr fails (0.733 / 0.367) and K is blank: the check stays open with an input prompt, never SAFE
+        val b = ecp(10.0)
+        assertEquals(false, b.rigidity.krOk)
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_ASSESSED, b.rigidity.status)
+        assertFalse(b.isSafe); assertTrue(b.rigidity.needsK)
+        // condition (b) alone: K 20000 gives 1.75/beta = 5221 > 4000
+        val c = ecp(10.0, 20000.0)
+        assertEquals(0.3352, c.rigidity.beta!!, 0.0005)
+        assertEquals(5221.0, c.rigidity.spacingLimitMm!!, 5.0)
+        assertEquals(4000.0, c.rigidity.meanSpacingMm!!, 1e-9)
+        assertEquals(RaftFoundationEngine.RigidStatus.RIGID, c.rigidity.status)
+    }
+
+    @Test fun ecpNotRigidNeedsBothConditionsToFailAndBlankInputsPrompt() {
+        val n = ecp(20.0, 200000.0)
+        assertEquals(2936.0, n.rigidity.spacingLimitMm!!, 5.0)
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_RIGID, n.rigidity.status)
+        assertFalse(n.isSafe); assertTrue(n.checksOk)
+        val none = ecp()
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_ASSESSED, none.rigidity.status)
+        assertFalse(none.isSafe); assertTrue(none.checksOk)
+        // K alone can settle it: 5221 > 4000 is condition (b)
+        assertEquals(RaftFoundationEngine.RigidStatus.RIGID, ecp(null, 20000.0).rigidity.status)
+    }
+
+    @Test fun aKnownNumericFailureOutranksRigidity() {
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP, cols(ps = 3000.0)).copy(esoilMpa = 5.0))
+        assertFalse(r.checksOk); assertFalse(r.isSafe)
+    }
+
+    @Test fun otherCodesAreNotGatedAndCarryNoRigidityNote() {
+        val r = RaftFoundationEngine.design(input(DesignCode.SBC))
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
+        assertEquals(r.checksOk, r.isSafe)
+        assertTrue(r.notes.none { it.startsWith("Rigidity (ECP") })
     }
 }
