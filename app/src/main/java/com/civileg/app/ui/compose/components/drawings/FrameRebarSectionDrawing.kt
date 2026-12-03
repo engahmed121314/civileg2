@@ -17,7 +17,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.civileg.app.R
 import com.civileg.app.domain.entities.ConcreteMemberDesignResult
-import com.civileg.app.domain.entities.FrameMemberType
 import kotlin.math.min
 
 private object RebarSectionColors {
@@ -38,47 +37,29 @@ fun FrameRebarSectionDrawing(
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
-    val isColumn = result.memberType == FrameMemberType.Column
     val barDia = result.barDia.takeIf { it > 0.0 }?.toInt() ?: 16
     val tieDia = result.stirrupDia.takeIf { it > 0.0 }?.toInt() ?: 8
     val tieSpacing = result.stirrupSpacing.takeIf { it > 0.0 }?.toInt() ?: 150
-    val totalBars = if (isColumn) {
-        maxOf(result.numBarsTop, result.numBarsBot)
-    } else {
-        result.numBarsTop + result.numBarsBot
-    }
-    val callout = if (isColumn) {
-        stringResource(
-            R.string.frame_rebar_column_format,
-            totalBars,
-            barDia,
-            tieDia,
-            tieSpacing
-        )
-    } else {
-        val mainBars = stringResource(
-            R.string.frame_rebar_beam_bot_top_format,
-            result.numBarsBot,
-            barDia,
-            result.numBarsTop,
-            barDia
-        )
-        val stirrups = stringResource(
-            R.string.frame_rebar_beam_stirrup_format,
-            tieDia,
-            tieSpacing
-        )
-        "$mainBars $stirrups"
-    }
+    val mainBars = stringResource(
+        R.string.frame_rebar_beam_bot_top_format,
+        result.numBarsBot,
+        barDia,
+        result.numBarsTop,
+        barDia
+    )
+    val stirrups = stringResource(
+        R.string.frame_rebar_beam_stirrup_format,
+        tieDia,
+        tieSpacing
+    )
+    val callout = "$mainBars $stirrups"
 
     Canvas(modifier = modifier) {
         // Too small to draw truthfully: omit rather than distort geometry.
         if (isDegenerateForDrawing()) return@Canvas
         drawRebarSection(
             result = result,
-            isColumn = isColumn,
             barDia = barDia,
-            totalBars = totalBars,
             callout = callout,
             textMeasurer = textMeasurer
         )
@@ -87,9 +68,7 @@ fun FrameRebarSectionDrawing(
 
 private fun DrawScope.drawRebarSection(
     result: ConcreteMemberDesignResult,
-    isColumn: Boolean,
     barDia: Int,
-    totalBars: Int,
     callout: String,
     textMeasurer: TextMeasurer
 ) {
@@ -136,52 +115,24 @@ private fun DrawScope.drawRebarSection(
     val barTop = top + barInset
     val barBottom = top + drawHeight - barInset
 
-    if (isColumn) {
-        val positions = mutableListOf(
-            Offset(barLeft, barTop),
-            Offset(barRight, barTop),
-            Offset(barLeft, barBottom),
-            Offset(barRight, barBottom)
-        )
-        val remaining = (totalBars - 4).coerceAtLeast(0)
-        if (remaining > 0) {
-            val alongTop = (remaining + 1) / 2
-            val alongBottom = remaining - alongTop
-            for (index in 1..alongTop) {
-                positions.add(
-                    Offset(barLeft + (barRight - barLeft) * index / (alongTop + 1), barTop)
-                )
-            }
-            for (index in 1..alongBottom) {
-                positions.add(
-                    Offset(barLeft + (barRight - barLeft) * index / (alongBottom + 1), barBottom)
-                )
-            }
-        }
-        positions.take(totalBars).forEach { center ->
-            drawCircle(RebarSectionColors.BottomBarOutline, barRadius + 1.5f, center)
-            drawCircle(RebarSectionColors.BottomBar, barRadius, center)
-        }
-    } else {
-        drawBarRow(
-            count = result.numBarsBot,
-            xStart = barLeft,
-            xEnd = barRight,
-            y = barBottom,
-            radius = barRadius,
-            fill = RebarSectionColors.BottomBar,
-            outline = RebarSectionColors.BottomBarOutline
-        )
-        drawBarRow(
-            count = result.numBarsTop,
-            xStart = barLeft,
-            xEnd = barRight,
-            y = barTop,
-            radius = barRadius,
-            fill = RebarSectionColors.TopBar,
-            outline = RebarSectionColors.TopBarOutline
-        )
-    }
+    drawBarRow(
+        count = result.numBarsBot,
+        xStart = barLeft,
+        xEnd = barRight,
+        y = barBottom,
+        radius = barRadius,
+        fill = RebarSectionColors.BottomBar,
+        outline = RebarSectionColors.BottomBarOutline
+    )
+    drawBarRow(
+        count = result.numBarsTop,
+        xStart = barLeft,
+        xEnd = barRight,
+        y = barTop,
+        radius = barRadius,
+        fill = RebarSectionColors.TopBar,
+        outline = RebarSectionColors.TopBarOutline
+    )
 
     drawWidthDimension(left, left + drawWidth, top + drawHeight, widthMm, textMeasurer)
     drawDepthDimension(left + drawWidth, top, top + drawHeight, depthMm, textMeasurer)

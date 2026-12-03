@@ -630,13 +630,6 @@ private fun DrawScope.drawColumnSection(
     val colD = cs?.depth?.toInt() ?: 300
     val cover = cs?.cover?.toInt() ?: 40
 
-    val designRes = result?.concreteDesignResults?.firstOrNull { it.memberId == member?.id }
-    val numBarsBot = designRes?.numBarsBot?.takeIf { it > 0 } ?: 4
-    val numBarsTop = designRes?.numBarsTop?.takeIf { it > 0 } ?: 2
-    val numBars = maxOf(numBarsBot, numBarsTop)
-    val barDia = designRes?.barDia?.takeIf { it > 0 }?.toInt() ?: 16
-    val tieDia = designRes?.stirrupDia?.takeIf { it > 0 }?.toInt() ?: 8
-    val stirrupSpacing = designRes?.stirrupSpacing?.takeIf { it > 0 }?.toInt() ?: 150
 
     val maxMm = maxOf(colW, colD)
     val sectionSize = 220f
@@ -666,41 +659,6 @@ private fun DrawScope.drawColumnSection(
         style = Stroke(width = 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
     )
 
-    // Stirrup
-    val tieInset = coverInset + 4f
-    drawRect(
-        Color(0xFF4CAF50),
-        Offset(left + tieInset, top + tieInset),
-        Size(drawW - 2 * tieInset, drawH - 2 * tieInset),
-        style = Stroke(width = 2f)
-    )
-
-    val barR = (barDia.toFloat() / maxMm.toFloat() * sectionSize * 0.5f).coerceIn(3.5f, 8f)
-    val barPositions = mutableListOf<Offset>()
-    barPositions.add(Offset(left + coverInset + 8f, top + coverInset + 8f))
-    barPositions.add(Offset(left + drawW - coverInset - 8f, top + coverInset + 8f))
-    barPositions.add(Offset(left + coverInset + 8f, top + drawH - coverInset - 8f))
-    barPositions.add(Offset(left + drawW - coverInset - 8f, top + drawH - coverInset - 8f))
-    val remaining = (numBars - 4).coerceAtLeast(0)
-    if (remaining > 0) {
-        val alongW = maxOf(1, remaining / 2)
-        val alongH = remaining - alongW
-        for (i in 1..alongW) {
-            val x = left + drawW * (i.toFloat() / (alongW + 1))
-            barPositions.add(Offset(x, top + coverInset + 8f))
-            barPositions.add(Offset(x, top + drawH - coverInset - 8f))
-        }
-        for (i in 1..alongH) {
-            val y = top + drawH * (i.toFloat() / (alongH + 1))
-            barPositions.add(Offset(left + coverInset + 8f, y))
-            barPositions.add(Offset(left + drawW - coverInset - 8f, y))
-        }
-    }
-    barPositions.take(numBars).forEach { p ->
-        drawCircle(Color(0xFF1565C0), barR + 2f, p)
-        drawCircle(Color(0xFF42A5F5), barR, p)
-    }
-
     // Dimensions
     val dimColor = Color(0xFF8E24AA)
     val dimPaint = android.graphics.Paint().apply {
@@ -725,19 +683,9 @@ private fun DrawScope.drawColumnSection(
         color = Color(0xFF333333).toArgb(); textSize = 16f; isFakeBoldText = true; textAlign = android.graphics.Paint.Align.CENTER
     }
     drawContext.canvas.nativeCanvas.drawText(
-        context.getString(R.string.frame_rebar_column_format, numBars, barDia, tieDia, stirrupSpacing),
+        context.getString(R.string.frame_column_not_designed_drawing),
         cx, top + drawH + 35f, labelPaint
     )
-
-    designRes?.let { dr ->
-        val asProvText = context.getString(R.string.frame_provided_req_format, dr.asProvided, dr.asRequired)
-        drawContext.canvas.nativeCanvas.drawText(
-            asProvText,
-            cx, top + drawH + 55f, android.graphics.Paint().apply {
-                color = Color(0xFF666666).toArgb(); textSize = 13f; textAlign = android.graphics.Paint.Align.CENTER
-            }
-        )
-    }
 }
 
 // Draw beam cross section with reinforcement — uses ACTUAL member section & design result

@@ -3431,4 +3431,6 @@
     <string name="trial_remaining_line">Free version: %1$d PDF reports and %2$d DXF drawings left today</string>
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_open">Open</string>
+    <string name="frame_column_not_designed">Column design is not performed on this page. Forces only; no reinforcement or safety check is shown.</string>
+    <string name="frame_column_not_designed_drawing">Column design not performed: section only</string>
 </resources>

@@ -3434,4 +3434,6 @@
     <string name="trial_remaining_line">النسخة المجانية: متبقي النهارده %1$d تقارير PDF و%2$d رسومات DXF</string>
     <string name="settings_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_privacy_policy_open">فتح</string>
+    <string name="frame_column_not_designed">لا يُجرى تصميم الأعمدة في هذه الصفحة. تُعرض القوى فقط، دون تسليح أو فحص أمان.</string>
+    <string name="frame_column_not_designed_drawing">لم يُجرَ تصميم العمود: القطاع فقط</string>
 </resources>
