@@ -394,7 +394,7 @@ fun ShearWallScreen(
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            DesignResultRow("Ties spacing s0", "${be.spacing} mm")
+                            DesignResultRow("Ties spacing s0 (upper bound - tie dia not clause-defined)", "${be.spacing} mm")
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
