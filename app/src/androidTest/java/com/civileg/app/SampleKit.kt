@@ -117,14 +117,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     @Volatile var last = ""
     fun scrollTo(m: SemanticsMatcher) {
         last = "scrollTo " + m.description
-        var spins = 0
-        rule.waitUntil(20000) {
+        // Search in both directions and stop at the first match. A swipe that leaves the visible
+        // text unchanged means the end of the list was reached: reverse and walk back instead of
+        // rewinding to the top (the rewind used to consume the whole timeout on long grids, e.g.
+        // the design hub, so a card above the viewport was never found).
+        var dir = 1
+        var prev: Set<String>? = null
+        rule.waitUntil(45000) {
             heal()
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty() && spins++ % 2 == 1) {
-                // nodes nested inside one lazy item cannot be reached by performScrollToNode: swipe in small steps, rewind when at the end
-                smallUp()
-                if (spins % 40 == 39) toTop()
-            }
             if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
                 val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
                 for (i in 0 until n) {
@@ -132,10 +132,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                     if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) break
                 }
             }
+            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
+                val now = screenTexts()
+                if (prev != null && now == prev) dir = -dir
+                prev = now
+                if (dir > 0) smallUp() else smallDown()
+                rule.waitForIdle()
+            }
             rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
         }
         rule.waitForIdle()
     }
+    /** Short downward swipe (30% of the viewport), the reverse of smallUp. */
+    fun smallDown() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeDown(startY = height * 0.35f, endY = height * 0.65f, durationMillis = 250) } } }
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
     fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
