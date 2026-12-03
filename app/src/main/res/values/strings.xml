@@ -803,6 +803,7 @@
     <string name="wo_wall_h_mesh">Wall Horizontal Bars (each face)</string>
     <string name="wo_calculate">Calculate</string>
     <string name="wo_section_drawing">Wall Opening Drawing</string>
+    <string name="wo_calc_steps_title">Calculation Steps</string>
     <string name="wo_section_results">Results</string>
     <string name="wo_max_stress">Maximum Stress</string>
     <string name="wo_opening_rebar">Opening Reinforcement (mm²)</string>

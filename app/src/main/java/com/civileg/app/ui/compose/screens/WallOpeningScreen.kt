@@ -550,6 +550,28 @@ fun WallOpeningScreen(
                     }
                 }
 
+                if (res.calculationSteps.isNotEmpty()) {
+                    item { DesignSectionHeader(title = stringResource(R.string.wo_calc_steps_title)) }
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                res.calculationSteps.forEach { stepText ->
+                                    AppText(
+                                        text = stepText,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (res.codeNotes.isNotEmpty()) {
                     item {
                         Card(

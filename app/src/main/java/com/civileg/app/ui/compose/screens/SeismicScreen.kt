@@ -545,20 +545,20 @@ fun SeismicScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it }, Modifier.weight(1f), KeyboardType.Number)
-                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it }, Modifier.weight(1f))
+                    SeismicInputField(numFloors, stringResource(R.string.seismic_num_floors), { numFloors = it; result = null; calcError = null }, Modifier.weight(1f), KeyboardType.Number)
+                    SeismicInputField(avgFloorHeight, stringResource(R.string.seismic_avg_floor_height), { avgFloorHeight = it; result = null; calcError = null }, Modifier.weight(1f))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it }, Modifier.weight(1f))
-                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it }, Modifier.weight(1f))
+                    SeismicInputField(totalWeight, stringResource(R.string.seismic_total_weight), { totalWeight = it; result = null; calcError = null }, Modifier.weight(1f))
+                    if (selectedCode != SeismicCodeOption.SBC_301) SeismicInputField(importanceFactor, stringResource(R.string.seismic_importance_factor), { importanceFactor = it; result = null; calcError = null }, Modifier.weight(1f))
                 }
             }
 
             if (selectedCode != SeismicCodeOption.SBC_301) item {
-                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it }, Modifier.fillMaxWidth())
+                SeismicInputField(reductionFactor, stringResource(R.string.seismic_response_modification), { reductionFactor = it; result = null; calcError = null }, Modifier.fillMaxWidth())
             }
 
             // Total height info chip
