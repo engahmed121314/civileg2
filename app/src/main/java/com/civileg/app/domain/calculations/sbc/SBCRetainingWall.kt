@@ -102,14 +102,22 @@ class SBCRetainingWall : RetainingWallDesign {
         val gammaSub = gamma - 9.81  // وزن التربة المغمورة
 
         // قوى الأرض النشطة
-        val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
-        val paWater = 0.5 * 9.81 * hWater.pow(2)
+        // Lateral pressure with a water table: the dry-zone triangle over hSoil, then below the table
+        // the soil keeps pushing - a rectangle from the dry-zone pressure (Ka*gamma*hSoil) plus a
+        // triangle at the buoyant unit weight (Ka*gammaSub) - and the hydrostatic triangle. Every
+        // component's resultant takes its own lever arm; nothing uses H/3 unless the wall is dry.
+        val paSoilDry = 0.5 * Ka * gamma * hSoil.pow(2)          // acts at hWater + hSoil/3
+        val paSoilSubRect = Ka * gamma * hSoil * hWater          // acts at hWater/2
+        val paSoilSubTri = 0.5 * Ka * gammaSub * hWater.pow(2)   // acts at hWater/3
+        val paWater = 0.5 * 9.81 * hWater.pow(2)                 // acts at hWater/3
         val paSurcharge = Ka * q * H
-        val totalPa = paSoil + paWater + paSurcharge
-        val paArm = H / 3.0
+        val totalPa = paSoilDry + paSoilSubRect + paSoilSubTri + paWater + paSurcharge
 
         // عزوم الانقلاب
-        val momentOT = paSoil * paArm + paWater * (hWater / 3.0 + hSoil) + paSurcharge * (H / 2.0)
+        val momentOT = paSoilDry * (hWater + hSoil / 3.0) +
+            paSoilSubRect * (hWater / 2.0) +
+            (paSoilSubTri + paWater) * (hWater / 3.0) +
+            paSurcharge * (H / 2.0)
 
         // ══════════════════════════════════════════════════════════════
         // 2. قوى المقاومة (أوزان المنشأ + التربة)

@@ -61,14 +61,21 @@ class ECPRetainingWall : RetainingWallDesign {
         val hWater = max(0.0, H - zwt)
         val gammaSub = gamma - 9.81
 
-        val paSoil = 0.5 * Ka * gamma * hSoil.pow(2)
-        val paWater = 0.5 * 9.81 * hWater.pow(2)
+        // Lateral pressure with a water table: the dry-zone triangle over hSoil, then below the table
+        // the soil keeps pushing - a rectangle from the dry-zone pressure (Ka*gamma*hSoil) plus a
+        // triangle at the buoyant unit weight (Ka*gammaSub) - and the hydrostatic triangle. Every
+        // component's resultant takes its own lever arm; nothing uses H/3 unless the wall is dry.
+        val paSoilDry = 0.5 * Ka * gamma * hSoil.pow(2)          // acts at hWater + hSoil/3
+        val paSoilSubRect = Ka * gamma * hSoil * hWater          // acts at hWater/2
+        val paSoilSubTri = 0.5 * Ka * gammaSub * hWater.pow(2)   // acts at hWater/3
+        val paWater = 0.5 * 9.81 * hWater.pow(2)                 // acts at hWater/3
         val paSurcharge = Ka * q * H  // Rankine rectangular surcharge diagram, at H/2
-        val totalPa = paSoil + paWater + paSurcharge
-        val paHeight = H / 3.0
-        val surchargeHeight = H / 2.0
+        val totalPa = paSoilDry + paSoilSubRect + paSoilSubTri + paWater + paSurcharge
 
-        val momentOverturning = paSoil * paHeight + paWater * (hWater / 3.0 + hSoil) + paSurcharge * surchargeHeight
+        val momentOverturning = paSoilDry * (hWater + hSoil / 3.0) +
+            paSoilSubRect * (hWater / 2.0) +
+            (paSoilSubTri + paWater) * (hWater / 3.0) +
+            paSurcharge * (H / 2.0)
 
         // Self-weight components (per meter run). Below the water table each part keeps its buoyant
         // unit weight (concrete 25 - 9.81, soil gamma - 9.81) - the same effective-stress convention
