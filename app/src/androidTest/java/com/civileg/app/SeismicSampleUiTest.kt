@@ -25,10 +25,16 @@ class SeismicSampleUiTest {
         k.pick("Seismic Zone", zone); k.pick("Soil Category", soil); k.pick("Ct (structural system, ECP 201)", ct)
     }
     private fun views(case: String) {
-        for (v in listOf("All", "Elevation", "Spectrum", "Forces")) {
-            k.step("$case-view-$v") { k.tapClickable(hasText(v)); rule.waitForIdle(); android.os.SystemClock.sleep(700); k.shot("$case-view-$v"); runCatching { k.scrollTo(hasText("Elevation")); rule.waitForIdle(); android.os.SystemClock.sleep(500); k.shot("$case-view-$v-chiprow") }; k.dump("$case-view-$v") }
+        for ((i, v) in listOf("All", "Elevation", "Spectrum", "Forces").withIndex()) {
+            k.step("$case-view-$v") {
+                rule.onNodeWithTag("seismic_view_mode_$i").performScrollTo().performClick()
+                rule.waitForIdle(); android.os.SystemClock.sleep(700)
+                rule.onNodeWithTag("seismic_view_mode_$i").assertIsSelected()
+                rule.onNodeWithTag("seismic_drawing_mode_$i").assertExists()
+                k.shot("$case-view-$v"); k.dump("$case-view-$v")
+            }
         }
-        k.tapClickable(hasText("All"))
+        runCatching { rule.onNodeWithTag("seismic_view_mode_0").performScrollTo().performClick(); rule.waitForIdle() }
     }
     private fun results(case: String) {
         k.shot("$case-results"); k.dump("$case-results")
