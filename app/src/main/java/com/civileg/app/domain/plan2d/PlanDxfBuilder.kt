@@ -14,7 +14,9 @@ class PlanDxfBuilder(
     private val state: PlanState,
     private val columnSizes: Map<String, Pair<Double, Double>>,
     private val footingSizes: Map<String, Pair<Double, Double>>,
-    private val title: String = "PLAN - COLUMNS AND FOOTINGS"
+    private val title: String = "PLAN - COLUMNS AND FOOTINGS",
+    /** When present, a quantities schedule is drawn below the plan so the sheet equals the table. */
+    private val quantities: PlanQuantities.PlanQuantityTable? = null
 ) : DxfDrawable {
 
     override fun exportToDxf(exporter: DxfExporter) {
@@ -62,7 +64,55 @@ class PlanDxfBuilder(
         exporter.addText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, "TEXT")
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
+
+        quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
+
+        // Frame last: the border and title block clamp to everything drawn above, including the schedule.
+        exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
     }
+
+    /**
+     * One row per placed element (mark, type, concrete m3, formwork m2, net BBS steel kg) plus a
+     * totals row, drawn below the span dimensions. Numbers come straight from the table; a mark
+     * whose design is not a confirmed pass is listed with an asterisk and named under the table.
+     */
+    private fun quantitiesSchedule(
+        ex: DxfExporter,
+        table: PlanQuantities.PlanQuantityTable,
+        left: Double,
+        belowY: Double,
+        textH: Double
+    ) {
+        val h = textH * 0.9
+        val charW = 0.62 * h
+        val cols = listOf(10.0, 22.0, 15.0, 15.0, 13.0)  // width of each column in chars
+        val colX = cols.scan(0.0) { acc, c -> acc + c * charW }
+        val headerY = belowY - 2.5 * h
+        ex.addText(left, headerY, "QUANTITIES SCHEDULE (FROM DESIGN RESULTS)", h * 1.2, "TEXT")
+        var y = headerY - 2.0 * h
+        val head = listOf("MARK", "TYPE", "CONCRETE m3", "FORMWORK m2", "STEEL kg")
+        head.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+        y -= 0.6 * h
+        ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
+        for (r in table.elements) {
+            y -= 1.6 * h
+            val mark = if (r.designConfirmed) r.mark else r.mark + "*"
+            val cells = listOf(mark, r.typeName, fmt1(r.concreteM3), fmt1(r.formworkM2), fmt1(r.bbsSteelKg))
+            cells.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+        }
+        y -= 0.6 * h
+        ex.addLine2D(left, y, left + colX.last(), y, "TABLE")
+        y -= 1.6 * h
+        val tot = listOf("TOTAL", "", fmt1(table.totalConcreteM3), fmt1(table.totalFormworkM2), fmt1(table.totalBbsSteelKg))
+        tot.forEachIndexed { c, t -> ex.addText(left + colX[c], y, t, h, "TEXT") }
+        val unconfirmed = table.elements.filter { !it.designConfirmed }.map { it.mark }
+        if (unconfirmed.isNotEmpty()) {
+            y -= 2.2 * h
+            ex.addText(left, y, "* DESIGN NOT A CONFIRMED PASS: " + unconfirmed.joinToString(", "), h * 0.9, "TEXT")
+        }
+    }
+
+    private fun fmt1(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)
 
     private fun rect(cx: Double, cy: Double, w: Double, h: Double) = listOf(
         (cx - w / 2) to (cy - h / 2), (cx + w / 2) to (cy - h / 2),

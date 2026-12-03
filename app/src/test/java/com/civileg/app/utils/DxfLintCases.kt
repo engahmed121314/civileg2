@@ -123,5 +123,33 @@ object DxfLintCases {
         }
     )
 
-    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + other
+
+    // ---- 2D plan ----
+    private val plan = listOf(
+        LintCase("plan 2d, 3x2 grid, quantities schedule") {
+            val state = com.civileg.app.domain.plan2d.PlanState(
+                grid = com.civileg.app.domain.plan2d.GridSpec.uniform(3, 5000.0, 2, 4000.0),
+                elements = listOf(
+                    com.civileg.app.domain.plan2d.PlacedElement(1, com.civileg.app.domain.plan2d.PlanElementKind.COLUMN, "c1", 0, 0),
+                    com.civileg.app.domain.plan2d.PlacedElement(2, com.civileg.app.domain.plan2d.PlanElementKind.FOOTING, "f1", 0, 0)
+                )
+            )
+            val table = com.civileg.app.domain.plan2d.PlanQuantities.PlanQuantityTable(
+                elements = listOf(
+                    com.civileg.app.domain.plan2d.PlanQuantities.ElementRow("C1", com.civileg.app.domain.plan2d.PlanElementKind.COLUMN, "COL 300x500", 0.45, 4.8, 52.3, true),
+                    com.civileg.app.domain.plan2d.PlanQuantities.ElementRow("F1", com.civileg.app.domain.plan2d.PlanElementKind.FOOTING, "FTG 2200x2200", 2.42, 4.4, 78.1, false)
+                ),
+                bbs = emptyList(), byDiameter = emptyList(),
+                totalConcreteM3 = 2.87, totalFormworkM2 = 9.2, totalBbsSteelKg = 130.4,
+                failures = emptyList(),
+                columnSizes = mapOf("c1" to (300.0 to 500.0)),
+                footingSizes = mapOf("f1" to (2200.0 to 2200.0))
+            )
+            com.civileg.app.domain.plan2d.PlanDxfBuilder(
+                state, table.columnSizes, table.footingSizes, quantities = table
+            )
+        }
+    )
+
+    val all: List<LintCase> = beam + column + slab + footing + foundations + pile + plan + other
 }
