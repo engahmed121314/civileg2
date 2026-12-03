@@ -38,6 +38,14 @@ object DxfLintCases {
         LintCase("slab sheet 4.0 x 5.0 m") { ElementDxfDrawings.slabSheet("SLAB S1", 4000.0, 5000.0, 150.0, 20.0, 10.0, 150.0, 8.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0) },
         LintCase("slab sheet square 4.0 x 4.0 m with top mesh") {
             ElementDxfDrawings.slabSheet("SLAB S2", 4000.0, 4000.0, 160.0, 20.0, 10.0, 125.0, 10.0, 125.0, fyMpa = 400.0, fcuMpa = 30.0, topDiaMm = 10.0, topSpacingMm = 200.0)
+        },
+        // ECP (fcCylMpa = 0) with a span over the 12 m stock: mark 1 splits with ECP lap splices.
+        LintCase("slab sheet ECP 14.0 x 5.0 m stock laps") {
+            ElementDxfDrawings.slabSheet("SLAB S3", 14000.0, 5000.0, 150.0, 20.0, 12.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
+        },
+        // ECP with a Ø40 main bar over the stock: no lapped schedule, the no-lap warning prints under the shape.
+        LintCase("slab sheet ECP 14.0 m oversize bar no-lap warning") {
+            ElementDxfDrawings.slabSheet("SLAB S4", 14000.0, 5000.0, 200.0, 20.0, 40.0, 150.0, 10.0, 200.0, fyMpa = 400.0, fcuMpa = 30.0)
         }
     )
 
@@ -49,6 +57,10 @@ object DxfLintCases {
         },
         LintCase("footing sheet 1.8 x 2.6 m") {
             ElementDxfDrawings.footingSheet("FOOTING RECT", 1800.0, 2600.0, 600.0, 75.0, 16.0, 200.0, 300.0, 500.0, fyMpa = 400.0, fcuMpa = 30.0)
+        },
+        // ECP footing wider than the 12 m stock: both mesh marks split with ECP lap splices (layout exercise of the segment lines).
+        LintCase("footing sheet ECP 14.0 m stock laps") {
+            ElementDxfDrawings.footingSheet("FOOTING ECP", 14000.0, 14000.0, 800.0, 75.0, 16.0, 200.0, 600.0, 600.0, fyMpa = 400.0, fcuMpa = 30.0, code = "ECP")
         },
         LintCase("combined footing 5.5 m") {
             ElementDxfDrawings.combinedFootingSection(
@@ -87,6 +99,15 @@ object DxfLintCases {
                 "STRIP", 5000.0, 1500.0, 500.0, 50.0, emptyList(), 300.0,
                 ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 8, 207.0), ElementDxfDrawings.SheetBar(12.0, 25, 204.0),
                 listOf("note one")
+            )
+        },
+        // ECP strip longer than the 12 m stock: the longitudinal bars split with ECP lap splices.
+        LintCase("strip ECP 20.0 m stock laps") {
+            ElementDxfDrawings.stripSheet(
+                "STRIP (ECP)", 20000.0, 1200.0, 700.0, 50.0,
+                listOf(Triple(4000.0, 400.0, 400.0), Triple(12000.0, 400.0, 400.0)), 300.0,
+                ElementDxfDrawings.SheetBar(16.0, 6, 180.0), ElementDxfDrawings.SheetBar(16.0, 6, 180.0), ElementDxfDrawings.SheetBar(12.0, 98, 202.0),
+                listOf("note one"), fyMpa = 400.0, fcuMpa = 30.0, code = "ECP"
             )
         }
     )

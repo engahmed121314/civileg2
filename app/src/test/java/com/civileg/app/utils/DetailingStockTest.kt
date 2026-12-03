@@ -12,8 +12,8 @@ import org.junit.Test
 class DetailingStockTest {
 
     @Test
-    fun ecpDevelopmentLengthMatchesEq456() {
-        // fbu = 0.3 x sqrt(30/1.5) = 1.3416; Ld = 0.75 x (400/1.15) / (4 x 1.3416) x 16
+    fun ecpDevelopmentLengthMatchesEq466() {
+        // ECP 203-2025 clause 4-2-5-4-1, Eq. 4-66/4-67: fbu = 0.3 x sqrt(30/1.5) = 1.3416; Ld = 0.75 x (400/1.15) / (4 x 1.3416) x 16
         val ld = ElementDxfDrawings.Detailing.ldEcp(16.0, 400.0, 30.0, false)
         assertEquals(777.8, ld, 0.5)
         // Top bar takes eta = 1.3
@@ -66,6 +66,44 @@ class DetailingStockTest {
     }
 
     private fun fmt(v: Double): String = Math.round(v).toString()
+
+    @Test
+    fun ldEcpDelegatesToTheCanonicalImplementation() {
+        // Detailing.ldEcp is a one-line delegate: identical value to RcDevelopmentLength.ecpTension.
+        val viaDetailing = ElementDxfDrawings.Detailing.ldEcp(16.0, 400.0, 30.0, true)
+        val canonical = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(30.0, 400.0, 16.0, true).length
+        assertEquals(canonical, viaDetailing, 1e-9)
+    }
+
+    @Test
+    fun ecpStockWireIgnoresOtherCodesMissingStrengthsAndShortBars() {
+        assertEquals(null to null, ElementDxfDrawings.Detailing.ecpStockWire("SBC", "1", 13000.0, 16.0, 400.0, 30.0, false))
+        assertEquals(null to null, ElementDxfDrawings.Detailing.ecpStockWire("ECP", "1", 11000.0, 16.0, 400.0, 30.0, false))
+        assertEquals(null to null, ElementDxfDrawings.Detailing.ecpStockWire("ECP", "1", 13000.0, 16.0, 0.0, 30.0, false))
+        assertEquals(null to null, ElementDxfDrawings.Detailing.ecpStockWire("ECP", "1", 13000.0, 16.0, 400.0, 0.0, false))
+    }
+
+    @Test
+    fun ecpStockWireSplitsLongEcpBars() {
+        val (sp, warn) = ElementDxfDrawings.Detailing.ecpStockWire("ECP", "1", 13000.0, 16.0, 400.0, 30.0, false)
+        assertNull(warn)
+        assertEquals(1, sp!!.laps)
+        assertEquals(13000.0, sp.totalCutMm - sp.laps * sp.lapMm, 1e-6)
+    }
+
+    @Test
+    fun ecpStockWireWarnsAndDoesNotLapBarsOver32Mm() {
+        val (sp, warn) = ElementDxfDrawings.Detailing.ecpStockWire("ECP", "2", 13000.0, 40.0, 400.0, 30.0, false)
+        // No lapped schedule for Ø40: the warning sends the fabricator to welded or mechanical splices.
+        assertNull(sp)
+        assertTrue(warn!!.contains("4-2-5-4-4-1"))
+        assertTrue(warn.contains("NOT COMPUTED"))
+        assertTrue(warn.contains("MARK 2"))
+        // Ø32 itself still laps: the limit is OVER 32 mm.
+        val (sp32, warn32) = ElementDxfDrawings.Detailing.ecpStockWire("ECP", "1", 13000.0, 32.0, 400.0, 30.0, false)
+        assertNull(warn32)
+        assertTrue(sp32!!.laps > 0)
+    }
 
     @Test
     fun sbcPathIsUnchanged() {
