@@ -4,9 +4,14 @@ import com.civileg.app.utils.DxfDrawable
 import com.civileg.app.utils.DxfExporter
 
 /**
- * Writes the plan as DXF: grid lines with axis labels and span dimensions, column
- * outlines, footing outlines and marks. English-only text. Element sizes come from the
- * design results already computed in [PlanQuantities]; nothing is re-derived here.
+ * Writes the plan as DXF: grid lines with axis labels, span dimensions and overall
+ * dimensions, column outlines, footing outlines with one horizontal and one vertical
+ * dimension each, marks, and a legend with one row per type actually placed.
+ * English-only text. Element sizes come from the design results already computed in
+ * [PlanQuantities]; nothing is re-derived here and no size is ever invented:
+ * an element whose design call failed gets a cross marker labelled DESIGN FAILED,
+ * and an element whose design result is not a confirmed pass is drawn on the
+ * UNCONFIRMED layer with a NOT CONFIRMED label, never as a plain rectangle.
  *
  * Footings are drawn centred on their grid node, as the engine designs them.
  */
@@ -14,6 +19,8 @@ class PlanDxfBuilder(
     private val state: PlanState,
     private val columnSizes: Map<String, Pair<Double, Double>>,
     private val footingSizes: Map<String, Pair<Double, Double>>,
+    /** Marks of placed elements whose design result is not a confirmed pass (see [PlanQuantities.ElementRow.designConfirmed]). */
+    private val unconfirmedMarks: Set<String> = emptySet(),
     private val title: String = "PLAN - COLUMNS AND FOOTINGS",
     /** When present, a quantities schedule is drawn below the plan so the sheet equals the table. */
     private val quantities: PlanQuantities.PlanQuantityTable? = null
@@ -35,40 +42,123 @@ class PlanDxfBuilder(
             exporter.addText(xs.first() - ext - 400.0, y - textH / 2, (j + 1).toString(), textH, "TEXT")
         }
 
-        // Span dimensions below the plan (X) and left of the plan (Y)
+        // Span dimensions below the plan (X) and left of the plan (Y).
+        // offset = 500: the exporter sizes the dimension number at 28% of the offset, so 500 keeps
+        // the numbers at the axis-label size (~140 mm) instead of the unreadable 17 mm the default 60 gives.
         for (i in 0 until xs.size - 1) {
-            exporter.addDimensionH(xs[i], xs[i + 1], ys.first() - ext - 600.0, fmt(xs[i + 1] - xs[i]), "DIMS")
+            exporter.addDimensionH(xs[i], xs[i + 1], ys.first() - ext - 600.0, fmt(xs[i + 1] - xs[i]), "DIMS", offset = 500.0)
         }
         for (j in 0 until ys.size - 1) {
-            exporter.addDimensionV(ys[j], ys[j + 1], xs.first() - ext - 900.0, fmt(ys[j + 1] - ys[j]), "DIMS")
+            exporter.addDimensionV(ys[j], ys[j + 1], xs.first() - ext - 900.0, fmt(ys[j + 1] - ys[j]), "DIMS", offset = 500.0)
+        }
+
+        // Overall dimensions outside the span dimensions; each total is the sum of the spans.
+        if (xs.size > 1) {
+            exporter.addDimensionH(xs.first(), xs.last(), ys.first() - ext - 1200.0, fmt(xs.last() - xs.first()), "DIMS", offset = 500.0)
+        }
+        if (ys.size > 1) {
+            exporter.addDimensionV(ys.first(), ys.last(), xs.first() - ext - 1500.0, fmt(ys.last() - ys.first()), "DIMS", offset = 500.0)
         }
 
         // Footings first so column outlines draw over them
         for (e in state.elements.filter { it.kind == PlanElementKind.FOOTING }) {
-            val size = footingSizes[e.typeId] ?: continue
-            val (len, wid) = size
             val cx = xs[e.gridI]; val cy = ys[e.gridJ]
-            exporter.addPolyline(rect(cx, cy, len, wid), "FOOTINGS", closed = true)
-            exporter.addText(cx - len / 2 + 50.0, cy - wid / 2 - textH - 50.0,
-                "${state.markOf(e)} ${fmt(len)}x${fmt(wid)}", textH, "TEXT")
+            val mark = state.markOf(e)
+            val size = footingSizes[e.typeId]
+            if (size == null) { failedMark(exporter, cx, cy, mark, textH); continue }
+            val (len, wid) = size
+            val confirmed = mark !in unconfirmedMarks
+            exporter.addPolyline(rect(cx, cy, len, wid), if (confirmed) "FOOTINGS" else "UNCONFIRMED", closed = true)
+            // The label sits below the footing unless it would reach the footing's own vertical
+            // dimension line; then it moves above the footing. Width estimate 0.62 x height per
+            // character, the same factor the exporter uses for text bounds.
+            val label = "$mark ${fmt(len)}x${fmt(wid)}" + if (confirmed) "" else " NOT CONFIRMED"
+            val labelX = cx - len / 2 + 50.0
+            val labelY = if (labelX + label.length * textH * 0.62 > cx + len / 2 + 500.0)
+                cy + wid / 2 + 100.0 else cy - wid / 2 - textH - 50.0
+            exporter.addText(labelX, labelY, label, textH, "TEXT")
+            // One horizontal and one vertical dimension per footing, both from the design result.
+            exporter.addDimensionH(cx - len / 2, cx + len / 2, cy - wid / 2 - 500.0, fmt(len), "DIMS", offset = 500.0)
+            exporter.addDimensionV(cy - wid / 2, cy + wid / 2, cx + len / 2 + 500.0, fmt(wid), "DIMS", offset = 500.0)
         }
         for (e in state.elements.filter { it.kind == PlanElementKind.COLUMN }) {
-            val size = columnSizes[e.typeId] ?: continue
-            val (w, d) = size
             val cx = xs[e.gridI]; val cy = ys[e.gridJ]
-            exporter.addPolyline(rect(cx, cy, w, d), "COLUMNS", closed = true)
+            val mark = state.markOf(e)
+            val size = columnSizes[e.typeId]
+            if (size == null) { failedMark(exporter, cx, cy, mark, textH); continue }
+            val (w, d) = size
+            val confirmed = mark !in unconfirmedMarks
+            exporter.addPolyline(rect(cx, cy, w, d), if (confirmed) "COLUMNS" else "UNCONFIRMED", closed = true)
             exporter.addText(cx + w / 2 + 50.0, cy + d / 2 + 50.0,
-                "${state.markOf(e)} ${fmt(w)}x${fmt(d)}", textH, "TEXT")
+                "$mark ${fmt(w)}x${fmt(d)}" + if (confirmed) "" else " NOT CONFIRMED", textH, "TEXT")
         }
+
+        // The legend sits above every drawn element and annotation, so no footing or column label
+        // can reach it. Content top = the higher of the title block top and the tallest element's top edge.
+        var contentTop = ys.last() + ext + 500.0 + textH * 1.5
+        for (e in state.elements) {
+            val size = if (e.kind == PlanElementKind.FOOTING) footingSizes[e.typeId] else columnSizes[e.typeId]
+            if (size != null) contentTop = maxOf(contentTop, ys[e.gridJ] + size.second / 2)
+        }
+        legend(exporter, xs.first(), contentTop + 300.0, textH)
 
         exporter.addText(xs.first(), ys.last() + ext + 500.0, title, textH * 1.5, "TEXT")
         exporter.addText(xs.first(), ys.last() + ext + 250.0,
             "QUANTITIES AND SIZES FROM DESIGN RESULTS. NOT A STRUCTURAL SAFETY CONFIRMATION.", textH * 0.8, "TEXT")
+        // Scope notes, stated on the sheet rather than silently assumed.
+        exporter.addText(xs.first(), ys.first() - ext - 1600.0,
+            "FOOTINGS DRAWN CONCENTRIC ON THEIR GRID NODES. ECCENTRIC FOOTINGS NOT IN SCOPE.", textH * 0.8, "TEXT")
+        exporter.addText(xs.first(), ys.first() - ext - 1850.0,
+            "TIE BEAMS NOT SHOWN: NOT DESIGNED IN THIS VERSION.", textH * 0.8, "TEXT")
 
         quantities?.let { quantitiesSchedule(exporter, it, xs.first(), ys.first() - ext - 600.0, textH) }
 
         // Frame last: the border and title block clamp to everything drawn above, including the schedule.
         exporter.addSheetFrame(xs.last(), ys.last(), title, subtitle = "2D PLAN")
+    }
+
+    /** Cross marker for an element whose design call failed: never a guessed rectangle. */
+    private fun failedMark(exporter: DxfExporter, cx: Double, cy: Double, mark: String, textH: Double) {
+        val a = 400.0
+        exporter.addLine2D(cx - a, cy - a, cx + a, cy + a, "FAILED")
+        exporter.addLine2D(cx - a, cy + a, cx + a, cy - a, "FAILED")
+        // Leader gap so the label does not touch the cross.
+        exporter.addText(cx + a + 350.0, cy - textH / 2, "$mark DESIGN FAILED", textH, "TEXT")
+    }
+
+    /**
+     * One legend row per type actually placed: the type name, the marks of its placed
+     * elements, the designed size and the count. A type whose design call failed is
+     * listed with DESIGN FAILED instead of a size. Types never placed do not appear.
+     * The block starts at [yBottom] and grows upward, so it never descends into the drawing.
+     */
+    private fun legend(exporter: DxfExporter, x0: Double, yBottom: Double, textH: Double) {
+        val rows = ArrayList<String>()
+        for (t in state.footingTypes) {
+            val placed = state.elements.filter { it.kind == PlanElementKind.FOOTING && it.typeId == t.id }
+            if (placed.isEmpty()) continue
+            val marks = placed.joinToString(", ") { state.markOf(it) }
+            val size = footingSizes[t.id]
+            val sizeTxt = if (size != null) "${fmt(size.first)}x${fmt(size.second)}" else "DESIGN FAILED"
+            rows += "${t.name} ($marks): $sizeTxt, ${placed.size} OFF"
+        }
+        for (t in state.columnTypes) {
+            val placed = state.elements.filter { it.kind == PlanElementKind.COLUMN && it.typeId == t.id }
+            if (placed.isEmpty()) continue
+            val marks = placed.joinToString(", ") { state.markOf(it) }
+            val size = columnSizes[t.id]
+            val sizeTxt = if (size != null) "${fmt(size.first)}x${fmt(size.second)}" else "DESIGN FAILED"
+            rows += "${t.name} ($marks): $sizeTxt, ${placed.size} OFF"
+        }
+        if (rows.isEmpty()) return
+        val rowH = textH * 2.2
+        var y = yBottom + rows.size * rowH
+        exporter.addText(x0, y, "LEGEND", textH * 1.2, "TEXT")
+        y -= rowH
+        for (r in rows) {
+            exporter.addText(x0, y, r, textH, "TEXT")
+            y -= rowH
+        }
     }
 
     /**

@@ -55,7 +55,11 @@ class Plan2DViewModel @Inject constructor(
 
     fun dxfBuilder(): PlanDxfBuilder? {
         val t = _table.value ?: return null
-        return PlanDxfBuilder(_state.value, t.columnSizes, t.footingSizes, quantities = t)
+        return PlanDxfBuilder(
+            _state.value, t.columnSizes, t.footingSizes,
+            unconfirmedMarks = t.elements.filter { !it.designConfirmed }.map { it.mark }.toSet(),
+            quantities = t
+        )
     }
 
     private fun update(change: (PlanState) -> PlanState) {
