@@ -32,6 +32,7 @@ object ColumnBarFit {
         val coverMm: Double,
         val tieDiaMm: Double,
         val asRequiredMm2: Double,
+        val maxSteelMm2: Double = 0.0, // code maximum steel for the section, 0 when not given
         val aggregateMm: Double = 20.0 // assumed maximum aggregate size, shown in the report when it governs
     )
 
@@ -182,7 +183,10 @@ object ColumnBarFit {
             else
                 "No layout fits: the most steel that can be placed is ${bl.count} dia ${bl.diameter} = ${"%.0f".format(bl.asProvidedMm2)} mm2 " +
                 "(limit: ${bl.maxCountThatFits} bars of dia ${bl.diameter} at ${"%.0f".format(bl.minClearMm)} mm minimum clear spacing, " +
-                "perimeter only), below As required = $req mm2: increase the section."
+                "perimeter only), below As required = $req mm2" +
+                (if (i.maxSteelMm2 > 0.0 && i.asRequiredMm2 > i.maxSteelMm2 + 1e-9)
+                    " (required $req mm2 exceeds the maximum steel ${"%.0f".format(i.maxSteelMm2)} mm2)" else "") +
+                ": increase the section."
             return Choice(null, reason)
         }
         return Choice(best, "Least steel: ${best.count} dia ${best.diameter} = ${"%.0f".format(best.asProvidedMm2)} mm2 (required ${"%.0f".format(i.asRequiredMm2)} mm2).")

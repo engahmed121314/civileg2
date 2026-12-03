@@ -135,6 +135,7 @@ class ECPColumn : ColumnDesign {
         // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
         val axialOnly = eccentricity <= minEccentricity + 1e-9
         var axialSteelBinding = false
+        var axialSteelDemand = 0.0
         if (axialOnly) {
             val fyEff = minOf(fy, 420.0)
             val perMm2 = 0.67 * fyEff - 0.35 * fcu
@@ -142,12 +143,15 @@ class ECPColumn : ColumnDesign {
             if (axialSteel > requiredSteelArea + 1e-9) {
                 requiredSteelArea = if (axialSteel.isFinite()) axialSteel else maxSteel
                 axialSteelBinding = true
+                axialSteelDemand = axialSteel
                 pmFound = pmFound && axialSteel <= maxSteel + 1e-9
                 codeNotes.add("ECP 203-2025 Eq 4-12-a (4-2-1-3 item ج): axial load needs As = ${"%.0f".format(axialSteel)} mm2, more than the P-M diagram at e_min; the larger governs")
             }
         }
         if (!pmFound) {
-            requiredSteelArea = maxSteel
+            // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
+            // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
+            requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
             warnings.add("Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnings.add("Minimum reinforcement governs")
