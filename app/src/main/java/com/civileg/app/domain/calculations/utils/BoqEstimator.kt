@@ -31,11 +31,11 @@ object BoqEstimator {
         )
     }
 
-    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column"): List<BoqRow> {
+    fun columnRows(result: ColumnResult, heightM: Double, mark: String = "Column", steelIsDesigned: Boolean = false): List<BoqRow> {
         val formwork = 2 * (result.width + result.depth) * heightM / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (" + if (steelIsDesigned) "designed bars" else "steel basis not recorded" + ")", "kg", result.steelWeight),
             item(3, "Formwork - $mark (four faces)", "m2", formwork)
         )
     }
@@ -45,12 +45,13 @@ object BoqEstimator {
         mark: String = "Footing",
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.5,
-        blindingThicknessM: Double = 0.0
+        blindingThicknessM: Double = 0.0,
+        steelIsDesigned: Boolean = false
     ): List<BoqRow> {
         val formwork = 2 * (result.width + result.length) * result.thickness / 1_000_000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (" + if (steelIsDesigned) "designed bars" else "steel basis not recorded" + ")", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
         if (blindingThicknessM > 0.0) {
@@ -70,10 +71,11 @@ object BoqEstimator {
         result: SlabResult,
         lxM: Double,
         lyM: Double,
-        mark: String = "Slab"
+        mark: String = "Slab",
+        steelIsDesigned: Boolean = false
     ): List<BoqRow> = listOf(
         item(1, "Concrete - $mark", "m3", result.concreteVolume),
-        item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+        item(2, "Reinforcement steel - $mark (" + if (steelIsDesigned) "designed bars" else "steel basis not recorded" + ")", "kg", result.steelWeight),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
     )
 
@@ -131,14 +133,15 @@ object BoqEstimator {
         mark: String = "Combined footing",
         excavationDepthM: Double = 0.0,
         workingSpaceM: Double = 0.5,
-        blindingThicknessM: Double = 0.0
+        blindingThicknessM: Double = 0.0,
+        steelIsDesigned: Boolean = false
     ): List<BoqRow> {
         val lengthM = result.footingLength
         val widthM = result.footingWidth
         val formwork = 2 * (lengthM + widthM) * result.footingThickness / 1000.0
         val rows = mutableListOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (" + if (steelIsDesigned) "designed bars" else "steel basis not recorded" + ")", "kg", result.steelWeight),
             item(3, "Formwork - $mark (perimeter)", "m2", formwork)
         )
         if (blindingThicknessM > 0.0) {
@@ -189,7 +192,8 @@ object BoqEstimator {
     fun strapFootingRows(
         result: StrapFootingResult,
         distanceM: Double,
-        mark: String = "Strap footing"
+        mark: String = "Strap footing",
+        steelIsDesigned: Boolean = false
     ): List<BoqRow> {
         val f1 = result.footing1
         val f2 = result.footing2
@@ -198,7 +202,7 @@ object BoqEstimator {
         val strapFormwork = 2 * result.strapBeamDepth * distanceM / 1000.0
         return listOf(
             item(1, "Concrete - $mark", "m3", result.concreteVolume),
-            item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+            item(2, "Reinforcement steel - $mark (" + if (steelIsDesigned) "designed bars" else "steel basis not recorded" + ")", "kg", result.steelWeight),
             item(3, "Formwork - pads + strap sides", "m2", padFormwork + strapFormwork)
         )
     }
@@ -207,10 +211,11 @@ object BoqEstimator {
         result: WaffleSlabResult,
         lxM: Double,
         lyM: Double,
-        mark: String = "Waffle slab"
+        mark: String = "Waffle slab",
+        steelIsDesigned: Boolean = false
     ): List<BoqRow> = if (!result.assessed) emptyList() else listOf(
         item(1, "Concrete - $mark", "m3", result.concreteVolume),
-        item(2, "Reinforcement steel - $mark", "kg", result.steelWeight),
+        item(2, "Reinforcement steel - $mark (" + if (steelIsDesigned) "designed bars" else "steel basis not recorded" + ")", "kg", result.steelWeight),
         item(3, "Formwork - $mark (soffit)", "m2", lxM * lyM)
     )
 
