@@ -23,18 +23,14 @@ jobs:
           java-version: "17"
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
-      - name: Create throwaway signing key
-        run: |
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/throwaway.keystore" -alias throwaway \
-            -keyalg RSA -keysize 2048 -validity 2 -storepass throwaway -keypass throwaway \
-            -dname "CN=CI throwaway"
-      - name: Build free release APK (minified)
-        env:
-          KEY_ALIAS: throwaway
-          KEY_PASSWORD: throwaway
-          KEYSTORE_FILE: ${{ runner.temp }}/throwaway.keystore
-          KEYSTORE_PASSWORD: throwaway
+      - name: Build free release APK (minified, unsigned - signed outside CI)
         run: ./gradlew assembleFreeRelease --no-daemon
+      - name: Upload unsigned APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: free-release-unsigned-apk
+          path: app/build/outputs/apk/free/release/*.apk
+          retention-days: 3
       - name: Report minification
         run: |
           ls -l app/build/outputs/apk/free/release/*.apk
