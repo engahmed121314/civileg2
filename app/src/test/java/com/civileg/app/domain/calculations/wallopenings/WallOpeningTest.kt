@@ -211,4 +211,18 @@ class WallOpeningTest {
         assertTrue("steps must mention shear", stepsText.contains("القص"))
         assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
     }
+
+    // Clause 4-2-2-1-6 item (ب): at least 4 stirrup legs where the width is 400 mm or more, or where the width exceeds the depth.
+    private fun legsFor(thickness: Double, lintelDepth: Double): Int {
+        val inputs = baseInputs.copy(
+            wallThicknessMm = thickness,
+            openingHeightMm = 3000.0 - 900.0 - lintelDepth,
+            loadAboveOpeningKNm = 5.0
+        )
+        return ECPWallOpening().design(inputs).lintel!!.stirrupLegs
+    }
+
+    @Test fun stirrupLegsNarrowAndShallowLintelGetFour() = assertEquals(4, legsFor(200.0, 150.0))   // width > depth
+    @Test fun stirrupLegsNarrowAndDeepLintelStaysTwo() = assertEquals(2, legsFor(200.0, 900.0))   // 600 deep with a 1000 opening is the unassessed 1.25 < Le/d <= 4 band (0 legs), so 900 is used
+    @Test fun stirrupLegsWideLintelGetsFourWhateverTheDepth() = assertEquals(4, legsFor(400.0, 900.0))   // width >= 400
 }
