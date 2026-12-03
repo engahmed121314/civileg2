@@ -1192,6 +1192,12 @@
     <string name="column_fy_label">Steel fy (MPa)</string>
     <string name="column_applied_loads">Applied Factored Loads</string>
     <string name="column_axial_load_pu">Axial Load Pu (kN)</string>
+    <string name="column_dead_load_d">Dead Load D (kN)</string>
+    <string name="column_live_load_l">Live Load L (kN)</string>
+    <string name="column_moment_mx_dead">Moment Mx from D (kN.m)</string>
+    <string name="column_moment_mx_live">Moment Mx from L (kN.m)</string>
+    <string name="column_moment_my_dead">Moment My from D (kN.m)</string>
+    <string name="column_moment_my_live">Moment My from L (kN.m)</string>
     <string name="column_height_label">Column Height (m)</string>
     <string name="column_design_now">Design Column Now</string>
     <string name="column_results_economy">Economy Status</string>
@@ -2810,6 +2816,7 @@
     <string name="st_dwg_checks" formatted="false">Implemented checks: %1$s, review required</string>
     <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
     <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a)</string>
+    <string name="col_eq_1_na" formatted="false">1. The axial formula does not apply: e is above max(0.05 t, 20 mm)</string>
     <string name="col_eq_2" formatted="false">2. e min = Mu / Pu, not less than max(0.05 t, 20 mm)</string>
     <string name="col_eq_2n" formatted="false">Minimum eccentricity (ECP 203-2025 Eq 4-11)</string>
     <string name="col_eq_3" formatted="false">3. Longitudinal steel: min 0.8% of the required area and not below 0.6% of Ag; max 4% middle, 5% edge, 6% corner, 8% only at laps (ECP 203-2025)</string>

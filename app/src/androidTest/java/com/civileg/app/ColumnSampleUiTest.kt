@@ -1,0 +1,87 @@
+package com.civileg.app
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * Column page sample (ECP 203-2025, fcu 25, fy 400, 300 x 300 unless stated, H 3.0 m, no moments).
+ * The page takes service dead load D and live load L and forms Pu with the ECP combination 1.4 D + 1.6 L.
+ *  CASE1 D 350, L 350: Pu = 490 + 560 = 1050 kN, design Pu = 1050 + 1.4 x 25 x 0.09 x 3.0 = 1059.45 kN,
+ *        Eq 4-12-a needs As = (1059450 - 787500) / 259.25 = 1049 mm2.
+ *  CASE2 D 400, L 400: Pu = 560 + 640 = 1200 kN, design Pu 1209.45, As = (1209450 - 787500) / 259.25 = 1628 mm2
+ *        (the P-M diagram at e_min alone would give 1260).
+ *  CASE3 250 x 250, D 600, L 600: Pu = 840 + 960 = 1800 kN, required steel 4859 mm2 is above the 4% maximum (2500 mm2):
+ *        the page stops with "No valid bar layout ... increase the section" and shows no result or drawing.
+ *  CASE4 input change: back to the CASE1 loads, the CASE2 steel text must be gone.
+ *  CASE6 300 x 400, D 500, L 187.5 (Pu 700 + 300 = 1000), moments Mx = 1.4 x 20 + 1.6 x 7.5 = 40, My = 1.4 x 10 + 1.6 x 10 = 30 kN.m:
+ *        e is above e_min, so the P-M steel governs, 960 mm2 (hand check in ECPColumnAxialSteelTest), and Eq 4-12-a is not shown.
+ *  CASE5 Live load left blank: the field shows the required-value error and no result appears.
+ */
+class ColumnSampleUiTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val k by lazy { SampleKit(rule, "column") }
+
+    private fun design(case: String) {
+        // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
+        // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
+        val before = k.screenTexts()
+        k.tapClickable(k.L("Design Column Now"))
+        k.waitTextChanged(before)
+        k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
+    }
+
+    @Test fun columnOwnerCases() {
+        k.open("home_column_biaxial")
+        k.step("1-ecp-default") {
+            k.tapClickable(k.L("Egyptian Code (ECP)"))
+            k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Column Height (m)", "3.0"); k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350")
+            design("1")
+            k.expect("1", "Eq 4-12-a", "1049")
+            k.export("1-ecp-default", k.L("PDF Report"))
+        }
+        k.step("2-ecp-axial-governs") {
+            k.setField("Dead Load D (kN)", "400"); k.setField("Live Load L (kN)", "400"); design("2")
+            k.expect("2", "Eq 4-12-a", "1628")
+            k.expectAbsent("2", "needs As = 1049 mm2")
+            k.export("2-ecp-axial-governs", k.L("PDF Report"))
+        }
+        k.step("3-ecp-fail") {
+            k.setField("Width (t) mm", "250"); k.setField("Depth (t) mm", "250")
+            k.setField("Dead Load D (kN)", "600"); k.setField("Live Load L (kN)", "600")
+            k.tapClickable(k.L("Design Column Now"))
+            k.waitVisible(k.L("increase the section", substring = true), 30000)
+            k.toTop(); k.shot("3-viewall"); k.dump("3-result")
+            // Required steel exceeds the 4% maximum: the page stops with the layout error and draws nothing.
+            k.expect("3", "increase the section", "limit: 4 bars of dia 25", "required 4859 mm2 exceeds the maximum steel 2500 mm2")
+            k.expectAbsent("3", "Eq 4-12-a")
+        }
+        k.step("4-input-change") {
+            k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.setField("Dead Load D (kN)", "350"); k.setField("Live Load L (kN)", "350"); design("4")
+            k.expect("4", "1049")
+            k.expectAbsent("4", "needs As = 1628 mm2", "needs As = 4859 mm2")
+        }
+        k.step("5-live-load-required") {
+            k.setField("Width (t) mm", "300"); k.setField("Depth (t) mm", "300")
+            k.clearField("Live Load L (kN)")
+            k.tapClickable(k.L("Design Column Now"))
+            k.waitVisible(k.L("Required: enter a value"), 30000)
+            k.toTop(); k.dump("5-result")
+            k.expect("5", "Required: enter a value")
+            k.expectAbsent("5", "Eq 4-12-a")
+        }
+        k.step("6-moments-factored") {
+            k.setField("Dead Load D (kN)", "500"); k.setField("Live Load L (kN)", "187.5")
+            k.setField("Depth (t) mm", "400")
+            k.setField("Moment Mx from D (kN.m)", "20"); k.setField("Moment Mx from L (kN.m)", "7.5")
+            k.setField("Moment My from D (kN.m)", "10"); k.setField("Moment My from L (kN.m)", "10")
+            design("6")
+            k.expect("6", "960")
+            k.expectAbsent("6", "Eq 4-12-a")
+        }
+        k.finish()
+    }
+}

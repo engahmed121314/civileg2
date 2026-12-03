@@ -1187,6 +1187,12 @@
     <string name="column_fy_label">مقاومة الحديد fy (MPa)</string>
     <string name="column_applied_loads">الأحمال التصميمية المؤثرة</string>
     <string name="column_axial_load_pu">حمل محوري Pu (kN)</string>
+    <string name="column_dead_load_d">حمل ميت D (kN)</string>
+    <string name="column_live_load_l">حمل حي L (kN)</string>
+    <string name="column_moment_mx_dead">العزم Mx من D (kN.m)</string>
+    <string name="column_moment_mx_live">العزم Mx من L (kN.m)</string>
+    <string name="column_moment_my_dead">العزم My من D (kN.m)</string>
+    <string name="column_moment_my_live">العزم My من L (kN.m)</string>
     <string name="column_height_label">ارتفاع العمود (م)</string>
     <string name="column_design_now">تصميم العمود الآن</string>
     <string name="column_results_economy">حالة الاقتصاد</string>
@@ -2813,6 +2819,7 @@
     <string name="st_dwg_checks" formatted="false">الفحوصات المنفّذة: %1$s، والمراجعة مطلوبة</string>
     <string name="col_eq_1" formatted="false">‏1. ⁦Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc ≥ Pu⁩ المطبقة</string>
     <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ⁦(ECP 203-2025, Eq 4-12-a)⁩</string>
+    <string name="col_eq_1_na" formatted="false">1. معادلة الحمل المحوري لا تنطبق: اللامركزية أكبر من ⁦max(0.05 t, 20 mm)⁩</string>
     <string name="col_eq_2" formatted="false">‏2. ⁦e min = Mu / Pu⁩، ولا تقل عن ⁦max(0.05 t, 20 mm)⁩</string>
     <string name="col_eq_2n" formatted="false">أقل لامركزية ⁦(ECP 203-2025, Eq 4-11)⁩</string>
     <string name="col_eq_3" formatted="false">3. حديد التسليح الطولي: لا يقل عن 0.8% من المساحة المطلوبة ولا عن 0.6% من Ag، ولا يزيد عن 4% في الأعمدة الوسطية و5% الطرفية و6% الركنية، و8% عند الوصلات فقط ⁦(ECP 203-2025)⁩</string>

@@ -99,16 +99,16 @@ fun ColumnScreen(
 
     val form = rememberFormValidationState()
     val listState = rememberLazyListState()
-    // Item index of each field's row. Result items follow the Design button: header 9, economy card 10,
-    // result card 11, options 12, custom-rebar card 13.
+    // Item index of each field's row. Result items follow the Design button: header 11, economy card 12,
+    // result card 13, options 14, custom-rebar card 15.
     val fieldItemIndex = mapOf(
         "width" to 2, "depth" to 2, "fcu" to 3, "fy" to 3,
-        "axialLoad" to 5, "height" to 5, "mx" to 6, "my" to 6,
-        "manualNumBars" to 13, "preferredDiameter" to 13
+        "deadLoad" to 5, "liveLoad" to 5, "height" to 6, "mxD" to 7, "mxL" to 7, "myD" to 8, "myL" to 8,
+        "manualNumBars" to 15, "preferredDiameter" to 15
     )
     // The custom-rebar card sits after the conditional BBS / BOQ / biaxial items; the list builder
     // below records its real index each time it runs.
-    val rebarCardIndex = remember { intArrayOf(13) }
+    val rebarCardIndex = remember { intArrayOf(15) }
     // Every failed Design attempt (button, economy/safe, code, load combination, rebar update)
     // arrives here: show the reasons, scroll the first bad field to the middle and focus it.
     LaunchedEffect(uiState.validationTick) {
@@ -201,15 +201,28 @@ fun ColumnScreen(
             
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "axialLoad", uiState.axialLoad, stringResource(R.string.column_axial_load_pu), { form.clear("axialLoad"); viewModel.updateInputs(axialLoad = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "deadLoad", uiState.deadLoad, stringResource(R.string.column_dead_load_d), { form.clear("deadLoad"); viewModel.updateInputs(deadLoad = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "liveLoad", uiState.liveLoad, stringResource(R.string.column_live_load_l), { form.clear("liveLoad"); viewModel.updateInputs(liveLoad = it) }, Modifier.weight(1f))
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ValidatedNumberField(form, "height", uiState.height, stringResource(R.string.column_height_label), { form.clear("height"); viewModel.updateInputs(height = it) }, Modifier.weight(1f))
                 }
             }
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ValidatedNumberField(form, "mx", uiState.mx, stringResource(R.string.column_moment_mx), { form.clear("mx"); viewModel.updateInputs(mx = it) }, Modifier.weight(1f))
-                    ValidatedNumberField(form, "my", uiState.my, stringResource(R.string.column_moment_my), { form.clear("my"); viewModel.updateInputs(my = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "mxD", uiState.mxD, stringResource(R.string.column_moment_mx_dead), { form.clear("mxD"); viewModel.updateInputs(mxD = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "mxL", uiState.mxL, stringResource(R.string.column_moment_mx_live), { form.clear("mxL"); viewModel.updateInputs(mxL = it) }, Modifier.weight(1f))
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ValidatedNumberField(form, "myD", uiState.myD, stringResource(R.string.column_moment_my_dead), { form.clear("myD"); viewModel.updateInputs(myD = it) }, Modifier.weight(1f))
+                    ValidatedNumberField(form, "myL", uiState.myL, stringResource(R.string.column_moment_my_live), { form.clear("myL"); viewModel.updateInputs(myL = it) }, Modifier.weight(1f))
                 }
             }
 
@@ -358,7 +371,7 @@ fun ColumnScreen(
                     }
                 }
 
-                rebarCardIndex[0] = 13 + /* BBS card is not issued for columns */ 0 +
+                rebarCardIndex[0] = 15 + /* BBS card is not issued for columns */ 0 +
                     (if (boqRows.isNotEmpty()) 1 else 0) + (if (result.mx != 0.0 || result.my != 0.0) 1 else 0)
                 item {
                     Row(
@@ -476,7 +489,7 @@ fun ColumnScreen(
                 if (uiState.designCode == DesignCode.ECP) {
                     item {
                         AppText(stringResource(R.string.column_equations_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        EngineeringFormulasCard()
+                        EngineeringFormulasCard(axialInDomain = result.axialAssessed)
                     }
                 }
 
@@ -804,14 +817,19 @@ private fun ResultCheckRow(check: CalculatorEngine.DesignSafetyCheck) {
 }
 
 @Composable
-private fun EngineeringFormulasCard() {
+private fun EngineeringFormulasCard(axialInDomain: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
-            AppText(stringResource(R.string.col_eq_1n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Eq 4-12-a is valid only for e <= max(0.05 t, 20 mm); outside it the formula is not listed or cited.
+            if (axialInDomain) {
+                FormulaLtr("1.", "Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc \u2265 Pu applied")
+                AppText(stringResource(R.string.col_eq_1n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                AppText(stringResource(R.string.col_eq_1_na), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             FormulaLtr("2.", "e = max(Mu / Pu, 0.05 t, 20 mm)")
             AppText(stringResource(R.string.col_eq_2n), fontSize = AppFontSize.Small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormulaItem(stringResource(R.string.col_eq_3))
