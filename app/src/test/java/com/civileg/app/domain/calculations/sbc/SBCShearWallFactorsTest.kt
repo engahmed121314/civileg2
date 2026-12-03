@@ -7,8 +7,8 @@ import org.junit.Test
 
 /**
  * SBC 304 has no gamma_c/gamma_s material factors (ACI 318-14 format): concrete works at the
- * Whitney block stress 0.85.f'c on cylinder f'c = 0.8.fcu (22.2.2.4, Eq 22.4.2.2 printed
- * pp.172-173) and steel at fy under phi (Table 21.2.1, printed p.169).
+ * Whitney block stress 0.85.f'c on cylinder f'c = 0.8.fcu (22.2.2.4, Eq 22.4.2.2)
+ * and steel at fy under phi (Table 21.2.1).
  *
  * Hand calculation (Lw=3000, bw=300, fcu=25, fy=400, axial=2000 kN, moment=0, cover=40), engine layout from
  * sbcFlexure (rho_l >= 0.0025 per 11.6.2 a, two curtains, smallest layout):

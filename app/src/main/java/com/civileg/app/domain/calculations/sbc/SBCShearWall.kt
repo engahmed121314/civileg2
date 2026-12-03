@@ -491,7 +491,7 @@ class SBCShearWall : ShearWallDesign {
         val Mn = (AsProvided * fsDesign * leverArm + PuN * (d - Lw / 2.0)) / 1e6
 
         // Nominal axial capacity Pn (before φ)
-        // Eq 22.4.2.2 (printed pp.172-173): Po = 0.85.f'c.(Ag - Ast) + fy.Ast - the 0.85 belongs
+        // Eq 22.4.2.2: Po = 0.85.f'c.(Ag - Ast) + fy.Ast - the 0.85 belongs
         // to the concrete term only and f'c is the cylinder strength; fcDesign = 0.85.f'c above.
         val totalAs = AsProvided + AsCompProvided + distAsPerMeter * Lw / 1000.0
         val AstCapped = totalAs.coerceAtMost(Ag * 0.08)
@@ -545,7 +545,7 @@ class SBCShearWall : ShearWallDesign {
         // Steel shear required (against nominal, φ applied separately)
         val VcFactored = PHI_SHEAR * Vc
         val VsRequired = max(0.0, Vu - VcFactored)
-        // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1، ص 167-168)
+        // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1)
         val fyvDesign = fyv
 
         // Select horizontal reinforcement
