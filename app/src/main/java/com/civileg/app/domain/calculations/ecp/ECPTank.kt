@@ -879,6 +879,10 @@ class ECPTank : TankDesign {
             }
         }
         val asMin = 5.0 * PI * 12.0 * 12.0 / 4.0 // 5 dia 12/m main minimum (the tank design notes)
+        // Deterministic bar rule: the smallest tabulated diameter whose count lands in the sourced
+        // 5-10 bars/m range. The notes' Example 1 shows the designer's own 5 dia 16/m for the floor;
+        // this rule gives 8 dia 12/m for the same section - both satisfy the 5-10 rule, and the As
+        // check passes under each bar's own beta_cr.
         var dia = 25.0; var n = 5; var bcr = betaCrTank(25.0, fy, waterFace) ?: 0.50; var asReq = asMin
         for (dd in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
             val b = betaCrTank(dd, fy, waterFace) ?: continue

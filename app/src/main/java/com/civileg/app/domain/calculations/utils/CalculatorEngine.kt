@@ -3008,6 +3008,12 @@ class CalculatorEngine @Inject constructor(
         // condition, so the saved verdict, PDF and drawing must say UNSAFE too.
         val steelShortfall = res.assessmentComplete && tankUtilization > 1.0 + 1e-9
 
+        // ECP rested/underground rectangular tanks use the tank design notes' method (gamma_w = 10 kN/m3,
+        // ultimate 1.5 x working); the other engines keep gamma_w = 9.81 and their own factors.
+        val notesMethod = tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank &&
+            (baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_UNDERGROUND)
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Tank Geometry",
@@ -3019,7 +3025,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 2, title = "Water Pressure",
                 formula = "p = γw·hw",
-                formulaWithValues = "p = 9.81 × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
+                formulaWithValues = "p = ${if (notesMethod) "10" else "9.81"} × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
                 result = "${"%.1f".format(res.pressure)} kN/m²", unit = "kN/m²",
                 codeReference = ref
             ),
@@ -3067,11 +3073,14 @@ class CalculatorEngine @Inject constructor(
             floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
-            // working moment (gamma_w*h^3/6, the tank design notes), so the 1.4 fluid factor (ECP 203-2025
-            // Eq 3-3, printed) is applied here; SBC/ACI engines already store it factored
+            // working moment: the rested/underground rectangular method (the tank design notes) factors
+            // it 1.5 x working; the remaining ECP paths keep the 1.4 fluid factor (ECP 203-2025 Eq 3-3,
+            // printed) until their own re-sourcing. SBC/ACI engines already store it factored
             // (SBC 304-CR-18 5.3.7(a), printed). No soil model exists on this page, so
             // soilPressure stays unset and the PDF does not print a Soil Pressure row.
-            mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
+            mu = if (notesMethod) res.maxMomentWall * 1.5
+            else if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4
+            else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
