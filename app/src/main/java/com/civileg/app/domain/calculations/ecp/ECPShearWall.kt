@@ -12,7 +12,7 @@ import kotlin.math.*
  * References:
  *  - ECP 203-2025 §6-8: Structural walls (general provisions)
  *  - ECP 203-2025 §4-2-1-2: Flexural design (K-method / strain compatibility)
- *  - ECP 203-2025 §4-2-4: Shear limit state
+ *  - ECP 203-2025 §4-2-2: Shear limit state
  *  - ECP 201 (Seismic): Special and ordinary wall requirements
  *  - Ties and confinement: no ECP 203-2025 clause located for walls; the spacing limits below are the app's
  *
@@ -382,7 +382,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 3. SHEAR STRENGTH — ECP 203-2025 §4-2-4
+    // 3. SHEAR STRENGTH — ECP 203-2025 §4-2-2
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -413,7 +413,7 @@ class ECPShearWall : ShearWallDesign {
         val NuN = Nu * 1000.0           // N
 
         // ── Concrete shear capacity ────────────────────────────────
-        // ECP 203-2025 §4-2-4 for walls with axial load:
+        // ECP 203-2025 §4-2-2 for walls with axial load:
         // Vc = 0.24 × √(fcu + 0.1 × Nu/(b×d)) × b × d / γc
         // ECP 203-2025 (scan PDF, printed 6-92/6-93) replaces the former 0.24 formula:
         //  SPECIAL/COUPLED (ductile shear walls): Vc = 0.9 αc √(fcu/γc) bw d, Eq 6-65 concrete term.
