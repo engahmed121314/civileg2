@@ -62,3 +62,29 @@ data class JointShearCheck(
 
 /** Why a joint shear check was not assessed. A code, not text: the screen maps it to a string in the user's language. */
 enum class JointShearReason { EcpOnly, NodeMissing, NoInPlaneBeam, BeamNotDesigned, BeamWiderThanColumn }
+
+// ECP 203-2025 member type (6-4-1, 6-5-1, 6-3-2). See MemberTypeClassifier for clauses and page numbers.
+enum class MemberKind { Column, Wall, Beam, DeepBeam }
+enum class SpanCondition { Simple, Continuous, Mixed }
+enum class MemberTypeReason { EcpOnly, NotConcrete, Brace, NoGeometry }
+
+data class MemberTypeCheck(
+    val memberId: Int,
+    val declared: FrameMemberType,
+    val assessed: Boolean,
+    val reason: MemberTypeReason? = null,
+    val kind: MemberKind? = null,
+    val sectionRatio: Double = 0.0,                 // larger / smaller section dimension (columns)
+    val wallThicknessOk: Boolean? = null,           // wall only: thickness not less than 120 mm
+    val maxCompressionKn: Double? = null,           // columns: largest compression from the envelope; null when none
+    val smallAxialLimitKn: Double = 0.0,            // 0.04 fcu Ac
+    val treatedAsFlexural: Boolean = false,         // 6-4-1 (ج)
+    val spanOverDepth: Double = 0.0,                // beams
+    val spanCondition: SpanCondition? = null,
+    val simplifiedDesignAllowed: Boolean? = null    // deep beams only; null when span condition is mixed
+) {
+    /** True when the section says something different from what the user chose. */
+    val disagrees: Boolean
+        get() = assessed && ((declared == FrameMemberType.Column && kind == MemberKind.Wall) ||
+            (declared == FrameMemberType.Beam && kind == MemberKind.DeepBeam))
+}
