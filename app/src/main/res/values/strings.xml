@@ -1636,8 +1636,8 @@
     <string name="tank_design_unsafe">Unsafe Design</string>
     <string name="tank_not_assessed">Not assessed: outside the sourced scope</string>
     <string name="tank_check_not_assessed">not assessed</string>
-    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to tanks and reservoirs (clause 1.4.8, printed). The checks below are generic member checks, not a tank design; tank-specific requirements are not assessed.</string>
-    <string name="tank_scope_banner_aci">Scope: no ACI tank reference is verified. ACI clauses are checked only as printed in SBC 304-CR-18, which excludes tanks and reservoirs (clause 1.4.8). Generic member checks only; ACI 350 environmental provisions are not assessed.</string>
+    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design; tank-specific requirements are not assessed.</string>
+    <string name="tank_scope_banner_aci">Scope: no ACI tank reference is verified. ACI clauses are checked only as they appear in SBC 304-CR-18, which excludes tanks and reservoirs (clause 1.4.8). Generic member checks only; ACI 350 environmental provisions are not assessed.</string>
     <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>

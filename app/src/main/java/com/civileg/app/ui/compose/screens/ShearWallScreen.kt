@@ -387,21 +387,21 @@ fun ShearWallScreen(
                         "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm (layout only, not a capacity result)")
                 }
 
-                // End-zone (concentrated) steel, ductile walls only: ECP 203-2025 6-8-3-3-3, printed
+                // End-zone (concentrated) steel, ductile walls only: ECP 203-2025 6-8-3-3-3
                 result.boundaryElementReinforcement?.let { be ->
                     item { DesignSectionHeader(stringResource(R.string.sw_boundary_element), Icons.Default.SquareFoot) }
 
                     item {
                         ResultCard(isSafe = be.ratio >= 1.0) {
                             DesignResultRow("End bars (each end)", "${be.bars}Φ${be.diameter}")
-                            DesignResultRow("Ties spacing s0", "${be.spacing} mm")
+                            DesignResultRow("Ties spacing s0 (upper bound - tie dia not clause-defined)", "${be.spacing} mm")
                             DesignResultRow("As Provided", "${"%.0f".format(be.providedArea)} mm²")
                             DesignResultRow("As min (0.2% Ac)", "${"%.0f".format(be.requiredArea)} mm²")
                         }
                     }
                 }
 
-                // Wall thickness rule bw >= hu/10 (ECP 203-2025 6-8-3-2, printed), ductile walls only
+                // Wall thickness rule bw >= hu/10 (ECP 203-2025 6-8-3-2), ductile walls only
                 if (result.safetyChecks.any { it.name.startsWith("Thickness (hu/bw") } && result.slendernessRatio > 0.0) {
                     item { DesignSectionHeader(stringResource(R.string.sw_stability), Icons.Default.Height) }
 
