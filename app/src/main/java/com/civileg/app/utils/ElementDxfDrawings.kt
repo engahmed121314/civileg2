@@ -172,6 +172,7 @@ object ElementDxfDrawings {
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
             ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
+            if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "4 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
         // Section A-A (3:1): layers for bars that do not fit one row
@@ -265,6 +266,13 @@ object ElementDxfDrawings {
         val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
         shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
             Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
+        // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
+        // the same length rule as CalculatorEngine.designBeam and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
+        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (nSup + nMid)
+        if (stirrupLegs > 2 && internalLegCount > 0) {
+            val legLen = depthMm - 2.0 * coverMm
+            shapes += BarShape("4", listOf(0.0 to 0.0, legLen to 0.0), stirrupDiaMm, sSup, internalLegCount, cutMm = legLen)
+        }
         val panelW = maxOf(1800.0, spanMm * 0.3)
         val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
         val sheetH = allElevY + depthMm + 300.0
@@ -282,7 +290,7 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        if (stirrupLegs > 2) termNotes += "Mark 3 is a $stirrupLegs-leg stirrup: the outer closed stirrup is scheduled; the ${stirrupLegs - 2} internal leg(s) are drawn in the section and are NOT in the bar schedule (cut length and weight of mark 3 cover the outer stirrup only)"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm
