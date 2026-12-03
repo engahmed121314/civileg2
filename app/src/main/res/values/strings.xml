@@ -3583,4 +3583,26 @@
     <string name="frame_joint_reason_beam_wider">the beam is wider than the column, and this case is outside what the page computes</string>
     <string name="frame_joint_type_input_note">Joint Type I or II is an input: the code defines it by loading, not by geometry, so the app cannot decide it.</string>
     <string name="frame_n_not_used_note">N is shown but not used in any design check: the envelope extremes of M, V and N come from different combinations, so they are not a concurrent set.</string>
+    <!-- Member type (ECP 203-2025 6-4-1, 6-5-1, 6-3-2) -->
+    <string name="frame_mtype_title">Member type (ECP 6-4-1, 6-5-1, 6-3-2)</string>
+    <string name="frame_mtype_member_fmt">Member %1$d</string>
+    <string name="frame_mtype_column_fmt">Column: larger side is %1$.2f times the smaller (not more than 5, 6-4-1 (a))</string>
+    <string name="frame_mtype_wall_fmt">Wall: larger side is %1$.2f times the smaller (more than 5, 6-5-1)</string>
+    <string name="frame_mtype_wall_thick_ok">Wall thickness is not less than 120 mm (6-5-1)</string>
+    <string name="frame_mtype_wall_thick_short">Wall thickness is less than 120 mm (6-5-1)</string>
+    <string name="frame_mtype_beam_fmt">Beam: L/d = %1$.2f, more than 4.0 (Eq. 6-28)</string>
+    <string name="frame_mtype_deep_fmt">Deep beam: L/d = %1$.2f, not more than 4.0 (Eq. 6-28)</string>
+    <string name="frame_mtype_deep_simple_ok">Simplified design allowed (Eq. 6-29a simple span, 6-29b continuous span)</string>
+    <string name="frame_mtype_deep_simple_no">Simplified design not allowed: strut-and-tie or nonlinear analysis is needed (6-3-2-2). The page does not do either.</string>
+    <string name="frame_mtype_deep_simple_mixed">One end continuous and one simple: the simplified-design limit is not assessed.</string>
+    <string name="frame_mtype_axial_small_fmt">Largest compression %1$.1f kN is not more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): treated as flexural, the slenderness limits of Tables 6-7 and 6-8 do not apply (6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_large_fmt">Largest compression %1$.1f kN is more than 0.04 fcu Ac = %2$.1f kN (Eq. 4-10): the slenderness limits of Tables 6-7 and 6-8 apply (6-4-1 (c)).</string>
+    <string name="frame_mtype_axial_none_fmt">No load envelope, so the compression is not compared with 0.04 fcu Ac = %1$.1f kN (Eq. 4-10).</string>
+    <string name="frame_mtype_disagrees">The section does not match the type chosen. The page keeps your choice and does not change the design.</string>
+    <string name="frame_mtype_not_assessed">Not assessed: %1$s</string>
+    <string name="frame_mtype_reason_ecp_only">only available for the Egyptian code</string>
+    <string name="frame_mtype_reason_not_concrete">not a concrete member</string>
+    <string name="frame_mtype_reason_brace">inclined members are not classified</string>
+    <string name="frame_mtype_reason_geometry">span or section depth is missing</string>
+    <string name="frame_mtype_note">Span is the length between the nodes, d is h - cover - 10 mm, and only rectangular sections are classified.</string>
 </resources>
