@@ -1067,10 +1067,16 @@ fun SeismicScreen(
                         Column(modifier = Modifier.padding(12.dp)) {
                             AppText(stringResource(R.string.seismic_reference_equations), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
-                            FormulaItem("V = Sd(T₁) × W")
-                            FormulaItem(stringResource(R.string.seismic_formula_period))
-                            FormulaItem("Fi = (Wi × hi) / Σ(Wj × hj) × V")
-                            FormulaItem(stringResource(R.string.seismic_formula_v))
+                            // The equations follow the code the result was calculated with.
+                            if (res.sbcElf != null) {
+                                FormulaItem("V = Cs × W")
+                                FormulaItem("Ta = Ct × hn^x,  T ≤ Cu × Ta")
+                                FormulaItem("Fx = Cvx × V,  Cvx = wx hx^k / Σ(wi hi^k)")
+                            } else {
+                                FormulaItem("Fb = Sd(T₁) × λ × W   (Sd in g)")
+                                FormulaItem(stringResource(R.string.seismic_formula_period))
+                                FormulaItem("Fi = Fb × (Wi × hi) / Σ(Wj × hj)")
+                            }
                             FormulaItem(stringResource(R.string.seismic_formula_mot))
                         }
                     }

@@ -162,7 +162,7 @@ fun ProfessionalSeismicDrawing(
             // Building stick
             val bldCenterX = elevLeft + elevW * 0.35f
             val bldBase = elevTop + drawH + 10f
-            val bldTopY = elevTop + 20f
+            val bldTopY = elevTop + 40f
             val bldHeight = bldBase - bldTopY
 
             // Ground line
@@ -237,7 +237,7 @@ fun ProfessionalSeismicDrawing(
 
             val plotLeft = specLeft + 40f
             val plotRight = specRight - 20f
-            val plotTop = specTop + 20f
+            val plotTop = specTop + 34f
             val plotBottom = specBottom - 20f
             val plotW = plotRight - plotLeft
             val plotH = plotBottom - plotTop
@@ -245,8 +245,8 @@ fun ProfessionalSeismicDrawing(
             // Axes
             drawLine(dimColor, Offset(plotLeft, plotBottom), Offset(plotRight, plotBottom), strokeWidth = 1f)
             drawLine(dimColor, Offset(plotLeft, plotTop), Offset(plotLeft, plotBottom), strokeWidth = 1f)
-            drawTextAnnotated("T (s)", plotRight - 10f, plotBottom + 14f, dimColor, cfg.valueLabelTextSize)
-            drawTextAnnotated("Sa (g)", plotLeft - 22f, plotTop - 8f, dimColor, cfg.valueLabelTextSize)
+            drawTextAnnotated("T (s)", plotRight - 10f, plotBottom + 28f, dimColor, cfg.valueLabelTextSize)
+            drawTextAnnotated("Sa (g)", plotLeft - 22f, plotTop - 16f, dimColor, cfg.valueLabelTextSize)
 
             // The curve is the calculated spectrum passed in from the screen; nothing is
             // synthesized here, so the sheet always matches the numbers on screen.
@@ -394,22 +394,19 @@ fun ProfessionalSeismicDrawing(
         } // end results table
 
         // ── Responsive title block ────────────────────────────────
-        drawSheetAnnotations(
-            w - cfg.titleBlockWidth - cfg.margin,
-            h - cfg.titleBlockHeight - cfg.margin,
-            cfg,
-            resultSummary
-        )
         // Compact title block drawn here: the shared block printed its labels over its values at this
         // width, and a 1:100 scale does not apply to a stick model.
-        val tbX = w - cfg.titleBlockWidth - cfg.margin
-        val tbY = h - cfg.titleBlockHeight - cfg.margin
-        drawRect(C.ExtensionGray, Offset(tbX, tbY), Size(cfg.titleBlockWidth, cfg.titleBlockHeight), style = Stroke(width = 1f))
-        val tbLine = cfg.titleBlockHeight / 4f
+        // Sized from the text, not from the shared block size, so the lines stay inside the frame.
         val tbSize = cfg.annotationTextSmall
-        drawTextAnnotated("CivilEG", tbX + 6f, tbY + tbLine * 1f, C.DimensionWhite, tbSize, bold = true)
+        val tbLine = tbSize * 1.45f
+        val tbW = maxOf(cfg.titleBlockWidth, tbSize * 0.62f * 16f + 12f)
+        val tbH = tbLine * 3f + 8f
+        val tbX = w - tbW - cfg.margin
+        val tbY = h - tbH - cfg.margin
+        drawRect(C.ExtensionGray, Offset(tbX, tbY), Size(tbW, tbH), style = Stroke(width = 1f))
+        // Three short lines inside the block; the code name is already in the sheet header.
+        drawTextAnnotated("CivilEG  S-001", tbX + 6f, tbY + tbLine * 1f, C.DimensionWhite, tbSize, bold = true)
         drawTextAnnotated("Seismic Detail", tbX + 6f, tbY + tbLine * 2f, C.DimensionWhite, tbSize)
-        drawTextAnnotated(codeLabel, tbX + 6f, tbY + tbLine * 3f, C.DimensionWhite, tbSize)
-        drawTextAnnotated("S-001  Not to scale", tbX + 6f, tbY + tbLine * 4f - 4f, C.ExtensionGray, tbSize)
+        drawTextAnnotated("Not to scale", tbX + 6f, tbY + tbLine * 3f, C.ExtensionGray, tbSize)
     }
 }
