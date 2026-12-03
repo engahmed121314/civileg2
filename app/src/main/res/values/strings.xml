@@ -1979,6 +1979,7 @@
     <string name="home_quality_engineer">Quality Engineer</string>
     <string name="home_quality_engineer_sub">Comprehensive Site Quality Control</string>
     <string name="qc_discipline">Discipline</string>
+    <string name="qc_empty_for_code">No items for this code and discipline</string>
     <string name="qc_progress">Progress</string>
     <string name="qc_progress_count_format">%1$d of %2$d items</string>
     <string name="qc_reset_desc">Reset</string>

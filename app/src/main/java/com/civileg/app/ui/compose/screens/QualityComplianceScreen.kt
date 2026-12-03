@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.civileg.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.civileg.app.utils.ComplianceMatrix
@@ -116,9 +118,9 @@ fun QualityComplianceScreen() {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        AppText("التقدم", style = MaterialTheme.typography.titleSmall)
+                        AppText(stringResource(R.string.qc_progress), style = MaterialTheme.typography.titleSmall)
                         AppText(
-                            "$checkedCount من ${items.size} خانة",
+                            stringResource(R.string.qc_progress_count_format, checkedCount, items.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.Gray
                         )
@@ -127,7 +129,7 @@ fun QualityComplianceScreen() {
                         onClick = { showResetConfirm = true },
                         enabled = checked.isNotEmpty()
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "إعادة ضبط")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.qc_reset_desc))
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -142,7 +144,7 @@ fun QualityComplianceScreen() {
 
                 Spacer(modifier = Modifier.height(12.dp))
                 AppText(
-                    "التخصص",
+                    stringResource(R.string.qc_discipline),
                     style = MaterialTheme.typography.titleSmall
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -152,7 +154,7 @@ fun QualityComplianceScreen() {
                     onExpandedChange = { filterExpanded = !filterExpanded }
                 ) {
                     OutlinedTextField(
-                        value = disciplineFilter?.let { disciplineLabel(it) } ?: "كل التخصصات",
+                        value = disciplineFilter?.let { disciplineLabel(it) } ?: stringResource(R.string.qc_all_disciplines),
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
@@ -166,7 +168,7 @@ fun QualityComplianceScreen() {
                         onDismissRequest = { filterExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { AppText("كل التخصصات") },
+                            text = { AppText(stringResource(R.string.qc_all_disciplines)) },
                             onClick = { disciplineFilter = null; filterExpanded = false }
                         )
                         ALL_DISCIPLINES.forEach { (key, label) ->
@@ -185,7 +187,7 @@ fun QualityComplianceScreen() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     AppText(
-                        "لا توجد بنود لهذا الكود والتخصص",
+                        stringResource(R.string.qc_empty_for_code),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.Gray
                     )
@@ -272,11 +274,11 @@ fun QualityComplianceScreen() {
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { AppText("إعادة ضبط القائمة") },
-            text = { AppText("سيتم إلغاء جميع الخانات المحددة. هل تريد المتابعة؟") },
+            title = { AppText(stringResource(R.string.qc_reset_list_title)) },
+            text = { AppText(stringResource(R.string.qc_reset_list_confirm)) },
             confirmButton = {
                 AppButton(
-                    label = "نعم، أعد الضبط",
+                    label = stringResource(R.string.qc_reset_yes),
                     fillMaxWidth = false,
                     style = AppButtonStyle.Text,
                     onClick = {
@@ -288,7 +290,7 @@ fun QualityComplianceScreen() {
             },
             dismissButton = {
                 AppButton(
-                    label = "إلغاء",
+                    label = stringResource(R.string.cancel),
                     onClick = { showResetConfirm = false },
                     style = AppButtonStyle.Text,
                     fillMaxWidth = false
