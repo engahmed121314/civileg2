@@ -154,6 +154,11 @@ class ECPPileFoundation : PileFoundationDesign {
         if (pileReinforcement.minRatioApplied) codeNotes.add(
             "Pile longitudinal minimum 0.5% of the gross section applied: an app value, not an ECP 203-2025 clause"
         )
+        // Seismic tie densification is not applied anywhere on this page; the exclusion is
+        // stated where the user reads it, not only here.
+        codeNotes.add(
+            "Ties are uniform at the shown spacing; the seismic tie densification over five pile diameters (at least 2 m) below the cap underside is not applied on this page"
+        )
         // The shaft material factors carry the 3-2-1-2 case (ب) eccentricity brace; the page says what
         // was applied and what it costs, as a code-required quantity increase, not a defect.
         if (pileReinforcement.gammaBrace > 1.0) {
@@ -439,7 +444,7 @@ class ECPPileFoundation : PileFoundationDesign {
              else ": here the spacing is %.1f diameters, so the beam model below does not apply and strut-and-tie is required".format(spacing / Dp)) +
             "; main tension steel is spread over 1.5 pile diameters (6-7-2-7-1-4)")
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
-        notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
+        notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203-2025 6-7-2-3-2 and Fig 6-33-a) with the pile reaction rule of 6-7-2-3-4 (Fig 6-34): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
 
         // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
@@ -463,19 +468,24 @@ class ECPPileFoundation : PileFoundationDesign {
             d = capThickness - input.cover - 10.0  // effective depth
 
             // 4. Punching shear check (ECP 203-2025 Eq 4-44, critical perimeter d/2 from the column face)
-            // Net force = column load minus the reactions of the piles whose centres lie inside the critical perimeter.
+            // Net force = column load minus the reactions of the piles whose centres lie inside the critical
+            // perimeter, with the half-diameter fringe rule of 6-7-2-3-4 (Fig 6-34) applied
+            // per axis and linearly, the same rule the one-way section uses - not a binary in/out.
             bo = 2.0 * (colW + colL) + 4.0 * d  // mm
-            val inside = PileCapStatics.reactionInside(layout, reactions, colW / 2.0 + d / 2.0, colL / 2.0 + d / 2.0)
+            val inside = PileCapStatics.reactionInsideFringed(layout, reactions, colW / 2.0 + d / 2.0, colL / 2.0 + d / 2.0, Dp)
             Vpunch = (pu - inside).coerceAtLeast(0.0)  // kN
             punchingStress = (Vpunch * 1000.0) / (bo * d)  // MPa
             // ECP 203-2025 Eq 4-46 a/b/c (PDF); interior column assumed
             punchingCapacity = ECP2025ConcreteShear.punchingQcup(input.fcu, d, bo, colW, colL)  // MPa
             punchingOk = punchingStress <= punchingCapacity
 
-            // 5. Beam shear at d from each column face with the pile-fraction rule (SBC 304-CR-18 13.4.2.5, printed).
-            // Section across the full cap length for shear along x, across the full cap width for shear along y.
-            val vuX = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.X, colW / 2.0 + d, Dp)
-            val vuY = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0 + d, Dp)
+            // 5. One-way (beam) shear at d/2 from each column face: ECP 203-2025 6-7-2-3-2 and Fig 6-33-a
+            //  put the pile-cap one-way section at d/2; the pile reaction rule of 6-7-2-3-4
+            // (Fig 6-34) counts a pile in full at half a diameter or more outside the section,
+            // not at all at half a diameter or more inside, linear between. Section across the full cap
+            // length for shear along x, across the full cap width for shear along y.
+            val vuX = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.X, colW / 2.0 + d / 2.0, Dp)
+            val vuY = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0 + d / 2.0, Dp)
             beamShearStress = kotlin.math.max(vuX * 1000.0 / (capLength * d), vuY * 1000.0 / (capWidth * d))
             beamShearOk = beamShearStress <= qcu
 

@@ -10,8 +10,8 @@ import org.junit.Test
  * Case: 4 piles D600 @1800, col 400x400, P=2000 service, M_x=50, fcu=30, fy=400, cover=75.
  *   cap 3200x3200; Rmax per pile = 800 + 80*0.9/3.24 = 822.2 kN
  *   CAP-THICK-1 + the 6-7-2-3-2 section: one-way shear is now taken at d/2 from the column face
- *   (ECP 203-2025 6-7-2-3-2, Fig 6-33-a p.6-72) with the pile rule of 6-7-2-3-4 (p.6-72, Fig 6-34
- *   p.6-73). The thickness iterates to t=850 (d=765): at 700/750/800 the section at 200+d/2 =
+ *   (ECP 203-2025 6-7-2-3-2, Fig 6-33-a) with the pile rule of 6-7-2-3-4 (Fig 6-34).
+ *   The thickness iterates to t=850 (d=765): at 700/750/800 the section at 200+d/2 =
  *   507.5/532.5/557.5 mm leaves the row at 900 mm fully outside (392.5/367.5/342.5 mm out, all
  *   beyond the half-diameter fringe), so the demand is the full 1644.4 kN each time: 0.8361/0.7726/
  *   0.7187 MPa, all above qcu 0.7155; at 850 the row is 317.5 mm out (full) and
@@ -46,7 +46,8 @@ class ECPPileCapFactoredHandCheckTest {
 
     @Test fun shaftUsesLoadFactorNotGammaC() {
         // Nu = P*1.6 (was P*1.5 via the misused material factor GAMMA_C). D=600, P=2000, M=50:
-        // demand still below concrete+min, so the result is the 0.5% app minimum: 0.005*pi*600^2/4 = 1413.7 mm2
+        // demand still below concrete+min, so the result is the 0.5% app minimum (no located ECP
+        // clause): 0.005*pi*600^2/4 = 1413.72 mm2
         val r = ECPPileFoundation().designPileReinforcement(
             com.civileg.app.domain.PileInput(axialLoad = 2000.0, pileDiameter = 600.0, momentLoad = 50.0, fcu = 30.0, fy = 400.0, fyp = 400.0),
             2000.0, 50.0
