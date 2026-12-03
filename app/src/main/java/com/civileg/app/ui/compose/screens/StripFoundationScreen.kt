@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.civileg.app.R
+import com.civileg.app.domain.entities.DesignCode
 import com.civileg.app.domain.calculations.utils.StripFormParser
 import com.civileg.app.domain.calculations.utils.StripFootingEngine
 import com.civileg.app.ui.compose.components.DesignCodeSelectorRow
@@ -66,6 +67,8 @@ fun StripFoundationScreen(
     var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
     var kSub by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
+    // The strength entry is fcu (cube) for ECP and f'c (cylinder) for SBC/ACI; no conversion is applied, so switching between them clears it.
+    var strengthNotice by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val columns = remember {
         mutableStateListOf(
             StripColumnRow("500", "400", "400", "1200", "800"),
@@ -111,7 +114,7 @@ fun StripFoundationScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
+                    StrapInputField(fcu, if (selectedCode == DesignCode.ECP) "fcu (MPa)" else stringResource(R.string.slab_fc_cylinder_label), { fcu = it; strengthNotice = null }, Modifier.weight(1f))
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
                 }
@@ -122,7 +125,23 @@ fun StripFoundationScreen(
                     StrapInputField(kSub, stringResource(R.string.strip_k_subgrade), { kSub = it }, Modifier.weight(1f))
                 }
             }
-            item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
+            item {
+                DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { code ->
+                    if ((selectedCode == DesignCode.ECP) != (code == DesignCode.ECP)) {
+                        strengthNotice = Pair(selectedCode == DesignCode.ECP, fcu)
+                        fcu = ""
+                    }
+                    selectedCode = code
+                })
+            }
+            strengthNotice?.let { n ->
+                item {
+                    AppText(
+                        stringResource(if (n.first) R.string.slab_fcu_cleared else R.string.slab_fc_cleared, n.second.ifBlank { "-" }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+            }
             item { AppText(stringResource(R.string.strip_wall_hint), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -31,8 +31,11 @@ class StripSampleUiTest {
     }
 
     private fun design(case: String) {
+        // Waiting on "export_pdf" is satisfied by the previous case's screen; wait for the
+        // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
+        val before = k.screenTexts()
         k.tapClickable(k.R_("calculate"))
-        k.waitVisible(k.R_("export_pdf"), 30000)
+        k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
@@ -79,7 +82,9 @@ class StripSampleUiTest {
             k.export("3-ecp-prompt", k.R_("export_pdf"))
         }
         k.step("4-sbc") {
-            k.tapClickable(k.L("Saudi Code")); design("4")
+            k.tapClickable(k.L("Saudi Code"))
+            // Switching from ECP to SBC clears the strength field (cube vs cylinder, no conversion): enter f'c 30 again.
+            k.setField("f'c (cylinder) (MPa)", "30"); design("4")
             k.expect("4", "SBC 304-CR-2018: a one-way shallow foundation (13.3.2.1)", "M+ 90 / M- 420 kN.m")
             k.expectAbsent("4", "Rigid-method check (6-7-3-2)")
         }
