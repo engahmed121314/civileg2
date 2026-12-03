@@ -3572,8 +3572,15 @@
     <string name="frame_joint_demand_fmt">Demand Qujh (Eq. 6-57a: %1$.1f, 6-57b: %2$.1f) = %3$.1f kN</string>
     <string name="frame_joint_capacity_fmt">Capacity Qujmax (Eq. 6-58) = %1$.1f kN, bj = %2$.0f mm, Aj = %3$.0f mm2</string>
     <string name="frame_joint_util_fmt">Utilization %1$.2f</string>
-    <string name="frame_joint_not_assessed">Joint shear check not assessed: %1$s</string>
+    <string name="frame_joint_not_assessed">Not assessed: %1$s</string>
     <string name="frame_joint_quc_zero">Column shear Qu,col is taken as zero: the envelope column shear is not concurrent with the beam steel forces. Beam steel is the provided steel.</string>
     <string name="frame_joint_app_grouping">Interior, edge and corner are the app\'s own groupings, not code classes.</string>
     <string name="frame_member_force_note">End forces in the member\'s own axes: N along the member axis (tension +), V across it.</string>
+    <string name="frame_joint_reason_ecp_only">only available for the Egyptian code</string>
+    <string name="frame_joint_reason_node_missing">node not found</string>
+    <string name="frame_joint_reason_no_beam">no beam in the frame plane at this joint</string>
+    <string name="frame_joint_reason_not_designed">beam steel not available (beam not designed)</string>
+    <string name="frame_joint_reason_beam_wider">the beam is wider than the column, and this case is outside what the page computes</string>
+    <string name="frame_joint_type_input_note">Joint Type I or II is an input: the code defines it by loading, not by geometry, so the app cannot decide it.</string>
+    <string name="frame_n_not_used_note">N is shown but not used in any design check: the envelope extremes of M, V and N come from different combinations, so they are not a concurrent set.</string>
 </resources>
