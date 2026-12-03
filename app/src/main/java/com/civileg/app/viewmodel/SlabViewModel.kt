@@ -326,11 +326,11 @@ class SlabViewModel @Inject constructor(
                     bbsEntries = runCatching {
                         BbsGenerator.generateSlabBbs(
                             "S1", res, inputs.lx * 1000.0, inputs.ly * 1000.0,
+                            // Same cover as the screen table, so the PDF and the screen agree.
+                            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
                             lapContext = com.civileg.app.domain.calculations.utils.SlabLapContext.of(
                                 inputs.code, inputs.fcu, inputs.fy, inputs.ts
                             ),
-                            // Same rise as the screen (engine cover); the bar length keeps generateSlabBbs's
-                            // cover default, and aligning the two is a separate change.
                             crank = if (crankBottomBars && res.coverMm > 0.0)
                                 BbsGenerator.slabCrank(
                                     res.thickness, res.coverMm, res.reinforcementMain.diameter,

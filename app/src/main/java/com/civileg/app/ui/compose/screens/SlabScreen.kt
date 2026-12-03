@@ -550,8 +550,6 @@ fun SlabScreen(
                     // Lap and stock-length context for the schedule: null when a grade is missing, and
                     // then the withheld note under the table says the laps are not applied.
                     val solLapContext = SlabLapContext.of(sol.code, sol.fcu, sol.fy, sol.ts)
-                    // The rise uses the engine's cover (res.coverMm); the issued bar length still uses
-                    // generateSlabBbs's 25 mm cover default. Aligning the two is a separate change.
                     val solCrank = if (slabCrankOn && res.coverMm > 0.0) BbsGenerator.slabCrank(
                         thicknessMm = res.thickness,
                         coverMm = res.coverMm,
@@ -581,6 +579,8 @@ fun SlabScreen(
                             result = res,
                             lxMm = (sol.lx) * 1000.0,
                             lyMm = (sol.ly) * 1000.0,
+                            // The cover the engine designed d with; 25 mm only when the result carries none.
+                            coverMm = res.coverMm.takeIf { it > 0.0 } ?: 25.0,
                             lapContext = solLapContext,
                             crank = solCrank
                         )
