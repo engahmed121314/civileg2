@@ -1,6 +1,7 @@
 package com.civileg.core.sanity
 
 import kotlin.math.abs
+import com.civileg.core.util.fmt
 
 /**
  * Engineering sanity checker — validates calculation results for physical plausibility.
@@ -25,10 +26,10 @@ object EngineeringSanityEngine {
         val utilizationRatio = results["utilizationRatio"] ?: results["utilization"]
         if (utilizationRatio != null && utilizationRatio > 1.0) {
             items.add(SanityItem(SanityLevel.ERROR,
-                "Utilization ratio ${String.format("%.3f", utilizationRatio)} > 1.0 — element is OVER-STRESSED / العنصر غير آمن إنشائياً"))
+                "Utilization ratio ${fmt("%.3f", utilizationRatio)} > 1.0 — element is OVER-STRESSED / العنصر غير آمن إنشائياً"))
         } else if (utilizationRatio != null && utilizationRatio > 0.9) {
             items.add(SanityItem(SanityLevel.WARNING,
-                "Utilization ratio ${String.format("%.3f", utilizationRatio)} > 0.9 — element is near capacity / العنصر قريب من سعة التحمل القصوى"))
+                "Utilization ratio ${fmt("%.3f", utilizationRatio)} > 0.9 — element is near capacity / العنصر قريب من سعة التحمل القصوى"))
         }
 
         // Reinforcement ratio checks
@@ -79,13 +80,13 @@ object EngineeringSanityEngine {
         // Aspect ratio b/h check (typically between 0.2 and 0.8 for rectangular beams)
         val aspectRatio = bMm / hMm
         if (aspectRatio < 0.2 || aspectRatio > 1.0) {
-            items.add(SanityItem(SanityLevel.WARNING, "Unusual beam aspect ratio b/h = ${String.format("%.2f", aspectRatio)} (recommended 0.25 - 0.6)"))
+            items.add(SanityItem(SanityLevel.WARNING, "Unusual beam aspect ratio b/h = ${fmt("%.2f", aspectRatio)} (recommended 0.25 - 0.6)"))
         }
 
         // Span to depth ratio L/h check (typically 10 to 25 for RC beams)
         val spanToDepth = (spanM * 1000.0) / hMm
         if (spanToDepth > 30.0) {
-            items.add(SanityItem(SanityLevel.WARNING, "High span-to-depth ratio L/h = ${String.format("%.1f", spanToDepth)} — high risk of excessive deflection"))
+            items.add(SanityItem(SanityLevel.WARNING, "High span-to-depth ratio L/h = ${fmt("%.1f", spanToDepth)} — high risk of excessive deflection"))
         }
 
         // Reinforcement checks
@@ -96,7 +97,7 @@ object EngineeringSanityEngine {
         val maxSteelRatio = 0.04 // 4% maximum reinforcement
         val steelRatio = asProvMm2 / (bMm * hMm)
         if (steelRatio > maxSteelRatio) {
-            items.add(SanityItem(SanityLevel.ERROR, "Reinforcement ratio ${String.format("%.2f", steelRatio * 100)}% exceeds max limit of 4% — Over-reinforced beam"))
+            items.add(SanityItem(SanityLevel.ERROR, "Reinforcement ratio ${fmt("%.2f", steelRatio * 100)}% exceeds max limit of 4% — Over-reinforced beam"))
         }
 
         // Shear check
@@ -106,7 +107,7 @@ object EngineeringSanityEngine {
 
         // Deflection check
         if (deflectionLimitMm > 0 && deflectionMm > deflectionLimitMm) {
-            items.add(SanityItem(SanityLevel.ERROR, "Deflection δ = ${String.format("%.2f", deflectionMm)} mm exceeds limit of ${String.format("%.2f", deflectionLimitMm)} mm"))
+            items.add(SanityItem(SanityLevel.ERROR, "Deflection δ = ${fmt("%.2f", deflectionMm)} mm exceeds limit of ${fmt("%.2f", deflectionLimitMm)} mm"))
         }
 
         val hasError = items.any { it.level == SanityLevel.ERROR }
@@ -133,13 +134,13 @@ object EngineeringSanityEngine {
 
         val rho = asProvMm2 / agMm2
         if (rho < 0.008) {
-            items.add(SanityItem(SanityLevel.WARNING, "Reinforcement ratio ${String.format("%.2f", rho * 100)}% is below standard min limit of 0.8%"))
+            items.add(SanityItem(SanityLevel.WARNING, "Reinforcement ratio ${fmt("%.2f", rho * 100)}% is below standard min limit of 0.8%"))
         } else if (rho > 0.06) {
-            items.add(SanityItem(SanityLevel.ERROR, "Reinforcement ratio ${String.format("%.2f", rho * 100)}% exceeds max limit of 6% — Congested column section"))
+            items.add(SanityItem(SanityLevel.ERROR, "Reinforcement ratio ${fmt("%.2f", rho * 100)}% exceeds max limit of 6% — Congested column section"))
         }
 
         if (slendernessLambda > 30.0) {
-            items.add(SanityItem(SanityLevel.WARNING, "High slenderness ratio λ = ${String.format("%.1f", slendernessLambda)} — Slender column with significant second-order moments"))
+            items.add(SanityItem(SanityLevel.WARNING, "High slenderness ratio λ = ${fmt("%.1f", slendernessLambda)} — Slender column with significant second-order moments"))
         }
 
         val hasError = items.any { it.level == SanityLevel.ERROR }

@@ -17,6 +17,8 @@ kotlin {
     }
     sourceSets {
         val commonMain by getting {
+            // Shared :core engine sources (pure Kotlin; see core/calculations).
+            kotlin.srcDir("../core/calculations/src/main/kotlin")
             dependencies {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2-1.0.0")
             }

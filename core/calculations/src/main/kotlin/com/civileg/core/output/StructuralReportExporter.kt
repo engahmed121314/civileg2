@@ -4,6 +4,7 @@ import com.civileg.core.output.dxf.DxfEngine
 import com.civileg.core.output.pdf.PdfReportEngine
 import com.civileg.core.sanity.EngineeringSanityEngine
 import com.civileg.core.sanity.SanityReport
+import com.civileg.core.util.fmt
 
 /**
  * StructuralReportExporter — Pure Kotlin unified facade for exporting PDF calculation sheets
@@ -214,8 +215,8 @@ object StructuralReportExporter {
             PdfReportEngine.PdfSection(
                 titleAr = "2. الأحمال والنحافة التصميمية (Design Loads & Slenderness)",
                 titleEn = "2. Design Loads & Slenderness Check",
-                contentAr = "الحمل المحوري (Pu): ${data.puKN} kN | السعة القصوى (Pu Capacity): ${data.puCapacityKN} kN | معامل النحافة (λ): ${String.format("%.1f", data.slendernessLambda)}",
-                contentEn = "Axial Load (Pu): ${data.puKN} kN | Capacity: ${data.puCapacityKN} kN | Slenderness (λ): ${String.format("%.1f", data.slendernessLambda)}"
+                contentAr = "الحمل المحوري (Pu): ${data.puKN} kN | السعة القصوى (Pu Capacity): ${data.puCapacityKN} kN | معامل النحافة (λ): ${fmt("%.1f", data.slendernessLambda)}",
+                contentEn = "Axial Load (Pu): ${data.puKN} kN | Capacity: ${data.puCapacityKN} kN | Slenderness (λ): ${fmt("%.1f", data.slendernessLambda)}"
             ),
             PdfReportEngine.PdfSection(
                 titleAr = "3. التسليح والسلامة الإنشائية (Reinforcement & Safety)",
@@ -381,7 +382,7 @@ object StructuralReportExporter {
 
         // Text Labels
         sb.append(DxfEngine.textEntity("STEEL MEMBER ${data.elementName} (${data.sectionName})", -b/2, h/2 + 50.0, 30.0, dimLayer))
-        sb.append(DxfEngine.textEntity("Code: ${data.designCode} | Utilization: ${String.format("%.2f", data.utilizationRatio)}", -b/2, h/2 + 20.0, 20.0, dimLayer))
+        sb.append(DxfEngine.textEntity("Code: ${data.designCode} | Utilization: ${fmt("%.2f", data.utilizationRatio)}", -b/2, h/2 + 20.0, 20.0, dimLayer))
 
         sb.append("0\nENDSEC\n")
         sb.append("0\nEOF\n")
@@ -402,8 +403,8 @@ object StructuralReportExporter {
             PdfReportEngine.PdfSection(
                 titleAr = "2. فحص الترخيم ونسبة الاستغلال (Deflection & Utilization Check)",
                 titleEn = "2. Deflection & Capacity Utilization",
-                contentAr = "الترخيم الفعلي: ${String.format("%.2f", data.maxDeflectionMm)} mm | الترخيم المسموح: ${String.format("%.2f", data.allowDeflectionMm)} mm | نسبة الاستغلال: ${String.format("%.2f", data.utilizationRatio)} | الحالة: $statusText",
-                contentEn = "Actual Defl: ${String.format("%.2f", data.maxDeflectionMm)} mm | Allow Defl: ${String.format("%.2f", data.allowDeflectionMm)} mm | Utilization: ${String.format("%.2f", data.utilizationRatio)} | Status: $statusText"
+                contentAr = "الترخيم الفعلي: ${fmt("%.2f", data.maxDeflectionMm)} mm | الترخيم المسموح: ${fmt("%.2f", data.allowDeflectionMm)} mm | نسبة الاستغلال: ${fmt("%.2f", data.utilizationRatio)} | الحالة: $statusText",
+                contentEn = "Actual Defl: ${fmt("%.2f", data.maxDeflectionMm)} mm | Allow Defl: ${fmt("%.2f", data.allowDeflectionMm)} mm | Utilization: ${fmt("%.2f", data.utilizationRatio)} | Status: $statusText"
             )
         )
 

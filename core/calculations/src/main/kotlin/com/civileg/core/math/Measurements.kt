@@ -1,6 +1,7 @@
 package com.civileg.core.math
 
 import com.civileg.core.math.SafeMath.requirePositive
+import com.civileg.core.util.fmt
 
 /**
  * قياس الطول مع النوع الآمن للوحدة.
@@ -49,7 +50,7 @@ data class Length(
     /** يقسم على معامل عددية. */
     operator fun div(scalar: Double): Length = Length(value / scalar, unit)
 
-    override fun toString(): String = "%.4f %s".format(value, unit.name)
+    override fun toString(): String = fmt("%.4f %s", value, unit.name)
 
     companion object {
         /** منشئات ملائمة لإنشاء قياسات طولة بوحدات شائعة. */
@@ -110,7 +111,7 @@ data class Force(
     /** يقسم على معامل عددية. */
     operator fun div(scalar: Double): Force = Force(value / scalar, unit)
 
-    override fun toString(): String = "%.4f %s".format(value, unit.name)
+    override fun toString(): String = fmt("%.4f %s", value, unit.name)
 
     companion object {
         /** منشئات ملائمة لإنشاء قياسات قوة بوحدات شائعة. */
@@ -170,7 +171,7 @@ data class Stress(
     /** يقسم على معامل عددية. */
     operator fun div(scalar: Double): Stress = Stress(value / scalar, unit)
 
-    override fun toString(): String = "%.4f %s".format(value, unit.name)
+    override fun toString(): String = fmt("%.4f %s", value, unit.name)
 
     companion object {
         /** منشئات ملائمة لإنشاء قياسات إجهاد بوحدات شائعة. */
@@ -231,7 +232,7 @@ data class Moment(
     /** يقسم على معامل عددية. */
     operator fun div(scalar: Double): Moment = Moment(value / scalar, unit)
 
-    override fun toString(): String = "%.4f %s".format(value, unit.name)
+    override fun toString(): String = fmt("%.4f %s", value, unit.name)
 
     companion object {
         /** منشئات ملائمة لإنشاء قياسات عزوم بوحدات شائعة. */

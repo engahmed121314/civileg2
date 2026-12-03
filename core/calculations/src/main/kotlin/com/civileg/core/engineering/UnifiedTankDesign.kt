@@ -2,6 +2,7 @@ package com.civileg.core.engineering
 
 import com.civileg.app.domain.entities.DesignCode
 import kotlin.math.*
+import com.civileg.core.util.fmt
 
 // Minimal standalone implementation that preserves original intent
 // and adds incremental expansion: groundWaterDepthMm, freeboardMm + soilCoverWeight + FoS empty/full
@@ -167,7 +168,7 @@ class UnifiedTankDesign(
                     s_max,
                     "mm",
                     isCrackSafe,
-                    "M_service=M*(1/F) F=1.4-1.6 (ECP 1.6/ACI 1.4 avg 1.5), fs_service=M_service/(As*0.9*d)=${"%.1f".format(fs_service)} MPa, s_max ECP 300mm ACI350 250mm, As_req=${"%.0f".format(As_required)} mm2/m"
+                    "M_service=M*(1/F) F=1.4-1.6 (ECP 1.6/ACI 1.4 avg 1.5), fs_service=M_service/(As*0.9*d)=${fmt("%.1f", fs_service)} MPa, s_max ECP 300mm ACI350 250mm, As_req=${fmt("%.0f", As_required)} mm2/m"
                 )
             )
         }

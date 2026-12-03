@@ -10,6 +10,7 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.math.tan
+import com.civileg.core.util.fmt
 
 /**
  * Unified cantilever earth-retaining wall design.
@@ -113,7 +114,7 @@ class UnifiedRetainingWallDesign(
         val dk = if (dkMm > 0.0) dkMm / 1000.0 else input.shearKeyDepth
 
         // ── Layered Rankine active pressure (A4-FIX, all families share it) ──
-        val phiRad = Math.toRadians(phi)
+        val phiRad = phi * kotlin.math.PI / 180.0
         val ka = tan(PI / 4.0 - phiRad / 2.0).pow(2.0)
         // Kp للـ shear key passive pressure
         val kp = tan(PI / 4.0 + phiRad / 2.0).pow(2.0)
@@ -292,28 +293,28 @@ class UnifiedRetainingWallDesign(
             "OT FS",
             overturningFS >= params.retainingWallOtFsLimit(),
             overturningFS, params.retainingWallOtFsLimit(),
-            "Overturning: ${"%.2f".format(overturningFS)} >= ${params.retainingWallOtFsLimit()}"
+            "Overturning: ${fmt("%.2f", overturningFS)} >= ${params.retainingWallOtFsLimit()}"
         )
         checks += WallCheck(
             "Sliding FS",
             slidingFS >= params.retainingWallSlidingFsLimit(),
             slidingFS, params.retainingWallSlidingFsLimit(),
-            "Sliding: ${"%.2f".format(slidingFS)} >= ${params.retainingWallSlidingFsLimit()}"
+            "Sliding: ${fmt("%.2f", slidingFS)} >= ${params.retainingWallSlidingFsLimit()}"
         )
         checks += WallCheck(
             "Bearing",
             bearingFS >= 1.0, bearingFS, bearingCapacity,
-            "Max: ${"%.1f".format(maxBearing)} kN/m\u00B2 <= ${"%.1f".format(bearingCapacity)}"
+            "Max: ${fmt("%.1f", maxBearing)} kN/m\u00B2 <= ${fmt("%.1f", bearingCapacity)}"
         )
         checks += WallCheck(
             "Stem Flexure",
             asProvided >= asRequired, asProvided, asRequired,
-            "As=${"%.0f".format(asProvided)} >= Req=${"%.0f".format(asRequired)} mm\u00B2/m"
+            "As=${fmt("%.0f", asProvided)} >= Req=${fmt("%.0f", asRequired)} mm\u00B2/m"
         )
         checks += WallCheck(
             "Shear",
             !needStirrups, qu, 0.67 * qcu,
-            "qu=${"%.2f".format(qu)} <= ${"%.2f".format(0.67 * qcu)}"
+            "qu=${fmt("%.2f", qu)} <= ${fmt("%.2f", 0.67 * qcu)}"
         )
         // ── توسعة تدريجية: Stem مدرج + Toe/Heel + shear key (بدون حذف القديم) ──
         // Stem مدرج: 4 مقاطع y=0, H/3, 2H/3, H مع t(y)=tTop+(tBase-tTop)*y/H و M(y)=0.5*Ka*γ*y³/6 تقريبي
@@ -321,7 +322,7 @@ class UnifiedRetainingWallDesign(
             val tTopEff = if (input.stemTopThicknessMm > 0.0) input.stemTopThicknessMm / 1000.0 else input.stemTopThickness
             val bEff = if (input.baseExtensionMm > 0.0) input.baseWidth + input.baseExtensionMm / 1000.0 else input.baseWidth
             val dkEff = if (input.shearKeyDepthMm > 0.0) input.shearKeyDepthMm / 1000.0 else input.shearKeyDepth
-            val phiRadEff = Math.toRadians(input.frictionAngle)
+            val phiRadEff = input.frictionAngle * kotlin.math.PI / 180.0
             val kpEff = tan(PI / 4.0 + phiRadEff / 2.0).pow(2.0)
             val ys = listOf(0.0, H / 3.0, 2.0 * H / 3.0, H)
             for (y in ys) {
@@ -337,7 +338,7 @@ class UnifiedRetainingWallDesign(
                 checks += WallCheck(
                     "Stem y=$yLabel",
                     true, my, ty,
-                    "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${"%.3f".format(ty)}m M(y)=0.5*Ka*γ*y³/6=${"%.2f".format(my)} kN·m/m"
+                    "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${fmt("%.3f", ty)}m M(y)=0.5*Ka*γ*y³/6=${fmt("%.2f", my)} kN·m/m"
                 )
             }
             // Toe/Heel منفصل: qToe = qmax - (qmax-qmin)*toe/B و qHeel و Mtoe = qToe*toe²/2 و Mheel
@@ -348,12 +349,12 @@ class UnifiedRetainingWallDesign(
             checks += WallCheck(
                 "Toe Moment",
                 true, mToe, qToe,
-                "Toe/Heel: qToe = qmax - (qmax-qmin)*toe/B=${"%.2f".format(qToe)} kPa Mtoe = qToe*toe²/2=${"%.2f".format(mToe)} kN·m/m"
+                "Toe/Heel: qToe = qmax - (qmax-qmin)*toe/B=${fmt("%.2f", qToe)} kPa Mtoe = qToe*toe²/2=${fmt("%.2f", mToe)} kN·m/m"
             )
             checks += WallCheck(
                 "Heel Moment",
                 true, mHeel, qHeel,
-                "Toe/Heel: qHeel=${"%.2f".format(qHeel)} kPa Mheel = qHeel*heel²/2=${"%.2f".format(mHeel)} kN·m/m"
+                "Toe/Heel: qHeel=${fmt("%.2f", qHeel)} kPa Mheel = qHeel*heel²/2=${fmt("%.2f", mHeel)} kN·m/m"
             )
             // Pp_key = 0.5*Kp*γ*((tF+dk)²-tF²) يضاف لمقاومة الانزلاق عند shearKeyDepth>0
             if (dkEff > 0.0) {
@@ -361,7 +362,7 @@ class UnifiedRetainingWallDesign(
                 checks += WallCheck(
                     "Shear Key",
                     true, ppKeyLocal, kpEff,
-                    "Shear key: Pp_key = 0.5*Kp*γ*((tF+dk)²-tF²)=${"%.2f".format(ppKeyLocal)} kN/m Kp=${"%.3f".format(kpEff)} dk=${"%.3f".format(dkEff)}m"
+                    "Shear key: Pp_key = 0.5*Kp*γ*((tF+dk)²-tF²)=${fmt("%.2f", ppKeyLocal)} kN/m Kp=${fmt("%.3f", kpEff)} dk=${fmt("%.3f", dkEff)}m"
                 )
             }
         }
@@ -371,19 +372,19 @@ class UnifiedRetainingWallDesign(
             checks += WallCheck(
                 "Seismic Earth Pressure",
                 seismicSafe, deltaPae, kae,
-                "Mononobe-Okabe simplified: Kae=${"%.3f".format(kae)} (Ka=${"%.3f".format(ka)}) kh=${"%.3f".format(effectiveKh)} kv=${"%.3f".format(effectiveKv)} ΔPae=${"%.2f".format(deltaPae)} kN/m M=ΔPae×0.6H=${"%.2f".format(seismicMoment)} kN·m/m"
+                "Mononobe-Okabe simplified: Kae=${fmt("%.3f", kae)} (Ka=${fmt("%.3f", ka)}) kh=${fmt("%.3f", effectiveKh)} kv=${fmt("%.3f", effectiveKv)} ΔPae=${fmt("%.2f", deltaPae)} kN/m M=ΔPae×0.6H=${fmt("%.2f", seismicMoment)} kN·m/m"
             )
-            codeNotes += "Seismic: kh=${"%.3f".format(effectiveKh)} kv=${"%.3f".format(effectiveKv)} Kae=${"%.3f".format(kae)} ΔPae=${"%.2f".format(deltaPae)} kN/m @0.6H"
+            codeNotes += "Seismic: kh=${fmt("%.3f", effectiveKh)} kv=${fmt("%.3f", effectiveKv)} Kae=${fmt("%.3f", kae)} ΔPae=${fmt("%.2f", deltaPae)} kN/m @0.6H"
         }
         val isSafe = checks.all { it.isSafe }
 
         codeNotes += "ECP 203: \u03B3c=${gammaC}, \u03B3s=${gammaS}"
-        codeNotes += "Ka = ${"%.3f".format(ka)} (Rankine)"
+        codeNotes += "Ka = ${fmt("%.3f", ka)} (Rankine)"
         codeNotes += "Cover = ${params.retainingWallCoverMm()}mm (earth contact)"
-        codeNotes += "Min steel = ${"%.4f".format(params.retainingWallMinSteelRatio())} " +
+        codeNotes += "Min steel = ${fmt("%.4f", params.retainingWallMinSteelRatio())} " +
             "(${params.retainingWallMinSteelRatio() * 100}%)"
         if (hw > 0) {
-            codeNotes += "Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included"
+            codeNotes += "Water table at ${fmt("%.1f", zwt)}m - hydrostatic pressure included"
         }
 
         return buildOutcome(
@@ -481,24 +482,24 @@ class UnifiedRetainingWallDesign(
         checks += WallCheck(
             "Bearing",
             maxBearing <= bearingCapacity, maxBearing, bearingCapacity,
-            "${"%.1f".format(maxBearing)} <= ${"%.1f".format(bearingCapacity)} kN/m\u00B2"
+            "${fmt("%.1f", maxBearing)} <= ${fmt("%.1f", bearingCapacity)} kN/m\u00B2"
         )
         checks += WallCheck(
             "Stem Flexure",
             asProvided >= asRequired * 0.95, asProvided, asRequired,
-            "\u03C1=${"%.4f".format(rhoFinal)} (min=${rhoMin})"
+            "\u03C1=${fmt("%.4f", rhoFinal)} (min=${rhoMin})"
         )
         checks += WallCheck(
             "Shear",
             shearOk, qu, phiVc / (b * d),
-            "Vu=${"%.0f".format(qu)} <= \u03C6Vc=${"%.0f".format(phiVc / (b * d))} N/mm\u00B2"
+            "Vu=${fmt("%.0f", qu)} <= \u03C6Vc=${fmt("%.0f", phiVc / (b * d))} N/mm\u00B2"
         )
         // ── توسعة تدريجية: Stem مدرج + Toe/Heel + shear key (بدون حذف القديم) ──
         run {
             val tTopEff = if (input.stemTopThicknessMm > 0.0) input.stemTopThicknessMm / 1000.0 else input.stemTopThickness
             val bEff = if (input.baseExtensionMm > 0.0) input.baseWidth + input.baseExtensionMm / 1000.0 else input.baseWidth
             val dkEff = if (input.shearKeyDepthMm > 0.0) input.shearKeyDepthMm / 1000.0 else input.shearKeyDepth
-            val phiRadEff = Math.toRadians(input.frictionAngle)
+            val phiRadEff = input.frictionAngle * kotlin.math.PI / 180.0
             val kpEff = tan(PI / 4.0 + phiRadEff / 2.0).pow(2.0)
             val ys = listOf(0.0, H / 3.0, 2.0 * H / 3.0, H)
             for (y in ys) {
@@ -513,7 +514,7 @@ class UnifiedRetainingWallDesign(
                 checks += WallCheck(
                     "Stem y=$yLabel",
                     true, my, ty,
-                    "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${"%.3f".format(ty)}m M(y)=0.5*Ka*γ*y³/6=${"%.2f".format(my)} kN·m/m"
+                    "Stem tapered: y=$yLabel t(y)=tTop+(tBase-tTop)*y/H=${fmt("%.3f", ty)}m M(y)=0.5*Ka*γ*y³/6=${fmt("%.2f", my)} kN·m/m"
                 )
             }
             val qToe = maxBearing - (maxBearing - minBearing) * toe / bEff // qToe = qmax - (qmax-qmin)*toe/B
@@ -523,19 +524,19 @@ class UnifiedRetainingWallDesign(
             checks += WallCheck(
                 "Toe Moment",
                 true, mToe, qToe,
-                "Toe/Heel: qToe = qmax - (qmax-qmin)*toe/B=${"%.2f".format(qToe)} kPa Mtoe = qToe*toe²/2=${"%.2f".format(mToe)} kN·m/m"
+                "Toe/Heel: qToe = qmax - (qmax-qmin)*toe/B=${fmt("%.2f", qToe)} kPa Mtoe = qToe*toe²/2=${fmt("%.2f", mToe)} kN·m/m"
             )
             checks += WallCheck(
                 "Heel Moment",
                 true, mHeel, qHeel,
-                "Toe/Heel: qHeel=${"%.2f".format(qHeel)} kPa Mheel = qHeel*heel²/2=${"%.2f".format(mHeel)} kN·m/m"
+                "Toe/Heel: qHeel=${fmt("%.2f", qHeel)} kPa Mheel = qHeel*heel²/2=${fmt("%.2f", mHeel)} kN·m/m"
             )
             if (dkEff > 0.0) {
                 val ppKeyLocal = 0.5 * kpEff * gamma * ((tFooting + dkEff).pow(2.0) - tFooting.pow(2.0)) // Pp_key = 0.5*Kp*γ*((tF+dk)²-tF²)
                 checks += WallCheck(
                     "Shear Key",
                     true, ppKeyLocal, kpEff,
-                    "Shear key: Pp_key = 0.5*Kp*γ*((tF+dk)²-tF²)=${"%.2f".format(ppKeyLocal)} kN/m Kp=${"%.3f".format(kpEff)} dk=${"%.3f".format(dkEff)}m"
+                    "Shear key: Pp_key = 0.5*Kp*γ*((tF+dk)²-tF²)=${fmt("%.2f", ppKeyLocal)} kN/m Kp=${fmt("%.3f", kpEff)} dk=${fmt("%.3f", dkEff)}m"
                 )
             }
         }
@@ -545,7 +546,7 @@ class UnifiedRetainingWallDesign(
             checks += WallCheck(
                 "Seismic Earth Pressure",
                 seismicSafe, deltaPae, kae,
-                "Mononobe-Okabe simplified: Kae=${"%.3f".format(kae)} (Ka=${"%.3f".format(ka)}) kh=${"%.3f".format(effectiveKh)} kv=${"%.3f".format(effectiveKv)} ΔPae=${"%.2f".format(deltaPae)} kN/m M=ΔPae×0.6H=${"%.2f".format(seismicMoment)} kN·m/m"
+                "Mononobe-Okabe simplified: Kae=${fmt("%.3f", kae)} (Ka=${fmt("%.3f", ka)}) kh=${fmt("%.3f", effectiveKh)} kv=${fmt("%.3f", effectiveKv)} ΔPae=${fmt("%.2f", deltaPae)} kN/m M=ΔPae×0.6H=${fmt("%.2f", seismicMoment)} kN·m/m"
             )
         }
         val isSafe = checks.all { it.isSafe }
@@ -560,12 +561,12 @@ class UnifiedRetainingWallDesign(
             }
         } else {
             codeNotes += "ACI 318: \u03C6f=${phi}, \u03C6v=${params.retainingWallShearPhi ?: 0.75}"
-            codeNotes += "f'c = 0.8\u00D7fcu = ${"%.0f".format(fc)} MPa"
-            codeNotes += "Ka = ${"%.3f".format(ka)} (Rankine)"
+            codeNotes += "f'c = 0.8\u00D7fcu = ${fmt("%.0f", fc)} MPa"
+            codeNotes += "Ka = ${fmt("%.3f", ka)} (Rankine)"
             codeNotes += "Cover = ${params.retainingWallCoverMm()}mm (earth contact)"
             codeNotes += "Min \u03C1 = ${rhoMin}"
             if (hw > 0) {
-                codeNotes += "Water table at ${"%.1f".format(zwt)}m - hydrostatic pressure included"
+                codeNotes += "Water table at ${fmt("%.1f", zwt)}m - hydrostatic pressure included"
             }
         }
 
@@ -581,15 +582,15 @@ class UnifiedRetainingWallDesign(
     }
 
     private fun otFsDescription(v: Double): String = when (params.family) {
-        CodeFamily.ECP_203 -> "Overturning: ${"%.2f".format(v)} >= ${params.retainingWallOtFsLimit()}"
-        CodeFamily.ACI_318 -> "ACI: FS=${"%.2f".format(v)} >= ${params.retainingWallOtFsLimit()}"
-        CodeFamily.SBC_304 -> "SBC 304: FS=${"%.2f".format(v)} >= ${params.retainingWallOtFsLimit()}"
+        CodeFamily.ECP_203 -> "Overturning: ${fmt("%.2f", v)} >= ${params.retainingWallOtFsLimit()}"
+        CodeFamily.ACI_318 -> "ACI: FS=${fmt("%.2f", v)} >= ${params.retainingWallOtFsLimit()}"
+        CodeFamily.SBC_304 -> "SBC 304: FS=${fmt("%.2f", v)} >= ${params.retainingWallOtFsLimit()}"
     }
 
     private fun slidingFsDescription(v: Double): String = when (params.family) {
-        CodeFamily.ECP_203 -> "Sliding: ${"%.2f".format(v)} >= ${params.retainingWallSlidingFsLimit()}"
-        CodeFamily.ACI_318 -> "FS=${"%.2f".format(v)} >= ${params.retainingWallSlidingFsLimit()}"
-        CodeFamily.SBC_304 -> "SBC 304: FS=${"%.2f".format(v)} >= ${params.retainingWallSlidingFsLimit()}"
+        CodeFamily.ECP_203 -> "Sliding: ${fmt("%.2f", v)} >= ${params.retainingWallSlidingFsLimit()}"
+        CodeFamily.ACI_318 -> "FS=${fmt("%.2f", v)} >= ${params.retainingWallSlidingFsLimit()}"
+        CodeFamily.SBC_304 -> "SBC 304: FS=${fmt("%.2f", v)} >= ${params.retainingWallSlidingFsLimit()}"
     }
 
     // ────────────────────── outcome assembly ──────────────────────
@@ -683,7 +684,7 @@ class UnifiedRetainingWallDesign(
 
     private fun formatRebar(count: Int, dia: Double): String = "${count}\u03A6${dia.toInt()}"
 
-    private fun fmt0(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toString() else String.format("%.0f", v)
+    private fun fmt0(v: Double) = if (v == v.toLong().toDouble()) v.toLong().toString() else fmt("%.0f", v)
 
     private data class BarSelection(val count: Int, val diameter: Double)
 

@@ -3,6 +3,7 @@ package com.civileg.app.domain.entities
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import kotlin.math.abs
+import com.civileg.core.util.currentTimeMillis
 
 /**
  * نظام إدارة مخزون حديد التسليح الفعلي المتوفر في الموقع
@@ -14,7 +15,7 @@ data class RebarInventory(
     val stirrupType: StirrupType = StirrupType.CLOSED,
     val wastePercentage: Double = 5.0,  // هالك افتراضي 5%
     val lapSpliceLength: Double = 50.0, // طول التراكب الافتراضي (قطر السيخ × 50)
-    val lastUpdated: Long = System.currentTimeMillis()
+    val lastUpdated: Long = currentTimeMillis()
 ) : Parcelable
 
 @Parcelize

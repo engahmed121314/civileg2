@@ -1,6 +1,7 @@
 package com.civileg.core.engineering
 
 import kotlin.math.*
+import com.civileg.core.util.fmt
 
 /**
  * محرك تحليل هبوط التربة (Soil Settlement Analysis)
@@ -70,8 +71,8 @@ object SettlementAnalysisEngine {
         }
 
         val total = si + sc
-        notes.add("Immediate: ${"%.1f".format(si)} mm")
-        notes.add("Consolidation: ${"%.1f".format(sc)} mm")
+        notes.add("Immediate: ${fmt("%.1f", si)} mm")
+        notes.add("Consolidation: ${fmt("%.1f", sc)} mm")
 
         return SettlementResult(
             immediateSettlement = si,

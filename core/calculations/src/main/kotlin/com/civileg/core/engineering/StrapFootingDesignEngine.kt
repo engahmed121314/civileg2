@@ -1,6 +1,7 @@
 package com.civileg.core.engineering
 
 import kotlin.math.*
+import com.civileg.core.util.fmt
 
 /**
  * محرك تصميم القواعد الشريطية (Strap / Cantilever Footing) — Unified Engine
@@ -108,7 +109,7 @@ object StrapFootingDesignEngine {
         val calculationSteps: List<String> = emptyList()
     )
 
-    private const val PI = Math.PI
+    private const val PI = kotlin.math.PI
     private const val PHI_FLEXURE = 0.90
 
     private fun barArea(dia: Double): Double = PI / 4.0 * dia * dia
@@ -160,18 +161,18 @@ object StrapFootingDesignEngine {
         val spacingTooSmall = spacing < minSpacing - 1e-9
         if (spacingTooSmall) {
             // The remedy is computed, not guessed: the smallest standard diameter that carries the same steel at or above the minimum spacing.
-            var remedy = "no diameter up to Ø32 fits this steel at ${"%.0f".format(minSpacing)} mm - increase the depth"
+            var remedy = "no diameter up to Ø32 fits this steel at ${fmt("%.0f", minSpacing)} mm - increase the depth"
             for (d2 in doubleArrayOf(20.0, 25.0, 32.0)) {
                 val n2 = max(ceil(total / barArea(d2)).toInt(), 2)
                 val s2 = widthMm / n2
                 if (s2 >= minSpacing - 1e-9) {
-                    remedy = "Ø${d2.toInt()} would give $n2 bars at ${"%.0f".format(s2)} mm"
+                    remedy = "Ø${d2.toInt()} would give $n2 bars at ${fmt("%.0f", s2)} mm"
                     break
                 }
             }
             fails?.add(
-                "$label: ${"%.0f".format(asRequired)} mm²/m over ${"%.0f".format(widthMm)} mm needs ${n}Ø${dia.toInt()} at " +
-                    "${"%.1f".format(spacing)} mm, below the ${"%.0f".format(minSpacing)} mm minimum; $remedy"
+                "$label: ${fmt("%.0f", asRequired)} mm²/m over ${fmt("%.0f", widthMm)} mm needs ${n}Ø${dia.toInt()} at " +
+                    "${fmt("%.1f", spacing)} mm, below the ${fmt("%.0f", minSpacing)} mm minimum; $remedy"
             )
         }
         val provided = n * barArea(dia)
@@ -263,8 +264,8 @@ object StrapFootingDesignEngine {
             r1 = (p1 + p2) - r2
         }
 
-        steps.add("R1 = P1·L/(x2−c1) = ${"%.1f".format(p1)}·${"%.2f".format(dcc)}/(${"%.2f".format(x2)}−${"%.2f".format(c1)}) = ${"%.1f".format(r1)} kN")
-        steps.add("R2 = (P1+P2) − R1 = ${"%.1f".format(p1 + p2)} − ${"%.1f".format(r1)} = ${"%.1f".format(r2)} kN")
+        steps.add("R1 = P1·L/(x2−c1) = ${fmt("%.1f", p1)}·${fmt("%.2f", dcc)}/(${fmt("%.2f", x2)}−${fmt("%.2f", c1)}) = ${fmt("%.1f", r1)} kN")
+        steps.add("R2 = (P1+P2) − R1 = ${fmt("%.1f", p1 + p2)} − ${fmt("%.1f", r1)} = ${fmt("%.1f", r2)} kN")
 
         // ── 3. أبعاد القواعد (service) ──
         val a1 = roundUp(max(r1 / qAllow / l1, 1.00), 0.05)   // m width
@@ -276,8 +277,8 @@ object StrapFootingDesignEngine {
         val area2 = a2 * b2
         val q2 = r2 / area2                                  // kPa
 
-        steps.add("Footing 1: A = R1/q = ${"%.1f".format(r1)}/${"%.1f".format(qAllow)} = ${"%.2f".format(r1 / qAllow)} m² → ${"%.2f".format(l1)}×${"%.2f".format(a1)} m (q = ${"%.1f".format(q1)} kPa)")
-        steps.add("Footing 2: A = R2/q = ${"%.2f".format(r2 / qAllow)} m² → ${"%.2f".format(a2)}×${"%.2f".format(b2)} m (q = ${"%.1f".format(q2)} kPa)")
+        steps.add("Footing 1: A = R1/q = ${fmt("%.1f", r1)}/${fmt("%.1f", qAllow)} = ${fmt("%.2f", r1 / qAllow)} m² → ${fmt("%.2f", l1)}×${fmt("%.2f", a1)} m (q = ${fmt("%.1f", q1)} kPa)")
+        steps.add("Footing 2: A = R2/q = ${fmt("%.2f", r2 / qAllow)} m² → ${fmt("%.2f", a2)}×${fmt("%.2f", b2)} m (q = ${fmt("%.1f", q2)} kPa)")
 
         // ── 4. السماكة من قص الاختراق ──
         // Vu = Pu(column) − qu·A_crit, where qu is the factored SOIL PRESSURE under each footing = R·γ/A
@@ -292,7 +293,7 @@ object StrapFootingDesignEngine {
         val d1 = h1 - cover
         val d2 = h2 - cover
 
-        steps.add("Thickness 1 (punching) = ${"%.0f".format(h1)} mm ; Thickness 2 = ${"%.0f".format(h2)} mm")
+        steps.add("Thickness 1 (punching) = ${fmt("%.0f", h1)} mm ; Thickness 2 = ${fmt("%.0f", h2)} mm")
 
         // ── 5. فحص الاختراق الفعلي ──
         val punch1 = punching(pu1, inputs.column1Width, inputs.column1Depth, h1, qu1, fcu, inputs.punchingQcup, true, cover)
@@ -316,9 +317,9 @@ object StrapFootingDesignEngine {
         // The step used to pair a per-metre area with a whole-width bar count and no width, which reads as if 59 D16 covered 6508 mm²/m.
         fun barStep(name: String, asPerM: Double, widthMm: Double, bar: ReinforcementResult, minSpacing: Double): String {
             val verdict = if (bar.spacing < minSpacing - 1e-9)
-                " — BELOW the ${"%.0f".format(minSpacing)} mm minimum: this steel does not fit at Ø${bar.barDiameter.toInt()}" else ""
-            return "As $name = ${"%.0f".format(asPerM)} mm²/m × ${"%.0f".format(widthMm)} mm = ${"%.0f".format(bar.areaRequired)} mm² " +
-                "→ ${bar.numberOfBars}Ø${bar.barDiameter.toInt()}@${"%.1f".format(bar.spacing)} mm$verdict"
+                " — BELOW the ${fmt("%.0f", minSpacing)} mm minimum: this steel does not fit at Ø${bar.barDiameter.toInt()}" else ""
+            return "As $name = ${fmt("%.0f", asPerM)} mm²/m × ${fmt("%.0f", widthMm)} mm = ${fmt("%.0f", bar.areaRequired)} mm² " +
+                "→ ${bar.numberOfBars}Ø${bar.barDiameter.toInt()}@${fmt("%.1f", bar.spacing)} mm$verdict"
         }
         steps.add(barStep("footing 1", as1, a1 * 1000.0, bar1, 100.0))
         steps.add(barStep("footing 2", as2, b2 * 1000.0, bar2, 100.0))
@@ -348,9 +349,9 @@ object StrapFootingDesignEngine {
         val stirrupShearCapacity = 0.87 * fy * stirrupArea * ds / (stirrupSpacing * 1000.0)
         val totalStrapShearCapacity = vcStrap + stirrupShearCapacity
 
-        steps.add("Strap: M = R1·|c1−x1|·γ = ${"%.1f".format(r1)}×${"%.2f".format(e1)}×${"%.1f".format(loadFactor)} = ${"%.1f".format(ms)} kN.m")
-        steps.add("Strap: V = |P1−R1|·γ = ${"%.1f".format(vs)} kN ; Asₜ = ${"%.0f".format(asStrap)} mm² → ${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}")
-        steps.add("Strap stirrups: Ø${stirrupDia.toInt()}@${"%.0f".format(stirrupSpacing)} mm; Vn = ${"%.1f".format(totalStrapShearCapacity)} kN")
+        steps.add("Strap: M = R1·|c1−x1|·γ = ${fmt("%.1f", r1)}×${fmt("%.2f", e1)}×${fmt("%.1f", loadFactor)} = ${fmt("%.1f", ms)} kN.m")
+        steps.add("Strap: V = |P1−R1|·γ = ${fmt("%.1f", vs)} kN ; Asₜ = ${fmt("%.0f", asStrap)} mm² → ${strapTop.numberOfBars}Ø${strapTop.barDiameter.toInt()}")
+        steps.add("Strap stirrups: Ø${stirrupDia.toInt()}@${fmt("%.0f", stirrupSpacing)} mm; Vn = ${fmt("%.1f", totalStrapShearCapacity)} kN")
 
         // ── 8. التقييم ──
         val bearingOk = q1 <= qAllow * 1.001 && q2 <= qAllow * 1.001
@@ -366,9 +367,9 @@ object StrapFootingDesignEngine {
         if (!shearOk) warnings.add("مقاومة القص للكمر الرابط غير كافية — زد التسليح العرضي أو العمق.")
 
         codeNotes.add("Strap Footing — Unified Engine (uniform soil pressure method)")
-        codeNotes.add("Cover = ${"%.0f".format(cover)} mm (design input; each code lane adds its own source note)")
+        codeNotes.add("Cover = ${fmt("%.0f", cover)} mm (design input; each code lane adds its own source note)")
         codeNotes.add("Strap beam and footing self-weight are not included in the statics (service loads to soil slightly understated; the design reference, does not cover strap footings; the uniform-pressure method neglects self-weight)")
-        codeNotes.add("ردود الفعل: R1 = ${"%.1f".format(r1)} kN, R2 = ${"%.1f".format(r2)} kN")
+        codeNotes.add("ردود الفعل: R1 = ${fmt("%.1f", r1)} kN, R2 = ${fmt("%.1f", r2)} kN")
 
         return Result(
             footing1 = FootingDimension(

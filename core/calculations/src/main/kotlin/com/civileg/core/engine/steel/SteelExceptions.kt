@@ -1,6 +1,7 @@
 package com.civileg.core.engine.steel
 
 import com.civileg.core.engine.exceptions.StructuralEngineeringException
+import com.civileg.core.util.fmt
 
 /**
  * استثناء أساسي لأخطاء التصميم المعدني.
@@ -29,7 +30,7 @@ class ExcessiveUnbracedLengthException(
     val Lb: Double,
     val Lr: Double,
     private val codeRef: String = "AISC 360-16 Cl. F2",
-    message: String = "Unbraced length Lb = ${String.format("%.1f", Lb)} mm exceeds limiting length Lr = ${String.format("%.1f", Lr)} mm. Provide lateral bracing or reduce unbraced length."
+    message: String = "Unbraced length Lb = ${fmt("%.1f", Lb)} mm exceeds limiting length Lr = ${fmt("%.1f", Lr)} mm. Provide lateral bracing or reduce unbraced length."
 ) : SteelEngineeringException(message, codeRef)
 
 /**
@@ -39,5 +40,5 @@ class InsufficientBoltCapacityException(
     val appliedLoadN: Double,
     val designCapacityN: Double,
     private val codeRef: String = "AISC 360-16 Chapter J",
-    message: String = "Applied load ${String.format("%.1f", appliedLoadN)} N exceeds bolt design capacity ${String.format("%.1f", designCapacityN)} N. Increase bolt diameter, grade, or number of bolts."
+    message: String = "Applied load ${fmt("%.1f", appliedLoadN)} N exceeds bolt design capacity ${fmt("%.1f", designCapacityN)} N. Increase bolt diameter, grade, or number of bolts."
 ) : SteelEngineeringException(message, codeRef)

@@ -1,5 +1,7 @@
 package com.civileg.core.engine.exceptions
 
+import com.civileg.core.util.fmt
+
 /**
  * Base class for all structural engineering constraint violations.
  */
@@ -17,7 +19,7 @@ class OverReinforcedException(
     val muActual: Double,
     val muMax: Double,
     codeReference: String = "ECP 203 Cl. 4-2-1-2",
-    message: String = "Section is over-reinforced: actual μ = ${String.format("%.4f", muActual)} > μ_max = ${String.format("%.4f", muMax)}. Brittleness hazard, section must be enlarged or doubly-reinforced."
+    message: String = "Section is over-reinforced: actual μ = ${fmt("%.4f", muActual)} > μ_max = ${fmt("%.4f", muMax)}. Brittleness hazard, section must be enlarged or doubly-reinforced."
 ) : StructuralEngineeringException(message, codeReference)
 
 /**
@@ -28,7 +30,7 @@ class RebarCongestionException(
     val clearSpacingMm: Double,
     val minAllowedSpacingMm: Double,
     codeReference: String = "ECP 203 Cl. 4-2-5-1",
-    message: String = "Rebar congestion detected: clear spacing = ${String.format("%.1f", clearSpacingMm)} mm < minimum required = ${String.format("%.1f", minAllowedSpacingMm)} mm. Use larger diameter, bundled bars, or multiple layers."
+    message: String = "Rebar congestion detected: clear spacing = ${fmt("%.1f", clearSpacingMm)} mm < minimum required = ${fmt("%.1f", minAllowedSpacingMm)} mm. Use larger diameter, bundled bars, or multiple layers."
 ) : StructuralEngineeringException(message, codeReference)
 
 /**
@@ -39,5 +41,5 @@ class SectionUnsafeShearException(
     val quActualMpa: Double,
     val quMaxMpa: Double,
     codeReference: String = "ECP 203 Cl. 4-2-3-2",
-    message: String = "Shear stress qu = ${String.format("%.2f", quActualMpa)} MPa exceeds maximum permissible limit qu_max = ${String.format("%.2f", quMaxMpa)} MPa. Increasing stirrups cannot help — web crushing hazard, cross-section (b×d) or f_cu must be increased."
+    message: String = "Shear stress qu = ${fmt("%.2f", quActualMpa)} MPa exceeds maximum permissible limit qu_max = ${fmt("%.2f", quMaxMpa)} MPa. Increasing stirrups cannot help — web crushing hazard, cross-section (b×d) or f_cu must be increased."
 ) : StructuralEngineeringException(message, codeReference)
