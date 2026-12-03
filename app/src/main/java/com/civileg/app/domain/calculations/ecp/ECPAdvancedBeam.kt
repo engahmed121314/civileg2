@@ -1343,19 +1343,17 @@ class ECPAdvancedBeam {
     }
     
     private fun checkDevelopmentLength(result: ReinforcementResult, fcu: Double, fy: Double, availableLength: Double = 0.0): DevelopmentLengthCheckResult {
-        val fbd = 0.3 * sqrt(fcu)
-        val fs = fy / 1.15
+        // ECP 203-2025 البند ٤-٢-٥-٤-١، المعادلتان (٤-٦٦) و(٤-٦٧) والجداول ٤-٧ إلى ٤-٩: the shared RcDevelopmentLength.ecpTension.
+        // Replaces fbd = 0.3*sqrt(fcu) (no gammaC, no beta, minimum 10 phi) which over-stated Ld.
         val db = result.barDiameter
-        val ld = if (fbd > 0) fs * db / (4.0 * fbd) else 0.0
-        val ld_min = max(10.0 * db, 100.0)
-        val ld_final = max(ld, ld_min)
+        val ld_final = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcu, fy, db).length
         val effectiveAvailable = if (availableLength > 0) availableLength else ld_final * 1.5
 
         return DevelopmentLengthCheckResult(
             requiredLength = ld_final,
             availableLength = effectiveAvailable,
             isSafe = ld_final <= effectiveAvailable,
-            codeReference = "ECP 203: Section 5-2 (Development Length)"
+            codeReference = "ECP 203-2025 4-2-5-4-1, Eq 4-66/4-67, Tables 4-7/4-8/4-9"
         )
     }
 
