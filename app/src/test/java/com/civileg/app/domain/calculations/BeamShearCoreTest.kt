@@ -74,4 +74,19 @@ class BeamShearCoreTest {
         assertEquals(200.0, r.spacingSupport, 1e-9)
         assertFalse(r.warnings.any { it.contains("below 75") })
     }
+
+    // ECP Av,min = max(0.4/fy, 0.0010) x b for fy 360: 0.4/360 = 0.0011111 x 300 = 0.33333 mm2/mm (the old 0.4 b/(fy/1.15) gave 0.38333)
+    @Test fun ecpAvMinUsesCharacteristicFy() {
+        assertEquals(0.33333, shear(DesignCode.ECP, 50.0).avMin, 1e-4)
+        // fy 240: max(0.4/240 = 0.0016667, 0.0015) x 300 = 0.5 mm2/mm
+        val r = BeamDesignEnginePart2.designShear(b = 300.0, d = 500.0, vu = 50.0, fcu = 25.0, fy = 240.0, code = DesignCode.ECP, span = 6.0)
+        assertEquals(0.5, r.avMin, 1e-4)
+    }
+
+    // ECP max spacing is 200 mm, not d/2: d = 600 gives 200 (min(d/2,200) also 200), d = 300 must still give 200 not 150
+    @Test fun ecpMaxSpacingIs200() {
+        val r = BeamDesignEnginePart2.designShear(b = 300.0, d = 300.0, vu = 30.0, fcu = 25.0, fy = 360.0, code = DesignCode.ECP, span = 6.0)
+        assertEquals(200.0, r.maxSpacing, 1e-9)
+        assertEquals(200.0, r.spacingSupport, 1e-9)
+    }
 }

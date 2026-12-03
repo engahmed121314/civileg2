@@ -78,7 +78,8 @@ object BeamDesignEnginePart2 {
         var spacingMidspan = 250.0
         val legs = 2
         var stirrupsAdequate = true
-        val maxSpacingCap = if (code == DesignCode.ECP) minOf(d / 2.0, 200.0) else minOf(d / 2.0, 300.0)
+        // ECP: s <= 200 mm, clause 4-2-2-1-6(و) (QA-verified; not d/2). ACI/SBC cap unchanged and unverified in-repo.
+        val maxSpacingCap = if (code == DesignCode.ECP) 200.0 else minOf(d / 2.0, 300.0)
 
         if (qu > lim.noStirrupLimit) {
             vs = BeamShearCore.stirrupStress(code, qu, fcu)
@@ -111,7 +112,8 @@ object BeamDesignEnginePart2 {
         val condensationZone = minOf(d, span / 4.0 * 1000.0) // d or L/4
         val avProvided = legs * PI * stirrupDia.toDouble().pow(2) / 4.0
         val avMin = when(code) {
-            DesignCode.ECP -> 0.4 * b / (fy / GAMMA_S_ECP)
+            // ECP 203 Eq 4-40 + 4-2-2-1-6(أ)/(و): mu_st,min = 0.4/fy on characteristic fy, floors 0.15% (fy <= 280) / 0.10%; mm2 per mm of length
+            DesignCode.ECP -> maxOf(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010) * b
             else -> 0.062 * sqrt(fcu * 0.8) * b / fy
         }
         val maxSpacing = maxSpacingCap
@@ -123,7 +125,7 @@ object BeamDesignEnginePart2 {
         steps.add(CalculationStep(
             2, "Stirrup Design",
             formula = lim.stirrupFormula,
-            formulaWithValues = "Stirrups: $stirrupDesc\nAv = $legs×Ø$stirrupDia = ${String.format("%.1f", avProvided)} mm²\nAv/min = ${String.format("%.2f", avMin)} mm²/m",
+            formulaWithValues = "Stirrups: $stirrupDesc\nAv = $legs×Ø$stirrupDia = ${String.format("%.1f", avProvided)} mm²\nAv/min = ${String.format("%.2f", avMin)} mm²/mm",
             result = "Support zone: Ø$stirrupDia @ ${spacingSupport.toInt()}mm c/c\nMidspan: Ø$stirrupDia @ ${spacingMidspan.toInt()}mm c/c\nCondensation zone: ${String.format("%.0f", condensationZone)}mm from supports",
             unit = "mm"
         ))
