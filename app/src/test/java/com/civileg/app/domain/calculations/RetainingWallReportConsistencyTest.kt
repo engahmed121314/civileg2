@@ -198,6 +198,47 @@ class RetainingWallReportConsistencyTest {
     }
 
     @Test
+    fun `toe flexure row values the scheduled toe bars and names the minimum as the governor`() {
+        val r = ecpReportCase()
+        // Engine toe design, carried on the result (not recomputed here): triangular bearing
+        // (qmax = 178.4 kPa, qmin = 0), Mu = 42.8 kNm/m, As(Mu) = 366 < As,min = 1111.5
+        // -> required 1111.5 (minimum governs), provided 2 phi 28 = 1231.5.
+        val toe = r.safetyChecks.first { it.name == "Toe Flexure" }
+        assertEquals(1111.5, toe.limit, 0.01)
+        assertEquals(1231.5, toe.value, 0.01)
+        assertEquals("mm\u00B2/m", toe.unit)
+        assertTrue("1231.5 provided >= 1111.5 required", toe.isSafe)
+        val step9 = r.calculationSteps.first { it.stepNumber == 9 }
+        assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step9.status)
+        assertTrue("the step names the governor", step9.formulaWithValues.contains("minimum steel governs"))
+        assertTrue("the step prints the scheduled bars (font-safe)", step9.formulaWithValues.contains("2\u00D828"))
+        assertFalse("no Greek capital phi (drops out of the PDF font)", step9.formulaWithValues.contains('\u03A6'))
+        assertTrue("toe row feeds the verdict", r.safetyChecks.first { it.name == "Toe Flexure" }.isSafe)
+    }
+
+    @Test
+    fun `toe flexure row exists for every code with its own required area`() {
+        for (c in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
+            val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
+            val toe = r.safetyChecks.first { it.name == "Toe Flexure" }
+            assertTrue("required area carried by the $c engine", toe.limit > 0.0)
+            assertTrue("provided covers required ($c)", toe.value + 1e-6 >= toe.limit)
+            assertEquals("mm\u00B2/m", toe.unit)
+        }
+    }
+
+    @Test
+    fun `stem shear step prints the engine stress check`() {
+        val r = ecpReportCase()
+        // Engine stem shear, ECP: qu = Vu/(b d) vs qcu = 0.16 x sqrt(fcu/gamma_c) (Eq 4-29).
+        val step10 = r.calculationSteps.first { it.stepNumber == 10 }
+        assertEquals("OK", step10.result)
+        assertEquals(com.civileg.app.domain.entities.StepStatus.CHECK_PASS, step10.status)
+        assertTrue("prints qu and qcu", step10.formulaWithValues.contains("qu =") && step10.formulaWithValues.contains("qcu ="))
+        assertTrue("mirrors the Shear row", step10.isPass == r.safetyChecks.first { it.name == "Shear" }.isSafe)
+    }
+
+    @Test
     fun `heel flexure row exists for every code with its own required area`() {
         for (c in listOf(DesignCode.ECP, DesignCode.ACI, DesignCode.SBC)) {
             val r = engine.designRetainingWall(4.0, 18.0, 30.0, 10.0, 25.0, 400.0, 16, c)
