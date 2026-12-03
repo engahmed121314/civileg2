@@ -26,7 +26,7 @@ class SeismicSampleUiTest {
     }
     private fun views(case: String) {
         for (v in listOf("All", "Elevation", "Spectrum", "Forces")) {
-            k.step("$case-view-$v") { k.tapClickable(hasText(v)); rule.waitForIdle(); android.os.SystemClock.sleep(700); k.shot("$case-view-$v"); k.dump("$case-view-$v") }
+            k.step("$case-view-$v") { k.tapClickable(hasText(v)); rule.waitForIdle(); android.os.SystemClock.sleep(700); k.shot("$case-view-$v"); runCatching { k.scrollTo(hasText("Elevation")); rule.waitForIdle(); android.os.SystemClock.sleep(500); k.shot("$case-view-$v-chiprow") }; k.dump("$case-view-$v") }
         }
         k.tapClickable(hasText("All"))
     }
