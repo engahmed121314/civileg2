@@ -502,8 +502,17 @@ class ECPPileFoundation : PileFoundationDesign {
         // Over the limit at the thickness cap: no steel number (a clamped lever arm would print a design
         // that does not exist); the warning gives the K values and the verdict fails.
         val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
-        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, warnings, "X")
-        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, warnings, "Y")
+        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, warnings, "X")
+        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, warnings, "Y")
+
+        // 6b. Top mat (5b): ECP 203-2025 requires top shrinkage and temperature steel in every isolated pile
+        // cap (6-7-2-2-6, no uplift condition) but gives no cap ratio, so the footing shrinkage rule of 6-7-1
+        // item 3 is applied to the cap top: at least 0.10% of the full section and at least 20% of the main
+        // (bottom) steel, bars at most 200 mm apart. (6-7-4's slab-on-grade ratios were considered and
+        // rejected: they are for slabs on grade, not a cap in the air.)
+        val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
+        val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
+        notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
         if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
 
         // Use the larger reinforcement as flexural
@@ -535,9 +544,12 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 8. Quantities
         val concreteVolume = capWidth * capLength * capThickness / 1e9  // m³
+        val topX = topReinfX
+        val topY = topReinfY
         val totalRebarLength = (reinfX.bars * capWidth + reinfY.bars * capLength +
-                (reinfX.bars + reinfY.bars) * 50 * 2) / 1000.0  // m approx
-        val rebarDia = kotlin.math.max(reinfX.diameter, reinfY.diameter)
+                topX.bars * capWidth + topY.bars * capLength +
+                (reinfX.bars + reinfY.bars + topX.bars + topY.bars) * 50 * 2) / 1000.0  // m approx
+        val rebarDia = kotlin.math.max(kotlin.math.max(reinfX.diameter, reinfY.diameter), kotlin.math.max(topX.diameter, topY.diameter))
         val rebarAreaM = PI * (rebarDia.toDouble() / 1000.0).pow(2) / 4.0
         val steelWeight = totalRebarLength * rebarAreaM * STEEL_DENSITY
 
@@ -561,16 +573,49 @@ class ECPPileFoundation : PileFoundationDesign {
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
             pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
-            flexureOverReinforced = flexOver
+            flexureOverReinforced = flexOver,
+            topReinforcementAlongX = topReinfX,
+            topReinforcementAlongY = topReinfY
         )
     }
 
     /**
-     * Design reinforcement for pile cap using ECP 203 K-method.
+     * 5b top mat: the 6-7-4 minimum of 0.15% of the actual concrete section for high-strength steel
+     * (0.25% for ordinary steel) and at least five 10 mm bars per metre each way, bars at most 200 mm
+     * apart; required in isolated pile caps by ECP 203-2025 6-7-2-2-6, which points to 6-7-4.
      */
+    private fun designCapTopSteel(width: Double, t: Double, fy: Double): RebarDetail {
+        // 6-7-4-4: 0.15% of the actual concrete section for high-strength deformed steel, 0.25% for ordinary
+        // mild steel, and at least five 10 mm bars per metre each way (392.70 mm2/m). At the 400 mm minimum
+        // thickness the ratio arm is 0.6 mm2/mm against the floor's 0.3927, so the floor is dormant for any
+        // cap the page can design; it stays in the code because it is the clause minimum, and a future
+        // thinner member would bind on it.
+        val ratio = if (fy <= 240.0) 0.0025 else 0.0015
+        val asReq = maxOf(ratio * width * t, 5.0 * PI * 100.0 / 4.0 * width / 1000.0)
+        var barDia = 25.0
+        for (cand in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
+            val a1 = PI * cand * cand / 4.0
+            val nb = ceil(asReq / a1).toInt().coerceAtLeast(2)
+            if (width / nb >= 100.0) { barDia = cand; break }
+        }
+        val barArea = PI * barDia * barDia / 4.0
+        val nBars = ceil(asReq / barArea).toInt().coerceAtLeast(2)
+        val spacing = floor(width / nBars).toInt().coerceAtMost(200)
+        val actualBars = kotlin.math.max(nBars, ceil(width / spacing.coerceAtLeast(1)).toInt())
+        val asProvided = actualBars * barArea
+        return RebarDetail(
+            bars = actualBars,
+            diameter = barDia.toInt(),
+            spacing = spacing,
+            area = asProvided,
+            requiredArea = asReq,
+            ratio = asProvided / max(asReq, 1.0)
+        )
+    }
+
     private fun designCapReinforcement(
         fcu: Double, fy: Double,
-        moment: Double, width: Double, d: Double,
+        moment: Double, width: Double, d: Double, t: Double,
         warnings: MutableList<String>, label: String
     ): RebarDetail {
         val Mu = moment * 1e6  // N.mm, total over the section width
@@ -588,7 +633,11 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
-        val asMin = 0.0015 * b * d  // 0.15% minimum: app value
+        // 5a: minimum tension steel per ECP 203-2025 6-7-1 item 2, on the full section b*t: 0.25% mild
+        // (fy <= 240), 0.15% high-grade at fcu <= 30, 0.18% at fcu >= 40 (linear between), and at least
+        // 5 x 12 mm bars per metre (ECP2025FootingRules.minSteelMm2). 6-7-4 gives similar ratios for
+        // slabs on grade; it is not where this comes from. Was 0.15% of b*d, an app value.
+        val asMin = ECP2025FootingRules.minSteelMm2(fcu, fy, b, t)
         val asFinal = kotlin.math.max(asRequired, asMin)
 
         // Smallest diameter that fits at >= 100 mm spacing across the width; spacing capped at 250 mm

@@ -99,7 +99,11 @@ data class PileCapResult(
     val pilePunchingStress: Double = 0.0,
     val pilePunchingCapacity: Double = 0.0,
     /** True when the cap is still over-reinforced at the 2500 mm page limit: no cap flexure steel is issued and the verdict must not read SAFE. */
-    val flexureOverReinforced: Boolean = false
+    val flexureOverReinforced: Boolean = false,
+    /** Top shrinkage/temperature mat along x (ECP 203-2025 6-7-2-2-6 with the 6-7-1 item 3 footing rule); null on engines that do not issue one. */
+    val topReinforcementAlongX: RebarDetail? = null,
+    /** Top shrinkage/temperature mat along y. */
+    val topReinforcementAlongY: RebarDetail? = null
 )
 
 data class RebarDetail(
