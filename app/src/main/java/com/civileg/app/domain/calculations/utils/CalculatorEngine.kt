@@ -185,7 +185,9 @@ class CalculatorEngine @Inject constructor(
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
-        val codeAcceptanceComplete: Boolean = false
+        val codeAcceptanceComplete: Boolean = false,
+        /** Clear cover (mm) the engine used for d, stirrup and bar lengths; 0 = not recorded (legacy). Drawings and schedules must show this value. */
+        val coverMm: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -1682,12 +1684,7 @@ class CalculatorEngine @Inject constructor(
         }
         val mu = maxOf(topMoment, bottomMoment)
 
-        val cover = when (code) {
-            DesignCode.ECP -> 40.0
-            DesignCode.ACI -> 40.0
-            DesignCode.SBC -> 50.0
-            else -> 40.0
-        }
+        val cover = BeamCover.defaultMm(code)
 
         // ── Effective depth: cover + stirrup + half the main bar ──
         var stirrupDiameter = 8.0
@@ -1886,6 +1883,7 @@ class CalculatorEngine @Inject constructor(
             appliedShear = vu,
             supportType = supportType,
             span = span,
+            coverMm = cover,
             momentCapacity = if (topMoment >= bottomMoment) topCapacity else bottomCapacity,
             shearCapacity = totalShearCapacity,
             steelRatio = rho,
