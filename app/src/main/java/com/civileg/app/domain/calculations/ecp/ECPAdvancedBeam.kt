@@ -93,7 +93,7 @@ class ECPAdvancedBeam {
         
         // تصميم القص (Shear Design)
         val shearResult = baseBeam.calculateShearReinforcement(
-            fcu, fy, width, depth - 50.0, maxShear, 0.0, loadCombination
+            fcu, fy, width, depth - 50.0, maxShear, 0.0, loadCombination, totalDepthMm = depth
         )
         
         // التحقق من الانحراف (Deflection Check)
@@ -318,7 +318,7 @@ class ECPAdvancedBeam {
 
         // ── تصميم القص ──
         val shearResult = baseBeam.calculateShearReinforcement(
-            fcu, fy, webWidth, d, maxShear, 0.0, loadCombination
+            fcu, fy, webWidth, d, maxShear, 0.0, loadCombination, totalDepthMm = totalDepth
         )
 
         // ── التحقق من الانحراف ──
@@ -524,7 +524,7 @@ class ECPAdvancedBeam {
 
         // تصميم القص
         val shearResult = baseBeam.calculateShearReinforcement(
-            fcu, fy, webWidth, d, maxShear, 0.0, loadCombination
+            fcu, fy, webWidth, d, maxShear, 0.0, loadCombination, totalDepthMm = totalDepth
         )
 
         // التحقق من الانحراف
@@ -887,7 +887,7 @@ class ECPAdvancedBeam {
                     else -> totalLoad * spanLength * 0.5         // عند وسط البحر (أقل)
                 }
                 val shearResult = baseBeam.calculateShearReinforcement(
-                    fcu, fy, width, d, shearAtSection, 0.0, loadCombination
+                    fcu, fy, width, d, shearAtSection, 0.0, loadCombination, totalDepthMm = depth
                 )
 
                 // نقاط القطع (Cutoff Points)
