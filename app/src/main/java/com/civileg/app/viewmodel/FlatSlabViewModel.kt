@@ -138,6 +138,15 @@ class FlatSlabViewModel @Inject constructor(
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val input = lastInput ?: return null
+        return buildDxfDrawing(flatSlabBbsEntries(res, input))
+    }
+
+    /** Same drawing with the schedule rows already computed, so an export runs the detailing once. */
+    private fun buildDxfDrawing(
+        bbsEntries: List<com.civileg.app.domain.calculations.utils.BbsEntry>
+    ): com.civileg.app.utils.DxfDrawable? {
+        val res = _result.value ?: return null
+        val input = lastInput ?: return null
         return com.civileg.app.utils.FlatSlabDxfSheet.typicalPanelSheet(
             input = input,
             res = res,
@@ -150,7 +159,7 @@ class FlatSlabViewModel @Inject constructor(
                 "fcu = ${input.fcu} MPa (cube)" else "f'c = ${input.fcu} MPa (cylinder)",
             // The schedule is part of the sheet, so the DXF file, the PDF drawing page and the
             // app's DXF view all show it. DxfExporter's appended block is not used here.
-            bbsEntries = flatSlabBbsEntries(res, input)
+            bbsEntries = bbsEntries
         )
     }
 
@@ -243,7 +252,9 @@ class FlatSlabViewModel @Inject constructor(
                     )
                 })
 
-                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing()) ?: pendingDrawingBitmap ?: runCatching {
+                // One detailing pass per export: the same rows feed the sheet and the report's BBS page.
+                val bbsEntries = flatSlabBbsEntries(res, input)
+                val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(bbsEntries)) ?: pendingDrawingBitmap ?: runCatching {
                     com.civileg.app.shared.reporting.PdfDrawingGenerator.generateSlabDrawingByType(
                         slabType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SlabType.FLAT,
                         spanX = input.lx, spanY = input.ly, spansInMm = true, thickness = input.slabThickness,
@@ -270,9 +281,7 @@ class FlatSlabViewModel @Inject constructor(
                     assessmentPending = res.notAssessedReason != null || !res.deflectionAssessed ||
                         res.codeNotes.any { it.contains("NOT ASSESSED") },
                     calculationSteps = res.calculationSteps,
-                    bbsEntries = runCatching {
-                        com.civileg.app.domain.calculations.utils.BbsGenerator.generateFlatSlabBbs("FS1", res, input.lx, input.ly, input.clearCover, input.columnWidth, input.columnDepth, input.dropThickness > 0.0, sourceSupported = lastCode == DesignCode.ECP)
-                    }.getOrDefault(emptyList()),
+                    bbsEntries = bbsEntries,
                     boqRows = boqRowsWithCost(res, input),
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath
