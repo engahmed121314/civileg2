@@ -3,6 +3,10 @@ name: Build Release APK
 on:
   workflow_dispatch:
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

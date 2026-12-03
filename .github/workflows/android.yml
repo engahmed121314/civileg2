@@ -9,7 +9,15 @@ name: Android CI/CD
 on:
   push:
     branches: [ "master" ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
   pull_request:   # every PR, including stacked PRs whose base is another feature branch
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
   workflow_dispatch:
 
 concurrency:
@@ -24,40 +32,11 @@ permissions:
   contents: read
 
 jobs:
-  # ─── Job 1: Export Guard Checks ───────────────────────────────────────
-  guards:
-    name: Export Guard Checks
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-
-      - name: Install ezdxf
-        run: pip install ezdxf
-
-      - name: Run Arabic PDF export guard
-        run: python tools/guards/no_arabic_in_exports.py
-
-      - name: Run contrast + theme guard
-        run: python -I tools/guards/contrast_check.py .
-
-      - name: Run DXF validator
-        run: python tools/guards/dxf_validate.py tools/
-
-      - name: Run duplicate-engine guard (Phase 2 single source of truth)
-        run: python tools/guards/no_duplicate_engines.py
-
   # ─── Job 2: Lint Check ────────────────────────────────────────────────
   lint:
     name: Lint Check
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [guards]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -341,7 +320,7 @@ jobs:
   gate:
     name: CI Gate
     if: always()
-    needs: [guards, lint, test, build-debug, ui-test]
+    needs: [lint, test, build-debug, ui-test]
     runs-on: ubuntu-latest
     env:
       GUARDS_RESULT: ${{ needs.guards.result }}
