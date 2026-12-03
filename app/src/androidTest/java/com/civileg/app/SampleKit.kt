@@ -168,23 +168,65 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
         }
 
-    /** Scrolls the page top to bottom and writes every distinct text seen to <name>.txt; also returned in lastDump. */
+    /**
+     * Scrolls the page top to bottom and writes every distinct text seen to <name>.txt; also returned in lastDump.
+     *
+     * The walk stops on repeated text, not on reaching the end, so a long table whose cells repeat
+     * ("FS1", "O16", "16", ...) used to end the walk inside the table: three quiet swipes and the
+     * sections below it - the safety-check rows in particular - never entered the dump, and an
+     * assertion reading the dump then reported "text not found" for a screen that showed the value.
+     * Hence the wider swipes, the longer quiet tolerance, and the final jump to the last item so
+     * the tail is captured even if the middle of the walk stalls.
+     */
     fun dump(name: String): String {
         val seen = LinkedHashSet<String>()
-        repeat(15) { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeDown() } } }
-        rule.waitForIdle()
-        var stable = 0
-        repeat(80) {
+        toTop()
+        var quiet = 0
+        for (pass in 0 until 150) {
             val before = seen.size
             seen.addAll(allTexts().filter { it.isNotBlank() })
-            stable = if (seen.size == before) stable + 1 else 0
-            if (stable >= 3) return@repeat
-            smallUp()
+            quiet = if (seen.size == before) quiet + 1 else 0
+            if (quiet >= 6) break
+            bigUp()
             rule.waitForIdle()
         }
+        // One jump to the last item, then collect what is on screen: the tail must be in the dump
+        // whatever the walk did in the middle.
+        runCatching {
+            rule.onAllNodes(hasScrollAction())[0]
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
+        }
+        rule.waitForIdle()
+        seen.addAll(allTexts().filter { it.isNotBlank() })
         lastDump = seen.joinToString("\n")
         File(out, "$name.txt").writeText(lastDump)
         return lastDump
+    }
+
+    /** A swipe over most of the viewport: crosses a tall table in two or three passes. */
+    private fun bigUp() {
+        runCatching {
+            rule.onAllNodes(hasScrollAction())[0]
+                .performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.15f, durationMillis = 250) }
+        }
+    }
+
+    /** Texts currently composed, without scrolling. */
+    fun screenTexts(): Set<String> = allTexts().filter { it.isNotBlank() }.toSet()
+
+    /**
+     * Waits briefly for the composed text to differ from [before]. Used after a tap whose result
+     * replaces the previous one: a wait on a matcher the previous result already satisfies returns
+     * instantly and the assertions then read the old screen. Never throws - dump() reports what is
+     * actually there.
+     */
+    fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            rule.waitForIdle()
+            if (screenTexts() != before) return
+            android.os.SystemClock.sleep(120)
+        }
     }
 
     private val aliases = listOf(
