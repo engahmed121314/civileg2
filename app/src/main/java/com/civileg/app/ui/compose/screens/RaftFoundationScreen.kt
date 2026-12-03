@@ -60,6 +60,8 @@ fun RaftFoundationScreen(
     var fcu by remember { mutableStateOf("25") }
     var fy by remember { mutableStateOf("360") }
     var cover by remember { mutableStateOf("") } // blank = the selected code's minimum cover
+    var esoil by remember { mutableStateOf("") } // blank = not entered; feeds only the ECP 6-7-3-2 rigidity check
+    var subgrade by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val columns = remember {
         mutableStateListOf(
@@ -70,7 +72,7 @@ fun RaftFoundationScreen(
         )
     }
     fun currentForm() = RaftFormParser.Form(
-        raftB, raftL, thickness, soil, fcu, fy, cover, selectedCode,
+        raftB, raftL, thickness, soil, fcu, fy, cover, esoil, subgrade, selectedCode,
         columns.map { RaftFormParser.ColumnText(it.x, it.y, it.w, it.d, it.pu, it.ps) }
     )
     // An edited input makes the shown result stale: drop it so it cannot be read or exported as the new case.
@@ -109,6 +111,12 @@ fun RaftFoundationScreen(
                     StrapInputField(fcu, "fcu (MPa)", { fcu = it }, Modifier.weight(1f))
                     StrapInputField(fy, "fy (MPa)", { fy = it }, Modifier.weight(1f))
                     StrapInputField(cover, stringResource(R.string.raft_cover_optional), { cover = it }, Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StrapInputField(esoil, stringResource(R.string.raft_esoil_optional), { esoil = it }, Modifier.weight(1f))
+                    StrapInputField(subgrade, stringResource(R.string.raft_subgrade_optional), { subgrade = it }, Modifier.weight(1f))
                 }
             }
             item { DesignCodeSelectorRow(selectedCode = selectedCode, onCodeSelected = { selectedCode = it }) }
@@ -162,10 +170,26 @@ fun RaftFoundationScreen(
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            // Verdict: SAFE or NOT SAFE only. Checks pass but the rigid method is not shown to apply:
+                            // blank soil values get a plain input prompt (user-input state), a failed 6-7-3-2 gets its own line.
+                            val rigidityPrompt = stringResource(
+                                when {
+                                    res.rigidity.krX == null && res.rigidity.needsK && res.rigidity.beta == null -> R.string.raft_rigidity_enter_esoil_k
+                                    res.rigidity.krX == null -> R.string.raft_rigidity_enter_esoil
+                                    else -> R.string.raft_rigidity_enter_k
+                                }
+                            )
                             AppText(
-                                if (res.isSafe) stringResource(R.string.raft_safe) else stringResource(R.string.raft_unsafe),
+                                when {
+                                    res.isSafe -> stringResource(R.string.raft_safe)
+                                    !res.checksOk -> stringResource(R.string.raft_unsafe)
+                                    res.rigidity.status == RaftFoundationEngine.RigidStatus.NOT_RIGID -> stringResource(R.string.raft_rigidity_not_rigid)
+                                    else -> rigidityPrompt
+                                },
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                                color = if (res.isSafe) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                color = if (res.isSafe) MaterialTheme.colorScheme.primary
+                                    else if (res.checksOk && res.rigidity.status != RaftFoundationEngine.RigidStatus.NOT_RIGID) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.error
                             )
                             RaftRow(stringResource(R.string.raft_service_pressure), res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa")
                             RaftRow(stringResource(R.string.raft_allow_net), "%.1f kPa".format(res.allowableNetKpa))

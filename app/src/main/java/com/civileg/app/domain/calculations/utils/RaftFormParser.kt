@@ -10,6 +10,8 @@ object RaftFormParser {
         val raftB: String, val raftL: String, val thickness: String, val soil: String, val fcu: String, val fy: String,
         /** Blank = the selected code's minimum cover. */
         val cover: String,
+        /** Blank = not entered; both feed only the ECP 203-2025 6-7-3-2 rigidity check. */
+        val esoil: String, val subgrade: String,
         val code: DesignCode,
         val columns: List<ColumnText>
     )
@@ -27,7 +29,10 @@ object RaftFormParser {
         val b = positive(f.raftB); val l = positive(f.raftL); val t = positive(f.thickness)
         val soil = positive(f.soil); val fcu = positive(f.fcu); val fy = positive(f.fy)
         val cover = if (f.cover.isBlank()) null else positive(f.cover)
-        if (b == null || l == null || t == null || soil == null || fcu == null || fy == null || (f.cover.isNotBlank() && cover == null)) {
+        val esoil = if (f.esoil.isBlank()) null else positive(f.esoil)
+        val subgrade = if (f.subgrade.isBlank()) null else positive(f.subgrade)
+        if (b == null || l == null || t == null || soil == null || fcu == null || fy == null || (f.cover.isNotBlank() && cover == null)
+            || (f.esoil.isNotBlank() && esoil == null) || (f.subgrade.isNotBlank() && subgrade == null)) {
             return Parsed.Rejected(Problem.FIELDS)
         }
         if (f.columns.isEmpty()) return Parsed.Rejected(Problem.COLUMNS)
@@ -38,11 +43,11 @@ object RaftFormParser {
             if (x == null || y == null || w == null || d == null || pu == null || ps == null) return Parsed.Rejected(Problem.COLUMNS)
             RaftFoundationEngine.Column(x, y, w, d, pu, ps)
         }
-        return Parsed.Ok(RaftFoundationEngine.Input(b, l, t, cols, soil, fcu, fy, f.code, cover))
+        return Parsed.Ok(RaftFoundationEngine.Input(b, l, t, cols, soil, fcu, fy, f.code, cover, esoil, subgrade))
     }
 
     /** Every value the shown result depends on. The screen drops the result when this changes, so an edited input never leaves a stale design. */
     fun signature(f: Form): List<String> =
-        listOf(f.raftB, f.raftL, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.code.name) +
+        listOf(f.raftB, f.raftL, f.thickness, f.soil, f.fcu, f.fy, f.cover, f.esoil, f.subgrade, f.code.name) +
             f.columns.flatMap { listOf(it.x, it.y, it.w, it.d, it.pu, it.ps) } + f.columns.size.toString()
 }
