@@ -96,7 +96,11 @@ object ElementDxfDrawings {
         part: BeamSheetPart = BeamSheetPart.ALL,
         sectionCut: BeamSectionCut = BeamSectionCut.A,
         /** The selected support case: draws the support symbols under the elevation (the on-screen Compose drawing shows the same set). */
-        supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.HINGED_HINGED
+        supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.HINGED_HINGED,
+        /** Stirrup legs from the design (2 = one closed stirrup; more adds straight internal legs in the section). */
+        stirrupLegs: Int = 2,
+        /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
+        code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
@@ -167,7 +171,8 @@ object ElementDxfDrawings {
             ex.addText(0.0, ly, "1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
-            ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt", lh, "TEXT")
+            ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
+            if (stirrupLegs > 2) { ly -= lh * 1.8; ex.addText(0.0, ly, "4 INTERNAL LEGS \u00D8${fmt(stirrupDiaMm)} (${stirrupLegs - 2} PER STIRRUP, SAME SPACING)", lh, "TEXT") }
         }
         }
         // Section A-A (3:1): layers for bars that do not fit one row
@@ -189,6 +194,11 @@ object ElementDxfDrawings {
         val tail = Detailing.stirrupExt(stirrupDiaMm) * f
         val st = closedStirrupPath(cw, ch, tail).map { (px, py) -> px + sxL + sc to py + secBottom + sc }
         ex.addPolyline(st, "0_REBAR_STIRRUP", closed = false)
+        // Multi-leg stirrup (ECP b >= 400 mm): (legs - 2) straight internal legs, equally spaced between the outer legs, full clear height.
+        for (k in 1..(stirrupLegs - 2).coerceAtLeast(0)) {
+            val lx = sxL + sc + cw * k / (stirrupLegs - 1)
+            ex.addLine2D(lx, secBottom + sc, lx, secBottom + sc + ch, "0_REBAR_STIRRUP")
+        }
         val sIns = sc + sdia
         fun layers(count: Int, diaT: Double, fromBottom: Boolean) {
             val dia = diaT * f
@@ -226,7 +236,7 @@ object ElementDxfDrawings {
             val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
             leg("1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)}")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
-            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}")
+            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
                 BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
                 BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
@@ -243,14 +253,26 @@ object ElementDxfDrawings {
         val shapes = ArrayList<BarShape>()
         // Cut lengths are the drawn bar length: no lap splice is added. This sheet does not know the design code and fcu is a cube strength,
         // so no development or lap length is computed here (see the termination notes).
-        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = barLen)
+        val ecpLaps = code == "ECP" && fyMpa > 0.0 && fcuMpa > 0.0
+        // ECP only: bars longer than the 12 m stock are split with 1.3 x lb laps (ECP 203-2025 4-2-5-4-4-1). Top bars take eta = 1.3 when the beam is deeper than 300 mm.
+        val topBarsEta = depthMm > 300.0
+        val split1 = if (ecpLaps) Detailing.stockSplit(barLen, bottomDiaMm, fyMpa, fcuMpa, 0.0, false) else null
+        val split2 = if (ecpLaps && topCount > 0 && topDiaMm > 0.0) Detailing.stockSplit(barLen, topDiaMm, fyMpa, fcuMpa, 0.0, topBarsEta) else null
+        shapes += BarShape("1", listOf(0.0 to 0.0, barLen to 0.0), bottomDiaMm, 0.0, bottomCount, cutMm = split1?.totalCutMm ?: barLen, stock = split1)
         if (topCount > 0 && topDiaMm > 0.0) {
-            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = barLen)
+            shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = split2?.totalCutMm ?: barLen, stock = split2)
         }
         val nSup = 2 * kotlin.math.ceil(zone / sSup).toInt()
         val nMid = kotlin.math.ceil((spanMm - 2.0 * zone) / sMid).toInt()
         shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, Detailing.stirrupExt(stirrupDiaMm)), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel,
             Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm))
+        // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
+        // the same length rule as CalculatorEngine.designBeam and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
+        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (nSup + nMid)
+        if (stirrupLegs > 2 && internalLegCount > 0) {
+            val legLen = depthMm - 2.0 * coverMm
+            shapes += BarShape("4", listOf(0.0 to 0.0, legLen to 0.0), stirrupDiaMm, sSup, internalLegCount, cutMm = legLen)
+        }
         val panelW = maxOf(1800.0, spanMm * 0.3)
         val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
         val sheetH = allElevY + depthMm + 300.0
@@ -258,8 +280,17 @@ object ElementDxfDrawings {
         val termNotes = ArrayList<String>()
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
-        termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
+        if (ecpLaps) {
+            val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
+            termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
+                (if (topCount > 0 && topDiaMm > 0.0) ", top dia ${fmt(topDiaMm)} = ${fmt(Detailing.lapEcp(topDiaMm, fyMpa, fcuMpa, topBarsEta))} mm" else "") +
+                (if (split1 == null && split2 == null) "; every bar fits the ${fmt(Detailing.STOCK_MM)} mm stock length, no splice added" else "; bars over ${fmt(Detailing.STOCK_MM)} mm are split with this lap and the cut length includes it")
+            if (bottomDiaMm > 32.0 || (topCount > 0 && topDiaMm > 32.0)) termNotes += "ECP: bars over 32 mm may not be lap spliced; use couplers or welding (not drawn)"
+        } else {
+            termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
+        }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm
