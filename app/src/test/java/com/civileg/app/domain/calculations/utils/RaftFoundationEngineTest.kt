@@ -14,8 +14,18 @@ import org.junit.Test
  * Factored pressure qu = 2400 / 18 = 133.33 kPa, one band 3 m wide: w = 400 kN/m, equilibrium scale alpha = 1.
  * M(x) = 400 x^2 / 2 - 1200 (x - 1)+ (x in m):
  *   at the column centre x = 1: 200 kN.m; at the faces x = 0.8 / 1.2: 128 / 48 kN.m; at mid-span x = 3: 1800 - 2400 = -600 kN.m (tension at top).
+ * ACI and SBC cut the design moment at the column face (SBC 304-CR-2018 9.4.2.1): max(128, 48) = 128 kN.m; ECP keeps the
+ *   centre-line moment 200 kN.m (no ECP raft clause for the moment section is read; the centre line is the larger moment).
  * One-way shear at d + c/2 = 0.54 + 0.2 = 0.74 m (ECP d = 600 - 50 - 10 = 540): V(1.74) = 400 x 1.74 - 1200 = -504 kN.
  * Punching, d = 600 - 50 - 20 = 530, interior: critical box 930 x 930, bo = 3720, net = 1200 - 133.33 x 0.8649 = 1084.7 kN, 0.5502 MPa.
+ *
+ * ECP 203-2025 6-7-3-2 rigidity, same raft (B 6000, L 3000, h 600, fcu 25): Ec = 4400 sqrt(25) = 22000 MPa.
+ *   x direction (strip length B, width L): I_B = (3000 x 600^3 / 12) / 6000 = 9.0e6 mm3, Kr = 22000 x 9.0e6 / (Esoil x 3000^3) = 7.333 / Esoil.
+ *   y direction (strip length L, width B): I_B = (6000 x 600^3 / 12) / 3000 = 3.6e7 mm3, Kr = 22000 x 3.6e7 / (Esoil x 6000^3) = 3.667 / Esoil.
+ *   Esoil 5: Kr 1.467 / 0.733, both >= 0.5. Esoil 10: 0.733 / 0.367, condition (a) fails. Esoil 20: 0.367 / 0.183, fails.
+ *   beta = (K x 1000 x b / (4 Ec I))^(1/4) is the same in both directions here (3/(4 x 1.188e9) = 6/(4 x 2.376e9) = 6.313e-10):
+ *   K 20000 kN/m3: beta = (2e7 x 6.313e-10)^(1/4) = 0.3352 1/m, 1.75/beta = 5221 mm > mean column spacing 4000 mm (one line in y): condition (b) met.
+ *   K 200000 kN/m3: beta = 0.5961 1/m, 1.75/beta = 2936 mm < 4000 mm: condition (b) fails.
  */
 class RaftFoundationEngineTest {
     private fun cols(pu: Double = 1200.0, ps: Double = 800.0) = listOf(
@@ -38,11 +48,14 @@ class RaftFoundationEngineTest {
         assertTrue(x.bottom.astRequired > 0 && x.top.astRequired > 0)
     }
 
-    @Test fun aciUsesTheMomentAtTheColumnFace() {
-        val r = RaftFoundationEngine.design(input(DesignCode.ACI))
-        val x = r.strips.first { it.axis == RaftFoundationEngine.Axis.X }
-        assertEquals(128.0, x.mBottomKnM, 0.5)
-        assertEquals(600.0, x.mTopKnM, 0.5)
+    @Test fun aciAndSbcUseTheMomentAtTheColumnFace() {
+        val a = RaftFoundationEngine.design(input(DesignCode.ACI))
+        assertEquals(128.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
+        assertEquals(600.0, a.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
+        // SBC 304-CR-2018 9.4.2.1 is the same face rule; the SBC run must cut at the face too (128, not 200).
+        val s = RaftFoundationEngine.design(input(DesignCode.SBC))
+        assertEquals(128.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mBottomKnM, 0.5)
+        assertEquals(600.0, s.strips.first { it.axis == RaftFoundationEngine.Axis.X }.mTopKnM, 0.5)
     }
 
     @Test fun servicePressureAndPunchingMatchTheHandValues() {
@@ -57,7 +70,7 @@ class RaftFoundationEngineTest {
         assertEquals(0.5502, p.appliedMpa, 0.005)
         assertEquals(1.290, p.capacityMpa, 0.005) // ECP 203-2025 Eq 4-46-c governs: 0.316 sqrt(25/1.5)
         val a = RaftFoundationEngine.design(input(DesignCode.ACI)).punching.first()
-        assertEquals(1.107, a.capacityMpa, 0.005) // 0.75 x 0.33 sqrt(20)
+        assertEquals(1.2375, a.capacityMpa, 0.005) // 0.75 x 0.33 sqrt(25): f'c used as entered, SBC 304-CR-2018 22.6.5.2
     }
 
     @Test fun edgeColumnLosesTheSideOutsideTheRaft() {
@@ -67,6 +80,16 @@ class RaftFoundationEngineTest {
         assertEquals(1, p.sidesCritical)
         // x from 0 to 300 + 200 + 265 = 765: width 765, height 930; three sides: 2 x 765 + 930 = 2460
         assertEquals(2460.0, p.perimeterMm, 1e-6)
+    }
+
+    @Test fun codeNotesAreSourcedAndNothingIsLabeledNotComputed() {
+        val ecp = RaftFoundationEngine.design(input(DesignCode.ECP))
+        assertTrue(ecp.notes.any { it.contains("6-7-3-1") && it.contains("6-7-3-2") })
+        val sbc = RaftFoundationEngine.design(input(DesignCode.SBC))
+        assertTrue(sbc.notes.any { it.contains("13.3.4.1") && it.contains("13.3.4.3") })
+        DesignCode.entries.forEach { c ->
+            assertTrue(RaftFoundationEngine.design(input(c)).notes.none { it.contains("Not computed") })
+        }
     }
 
     @Test fun lostContactIsAFailureNotASilentResult() {
@@ -96,5 +119,51 @@ class RaftFoundationEngineTest {
         assertEquals(2, lines.size)
         assertEquals(1050.0, lines[0], 1e-9)
         assertEquals(4950.0, lines[1], 1e-9)
+    }
+
+    private fun ecp(esoil: Double? = null, k: Double? = null) =
+        RaftFoundationEngine.design(input(DesignCode.ECP).copy(esoilMpa = esoil, subgradeKnM3 = k))
+
+    @Test fun ecpKrNeedsBothDirectionsAndSpacingAloneCanMakeItRigid() {
+        val a = ecp(5.0)
+        assertEquals(1.467, a.rigidity.krX!!, 0.005)
+        assertEquals(0.733, a.rigidity.krY!!, 0.005)
+        assertEquals(RaftFoundationEngine.RigidStatus.RIGID, a.rigidity.status)
+        assertEquals(a.checksOk, a.isSafe)
+        // Kr fails (0.733 / 0.367) and K is blank: the check stays open with an input prompt, never SAFE
+        val b = ecp(10.0)
+        assertEquals(false, b.rigidity.krOk)
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_ASSESSED, b.rigidity.status)
+        assertFalse(b.isSafe); assertTrue(b.rigidity.needsK)
+        // condition (b) alone: K 20000 gives 1.75/beta = 5221 > 4000
+        val c = ecp(10.0, 20000.0)
+        assertEquals(0.3352, c.rigidity.beta!!, 0.0005)
+        assertEquals(5221.0, c.rigidity.spacingLimitMm!!, 5.0)
+        assertEquals(4000.0, c.rigidity.meanSpacingMm!!, 1e-9)
+        assertEquals(RaftFoundationEngine.RigidStatus.RIGID, c.rigidity.status)
+    }
+
+    @Test fun ecpNotRigidNeedsBothConditionsToFailAndBlankInputsPrompt() {
+        val n = ecp(20.0, 200000.0)
+        assertEquals(2936.0, n.rigidity.spacingLimitMm!!, 5.0)
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_RIGID, n.rigidity.status)
+        assertFalse(n.isSafe); assertTrue(n.checksOk)
+        val none = ecp()
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_ASSESSED, none.rigidity.status)
+        assertFalse(none.isSafe); assertTrue(none.checksOk)
+        // K alone can settle it: 5221 > 4000 is condition (b)
+        assertEquals(RaftFoundationEngine.RigidStatus.RIGID, ecp(null, 20000.0).rigidity.status)
+    }
+
+    @Test fun aKnownNumericFailureOutranksRigidity() {
+        val r = RaftFoundationEngine.design(input(DesignCode.ECP, cols(ps = 3000.0)).copy(esoilMpa = 5.0))
+        assertFalse(r.checksOk); assertFalse(r.isSafe)
+    }
+
+    @Test fun otherCodesAreNotGatedAndCarryNoRigidityNote() {
+        val r = RaftFoundationEngine.design(input(DesignCode.SBC))
+        assertEquals(RaftFoundationEngine.RigidStatus.NOT_REQUIRED, r.rigidity.status)
+        assertEquals(r.checksOk, r.isSafe)
+        assertTrue(r.notes.none { it.startsWith("Rigidity (ECP") })
     }
 }

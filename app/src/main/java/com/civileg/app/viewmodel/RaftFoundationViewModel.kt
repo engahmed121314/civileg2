@@ -77,19 +77,26 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     tag = (if (it.axis == RaftFoundationEngine.Axis.X) "X" else "Y") + it.index,
                     alongX = it.axis == RaftFoundationEngine.Axis.X,
                     startMm = it.bandStartMm, widthMm = it.bandWidthMm,
-                    bottomText = barText(it.bottom), topText = barText(it.top)
-                )
-            },
-            section = res.strips.firstOrNull { it.axis == RaftFoundationEngine.Axis.X }?.let { st ->
-                val inBand = inp.columns.filter { it.yMm >= st.bandStartMm && it.yMm <= st.bandStartMm + st.bandWidthMm }
-                ElementDxfDrawings.RaftSection(
-                    "X${st.index}", inBand.map { it.xMm }, inBand.map { it.widthMm }, barText(st.bottom), barText(st.top)
+                    bottom = ElementDxfDrawings.SheetBar(it.bottom.barDiameter, RaftFoundationEngine.barCount(it.bottom, it.bandWidthMm), it.bottom.spacing),
+                    top = ElementDxfDrawings.SheetBar(it.top.barDiameter, RaftFoundationEngine.barCount(it.top, it.bandWidthMm), it.top.spacing)
                 )
             },
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 "Conventional strip method. X strips: bars along X, outer layer; Y strips: bars along Y, inner layer. Strip tags X1.. (by Y) and Y1.. (by X).",
-                "Bottom bars under the columns, top bars between the columns, per metre width of the band, from the calc result."
+                "Bottom bars under the columns, top bars between the columns, per metre width of the band, from the calc result." +
+                    // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
+                    // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
+                    when (res.rigidity.status) {
+                        RaftFoundationEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
+                        RaftFoundationEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the raft is flexible and 6-7-3-3 requires an elastic-foundation analysis."
+                        RaftFoundationEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
+                            res.rigidity.krX == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
+                            res.rigidity.krX == null -> "Esoil"
+                            else -> "K"
+                        } + " to complete the ECP 203-2025 6-7-3-2 rigidity check (the rigid method applies when either condition is met)."
+                        RaftFoundationEngine.RigidStatus.NOT_REQUIRED -> ""
+                    }
             ) + res.notes
         )
     }
@@ -116,15 +123,19 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     "Raft" to "${inp.raftWidthMm.toInt()} x ${inp.raftLengthMm.toInt()} x ${inp.thicknessMm.toInt()} mm",
                     "Allowable Soil Pressure" to "${inp.soilAllowableKpa} kPa",
                     "fcu / fy" to "${inp.fcu} / ${inp.fy} MPa"
-                ) + inp.columns.mapIndexed { i, c ->
+                ) + (inp.esoilMpa?.let { mapOf("Soil modulus Esoil" to "$it MPa") } ?: emptyMap()) +
+                    (inp.subgradeKnM3?.let { mapOf("Subgrade modulus K" to "$it kN/m3") } ?: emptyMap()) +
+                    inp.columns.mapIndexed { i, c ->
                     "Column ${i + 1}" to "x=${c.xMm.toInt()} y=${c.yMm.toInt()} ${c.widthMm.toInt()}x${c.depthMm.toInt()} mm, Pu=${c.puKn} kN, Ps=${c.psKn} kN"
                 }
+                // A verdict is rendered only when one exists: SAFE, or NOT SAFE on a known numeric failure. Checks passing
+                // with the rigid method not shown to apply (blank soil values or 6-7-3-2 unmet) is carried by the notes instead.
                 val results = linkedMapOf(
                     "Service pressure corners" to res.serviceCornerPressuresKpa.joinToString(" / ") { "%.1f".format(it) } + " kPa",
                     "Allowable net of self-weight" to "%.1f kPa".format(res.allowableNetKpa),
                     "Concrete Volume" to "%.2f m3".format(res.concreteVolumeM3),
-                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg),
-                    "Is Safe" to if (res.isSafe) "YES" else "NO"
+                    "Steel Weight (estimate)" to "%.0f kg".format(res.steelWeightKg)
+                ) + (if (res.isSafe || !res.checksOk) mapOf("Verdict" to (if (res.isSafe) "SAFE" else "NOT SAFE")) else emptyMap<String, String>()
                 ) + res.strips.map {
                     "Strip ${it.axis.name}${it.index} (b=${it.bandWidthMm.toInt()} mm)" to "bottom ${barText(it.bottom)}, top ${barText(it.top)}, M+ ${"%.0f".format(it.mBottomKnM)} / M- ${"%.0f".format(it.mTopKnM)} kN.m"
                 } + res.notes.mapIndexed { i, n -> "Note ${i + 1}" to n }
@@ -141,7 +152,8 @@ class RaftFoundationViewModel @Inject constructor() : ViewModel() {
                     drawingBitmap = drawingBitmap,
                     bbsEntries = com.civileg.app.domain.calculations.utils.RaftTakeoff.bbs(inp, res),
                     boqRows = com.civileg.app.domain.calculations.utils.RaftTakeoff.boq(inp, res),
-                    outputPath = file.absolutePath
+                    outputPath = file.absolutePath,
+                    assessmentPending = res.checksOk && !res.isSafe
                 ).pdfFile
                 onComplete(generated)
             } catch (e: Exception) {
