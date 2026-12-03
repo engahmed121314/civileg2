@@ -2612,16 +2612,21 @@ object ElementDxfDrawings {
         /** Cut-length basis printed under the shape, one short line each. */
         val basis: List<String> = emptyList(),
         /** Same points as path but spaced for readability (not to scale); labels still use the real path lengths. */
-        val drawPath: List<Pair<Double, Double>>? = null
+        val drawPath: List<Pair<Double, Double>>? = null,
+        /** Stock-length split with lap splices when the bar is longer than the stock (see [Detailing.stockSplit]). */
+        val stock: Detailing.StockSplit? = null
     )
 
     /**
-     * Bar detailing values and cutting lengths. Every constant is SBC 304-CR-2018 (Chapter 25, printed page in brackets),
-     * used until the ECP 203-2025 pages are located and confirmed. PRELIMINARY: the fabricator confirms bend allowances.
+     * Bar detailing values and cutting lengths. Bend and hook constants are SBC 304-CR-2018 (Chapter 25).
+     * Lap splices: SBC path needs cylinder f'c; the ECP path works from cube fcu directly (lap 1.3 x lb per
+     * ECP 203-2025 4-2-5-4-4-1, verified on the code scan, printed eq. 4-57/4-58; development-length factors
+     * anchored to the 2018 edition, Eq. 4-56 with Tables 4-7, 4-8 and 4-9).
+     * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
         const val SOURCE = "SBC 304-CR-2018 Tables 25.3.1.2.2.1"
-        const val STOCK_MM = 12000.0 // assumed stock bar length, not from a code
+        const val STOCK_MM = 12000.0 // commercial stock bar length, confirmed by the project engineer (Dec 3); not a code value
         /** Minimum inside bend diameter for main bars, Table 25.3.1. */
         fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)
         /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2. */
@@ -2666,12 +2671,62 @@ object ElementDxfDrawings {
             val base = fyMpa * psiT * 1.0 * psiS / (k * kotlin.math.sqrt(fcPrimeMpa)) * db
             return maxOf(base, 300.0)
         }
-        /** Cutting length with Class B lap splices (1.3 ld, at least 300 mm, Table 25.5.2.1) when the bar exceeds the stock length. */
+        /**
+         * Tension development length from cube strength, ECP 203 (2025 edition 4-2-5-4; factors per the 2018
+         * edition, Eq. 4-56 / Table 4-9): Ld = alpha x beta x eta x (fy / gamma_s) / (4 x fbu) x db, with
+         * alpha = 1 (Table 4-7, straight longitudinal bar), beta = 0.75 (Table 4-8, deformed bar),
+         * gamma_s = 1.15, eta = 1.3 for top bars with more than 300 mm of fresh concrete below, else 1.0,
+         * and the ultimate bond stress fbu = 0.3 x sqrt(fcu / 1.5). Minimum Ld for deformed bars: the
+         * greater of 40 db and 300 mm (Chapter 4 splice rules).
+         */
+        fun ldEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double {
+            val fbu = 0.3 * kotlin.math.sqrt(fcuMpa / 1.5)
+            val eta = if (top) 1.3 else 1.0
+            val base = 0.75 * eta * (fyMpa / 1.15) / (4.0 * fbu) * db
+            return maxOf(base, maxOf(40.0 * db, 300.0))
+        }
+
+        /**
+         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-4-1 (verified on the code scan, printed
+         * eq. 4-57/4-58): every cut lands all splices of the bar at the same section, the case that takes
+         * the 1.3 multiplier. Bars over 32 mm may not be lap spliced at all (coupler or weld) - the caller warns.
+         */
+        fun lapEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double = 1.3 * ldEcp(db, fyMpa, fcuMpa, top)
+
+        /** Real cut of one bar that must cover [requiredMm]: segments of at most [STOCK_MM] joined by lap splices. */
+        data class StockSplit(
+            val lapMm: Double,
+            val laps: Int,
+            /** Segment lengths in mm, each at most STOCK_MM, summing to requiredMm + laps x lapMm. */
+            val segments: List<Double>,
+            /** Splice centre positions in mm from the bar start. */
+            val spliceCentres: List<Double>
+        ) {
+            val totalCutMm: Double get() = segments.sum()
+        }
+
+        /**
+         * Splits a bar of required length [requiredMm] into stock segments with laps. ECP (fcuMpa > 0) uses
+         * [lapEcp]; SBC/ACI (fcPrimeMpa > 0) uses Class B = 1.3 ld (Table 25.5.2.1, at least 300 mm).
+         * Null when no strength is known or the bar fits the stock: nothing is invented then.
+         */
+        fun stockSplit(requiredMm: Double, db: Double, fyMpa: Double, fcuMpa: Double, fcPrimeMpa: Double, top: Boolean): StockSplit? {
+            if (requiredMm <= STOCK_MM || fyMpa <= 0.0 || (fcuMpa <= 0.0 && fcPrimeMpa <= 0.0)) return null
+            val lap = if (fcuMpa > 0.0) lapEcp(db, fyMpa, fcuMpa, top) else maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
+            if (lap >= STOCK_MM) return null
+            val laps = kotlin.math.ceil((requiredMm - STOCK_MM) / (STOCK_MM - lap)).toInt()
+            val segs = ArrayList<Double>()
+            var remaining = requiredMm + laps * lap
+            while (remaining > STOCK_MM) { segs += STOCK_MM; remaining -= STOCK_MM }
+            segs += remaining
+            val centres = (1..laps).map { it * STOCK_MM - lap / 2.0 }
+            return StockSplit(lap, laps, segs, centres)
+        }
+
+        /** Cutting length with lap splices when the bar exceeds the stock length (see [stockSplit]). */
         fun withLaps(cut: Double, db: Double, fyMpa: Double, fcPrimeMpa: Double, top: Boolean): Pair<Double, Int> {
-            if (cut <= STOCK_MM || fyMpa <= 0.0 || fcPrimeMpa <= 0.0) return cut to 0
-            val lap = maxOf(1.3 * ld(db, fyMpa, fcPrimeMpa, top), 300.0)
-            val n = kotlin.math.ceil((cut - lap) / (STOCK_MM - lap)).toInt() - 1
-            return cut + n * lap to n
+            val sp = stockSplit(cut, db, fyMpa, 0.0, fcPrimeMpa, top) ?: return cut to 0
+            return sp.totalCutMm to sp.laps
         }
         fun kgPerM(db: Double) = db * db * 0.006165
         /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits). */
@@ -2707,7 +2762,10 @@ object ElementDxfDrawings {
             val bw = (xs.max() - xs.min()).coerceAtLeast(1.0)
             val bh = (ys.max() - ys.min()).coerceAtLeast(1.0)
             val areaW = width * 0.74
-            val areaH = (cellH - th * 3.2 - sh.basis.size * th * 0.9).coerceAtLeast(th)
+            val basisLines = sh.basis + listOfNotNull(sh.stock?.takeIf { it.laps > 0 }?.let { sp ->
+                "STOCK 12 m: " + sp.segments.joinToString(" + ") { fmt(it) } + " mm, " + sp.laps + " LAP x " + fmt(sp.lapMm) + " mm"
+            })
+            val areaH = (cellH - th * 3.2 - basisLines.size * th * 0.9).coerceAtLeast(th)
             val sc = minOf(areaW / bw, areaH / bh)
             val ox = left + width * 0.13 - xs.min() * sc
             val oy = cTop - th * 1.4 - areaH + (areaH - bh * sc) / 2.0 - ys.min() * sc
@@ -2725,8 +2783,8 @@ object ElementDxfDrawings {
                 if (horizontal) ex.addText(mx - th * 1.2, my + th * 0.6, lab, th * 0.7, "DIMENSIONS")
                 else ex.addText(mx + th * 0.6, my, lab, th * 0.7, "DIMENSIONS", 90.0)
             }
-            sh.basis.forEachIndexed { bi, line ->
-                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (sh.basis.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
+            basisLines.forEachIndexed { bi, line ->
+                ex.addText(left + width * 0.04, cTop - cellH + th * 0.5 + (basisLines.size - 1 - bi) * th * 0.85, line, th * 0.55, "TEXT")
             }
             // Mark number only, in a circle at the cell's left.
             ex.addCircle(left + th * 1.6, cTop - th * 1.6, th * 1.0, "TEXT")
