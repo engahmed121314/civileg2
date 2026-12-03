@@ -268,10 +268,10 @@ fun ProfessionalSeismicDrawing(
             val saCaption = "Sa (g)"
             val saCaptionW = saCaption.length * cfg.valueLabelTextSize * 0.55f
             if (plotH >= saCaptionW * 1.3f) {
-                // plotLeft - 62: the right-aligned tick labels end at plotLeft - 6 and can start as
+                // plotLeft - 72: the right-aligned tick labels end at plotLeft - 6 and can start as
                 // far left as about plotLeft - 48; the rotated glyphs reach about one text height
-                // left of this x, so the title cannot touch the mid-height 0.06 tick.
-                drawTextAnnotated(saCaption, plotLeft - 62f, plotTop + plotH / 2f + saCaptionW / 2f, dimColor, cfg.valueLabelTextSize, rotation = -90f)
+                // left of this x, so the title stays visibly clear of the mid-height 0.06 tick.
+                drawTextAnnotated(saCaption, plotLeft - 72f, plotTop + plotH / 2f + saCaptionW / 2f, dimColor, cfg.valueLabelTextSize, rotation = -90f)
             }
 
             // The curve is the calculated spectrum passed in from the screen; nothing is
