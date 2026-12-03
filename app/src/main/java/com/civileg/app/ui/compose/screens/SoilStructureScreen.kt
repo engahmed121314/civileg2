@@ -265,11 +265,11 @@ fun SoilStructureScreen(
                     )
                     DesignResultRow(
                         label = "أقصى ضغط تربة",
-                        value = "${res.bearing.maxPressureKpa.toInt()} kPa"
+                        value = "${"%.1f".format(res.bearing.maxPressureKpa)} kPa"
                     )
                     DesignResultRow(
                         label = "أقل ضغط تربة",
-                        value = "${res.bearing.minPressureKpa.toInt()} kPa"
+                        value = "${"%.1f".format(res.bearing.minPressureKpa)} kPa"
                     )
                     DesignResultRow(
                         label = "عامل الأمان الانقلاب",

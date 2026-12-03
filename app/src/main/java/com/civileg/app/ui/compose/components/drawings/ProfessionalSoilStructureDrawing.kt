@@ -363,7 +363,7 @@ private fun DrawScope.drawSoilStructureElevation(
         lineTo(colCenterX + 5f, colY - 8f)
         close()
     }, color = Color(0xFFFF5252))
-    drawTextAnnotated("P = ${columnLoadKN.toInt()} kN", colCenterX, colY - arrowLen - 6f,
+    drawTextAnnotated("P = ${"%.1f".format(columnLoadKN)} kN", colCenterX, colY - arrowLen - 6f,
         Color(0xFFFF5252), cfg.annotationTextSmall, center = true, bold = true)
 
     // Moment curved arrow (if M > 0)
@@ -380,7 +380,7 @@ private fun DrawScope.drawSoilStructureElevation(
             )
         }
         drawPath(mPath, color = warningColor, style = Stroke(2.2f))
-        drawTextAnnotated("M = ${momentKNm.toInt()} kN·m", arcCenter.x + arcR + 4f, arcCenter.y,
+        drawTextAnnotated("M = ${"%.1f".format(momentKNm)} kN·m", arcCenter.x + arcR + 4f, arcCenter.y,
             warningColor, cfg.annotationTextSmall * 0.9f, bold = true)
     }
 
@@ -453,17 +453,17 @@ private fun DrawScope.drawSoilStructureElevation(
     val dashAll = PathEffect.dashPathEffect(floatArrayOf(8f, 4f), 0f)
     drawLine(allowableColor, Offset(footX - 15f, pDiagY + qAllDrawH), Offset(footX + drawL + 15f, pDiagY + qAllDrawH),
         1.5f, pathEffect = dashAll)
-    drawTextAnnotated("q_all = ${soilBearingCapacityKpa.toInt()} kPa", footX + drawL + 20f, pDiagY + qAllDrawH + 3f,
+    drawTextAnnotated("q_all = ${"%.1f".format(soilBearingCapacityKpa)} kPa", footX + drawL + 20f, pDiagY + qAllDrawH + 3f,
         allowableColor, cfg.annotationTextSmall * 0.85f, bold = true)
 
     // Values of q_max and q_min
-    drawTextAnnotated("q_max = ${maxPressureKpa.toInt()} kPa",
+    drawTextAnnotated("q_max = ${"%.1f".format(maxPressureKpa)} kPa",
         footX - 4f, pDiagY + pMaxDrawH + 14f,
         if (maxPressureKpa <= soilBearingCapacityKpa) allowableColor else unsafeColor,
         cfg.annotationTextSmall, bold = true)
 
     if (isFullCompression) {
-        drawTextAnnotated("q_min = ${minPressureKpa.toInt()} kPa",
+        drawTextAnnotated("q_min = ${"%.1f".format(minPressureKpa)} kPa",
             footX + drawL - 10f, pDiagY + pMinDrawH + 14f,
             pressureColor, cfg.annotationTextSmall * 0.9f)
     }
@@ -555,7 +555,7 @@ private fun DrawScope.drawFoundationPlanKern(
         drawLine(pressureColor, Offset(centerX, bY), Offset(pressurePtX, bY), 1.2f)
         drawLine(pressureColor.copy(alpha = 0.5f), Offset(centerX, centerY), Offset(centerX, bY), 0.8f)
         drawLine(pressureColor.copy(alpha = 0.5f), Offset(pressurePtX, centerY), Offset(pressurePtX, bY), 0.8f)
-        drawTextAnnotated("e = ${eccentricityMm.toInt()} mm", (centerX + pressurePtX) / 2f, bY - 4f,
+        drawTextAnnotated("e = ${"%.1f".format(eccentricityMm)} mm", (centerX + pressurePtX) / 2f, bY - 4f,
             pressureColor, cfg.annotationTextSmall * 0.85f, center = true, bold = true)
     }
 
@@ -592,8 +592,8 @@ private fun DrawScope.drawContactPressureSummary(
         "q_max = ${String.format("%.1f", maxPressureKpa)} kPa",
         "q_min = ${String.format("%.1f", minPressureKpa)} kPa",
         "q_allow = ${String.format("%.1f", soilBearingCapacityKpa)} kPa",
-        "e = M/P = ${String.format("%.0f", eccentricityMm)} mm",
-        "L/6 = ${String.format("%.0f", kernLimitMm)} mm"
+        "e = M/P = ${String.format("%.1f", eccentricityMm)} mm",
+        "L/6 = ${String.format("%.1f", kernLimitMm)} mm"
     )
     val step = cfg.annotationTextSmall * 1.8f
     lines.forEachIndexed { i, t ->
@@ -631,7 +631,7 @@ private fun DrawScope.drawSoilStructureTable(
     if (!slidingFS.isInfinite()) {
         rows.add(listOf("Sliding", "H", "P·tanφ", fs(slidingFS), "—"))
     }
-    rows.add(listOf("Kern e, L/6 (mm)", "${eccentricityMm.toInt()}", "${kernLimitMm.toInt()}",
+    rows.add(listOf("Kern e, L/6 (mm)", "%.1f".format(eccentricityMm), "%.1f".format(kernLimitMm),
         "—", if (isFullCompression) "SAFE ✓" else "FAIL ✗"))
     rows.add(listOf("Overall stability", "—", "—", "—",
         if (brPass && isFullCompression) "INCOMPLETE" else "FAIL ✗"))
