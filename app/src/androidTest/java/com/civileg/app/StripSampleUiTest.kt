@@ -31,8 +31,11 @@ class StripSampleUiTest {
     }
 
     private fun design(case: String) {
+        // Waiting on "export_pdf" is satisfied by the previous case's screen; wait for the
+        // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
+        val before = k.screenTexts()
         k.tapClickable(k.R_("calculate"))
-        k.waitVisible(k.R_("export_pdf"), 30000)
+        k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
