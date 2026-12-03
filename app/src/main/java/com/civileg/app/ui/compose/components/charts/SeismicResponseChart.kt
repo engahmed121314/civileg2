@@ -26,6 +26,8 @@ import kotlin.math.abs
 fun SeismicResponseChart(
     spectrumValues: List<SpectrumValue>,
     designPeriod: Double,
+    /** Sd(T1) from the engine. When given it is shown as is; the sampled curve is only a plot. */
+    designSa: Double? = null,
     modifier: Modifier = Modifier
 ) {
     val chartColors = ThemeColors.chartColors()
@@ -162,7 +164,7 @@ fun SeismicResponseChart(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 InfoBox(label = stringResource(R.string.chart_design_period), value = "${"%.2f".format(designPeriod)} s")
-                InfoBox(label = stringResource(R.string.chart_design_sa), value = "${"%.3f".format(spectrumValues.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0)}")
+                InfoBox(label = stringResource(R.string.chart_design_sa), value = "${"%.4f".format(designSa ?: (spectrumValues.minByOrNull { abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0))}")
             }
         }
     }

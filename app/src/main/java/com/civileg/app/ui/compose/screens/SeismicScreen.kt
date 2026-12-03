@@ -804,6 +804,7 @@ fun SeismicScreen(
                     SeismicResponseChart(
                         spectrumValues = res.spectrumValues,
                         designPeriod = res.fundamentalPeriod,
+                        designSa = res.spectralAccel,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -884,6 +885,7 @@ fun SeismicScreen(
                     SeismicSpectrumCanvas(
                         spectrumValues = res.spectrumValues,
                         designPeriod = res.fundamentalPeriod,
+                        designSa = res.spectralAccel,
                         modifier = Modifier.fillMaxWidth().height(180.dp)
                     )
                 }
@@ -1309,6 +1311,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
 private fun SeismicSpectrumCanvas(
     spectrumValues: List<SpectrumValue>,
     designPeriod: Double,
+    designSa: Double? = null,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier, shape = RoundedCornerShape(12.dp)) {
@@ -1352,7 +1355,7 @@ private fun SeismicSpectrumCanvas(
 
             // Design period marker
             val designX = toX(designPeriod)
-            val nearestSa = spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0
+            val nearestSa = designSa ?: (spectrumValues.minByOrNull { kotlin.math.abs(it.period - designPeriod) }?.spectralAcceleration ?: 0.0)
             val designY = toY(nearestSa)
 
             val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
