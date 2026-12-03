@@ -63,7 +63,7 @@ fun StripFoundationScreen(
     var wallT by remember { mutableStateOf("") } // all three wall fields blank = no wall
     var wallPu by remember { mutableStateOf("") }
     var wallPs by remember { mutableStateOf("") }
-    var esoil by remember { mutableStateOf("") } // blank = not entered (ECP rigidity check not assessed)
+    var esoil by remember { mutableStateOf("") } // blank = not entered (the ECP rigidity check waits for this input)
     var kSub by remember { mutableStateOf("") }
     var selectedCode by remember { mutableStateOf(defaultDesignCode()) }
     val columns = remember {

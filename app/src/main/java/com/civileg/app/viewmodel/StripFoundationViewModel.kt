@@ -84,10 +84,10 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
-                // conditions when they were not met, not assessed, or do not apply to the selected code.
+                // conditions when they are unmet, still waiting for an input, or do not apply to the selected code.
                 "Longitudinal bars over the whole strip width, from the calc result." + when (res.rigidity.status) {
                     StripFootingEngine.RigidStatus.RIGID -> " Rigid method: ECP 203-2025 6-7-3-2 conditions met."
-                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the strip is flexible and needs analysis on an elastic foundation (6-7-3-3), which is not computed."
+                    StripFootingEngine.RigidStatus.NOT_RIGID -> " Neither ECP 203-2025 6-7-3-2 condition is met: the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis."
                     StripFootingEngine.RigidStatus.NOT_ASSESSED -> " Enter " + when {
                         res.rigidity.kr == null && res.rigidity.needsK && res.rigidity.beta == null -> "Esoil and K"
                         res.rigidity.kr == null -> "Esoil"
@@ -152,7 +152,7 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
                     bbsEntries = StripTakeoff.bbs(inp, res),
                     boqRows = StripTakeoff.boq(inp, res),
                     outputPath = file.absolutePath,
-                    // All numeric checks pass but the rigidity check is unmet or not assessed: the banner reads PENDING, not UNSAFE.
+                    // All numeric checks pass but the rigidity check is unmet or still waiting for an input: the banner reads PENDING, not UNSAFE.
                     assessmentPending = res.verdictIncomplete
                 ).pdfFile
                 onComplete(generated)

@@ -3397,7 +3397,7 @@
     <string name="strip_k_subgrade">معامل رد فعل التربة K (kN/m3، اختياري)</string>
     <string name="strip_rigidity">فحص الجساءة (6-7-3-2)</string>
     <string name="strip_rigidity_rigid">جاسئة</string>
-    <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-3-2 غير متحققة، القاعدة مرنة والتحليل المرن (6-7-3-3) غير محسوب</string>
+    <string name="strip_rigidity_not_rigid">غير جاسئة: اشتراطات 6-7-3-2 غير متحققة؛ القاعدة مرنة وتحتاج تحليلًا على أساس مرن (6-7-3-3)</string>
     <string name="strip_rigidity_enter_esoil">أدخل معامل التربة Esoil لاستكمال فحص الجساءة</string>
     <string name="strip_rigidity_enter_k">أدخل معامل الرد K لاستكمال فحص الجساءة</string>
     <string name="strip_rigidity_enter_esoil_k">أدخل معامل التربة Esoil ومعامل الرد K لاستكمال فحص الجساءة</string>

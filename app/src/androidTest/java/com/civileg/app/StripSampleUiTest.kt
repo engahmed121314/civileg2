@@ -67,7 +67,7 @@ class StripSampleUiTest {
             k.setField("Soil modulus Esoil (MPa, optional)", "2000")
             k.setField("Subgrade modulus K (kN/m3, optional)", "200000")
             design("2")
-            k.expect("2", "Not rigid: 6-7-3-2 conditions are not met", "Kr = 0.057")
+            k.expect("2", "NEITHER 6-7-3-2 condition is met", "Kr = 0.057")
             k.expectAbsent("2", "Design is safe")
         }
         k.step("3-ecp-blank-prompt") {

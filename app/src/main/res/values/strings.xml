@@ -3394,7 +3394,7 @@
     <string name="strip_k_subgrade">Subgrade modulus K (kN/m3, optional)</string>
     <string name="strip_rigidity">Rigid-method check (6-7-3-2)</string>
     <string name="strip_rigidity_rigid">Rigid</string>
-    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met, the strip is flexible and flexible analysis (6-7-3-3) is not computed</string>
+    <string name="strip_rigidity_not_rigid">Not rigid: 6-7-3-2 conditions are not met; the strip is flexible and needs an elastic-foundation analysis (6-7-3-3)</string>
     <string name="strip_rigidity_enter_esoil">Enter the soil modulus Esoil to complete the rigidity check</string>
     <string name="strip_rigidity_enter_k">Enter the subgrade modulus K to complete the rigidity check</string>
     <string name="strip_rigidity_enter_esoil_k">Enter the soil modulus Esoil and the subgrade modulus K to complete the rigidity check</string>

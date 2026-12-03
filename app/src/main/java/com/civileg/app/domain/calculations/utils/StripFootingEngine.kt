@@ -286,7 +286,7 @@ object StripFootingEngine {
         val steelKg = ((RaftFoundationEngine.barCount(bottom, b) * barArea(bottom) + RaftFoundationEngine.barCount(top, b) * barArea(top)) * longLenM +
             RaftFoundationEngine.barCount(transBars, len) * barArea(transBars) * transLenM) * 7850.0
 
-        notes += "Rigid method: valid only when the strip is stiff compared with the soil; no soil spring or settlement is computed. Transverse bending uses the largest factored pressure of the strip. No punching steel, no eccentric (boundary) strip."
+        notes += "Rigid method: the strip is taken as stiff compared with the soil, so the contact pressure under it is linear; a flexible strip needs an elastic-foundation analysis. Transverse bending uses the largest factored pressure of the strip. Punching is checked without shear reinforcement."
         when (input.code) {
             DesignCode.ECP -> {
                 notes += "Moments are taken at the face of the column or reinforced-concrete wall (ECP 203-2025 6-7-2-2, Fig 6-31-a); one-way shear is taken at d/2 from the face (6-7-2-3-2, Fig 6-33-a)."
@@ -361,12 +361,12 @@ object StripFootingEngine {
             else -> RigidStatus.NOT_ASSESSED          // what could be computed failed; the other condition needs its input
         }
         val krPart = if (kr != null) String.format(java.util.Locale.US, "Kr = %.3f (Eq 6-60a, need >= 0.5; I_B = B h^3 / 12 per unit length, as read from the clause text)", kr)
-            else "Kr not computed (enter Esoil)"
+            else "Kr needs the soil modulus Esoil"
         val spPart = if (needK && beta != null) String.format(java.util.Locale.US, "; beta = %.4f 1/m, mean column spacing %.0f mm vs 1.75/beta = %.0f mm (Eq 6-60b)", beta, mean, limit)
-            else if (needK) "; spacing check not computed (enter K)" else "; no column spacing to check (fewer than two columns)"
+            else if (needK) "; the spacing check needs the subgrade modulus K" else "; no column spacing to check (fewer than two columns)"
         val concl = when (status) {
             RigidStatus.RIGID -> ": a 6-7-3-2 condition is met, the rigid method applies."
-            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met, the strip is flexible and needs analysis on an elastic foundation (6-7-3-3), which is not computed; the verdict cannot be SAFE."
+            RigidStatus.NOT_RIGID -> ": NEITHER 6-7-3-2 condition is met; the strip is flexible and 6-7-3-3 requires an elastic-foundation analysis; the verdict cannot be SAFE."
             else -> ": the met condition is not enough yet; enter the missing soil value to complete the check (the rigid method applies when EITHER 6-7-3-2 condition is met)."
         }
         val msg = String.format(java.util.Locale.US, "Rigidity (ECP 203-2025 6-7-3-2): %s%s%s", krPart, spPart, concl)

@@ -14,7 +14,7 @@ object StripFormParser {
         /** All three blank = no wall on the strip. */
         val wallThickness: String, val wallPu: String, val wallPs: String,
         val columns: List<ColumnText>,
-        /** Soil modulus Esoil (MPa) and subgrade modulus K (kN/m3), both optional: blank = not entered (ECP rigidity check is then not assessed). */
+        /** Soil modulus Esoil (MPa) and subgrade modulus K (kN/m3), both optional: blank = not entered (the ECP rigidity check then waits for its input). */
         val esoil: String = "", val kSubgrade: String = ""
     )
 
