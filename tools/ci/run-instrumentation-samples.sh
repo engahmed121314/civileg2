@@ -3,6 +3,8 @@
 set +e
 ./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
+mkdir -p app/build/drawing-samples
+adb logcat -d -v time > app/build/drawing-samples/logcat.txt 2>&1
 # Read the actual variant application id, never assume a suffix.
 PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])')
 if [ -z "$PACKAGE" ]; then exit 1; fi
@@ -11,7 +13,9 @@ adb shell run-as "$PACKAGE" id || exit 1
 mkdir -p app/build/drawing-samples
 adb exec-out run-as "$PACKAGE" tar -C files/drawing-samples -cf - . > app/build/drawing-samples.tar
 DRAWING_PULL_EXIT=$?
+cp app/build/drawing-samples/logcat.txt /tmp/logcat.txt 2>/dev/null
 tar -xf app/build/drawing-samples.tar -C app/build/drawing-samples
+cp /tmp/logcat.txt app/build/drawing-samples/logcat.txt 2>/dev/null
 DRAWING_UNPACK_EXIT=$?
 mkdir -p app/build/toolbox-samples
 adb exec-out run-as "$PACKAGE" tar -C files/toolbox-samples -cf - . > app/build/toolbox-samples.tar
