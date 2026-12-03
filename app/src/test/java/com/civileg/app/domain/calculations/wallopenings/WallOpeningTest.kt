@@ -31,8 +31,8 @@ class WallOpeningTest {
     // d = 900-25-8-12/2 = 861 (first trial: stirrup 8, bar 12).
     // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam.
     // Mu = 50*1.05^2/8 = 6.89 kN.m; yα = min(0.86*1050, 0.87*861) = 749.1 mm (Eq. 6-30a).
-    // As = 6.89e6/(360/1.15*749.1) = 29.4 mm2; Eq. 4-9: 0.225*5/360 = 0.003125 -> As,min = 538 mm2 > 1.3*29.4,
-    // so As = min(538, 38.2) = 38.2 -> 2 bars minimum -> 2 phi 12 = 226 mm2.
+    // As = 6.89e6/(360/1.15*749.1) = 29.4 mm2; Eq. 4-9: 0.225*5/360 = 0.003125 -> As,min = 538 mm2 > (4/3)*29.4,
+    // so As = min(538, 39.2) = 39.2 (clause 4-2-1-2-ج-1) -> 2 bars minimum -> 2 phi 12 = 226 mm2.
     @Test
     fun ecpDeepLintelHandCalc() {
         val res = ECPWallOpening().design(baseInputs)
@@ -66,7 +66,7 @@ class WallOpeningTest {
     // Hand calculation: h = 200 mm lintel (3000-800-2000), t = 250, w = 20, Le = 1050.
     // d = 200-25-8-12/2 = 161, Le/d = 6.52 > 4 -> ordinary beam (6-3-1-1).
     // Mu = 20*1.05^2/8 = 2.76 kN.m; a = d - sqrt(d^2 - 2Mu/(0.67fcu/1.5*b)) = 6.25 mm;
-    // As = 11.17*250*6.25/313.0 = 55.8 mm2 -> Eq. 4-9 minimum governs (125.8 > 1.3*55.8) -> 72.5 -> 2 phi 12.
+    // As = 11.17*250*6.25/313.0 = 55.8 mm2 -> Eq. 4-9 minimum governs (125.8 > (4/3)*55.8) -> 74.4 -> 2 phi 12.
     @Test
     fun ecpShallowLintelIsOrdinaryBeam() {
         val res = ECPWallOpening().design(baseInputs.copy(
