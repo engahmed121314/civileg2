@@ -419,7 +419,7 @@ fun BeamAnalysisResultsCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                AppText("Flexure", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.check_flexure), fontSize = 13.sp, modifier = Modifier.weight(1f))
                 AppText(
                     "Mu = ${"%.1f".format(appliedMoment)} kN.m",
                     fontWeight = FontWeight.Bold,
@@ -441,7 +441,7 @@ fun BeamAnalysisResultsCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                AppText("Shear", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                AppText(stringResource(R.string.check_shear), fontSize = 13.sp, modifier = Modifier.weight(1f))
                 AppText(
                     "Vu = ${"%.1f".format(appliedShear)} kN",
                     fontWeight = FontWeight.Bold,

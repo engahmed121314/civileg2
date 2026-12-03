@@ -2591,6 +2591,7 @@
     <string name="check_sliding_fs">عامل أمان الانزلاق</string>
     <string name="check_bearing">ضغط التربة</string>
     <string name="check_stem_flexure">انحناء الجذع</string>
+    <string name="check_flexure">الانحناء</string>
     <string name="check_shear">القص</string>
     <string name="check_one_way_shear">القص باتجاه واحد</string>
     <string name="check_punching_shear">القص الثاقب</string>
