@@ -46,5 +46,7 @@ jobs:
             app/build/drawing-samples
             app/build/toolbox-samples
             app/build/reports/androidTests
+            app/build/logcat.txt
+            app/build/crash.txt
           retention-days: 7
           if-no-files-found: ignore

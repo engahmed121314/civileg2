@@ -3,6 +3,7 @@
 set +e
 ./gradlew connectedFreeReleaseAndroidTest -PciReleaseVerify -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
+mkdir -p app/build; adb logcat -d > app/build/logcat.txt 2>&1; grep -n "FATAL EXCEPTION" -A25 app/build/logcat.txt | head -80 > app/build/crash.txt
 # Read the actual variant application id, never assume a suffix.
 PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/free/release/output-metadata.json"))["applicationId"])')
 if [ -z "$PACKAGE" ]; then exit 1; fi
