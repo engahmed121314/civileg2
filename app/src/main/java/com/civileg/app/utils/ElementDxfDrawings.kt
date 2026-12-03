@@ -1320,6 +1320,14 @@ object ElementDxfDrawings {
      * Strip footing: plan (length along x, width along y) with the columns and the wall line, and a section along the strip above it with
      * the calc's longitudinal bars. Transverse bars are printed as text. Every number comes from the calc result.
      */
+    /** One bar layer of a strip sheet: the calc's own selection. [spacingMm] 0 = bars spread evenly across the band. */
+    data class SheetBar(val diaMm: Double, val count: Int, val spacingMm: Double)
+
+    /**
+     * Strip footing sheet: plan with the bottom and transverse bars at their true spacing with callouts and numbered
+     * marks, dimensioned column positions, a longitudinal section, a transverse SECTION A-A, and a REINFORCEMENT
+     * DETAILING block (straight bars, cover to cover). Every diameter, count, spacing and cut length is the calc result.
+     */
     fun stripSheet(
         title: String,
         lengthMm: Double,
@@ -1328,42 +1336,120 @@ object ElementDxfDrawings {
         coverMm: Double,
         columns: List<Triple<Double, Double, Double>>, // x centre, width along strip, depth across strip
         wallThicknessMm: Double?,
-        bottomText: String,
-        topText: String,
-        transverseText: String,
+        bottomBar: SheetBar,
+        topBar: SheetBar,
+        transverseBar: SheetBar,
         notes: List<String>
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
         val th = (lengthMm / 95.0).coerceIn(30.0, 150.0)
         val stub = 600.0
-        val secY = widthMm + th * 6.0
-        val sheetH = secY + thicknessMm + stub + th * 3.0
-        ex.sheetFrame(lengthMm, sheetH)
+        val secY = widthMm + th * 8.0
+        val transY = secY + thicknessMm + stub + th * 6.0
+        val panelLeft = lengthMm + th * 4.0
+        val panelW = (lengthMm * 0.35).coerceIn(1800.0, 4200.0)
+        val sheetH = transY + thicknessMm + stub + th * 5.0
+        val sheetW = panelLeft + panelW
+        val yb = secY + coverMm
+        val yt = secY + thicknessMm - coverMm
+
+        // SECTION ALONG THE STRIP: longitudinal bars run with the section (marks 1 bottom, 2 top), transverse bars show as dots (mark 3).
         ex.addText(0.0, secY + thicknessMm + stub + th * 1.5, "SECTION ALONG THE STRIP", th * 1.1, "TEXT")
         ex.rect(0.0, secY, lengthMm, thicknessMm, "FOOTINGS")
         columns.forEach { (cx, cw, _) -> ex.rect(cx - cw / 2.0, secY + thicknessMm, cw, stub, "COLUMNS") }
         if (wallThicknessMm != null) ex.addText(th, secY + thicknessMm + th * 0.4, "WALL ${fmt(wallThicknessMm)} MM ALONG THE WHOLE LENGTH", th * 0.8, "TEXT")
-        val yb = secY + coverMm
-        val yt = secY + thicknessMm - coverMm
         ex.hLine(coverMm, yb, lengthMm - coverMm, "REBAR")
         ex.hLine(coverMm, yt, lengthMm - coverMm, "REBAR")
-        ex.addText(coverMm, yb + th * 0.5, "BOTTOM $bottomText", th * 0.8, "TEXT")
-        ex.addText(coverMm, yt - th * 1.3, "TOP $topText", th * 0.8, "TEXT")
-        ex.addDimensionV(secY, secY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
-        ex.rect(0.0, 0.0, lengthMm, widthMm, "FOOTINGS")
-        ex.rect(coverMm, coverMm, lengthMm - 2 * coverMm, widthMm - 2 * coverMm, "REBAR")
-        if (wallThicknessMm != null) {
-            ex.rect(0.0, widthMm / 2.0 - wallThicknessMm / 2.0, lengthMm, wallThicknessMm, "WALLS")
+        barMark(ex, coverMm + th * 1.2, yb + th * 1.1, "1", th)
+        barMark(ex, coverMm + th * 1.2, yt - th * 0.2, "2", th)
+        run {
+            val gap = if (transverseBar.count > 1) (lengthMm - 2 * coverMm) / (transverseBar.count - 1) else 0.0
+            var i = 0
+            while (i < transverseBar.count) {
+                ex.rebar(coverMm + i * gap, yb + transverseBar.diaMm, transverseBar.diaMm)
+                i += thinStep(transverseBar.count)
+            }
         }
+        barMark(ex, lengthMm - coverMm - th * 1.2, yb + th * 1.1, "3", th)
+        ex.addDimensionV(secY, secY + thicknessMm, lengthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+
+        // SECTION A-A (transverse): transverse bars run with the section (mark 3), longitudinal bars show as dots (marks 1, 2).
+        ex.addText(0.0, transY + thicknessMm + stub + th * 1.5, "SECTION A-A", th * 1.1, "TEXT")
+        ex.rect(0.0, transY, widthMm, thicknessMm, "FOOTINGS")
+        if (wallThicknessMm != null) ex.rect(widthMm / 2.0 - wallThicknessMm / 2.0, transY + thicknessMm, wallThicknessMm, stub, "WALLS")
+        else columns.minByOrNull { it.first }?.let { (_, _, cd) -> ex.rect(widthMm / 2.0 - cd / 2.0, transY + thicknessMm, cd, stub, "COLUMNS") }
+        val ayb = transY + coverMm
+        val ayt = transY + thicknessMm - coverMm
+        ex.hLine(coverMm, ayb, widthMm - coverMm, "REBAR")
+        barMark(ex, widthMm - coverMm - th * 1.2, ayb + th * 1.1, "3", th)
+        listOf(bottomBar to ayb, topBar to ayt).forEachIndexed { layer, (bar, y) ->
+            val gap = if (bar.count > 1) (widthMm - 2 * coverMm) / (bar.count - 1) else 0.0
+            var i = 0
+            while (i < bar.count) {
+                ex.rebar(coverMm + i * gap, y, bar.diaMm)
+                i += thinStep(bar.count)
+            }
+            barMark(ex, coverMm + th * 1.2, y + th * 0.9, if (layer == 0) "1" else "2", th)
+        }
+        ex.addDimensionH(0.0, widthMm, transY - th * 3.0, fmt(widthMm), offset = th * 2.0)
+        ex.addDimensionV(transY, transY + thicknessMm, widthMm + th * 3.0, fmt(thicknessMm), offset = th * 2.0)
+
+        // PLAN: bottom longitudinal bars and transverse bars at their true spacing, column chain dims above.
+        ex.rect(0.0, 0.0, lengthMm, widthMm, "FOOTINGS")
+        if (wallThicknessMm != null) ex.rect(0.0, widthMm / 2.0 - wallThicknessMm / 2.0, lengthMm, wallThicknessMm, "WALLS")
         columns.forEachIndexed { i, c ->
             val (cx, cw, cd) = c
             ex.rect(cx - cw / 2.0, widthMm / 2.0 - cd / 2.0, cw, cd, "COLUMNS")
             ex.addText(cx - th * 0.6, widthMm / 2.0 + cd / 2.0 + th * 0.4, "C${i + 1}", th * 0.9, "TEXT")
         }
-        ex.addText(th, th * 0.6, "TRANSVERSE (BOTTOM) $transverseText", th * 0.8, "TEXT")
+        run {
+            val gap = if (bottomBar.count > 1) (widthMm - 2 * coverMm) / (bottomBar.count - 1) else 0.0
+            var i = 0
+            while (i < bottomBar.count) {
+                ex.hLine(coverMm, coverMm + i * gap, lengthMm - coverMm, "REBAR")
+                i += thinStep(bottomBar.count)
+            }
+            val tGap = if (transverseBar.count > 1) (lengthMm - 2 * coverMm) / (transverseBar.count - 1) else 0.0
+            var j = 0
+            while (j < transverseBar.count) {
+                ex.vLine(coverMm + j * tGap, coverMm, widthMm - coverMm, "REBAR")
+                j += thinStep(transverseBar.count)
+            }
+        }
+        barMark(ex, coverMm + th * 1.2, coverMm + th * 1.1, "1", th)
+        ex.addText(coverMm + th * 2.8, coverMm + th * 0.3, "BOTTOM BARS ${barCallout(bottomBar)}", th * 0.8, "TEXT")
+        barMark(ex, lengthMm - coverMm - th * 1.2, widthMm - coverMm - th * 0.4, "3", th)
+        ex.addText(coverMm + th * 2.8, widthMm - coverMm - th * 1.2, "TRANSVERSE BARS ${barCallout(transverseBar)}", th * 0.8, "TEXT")
+        if (columns.isNotEmpty()) {
+            val pts = listOf(0.0) + columns.sortedBy { it.first }.map { it.first } + listOf(lengthMm)
+            for (i in 0 until pts.size - 1)
+                ex.addDimensionH(pts[i], pts[i + 1], widthMm + th * 3.0, fmt(pts[i + 1] - pts[i]), offset = th * 2.0)
+        }
         dimensionOutline(ex, lengthMm, widthMm)
-        ex.notes(title, lengthMm, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
+
+        // REINFORCEMENT DETAILING: straight bars cover to cover, cut lengths as scheduled.
+        val longLen = lengthMm - 2 * coverMm
+        val transLen = widthMm - 2 * coverMm
+        val shapes = listOf(
+            BarShape(mark = "1", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = bottomBar.diaMm, spacingMm = bottomBar.spacingMm, count = bottomBar.count),
+            BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count),
+            BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count)
+        ).filter { it.count > 0 && it.diaMm > 0.0 }
+        barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
+        ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
     }
+
+    /** Circled bar mark tying a drawn bar to the detailing schedule. */
+    private fun barMark(ex: DxfExporter, x: Double, y: Double, mark: String, th: Double) {
+        ex.addCircle(x, y, th * 0.9, "TEXT")
+        ex.addText(x - th * 0.32 * mark.length, y - th * 0.32, mark, th * 0.65, "TEXT")
+    }
+
+    /** Draw at most about 80 bars: dense layers are thinned evenly across the same extent. */
+    private fun thinStep(count: Int): Int = if (count <= 80) 1 else (count + 79) / 80
+
+    private fun barCallout(b: SheetBar): String =
+        if (b.spacingMm > 0.0) "Ø${fmt(b.diaMm)} @ ${fmt(b.spacingMm)}" else "${b.count} Ø${fmt(b.diaMm)}"
 
     /** Pile elevation: shaft outline, vertical bars and ties. */
     fun pileElevation(

@@ -66,6 +66,10 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
     private fun barText(r: ReinforcementResult): String =
         if (r.spacing > 0.0) "D${r.barDiameter.toInt()} @ ${r.spacing.toInt()} mm/m" else "${r.barString} /m"
 
+    private fun sheetBar(r: ReinforcementResult, bandMm: Double) = ElementDxfDrawings.SheetBar(
+        r.barDiameter, com.civileg.app.domain.calculations.utils.RaftFoundationEngine.barCount(r, bandMm), r.spacing
+    )
+
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         val inp = solved ?: return null
@@ -74,9 +78,9 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             lengthMm = inp.lengthMm, widthMm = inp.widthMm, thicknessMm = inp.thicknessMm, coverMm = res.coverMm,
             columns = inp.columns.map { Triple(it.xMm, it.widthMm, it.depthMm) },
             wallThicknessMm = inp.wall?.thicknessMm,
-            bottomText = "${res.longitudinal.bottom.barString} (whole width)",
-            topText = "${res.longitudinal.top.barString} (whole width)",
-            transverseText = barText(res.transverse.bars),
+            bottomBar = sheetBar(res.longitudinal.bottom, inp.widthMm),
+            topBar = sheetBar(res.longitudinal.top, inp.widthMm),
+            transverseBar = sheetBar(res.transverse.bars, inp.lengthMm),
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability
