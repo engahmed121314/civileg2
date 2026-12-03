@@ -24,8 +24,11 @@ class ColumnSampleUiTest {
     private val k by lazy { SampleKit(rule, "column") }
 
     private fun design(case: String) {
+        // Waiting on "PDF Report" is satisfied by the previous case's screen; wait for the
+        // screen itself to move so the dump cannot read a pre-design state (same pattern as FlatSlab).
+        val before = k.screenTexts()
         k.tapClickable(k.L("Design Column Now"))
-        k.waitVisible(k.L("PDF Report"), 30000)
+        k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
