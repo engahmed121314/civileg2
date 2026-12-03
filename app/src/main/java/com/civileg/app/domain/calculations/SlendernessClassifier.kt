@@ -59,13 +59,16 @@ object SlendernessClassifier {
         if (m.materialType != FrameMaterialType.Concrete || s == null) return no(SlendernessReason.NotConcrete)
         val type = MemberTypeClassifier.classify(m, nodes, members, envelope, code)
         if (type.kind == MemberKind.Wall) return no(SlendernessReason.Wall)
-        if (type.treatedAsFlexural) return SlendernessCheck(m.id, assessed = true, bracing = bracing, exemptSmallAxial = true)
+        val exempt = type.treatedAsFlexural
         if (kotlin.math.abs(m.getCosTheta(nodes)) > 1e-6) return no(SlendernessReason.NotVertical)
         val ho = m.getLength(nodes) * 1000.0
         if (ho <= 0.0) return no(SlendernessReason.NoGeometry)
 
-        val a1 = endRatio(m, m.nodeI, nodes, members) ?: return no(SlendernessReason.EndRatioUndefined)
-        val a2 = endRatio(m, m.nodeJ, nodes, members) ?: return no(SlendernessReason.EndRatioUndefined)
+        // An exempt column still shows lambda and the limits it is exempted from, so a user can tell it from an unchecked one.
+        val a1 = endRatio(m, m.nodeI, nodes, members)
+            ?: return if (exempt) SlendernessCheck(m.id, assessed = true, bracing = bracing, exemptSmallAxial = true) else no(SlendernessReason.EndRatioUndefined)
+        val a2 = endRatio(m, m.nodeJ, nodes, members)
+            ?: return if (exempt) SlendernessCheck(m.id, assessed = true, bracing = bracing, exemptSmallAxial = true) else no(SlendernessReason.EndRatioUndefined)
         val aMin = min(a1, a2)
         val braced = bracing == ColumnBracing.Braced
         val heA: Double
@@ -88,7 +91,7 @@ object SlendernessClassifier {
             else -> SlendernessClass.NotPermitted
         }
         return SlendernessCheck(
-            memberId = m.id, assessed = true, bracing = bracing, hoMm = ho, alphaI = a1, alphaJ = a2,
+            memberId = m.id, assessed = true, bracing = bracing, exemptSmallAxial = exempt, hoMm = ho, alphaI = a1, alphaJ = a2,
             heFormulaAMm = heA, heFormulaBMm = heB, heMm = he, tMm = t, lambda = lambda,
             shortLimit = shortLimit, maxLimit = maxLimit, slendernessClass = cls
         )
