@@ -378,15 +378,15 @@ fun DesignsBOQContent(
                                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             AppText(localizedBoqText(item.description), style = MaterialTheme.typography.bodySmall)
-                                            AppText(if (item.unitPrice > 0.0) "${"%.3f".format(item.quantity)} ${item.unit} × ${"%,.0f".format(item.unitPrice)}" else "${"%.3f".format(item.quantity)} ${item.unit}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                            AppText(if (item.priced) "${"%.3f".format(item.quantity)} ${item.unit} × ${"%,.0f".format(item.unitPrice!!)}" else "${"%.3f".format(item.quantity)} ${item.unit}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                                         }
-                                        AppText(if (item.unitPrice > 0.0) String.format(Locale.US, "%,.0f EGP", item.total) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                        AppText(if (item.priced) String.format(Locale.US, "%,.0f EGP", item.total) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                                     }
                                     HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
                                 }
                                 Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                     AppText(stringResource(R.string.total), fontWeight = FontWeight.Bold)
-                                    AppText(if (elementBoqItems.any { it.unitPrice > 0.0 }) String.format(Locale.US, "%,.0f EGP", elementBoqTotal) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                                    AppText(if (elementBoqItems.any { it.priced }) String.format(Locale.US, "%,.0f EGP", elementBoqTotal) + if (elementBoqItems.all { it.priced }) "" else " " + stringResource(R.string.boq_partial_suffix) else stringResource(R.string.boq_not_priced), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }

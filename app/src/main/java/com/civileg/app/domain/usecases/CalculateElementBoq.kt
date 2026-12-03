@@ -37,8 +37,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.inRange("width", width, 150.0, 2000.0)
         InputGuard.inRange("depth", depth, 150.0, 2000.0)
         InputGuard.inRange("height", height, 500.0, 30000.0)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
 
@@ -63,7 +61,7 @@ class CalculateElementBoq @Inject constructor() {
         items += formworkItem("COL_FORM_001", "Column formwork ${width.toInt()}×${depth.toInt()}mm", formworkArea, prices.formworkPerM2)
         
         // 5. [NEW] Curing and Maintenance (m2)
-        items += BoqItem("COL_CUR_001", "Concrete curing and protection", BoqCategory.FORMWORK, "m²", formworkArea, 10.0)
+        items += BoqItem("COL_CUR_001", "Concrete curing and protection", BoqCategory.FORMWORK, "m²", formworkArea, null)
 
         return items
     }
@@ -86,8 +84,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.inRange("width", width, 150.0, 2000.0)
         InputGuard.inRange("depth", depth, 150.0, 2000.0)
         InputGuard.inRange("span", span, 0.5, 40.0)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
         val spanMm = span * 1000.0
@@ -139,8 +135,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.positive("mainSpacing", mainSpacing)
         InputGuard.positive("distDia", distDia)
         InputGuard.positive("distSpacing", distSpacing)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
         val lxMm = spanX * 1000.0
@@ -205,8 +199,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.positive("rebarDia", rebarDia)
         InputGuard.positive("rebarSpacingX", rebarSpacingX)
         InputGuard.positive("rebarSpacingY", rebarSpacingY)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
 
@@ -221,7 +213,7 @@ class CalculateElementBoq @Inject constructor() {
         // 2. الخرسانة العادية (P.C.) - Placeholder for Lean Concrete
         val pcThickness = 0.10 // 10cm P.C.
         val pcVolume = (length / 1000.0 + 0.2) * (width / 1000.0 + 0.2) * pcThickness
-        items += BoqItem("FTG_PC_001", "Plain concrete (P.C.) layer 10cm", BoqCategory.CONCRETE, "m³", pcVolume, prices.concretePerM3 * 0.8)
+        items += BoqItem("FTG_PC_001", "Plain concrete (P.C.) layer 10cm", BoqCategory.CONCRETE, "m³", pcVolume, null)
 
         // 3. الخرسانة المسلحة (R.C.)
         val concVolume = length * width * thickness / 1e9
@@ -271,8 +263,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.positive("waistThickness", waistThickness)
         InputGuard.positive("riserHeight", riserHeight)
         InputGuard.positive("treadWidth", treadWidth)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
         val slope = kotlin.math.sqrt(totalHeight * totalHeight + stairLength * stairLength) / stairLength
@@ -325,8 +315,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.positive("tankHeight", tankHeight)
         InputGuard.positive("wallThickness", wallThickness)
         InputGuard.positive("baseThickness", baseThickness)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
         val lMm = tankLength * 1000.0
@@ -405,8 +393,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.positive("baseWidth", baseWidth)
         InputGuard.positive("baseThickness", baseThickness)
         if (designedSteelKg == null) InputGuard.positive("mainRebarDia", mainRebarDia)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
         val lMm = wallLength * 1000.0
@@ -490,8 +476,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.positive("rebarDia", rebarDia)
         InputGuard.positive("rebarSpacingX", rebarSpacingX)
         InputGuard.positive("rebarSpacingY", rebarSpacingY)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
 
@@ -505,7 +489,7 @@ class CalculateElementBoq @Inject constructor() {
         // 2. الخرسانة العادية (P.C. blinding)
         val pcThickness = 0.10 // 10cm P.C.
         val pcArea = (length / 1000.0 + 0.2) * (width / 1000.0 + 0.2)
-        items += BoqItem("CFTG_PC_001", "Plain concrete (P.C.) blinding 10cm", BoqCategory.CONCRETE, "m²", pcArea, prices.concretePerM3 * 0.8)
+        items += BoqItem("CFTG_PC_001", "Plain concrete (P.C.) blinding 10cm", BoqCategory.CONCRETE, "m²", pcArea, null)
 
         // 3. الخرسانة المسلحة (R.C.)
         val concVolume = length * width * thickness / 1e9
@@ -556,8 +540,6 @@ class CalculateElementBoq @Inject constructor() {
         InputGuard.positive("rebarDia", rebarDia)
         InputGuard.positive("rebarSpacingX", rebarSpacingX)
         InputGuard.positive("rebarSpacingY", rebarSpacingY)
-        InputGuard.positive("concretePerM3", prices.concretePerM3)
-        InputGuard.positive("steelPerTon", prices.steelPerTon)
 
         val items = mutableListOf<BoqItem>()
 
@@ -571,7 +553,7 @@ class CalculateElementBoq @Inject constructor() {
         // 2. P.C. blinding (m²)
         val pcThickness = 0.10
         val pcArea = (length / 1000.0 + 0.2) * (width / 1000.0 + 0.2)
-        items += BoqItem("PCAP_PC_001", "Plain concrete (P.C.) blinding 10cm", BoqCategory.CONCRETE, "m²", pcArea, prices.concretePerM3 * 0.8)
+        items += BoqItem("PCAP_PC_001", "Plain concrete (P.C.) blinding 10cm", BoqCategory.CONCRETE, "m²", pcArea, null)
 
         // 3. الخرسانة المسلحة (R.C.)
         val concVolume = length * width * thickness / 1e9
@@ -599,17 +581,17 @@ class CalculateElementBoq @Inject constructor() {
     // ==============================================================
     // Helper factories
     // ==============================================================
-    private fun concreteItem(id: String, desc: String, qty: Double, price: Double, codeRef: String) =
+    private fun concreteItem(id: String, desc: String, qty: Double, price: Double?, codeRef: String) =
         // [AUDIT: WASTE FACTOR] Standard 3% concrete spillage/bulging factor for site orders
         BoqItem(id, "$desc (Incl. 3% waste)", BoqCategory.CONCRETE, "m³", qty * 1.03, price, codeReference = codeRef)
 
-    private fun steelItem(id: String, desc: String, qty: Double, price: Double) =
+    private fun steelItem(id: String, desc: String, qty: Double, price: Double?) =
         BoqItem(id, desc, BoqCategory.REINFORCEMENT, "ton", qty, price)
 
-    private fun formworkItem(id: String, desc: String, qty: Double, price: Double) =
+    private fun formworkItem(id: String, desc: String, qty: Double, price: Double?) =
         BoqItem(id, desc, BoqCategory.FORMWORK, "m²", qty, price)
 
-    private fun excavationItem(id: String, desc: String, qty: Double, price: Double) =
+    private fun excavationItem(id: String, desc: String, qty: Double, price: Double?) =
         BoqItem(id, desc, BoqCategory.EXCAVATION, "m³", qty, price)
 
     // ==============================================================

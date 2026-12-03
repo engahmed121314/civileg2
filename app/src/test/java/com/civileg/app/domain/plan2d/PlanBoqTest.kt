@@ -48,7 +48,7 @@ class PlanBoqTest {
     fun noUserPricesMeansNoCost() {
         val est = PlanBoq.estimate(state, table, null)
         assertTrue(!est.priced)
-        assertTrue(est.items.all { it.unitPrice == 0.0 && it.total == 0.0 })
+        assertTrue(est.items.all { it.unitPrice == null && it.total == 0.0 })
         assertEquals(6, est.items.size)
     }
 

@@ -1,6 +1,7 @@
 package com.civileg.app.viewmodel
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BoqUnitsTest {
@@ -26,6 +27,8 @@ class BoqUnitsTest {
     fun designWithoutUserPricesHasNoPrice() {
         val out = boqWithUserPrices(items(), null)
         assertEquals(0.0, out.sumOf { it.total }, 0.0)
+        assertEquals(null, out[0].unitPrice)
+        assertTrue(out.none { it.priced })
         assertEquals(0.75, out[0].quantity, 0.0)
     }
 
@@ -33,6 +36,7 @@ class BoqUnitsTest {
     fun designWithUserPricesIsPricedFromThemOnly() {
         val out = boqWithUserPrices(items(), com.civileg.app.db.UserUnitPrices(concretePerM3 = 2000.0, steelPerKg = 30.0))
         assertEquals(0.75 * 2000.0 + 0.07 * 30000.0, out.sumOf { it.total }, 1e-9)
+        assertEquals(null, out[2].unitPrice)  // formwork has no user-entered rate: NOT PRICED
         assertEquals(0.0, out[2].total, 0.0)
     }
 

@@ -13,10 +13,14 @@ data class BoqItem(
     val category: BoqCategory,    // التصنيف
     val unit: String,             // وحدة القياس
     val quantity: Double,         // الكمية
-    val unitPrice: Double,        // سعر الوحدة
-    val total: Double = quantity * unitPrice,
+    /** User-entered rate; null means NOT PRICED, never a fallback or a default. */
+    val unitPrice: Double? = null,  // سعر الوحدة
+    /** Priced amount; zero when unpriced so totals stay partial subtotals. */
+    val total: Double = quantity * (unitPrice ?: 0.0),
     val codeReference: String? = null  // مرجع الكود إن وجد
-) : Parcelable
+) : Parcelable {
+    val priced: Boolean get() = unitPrice != null
+}
 
 enum class BoqCategory(val displayName: String) {
     CONCRETE("Concrete Works"),
@@ -42,8 +46,15 @@ data class BillOfQuantities(
     // حسابات مجمعة
     fun getTotalByCategory(category: BoqCategory): Double =
         items.filter { it.category == category }.sumOf { it.total }
-    
+
     fun getGrandTotal(): Double = items.sumOf { it.total }
+
+    /** Lines without a user-entered rate; every one renders NOT PRICED. */
+    fun getMissingCostItems(): List<String> =
+        items.filter { !it.priced }.map { "${it.description}: no user-entered rate" }
+
+    /** True only when every line carries a user-entered rate; otherwise totals are partial subtotals. */
+    fun isCostComplete(): Boolean = items.all { it.priced }
     
     fun getConcreteVolume(): Double =
         items.filter { it.category == BoqCategory.CONCRETE }.sumOf { it.quantity }

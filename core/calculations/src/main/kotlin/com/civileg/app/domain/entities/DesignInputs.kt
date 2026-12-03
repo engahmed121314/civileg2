@@ -81,9 +81,10 @@ data class MomentShearDiagrams(
 
 @Parcelize
 data class MaterialPrices(
-    val concretePerM3: Double = 1200.0,    // EGP per m³
-    val steelPerTon: Double = 18000.0,     // EGP per ton
-    val formworkPerM2: Double = 150.0,     // EGP per m²
-    val excavationPerM3: Double = 50.0,   // EGP per m³
-    val waterproofingPerM2: Double = 80.0 // EGP per m²
+    // Every rate is user-entered or null; null means NOT PRICED, never a fallback.
+    val concretePerM3: Double? = null,    // EGP per m³
+    val steelPerTon: Double? = null,      // EGP per ton
+    val formworkPerM2: Double? = null,    // EGP per m²
+    val excavationPerM3: Double? = null,  // EGP per m³
+    val waterproofingPerM2: Double? = null // EGP per m²
 ) : Parcelable
