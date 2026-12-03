@@ -77,7 +77,7 @@ object PostTensionedExporter {
             "Effective Prestress Force" to "${f(losses.effectiveForce)} kN",
             "Flexural Capacity" to "${f(us.flexuralCapacity)} kN·m",
             "Required Moment" to "${f(us.requiredMoment)} kN·m",
-            "Shear Capacity" to "${f(us.shearCapacity)} kN",
+            "Shear Capacity" to (if (us.shearCapacity.isNaN()) "Not assessed" else "${f(us.shearCapacity)} kN"),
             "Required Shear" to "${f(us.requiredShear)} kN",
             "Stirrups" to (us.requiredStirrups?.let {
                 "Ø${f(it.diameter, 0)} @ ${f(it.spacing, 0)} mm, ${it.legs} legs"

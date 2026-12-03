@@ -14,6 +14,7 @@ import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -209,33 +210,41 @@ class PostTensionedTest {
         val wDead = input.totalDeadLoad()
         val expectedMu = (1.4 * wDead + 1.6 * input.liveLoad) * input.span * input.span / 8.0
         assertEquals(expectedMu, ultimate.requiredMoment, 1e-3)
-        assertNotNull(ultimate.requiredStirrups)
+        // ECP lane: shear is not assessed (see PTDesignEngine), so there is no stirrup design to return.
+        assertNull(ultimate.requiredStirrups)
+        assertNotNull(aci.checkUltimateStrength(input, aci.calculateLosses(input)).requiredStirrups)
     }
 
     @Test
-    fun `shear capacity includes stirrups and prestress contribution`() {
+    fun `ECP shear is not assessed because ECP 203-2025 Eq 5-25 inputs are not on the page`() {
+        // ECP 5-3-5-3 / Eq 5-25-a,b (printed p.5-19) need gamma_ps, beta, f_pcc, q_d, q_i, Mcr: not inputs here.
+        // Before: Vc = 0.24·√(fcu/1.5)·b·dp + Vp, e.g. fcu 40, b 300, dp 500 -> 0.24·5.164·300·500/1000 = 185.9 kN
+        // (+ Vp), a number with no clause behind it. Now: capacity and utilization are NaN, stirrups null, shear not safe.
         val input = beamInput()
         val ultimate = ecp.checkUltimateStrength(input, ecp.calculateLosses(input))
-        assertTrue(ultimate.shearCapacity > 0.0)
         assertTrue(ultimate.requiredShear > 0.0)
+        assertTrue(ultimate.shearCapacity.isNaN())
+        assertTrue(ultimate.shearUtilization.isNaN())
+        assertNull(ultimate.requiredStirrups)
+        assertFalse(ultimate.isShearSafe)
+        assertTrue(ultimate.notes.any { it.contains("NOT ASSESSED") })
+    }
+
+    @Test
+    fun `ACI shear keeps the stirrup design with a positive spacing`() {
+        val input = beamInput().copy(designCode = DesignCode.ACI)
+        val ultimate = aci.checkUltimateStrength(input, aci.calculateLosses(input))
+        assertTrue(ultimate.shearCapacity > 0.0)
         assertTrue(ultimate.requiredStirrups!!.spacing in 50.0..300.0)
     }
 
     @Test
-    fun `very shallow section keeps a positive stirrup spacing`() {
-        val input = beamInput(depth = 120.0, tendons = 1)
-        val ultimate = ecp.checkUltimateStrength(input, ecp.calculateLosses(input))
-        assertNotNull(ultimate.requiredStirrups)
-        assertTrue(ultimate.requiredStirrups!!.spacing > 0.0)
-    }
-
-    @Test
-    fun `under reinforced beam passes ultimate strength`() {
+    fun `ECP beam is never reported overall safe while shear is not assessed`() {
         val input = beamInput(tendons = 9)
         val ultimate = ecp.checkUltimateStrength(input, ecp.calculateLosses(input))
         assertTrue(ultimate.isFlexureSafe)
-        assertTrue(ultimate.isShearSafe)
-        assertTrue(ultimate.overallSafe)
+        assertFalse(ultimate.isShearSafe)
+        assertFalse(ultimate.overallSafe)
     }
 
     // ═══════════════════════════════════════════════════════════════
