@@ -1434,7 +1434,7 @@ object ElementDxfDrawings {
             BarShape(mark = "1", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = bottomBar.diaMm, spacingMm = bottomBar.spacingMm, count = bottomBar.count),
             BarShape(mark = "2", path = listOf(0.0 to 0.0, longLen to 0.0), diameterMm = topBar.diaMm, spacingMm = topBar.spacingMm, count = topBar.count),
             BarShape(mark = "3", path = listOf(0.0 to 0.0, transLen to 0.0), diameterMm = transverseBar.diaMm, spacingMm = transverseBar.spacingMm, count = transverseBar.count)
-        ).filter { it.count > 0 && it.diaMm > 0.0 }
+        ).filter { it.count > 0 && it.diameterMm > 0.0 }
         barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "REINFORCEMENT DETAILING")
         ex.notes(title, sheetW, sheetH, "${fmt(lengthMm)} x ${fmt(widthMm)} x ${fmt(thicknessMm)} mm", "COVER ${fmt(coverMm)} mm", notes)
     }
