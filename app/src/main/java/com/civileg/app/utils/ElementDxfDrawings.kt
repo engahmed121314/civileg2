@@ -96,7 +96,9 @@ object ElementDxfDrawings {
         part: BeamSheetPart = BeamSheetPart.ALL,
         sectionCut: BeamSectionCut = BeamSectionCut.A,
         /** The selected support case: draws the support symbols under the elevation (the on-screen Compose drawing shows the same set). */
-        supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.HINGED_HINGED
+        supportType: com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType = com.civileg.app.domain.calculations.utils.CalculatorEngine.SupportType.HINGED_HINGED,
+        /** Stirrup legs from the design (2 = one closed stirrup; more adds straight internal legs in the section). */
+        stirrupLegs: Int = 2
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
@@ -167,7 +169,7 @@ object ElementDxfDrawings {
             ex.addText(0.0, ly, "1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8
             if (topCount > 0 && topDiaMm > 0.0) { ex.addText(0.0, ly, "2 TOP ${topCount}\u00D8${fmt(topDiaMm)} FULL LENGTH", lh, "TEXT"); ly -= lh * 1.8 }
             val stirTxt = if (kotlin.math.abs(sSup - sMid) < 1e-6) "@ ${fmt(sMid)}" else "@ ${fmt(sSup)} SUPPORT ZONE, @ ${fmt(sMid)} MID-SPAN"
-            ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt", lh, "TEXT")
+            ex.addText(0.0, ly, "3 STIRRUP \u00D8${fmt(stirrupDiaMm)} $stirTxt" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""), lh, "TEXT")
         }
         }
         // Section A-A (3:1): layers for bars that do not fit one row
@@ -189,6 +191,11 @@ object ElementDxfDrawings {
         val tail = Detailing.stirrupExt(stirrupDiaMm) * f
         val st = closedStirrupPath(cw, ch, tail).map { (px, py) -> px + sxL + sc to py + secBottom + sc }
         ex.addPolyline(st, "0_REBAR_STIRRUP", closed = false)
+        // Multi-leg stirrup (ECP b >= 400 mm): (legs - 2) straight internal legs, equally spaced between the outer legs, full clear height.
+        for (k in 1..(stirrupLegs - 2).coerceAtLeast(0)) {
+            val lx = sxL + sc + cw * k / (stirrupLegs - 1)
+            ex.addLine2D(lx, secBottom + sc, lx, secBottom + sc + ch, "0_REBAR_STIRRUP")
+        }
         val sIns = sc + sdia
         fun layers(count: Int, diaT: Double, fromBottom: Boolean) {
             val dia = diaT * f
@@ -226,7 +233,7 @@ object ElementDxfDrawings {
             val shownSpacing = if (sectionCut == BeamSectionCut.SUPPORT) sSup else sMid
             leg("1 BOTTOM ${bottomCount}\u00D8${fmt(bottomDiaMm)}")
             if (topCount > 0 && topDiaMm > 0.0) leg("2 TOP ${topCount}\u00D8${fmt(topDiaMm)}")
-            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}")
+            leg("3 STIRRUP \u00D8${fmt(stirrupDiaMm)} @ ${fmt(shownSpacing)}" + (if (stirrupLegs > 2) " ($stirrupLegs LEGS)" else ""))
             when (sectionCut) {
                 BeamSectionCut.SUPPORT -> leg("ZONE: 0 TO ${fmt(zone)} AND ${fmt(spanMm - zone)} TO ${fmt(spanMm)} mm")
                 BeamSectionCut.MID -> leg("ZONE: ${fmt(zone)} TO ${fmt(spanMm - zone)} mm")
@@ -260,6 +267,7 @@ object ElementDxfDrawings {
         termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
         termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is a $stirrupLegs-leg stirrup: the outer closed stirrup is scheduled; the ${stirrupLegs - 2} internal leg(s) are drawn in the section and are NOT in the bar schedule (cut length and weight of mark 3 cover the outer stirrup only)"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm

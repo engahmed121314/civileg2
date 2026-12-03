@@ -213,6 +213,7 @@ class BeamViewModel @Inject constructor(
             part = part,
             sectionCut = sectionCut,
             supportType = res.supportType,
+            stirrupLegs = res.stirrups.numLegs,
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(
