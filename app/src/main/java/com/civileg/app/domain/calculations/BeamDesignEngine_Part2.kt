@@ -1,3 +1,4 @@
+// NOTE: not referenced by any production code in app/src/main (only tests use it); the live beam path is CalculatorEngine.designBeam -> ECPBeam/ACIBeam/SBCBeam. Not deleted pending a compile check.
 package com.civileg.app.domain.calculations
 
 import com.civileg.app.domain.calculations.InputGuard
