@@ -13,8 +13,12 @@ class FlatSlabSampleUiTest {
     private val k by lazy { SampleKit(rule, "flatslab") }
 
     private fun design(case: String) {
+        // Waiting on "PDF Report"/"FAIL" is satisfied by the previous case's screen, so the dump
+        // could read a page that had not yet replaced the old result. Wait for the screen itself to
+        // move, then dump; the dump now walks to the end of the page, safety-check rows included.
+        val before = k.screenTexts()
         k.tapClickable(k.L("Design Flat Slab"))
-        k.waitVisible(k.L("PDF Report") or hasText("FAIL", substring = true), 30000)
+        k.waitTextChanged(before)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
