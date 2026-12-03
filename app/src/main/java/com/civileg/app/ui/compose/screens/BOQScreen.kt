@@ -436,7 +436,7 @@ fun EstimationLogicInfo() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Insights, null, tint = MaterialTheme.colorScheme.secondary)
                 Spacer(Modifier.width(8.dp))
-                AppText("How are these values calculated?", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                AppText(stringResource(R.string.boq_how_calculated), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.weight(1f))
                 Icon(if(expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }

@@ -451,6 +451,7 @@
     <string name="boq_apartment_finish">تشطيب شقة</string>
     <string name="boq_specific_item">بند محدد</string>
     <string name="boq_feasibility_study">دراسة جدوى</string>
+    <string name="boq_how_calculated">كيف تُحسب هذه القيم؟</string>
     <string name="boq_structure_type">نوع المنشأ</string>
     <string name="boq_land_area">مساحة الأرض (م²)</string>
     <string name="boq_land_price_per_m">سعر الأرض للمتر</string>
@@ -2775,6 +2776,7 @@
     <string name="stp_shear_key" formatted="false">أضف مفتاح قص</string>
     <string name="stp_with_min" formatted="false">مع الحد الأدنى</string>
     <string name="strap_reactions_label">ردود الأفعال (R1، R2)</string>
+    <string name="strap_design_unsafe">⚠ التصميم غير آمن - راجع الأبعاد</string>
     <string name="stp_col_strip_m" formatted="false">عزم شريط العمود</string>
     <string name="stp_col_strip_s" formatted="false">حديد شريط العمود</string>
     <string name="stp_mid_strip_m" formatted="false">عزم الشريط الأوسط</string>
