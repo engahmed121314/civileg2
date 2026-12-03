@@ -2588,6 +2588,8 @@
     <string name="rw_steel_schedule">Steel weight (designed bars, bar schedule, whole wall)</string>
     <string name="rw_steel_per_m">Steel weight (designed stem main bars only, per m run)</string>
     <string name="bx_rw_schedule_steel" formatted="false">designed bars from the bar schedule</string>
+    <string name="bx_designed_bars" formatted="false">designed bars</string>
+    <string name="bx_basis_not_recorded" formatted="false">steel basis not recorded</string>
     <string name="lbl_fos_overturning">FOS Overturning</string>
     <string name="lbl_fos_sliding">FOS Sliding</string>
     <string name="lbl_cost">Cost</string>
