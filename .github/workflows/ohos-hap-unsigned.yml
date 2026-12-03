@@ -36,6 +36,7 @@ jobs:
           for d in /opt/ohos-clt/bin /opt/ohos-clt/ohpm/bin /opt/ohos-clt/hvigor/bin; do echo "$d" >> "$GITHUB_PATH"; done
           echo "OHOS_SDK_HOME=/opt/ohos-clt/sdk" >> "$GITHUB_ENV"
           echo "DEVECO_SDK_HOME=/opt/ohos-clt/sdk" >> "$GITHUB_ENV"
+          echo "OHOS_BASE_SDK_HOME=/opt/ohos-clt/sdk/default/openharmony" >> "$GITHUB_ENV"
           ls -la /opt/ohos-clt/bin /opt/ohos-clt/tool; find /opt/ohos-clt/tool -maxdepth 3 | head -40; cat /opt/ohos-clt/version.txt
           (command -v sdkmgr && sdkmgr list) || true
           (/opt/ohos-clt/bin/sdkmgr list 2>&1 | head -40) || true
