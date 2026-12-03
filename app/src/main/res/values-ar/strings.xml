@@ -3415,4 +3415,6 @@
     <string name="trial_ended_message">استخدمت كل التصديرات المتاحة في النسخة التجريبية (3 تقارير PDF ورسمتين). التصدير مقفول دلوقتي. الحسابات والشاشات والتصميمات المحفوظة لسه شغالة.</string>
     <string name="trial_ended_ok">تمام</string>
     <string name="trial_remaining_line">النسخة التجريبية: متبقي %1$d تقارير PDF و%2$d رسومات</string>
+    <string name="settings_privacy_policy">سياسة الخصوصية</string>
+    <string name="settings_privacy_policy_open">فتح</string>
 </resources>

@@ -271,6 +271,25 @@ fun SettingsScreen(
                         )
                     }
                     HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppText(stringResource(R.string.settings_privacy_policy), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        AppButton(
+                            label = stringResource(R.string.settings_privacy_policy_open),
+                            style = AppButtonStyle.Text,
+                            fillMaxWidth = false,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://engahmed121314.github.io/civileg2/privacy"))
+                                context.startActivity(intent)
+                            }
+                        )
+                    }
+                    HorizontalDivider()
                     AppText(
                         text = stringResource(R.string.settings_disclaimer_notice),
                         style = MaterialTheme.typography.bodySmall,
