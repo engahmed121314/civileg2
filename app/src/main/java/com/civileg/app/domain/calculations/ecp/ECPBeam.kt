@@ -198,8 +198,8 @@ class ECPBeam : BeamDesign {
         
         val Vu = abs(designShear) * 1000  // N (القوة القصية التصميمية — always positive)
         
-        // مقاومة الخرسانة للقص — ECP 203-2025 البند ٤-٢-٤-١-٣-١ (مطبوع ص.٤-١٩):
-        // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩)، ص ٤-١٩ (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
+        // مقاومة الخرسانة للقص — ECP 203-2025 عائلة البند ٤-٢-٢، المعادلة (٤-٢٩) مطبوع ص ٤-٢٥ (بدون رقم بند فرعي):
+        // q_cu(uncracked) = 0.16√(fcu/γc) — معادلة (٤-٢٩)، ص ٤-٢٥ (عتبة الاكتفاء بالخرسانة + الحد الأدنى)
         // q_cu(cracked)   = 0.12√(fcu/γc) — معادلة (٤-٣٠)، ص ٤-٢١ (نصيب الخرسانة عند وجود كانات)
         val qcuUncracked = 0.16 * sqrt(fcu / GAMMA_C)  // MPa (includes γc)
         val qcuCracked = 0.12 * sqrt(fcu / GAMMA_C)    // MPa (includes γc)
