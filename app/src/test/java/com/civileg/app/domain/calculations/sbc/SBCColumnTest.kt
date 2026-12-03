@@ -186,12 +186,18 @@ class SBCColumnTest {
     fun `reinforcement - strain compatibility sizes steel for the moment (hand calc, cover 50)`() {
         // 300x400, fcu 30 (f'c 24), fy 400, Pu 1000 kN, Mx 120 kN.m, cover 50 + tie 10 + db/2.
         // Hand strain-compatibility check (Table 21.2.2 phi, Table 22.4.2.1): 8 x D16 gives phiMn 106.6 < 120,
-        // 12 x D16 gives 121.1 >= 120 (16 x D14 gives 121.7). So the section needs at least 12 bars.
+        // 12 x D16 gives 121.1 >= 120 (16 x D14 gives 121.7). But clear spacing max(40 mm, 1.5db) (25.2.3) then fails for D14
+        // and D16 on the 300 face: 12 x D16 has c/c (300 - 2 x 68)/3 = 54.7, clear 38.7 < 40; 16 x D14 clear 27.5 < 40.
+        // D14 at 8/10/12 bars (99.1/107.3/110.2) and D16 at 6/8 (105.0/106.6) are under 120, and 8 x D19 gives 119.9 < 120.
+        // The engine escalates the diameter (as designed in 59f7a622): 6 x D22 gives 132.8 >= 120 with clear 57 mm.
+        // So the bar COUNT is not the test: the steel must exceed 8 x D16 (1608 mm2, which cannot carry 120) and the
+        // diameter must have moved up from D14/D16, the only ones that cannot meet the spacing rule at the needed area.
         val r = engine.calculateReinforcement(
             fcu = 30.0, fy = 400.0, width = 300.0, depth = 400.0, axialLoad = 1000.0,
             momentX = 120.0, momentY = 0.0, loadCombination = LoadCombination.DEAD_LIVE
         )
-        assertTrue("moment must add bars beyond the axial-only 8", r.numberOfBars >= 12)
+        assertTrue("moment must add steel beyond 8 x D16 (1608 mm2, phiMn 106.6 < 120)", r.astProvided > 8 * Math.PI * 16.0 * 16.0 / 4.0)
+        assertTrue("D14/D16 cannot meet the 40 mm clear spacing at the needed area, so a larger bar is used", r.barDiameter >= 19.0)
         assertTrue("section is adequate", r.isSafe)
         assertTrue("no unverified clause text", r.codeNotes.none { it.contains("not verified") || it.contains("ACI 318M") })
     }
