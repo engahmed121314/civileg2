@@ -376,14 +376,10 @@ fun BeamScreen(
                         AppButton(
                             label = stringResource(R.string.pdf_report),
                             onClick = {
-                                android.util.Log.i("BeamExportDiag", "pdf click handler entry thread=" + Thread.currentThread().name + " isExporting=" + isExporting)
                                 scope.launch {
-                                    val captureT0 = android.os.SystemClock.elapsedRealtime()
-                                    android.util.Log.i("BeamExportDiag", "capture begin thread=" + Thread.currentThread().name)
                                     val captureBitmap = try {
                                         pdfCaptureLayer.captureToAndroidBitmap()
                                     } catch (_: Exception) { null }
-                                    android.util.Log.i("BeamExportDiag", "capture end thread=" + Thread.currentThread().name + " elapsedMs=" + (android.os.SystemClock.elapsedRealtime() - captureT0) + " bitmap=" + (captureBitmap != null))
                                     viewModel.pendingDrawingBitmap = captureBitmap
                                     viewModel.exportToPdf(context) { file ->
                                         if (file == null) {
