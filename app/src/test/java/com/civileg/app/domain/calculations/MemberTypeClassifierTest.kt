@@ -23,7 +23,8 @@ class MemberTypeClassifierTest {
 
     @Test fun smallAxialExemption() {  // 300 x 500, fcu 25: 0.04 x 25 x 150000 = 150 kN. 132 kN <= 150 kN
         val env = MemberForceEnvelope(1, 0.0, 0.0, 0.0, 0.0, -49.9, -132.0, "x")
-        val c = MemberTypeClassifier.classify(col(1, 1, 2, sec(300.0, 500.0)), nodes, listOf(env), env, DesignCode.ECP)
+        val column = col(1, 1, 2, sec(300.0, 500.0))
+        val c = MemberTypeClassifier.classify(column, nodes, listOf(column), env, DesignCode.ECP)   // members = the model's list, as classifyAll passes it
         assertEquals(150.0, c.smallAxialLimitKn, 1e-9); assertEquals(132.0, c.maxCompressionKn!!, 1e-9); assertTrue(c.treatedAsFlexural)
     }
 
