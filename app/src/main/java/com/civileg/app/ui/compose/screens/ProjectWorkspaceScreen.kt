@@ -59,25 +59,16 @@ internal fun designTypeLabel(design: Design): String = stringResource(
 )
 
 /**
- * Three-way status from the app's own stored-assessment reader (db/DesignAssessment.kt), so an incomplete
- * design is never shown as failed. Types the app does not track an assessment for have no status text.
+ * What the saved design's recorded check result says, read by the app's own stored-assessment reader
+ * (db/DesignAssessment.kt): checks passed, or a listed check failed. Anything else (unfinished checks, a type with no
+ * recorded result) prints no status text at all, no placeholder.
  */
 @Composable
 internal fun designStatusLabel(design: Design): String? = when (design.assessment()) {
     DesignAssessment.PASS -> stringResource(R.string.project_page_status_safe)
-    DesignAssessment.INCOMPLETE -> stringResource(R.string.project_page_status_incomplete)
     DesignAssessment.FAIL -> stringResource(R.string.project_page_status_failed)
-    DesignAssessment.NOT_TRACKED -> null   // no tracked assessment: print no status text at all
+    DesignAssessment.INCOMPLETE, DesignAssessment.NOT_TRACKED -> null
 }
-
-/** Plain (non-composable) test for whether the saved-flag line applies, usable directly in a LazyListScope. */
-internal fun hasSavedFlagLine(design: Design): Boolean = design.assessment() == DesignAssessment.NOT_TRACKED
-
-/** For types with no tracked assessment: what the saved safe flag says, labelled as a flag, never as an assessment. */
-@Composable
-internal fun savedFlagLine(design: Design): String? =
-    if (design.assessment() != DesignAssessment.NOT_TRACKED) null
-    else stringResource(if (design.isSafe) R.string.project_page_flag_set else R.string.project_page_flag_not_set)
 
 /**
  * The opened project: header, its saved designs, and the pages that take this project's id.
@@ -163,9 +154,6 @@ fun ProjectWorkspaceScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
-                                savedFlagLine(design)?.let {
-                                    AppText(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                                }
                             }
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                         }
@@ -270,16 +258,10 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
             if (design != null) {
                 item {
                     AppText(
-                        listOfNotNull(designStatusLabel(design), design.codeUsed).joinToString("  |  "),
+                        listOfNotNull(designStatusLabel(design), design.codeUsed.takeIf { it.isNotBlank() }).joinToString("  |  "),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
-                }
-                if (hasSavedFlagLine(design)) {
-                    item {
-                        // savedFlagLine is @Composable, so it is read inside the item block, not in the LazyListScope.
-                        AppText(savedFlagLine(design) ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                    }
                 }
             }
             if (design != null && rows == null) {
