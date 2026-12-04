@@ -57,9 +57,11 @@ class PileVerdictGateTest {
         for (e in engines) {
             val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
             assertFalse(r.isSafe)
-            assertTrue(r.warnings.contains(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE))
             assertTrue(r.warnings.contains(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE))
         }
+        // The ECP clause itself belongs to the ECP page: SBC and ACI print the app rule alone.
+        val ecp = ECPPileFoundation().designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+        assertTrue(ecp.warnings.contains(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE))
     }
 
     @Test
