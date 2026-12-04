@@ -140,15 +140,16 @@ class SBCPileFoundation : PileFoundationDesign {
             ))
         }
 
-        // ── 5. Negative skin friction ─────────────────────────────
-        val negSkinFriction = calculateNegativeSkinFriction(input)
+        // ── 5. Negative skin friction (PILE-NSF-3: the page prints the basis with the number) ─────
+        val dragload = dragloadBasis(input)
+        val negSkinFriction = dragload?.totalKN ?: 0.0
         if (negSkinFriction > 0) {
             codeNotes.add(String.format(
-                "Negative skin friction = %.0f kN (embedment above water table)", negSkinFriction
+                "Negative skin friction = %.0f kN (depth taken as the water-table depth)", negSkinFriction
             ))
-            warnings.add(String.format(
-                "Negative skin friction %.0f kN reduces net capacity", negSkinFriction
-            ))
+            // The old warning read "reduces net capacity", which is not what this engine does: the dragload
+            // is added to the per-pile design load below. The note now says what the code does, and with what.
+            dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
         }
 
         // ── 6. Pile structural reinforcement ──────────────────────
@@ -677,24 +678,50 @@ class SBCPileFoundation : PileFoundationDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("input.pileDiameter", input.pileDiameter)
         InputGuard.positive("input.pileLength", input.pileLength)
+        return dragloadBasis(input)?.totalKN ?: 0.0
+    }
 
-        if (input.waterTableDepth >= input.pileLength) return 0.0
+    /**
+     * PILE-NSF-3: the dragload of one pile and the sentence that explains it come from the same three
+     * factors, so the page cannot print a product its own calculation does not use.
+     *
+     * Depth: the water-table depth. That is not a settling-layer thickness, but the page has no
+     * settling-layer input, so it is the only depth the app holds, and the printed note says so.
+     * Unit friction: 0.3 K_HC sigma' (the design reference), with sigma' the average effective stress
+     * over that depth.
+     */
+    private fun dragloadBasis(input: PileInput): DragloadBasis? {
+        if (input.waterTableDepth >= input.pileLength) return null
 
         val D = input.pileDiameter / 1000.0  // m
         val compressibleDepth = min(input.waterTableDepth, input.pileLength)
 
-        if (compressibleDepth <= 0) return 0.0
+        if (compressibleDepth <= 0) return null
 
         // Negative skin friction in compressible layer above water table
-        val gammaEffective = input.gammaSoil - 9.81  // submerged unit weight
-        val avgStress = gammaEffective.coerceAtLeast(5.0) * compressibleDepth / 2.0
+        val gammaEffective = (input.gammaSoil - 9.81).coerceAtLeast(5.0)  // submerged unit weight
+        val avgStress = gammaEffective * compressibleDepth / 2.0
 
-        // K × tan δ for shaft friction in consolidating layer
         // PILE-NSF-2: the design reference: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
-        // (K_HC from table 4-6). Was K = 0.5 with tan(2/3 phi).
+        // (K_HC from table 4-6). PILE-NSF-3 only carries the basis to the page; the arithmetic is unchanged.
         val qf = 0.3 * input.pileType.kHc * avgStress
 
-        return qf * PI * D * compressibleDepth  // kN
+        return DragloadBasis(
+            unitFrictionKPa = qf,
+            perimeterM = PI * D,
+            depthM = compressibleDepth,
+            unitFrictionBasis = String.format(
+                java.util.Locale.US,
+                "the sand expression 0.3 x K_HC x sigma' = 0.3 x %.2f x %.2f kPa, sigma' the average effective stress over that depth, %.2f kN/m3 x %.2f m / 2 (the design reference)",
+                input.pileType.kHc, avgStress, gammaEffective, compressibleDepth
+            ),
+            depthBasis = String.format(
+                java.util.Locale.US,
+                "the water-table depth %.1f m, not a settling-layer thickness: the page has no settling-layer input",
+                compressibleDepth
+            ),
+            methodBasis = "No SBC clause for negative skin friction is cited in this app; the unit friction follows the design reference."
+        )
     }
 
     // ══════════════════════════════════════════════════════════════

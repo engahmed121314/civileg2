@@ -137,8 +137,9 @@ class ECPPileFoundation : PileFoundationDesign {
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
 
-        // 6. Negative skin friction
-        val negFriction = calculateNegativeSkinFriction(input)
+        // 6. Negative skin friction (PILE-NSF-3: the design uses the same basis object the page prints)
+        val dragload = dragloadBasis(input)
+        val negFriction = dragload?.totalKN ?: 0.0
 
         // 7. Structural pile reinforcement design
         val maxMomentOnPile = kotlin.math.max(input.momentLoad / input.numberOfPiles, lateralResult.maxBendingMoment)
@@ -225,7 +226,11 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
-            warnings.add("Negative skin friction (dragload) ${"%.1f".format(negFriction)} kN per pile is added to the design load")
+            // PILE-NSF-3: the page printed the dragload as a bare number, so a reader could not reproduce it.
+            // The warning now carries the product and the basis of each factor. It is the only surface that
+            // does: no drawing renderer prints DrawingResultSummary.codeNotes, so the sheet shows the dragload
+            // only inside its axial row.
+            dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
         }
 
         return PileDesignResult(
@@ -769,19 +774,28 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("pileDiameter", input.pileDiameter)
         InputGuard.positive("pileLength", input.pileLength)
+        return dragloadBasis(input)?.totalKN ?: 0.0
+    }
 
-        // Negative skin friction occurs when soil settles more than the pile
-        // This typically happens in compressible soil layers (clay, fill)
-        // Only applies if there is a compressible layer above the bearing stratum
-
-        if (input.soilType == SoilType.ROCK) return 0.0
+    /**
+     * PILE-NSF-3: the dragload of one pile and the sentence that explains it come from the same three
+     * factors, so the page cannot print a product its own calculation does not use.
+     *
+     * Depth: the shaft above the tip, pile length less the embedment into the bearing layer. That is an app
+     * assumption and not a soil property: the page has no settling-layer input, so the whole shaft above the
+     * tip is taken as settling soil, and the printed note says so.
+     * Unit friction: clay uses the same adhesion factor and the same cap as the positive shaft resistance;
+     * sand uses 0.3 K_HC sigma' (the design reference).
+     */
+    private fun dragloadBasis(input: PileInput): DragloadBasis? {
+        if (input.soilType == SoilType.ROCK) return null
 
         val D = input.pileDiameter / 1000.0
         val perimeter = PI * D
 
         // Compressible layer depth (from ground surface to top of bearing layer)
         val compressibleDepth = kotlin.math.max(input.pileLength - input.embedmentDepth, 0.0)
-        if (compressibleDepth <= 0) return 0.0
+        if (compressibleDepth <= 0) return null
 
         // Average effective vertical stress in compressible layer
         val gammaSub = input.gammaSoil - 9.81  // submerged unit weight
@@ -794,27 +808,46 @@ class ECPPileFoundation : PileFoundationDesign {
             input.gammaSoil * wtDepth + gammaSub * (midDepth - wtDepth)
         }
 
-        // Negative skin friction per ECP 203 (clause unverified)
-        // K * sigma_v' * tan(delta)
-        // K = 0.5 to 1.0 (use 0.7 typical for bored, 1.0 for driven)
-
         // Unit negative skin friction (kN/m2).
         // PILE-NSF-1: clay used K * sigmaV * 0.5 under the comment "delta = 0.5 * cu approach". That 0.5 is not
         // an angle and not an adhesion: it is a multiplier on the effective stress, and for the default cu = 50 kPa
         // it gave 36.5 kPa of negative unit friction against the pile's own POSITIVE unit shaft resistance of
         // alpha * cu = 25 kPa. The same soil-pile interface cannot carry more load in reverse than forward.
-        // Clay (and the clay half of a mixed profile) now uses adhesion alpha * cu with the same adhesion factor
-        // as the positive shaft resistance; sand keeps the beta method K * sigmaV' * tan(2/3 phi).
+        // Clay uses adhesion alpha * cu with the same adhesion factor as the positive shaft resistance; sand
+        // keeps the beta method, 0.3 K_HC sigma' (PILE-NSF-2). PILE-NSF-3 carries the basis to the page and
+        // leaves this arithmetic alone.
         val nsfStress = when (input.soilType) {
-            com.civileg.app.domain.SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
-            com.civileg.app.domain.SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV  // PILE-NSF-2: the design reference Fs = 0.3 K_HC sigma'
-            com.civileg.app.domain.SoilType.ROCK -> 0.0
+            SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
+            SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV
+            SoilType.ROCK -> 0.0
         }
 
-        // Total negative skin friction force
-        val negativeFriction = nsfStress * perimeter * compressibleDepth  // kN
+        val unitBasis = if (input.soilType == SoilType.CLAY) {
+            String.format(
+                java.util.Locale.US,
+                "the clay adhesion alpha x cu with cu %.1f kPa, the same adhesion factor and the same cap as the positive shaft resistance (the design reference)",
+                input.cu
+            )
+        } else {
+            String.format(
+                java.util.Locale.US,
+                "the sand expression 0.3 x K_HC x sigma' = 0.3 x %.2f x %.2f kPa, sigma' the effective vertical stress at mid-depth of the settling layer (the design reference)",
+                input.pileType.kHc, sigmaV
+            )
+        }
 
-        return negativeFriction
+        return DragloadBasis(
+            unitFrictionKPa = nsfStress,
+            perimeterM = perimeter,
+            depthM = compressibleDepth,
+            unitFrictionBasis = unitBasis,
+            depthBasis = String.format(
+                java.util.Locale.US,
+                "the shaft above the tip, pile length %.1f m less embedment %.1f m, taken as the settling layer because the page has no settling-layer input",
+                input.pileLength, input.embedmentDepth
+            ),
+            methodBasis = "No ECP 203-2025 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
+        )
     }
 
     // ══════════════════════════════════════════════════════════
