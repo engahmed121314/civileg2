@@ -474,6 +474,32 @@ object PileGeotechSourced {
      * (Eq 6-17). gamma' is the effective unit weight (see effectiveGamma). Returns 0 when the head
      * moment alone needs more than the length gives.
      */
+    /**
+     * Maximum bending moment in ONE pile at an APPLIED lateral load H (kN), free head, uniform soil.
+     * The same limit-equilibrium expressions as lateralClay, evaluated with Pt = H instead of the
+     * ultimate capacity: the soil reaction over the mobilised depth f is taken at its ultimate value,
+     * so a working load is assumed to mobilise ultimate resistance over a shorter depth - the
+     * conservative direction for a rigid short pile, and the same idealisation the capacity model
+     * already makes. Not verified for slender piles. GEC-9 section 6.5, Eq 6-8 and 6-9.
+     */
+    fun lateralClayMomentAtLoad(Bb: Double, suKpa: Double, mtKnM: Double, hKn: Double): Double {
+        if (hKn <= 0.0 || suKpa <= 0.0 || Bb <= 0.0) return mtKnM
+        val f = hKn / (9.0 * suKpa * Bb)
+        return mtKnM + hKn * (1.5 * Bb + 0.5 * f)
+    }
+
+    /**
+     * Maximum bending moment in ONE pile at an APPLIED lateral load H (kN) in SAND, free head, uniform
+     * soil: lateralSand's Eq 6-16 and 6-17 with Pt = H. Same idealisation and the same caveat as the
+     * clay form above - conservative for a rigid short pile, not verified for slender piles.
+     */
+    fun lateralSandMomentAtLoad(Bb: Double, gammaEff: Double, phiDeg: Double, mtKnM: Double, hKn: Double): Double {
+        if (hKn <= 0.0 || gammaEff <= 0.0 || Bb <= 0.0) return mtKnM
+        val kp = kotlin.math.tan(Math.PI / 4.0 + phiDeg * Math.PI / 360.0).let { it * it }
+        val f = kotlin.math.sqrt(hKn / (1.5 * Bb * gammaEff * kp))
+        return mtKnM + hKn * f - Bb * gammaEff * f * f * f * kp / 2.0
+    }
+
     fun lateralSand(Bb: Double, L: Double, gammaEff: Double, phiDeg: Double, mtKnM: Double): Pair<Double, Double> {
         val kp = kotlin.math.tan(Math.PI / 4.0 + phiDeg * Math.PI / 360.0).let { it * it }
         val pt = gammaEff * Bb * L * kp / 2.0 - mtKnM / L

@@ -142,7 +142,25 @@ class ECPPileFoundation : PileFoundationDesign {
         val negFriction = calculateNegativeSkinFriction(input)
 
         // 7. Structural pile reinforcement design
-        val maxMomentOnPile = kotlin.math.max(input.momentLoad / input.numberOfPiles, lateralResult.maxBendingMoment)
+        // The design moment is the entered head moment per pile, or the bending moment at the APPLIED
+        // lateral load when that is larger. It used to be lateralResult.maxBendingMoment, the moment at
+        // the ULTIMATE lateral capacity - a failure-state quantity used as a service demand, and on a
+        // default pile 143 times the applied-load moment. The applied-load form is the same limit-
+        // equilibrium expression evaluated at Pt = H (see lateralClayMomentAtLoad / lateralSandMomentAtLoad).
+        val headMomentPerPile = input.momentLoad / input.numberOfPiles
+        val lateralDemandPerPileForMoment = input.lateralLoad / input.numberOfPiles
+        val momentAtAppliedLateral = when (input.soilType) {
+            SoilType.CLAY -> com.civileg.app.domain.PileGeotechSourced.lateralClayMomentAtLoad(
+                input.pileDiameter / 1000.0, input.cu, headMomentPerPile, lateralDemandPerPileForMoment
+            )
+            SoilType.ROCK -> headMomentPerPile
+            else -> com.civileg.app.domain.PileGeotechSourced.lateralSandMomentAtLoad(
+                input.pileDiameter / 1000.0,
+                com.civileg.app.domain.PileGeotechSourced.effectiveGamma(input.gammaSoil, input.waterTableDepth, input.pileLength),
+                input.phi, headMomentPerPile, lateralDemandPerPileForMoment
+            )
+        }
+        val maxMomentOnPile = kotlin.math.max(headMomentPerPile, momentAtAppliedLateral)
         // PILE-UTIL-1: calculateNegativeSkinFriction returns the dragload of ONE pile, so it is added per pile.
         // The old (axialLoad + negFriction) / numberOfPiles added a per-pile force to the group total and then
         // divided by n, understating the design axial force by (n - 1) x negFriction.
@@ -243,7 +261,7 @@ class ECPPileFoundation : PileFoundationDesign {
             "Pile longitudinal steel: the demand is %.0f mm2 (%.2f%% of the gross section) against the maximum ratio of %.1f%%; the pile cannot be reinforced within the limit, increase the pile diameter or the concrete strength".format(
                 pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0)
         )
-        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m, taken as the larger of the entered moment per pile and the maximum bending moment of the lateral-capacity model at its ULTIMATE lateral capacity (not the entered lateral load)".format(maxMomentOnPile))
+        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m per pile".format(maxMomentOnPile))
 
         val utilizationRatio = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
@@ -271,6 +289,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // coefficient is 1.28; Eq [3-5] (earthquake) is 1.12 D + a L + S with a <= 1.0, whose largest
         // coefficient is 1.12; both are also floored at Eq [3-1]. The wind and seismic load cases therefore
         // keep the same cap checks, conservatively (wind and earthquake are never combined, per the clause).
+        codeNotes.add("Lateral bending moment from the limit-equilibrium equations of a short, rigid, free-head pile in uniform soil, evaluated at the applied lateral load (%.1f kN.m per pile); not verified for slender piles".format(momentAtAppliedLateral))
         codeNotes.add("Wind/seismic: W/E/S effects are entered inside the service loads; ECP 203-2025 Eq [3-4] (max coefficient 1.28) and Eq [3-5] (max 1.12) stay below the 1.6 upper bound used here, so the cap checks are conservative for those load cases (clause 3-3-1-1, printed)")
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
