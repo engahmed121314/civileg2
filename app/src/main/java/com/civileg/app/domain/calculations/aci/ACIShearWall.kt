@@ -152,15 +152,10 @@ class ACIShearWall : ShearWallDesign {
             vertRebar.providedArea, vertRebar.requiredArea))
 
         // ── 4. Shear design ─────────────────────────────────────────
-        val (Vc, Vs) = calculateShearStrength(input)
-        val phiVn = PHI_SHEAR * (Vc + Vs)
-        val shearOk = input.shearForce <= phiVn
-        val shearUtilRatio = if (phiVn > 0) input.shearForce / phiVn else 2.0
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Shear (Vu/φVn)", input.shearForce, phiVn, "kN", shearOk
-        ))
-        codeNotes.add(String.format("φVc = %.1f kN, φVs = %.1f kN, φVn = %.1f kN",
-            PHI_SHEAR * Vc, PHI_SHEAR * Vs, phiVn))
+        // No ACI 318 text is held, so no kN shear capacity is reported: the three capacity fields are
+        // not assessed. The helper below is kept for the fallback horizontal-steel sizing only, and the
+        // page's shear row comes from the SBC 304-CR-18 in-plane provisions further down.
+        val (Vc, _) = calculateShearStrength(input)
 
         // Horizontal reinforcement
         // ACI 318-14 evaluated from the SBC 304-CR-18 text (11.5.4 / 18.10.4); the entered strength is f'c.
@@ -258,10 +253,10 @@ class ACIShearWall : ShearWallDesign {
             verticalReinforcement = vertRebar,
             boundaryElementType = BoundaryElementType.NONE,
             boundaryElementReinforcement = null,
-            shearOk = shearOk,
-            shearCapacity = phiVn,
-            concreteShearCapacity = PHI_SHEAR * Vc,
-            steelShearCapacity = PHI_SHEAR * Vs,
+            shearOk = aciShear?.check?.isSafe ?: false,
+            shearCapacity = Double.NaN,
+            concreteShearCapacity = Double.NaN,
+            steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
             slendernessOk = true,
             slendernessRatio = 0.0,
