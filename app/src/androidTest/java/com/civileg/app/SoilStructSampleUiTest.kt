@@ -3,6 +3,9 @@ package com.civileg.app
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 /**
  * Soil-structure page. Inputs and expected values are the page owner's device-run script
@@ -15,6 +18,12 @@ import org.junit.Test
  */
 class SoilStructSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    /** After any ending, including a JUnit timeout, the steps the harness recorded go to logcat. */
+    @get:Rule val hangGuard: TestRule = TestRule { base: Statement, _: Description ->
+        object : Statement() { override fun evaluate() {
+            try { base.evaluate() } finally { android.util.Log.e("SampleKit", "stepsSeen=" + k.seenSteps.joinToString(",")) }
+        } }
+    }
     private val k by lazy { SampleKit(rule, "soilstruct").also { it.soft = true } }
     private val calc = "حساب"
     private val pdf = "تصدير تقرير PDF برو (3 قطاعات)"
@@ -28,6 +37,7 @@ class SoilStructSampleUiTest {
     }
     /** S = the drawn sheet card, R = result rows with notes and warnings, plus a full dump. */
     private fun run(case: String) {
+        k.currentCase = case
         val before = k.screenTexts()
         k.tapClickable(k.L(calc))
         k.waitTextChanged(before)
@@ -36,7 +46,7 @@ class SoilStructSampleUiTest {
         k.dump("$case-result")
     }
 
-    @Test fun soilStructureCases() {
+    @Test(timeout = 720_000) fun soilStructureCases() {
         k.open("home_soil_structure") // Design Hub card (added with the hub patch); SampleKit.openFromHome is the fallback if a page is Home-tab-only again
         k.step("setup") {
             k.setField("سماكة الأساس (mm)", "500"); k.setField("الوزن النوعي للتربة (kN/m³)", "18")

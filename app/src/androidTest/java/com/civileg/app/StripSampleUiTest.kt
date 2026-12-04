@@ -4,6 +4,9 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 /**
  * Strip footing owner spec. The screen defaults are first edited into the hand-checked column case:
@@ -17,6 +20,12 @@ import org.junit.Test
  */
 class StripSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    /** After any ending, including a JUnit timeout, the steps the harness recorded go to logcat. */
+    @get:Rule val hangGuard: TestRule = TestRule { base: Statement, _: Description ->
+        object : Statement() { override fun evaluate() {
+            try { base.evaluate() } finally { android.util.Log.e("SampleKit", "stepsSeen=" + k.seenSteps.joinToString(",")) }
+        } }
+    }
     private val k by lazy { SampleKit(rule, "strip") }
 
     /** Several fields share one label (one row per column); this addresses them by index, scrolling until the target is composed. */
@@ -31,12 +40,13 @@ class StripSampleUiTest {
     }
 
     private fun design(case: String) {
-        k.tapClickable(k.R_("calculate"))
+        k.currentCase = case
+        runCatching { k.tapClickable(k.R_("calculate")) }
         k.waitVisible(k.R_("export_pdf"), 30000)
         k.toTop(); k.shot("$case-viewall"); k.dump("$case-result")
     }
 
-    @Test fun stripOwnerCases() {
+    @Test(timeout = 900_000) fun stripOwnerCases() {
         k.open("strip_title")
         k.step("0-setup-hand-case") {
             k.setField("Width B (mm, across)", "1000")

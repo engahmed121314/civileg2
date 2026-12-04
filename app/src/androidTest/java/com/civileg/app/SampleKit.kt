@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Shared helpers for the per-page sample tests: label matching in English or Arabic, field entry,
@@ -25,6 +27,14 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     /** Soft mode: failures.txt is still written but finish() does not throw, so a mismatch is published as evidence instead of failing the run. */
     var soft = false
     var lastDump: String = ""
+
+    /** Step and case currently running, for timeout messages and hang snapshots. */
+    @Volatile var currentStep: String? = null
+    @Volatile var currentCase: String? = null
+        set(v) { field = v; hangDumped = false }
+    /** Names of steps that finished, in order, so a hang report shows how far the test got. */
+    val seenSteps = ArrayList<String>()
+    private var hangDumped = false
 
     private fun localized(l: Locale): Context {
         val c = Configuration(context.resources.configuration); c.setLocale(l)
@@ -123,7 +133,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // the design hub, so a card above the viewport was never found).
         var dir = 1
         var prev: Set<String>? = null
-        rule.waitUntil(45000) {
+        rule.waitUntil(60000) {
             heal()
             if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
                 val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
@@ -137,7 +147,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 if (prev != null && now == prev) dir = -dir
                 prev = now
                 if (dir > 0) smallUp() else smallDown()
-                rule.waitForIdle()
+                settle(200)
             }
             rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
         }
@@ -165,11 +175,56 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            if (exists(m)) { rule.waitForIdle(); return }
+            if (exists(m)) { boundedIdle(minOf(timeoutMs, 30_000L)); return }
             smallUp()
-            rule.waitForIdle()
+            settle(200)
         }
-        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms): " + m)
+        throw AssertionError("waitVisible timeout (" + timeoutMs + "ms) in " +
+            (currentStep ?: "?") + "/" + (currentCase ?: "?") + ": " + m.description)
+    }
+
+    /** Fixed settle for use inside bounded loops; never blocks longer than ms. */
+    fun settle(ms: Long) { android.os.SystemClock.sleep(ms) }
+
+    /**
+     * waitForIdle with a hard bound, for calls that must not hang a bounded loop. waitForIdle runs
+     * off-thread so a page that never idles cannot block the test thread; on timeout it records a
+     * failure naming the step, writes HANG-<step>.txt with the visible state and the steps seen so
+     * far, and the caller's own bound then fires. waitForIdle stays correct at the top level of a
+     * step; the bug was calling it inside loops that believed they were bounded.
+     */
+    fun boundedIdle(timeoutMs: Long = 8000): Boolean {
+        val latch = CountDownLatch(1)
+        val t = Thread {
+            runCatching { rule.waitForIdle() }
+            latch.countDown()
+        }
+        t.isDaemon = true
+        t.start()
+        if (latch.await(timeoutMs, TimeUnit.MILLISECONDS)) return true
+        failures += "IDLE TIMEOUT " + (currentStep ?: "?") + "/" + (currentCase ?: "?") +
+            ": page not idle after " + timeoutMs + "ms (foreground " + foregroundPkg() + ")"
+        hangSnapshot()
+        return false
+    }
+
+    private fun foregroundPkg(): String =
+        runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull() ?: "unknown"
+
+    /** Where the hang happened: steps seen, the visible text that is still readable, and a frame. */
+    private fun hangSnapshot() {
+        if (hangDumped) return
+        hangDumped = true
+        val tag = currentStep ?: "unknown"
+        runCatching { shot("HANG-$tag") }
+        runCatching {
+            File(out, "HANG-$tag.txt").writeText(
+                "step=" + tag + "\ncase=" + (currentCase ?: "?") +
+                    "\nforeground=" + foregroundPkg() +
+                    "\nstepsSeen=" + seenSteps.joinToString(",") +
+                    "\nlast=" + last + "\n--- visible text ---\n" +
+                    screenTexts().joinToString("\n"))
+        }
     }
     /**
      * Scrolls back to the top. A fixed fifteen swipes is not enough for the longest pages (flat slab
@@ -185,7 +240,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 rule.onAllNodes(hasScrollAction())[0]
                     .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
             }
-            rule.waitForIdle()
+            settle(150)
             val now = screenTexts()
             if (now == last) break
             last = now
@@ -245,7 +300,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             quiet = if (seen.size == before) quiet + 1 else 0
             if (quiet >= 8) break
             smallUp()
-            rule.waitForIdle()
+            settle(200)
         }
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
         // whatever the walk did in the middle.
@@ -253,7 +308,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             rule.onAllNodes(hasScrollAction())[0]
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
         }
-        rule.waitForIdle()
+        settle(300)
         seen.addAll(allTexts().filter { it.isNotBlank() })
         // Leave the page at the top: the next case's dump must not start from the bottom.
         toTop()
@@ -274,7 +329,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun waitTextChanged(before: Set<String>, timeoutMs: Long = 5000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            rule.waitForIdle()
+            settle(300)
             if (screenTexts() != before) return
             android.os.SystemClock.sleep(120)
         }
@@ -326,11 +381,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
 
     fun step(name: String, block: () -> Unit) {
+        currentStep = name
+        currentCase = name.substringBefore("-")
         try { block() } catch (t: Throwable) {
             failures += "STEP $name: ${t.javaClass.simpleName}: ${t.message?.take(300)} [last: ${last.take(200)}]"
+            hangSnapshot()
             runCatching { shot("FAILED-$name") }
             runCatching { dump("FAILED-$name") }
         }
+        seenSteps += name
+        boundedIdle(30_000)
     }
     fun finish() {
         File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))

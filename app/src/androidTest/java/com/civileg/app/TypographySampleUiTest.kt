@@ -116,7 +116,7 @@ class TypographySampleUiTest {
         "advanced_design" to R.string.home_advanced_design
     )
 
-    @Test fun arabicPagesUsePlexInPortraitAndLandscape() {
+    @Test(timeout = 900_000) fun arabicPagesUsePlexInPortraitAndLandscape() {
         val report = StringBuilder("language=ar (default on fresh install)\nscope=Design Hub pages except Stair, initial state only (no calculation run)\n")
         var violations = 0
         try {
@@ -152,7 +152,7 @@ class TypographySampleUiTest {
         assertEquals("Arabic text without the Plex family, see arabic-pages-report.txt", 0, violations)
     }
 
-    @Test fun languageSwitchEnglishThenArabicIsApplied_andPersisted() {
+    @Test(timeout = 300_000) fun languageSwitchEnglishThenArabicIsApplied_andPersisted() {
         fun prefLang() = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE).getString("language", null)
         val report = StringBuilder()
         try {
