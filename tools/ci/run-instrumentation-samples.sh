@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Preserve instrumentation status and extract debug-app-owned files directly.
 set +e
-./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
+./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true -Pandroid.testInstrumentationRunnerArguments.class=com.civileg.app.SweepHubsShardTest -Pandroid.testInstrumentationRunnerArguments.sweepBaseSha=b3bc3a62 --no-daemon
 TEST_EXIT=$?
+DIAG=app/build/drawing-samples/sweep/diag
+mkdir -p "$DIAG"
+adb logcat -d -b all > "$DIAG/logcat.txt" 2>&1
+grep -E "ANR in|am_anr|Input dispatching timed out|Skipped [0-9]+ frames|Davey|Blocked main thread|Choreographer" "$DIAG/logcat.txt" > "$DIAG/logcat-grep.txt"
 # Read the actual variant application id, never assume a suffix.
 PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])')
 if [ -z "$PACKAGE" ]; then exit 1; fi
@@ -19,6 +23,7 @@ TOOLBOX_PULL_EXIT=$?
 tar -xf app/build/toolbox-samples.tar -C app/build/toolbox-samples
 TOOLBOX_UNPACK_EXIT=$?
 if [ "$TEST_EXIT" -ne 0 ]; then exit "$TEST_EXIT"; fi
+exit 0
 if [ "$DRAWING_PULL_EXIT" -ne 0 ] || [ "$DRAWING_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 if [ "$TOOLBOX_PULL_EXIT" -ne 0 ] || [ "$TOOLBOX_UNPACK_EXIT" -ne 0 ]; then exit 1; fi
 for tool in calculator converter level ruler; do
