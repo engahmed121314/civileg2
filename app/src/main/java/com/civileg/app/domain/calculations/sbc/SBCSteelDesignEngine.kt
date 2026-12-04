@@ -1361,7 +1361,7 @@ class SBCSteelDesignEngine {
     ): List<SBCLoadCombination> {
         val combinations = mutableListOf<SBCLoadCombination>()
 
-        // 1. SBC 304-CR-2018 جدول 5.3.1 (ص 30): الافتراضي 1.4D + 1.7L
+        // 1. SBC 304-CR-2018 جدول 5.3.1: الافتراضي 1.4D + 1.7L
         combinations.add(SBCLoadCombination(
             name = "SBC 304 جدول 5.3.1 (1): 1.4D + 1.7L",
             factorD = 1.4, factorL = 1.7, factorW = 0.0, factorE = 0.0,
@@ -1588,7 +1588,7 @@ class SBCSteelDesignEngine {
                 else Mp - (Mp - M07) * (lambdaF - lambdaP) / (lambdaR - lambdaP)
             }
             SectionClassification.SLENDER -> {
-                // C-69: AISC 360-16 F3-2 (printed pp.16.1-49/16.1-50), adopted basis
+                // C-69: AISC 360-16 F3-2, adopted basis
                 // (SBC 306 text not available): Mn = 0.9·E·kc·Sx/λf²,
                 // kc = 4/(h/tw) limited 0.35..0.76. Was My×(1−0.3t) — unsourced.
                 val lambdaF = if (tf > 0) (bf - tw) / (2 * tf) else Double.MAX_VALUE
