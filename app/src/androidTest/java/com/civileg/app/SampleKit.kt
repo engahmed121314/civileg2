@@ -58,13 +58,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         return if (a != null && a != en) base or hasContentDescription(a) else base
     }
 
-    /** Sets a checkbox/switch (found by its label text) to the wanted state; clicks only when it differs. */
+    /**
+     * Sets a checkbox/switch to the wanted state; clicks only when it differs.
+     *
+     * The label text carries no ToggleableState - the Checkbox beside it does - so the target is the toggleable
+     * node that belongs to the label, never the label itself. Clicking the label of a Row that is not itself
+     * toggleable does nothing, and a helper that no-ops is worse than one that fails: if no toggleable node can
+     * be resolved this throws with the label in the message.
+     */
     fun setChecked(m: SemanticsMatcher, on: Boolean) {
         scrollTo(m)
-        val node = rule.onAllNodes(m)[0]
-        val state = node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+        val toggleable = isToggleable()
+        val byLabel = m and toggleable
+        val bySibling = toggleable and hasAnySibling(m)
+        val target = when {
+            exists(byLabel) -> rule.onAllNodes(byLabel)[0]
+            exists(bySibling) -> rule.onAllNodes(bySibling)[0]
+            else -> throw AssertionError("setChecked: no toggleable node for the label " + m.description)
+        }
+        val state = target.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
         val isOn = state == androidx.compose.ui.state.ToggleableState.On
-        if (state == null || isOn != on) { node.performClick(); rule.waitForIdle() }
+        if (isOn != on) { target.performClick(); rule.waitForIdle() }
     }
 
     fun hideKeyboard() {
