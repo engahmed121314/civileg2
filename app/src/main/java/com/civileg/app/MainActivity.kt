@@ -527,6 +527,17 @@ fun AppNavigation(
                     ProjectSiteScreen(
                         projectId = projectId,
                         projectName = project?.name ?: "",
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenMap = { navController.navigate("project/$projectId/site/map") }
+                    )
+                }
+
+                composable(AppScreen.ProjectMapLand.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    val project = allProjects.find { it.id == projectId }
+                    ProjectMapLandScreen(
+                        projectId = projectId,
+                        projectName = project?.name ?: "",
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
