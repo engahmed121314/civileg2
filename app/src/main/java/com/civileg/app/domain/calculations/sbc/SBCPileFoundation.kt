@@ -147,7 +147,7 @@ class SBCPileFoundation : PileFoundationDesign {
         val negSkinFriction = dragload?.totalKN ?: 0.0
         if (negSkinFriction > 0) {
             codeNotes.add(String.format(
-                "Negative skin friction = %.0f kN (depth taken as the water-table depth)", negSkinFriction
+                "Negative skin friction = %.0f kN (over the settling-layer depth entered)", negSkinFriction
             ))
             // The old warning read "reduces net capacity", which is not what this engine does: the dragload
             // is added to the per-pile design load below. The note now says what the code does, and with what.
@@ -691,8 +691,10 @@ class SBCPileFoundation : PileFoundationDesign {
      * PILE-NSF-3: the dragload of one pile and the sentence that explains it come from the same three
      * factors, so the page cannot print a product its own calculation does not use.
      *
-     * Depth: the water-table depth. That is not a settling-layer thickness, but the page has no
-     * settling-layer input, so it is the only depth the app holds, and the printed note says so.
+     * Depth: the settling-layer depth entered on the page (PILE-NSF-5). It is never assumed: with the
+     * field empty there is no dragload and the page asks for the depth in words, and a typed 0 is the
+     * decision that there is no compressible layer above the shaft. The water table does not set the
+     * depth; it only shapes sigma' below it.
      * Unit friction: 0.3 K_HC sigma' (the design reference), with sigma' the average effective stress
      * over that depth.
      */

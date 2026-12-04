@@ -3584,11 +3584,33 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Lateral Capacity (per pile)",
-                formula = "Hu ≤ Hallowable (FHWA GEC-9 6.5, free head)",
-                formulaWithValues = "Hu = ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN per pile",
-                result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity", unit = "kN",
-                codeReference = ref, isPass = res.lateralUtilizationRatio <= 1.0,
-                status = if (res.lateralUtilizationRatio <= 1.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                // PILE-STEP-LAT-2: the applied demand is H, not Hu. Hu is the ultimate lateral capacity
+                // everywhere else on this page, so calling the demand Hu made the row read as if the
+                // applied load were a capacity.
+                formula = "H ≤ Hallowable (FHWA GEC-9 6.5, free head)",
+                // A rock socket has no lateral row, and neither does a pile whose head moment alone needs
+                // more than its length. Both used to print "Hallow = 0.0" with a CHECK_PASS: a pass on a
+                // check that was never made. They now say so and carry no pass status.
+                formulaWithValues = when {
+                    res.lateralCapacity > 0.0 ->
+                        "H = ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile applied vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN per pile"
+                    input.soilType == com.civileg.app.domain.SoilType.ROCK ->
+                        "No lateral row for a rock socket: this app has no FHWA GEC-9 6.5 lateral capacity for rock, so the ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile entered is not checked here"
+                    else ->
+                        "No lateral capacity for these inputs: the head moment alone needs more than the pile length, so the ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile entered is not checked here"
+                },
+                result = when {
+                    res.lateralCapacity > 0.0 -> if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity"
+                    else -> "NOT ASSESSED"
+                },
+                unit = "kN",
+                codeReference = ref,
+                isPass = res.lateralCapacity > 0.0 && res.lateralUtilizationRatio <= 1.0,
+                status = when {
+                    res.lateralCapacity <= 0.0 -> StepStatus.INFO
+                    res.lateralUtilizationRatio <= 1.0 -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             ),
             CalculationStep(
                 stepNumber = 6, title = "Overall Safety",
