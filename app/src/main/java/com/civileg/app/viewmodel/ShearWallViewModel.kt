@@ -59,7 +59,7 @@ data class ShearWallUiState(
     val errors: List<String> = emptyList()
 )
 
-/** Rows of the PDF inputs table, from the calculated snapshot. d and hu are printed for ECP only (the other engines do not use them). */
+/** Rows of the PDF inputs table, from the calculated snapshot. d and hu are shown for ECP only (the other engines do not use them). */
 internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
     val inputsMap = mapOf(
         "Wall Type" to state.wallType.displayName,
@@ -84,7 +84,7 @@ internal fun shearWallPdfInputs(state: ShearWallUiState): Map<String, String> {
     return inputsMap
 }
 
-/** Rows of the PDF results table for the calculated snapshot [state]. Rows that exist for one code only are printed for that code only. */
+/** Rows of the PDF results table for the calculated snapshot [state]. Rows that exist for one code only are shown for that code only. */
 internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult): Map<String, String> {
     val resultsMap = mutableMapOf(
         "Overall verdict" to res.verdict.name,
@@ -98,7 +98,7 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
         "Steel/Story" to "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (PROVISIONAL: bar layout not verified, not a design quantity)"),
         "Utilization" to (if (res.utilizationRatio.isNaN()) "n/a (no assessed ratio)" else "${(res.utilizationRatio * 100).toInt()}%")
     )
-    // Rows that exist for one code only are printed for that code only (the hu/bw thickness row is ECP-only in the engine).
+    // Rows that exist for one code only are shown for that code only (the hu/bw thickness row is ECP-only in the engine).
     if (state.designCode == "ECP") {
         resultsMap.put("Thickness check bw >= hu/10", if (res.safetyChecks.none { it.name.startsWith("Thickness (hu/bw") }) (if (res.unassessed.any { it.startsWith("Wall thickness") }) "NOT ASSESSED (hu not entered)" else "n/a") else if (res.slendernessOk) "PASS" else "FAIL")
         resultsMap.put("hu / bw", (if (res.slendernessRatio > 0.0) String.format("%.1f", res.slendernessRatio) else "-"))
@@ -379,7 +379,7 @@ class ShearWallViewModel @Inject constructor(
     fun exportToPdf(context: Context, onComplete: (File?) -> Unit) {
         if (blockIfStale()) { pendingDrawingBitmap = null; onComplete(null); return }
         val live = _uiState.value
-        val state = live.calcSnapshot!!   // every printed input comes from the calculated snapshot
+        val state = live.calcSnapshot!!   // every input shown comes from the calculated snapshot
         val res = live.result ?: return
 
         _uiState.update { it.copy(isExporting = true) }
