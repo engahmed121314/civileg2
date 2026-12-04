@@ -103,8 +103,13 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
         val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
         val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
-        val designEccentricity = max(eccentricity, if (eccentricity > 0) minEccentricity else 0.0)
         val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
+        // The eccentricity the diagram is actually built at: the design moment over Pu. With no moment entered the
+        // design moment is Pu x e_min, so the used value is e_min - the old expression kept 0.0 there, and the P-M
+        // note printed "e=0.0 mm" beside a 21.2 kN.m moment. At Pu = 0 there is no eccentricity to report at all.
+        val designEccentricityMm = if (Pu > 0) designMoment / Pu else minEccentricity
+        val designEccentricityText =
+            if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
             codeNotes.add("ECP 203-2025 Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
@@ -162,7 +167,7 @@ class ECPColumn : ColumnDesign {
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnEn(warn, "Minimum reinforcement governs")
         }
-        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${"%.1f".format(designEccentricity)} mm): required As = ${"%.0f".format(requiredSteelArea)} mm2")
+        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
@@ -232,7 +237,7 @@ class ECPColumn : ColumnDesign {
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MAX)
         codeNotes.add(CodeReference.ECP.COLUMN_COVER)
         codeNotes.add("Cover: ${getMinCover()}mm minimum")
-        codeNotes.add("Strain-compatibility P-M check (screening, clause not verified): ${if (pmSafe) "within" else "outside"} the diagram at e=${"%.1f".format(maxOf(designEccentricity, minEccentricity))}mm")
+        codeNotes.add("Strain-compatibility P-M check (screening, clause not verified): ${if (pmSafe) "within" else "outside"} the diagram at e=${"%.1f".format(maxOf(designEccentricityMm, minEccentricity))}mm")
         
         return ReinforcementResult(
             astRequired = requiredSteelArea,
