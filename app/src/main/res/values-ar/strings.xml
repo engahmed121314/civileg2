@@ -3181,7 +3181,7 @@
     <string name="hordi_bond_label">نوع سطح السيخ / الالتصاق</string>
     <string name="hordi_bond_deformed">حديد عالي المقاومة (مضلع)</string>
     <string name="hordi_bond_plain">حديد أملس</string>
-    <string name="hordi_bond_unknown">غير محدد - تقدير فقط</string>
+    <string name="hordi_bond_unknown">غير محدد</string>
     <string name="hordi_support_label">حالة الارتكاز (فحص الترخيم)</string>
     <string name="hordi_support_unspecified">غير محدد</string>
     <string name="hordi_support_simple">بسيط الارتكاز</string>

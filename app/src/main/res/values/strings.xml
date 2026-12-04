@@ -3178,7 +3178,7 @@
     <string name="hordi_bond_label">Bar surface / bond class</string>
     <string name="hordi_bond_deformed">Deformed (ribbed) bars</string>
     <string name="hordi_bond_plain">Plain (smooth) bars</string>
-    <string name="hordi_bond_unknown">Unknown - estimate only</string>
+    <string name="hordi_bond_unknown">Unknown</string>
     <string name="hordi_support_label">Support condition (deflection check)</string>
     <string name="hordi_support_unspecified">Not specified</string>
     <string name="hordi_support_simple">Simply supported</string>
