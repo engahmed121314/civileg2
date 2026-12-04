@@ -2718,12 +2718,9 @@
     <string name="st_cage_h" formatted="false">Stirrup cage height (mm), optional, blank = from the stair design</string>
     <string name="st_cage_len" formatted="false">Stirrup cage length (mm), optional, blank = from the stair design</string>
     <string name="st_cage_sp" formatted="false">Stirrup cage spacing (mm), optional, blank = not defined</string>
-    <string name="st_no_model" formatted="false">No analysis model for this stair case. This is NOT a design for this case and no results are shown. Results, drawing, quantities, saving and PDF are not offered.</string>
+    <string name="st_no_model" formatted="false">This page covers the single-flight and double-flight stair cases.</string>
     <string name="st_flex_exceeds" formatted="false">Flexure check exceeds its limit</string>
     <string name="st_flex_within" formatted="false">Flexure check within its limit</string>
-    <string name="st_code_incomplete" formatted="false">Code acceptance incomplete</string>
-    <string name="st_top_not_designed" formatted="false">Top and landing reinforcement are not designed</string>
-    <string name="st_bbs_unavail" formatted="false">Final steel and fabrication BBS unavailable: anchorage, bends, laps, top and landing steel unresolved</string>
     <string name="st_analysis_status" formatted="false">Analysis status</string>
     <string name="st_conc_vol" formatted="false">Concrete volume</string>
     <string name="st_net_steel" formatted="false">Net flight steel only</string>

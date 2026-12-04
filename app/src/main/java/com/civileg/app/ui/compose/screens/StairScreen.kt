@@ -402,14 +402,11 @@ fun StairScreen(
                 if (!designUsable) {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEA)),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.1f)),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(
-                                    stringResource(R.string.st_no_model),
-                                    color = Color(0xFFC62828), fontWeight = FontWeight.Bold
-                                )
+                                AppText(stringResource(R.string.st_no_model))
                             }
                         }
                     }
@@ -498,7 +495,6 @@ fun StairScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            AppText(stringResource(R.string.st_code_incomplete), color = MaterialTheme.colorScheme.error)
                             ResultRow(stringResource(R.string.st_analysis_status), stringResource(when (res.analysisStatus) {
                                 com.civileg.app.domain.calculations.base.StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> R.string.st_status_model
                                 com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> R.string.st_status_fallback
@@ -511,14 +507,12 @@ fun StairScreen(
                             }))
                             AppText(stringResource(R.string.st_reference_label))
                             AppText(stringResource(R.string.st_bar_class_undeclared))
-                            AppText(stringResource(R.string.st_top_not_designed))
                             if (designUsable) {
                             ResultRow(stringResource(R.string.stair_slab_thickness), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
                             ResultRow(stringResource(R.string.stair_distribution_reinforcement), res.distributionReinforcement.barString)
                             ResultRow("Mu", "${"%.1f".format(res.mu)} kN.m")
                             ResultRow(stringResource(R.string.st_conc_vol), "${"%.3f".format(res.concreteVolume)} m³")
-                            AppText(stringResource(R.string.st_bbs_unavail))
                             ResultRow(stringResource(R.string.st_net_steel), "${"%.1f".format(res.steelWeight)} kg")
                             ResultRow(stringResource(R.string.st_partial_cost), if (res.cost > 0.0) "${"%.2f".format(res.cost)}" else stringResource(R.string.boq_not_priced))
                             }

@@ -2721,12 +2721,9 @@
     <string name="st_cage_h" formatted="false">ارتفاع قفص الكانات (مم)، اختياري، فارغ = من تصميم الدرج</string>
     <string name="st_cage_len" formatted="false">طول قفص الكانات (مم)، اختياري، فارغ = من تصميم الدرج</string>
     <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري، فارغ = غير محدد</string>
-    <string name="st_no_model" formatted="false">لا يوجد نموذج تحليل لهذه الحالة. هذه ليست تصميمًا لهذه الحالة ولا تُعرض نتائج، والنتائج والرسم والكميات والحفظ وPDF غير متاحة.</string>
+    <string name="st_no_model" formatted="false">تغطي هذه الصفحة القلبة الواحدة والقلبتين.</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
     <string name="st_flex_within" formatted="false">فحص الانحناء ضمن حده</string>
-    <string name="st_code_incomplete" formatted="false">قبول التصميم وفق الكود غير مكتمل</string>
-    <string name="st_top_not_designed" formatted="false">تسليح البسطة والحديد العلوي غير مُصمَّمين</string>
-    <string name="st_bbs_unavail" formatted="false">الحديد النهائي وجدول القص والثني غير متاحين: التثبيت والثنيات والوصلات والحديد العلوي وحديد البسطة غير محسومة</string>
     <string name="st_analysis_status" formatted="false">حالة التحليل</string>
     <string name="st_conc_vol" formatted="false">حجم الخرسانة</string>
     <string name="st_net_steel" formatted="false">حديد الدرجة الصافي فقط</string>
