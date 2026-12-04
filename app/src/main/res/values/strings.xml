@@ -3552,4 +3552,18 @@
     <string name="site_n_no_swell">Swell not entered: no loose volume shown.</string>
     <string name="site_n_no_structure">Volume of work inside the excavation not entered: no backfill shown.</string>
     <string name="site_n_no_ratio">Loose-to-compacted ratio not entered: backfill shown compacted only.</string>
+    <string name="site_f_footprint">Length and width must be greater than zero</string>
+    <string name="site_f_working_neg">Working space cannot be negative</string>
+    <string name="site_f_slope_neg">Side slope cannot be negative</string>
+    <string name="site_f_cell">Cell size must be greater than zero</string>
+    <string name="site_f_swell_neg">Swell cannot be negative</string>
+    <string name="site_f_ratio">Loose-to-compacted ratio must be at least 1</string>
+    <string name="site_f_structure_neg">Volume of work inside the excavation cannot be negative</string>
+    <string name="site_f_cells">Too many grid cells for this area</string>
+    <string name="site_f_ground_at">Ground level is not known at x %1$s, y %2$s</string>
+    <string name="site_f_ground_edges">Ground level is not known along the excavation edges</string>
+    <string name="site_f_ground_corners">Ground level is not known at the excavation corners</string>
+    <string name="site_n_cells">Cut summed over %1$d grid cells of about %2$s x %3$s m.</string>
+    <string name="site_n_slope_method">Side slope volume uses the flat-ground wedge formulas.</string>
+    <string name="site_n_fill">Ground is below formation level in part of the area: %1$s m3 of fill, not counted as backfill.</string>
 </resources>

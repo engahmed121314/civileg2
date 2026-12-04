@@ -52,12 +52,22 @@ data class EarthworksResult(
     val backfillLooseM3: Double?,
     /** Loose excavated soil minus loose backfill, if the excavated soil is reused. Negative means soil must be brought in. */
     val surplusLooseM3: Double?,
-    val notes: List<String>
+    val notes: List<EarthworksNote>
 )
+
+enum class FailCode {
+    FOOTPRINT_NOT_POSITIVE, WORKING_SPACE_NEGATIVE, SLOPE_NEGATIVE, CELL_NOT_POSITIVE, SWELL_NEGATIVE,
+    RATIO_BELOW_ONE, STRUCTURE_NEGATIVE, TOO_MANY_CELLS, GROUND_UNKNOWN_AT, GROUND_UNKNOWN_EDGES, GROUND_UNKNOWN_CORNERS
+}
+
+/** A note about how the result was reached. Text lives in string resources, not here. */
+enum class NoteCode { CELLS, SLOPE_METHOD, FILL_BELOW_FORMATION }
+data class EarthworksNote(val code: NoteCode, val a: Double = 0.0, val b: Double = 0.0, val c: Double = 0.0)
 
 sealed class EarthworksOutcome {
     data class Ok(val result: EarthworksResult) : EarthworksOutcome()
-    data class Failed(val reason: String) : EarthworksOutcome()
+    /** [code] says what failed; the screen turns it into Arabic or English text. [a] and [b] carry numbers such as x and y. */
+    data class Failed(val code: FailCode, val a: Double = 0.0, val b: Double = 0.0) : EarthworksOutcome()
 }
 
 /**
@@ -75,16 +85,16 @@ object EarthworksEngine {
 
     fun compute(ground: GroundSurface, input: EarthworksInput): EarthworksOutcome {
         val fp = input.footprint
-        if (!(fp.lengthX > 0.0) || !(fp.widthY > 0.0)) return EarthworksOutcome.Failed("Footprint length and width must be greater than zero")
-        if (!(input.workingSpace >= 0.0)) return EarthworksOutcome.Failed("Working space cannot be negative")
-        if (!(input.sideSlopeHPerV >= 0.0)) return EarthworksOutcome.Failed("Side slope cannot be negative")
-        if (!(input.cellSize > 0.0)) return EarthworksOutcome.Failed("Cell size must be greater than zero")
+        if (!(fp.lengthX > 0.0) || !(fp.widthY > 0.0)) return EarthworksOutcome.Failed(FailCode.FOOTPRINT_NOT_POSITIVE)
+        if (!(input.workingSpace >= 0.0)) return EarthworksOutcome.Failed(FailCode.WORKING_SPACE_NEGATIVE)
+        if (!(input.sideSlopeHPerV >= 0.0)) return EarthworksOutcome.Failed(FailCode.SLOPE_NEGATIVE)
+        if (!(input.cellSize > 0.0)) return EarthworksOutcome.Failed(FailCode.CELL_NOT_POSITIVE)
         val swell = input.swellFraction
         val ratio = input.looseToCompactedRatio
         val structure = input.structureInExcavationM3
-        if (swell != null && !(swell >= 0.0)) return EarthworksOutcome.Failed("Swell cannot be negative")
-        if (ratio != null && !(ratio >= 1.0)) return EarthworksOutcome.Failed("Loose-to-compacted ratio must be at least 1")
-        if (structure != null && !(structure >= 0.0)) return EarthworksOutcome.Failed("Structure volume cannot be negative")
+        if (swell != null && !(swell >= 0.0)) return EarthworksOutcome.Failed(FailCode.SWELL_NEGATIVE)
+        if (ratio != null && !(ratio >= 1.0)) return EarthworksOutcome.Failed(FailCode.RATIO_BELOW_ONE)
+        if (structure != null && !(structure >= 0.0)) return EarthworksOutcome.Failed(FailCode.STRUCTURE_NEGATIVE)
 
         val halfL = fp.lengthX / 2 + input.workingSpace
         val halfW = fp.widthY / 2 + input.workingSpace
@@ -95,7 +105,7 @@ object EarthworksEngine {
         val nx = max(1, ceil(length / input.cellSize).toInt())
         val ny = max(1, ceil(width / input.cellSize).toInt())
         if (nx.toLong() * ny > 4_000_000L) {
-            return EarthworksOutcome.Failed("Cell size is too small for this area (over 4 million cells). Use a larger cell size.")
+            return EarthworksOutcome.Failed(FailCode.TOO_MANY_CELLS)
         }
         val dx = length / nx
         val dy = width / ny
@@ -110,8 +120,7 @@ object EarthworksEngine {
             val cx = x0 + (i + 0.5) * dx
             for (j in 0 until ny) {
                 val cy = y0 + (j + 0.5) * dy
-                val g = ground.levelAt(cx, cy) ?: return EarthworksOutcome.Failed(
-                    "The ground is not known at x ${fmt(cx)}, y ${fmt(cy)}, so the excavation area is not covered")
+                val g = ground.levelAt(cx, cy) ?: return EarthworksOutcome.Failed(FailCode.GROUND_UNKNOWN_AT, cx, cy)
                 val d = g - input.formationLevel
                 if (d > 0) cut += d * cellArea else fill += -d * cellArea
                 if (d < minD) minD = d
@@ -142,11 +151,11 @@ object EarthworksEngine {
                 edgeWedge(xa, ya, xb, ya), edgeWedge(xb, ya, xb, yb),
                 edgeWedge(xb, yb, xa, yb), edgeWedge(xa, yb, xa, ya)
             )
-            if (edges.any { it == null }) return EarthworksOutcome.Failed("The ground is not known along the edges of the excavation")
+            if (edges.any { it == null }) return EarthworksOutcome.Failed(FailCode.GROUND_UNKNOWN_EDGES)
             for (e in edges) wedges += e!!
             val corners = listOf(Pair(xa, ya), Pair(xb, ya), Pair(xb, yb), Pair(xa, yb))
             for (c in corners) {
-                val g = ground.levelAt(c.first, c.second) ?: return EarthworksOutcome.Failed("The ground is not known at the corners of the excavation")
+                val g = ground.levelAt(c.first, c.second) ?: return EarthworksOutcome.Failed(FailCode.GROUND_UNKNOWN_CORNERS)
                 val d = max(0.0, g - input.formationLevel)
                 wedges += m * m * d * d * d / 3.0
             }
@@ -158,14 +167,10 @@ object EarthworksEngine {
         val backfillLoose = if (backfillCompacted != null && ratio != null) backfillCompacted * ratio else null
         val surplus = if (loose != null && backfillLoose != null) loose - backfillLoose else null
 
-        val notes = ArrayList<String>()
-        notes.add("Ground: ${ground.description}.")
-        notes.add("Cut is summed over $cells grid cells of about ${fmt(dx)} x ${fmt(dy)} m.")
-        if (m > 0.0) notes.add("Side slopes use the flat-ground wedge formulas with the ground level sampled along each edge.")
-        if (fill > 0.0) notes.add("Ground is below the formation level in part of the area: ${fmt(fill)} m3 of fill is needed to reach formation. It is not counted as backfill.")
-        if (loose == null) notes.add("Swell was not entered, so no loose volume is shown.")
-        if (backfillCompacted == null) notes.add("Volume of work inside the excavation was not entered, so no backfill is shown.")
-        else if (backfillLoose == null) notes.add("Loose-to-compacted ratio was not entered, so backfill is shown compacted only.")
+        val notes = ArrayList<EarthworksNote>()
+        notes.add(EarthworksNote(NoteCode.CELLS, cells.toDouble(), dx, dy))
+        if (m > 0.0) notes.add(EarthworksNote(NoteCode.SLOPE_METHOD))
+        if (fill > 0.0) notes.add(EarthworksNote(NoteCode.FILL_BELOW_FORMATION, fill))
 
         return EarthworksOutcome.Ok(
             EarthworksResult(
@@ -186,6 +191,4 @@ object EarthworksEngine {
             )
         )
     }
-
-    private fun fmt(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)
 }

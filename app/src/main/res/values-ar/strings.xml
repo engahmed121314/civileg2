@@ -3559,4 +3559,18 @@
     <string name="site_n_no_swell">لم يُدخل الانتفاش: لا يوجد حجم سائب.</string>
     <string name="site_n_no_structure">لم يُدخل حجم الأعمال داخل الحفر: لا يوجد ردم.</string>
     <string name="site_n_no_ratio">لم تُدخل نسبة سائب إلى مدموك: الردم مدموك فقط.</string>
+    <string name="site_f_footprint">الطول والعرض يجب أن يكونا أكبر من صفر</string>
+    <string name="site_f_working_neg">مسافة العمل لا يمكن أن تكون سالبة</string>
+    <string name="site_f_slope_neg">ميل الجوانب لا يمكن أن يكون سالبًا</string>
+    <string name="site_f_cell">حجم الخلية يجب أن يكون أكبر من صفر</string>
+    <string name="site_f_swell_neg">الانتفاش لا يمكن أن يكون سالبًا</string>
+    <string name="site_f_ratio">نسبة سائب إلى مدموك يجب ألا تقل عن 1</string>
+    <string name="site_f_structure_neg">حجم الأعمال داخل الحفر لا يمكن أن يكون سالبًا</string>
+    <string name="site_f_cells">عدد الخلايا كبير جدًا لهذه المساحة</string>
+    <string name="site_f_ground_at">منسوب الأرض غير معروف عند x %1$s و y %2$s</string>
+    <string name="site_f_ground_edges">منسوب الأرض غير معروف على حواف الحفر</string>
+    <string name="site_f_ground_corners">منسوب الأرض غير معروف عند أركان الحفر</string>
+    <string name="site_n_cells">الحفر محسوب على %1$d خلية، حجم الخلية حوالي %2$s × %3$s م.</string>
+    <string name="site_n_slope_method">حجم ميل الجوانب محسوب بمعادلات الأوتاد للأرض المستوية.</string>
+    <string name="site_n_fill">الأرض أقل من منسوب التأسيس في جزء من المساحة: %1$s م٣ ردم لا يُحسب ضمن الردم.</string>
 </resources>

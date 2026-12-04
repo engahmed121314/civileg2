@@ -19,6 +19,8 @@ import com.civileg.app.db.ProjectSite
 import com.civileg.app.domain.site.EarthworksInput
 import com.civileg.app.domain.site.EarthworksOutcome
 import com.civileg.app.domain.site.EarthworksResult
+import com.civileg.app.domain.site.FailCode
+import com.civileg.app.domain.site.NoteCode
 import com.civileg.app.domain.site.EarthworksEngine
 import com.civileg.app.domain.site.FlatGround
 import com.civileg.app.domain.site.FootprintRect
@@ -200,13 +202,28 @@ fun ProjectSiteScreen(
             if (depthMissing) AppText(stringResource(R.string.site_depth_missing), color = MaterialTheme.colorScheme.error)
             if (saved) AppText(stringResource(R.string.site_saved), color = MaterialTheme.colorScheme.primary)
             when (val o = outcome) {
-                is EarthworksOutcome.Failed -> AppText(o.reason, color = MaterialTheme.colorScheme.error)
+                is EarthworksOutcome.Failed -> AppText(failText(o), color = MaterialTheme.colorScheme.error)
                 is EarthworksOutcome.Ok -> SiteResultCard(o.result)
                 null -> {}
             }
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+@Composable
+private fun failText(f: EarthworksOutcome.Failed): String = when (f.code) {
+    FailCode.FOOTPRINT_NOT_POSITIVE -> stringResource(R.string.site_f_footprint)
+    FailCode.WORKING_SPACE_NEGATIVE -> stringResource(R.string.site_f_working_neg)
+    FailCode.SLOPE_NEGATIVE -> stringResource(R.string.site_f_slope_neg)
+    FailCode.CELL_NOT_POSITIVE -> stringResource(R.string.site_f_cell)
+    FailCode.SWELL_NEGATIVE -> stringResource(R.string.site_f_swell_neg)
+    FailCode.RATIO_BELOW_ONE -> stringResource(R.string.site_f_ratio)
+    FailCode.STRUCTURE_NEGATIVE -> stringResource(R.string.site_f_structure_neg)
+    FailCode.TOO_MANY_CELLS -> stringResource(R.string.site_f_cells)
+    FailCode.GROUND_UNKNOWN_AT -> stringResource(R.string.site_f_ground_at, fmt(f.a), fmt(f.b))
+    FailCode.GROUND_UNKNOWN_EDGES -> stringResource(R.string.site_f_ground_edges)
+    FailCode.GROUND_UNKNOWN_CORNERS -> stringResource(R.string.site_f_ground_corners)
 }
 
 @Composable
@@ -241,6 +258,13 @@ private fun SiteResultCard(r: EarthworksResult) {
             r.backfillCompactedM3?.let { SiteRow(stringResource(R.string.site_r_backfill), fmt(it) + " m\u00B3") }
             r.backfillLooseM3?.let { SiteRow(stringResource(R.string.site_r_backfill_loose), fmt(it) + " m\u00B3") }
             r.surplusLooseM3?.let { SiteRow(stringResource(R.string.site_r_surplus), fmt(it) + " m\u00B3") }
+            r.notes.forEach { n ->
+                when (n.code) {
+                    NoteCode.CELLS -> AppText(stringResource(R.string.site_n_cells, n.a.toInt(), fmt(n.b), fmt(n.c)), style = MaterialTheme.typography.bodySmall)
+                    NoteCode.SLOPE_METHOD -> AppText(stringResource(R.string.site_n_slope_method), style = MaterialTheme.typography.bodySmall)
+                    NoteCode.FILL_BELOW_FORMATION -> AppText(stringResource(R.string.site_n_fill, fmt(n.a)), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (r.looseExcavationM3 == null) AppText(stringResource(R.string.site_n_no_swell), style = MaterialTheme.typography.bodySmall)
             if (r.backfillCompactedM3 == null) AppText(stringResource(R.string.site_n_no_structure), style = MaterialTheme.typography.bodySmall)
             else if (r.backfillLooseM3 == null) AppText(stringResource(R.string.site_n_no_ratio), style = MaterialTheme.typography.bodySmall)
