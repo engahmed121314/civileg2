@@ -252,7 +252,11 @@ class ExportManager(private val context: Context) {
         openPdfOnComplete: Boolean = false,
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** Failure reasons printed under the PDF safety banner, EN only (the PDF is EN-only, ADR-005/009). */
+        warnings: List<String> = emptyList(),
+        /** Qualification notes printed under the PDF safety checks table, EN only. */
+        notes: List<String> = emptyList()
     ): ExportBundle {
         val pdfFile = try {
             ProfessionalEnglishPdfReporter.generateReportLegacy(
@@ -271,6 +275,8 @@ class ExportManager(private val context: Context) {
                 incompleteReview = incompleteReview,
                 includeDiagnosticDrawing=includeDiagnosticDrawing,
                 assessmentPending = assessmentPending,
+                warnings = warnings,
+                notes = notes,
                 bbsRows = bbsEntries.map { entry ->
                     ProfessionalEnglishPdfReporter.BbsRow(
                         memberMark = entry.memberMark,

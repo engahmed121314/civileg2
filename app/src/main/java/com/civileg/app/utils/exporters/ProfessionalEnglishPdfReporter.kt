@@ -682,10 +682,11 @@ object ProfessionalEnglishPdfReporter {
             else -> "STATUS: UNSAFE - Design Review Required"
         }
 
-    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification") {
-        document.add(sectionTitle(heading))
-        document.add(separator())
-
+    private fun addSafetyChecks(document: Document, safetyChecks: List<SafetyCheck>, isSafe: Boolean, assessmentPending: Boolean = false, heading: String = "4. Safety Verification",
+                                /** Failure reasons for this section, EN only (the PDF is EN-only, ADR-005/009). Printed under the status banner. */
+                                warnings: List<String> = emptyList(),
+                                /** Qualification notes for this section, EN only. Printed under the checks table. */
+                                notes: List<String> = emptyList()) {
         // Status Banner: one helper decides, a listed failed check outranks pending and safe.
         val statusText = statusBannerText(safetyChecks, isSafe, assessmentPending)
         val statusColor = when (statusBannerKind(safetyChecks, isSafe, assessmentPending)) { "PENDING" -> SECONDARY; "SAFE" -> SUCCESS; else -> ERROR }
@@ -693,8 +694,23 @@ object ProfessionalEnglishPdfReporter {
             .setTextAlignment(TextAlignment.CENTER)
             .setPadding(8f)
             .setBorder(com.itextpdf.layout.borders.SolidBorder(statusColor, 2f))
-        document.add(banner)
+
+        // Heading, rule and banner go in as one block. keepWithNext cannot do this: the layout engine holds a single
+        // element until the next one arrives, so the heading binds only to the rule that follows it, both fit, and the
+        // heading is committed to the page before the banner is ever considered. A kept-together block is laid out as
+        // a unit and moves whole when it does not fit, which is what stops the heading sitting alone at a page foot.
+        val lead = Div().setKeepTogether(true)
+        lead.add(sectionTitle(heading))
+        lead.add(separator())
+        lead.add(banner)
+        document.add(lead)
         document.add(emptyLine())
+
+        // Failure reasons sit directly under the banner: they are what the banner's verdict is about.
+        warnings.forEach { warning ->
+            document.add(Paragraph().add(text("• $warning", createPdfFont(), 9f, WARNING))
+                .setMarginTop(0f).setMarginBottom(2f))
+        }
 
         if (safetyChecks.isNotEmpty()) {
             val table = Table(UnitValue.createPercentArray(floatArrayOf(35f, 18f, 18f, 10f, 19f))).useAllAvailableWidth()
@@ -737,6 +753,11 @@ object ProfessionalEnglishPdfReporter {
                 table.addCell(statusCell)
             }
             document.add(table)
+        }
+        // Qualification notes come after the numbers they qualify.
+        notes.forEach { note ->
+            document.add(Paragraph().add(text(note, createPdfFont(), 8f, SECONDARY))
+                .setMarginTop(2f).setMarginBottom(0f))
         }
         // A spacer paragraph here spilled onto a new page when the table ended at the page bottom, and the page break
         // before the drawing then left a blank page. A bottom margin cannot spill.
@@ -926,7 +947,11 @@ object ProfessionalEnglishPdfReporter {
         bbsRows: List<BbsRow> = emptyList(),
         boqRows: List<BoqRow> = emptyList(),
         config: ReportConfig = ReportConfig(),
-        outputPath: String
+        outputPath: String,
+        /** Failure reasons printed under the safety banner, EN only (the PDF is EN-only, ADR-005/009). */
+        warnings: List<String> = emptyList(),
+        /** Qualification notes printed under the safety checks table, EN only. */
+        notes: List<String> = emptyList()
     ): File? {
         return try {
             val (pdfDoc, document, _) = createDocument(outputPath)
@@ -958,10 +983,10 @@ object ProfessionalEnglishPdfReporter {
                 document.add(Paragraph("Required design, serviceability and detailing checks remain incomplete. Engine PASS/FAIL is not engineering approval."))
                 // A real failed check must never disappear behind the incomplete label: list the checks with the UNSAFE banner.
                 if (safetyChecks.any { !it.passed && !it.notAssessed && !it.informational }) {
-                    addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks")
+                    addSafetyChecks(document, safetyChecks, false, false, "4.1 Failed Safety Checks", warnings = warnings, notes = notes)
                 }
             } else {
-                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending)
+                addSafetyChecks(document, safetyChecks, isSafe, config.assessmentPending, warnings = warnings, notes = notes)
             }
 
             // 6. Engineering Drawing
@@ -1034,7 +1059,11 @@ object ProfessionalEnglishPdfReporter {
         bbsNotes: List<String> = emptyList(),
         incompleteReview: Boolean = false,
         includeDiagnosticDrawing: Boolean = false,
-        assessmentPending: Boolean = false
+        assessmentPending: Boolean = false,
+        /** Failure reasons printed under the safety banner, EN only (the PDF is EN-only, ADR-005/009). */
+        warnings: List<String> = emptyList(),
+        /** Qualification notes printed under the safety checks table, EN only. */
+        notes: List<String> = emptyList()
     ): File? {
         val convertedChecks = safetyChecks.map {
             SafetyCheck(it.name, it.calculated, it.limit, it.unit, it.passed, it.reference, it.notAssessed, it.informational)
@@ -1074,7 +1103,9 @@ object ProfessionalEnglishPdfReporter {
             bbsRows = bbsRows,
             boqRows = boqRows,
             config = ReportConfig(incompleteReview = incompleteReview, includeDiagnosticDrawing=includeDiagnosticDrawing, assessmentPending = assessmentPending, bbsNotes = bbsNotes),
-            outputPath = outputPath
+            outputPath = outputPath,
+            warnings = warnings,
+            notes = notes
         )
     }
 
