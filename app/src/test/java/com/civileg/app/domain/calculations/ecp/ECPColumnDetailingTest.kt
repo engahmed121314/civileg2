@@ -50,6 +50,9 @@ class ECPColumnDetailingTest {
         // not the 0.0 mm the entered moment alone would suggest.
         assertTrue(r.codeNotes.any { it.contains("design moment 2.0 kN.m (e=20.0 mm)") })
         assertTrue("no e = 0.0 mm beside a Pu x e_min moment", r.codeNotes.none { it.contains("(e=0.0 mm)") })
+        // The screening note states what was computed; it must not carry a "clause not verified" qualifier.
+        assertTrue(r.codeNotes.any { it.contains("Strain-compatibility P-M check at e=20.0mm: ") })
+        assertTrue("no 'clause not verified' wording in the column notes", r.codeNotes.none { it.contains("clause not verified") })
     }
 
     // Pu = 0 with a moment: pure bending, where no eccentricity exists. The note says so instead of printing a stand-in.

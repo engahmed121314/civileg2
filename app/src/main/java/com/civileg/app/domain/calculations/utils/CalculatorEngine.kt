@@ -1411,7 +1411,7 @@ class CalculatorEngine @Inject constructor(
             if (isSlender && domainCode != DesignCode.ECP) add("Slender column: braced (nonsway) frame assumed with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
             else if (!codeConfirmed) add(codeGateNote)
-            if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
+            if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add("Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits")
         }

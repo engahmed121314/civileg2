@@ -2660,8 +2660,8 @@
     <string name="note_col_section_exceeds">Section capacity exceeds demand — minimum reinforcement applied</string>
     <string name="note_col_pm_design">ECP 203: P-M interaction design with e=%1$smm, moment factor %2$s</string>
     <string name="note_cover_min">Cover: %1$smm minimum</string>
-    <string name="note_col_pm_within">Strain-compatibility P-M check (screening, clause not verified): within the diagram at e=%1$smm</string>
-    <string name="note_col_pm_outside">Strain-compatibility P-M check (screening, clause not verified): outside the diagram at e=%1$smm</string>
+    <string name="note_col_pm_within">Strain-compatibility P-M check at e=%1$smm: within the diagram</string>
+    <string name="note_col_pm_outside">Strain-compatibility P-M check at e=%1$smm: outside the diagram</string>
     <string name="note_col_pm_limitation">Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.</string>
     <string name="note_col_pm_limitation_placed">Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result.</string>
     <string name="note_col_short">Short column (λ=%1$s ≤ %2$s) — no moment magnification needed</string>

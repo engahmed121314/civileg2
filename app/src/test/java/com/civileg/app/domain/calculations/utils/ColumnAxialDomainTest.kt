@@ -24,6 +24,7 @@ class ColumnAxialDomainTest {
         assertFalse(r.confirmedSafe)
         assertTrue(r.warnings.any { it.contains("Eq 4-12-a covers") && it.contains("no axial capacity is derived") })
         assertTrue("no NOT ASSESSED wording on the page", r.warnings.none { it.contains("NOT ASSESSED") })
+        assertTrue("no 'not assessed' wording on the page", r.warnings.none { it.contains("not assessed", ignoreCase = true) })
     }
 
     @Test
