@@ -451,7 +451,7 @@ fun StairScreen(
                                         AppText(
                                             when (cardState) {
                                                 com.civileg.app.domain.calculations.base.FlexureCardState.EXCEEDS_LIMIT -> stringResource(R.string.st_flex_exceeds)
-                                                com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> stringResource(R.string.design_caution)
+                                                com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> stringResource(R.string.chk_st_flexure)
                                                 else -> stringResource(R.string.st_flex_within)
                                             },
                                             fontWeight = FontWeight.Bold,
@@ -495,18 +495,13 @@ fun StairScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            ResultRow(stringResource(R.string.st_analysis_status), stringResource(when (res.analysisStatus) {
-                                com.civileg.app.domain.calculations.base.StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> R.string.st_status_model
-                                com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> R.string.st_status_fallback
-                                com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE -> R.string.st_status_unsupported
-                            }))
-                            ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
-                                StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
-                                StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
-                                StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
-                            }))
-                            AppText(stringResource(R.string.st_reference_label))
-                            AppText(stringResource(R.string.st_bar_class_undeclared))
+                            if (res.supportCondition != StairSupportCondition.UNSPECIFIED) {
+                                ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
+                                    StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
+                                    StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
+                                    StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
+                                }))
+                            }
                             if (designUsable) {
                             ResultRow(stringResource(R.string.stair_slab_thickness), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
@@ -514,7 +509,7 @@ fun StairScreen(
                             ResultRow("Mu", "${"%.1f".format(res.mu)} kN.m")
                             ResultRow(stringResource(R.string.st_conc_vol), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.st_net_steel), "${"%.1f".format(res.steelWeight)} kg")
-                            ResultRow(stringResource(R.string.st_partial_cost), if (res.cost > 0.0) "${"%.2f".format(res.cost)}" else stringResource(R.string.boq_not_priced))
+                            if (res.cost > 0.0) ResultRow(stringResource(R.string.st_partial_cost), "${"%.2f".format(res.cost)}")
                             }
                         }
                     }
@@ -1193,7 +1188,6 @@ private fun StairReinforcementDrawing(res: CalculatorEngine.StairResult, modifie
 private fun StairFormulasCard(result:CalculatorEngine.StairResult) {
     Card(modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.3f))) {
         Column(modifier=Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.st_trace_only))
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 result.calculationSteps.forEach { step ->
                     FormulaItem("${step.stepNumber}. ${step.formula}")
@@ -1264,7 +1258,6 @@ private fun StairStepsArabic(res: CalculatorEngine.StairResult) {
                     AppText("${i + 1}. $title", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                     AppText(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                 }
-                AppText(stringResource(R.string.st_reference_label), modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
             }
         }
     }

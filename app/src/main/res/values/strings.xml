@@ -2721,14 +2721,12 @@
     <string name="st_no_model" formatted="false">This page covers the single-flight and double-flight stair cases.</string>
     <string name="st_flex_exceeds" formatted="false">Flexure check exceeds its limit</string>
     <string name="st_flex_within" formatted="false">Flexure check within its limit</string>
-    <string name="st_analysis_status" formatted="false">Analysis status</string>
     <string name="st_conc_vol" formatted="false">Concrete volume</string>
     <string name="st_net_steel" formatted="false">Net flight steel only</string>
     <string name="st_partial_cost" formatted="false">Partial material cost, not procurement total</string>
     <string name="st_calc_steps" formatted="false">Stair calculation steps</string>
     <string name="st_bbs_title" formatted="false">Stair bar bending schedule</string>
     <string name="st_boq_title" formatted="false">Stair bill of quantities</string>
-    <string name="st_trace_only" formatted="false">Applied calculation trace only. Selected-reference coverage incomplete.</string>
     <string name="bx_total" formatted="false">Total</string>
     <string name="chk_st_waist" formatted="false">Waist Thickness</string>
     <string name="chk_st_case_support" formatted="false">Case model support</string>
@@ -2838,11 +2836,7 @@
     <string name="steel_brace_fy" formatted="false">Brace Fy (MPa), tension check</string>
     <string name="steel_brace_fu" formatted="false">Brace Fu (MPa), tension check</string>
     <string name="steel_brace_ae" formatted="false">Brace net area Ae (mm², after bolt holes and shear lag)</string>
-    <string name="st_status_model" formatted="false">Analysis model implemented for this case</string>
     <string name="st_status_fallback" formatted="false">Conservative simply-supported fallback, restraint not verified</string>
-    <string name="st_status_unsupported" formatted="false">Unsupported case: choose Single Flight or Double Flight</string>
-    <string name="st_reference_label" formatted="false">Reference supplied: ECP 203-2025 (scanned); stair equation coverage is incomplete</string>
-    <string name="st_bar_class_undeclared" formatted="false">Not declared: fy alone does not identify the bar surface or grade</string>
     <string name="st_steel_auto" formatted="false">Steel: automatic from the calculation (tick to enter bars)</string>
     <string name="st_steel_manual" formatted="false">Steel: entered by the user, checks run on these bars</string>
     <string name="st_bot_dia" formatted="false">Bottom bar diameter (mm)</string>
