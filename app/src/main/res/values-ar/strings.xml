@@ -2671,7 +2671,7 @@
     <string name="note_col_concrete_alone">‏⁦Vu (%1$s kN)⁩ أقل من أو يساوي Vc: الخرسانة وحدها كافية</string>
     <string name="note_min_reinf_applied">طُبق الحد الأدنى للتسليح</string>
     <string name="note_reinf_exceeds_max">تحذير: التسليح يتجاوز الحد الأقصى. فكّر في زيادة أبعاد المقطع.</string>
-    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ⁦max(0.05t, 20 mm)⁩=%2$s مم. المعادلة ⁦4-12-a⁩ من ⁦ECP 203-2025⁩ لا تنطبق؛ لم تُحسب القدرة المحورية ولا الحديد المطلوب (يظهر الحد الأدنى فقط). صمم بفحص ⁦P-M⁩ كامل.</string>
+    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ⁦max(0.05t, 20 mm)⁩=%2$s مم. المعادلة ⁦4-12-a⁩ من ⁦ECP 203-2025⁩ لا تنطبق؛ يظهر الحد الأدنى للتسليح. صمم بفحص ⁦P-M⁩ كامل.</string>
     <string name="note_col_axial_ref">‏⁦ECP 203-2025⁩ البند ⁦4-2-1-3⁩ (ج)، المعادلة ⁦4-12-a⁩ (صالحة عندما ⁦e &lt;= max(0.05t, 20 mm)⁩)</string>
     <string name="note_col_rho_min_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (أ)، ص ⁦6-55⁩: ⁦ρmin⁩ = ⁦0.80%⁩ من المساحة المطلوبة وليس أقل من ⁦0.60%⁩ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
     <string name="note_col_rho_max_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (ب)، ص ⁦6-55⁩: ⁦ρmax⁩ = ⁦4%⁩ للأعمدة الوسطية و⁦5%⁩ للطرفية و⁦6%⁩ للركنية (⁦8%⁩ عند الوصلات فقط)</string>
@@ -2842,7 +2842,7 @@
     <string name="stp_slab_title">خطوات حساب البلاطة</string>
     <string name="steel_soil_bearing" formatted="false">تحمل التربة المسموح (kN/m²) - مطلوب لحجم القاعدة</string>
     <string name="steel_braced_bays" formatted="false">البحور المدعمة، مثال 1,10 (فارغ = البحور الطرفية)</string>
-    <string name="steel_brace_lateral_load" formatted="false">الحمل الجانبي H لكل بحر مدعم (kN)، فارغ = قوة الشد غير محسوبة</string>
+    <string name="steel_brace_lateral_load" formatted="false">الحمل الجانبي H لكل بحر مدعم (kN)</string>
     <string name="steel_brace_fy" formatted="false">Fy للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_fu" formatted="false">Fu للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_ae" formatted="false">المساحة الصافية Ae للشداد (mm²، بعد الفتحات وتأخر القص)</string>
