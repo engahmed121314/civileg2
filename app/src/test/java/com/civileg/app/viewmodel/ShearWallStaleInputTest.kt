@@ -31,18 +31,31 @@ class ShearWallPdfRowsTest {
         shearDepth = 3200.0)
     private val ordinary = ecpInput.copy(wallType = com.civileg.app.domain.WallType.ORDINARY, shearDepth = null)
 
-    @Test fun ecpHasThicknessHuAndDepthRows() {
+    @Test fun ecpWithoutHuHasNoThicknessRow() {
+        // The thickness row comes from the bw >= hu/10 check, so it prints only when hu was entered.
         val st = ShearWallUiState(designCode = "ECP", shearDepth = "3200")
         val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(ecpInput)
         val rows = shearWallPdfResults(st, res)
-        assertTrue(rows.containsKey("Thickness check bw >= hu/10"))
-        assertTrue(rows.containsKey("hu / bw"))
+        assertFalse(rows.containsKey("Thickness check bw >= hu/10"))
+        assertEquals("-", rows["hu / bw"])   // no hu: no ratio exists, so the row carries no figure
         val inputs = shearWallPdfInputs(st)
         assertEquals("3200 mm", inputs["Effective depth d (Eq 6-65)"])
         assertEquals("not entered", inputs["Clear storey height hu"])
         assertTrue(inputs.containsKey("f'cu"))
         assertTrue(res.safetyChecks.any { it.name.startsWith("Wall shear") })
         assertFalse(rows.containsKey("Wall shear"))   // the row comes from the check list, so no NOT ASSESSED placeholder
+    }
+
+    @Test fun ecpWithHuHasThicknessAndSlendernessRows() {
+        // hu = 3000 mm on a 300 mm wall gives hu/bw = 10.0, the 6-8-3-2 limit, so the check runs and passes.
+        val withHu = ecpInput.copy(clearHeight = 3000.0)
+        val st = ShearWallUiState(designCode = "ECP", shearDepth = "3200", clearHeight = "3000")
+        val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(withHu)
+        val rows = shearWallPdfResults(st, res)
+        assertTrue(rows.containsKey("Thickness check bw >= hu/10"))
+        assertEquals("PASS", rows["Thickness check bw >= hu/10"])
+        assertTrue(rows.containsKey("hu / bw"))
+        assertEquals("3000 mm", shearWallPdfInputs(st)["Clear storey height hu"])
     }
 
     @Test fun sbcAndAciHaveNoEcpOnlyRows() {
