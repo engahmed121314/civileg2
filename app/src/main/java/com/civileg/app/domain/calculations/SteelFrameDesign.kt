@@ -166,9 +166,11 @@ object SteelFrameDesign {
             warnings.add("القطاع المحدد يدوياً لا يحقق جميع شروط الأمان - راجع نسب الاستغلال")
         }
 
-        if (code == DesignCode.SBC) codeNotes.add("SBC 304-2018 - البند 8")
-        else if (code == DesignCode.ECP) codeNotes.add("ECP 205-2007 - البند 6")
-        else codeNotes.add("AISC 360-22 - Chapter H")
+        // One steel reference per selection, and the combined-forces basis is AISC H1 whatever the selection:
+        // the engine implements H1-1a/H1-1b, so that is what the note says.
+        if (code == DesignCode.SBC) codeNotes.add("SBC 306 - Chapter H (AISC H1 interaction, adopted basis)")
+        else if (code == DesignCode.ECP) codeNotes.add("ECP 205 - البند 6 (AISC H1 interaction, adopted basis)")
+        else codeNotes.add("AISC 360-16 - Chapter H")
 
         return SteelMemberDesignResult(
             memberId = member.id,
