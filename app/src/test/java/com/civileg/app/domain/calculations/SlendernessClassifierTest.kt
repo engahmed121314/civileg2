@@ -39,7 +39,9 @@ class SlendernessClassifierTest {
     @Test fun smallAxial_isExempt() {  // 132 kN <= 0.04 x 25 x 150000 = 150 kN
         val env = MemberForceEnvelope(1, 0.0, 0.0, 0.0, 0.0, -49.9, -132.0, "x")
         val c = SlendernessClassifier.classify(members[0], nodes, members, env, ColumnBracing.Unbraced, DesignCode.ECP)
-        assertTrue(c.exemptSmallAxial); assertNull(c.slendernessClass)
+        assertTrue(c.exemptSmallAxial)
+        // an exempt column still shows lambda and the limits it is exempted from (unbraced, see unbraced_isShortWithTheSmallerHe)
+        assertEquals(9.3, c.lambda, 1e-6); assertEquals(10.0, c.shortLimit, 1e-9); assertEquals(23.0, c.maxLimit, 1e-9)
     }
 
     @Test fun fiveMetreColumn_unbraced_isSlender() {  // Ho 5 m: alpha top = (3.125e9 / 5000) / 750000 = 0.83, clamped to 1.
