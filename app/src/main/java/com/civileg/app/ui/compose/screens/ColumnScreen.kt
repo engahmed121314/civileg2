@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.responsive.dimens
@@ -233,7 +236,9 @@ fun ColumnScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize().toggleable(value = uiState.isSeismic, role = Role.Switch, onValueChange = { viewModel.updateInputs(isSeismic = it) })
+                            .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -242,7 +247,7 @@ fun ColumnScreen(
                         }
                         Switch(
                             checked = uiState.isSeismic,
-                            onCheckedChange = { viewModel.updateInputs(isSeismic = it) }
+                            onCheckedChange = null
                         )
                     }
                 }
@@ -401,11 +406,14 @@ fun ColumnScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(value = uiState.autoOptimize, role = Role.Switch, onValueChange = { viewModel.updateAutoOptimize(it) })
+                            ) {
                                 AppText(stringResource(R.string.column_custom_rebar), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 Switch(
                                     checked = uiState.autoOptimize,
-                                    onCheckedChange = { viewModel.updateAutoOptimize(it) },
+                                    onCheckedChange = null,
                                     thumbContent = { if (uiState.autoOptimize) Icon(Icons.Default.Check, null, modifier = Modifier.size(12.dp)) }
                                 )
                             }

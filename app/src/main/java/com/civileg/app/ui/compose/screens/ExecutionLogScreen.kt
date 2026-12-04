@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -189,10 +192,10 @@ fun AddInspectionDialog(onDismiss: () -> Unit, onConfirm: (String, Boolean, Bool
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(value = comments, onValueChange = { comments = it }, label = { AppText(stringResource(R.string.exec_comments_label)) }, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = fw, onCheckedChange = { fw = it }); AppText(stringResource(R.string.exec_formwork_check)) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = rb, onCheckedChange = { rb = it }); AppText(stringResource(R.string.exec_rebar_check)) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = cv, onCheckedChange = { cv = it }); AppText(stringResource(R.string.exec_cover_check)) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = cl, onCheckedChange = { cl = it }); AppText(stringResource(R.string.exec_clean_check)) }
+                Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = fw, role = Role.Checkbox, onValueChange = { fw = it }), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = fw, onCheckedChange = null); AppText(stringResource(R.string.exec_formwork_check)) }
+                Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = rb, role = Role.Checkbox, onValueChange = { rb = it }), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = rb, onCheckedChange = null); AppText(stringResource(R.string.exec_rebar_check)) }
+                Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = cv, role = Role.Checkbox, onValueChange = { cv = it }), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = cv, onCheckedChange = null); AppText(stringResource(R.string.exec_cover_check)) }
+                Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = cl, role = Role.Checkbox, onValueChange = { cl = it }), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = cl, onCheckedChange = null); AppText(stringResource(R.string.exec_clean_check)) }
             }
         },
         confirmButton = {

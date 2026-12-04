@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import android.content.Context
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -209,20 +212,25 @@ fun QualityComplianceScreen() {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .minimumInteractiveComponentSize().toggleable(
+                                    value = isChecked,
+                                    role = Role.Checkbox,
+                                    onValueChange = { isCheckedNow ->
+                                        if (isCheckedNow) checked[key] = true else checked.remove(key)
+                                        prefs.edit()
+                                            .putStringSet(
+                                                "checked_keys",
+                                                checked.filterValues { it }.keys
+                                            )
+                                            .apply()
+                                    }
+                                )
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
                                 checked = isChecked,
-                                onCheckedChange = { isCheckedNow ->
-                                    if (isCheckedNow) checked[key] = true else checked.remove(key)
-                                    prefs.edit()
-                                        .putStringSet(
-                                            "checked_keys",
-                                            checked.filterValues { it }.keys
-                                        )
-                                        .apply()
-                                }
+                                onCheckedChange = null
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
