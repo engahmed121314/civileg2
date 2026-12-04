@@ -863,7 +863,7 @@ class SteelBasePlateDesign {
         val Ab = PI * boltDiameter.pow(2) / 4.0 // mm²
 
         // ==================== 4.2 حساب سعة الشد ====================
-        // C-73: φRn = φ × Fnt × Ab — AISC 360-16 Table J3.2 (printed pp.16.1-129/130),
+        // C-73: φRn = φ × Fnt × Ab — AISC 360-16 Table J3.2,
         // adopted basis (ECP 205 text not available). Anchor-rod tensile strength uses
         // Fnt = 0.75×Fu (Table J3.2 ratio: A325 620/830 ≈ 0.75, A490 780/1040 = 0.75;
         // consistent with AISC Design Guide 1 for anchor rods). Was φ × Fu × Ab —

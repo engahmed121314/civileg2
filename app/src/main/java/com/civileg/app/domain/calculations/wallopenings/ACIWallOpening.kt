@@ -4,7 +4,7 @@ import com.civileg.app.domain.calculations.base.WallOpeningDesign
 
 /**
  * Wall opening lintel per ACI 318M-14 (metric). All math lives in
- * [AciSbcWallOpeningCore]; this class only binds the ACI printed pages.
+ * [AciSbcWallOpeningCore]; this class only binds the ACI clause references.
  *
  * Citation copy: ACI 318M-14 PDF whose body was cross-verified clause by
  * clause against SBC 304-CR-18 (adopted from ACI 318-14); provenance caveat
