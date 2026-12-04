@@ -224,7 +224,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             } else {
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
-            val deepMsg = "Lintel is a deep beam (${lane.pDeepScreen}): design by strut-and-tie per 9.9.1.3 / Chapter 23 is required and is not implemented here. Verdict: NOT ASSESSED; the 9.9.2.1 dimensional check still applies and can FAIL."
+            val deepMsg = "Lintel is a deep beam (${lane.pDeepScreen}): design by strut-and-tie per 9.9.1.3 / Chapter 23 is required and is not implemented here. The 9.9.2.1 dimensional check still applies and can FAIL."
             warnList.add(if (status == WallOpeningDesign.Status.FAIL) 1 else 0, Warn(deepMsg, deepMsg))
             util = if (limitN > 0.0) vuKn * 1000.0 / limitN else Double.POSITIVE_INFINITY
         } else {
