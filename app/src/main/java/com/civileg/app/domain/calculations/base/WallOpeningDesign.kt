@@ -51,6 +51,8 @@ interface WallOpeningDesign {
         val maxStressMpa: Double = 0.0,                   // مهمل: فحص الإجهاد حُذف (لا مصدر كودي)
         val status: Status,
         val warnings: List<String> = emptyList(),
+        /** English twins of [warnings], index-parallel; every export prints these. */
+        val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),
         /** تفاصيل تصميم الكمرة العلوية والتسليح (تملؤها محركات ECP فقط حالياً). */

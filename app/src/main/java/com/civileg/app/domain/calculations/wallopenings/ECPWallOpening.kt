@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.wallopenings
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -79,7 +81,7 @@ class ECPWallOpening : WallOpeningDesign {
         val muMax: Double,
         val rho: Double,
         val ok: Boolean,
-        val notes: List<String>
+        val notes: List<Warn>
     )
 
     override fun design(inputs: WallOpeningDesign.Inputs): WallOpeningDesign.Result {
@@ -109,7 +111,7 @@ class ECPWallOpening : WallOpeningDesign {
             "Opening must fit within wall length / يجب أن تقع الفتحة داخل طول الحائط"
         )
 
-        val warnings = mutableListOf<String>()
+        val warnList = mutableListOf<Warn>()
         val steps = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
@@ -184,20 +186,20 @@ class ECPWallOpening : WallOpeningDesign {
         var util = 0.0
         val status: WallOpeningDesign.Status = when (mode) {
             "NO_SECTION" -> {
-                warnings.add("ارتفاع العتب فوق الفتحة صغير جداً (h = ${fmt(h)} مم) ولا يكفي للغطاء والكانات. زد المسافة بين الفتحة وقمة الحائط.")
+                warn(warnList, "ارتفاع العتب فوق الفتحة صغير جداً (h = ${fmt(h)} مم) ولا يكفي للغطاء والكانات. زد المسافة بين الفتحة وقمة الحائط.", "Lintel depth above the opening is too small (h = ${fmt(h)} mm) to fit the cover and the stirrups. Increase the distance between the opening and the top of the wall.")
                 WallOpeningDesign.Status.FAIL
             }
             "STRUT_AND_TIE" -> {
-                warnings.add("Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-7-2 و6-3-2-3) وهو غير منفذ هنا. الحكم: غير مُقيّم، زد ارتفاع العتب أو صمم بنموذج الضغط والشد.")
+                warn(warnList, "Le/d = ${fmt1(ratio)} بين 1.25 و4.0: خارج حدود التطبيق (بند 6-3-1-1). الكمرات في هذا النطاق تُصمم بنموذج الضغط والشد (بند 4-2-2-7-2 و6-3-2-3) وهو غير منفذ هنا. الحكم: غير مُقيّم، زد ارتفاع العتب أو صمم بنموذج الضغط والشد.", "Le/d = ${fmt1(ratio)} is between 1.25 and 4.0: outside the limits of application (clause 6-3-1-1). Beams in this range are designed by strut-and-tie (clauses 4-2-2-7-2 and 6-3-2-3), which is not implemented here. Verdict: NOT ASSESSED; increase the lintel depth or design by strut-and-tie.")
                 WallOpeningDesign.Status.NOT_ASSESSED
             }
             else -> {
                 util = max(tr.mu / tr.muMax, max(tr.qu / tr.qumax, tr.asReq / max(tr.bars.areaProvidedMm2, 1e-9)))
-                tr.notes.forEach { warnings.add(it) }
+                tr.notes.forEach { warnList += it }
                 var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
                 if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
                     st = WallOpeningDesign.Status.NOT_ASSESSED
-                    warnings.add("الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي.")
+                    warn(warnList, "الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي.", "Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
                 }
                 st
             }
@@ -265,7 +267,8 @@ class ECPWallOpening : WallOpeningDesign {
             verticalReinforcementEachSide = vRes,
             maxStressMpa = 0.0,
             status = status,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
+            warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             calculationSteps = steps,
             lintel = detail
@@ -277,7 +280,7 @@ class ECPWallOpening : WallOpeningDesign {
         fcu: Double, fy: Double, cover: Double, fyd: Double, fcd: Double, sqrtF: Double
     ): Trial {
         val d = h - cover - sd - bd / 2.0
-        val notes = mutableListOf<String>()
+        val notes = mutableListOf<Warn>()
         if (d <= 0.0) {
             return Trial(sd, bd, d, "NO_SECTION", 0.0, 0.0, EMPTY, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, false, notes)
         }
@@ -308,7 +311,7 @@ class ECPWallOpening : WallOpeningDesign {
         var ok = true
         if (!deep && mu > muMax) {
             ok = false
-            notes.add("العزم Mu = ${"%.2f".format(mu)} ك.ن.م أكبر من Mu,max = ${"%.2f".format(muMax)} (Eq.4-4): زد ارتفاع العتب أو سماكة الحائط أو fcu.")
+            warn(notes, "العزم Mu = ${"%.2f".format(mu)} ك.ن.م أكبر من Mu,max = ${"%.2f".format(muMax)} (Eq.4-4): زد ارتفاع العتب أو سماكة الحائط أو fcu.", "Moment Mu = ${fmt2(mu)} kN.m exceeds Mu,max = ${fmt2(muMax)} (Eq.4-4): increase the lintel depth, the wall thickness or fcu.")
         }
         val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
         val asMin = muMin * b * d
@@ -351,7 +354,7 @@ class ECPWallOpening : WallOpeningDesign {
         }
         if (qu > qumax) {
             ok = false
-            notes.add("إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa (Eq.4-27): زد سماكة الحائط أو ارتفاع العتب أو fcu.")
+            warn(notes, "إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa (Eq.4-27): زد سماكة الحائط أو ارتفاع العتب أو fcu.", "Shear stress qu = ${fmt2(qu)} MPa exceeds the limit qu,max = ${fmt2(qumax)} MPa (Eq.4-27): increase the wall thickness, the lintel depth or fcu.")
         }
         val qsu = if (qu > qcuUnc) qu - qcuCr else 0.0           // Eq.4-33
         // الحد الأدنى للكانات: Eq.4-40، وفي الكمرة العميقة 0.30% / 0.25%
@@ -374,4 +377,5 @@ class ECPWallOpening : WallOpeningDesign {
     private fun floorTo5(x: Double) = floor(x / 5.0) * 5.0
     private fun fmt(x: Double) = "%.0f".format(x)
     private fun fmt1(x: Double) = "%.1f".format(x)
+    private fun fmt2(x: Double) = "%.2f".format(x)
 }
