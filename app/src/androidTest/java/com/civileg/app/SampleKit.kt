@@ -49,6 +49,15 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     }
     fun R_(name: String): SemanticsMatcher = L(localized(Locale.ENGLISH).getString(res(name)))
 
+    /** Matcher for a content description given by its string resource name, matching either locale.
+     *  Icon content descriptions are localized too, so an English literal never matches the Arabic UI. */
+    fun RD(name: String): SemanticsMatcher {
+        val en = localized(Locale.ENGLISH).getString(res(name))
+        val a = enToAr[en]
+        val base = hasContentDescription(en)
+        return if (a != null && a != en) base or hasContentDescription(a) else base
+    }
+
     /** Sets a checkbox/switch (found by its label text) to the wanted state; clicks only when it differs. */
     fun setChecked(m: SemanticsMatcher, on: Boolean) {
         scrollTo(m)

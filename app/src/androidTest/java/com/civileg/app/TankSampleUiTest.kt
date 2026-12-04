@@ -30,7 +30,8 @@ class TankSampleUiTest {
     private fun exportDxf(name: String) {
         val dir = File(k.context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS), "DXF")
         val existing = dir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
-        k.tapClickable(hasContentDescription("Export DXF (AutoCAD)"))
+        // The icon content description is R.string.drawing_export_dxf_desc, localized, so match it by resource.
+        k.tapClickable(k.RD("drawing_export_dxf_desc"))
         val deadline = System.currentTimeMillis() + 30000
         var f: File? = null
         while (System.currentTimeMillis() < deadline) {
