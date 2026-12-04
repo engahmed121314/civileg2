@@ -11,6 +11,28 @@ object EcpColumnRules {
     enum class Position { MIDDLE, EDGE, CORNER }
 
     /** Eq 4-11 / 6-4-3: e_min = max(0.05 x dimension in bending direction, 20 mm). */
+    /** Material factors of ECP 203-2025 3-2-1-2 for one bending check. */
+    data class MaterialFactors(val gammaC: Double, val gammaS: Double, val eMm: Double, val tMm: Double, val eOverT: Double, val brace: Double) {
+        val applied: Boolean get() = brace > 1.0 + 1e-12
+        fun note(): String =
+            "ECP 203-2025 3-2-1-2, Eq 3-16-a/b (bending with axial compression, e/t >= 0.05): design e = max(Mu, Pu e_min)/Pu = " +
+                "${"%.1f".format(eMm)} mm, t = ${"%.0f".format(tMm)} mm, e/t = ${"%.3f".format(eOverT)}, gamma_c = ${"%.3f".format(gammaC)}, gamma_s = ${"%.3f".format(gammaS)}"
+    }
+
+    /**
+     * Eq 3-16-a/b: gamma_c = 1.5 {7/6 - (e/t)/3} >= 1.5 and gamma_s = 1.15 {7/6 - (e/t)/3} >= 1.15, condition e/t >= 0.05.
+     * e is the DESIGN eccentricity max(Mu, Pu e_min)/Pu: the demand e gives the larger, more conservative factor than the e of a
+     * capacity point. t is the dimension in the bending direction. e/t below 0.05 is taken as 0.05. Pu = 0 keeps the flat
+     * 1.5 and 1.15 (pure bending, Eq 3-15-a/b). puN in N, muNmm in N.mm.
+     */
+    fun bendingWithAxialFactors(puN: Double, muNmm: Double, tMm: Double): MaterialFactors {
+        if (!(puN > 0.0) || !(tMm > 0.0)) return MaterialFactors(1.5, 1.15, 0.0, tMm, 0.0, 1.0)
+        val e = max(muNmm, puN * minEccentricity(tMm)) / puN
+        val ratio = max(e / tMm, 0.05)
+        val brace = max(7.0 / 6.0 - ratio / 3.0, 1.0)
+        return MaterialFactors(1.5 * brace, 1.15 * brace, e, tMm, e / tMm, brace)
+    }
+
     fun minEccentricity(bendingDimension: Double): Double = max(0.05 * bendingDimension, 20.0)
 
     /** Eq 6-32a: rectangular i = 0.30 b. */

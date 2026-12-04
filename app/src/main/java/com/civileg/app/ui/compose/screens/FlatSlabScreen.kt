@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.domain.entities.DesignCode
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 
 import androidx.compose.foundation.background
@@ -237,12 +240,12 @@ item {
                 // ── Drop Panel Toggle ─────────────────────────────────
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(value = showDropInputs, role = Role.Switch, onValueChange = { showDropInputs = it }),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         AppText(stringResource(R.string.fs_drop_panel), fontWeight = FontWeight.Medium, fontSize = AppFontSize.Body)
-                        Switch(checked = showDropInputs, onCheckedChange = { showDropInputs = it })
+                        Switch(checked = showDropInputs, onCheckedChange = null)
                     }
                 }
                 if (showDropInputs) {

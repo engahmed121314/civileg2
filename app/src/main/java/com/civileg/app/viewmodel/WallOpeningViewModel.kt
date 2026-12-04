@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.domain.calculations.CalculationFactory
+import com.civileg.app.domain.calculations.exportWarnings
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
 import com.civileg.app.domain.calculations.wallopenings.ECPWallOpening
 import com.civileg.app.domain.calculations.wallopenings.ACIWallOpening
@@ -170,6 +171,10 @@ class WallOpeningViewModel @Inject constructor(
                     WallOpeningDesign.Status.FAIL -> "UNSAFE (FAIL)"
                     WallOpeningDesign.Status.NOT_ASSESSED -> "NOT ASSESSED (see warnings)"
                 }
+                // The report is English-only and this page has no DXF sheet, so the warnings reach the
+                // reader through this row; exportWarnings keeps the Arabic display list off the PDF.
+                val exportedWarnings = exportWarnings(res.warnings, res.warningsEn)
+                resultsMap["Warnings"] = if (exportedWarnings.isEmpty()) "none" else exportedWarnings.joinToString("; ")
 
                 val directory = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.cacheDir
                 directory.mkdirs()

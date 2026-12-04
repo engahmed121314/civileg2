@@ -541,7 +541,7 @@
     <string name="save_design_in_project">حفظ في خزنة المشاريع</string>
     <string name="select_project">اختر المشروع</string>
     <string name="no_projects_available">لا توجد مشاريع متاحة</string>
-    <string name="safe_check">اجتاز الفحص (أولي)</string>
+    <string name="safe_check">اجتاز الفحص</string>
     <string name="unsafe_check">لم يجتز الفحص ✗</string>
     <string name="safety_checks">فحوصات الأمان</string>
     <string name="status">الحالة</string>
@@ -676,6 +676,7 @@
     <string name="pile_soil_params_section">بارامترات التربة</string>
     <string name="pile_cu">Cu - مقاومة القص غير المصرفة (kPa)</string>
     <string name="pile_qu_rock">qu - مقاومة الصخر السليم (kPa)</string>
+    <string name="pile_settling_layer">عمق الطبقة الهاطلة (م)</string>
     <string name="pile_soil_modulus_es">معامل مرونة التربة Es (MPa)</string>
     <string name="pile_allowable_settlement">الهبوط المسموح به (مم)</string>
     <string name="pile_phi">Phi - زاوية الاحتكاك (°)</string>
@@ -718,7 +719,7 @@
     <string name="pile_status">الحالة</string>
     <string name="pile_ok">✓ مقبول</string>
     <string name="pile_exceeds">✗ يتجاوز الحد</string>
-    <string name="pile_lateral_cap_card">السعة الجانبية (Broms)</string>
+    <string name="pile_lateral_cap_card">السعة الجانبية (FHWA GEC-9، رأس حر)</string>
     <string name="pile_allow_lateral">الجانبية المسموحة</string>
     <string name="pile_applied_lateral">الجانبية المؤثرة</string>
     <string name="pile_neg_friction">الاحتياك السالب</string>
@@ -729,6 +730,7 @@
     <string name="pile_beam_shear">قص الكمرة</string>
     <string name="pile_reinforcement">التسليح</string>
     <string name="pile_flexural">انحناء</string>
+    <string name="pile_cap_over_reinforced">لم يُصدر: هامة الخوازيق غير قابلة للتسليح عند حد السماكة 2500 مم؛ زد سماكة الهامة أو مقاومة الخرسانة</string>
     <string name="pile_pile_punching_shear">قص الاختراق بالخوازيق</string>
     <string name="pile_flexural_x">انحناء، اتجاه X</string>
     <string name="pile_flexural_y">انحناء، اتجاه Y</string>
@@ -822,7 +824,6 @@
     <string name="wo_error_calc_failed">فشل الحساب</string>
     <string name="wo_error_fix_inputs">صحّح الحقول المظللة قبل الحساب</string>
     <string name="wo_load_basis_confirm">أؤكد أن الحمل المدخل هو الحمل الخطي النهائي (المُعامَل) شاملاً الوزن الذاتي</string>
-    <string name="wo_status_not_assessed">غير مُقيّم: لا يمكن التحقق من هذه الحالة هنا؛ راجع التحذيرات أدناه</string>
     <string name="wo_status_fail">غير آمن (فشل): فشل أحد فحوص التصميم؛ راجع التحذيرات أدناه</string>
     <string name="input_invalid_numbers">أدخل رقمًا صحيحًا في كل حقل، ويجب أن تكون الأبعاد أكبر من صفر</string>
 
@@ -1173,6 +1174,7 @@
     <string name="beam_bbs_unavailable_title">جدول تفريد الحديد غير مُصدَر</string>
     <string name="beam_bbs_unavailable_body">أطوال القطع تعتمد على اشتراطات الخطاطيف والتثبيت والوصلات والتكسيح في إصدار الكود المختار، وهذه الاشتراطات لم يتم التحقق منها بعد، لذلك لا تُعرض أطوال قطع ولا أوزان حديد، ويخلو الرسم وملف PDF من الجدول. أعداد الأسياخ وأقطارها وتباعد الكانات أعلاه لا تتأثر.</string>
     <string name="beam_section_unsafe">القطاع غير آمن</string>
+    <string name="section_high_utilization">استغلال أعلى من 90%</string>
     <string name="beam_section_ideal">قطاع مثالي</string>
     <string name="beam_section_large">متحفظ (كبير)</string>
     <string name="beam_pdf_error">خطأ في إنشاء تقرير PDF</string>
@@ -1241,7 +1243,6 @@
     <string name="view_perspective">منظور ثلاثي الأبعاد</string>
     <string name="column_name_hint">اسم العمود</string>
     <string name="column_section_safe">القطاع آمن</string>
-    <string name="column_preliminary_label">نتيجة أولية: لم يكتمل التحقق من قدرة العزم لتوزيع الأسياخ الفعلي</string>
     <string name="column_section_unsafe_label">حالة غير آمنة</string>
     <string name="column_provided_reinforcement">التسليح الموفر</string>
     <string name="column_reinforcement_ratio">نسبة التسليح</string>
@@ -1352,7 +1353,7 @@
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
-    <string name="footing_safe_review">مبدئي - اجتازت الفحوصات المدرجة، وليس تقييماً كاملاً</string>
+    <string name="footing_safe_review">اجتازت الفحوصات المدرجة</string>
     <string name="footing_unsafe_review">غير آمن - فشل فحص أو أكثر، راجع التصميم</string>
     <string name="footing_dims">أبعاد الأساس</string>
     <string name="footing_thickness_label2">السمك (t) مم</string>
@@ -1637,10 +1638,8 @@
     <string name="tank_start_design">تصميم الخزان الآن</string>
     <string name="tank_analysis_results">نتائج التحليل</string>
     <string name="tank_design_unsafe">تصميم غير آمن</string>
-    <string name="tank_not_assessed">غير مُقيَّم: خارج النطاق المرجعي</string>
-    <string name="tank_check_not_assessed">غير مُقيَّم</string>
-    <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على الخزانات والمستودعات المائية (البند 1.4.8). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان؛ الاشتراطات الخاصة بالخزانات غير مُقيَّمة.</string>
-    <string name="tank_scope_banner_aci">النطاق: لا يوجد مرجع ACI موثَّق للخزانات. تُفحص بنود ACI فقط كما هي في SBC 304-CR-18 الذي يستبعد الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط؛ اشتراطات ACI 350 البيئية غير مُقيَّمة.</string>
+    <string name="tank_scope_banner_sbc">النطاق: كود SBC 304-CR-18 لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). الفحوص أدناه فحوص عناصر عامة وليست تصميم خزان.</string>
+    <string name="tank_scope_banner_aci">النطاق: تُفحص بنود ACI فقط كما هي في SBC 304-CR-18 الذي لا ينطبق على تصميم وإنشاء الخزانات والمستودعات المائية (البند 1.4.8). فحوص عناصر عامة فقط.</string>
     <string name="tank_floor_support_confirm">أؤكد أن الأرضية بلاطة محمولة على الجدران الأربعة بنفس درجة التقييد في الاتجاهين (خزان مستطيل علوي - ECP)</string>
     <string name="tank_design_ideal">تصميم مثالي</string>
     <string name="tank_wall_thickness">سمك الحائط (مم)</string>
@@ -1766,7 +1765,7 @@
     <string name="steel_ll_knm2">حمل حي L.L</string>
     <string name="steel_wind_kmh">الرياح (km/h)</string>
     <string name="steel_max_deflection">أقصى انحراف</string>
-    <string name="steel_status_safe">اجتاز الفحص (أولي)</string>
+    <string name="steel_status_safe">اجتاز الفحص</string>
     <string name="steel_status_unsafe">لم يجتز الفحص ✗</string>
 
     <!-- ExecutionLogScreen migrated strings -->
@@ -1959,10 +1958,10 @@
     <string name="home_advanced_design_sub">كمرات مركبة، حريق، كمرات عميقة، خوازيق، هبوط</string>
     <string name="screen_post_tensioned_title">تصميم ما بعد الشد</string>
     <string name="design_status_not_verified">غير متحقق - مؤشرات أولية فقط. يلزم استكمال أساس التصميم ومدخلات المشروع ومراجعتها.</string>
-    <string name="load_distribution_unavailable">توزيع الأحمال غير متاح. لم يُنفذ تحليل إنشائي موثوق ولم يتم تغيير النموذج.</string>
-    <string name="quantity_geometry_invalid">الكميات غير متاحة: يجب أن تحتوي كل بلاطة على ثلاث عقد صحيحة غير واقعة على خط واحد على الأقل.</string>
-    <string name="quantity_estimate_notice">الكميات والتكاليف تقديرية أولية؛ يجب التحقق من الهندسة والقياسات والأسعار.</string>
-    <string name="live_prices_unavailable">الأسعار المباشرة غير متاحة؛ لم يتم تغيير الأسعار المخزنة.</string>
+    <string name="load_distribution_unavailable">لم يتم تغيير النموذج.</string>
+    <string name="quantity_geometry_invalid">يجب أن تحتوي كل بلاطة على ثلاث عقد صحيحة غير واقعة على خط واحد على الأقل.</string>
+    <string name="quantity_estimate_notice">يجب التحقق من الهندسة والقياسات والأسعار.</string>
+    <string name="live_prices_unavailable">لم يتم تغيير الأسعار المخزنة.</string>
     <string name="slab_tool_unavailable">إنشاء البلاطات غير متاح حاليا؛ لم يتم تغيير النموذج.</string>
     <string name="home_quick_tools">أدوات سريعة</string>
     <string name="home_quick_tools_sub">حديد وخرسانة وميول ومباني وأكثر</string>
@@ -2563,7 +2562,6 @@
     <string name="steel_err_weld_size">أدخل مقاس اللحام (أكبر من الصفر) قبل تصميم اللحام.</string>
     <string name="steel_err_weld_length">أدخل طول اللحام (أكبر من الصفر) قبل تصميم اللحام.</string>
     <string name="seismic_stability_title">استقرار المبنى والإزاحة الطابقية</string>
-    <string name="seismic_drift_not_computed">لم تُحسب الإزاحة الطابقية لهذه النتيجة، فلا يوجد فحص للإزاحة.</string>
     <string name="seismic_max_story_drift">تقدير إرشادي للإزاحة الطابقية (Δ)</string>
     <string name="seismic_allowable_drift">الحد المرجعي (غير موثّق)</string>
     <string name="seismic_drift_passed">تحقق شرط الإزاحة</string>
@@ -2578,7 +2576,6 @@
     <string name="seismic_sbc_risk">فئة المخاطر (جدول 1-3)</string>
     <string name="seismic_sbc_system">نظام مقاومة القوى الزلزالية (جدول 12-1)</string>
     <string name="seismic_sbc_inputs_note">قيم Ss وS1 وTL تؤخذ من الأشكال 22-1 و22-2 و22-4 في SBC 301-CR-2018 لموقع المشروع. تُستخدم فئة الموقع D عند عدم توفر بيانات التربة (11.4.2.2). تُفترض أوزان الأدوار متساوية.</string>
-    <string name="seismic_sbc_not_assessed">غير مقيَّم</string>
     <string name="column_seismic_confinement_title">التقييد الزلزالي للكانات</string>
     <string name="column_seismic_confinement_sub">تفعيل تفاصيل تسليح خاصة لمناطق الزلازل</string>
     <string name="column_biaxial_interaction_title">منحنى التفاعل ثنائي المحور (P-M)</string>
@@ -2661,9 +2658,10 @@
     <string name="note_col_section_exceeds">‏قدرة المقطع تزيد عن المطلوب، طُبق الحد الأدنى للتسليح</string>
     <string name="note_col_pm_design">‏⁦ECP 203⁩: تصميم التفاعل ⁦P-M⁩ عند e=%1$s مم، معامل العزم %2$s</string>
     <string name="note_cover_min">الغطاء الخرساني: %1$s مم كحد أدنى</string>
-    <string name="note_col_pm_within">‏فحص التوافق في الانفعالات ⁦P-M⁩ (فحص أولي، البند لم يُتحقق منه): داخل المنحنى عند e=%1$s مم</string>
-    <string name="note_col_pm_outside">‏فحص التوافق في الانفعالات ⁦P-M⁩ (فحص أولي، البند لم يُتحقق منه): خارج المنحنى عند e=%1$s مم</string>
+    <string name="note_col_pm_within">‏فحص التوافق في الانفعالات ⁦P-M⁩ عند e=%1$s مم: داخل المنحنى</string>
+    <string name="note_col_pm_outside">‏فحص التوافق في الانفعالات ⁦P-M⁩ عند e=%1$s مم: خارج المنحنى</string>
     <string name="note_col_pm_limitation">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات يضع نصف الحديد على كل وجه. لا يستخدم مواضع الأسياخ الفعلية، فقد يبالغ في القدرة عند وجود أسياخ وسطية كثيرة. اعتبر علامة آمن/غير آمن نتيجة أولية وليست فحص تفاعل نهائي.</string>
+    <string name="note_col_pm_limitation_placed">‏تنبيه: قدرة العزم فحص تقريبي بالتوافق في الانفعالات على مواضع الأسياخ الفعلية، وليس فحص مخطط تفاعل كامل. اعتبر علامة آمن/غير آمن نتيجة أولية.</string>
     <string name="note_col_short">‏عمود قصير (λ=%1$s ≤ %2$s): لا حاجة لتكبير العزم</string>
     <string name="note_col_long">‏عمود طويل (λ=%1$s > %2$s): يلزم تكبير العزم حسب ⁦ECP 203⁩ §4-2-3</string>
     <string name="note_col_shear_title">‏⁦ECP 203⁩ §4-2-5: تصميم القص في العمود</string>
@@ -2674,12 +2672,11 @@
     <string name="note_col_concrete_alone">‏⁦Vu (%1$s kN)⁩ أقل من أو يساوي Vc: الخرسانة وحدها كافية</string>
     <string name="note_min_reinf_applied">طُبق الحد الأدنى للتسليح</string>
     <string name="note_reinf_exceeds_max">تحذير: التسليح يتجاوز الحد الأقصى. فكّر في زيادة أبعاد المقطع.</string>
-    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ⁦max(0.05t, 20 mm)⁩=%2$s مم. المعادلة ⁦4-12-a⁩ من ⁦ECP 203-2025⁩ لا تنطبق؛ لم تُحسب القدرة المحورية ولا الحديد المطلوب (يظهر الحد الأدنى فقط). صمم بفحص ⁦P-M⁩ كامل.</string>
+    <string name="note_col_outside_domain">‏خارج نطاق المعادلة: e=%1$s مم تتجاوز ⁦max(0.05t, 20 mm)⁩=%2$s مم. المعادلة ⁦4-12-a⁩ من ⁦ECP 203-2025⁩ لا تنطبق؛ يظهر الحد الأدنى للتسليح. صمم بفحص ⁦P-M⁩ كامل.</string>
     <string name="note_col_axial_ref">‏⁦ECP 203-2025⁩ البند ⁦4-2-1-3⁩ (ج)، المعادلة ⁦4-12-a⁩ (صالحة عندما ⁦e &lt;= max(0.05t, 20 mm)⁩)</string>
     <string name="note_col_rho_min_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (أ)، ص ⁦6-55⁩: ⁦ρmin⁩ = ⁦0.80%⁩ من المساحة المطلوبة وليس أقل من ⁦0.60%⁩ من المساحة الفعلية (تُطبَّق على المساحة الكلية)</string>
     <string name="note_col_rho_max_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (ب)، ص ⁦6-55⁩: ⁦ρmax⁩ = ⁦4%⁩ للأعمدة الوسطية و⁦5%⁩ للطرفية و⁦6%⁩ للركنية (⁦8%⁩ عند الوصلات فقط)</string>
     <string name="note_col_ties_ref" formatted="false">‏⁦ECP 203-2025⁩ البند ⁦6-4-7⁩ (ز، ح)، ص ⁦6-55⁩: تباعد الكانات ≤ أقل من (15 × أصغر قطر سيخ، 200 مم)، وقطر الكانة ≥ أكبر من (8 مم، ربع أكبر قطر سيخ)</string>
-    <string name="note_col_cover_ref">‏⁦ECP 203⁩: البند ⁦4-1-4⁩ (الغطاء ≥ 40 مم) (لم يُتحقق من البند)</string>
     <string name="bx_steel_rough" formatted="false">حديد التسليح (تقدير تقريبي وليس للشراء: بدون خطاطيف أو تثبيت أو وصلات أو ثنيات، كانات منتظمة، حديد علوي بطول البحر)</string>
     <string name="bx_steel" formatted="false">حديد التسليح</string>
     <string name="bx_blinding" formatted="false">خرسانة النظافة</string>
@@ -2724,22 +2721,15 @@
     <string name="st_cage_h" formatted="false">ارتفاع قفص الكانات (مم)، اختياري، فارغ = من تصميم الدرج</string>
     <string name="st_cage_len" formatted="false">طول قفص الكانات (مم)، اختياري، فارغ = من تصميم الدرج</string>
     <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري، فارغ = غير محدد</string>
-    <string name="st_no_model" formatted="false">لا يوجد نموذج تحليل لهذه الحالة. هذه ليست تصميمًا لهذه الحالة ولا تُعرض نتائج، والنتائج والرسم والكميات والحفظ وPDF غير متاحة.</string>
+    <string name="st_no_model" formatted="false">تغطي هذه الصفحة القلبة الواحدة والقلبتين.</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
-    <string name="st_flex_unavail" formatted="false">نسبة الانحناء غير متاحة</string>
     <string name="st_flex_within" formatted="false">فحص الانحناء ضمن حده</string>
-    <string name="st_flex_none" formatted="false">لا يوجد صف انحناء مُقيَّم، لذلك لا تُعرض نسبة</string>
-    <string name="st_code_incomplete" formatted="false">قبول التصميم وفق الكود غير مكتمل</string>
-    <string name="st_top_not_designed" formatted="false">تسليح البسطة والحديد العلوي غير مُصمَّمين</string>
-    <string name="st_bbs_unavail" formatted="false">الحديد النهائي وجدول القص والثني غير متاحين: التثبيت والثنيات والوصلات والحديد العلوي وحديد البسطة غير محسومة</string>
-    <string name="st_analysis_status" formatted="false">حالة التحليل</string>
     <string name="st_conc_vol" formatted="false">حجم الخرسانة</string>
     <string name="st_net_steel" formatted="false">حديد الدرجة الصافي فقط</string>
     <string name="st_partial_cost" formatted="false">تكلفة مواد جزئية وليست إجمالي الشراء</string>
     <string name="st_calc_steps" formatted="false">خطوات حساب السلم</string>
     <string name="st_bbs_title" formatted="false">جدول قص وثني حديد السلم</string>
     <string name="st_boq_title" formatted="false">حصر كميات السلم</string>
-    <string name="st_trace_only" formatted="false">أثر الحساب المُطبَّق فقط. تغطية المرجع المختار غير مكتملة.</string>
     <string name="bx_total" formatted="false">الإجمالي</string>
     <string name="chk_st_waist" formatted="false">سمك البلاطة المائلة</string>
     <string name="chk_st_case_support" formatted="false">دعم نموذج الحالة</string>
@@ -2845,15 +2835,11 @@
     <string name="stp_slab_title">خطوات حساب البلاطة</string>
     <string name="steel_soil_bearing" formatted="false">تحمل التربة المسموح (kN/m²) - مطلوب لحجم القاعدة</string>
     <string name="steel_braced_bays" formatted="false">البحور المدعمة، مثال 1,10 (فارغ = البحور الطرفية)</string>
-    <string name="steel_brace_lateral_load" formatted="false">الحمل الجانبي H لكل بحر مدعم (kN)، فارغ = قوة الشد غير محسوبة</string>
+    <string name="steel_brace_lateral_load" formatted="false">الحمل الجانبي H لكل بحر مدعم (kN)</string>
     <string name="steel_brace_fy" formatted="false">Fy للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_fu" formatted="false">Fu للشداد (MPa) - فحص الشد</string>
     <string name="steel_brace_ae" formatted="false">المساحة الصافية Ae للشداد (mm²، بعد الفتحات وتأخر القص)</string>
-    <string name="st_status_model" formatted="false">نموذج التحليل مُنفَّذ لهذه الحالة</string>
-    <string name="st_status_fallback" formatted="false">نموذج محافظ ببساطة الارتكاز، ولم يُتحقق من التقييد</string>
-    <string name="st_status_unsupported" formatted="false">حالة غير مدعومة: اختر قلبة واحدة أو قلبتين</string>
-    <string name="st_reference_label" formatted="false">المرجع المقدم: ‏⁦ECP 203-2025⁩؛ تغطية معادلات السلالم غير مكتملة</string>
-    <string name="st_bar_class_undeclared" formatted="false">غير مُعلن: ‏⁦fy⁩ وحده لا يحدد سطح الحديد أو رتبته</string>
+    <string name="st_status_fallback" formatted="false">بلاطة بسيطة الارتكاز، M = wL²/8، ولا يُستخدم التقييد المُعلن</string>
     <string name="st_steel_auto" formatted="false">الحديد: تلقائي من الحساب (علّم لإدخال الأسياخ بنفسك)</string>
     <string name="st_steel_manual" formatted="false">الحديد: يدوي، والفحص يتم على الأسياخ المُدخلة</string>
     <string name="st_bot_dia" formatted="false">قطر الحديد السفلي (مم)</string>
@@ -2872,18 +2858,16 @@
     <string name="sta_s5_body">‏⁦%1$s⁩</string>
     <string name="sta_s6_title">حديد التوزيع</string>
     <string name="sta_s6_body">‏⁦%1$s⁩</string>
-    <string name="sta_s7_title">حديد البسطة (أولي)</string>
+    <string name="sta_s7_title">حديد البسطة</string>
     <string name="sta_s7_body">‏⁦%1$s⁩</string>
-    <string name="sta_s8_title">الفحوصات المنفّذة (ليست قبولاً كودياً)</string>
-    <string name="sta_s8_body">نجح %1$d، فشل %2$d، لم يُقيَّم %3$d. القبول الكودي غير مكتمل.</string>
-    <string name="st_dwg_net_title" formatted="false">صافي طول السيخ داخل القلبة للمراجعة فقط، وليس أطوال القص</string>
+    <string name="sta_s8_title">الفحوصات</string>
+    <string name="sta_s8_body">نجح %1$d، فشل %2$d.</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP 203-2025). لا تشمل أقواس الثني والوصلات والكانات</string>
-    <string name="st_dwg_not_bars_nohook" formatted="false">الخطافات وأقواس الثني والوصلات والكانات غير موضحة: لا توجد قاعدة خطاف موثقة لهذا الكود (قطر الرئيسي %1$d مم، قطر التوزيع %2$d مم)</string>
-    <string name="st_dwg_final" formatted="false">جدول الحديد النهائي للتنفيذ غير متاح</string>
-    <string name="st_dwg_footer" formatted="false">سلم | %1$s | للمراجعة فقط | بدون مقياس</string>
-    <string name="st_dwg_checks" formatted="false">الفحوصات المنفّذة: %1$s، والمراجعة مطلوبة</string>
+    <string name="st_dwg_not_bars_nohook" formatted="false">الخطافات وأقواس الثني والوصلات والكانات غير موضحة (قطر الرئيسي %1$d مم، قطر التوزيع %2$d مم)</string>
+    <string name="st_dwg_footer" formatted="false">سلم | %1$s | بدون مقياس</string>
+    <string name="st_dwg_checks" formatted="false">الفحوصات: %1$s</string>
     <string name="col_eq_1" formatted="false">‏1. ⁦Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc ≥ Pu⁩ المطبقة</string>
     <string name="col_eq_1n" formatted="false">حيث fy لا تزيد عن 420 N/mm2 ⁦(ECP 203-2025, Eq 4-12-a)⁩</string>
     <string name="col_eq_1_na" formatted="false">1. معادلة الحمل المحوري لا تنطبق: اللامركزية أكبر من ⁦max(0.05 t, 20 mm)⁩</string>
@@ -2917,6 +2901,14 @@
     <string name="plan2d_dxf_failed">فشل تصدير DXF</string>
     <string name="plan2d_dxf_failed_detail">فشل تصدير DXF: %1$s</string>
     <string name="plan2d_unknown">غير معروف</string>
+    <string name="plan2d_pick_title">مخطط 2D: اختر مشروعاً</string>
+    <string name="plan2d_pick_hint">يُحفظ المخطط داخل المشروع الذي تفتحه من هنا.</string>
+    <string name="plan2d_pick_empty">لا توجد مشاريع بعد. أنشئ مشروعاً بالأسفل لبدء مخطط.</string>
+    <string name="plan2d_pick_create_title">مشروع جديد</string>
+    <string name="plan2d_pick_new_name">اسم المشروع</string>
+    <string name="plan2d_pick_create">إنشاء وفتح</string>
+    <string name="plan2d_load_failed">تعذر قراءة المخطط المحفوظ لهذا المشروع. لن يُحفظ شيء فوقه.</string>
+    <string name="plan2d_save_failed">تعذر حفظ هذا التغيير. المخطط المحفوظ الأخير لم يتغير.</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b مم</string>
@@ -3128,7 +3120,7 @@
     <string name="qtd_force">القوة</string>
     <string name="qtd_stress">الإجهاد</string>
     <string name="qtd_moment">العزم</string>
-    <string name="qt_area_pass">يجتاز (مبدئي)</string>
+    <string name="qt_area_pass">يجتاز</string>
     <string name="qt_area_fail">لا يجتاز</string>
     <string name="sc_detailed_results">النتائج التفصيلية</string>
     <string name="sc_design_equations">معادلات التصميم</string>
@@ -3167,15 +3159,9 @@
     <string name="slab_serviceability_deflection">حالات حد التشغيل (الترخيم)</string>
     <string name="slab_engineering_acceptance">القبول الهندسي</string>
     <string name="slab_status_declared">مُعلَن</string>
-    <string name="slab_status_unassessed_estimate">غير مُقيَّم - تقدير فقط</string>
     <string name="slab_status_assessed">تم التقييم</string>
-    <string name="slab_status_not_computed">لم يُحسب (لا يوجد فحص ترخيم موثق)</string>
     <string name="slab_status_accepted">مقبول</string>
-    <string name="slab_status_not_accepted">لا - التأهيل غير مكتمل</string>
-    <string name="slab_status_not_assessed">لم يُقيَّم</string>
     <string name="slab_view_detail">تفصيل</string>
-    <string name="slab_verdict_incomplete">غير مكتمل</string>
-    <string name="slab_verdict_preliminary">مبدئي</string>
     <string name="slab_verdict_safe">آمن</string>
     <string name="slab_fcu_cleared">تم مسح fcu %1$s لأن الكود المختار يستخدم f\'c (أسطوانة). لا يوجد تحويل بين المكعب والأسطوانة، أدخل f\'c.</string>
     <string name="slab_fc_cleared">تم مسح f\'c %1$s لأن الكود المختار يستخدم fcu (مكعب). لا يوجد تحويل بين الأسطوانة والمكعب، أدخل fcu.</string>
@@ -3190,15 +3176,15 @@
     <string name="hordi_bond_label">نوع سطح السيخ / الالتصاق</string>
     <string name="hordi_bond_deformed">حديد عالي المقاومة (مضلع)</string>
     <string name="hordi_bond_plain">حديد أملس</string>
-    <string name="hordi_bond_unknown">غير محدد - تقدير فقط</string>
+    <string name="hordi_bond_unknown">غير محدد</string>
     <string name="hordi_support_label">حالة الارتكاز (فحص الترخيم)</string>
-    <string name="hordi_support_unspecified">غير محدد - لم يتم تقييم الترخيم</string>
+    <string name="hordi_support_unspecified">غير محدد</string>
     <string name="hordi_support_simple">بسيط الارتكاز</string>
     <string name="hordi_support_one_end">مستمر من طرف واحد</string>
     <string name="hordi_support_both_ends">مستمر من الطرفين</string>
     <string name="hordi_support_cantilever">كابولي</string>
     <string name="hordi_loading_label">الأحمال / العناصر المحمولة (فحص الترخيم)</string>
-    <string name="hordi_loading_undeclared">غير مُعلن - لم يتم تقييم الترخيم</string>
+    <string name="hordi_loading_undeclared">غير مُعلن</string>
     <string name="hordi_loading_ordinary">أحمال عادية، خرسانة طبيعية الوزن، بدون عناصر حساسة للتلف</string>
     <string name="hordi_loading_sensitive">عناصر حساسة أو غير منتظمة - يلزم حساب ترخيم تفصيلي</string>
     <string name="hordi_load_combination_label">توليفة الأحمال</string>
@@ -3218,17 +3204,14 @@
     <string name="hordi_row_utilization">نسبة الاستغلال</string>
     <string name="hordi_row_serviceability">حالات حد التشغيل (الترخيم)</string>
     <string name="hordi_val_assessed">تم التقييم</string>
-    <string name="hordi_val_deflection_not_computed">لم يُحسب (لا يوجد فحص ترخيم موثق المصدر)</string>
-    <string name="hordi_val_not_assessed">غير مُقيَّم / NOT ASSESSED</string>
     <string name="hordi_val_util_check_failed">غير متاح (فحص غير مستوفى)</string>
-    <string name="hordi_val_util_not_assessed">غير مُقيَّم (لا توجد معادلة مصدرية لقدرة القص في الكود المختار)</string>
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
     <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ⁦ECP 203-2025⁩</string>
     <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
-    <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم وهو غير مقيّم في هذه الصفحة.</string>
+    <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم.</string>
     <string name="slab_price_concrete">سعر المتر المكعب من الخرسانة (اختياري)</string>
     <string name="slab_price_steel">سعر الكيلوجرام من الحديد (اختياري)</string>
     <string name="slab_cost_enter_prices">أدخل أسعار الوحدات</string>
@@ -3270,9 +3253,9 @@
     <string name="chk_sl_flex_main">الانحناء (الاتجاه الرئيسي)</string>
     <string name="chk_sl_flex_sec">الانحناء (الاتجاه الثانوي)</string>
     <string name="chk_sl_min_thk">الحد الأدنى للسمك</string>
-    <string name="chk_sl_defl_req">الترخيم (مطلوب، لم يُقيَّم)</string>
+    <string name="chk_sl_defl_req">الترخيم (مطلوب)</string>
     <string name="chk_sl_defl_ex">الترخيم (الفحص معفى)</string>
-    <string name="chk_sl_crack_req">التشرخ (مطلوب، لم يُقيَّم)</string>
+    <string name="chk_sl_crack_req">التشرخ (مطلوب)</string>
     <string name="chk_sl_crack_ex">التشرخ (الفحص معفى)</string>
     <string name="chk_sl_top_mesh">الشبكة العلوية (السمك > 160 مم)</string>
     <string name="chk_sl_bar_spacing">تباعد الأسياخ (SBC 7.7.2.3، جدول 24.3.2)</string>
@@ -3505,4 +3488,66 @@
     <string name="frame_governing_axial">القوة المحورية تحكمها: %1$s</string>
     <string name="frame_governing_differ">العزم والقص تحكمهما توافيق أحمال مختلفة.</string>
     <string name="frame_combo_special_check">(يتطلب فحصًا خاصًا معتمدًا)</string>
+    <plurals name="project_page_designs">
+        <item quantity="zero">%d تصميم محفوظ</item>
+        <item quantity="one">تصميم محفوظ واحد</item>
+        <item quantity="two">تصميمان محفوظان</item>
+        <item quantity="few">%d تصاميم محفوظة</item>
+        <item quantity="many">%d تصميمًا محفوظًا</item>
+        <item quantity="other">%d تصميم محفوظ</item>
+    </plurals>
+    <string name="project_page_count_line">%1$s، آخر حفظ %2$s</string>
+    <string name="project_page_no_designs">لا توجد تصاميم محفوظة في هذا المشروع بعد</string>
+    <string name="project_page_saved_designs">التصاميم المحفوظة</string>
+    <string name="project_page_pages">صفحات المشروع</string>
+    <string name="stored_result_note">هذه النتيجة المحفوظة كما تم حفظها. لم يتم إعادة حسابها.</string>
+    <string name="stored_result_unreadable">تعذّرت قراءة النتيجة المحفوظة.</string>
+    <string name="project_page_status_safe">اجتاز الفحوصات</string>
+    <string name="project_page_status_failed">لم يجتز أحد الفحوصات</string>
+    <string name="project_page_type_combined_footing">قاعدة مشتركة</string>
+    <string name="stored_result_field_names_note">أسماء الحقول معروضة كما هي مخزّنة، بالإنجليزية.</string>
+    <string name="site_title">الأرض وأعمال الحفر والردم</string>
+    <string name="site_land_section">الأرض</string>
+    <string name="site_source_lw">الطول × العرض</string>
+    <string name="site_length">الطول (م)</string>
+    <string name="site_width">العرض (م)</string>
+    <string name="site_area">مساحة القطعة</string>
+    <string name="site_perimeter">المحيط</string>
+    <string name="site_earthworks_section">الحفر والردم</string>
+    <string name="site_factors_note">لا توجد قيم مسبقة للمعاملات. مسافة العمل وميل الجوانب إذا تُركت فارغة تُحسب صفرًا. أدخل القيم من المواصفات أو تقرير التربة.</string>
+    <string name="site_depth">عمق الحفر تحت سطح الأرض (م)</string>
+    <string name="site_working_space">مسافة العمل حول حدود المبنى (م)</string>
+    <string name="site_slope">ميل جوانب الحفر (أفقي لكل 1 رأسي، 0 = رأسي)</string>
+    <string name="site_swell">انتفاش التربة المحفورة (%)، اختياري</string>
+    <string name="site_ratio">م٣ سائب لكل م٣ مدموك من الردم، اختياري</string>
+    <string name="site_structure">حجم الأعمال داخل الحفر (م٣)، اختياري</string>
+    <string name="site_compute">احسب واحفظ</string>
+    <string name="site_saved">تم الحفظ في المشروع</string>
+    <string name="site_invalid">راجع الأرقام المدخلة: الطول والعرض وأي حقل مملوء يجب أن تكون أرقامًا</string>
+    <string name="site_depth_missing">أدخل عمق حفر أكبر من صفر</string>
+    <string name="site_r_plan_area">مساحة قاع الحفر</string>
+    <string name="site_r_cut">الحفر تحت القاع</string>
+    <string name="site_r_wedges">حجم ميل الجوانب</string>
+    <string name="site_r_total">إجمالي الحفر (في الموقع)</string>
+    <string name="site_r_loose">الحفر بعد الانتفاش</string>
+    <string name="site_r_backfill">الردم (مدموك)</string>
+    <string name="site_r_backfill_loose">الردم (سائب)</string>
+    <string name="site_r_surplus">تربة سائبة تُرحَّل إذا أُعيد استخدامها في الردم (السالب = تُورَّد)</string>
+    <string name="site_n_no_swell">لم يُدخل الانتفاش: لا يوجد حجم سائب.</string>
+    <string name="site_n_no_structure">لم يُدخل حجم الأعمال داخل الحفر: لا يوجد ردم.</string>
+    <string name="site_n_no_ratio">لم تُدخل نسبة سائب إلى مدموك: الردم مدموك فقط.</string>
+    <string name="site_f_footprint">الطول والعرض يجب أن يكونا أكبر من صفر</string>
+    <string name="site_f_working_neg">مسافة العمل لا يمكن أن تكون سالبة</string>
+    <string name="site_f_slope_neg">ميل الجوانب لا يمكن أن يكون سالبًا</string>
+    <string name="site_f_cell">حجم الخلية يجب أن يكون أكبر من صفر</string>
+    <string name="site_f_swell_neg">الانتفاش لا يمكن أن يكون سالبًا</string>
+    <string name="site_f_ratio">نسبة سائب إلى مدموك يجب ألا تقل عن 1</string>
+    <string name="site_f_structure_neg">حجم الأعمال داخل الحفر لا يمكن أن يكون سالبًا</string>
+    <string name="site_f_cells">عدد الخلايا كبير جدًا لهذه المساحة</string>
+    <string name="site_f_ground_at">منسوب الأرض غير معروف عند x %1$s و y %2$s</string>
+    <string name="site_f_ground_edges">منسوب الأرض غير معروف على حواف الحفر</string>
+    <string name="site_f_ground_corners">منسوب الأرض غير معروف عند أركان الحفر</string>
+    <string name="site_n_cells">الحفر محسوب على %1$d خلية، حجم الخلية حوالي %2$s × %3$s م.</string>
+    <string name="site_n_slope_method">حجم ميل الجوانب محسوب بمعادلات الأوتاد للأرض المستوية.</string>
+    <string name="site_n_fill">الأرض أقل من منسوب التأسيس في جزء من المساحة: %1$s م٣ ردم لا يُحسب ضمن الردم.</string>
 </resources>

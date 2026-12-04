@@ -34,12 +34,19 @@ object AppModule {
             Migrations.MIGRATION_10_11,
             Migrations.MIGRATION_11_12,
             Migrations.MIGRATION_12_13,
-            Migrations.MIGRATION_13_14
+            Migrations.MIGRATION_13_14,
+            Migrations.MIGRATION_14_15
         )
         .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
         .fallbackToDestructiveMigrationOnDowngrade(true)
         .build()
     }
+
+    @Provides
+    fun provideProjectSiteDao(database: AppDatabase): ProjectSiteDao = database.projectSiteDao()
+
+    @Provides
+    fun providePlan2DDao(database: AppDatabase): Plan2DDao = database.plan2DDao()
 
     @Provides
     fun provideProjectDao(database: AppDatabase): ProjectDao = database.projectDao()

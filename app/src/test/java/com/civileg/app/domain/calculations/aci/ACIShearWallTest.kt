@@ -57,7 +57,8 @@ class ACIShearWallTest {
         assertNotNull(result)
         assertTrue("Moment capacity > 0", result.momentCapacity > 0)
         assertTrue("Axial capacity > 0", result.axialCapacity > 0)
-        assertTrue("Shear capacity > 0", result.shearCapacity > 0)
+        // No ACI 318 text is held: the kN shear capacity is not assessed, not a value.
+        assertTrue("Shear capacity is not assessed", result.shearCapacity.isNaN())
     }
 
     @Test

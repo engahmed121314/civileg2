@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+
 /**
  * ElementDxfDrawings — data-driven [DxfDrawable] factories for structural elements.
  *
@@ -381,7 +383,15 @@ object ElementDxfDrawings {
         callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
         }
         // Section (width b horizontal = depthMm side, h vertical = widthMm side)
-        if (drawSec) ex.addText(secX, secH + 250.0, "SECTION (3:1)", r * 0.9, "TEXT")
+        // Bar positions come from the shared layout rule (ColumnBarPlacement), the same one the column moment capacity is
+        // computed from, so the section drawn and the capacity computed cannot disagree.
+        // The section shows the depth across (x) and the width up (y), so the rule's width is depthMm and its depth is widthMm.
+        val placement = ColumnBarPlacement.rectangular(
+            widthMm = depthMm, depthMm = widthMm, coverMm = coverMm,
+            tieDiaMm = tieDiaMm, barDiaMm = barDiaMm, count = barCount
+        )
+        if (drawSec) ex.addText(secX, secH + 250.0,
+            "SECTION (3:1)" + if (placement.placed) "" else " - BARS NOT PLACED: ${placement.reason}", r * 0.9, "TEXT")
         if (drawSec) ex.rect(secX, 0.0, sw, secH, "COLUMNS")
         val sc = coverMm * f
         val sdia = tieDiaMm * f
@@ -393,19 +403,9 @@ object ElementDxfDrawings {
         val x1 = secX + sw - sc - sdia - bd / 2.0
         val y0 = sc + sdia + bd / 2.0
         val y1 = secH - sc - sdia - bd / 2.0
-        // Corners always; the rest in symmetric pairs on the faces (one extra on the bottom face when the count is odd).
-        var a = 0 // extra bars on each horizontal face
-        var b = 0 // extra bars on each vertical face
-        var rem = barCount - 4
-        while (rem >= 2) { if ((x1 - x0) / (a + 1) >= (y1 - y0) / (b + 1)) a++ else b++; rem -= 2 }
-        val pts = ArrayList<Pair<Double, Double>>()
-        pts += x0 to y0; pts += x1 to y0; pts += x0 to y1; pts += x1 to y1
-        // Odd count: the bottom face carries one more interior bar than the top face, all equally spaced on their face
-        // (a bar added at mid-face would sit on top of the existing mid bar and the drawing would show one bar fewer than the schedule).
-        for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); pts += xx to y1 }
-        val nBottom = a + (if (rem == 1) 1 else 0)
-        for (k in 1..nBottom) { val xx = x0 + k * (x1 - x0) / (nBottom + 1); pts += xx to y0 }
-        for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); pts += x0 to yy; pts += x1 to yy }
+        val a = placement.perHorizontalFace
+        val b = placement.perVerticalFace
+        val pts = placement.points?.map { (px, py) -> secX + px * f to py * f } ?: emptyList()
         if (drawSec) pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
         val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
         val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
@@ -1546,6 +1546,10 @@ object ElementDxfDrawings {
         code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
+        // An ECP sheet without the real fy/fcu would silently skip the stock-split laps: refuse, never draw it quietly.
+        require(code != "ECP" || (fyMpa > 0.0 && fcuMpa > 0.0)) {
+            "fyMpa/fcuMpa: an ECP strip sheet needs the design yield and cube strength (got fy ${fyMpa.toInt()} MPa, fcu ${fcuMpa.toInt()} MPa); the ECP stock-split laps cannot be drawn without them"
+        }
         val th = (lengthMm / 95.0).coerceIn(30.0, 150.0)
         val stub = 600.0
         val secY = widthMm + th * 8.0
@@ -1680,12 +1684,14 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val topY = drawPileElevationBody(ex, lengthMm, diameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
         ex.sheetFrame(lengthMm, diameterMm)
         val th = (lengthMm / 95.0).coerceIn(20.0, 150.0)
-        ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", emptyList())
+        ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", notes)
     }
 
     /** Pile elevation (lying down) with the x4 cross-section above it. Returns the top y of the section circle. */
@@ -1755,7 +1761,9 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         // Same pattern parse as the on-screen drawing.
         val parts = pattern.lowercase().split("x")
@@ -1800,7 +1808,7 @@ object ElementDxfDrawings {
             planY + capWidthMm + th * 9.0,
             "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
             if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
-            emptyList()
+            notes
         )
     }
 

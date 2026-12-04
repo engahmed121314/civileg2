@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -79,6 +82,7 @@ import com.civileg.app.ui.theme.onColorFor
 fun StairScreen(
     viewModel: StairViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -104,7 +108,7 @@ fun StairScreen(
     val drawingSheetHeightPx = (screenWidthPx * 1.05f).toInt()
 
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val defaultStairName = stringResource(R.string.stair_default_name)
     var designName by remember { mutableStateOf(defaultStairName) }
     
@@ -256,8 +260,11 @@ fun StairScreen(
                             }) }
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = landingDeclared, onCheckedChange = { landingDeclared = it; viewModel.clearResult() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = landingDeclared, onCheckedChange = null)
                         AppText(stringResource(R.string.st_declare_landing))
                     }
                     if (landingDeclared) {
@@ -265,8 +272,11 @@ fun StairScreen(
                         ValidatedNumberField(form, "landingWidth", landingWidth, stringResource(R.string.st_landing_w), { landingWidth = it; touch("landingWidth") })
                         ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = manualSteel, onCheckedChange = { manualSteel = it; viewModel.clearResult() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = manualSteel, onCheckedChange = null)
                         AppText(stringResource(if (manualSteel) R.string.st_steel_manual else R.string.st_steel_auto))
                     }
                     if (manualSteel) {
@@ -275,8 +285,11 @@ fun StairScreen(
                         ValidatedNumberField(form, "topDia", topDia, stringResource(R.string.st_top_dia), { topDia = it; touch("topDia") })
                         ValidatedNumberField(form, "topSp", topSp, stringResource(R.string.st_top_sp), { topSp = it; touch("topSp") })
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = beamSupported, onCheckedChange = { beamSupported = it; viewModel.clearResult() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = beamSupported, role = Role.Checkbox, onValueChange = { beamSupported = it; viewModel.clearResult() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = beamSupported, onCheckedChange = null)
                         AppText(stringResource(R.string.st_beam_supported))
                     }
                     if (beamSupported) {
@@ -402,14 +415,11 @@ fun StairScreen(
                 if (!designUsable) {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEA)),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.1f)),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                AppText(
-                                    stringResource(R.string.st_no_model),
-                                    color = Color(0xFFC62828), fontWeight = FontWeight.Bold
-                                )
+                                AppText(stringResource(R.string.st_no_model))
                             }
                         }
                     }
@@ -419,6 +429,9 @@ fun StairScreen(
                 item {
                     // One measured flexure-row ratio (unclamped) or none. Never an approved/ideal reading while acceptance is incomplete.
                     val cardState = com.civileg.app.domain.calculations.base.flexureCardState(res.flexureRatio, res.codeAcceptanceComplete)
+                    // No card when there is no measured ratio: the only content would be a statement that
+                    // there is none, so the card is not drawn.
+                    if (cardState == com.civileg.app.domain.calculations.base.FlexureCardState.UNAVAILABLE) return@item
                     val ecoColor = when (cardState) {
                         com.civileg.app.domain.calculations.base.FlexureCardState.EXCEEDS_LIMIT -> Color.Red
                         com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> Color(0xFFEF6C00)
@@ -451,17 +464,15 @@ fun StairScreen(
                                         AppText(
                                             when (cardState) {
                                                 com.civileg.app.domain.calculations.base.FlexureCardState.EXCEEDS_LIMIT -> stringResource(R.string.st_flex_exceeds)
-                                                com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> stringResource(R.string.design_caution)
-                                                com.civileg.app.domain.calculations.base.FlexureCardState.UNAVAILABLE -> stringResource(R.string.st_flex_unavail)
-                                                com.civileg.app.domain.calculations.base.FlexureCardState.WITHIN_LIMIT -> stringResource(R.string.st_flex_within)
+                                                com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> stringResource(R.string.chk_st_flexure)
+                                                else -> stringResource(R.string.st_flex_within)
                                             },
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor
                                         )
                                     }
                                     AppText(
-                                        if (res.flexureRatio == null) stringResource(R.string.st_flex_none)
-                                        else "One flexure check (${res.flexureRatioBasis}), not an overall utilization or acceptance",
+                                        "One flexure check (${res.flexureRatioBasis}), not an overall utilization or acceptance",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -497,29 +508,21 @@ fun StairScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            AppText(stringResource(R.string.st_code_incomplete), color = MaterialTheme.colorScheme.error)
-                            ResultRow(stringResource(R.string.st_analysis_status), stringResource(when (res.analysisStatus) {
-                                com.civileg.app.domain.calculations.base.StairAnalysisStatus.CASE_MODEL_IMPLEMENTED -> R.string.st_status_model
-                                com.civileg.app.domain.calculations.base.StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> R.string.st_status_fallback
-                                com.civileg.app.domain.calculations.base.StairAnalysisStatus.UNSUPPORTED_CASE -> R.string.st_status_unsupported
-                            }))
-                            ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
-                                StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
-                                StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
-                                StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
-                            }))
-                            AppText(stringResource(R.string.st_reference_label))
-                            AppText(stringResource(R.string.st_bar_class_undeclared))
-                            AppText(stringResource(R.string.st_top_not_designed))
+                            if (res.supportCondition != StairSupportCondition.UNSPECIFIED) {
+                                ResultRow(stringResource(R.string.st_support_cond), stringResource(when (res.supportCondition) {
+                                    StairSupportCondition.UNSPECIFIED -> R.string.st_sup_unspec
+                                    StairSupportCondition.SIMPLY_SUPPORTED -> R.string.st_sup_simple
+                                    StairSupportCondition.CONTINUOUS_OVER_LANDING -> R.string.st_sup_cont
+                                }))
+                            }
                             if (designUsable) {
                             ResultRow(stringResource(R.string.stair_slab_thickness), "${res.thickness.toInt()} mm")
                             ResultRow(stringResource(R.string.stair_main_reinforcement), res.reinforcement.barString)
                             ResultRow(stringResource(R.string.stair_distribution_reinforcement), res.distributionReinforcement.barString)
                             ResultRow("Mu", "${"%.1f".format(res.mu)} kN.m")
                             ResultRow(stringResource(R.string.st_conc_vol), "${"%.3f".format(res.concreteVolume)} m³")
-                            AppText(stringResource(R.string.st_bbs_unavail))
                             ResultRow(stringResource(R.string.st_net_steel), "${"%.1f".format(res.steelWeight)} kg")
-                            ResultRow(stringResource(R.string.st_partial_cost), if (res.cost > 0.0) "${"%.2f".format(res.cost)}" else stringResource(R.string.boq_not_priced))
+                            if (res.cost > 0.0) ResultRow(stringResource(R.string.st_partial_cost), "${"%.2f".format(res.cost)}")
                             }
                         }
                     }
@@ -569,14 +572,15 @@ fun StairScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
+                                // Only computed checks are listed: a check with an incomplete basis has no row here.
                                 res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.isSafe) "✓" else if (check.notAssessed) "?" else "✗",
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color(0xFFC62828),
+                                            if (check.isSafe) "✓" else "✗",
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             style = MaterialTheme.typography.bodyMedium
                                         )
@@ -586,7 +590,7 @@ fun StairScreen(
                                             "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.isSafe) Color(0xFF2E7D32) else if (check.notAssessed) Color(0xFFEF6C00) else Color.Red
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
@@ -787,8 +791,9 @@ fun StairScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         result?.let { viewModel.saveStair(pId, designName, it) }
                         showSaveDialog = false
                     }
@@ -1197,7 +1202,6 @@ private fun StairReinforcementDrawing(res: CalculatorEngine.StairResult, modifie
 private fun StairFormulasCard(result:CalculatorEngine.StairResult) {
     Card(modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=0.3f))) {
         Column(modifier=Modifier.padding(12.dp)) {
-            AppText(stringResource(R.string.st_trace_only))
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 result.calculationSteps.forEach { step ->
                     FormulaItem("${step.stepNumber}. ${step.formula}")
@@ -1249,17 +1253,16 @@ private fun SectionHeader(title: String, iconRes: Int) {
 @Composable
 private fun StairStepsArabic(res: CalculatorEngine.StairResult) {
     val failed = res.safetyChecks.count { !it.isSafe && !it.notAssessed }
-    val notAssessed = res.safetyChecks.count { it.notAssessed }
     val passed = res.safetyChecks.count { it.isSafe }
-    val lines = listOf(
+    val lines = listOfNotNull(
         stringResource(R.string.sta_s1_title) to stringResource(R.string.sta_s1_body, res.riser.toInt(), res.tread.toInt(), res.thickness.toInt()),
         stringResource(R.string.sta_s2_title) to stringResource(R.string.sta_s2_body, "%.2f".format(java.util.Locale.US, res.wu)),
         stringResource(R.string.sta_s3_title) to stringResource(R.string.sta_s3_body, "%.1f".format(java.util.Locale.US, res.mu)),
         stringResource(R.string.sta_s4_title) to stringResource(R.string.sta_s4_body, res.reinforcement.barString),
-        stringResource(R.string.sta_s5_title) to stringResource(R.string.sta_s5_body, res.flightTopRebar.ifBlank { "-" }),
+        if (res.flightTopRebar.isNotBlank()) stringResource(R.string.sta_s5_title) to stringResource(R.string.sta_s5_body, res.flightTopRebar) else null,
         stringResource(R.string.sta_s6_title) to stringResource(R.string.sta_s6_body, res.distributionReinforcement.barString),
-        stringResource(R.string.sta_s7_title) to stringResource(R.string.sta_s7_body, res.landingRebar.ifBlank { "-" }),
-        stringResource(R.string.sta_s8_title) to String.format(java.util.Locale.ENGLISH, stringResource(R.string.sta_s8_body), passed, failed, notAssessed)  // ASCII digits like the rest of the page
+        if (res.landingRebar.isNotBlank()) stringResource(R.string.sta_s7_title) to stringResource(R.string.sta_s7_body, res.landingRebar) else null,
+        stringResource(R.string.sta_s8_title) to String.format(java.util.Locale.ENGLISH, stringResource(R.string.sta_s8_body), passed, failed)  // ASCII digits like the rest of the page
     )
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -1269,7 +1272,6 @@ private fun StairStepsArabic(res: CalculatorEngine.StairResult) {
                     AppText("${i + 1}. $title", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                     AppText(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                 }
-                AppText(stringResource(R.string.st_reference_label), modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
             }
         }
     }

@@ -46,6 +46,24 @@ class ECPColumnDetailingTest {
         assertEquals(12.0, r.barDiameter, 1e-9)
         assertEquals(4, r.numberOfBars)
         assertEquals(452.39, r.astProvided, 0.05)
+        // The P-M note states the eccentricity the diagram was actually built at: 2.0 kN.m / 100 kN = 20 mm,
+        // not the 0.0 mm the entered moment alone would suggest.
+        assertTrue(r.codeNotes.any { it.contains("design moment 2.0 kN.m (e=20.0 mm)") })
+        assertTrue("no e = 0.0 mm beside a Pu x e_min moment", r.codeNotes.none { it.contains("(e=0.0 mm)") })
+        // The screening note states what was computed; it must not carry a "clause not verified" qualifier.
+        assertTrue(r.codeNotes.any { it.contains("Strain-compatibility P-M check at e=20.0mm: ") })
+        assertTrue("no 'clause not verified' wording in the column notes", r.codeNotes.none { it.contains("clause not verified") })
+    }
+
+    // Pu = 0 with a moment: pure bending, where no eccentricity exists. The note says so instead of printing a stand-in.
+    @Test
+    fun pureBendingNoteReportsNoEccentricity() {
+        val r = ECPColumn().calculateReinforcement(
+            fcu = 30.0, fy = 420.0, width = 300.0, depth = 300.0,
+            axialLoad = 0.0, momentX = 60.0, momentY = 0.0,
+            loadCombination = LoadCombination.DEAD_LIVE
+        )
+        assertTrue(r.codeNotes.any { it.contains("design moment 60.0 kN.m (e=not defined at Pu = 0)") })
     }
 
     // Tie perimeter = 2 x ((300 - 80) + (600 - 80)) = 1480 mm; 8 bars -> 185 mm apart > 150 mm.

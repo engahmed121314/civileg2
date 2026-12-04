@@ -6,6 +6,7 @@ import com.civileg.app.domain.calculations.utils.CalculatorEngine.ReinforcementB
 import com.civileg.app.domain.calculations.utils.CalculatorEngine.StirrupReinforcement
 import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,9 +68,9 @@ class ColumnOutputModelTest {
         assertEquals("52.3 kg", m.steelWeightText)
     }
 
-    @Test fun bbsIsPreliminaryAndQuotesTheSameNetSteel() {
+    @Test fun bbsQuotesTheSameNetSteelAndCarriesNoPreliminaryLabel() {
         val text = ColumnOutputModel.from(result()).bbsStatusText
-        assertTrue(text.contains("PRELIMINARY"))
+        assertFalse(text.contains("PRELIMINARY"))
         assertTrue(text.contains("52.3 kg"))
     }
 }

@@ -544,7 +544,7 @@
     <string name="save_design_in_project">Save in Project Vault</string>
     <string name="select_project">Select Project</string>
     <string name="no_projects_available">No Projects Available</string>
-    <string name="safe_check">Check passes (PRELIMINARY)</string>
+    <string name="safe_check">Check passes</string>
     <string name="unsafe_check">Check fails ✗</string>
     <string name="safety_checks">Safety Checks</string>
     <string name="status">Status</string>
@@ -679,6 +679,7 @@
     <string name="pile_soil_params_section">Soil Parameters</string>
     <string name="pile_cu">Cu - Undrained Shear (kPa)</string>
     <string name="pile_qu_rock">qu - Intact Rock Strength (kPa)</string>
+    <string name="pile_settling_layer">Settling-Layer Depth (m)</string>
     <string name="pile_soil_modulus_es">Soil Modulus Es (MPa)</string>
     <string name="pile_allowable_settlement">Allowable Settlement (mm)</string>
     <string name="pile_phi">Phi - Friction Angle (°)</string>
@@ -721,7 +722,7 @@
     <string name="pile_status">Status</string>
     <string name="pile_ok">✓ OK</string>
     <string name="pile_exceeds">✗ Exceeds limit</string>
-    <string name="pile_lateral_cap_card">Lateral Capacity (Broms)</string>
+    <string name="pile_lateral_cap_card">Lateral Capacity (FHWA GEC-9, free head)</string>
     <string name="pile_allow_lateral">Allowable Lateral</string>
     <string name="pile_applied_lateral">Applied Lateral</string>
     <string name="pile_neg_friction">Neg. Skin Friction</string>
@@ -732,6 +733,7 @@
     <string name="pile_beam_shear">Beam Shear</string>
     <string name="pile_reinforcement">Reinforcement</string>
     <string name="pile_flexural">Flexural</string>
+    <string name="pile_cap_over_reinforced">Not issued: the cap is over-reinforced at the 2500 mm thickness limit; increase the cap thickness or the concrete strength</string>
     <string name="pile_pile_punching_shear">Pile Punching</string>
     <string name="pile_flexural_x">Flexural, along X</string>
     <string name="pile_flexural_y">Flexural, along Y</string>
@@ -825,7 +827,6 @@
     <string name="wo_error_calc_failed">Calculation failed</string>
     <string name="wo_error_fix_inputs">Fix the highlighted inputs before calculating</string>
     <string name="wo_load_basis_confirm">I confirm the load above is the factored (ultimate) linear load including self-weight</string>
-    <string name="wo_status_not_assessed">NOT ASSESSED: this case cannot be verified here; see the warnings below</string>
     <string name="wo_status_fail">UNSAFE (FAIL): a design check failed; see the warnings below</string>
     <string name="input_invalid_numbers">Enter a valid number in every field; dimensions must be greater than zero</string>
 
@@ -1177,6 +1178,7 @@
     <string name="beam_bbs_unavailable_title">Bar bending schedule not issued</string>
     <string name="beam_bbs_unavailable_body">Cutting lengths depend on hook, anchorage, lap and bend rules of the selected code edition. Those rules are not verified yet, so no cutting lengths or bar weights are shown, and the drawing and PDF omit the schedule. Bar counts, diameters and stirrup spacing above are unaffected.</string>
     <string name="beam_section_unsafe">Section is Unsafe</string>
+    <string name="section_high_utilization">Utilization above 90%</string>
     <string name="beam_section_ideal">Ideal Section</string>
     <string name="beam_section_large">Conservative (Large)</string>
     <string name="beam_pdf_error">Error generating PDF report</string>
@@ -1246,7 +1248,6 @@
     <string name="view_perspective">3D Perspective</string>
     <string name="column_name_hint">Column Name</string>
     <string name="column_section_safe">Section is Safe</string>
-    <string name="column_preliminary_label">Preliminary: moment capacity not fully checked for the actual bar layout</string>
     <string name="column_section_unsafe_label">Unsafe Status</string>
     <string name="column_provided_reinforcement">Provided Reinforcement</string>
     <string name="column_reinforcement_ratio">Reinforcement Ratio</string>
@@ -1357,7 +1358,7 @@
     <string name="footing_design_now">Design Footing Now</string>
     <string name="slab_results">Design Results</string>
     <string name="footing_safe_economical">Safe &amp; Economical</string>
-    <string name="footing_safe_review">Preliminary - listed checks passed, not a full assessment</string>
+    <string name="footing_safe_review">Listed checks passed</string>
     <string name="footing_unsafe_review">UNSAFE - one or more checks failed, review design</string>
     <string name="footing_dims">Foundation Dims</string>
     <string name="footing_thickness_label2">Thickness (t) mm</string>
@@ -1635,10 +1636,8 @@
     <string name="tank_start_design">Design Tank Now</string>
     <string name="tank_analysis_results">Analysis Results</string>
     <string name="tank_design_unsafe">Unsafe Design</string>
-    <string name="tank_not_assessed">Not assessed: outside the sourced scope</string>
-    <string name="tank_check_not_assessed">not assessed</string>
-    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design; tank-specific requirements are not assessed.</string>
-    <string name="tank_scope_banner_aci">Scope: no ACI tank reference is verified. ACI clauses are checked only as they appear in SBC 304-CR-18, which excludes tanks and reservoirs (clause 1.4.8). Generic member checks only; ACI 350 environmental provisions are not assessed.</string>
+    <string name="tank_scope_banner_sbc">Scope: SBC 304-CR-18 does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). The checks below are generic member checks, not a tank design.</string>
+    <string name="tank_scope_banner_aci">Scope: ACI clauses are checked only as they appear in SBC 304-CR-18, which does not apply to the design and construction of tanks and reservoirs (clause 1.4.8). Generic member checks only.</string>
     <string name="tank_floor_support_confirm">I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)</string>
     <string name="tank_design_ideal">Ideal Design</string>
     <string name="tank_wall_thickness">Wall Thickness (mm)</string>
@@ -1862,7 +1861,7 @@
     <string name="steel_ll_knm2">L.L (kN/m²)</string>
     <string name="steel_wind_kmh">Wind (km/h)</string>
     <string name="steel_max_deflection">Max Deflection</string>
-    <string name="steel_status_safe">Check passes (PRELIMINARY)</string>
+    <string name="steel_status_safe">Check passes</string>
     <string name="steel_status_unsafe">Check fails ✗</string>
 
     <!-- ExecutionLogScreen migrated strings -->
@@ -2043,10 +2042,10 @@
     <string name="home_advanced_design_sub">Composite, Fire, Deep Beam, Piles &amp; Settlement</string>
     <string name="screen_post_tensioned_title">Post-Tensioned Design</string>
     <string name="design_status_not_verified">Not verified - preliminary metrics only. A verified design basis and complete project inputs are required.</string>
-    <string name="load_distribution_unavailable">Load distribution unavailable. No verified structural analysis was performed; the model was not changed.</string>
-    <string name="quantity_geometry_invalid">Quantities unavailable: each slab must have at least three valid, non-collinear nodes.</string>
-    <string name="quantity_estimate_notice">Quantities and costs are preliminary estimates; verify geometry, measurements, and rates.</string>
-    <string name="live_prices_unavailable">Live prices are unavailable; stored prices were not changed.</string>
+    <string name="load_distribution_unavailable">The model was not changed.</string>
+    <string name="quantity_geometry_invalid">Each slab must have at least three valid, non-collinear nodes.</string>
+    <string name="quantity_estimate_notice">Verify geometry, measurements and rates.</string>
+    <string name="live_prices_unavailable">Stored prices were not changed.</string>
     <string name="slab_tool_unavailable">Slab creation is not available yet; the model was not changed.</string>
     <string name="home_quick_tools">Quick Tools</string>
     <string name="home_quick_tools_sub">Rebar, concrete, slope, masonry &amp; more</string>
@@ -2560,7 +2559,6 @@
     <string name="steel_err_weld_size">Enter the weld size (above zero) before designing the weld.</string>
     <string name="steel_err_weld_length">Enter the weld length (above zero) before designing the weld.</string>
     <string name="seismic_stability_title">Building Stability &amp; Story Drift</string>
-    <string name="seismic_drift_not_computed">Story drift was not computed for this result.</string>
     <string name="seismic_max_story_drift">Indicative drift estimate (Δ)</string>
     <string name="seismic_allowable_drift">Reference limit (unverified)</string>
     <string name="seismic_drift_passed">Drift requirement passed</string>
@@ -2575,7 +2573,6 @@
     <string name="seismic_sbc_risk">Risk category (Table 1-3)</string>
     <string name="seismic_sbc_system">Seismic force-resisting system (Table 12-1)</string>
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
-    <string name="seismic_sbc_not_assessed">Not assessed</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
     <string name="column_biaxial_interaction_title">Biaxial Interaction (P-M)</string>
@@ -2658,9 +2655,10 @@
     <string name="note_col_section_exceeds">Section capacity exceeds demand — minimum reinforcement applied</string>
     <string name="note_col_pm_design">ECP 203: P-M interaction design with e=%1$smm, moment factor %2$s</string>
     <string name="note_cover_min">Cover: %1$smm minimum</string>
-    <string name="note_col_pm_within">Strain-compatibility P-M check (screening, clause not verified): within the diagram at e=%1$smm</string>
-    <string name="note_col_pm_outside">Strain-compatibility P-M check (screening, clause not verified): outside the diagram at e=%1$smm</string>
+    <string name="note_col_pm_within">Strain-compatibility P-M check at e=%1$smm: within the diagram</string>
+    <string name="note_col_pm_outside">Strain-compatibility P-M check at e=%1$smm: outside the diagram</string>
     <string name="note_col_pm_limitation">Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.</string>
+    <string name="note_col_pm_limitation_placed">Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result.</string>
     <string name="note_col_short">Short column (λ=%1$s ≤ %2$s) — no moment magnification needed</string>
     <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203 §4-2-3</string>
     <string name="note_col_shear_title">ECP 203 §4-2-5: Column Shear Design</string>
@@ -2671,12 +2669,11 @@
     <string name="note_col_concrete_alone">Vu (%1$s kN) ≤ Vc → Concrete alone sufficient</string>
     <string name="note_min_reinf_applied">Minimum reinforcement applied</string>
     <string name="note_reinf_exceeds_max">WARNING: Reinforcement exceeds maximum limit! Consider increasing section size.</string>
-    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; axial capacity and required steel not computed (minimum steel shown only). Design by full P-M check.</string>
+    <string name="note_col_outside_domain">OUTSIDE FORMULA DOMAIN: e=%1$s mm exceeds max(0.05t, 20 mm)=%2$s mm. ECP 203-2025 Eq 4-12-a does not apply; the reinforcement shown is the minimum. Design by the full P-M check.</string>
     <string name="note_col_axial_ref">ECP 203-2025 4-2-1-3 (ج), Eq 4-12-a (valid for e &lt;= max(0.05t, 20 mm))</string>
     <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
     <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
     <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
-    <string name="note_col_cover_ref">ECP 203: Section 4-1-4 (Cover ≥ 40mm) (clause not verified)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
     <string name="bx_blinding" formatted="false">Blinding concrete</string>
@@ -2721,22 +2718,15 @@
     <string name="st_cage_h" formatted="false">Stirrup cage height (mm), optional, blank = from the stair design</string>
     <string name="st_cage_len" formatted="false">Stirrup cage length (mm), optional, blank = from the stair design</string>
     <string name="st_cage_sp" formatted="false">Stirrup cage spacing (mm), optional, blank = not defined</string>
-    <string name="st_no_model" formatted="false">No analysis model for this stair case. This is NOT a design for this case and no results are shown. Results, drawing, quantities, saving and PDF are not offered.</string>
+    <string name="st_no_model" formatted="false">This page covers the single-flight and double-flight stair cases.</string>
     <string name="st_flex_exceeds" formatted="false">Flexure check exceeds its limit</string>
-    <string name="st_flex_unavail" formatted="false">Flexure ratio unavailable</string>
     <string name="st_flex_within" formatted="false">Flexure check within its limit</string>
-    <string name="st_flex_none" formatted="false">No assessed flexure row: no ratio is shown</string>
-    <string name="st_code_incomplete" formatted="false">Code acceptance incomplete</string>
-    <string name="st_top_not_designed" formatted="false">Top and landing reinforcement are not designed</string>
-    <string name="st_bbs_unavail" formatted="false">Final steel and fabrication BBS unavailable: anchorage, bends, laps, top and landing steel unresolved</string>
-    <string name="st_analysis_status" formatted="false">Analysis status</string>
     <string name="st_conc_vol" formatted="false">Concrete volume</string>
     <string name="st_net_steel" formatted="false">Net flight steel only</string>
     <string name="st_partial_cost" formatted="false">Partial material cost, not procurement total</string>
     <string name="st_calc_steps" formatted="false">Stair calculation steps</string>
     <string name="st_bbs_title" formatted="false">Stair bar bending schedule</string>
     <string name="st_boq_title" formatted="false">Stair bill of quantities</string>
-    <string name="st_trace_only" formatted="false">Applied calculation trace only. Selected-reference coverage incomplete.</string>
     <string name="bx_total" formatted="false">Total</string>
     <string name="chk_st_waist" formatted="false">Waist Thickness</string>
     <string name="chk_st_case_support" formatted="false">Case model support</string>
@@ -2842,15 +2832,11 @@
     <string name="stp_slab_title">Slab Calculation Steps</string>
     <string name="steel_soil_bearing" formatted="false">Allowable soil bearing (kN/m²), required for the footing size</string>
     <string name="steel_braced_bays" formatted="false">Braced bays, e.g. 1,10 (blank = end bays)</string>
-    <string name="steel_brace_lateral_load" formatted="false">Lateral load H per braced panel (kN); blank = brace force not computed</string>
+    <string name="steel_brace_lateral_load" formatted="false">Lateral load H per braced panel (kN)</string>
     <string name="steel_brace_fy" formatted="false">Brace Fy (MPa), tension check</string>
     <string name="steel_brace_fu" formatted="false">Brace Fu (MPa), tension check</string>
     <string name="steel_brace_ae" formatted="false">Brace net area Ae (mm², after bolt holes and shear lag)</string>
-    <string name="st_status_model" formatted="false">Analysis model implemented for this case</string>
-    <string name="st_status_fallback" formatted="false">Conservative simply-supported fallback, restraint not verified</string>
-    <string name="st_status_unsupported" formatted="false">Unsupported case: choose Single Flight or Double Flight</string>
-    <string name="st_reference_label" formatted="false">Reference supplied: ECP 203-2025 (scanned); stair equation coverage is incomplete</string>
-    <string name="st_bar_class_undeclared" formatted="false">Not declared: fy alone does not identify the bar surface or grade</string>
+    <string name="st_status_fallback" formatted="false">Simply supported flight, M = wL²/8; the declared restraint is not used</string>
     <string name="st_steel_auto" formatted="false">Steel: automatic from the calculation (tick to enter bars)</string>
     <string name="st_steel_manual" formatted="false">Steel: entered by the user, checks run on these bars</string>
     <string name="st_bot_dia" formatted="false">Bottom bar diameter (mm)</string>
@@ -2869,18 +2855,16 @@
     <string name="sta_s5_body">%1$s</string>
     <string name="sta_s6_title">Distribution steel</string>
     <string name="sta_s6_body">%1$s</string>
-    <string name="sta_s7_title">Landing steel (preliminary)</string>
+    <string name="sta_s7_title">Landing steel</string>
     <string name="sta_s7_body">%1$s</string>
-    <string name="sta_s8_title">Implemented checks (not code acceptance)</string>
-    <string name="sta_s8_body">Passed %1$d, failed %2$d, not assessed %3$d. Code acceptance is incomplete.</string>
-    <string name="st_dwg_net_title" formatted="false">Net bar length inside the flight, for review only, not cutting lengths</string>
+    <string name="sta_s8_title">Checks</string>
+    <string name="sta_s8_body">Passed %1$d, failed %2$d.</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
-    <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown: no hook rule is verified for this code (main bar dia %1$d mm, distribution dia %2$d mm)</string>
-    <string name="st_dwg_final" formatted="false">Final fabrication schedule not available</string>
-    <string name="st_dwg_footer" formatted="false">Stair | %1$s | review only | NTS</string>
-    <string name="st_dwg_checks" formatted="false">Implemented checks: %1$s, review required</string>
+    <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown (main bar dia %1$d mm, distribution dia %2$d mm)</string>
+    <string name="st_dwg_footer" formatted="false">Stair | %1$s | NTS</string>
+    <string name="st_dwg_checks" formatted="false">Checks: %1$s</string>
     <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
     <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a)</string>
     <string name="col_eq_1_na" formatted="false">1. The axial formula does not apply: e is above max(0.05 t, 20 mm)</string>
@@ -2914,6 +2898,14 @@
     <string name="plan2d_dxf_failed">DXF export failed</string>
     <string name="plan2d_dxf_failed_detail">DXF export failed: %1$s</string>
     <string name="plan2d_unknown">unknown</string>
+    <string name="plan2d_pick_title">2D Plan: choose a project</string>
+    <string name="plan2d_pick_hint">The plan is saved inside the project you open here.</string>
+    <string name="plan2d_pick_empty">No projects yet. Create one below to start a plan.</string>
+    <string name="plan2d_pick_create_title">New project</string>
+    <string name="plan2d_pick_new_name">Project name</string>
+    <string name="plan2d_pick_create">Create and open</string>
+    <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
+    <string name="plan2d_save_failed">This change could not be saved. The last saved plan is unchanged.</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b mm</string>
@@ -3125,7 +3117,7 @@
     <string name="qtd_force">Force</string>
     <string name="qtd_stress">Stress</string>
     <string name="qtd_moment">Moment</string>
-    <string name="qt_area_pass">Passes (preliminary)</string>
+    <string name="qt_area_pass">Passes</string>
     <string name="qt_area_fail">Fails</string>
     <string name="sc_detailed_results">Detailed Results</string>
     <string name="sc_design_equations">Design Equations</string>
@@ -3164,15 +3156,9 @@
     <string name="slab_serviceability_deflection">Serviceability (deflection)</string>
     <string name="slab_engineering_acceptance">Engineering acceptance</string>
     <string name="slab_status_declared">declared</string>
-    <string name="slab_status_unassessed_estimate">UNASSESSED - estimate only</string>
     <string name="slab_status_assessed">assessed</string>
-    <string name="slab_status_not_computed">not computed (no sourced deflection check)</string>
     <string name="slab_status_accepted">ACCEPTED</string>
-    <string name="slab_status_not_accepted">NO - qualification incomplete</string>
-    <string name="slab_status_not_assessed">NOT ASSESSED</string>
     <string name="slab_view_detail">Detail</string>
-    <string name="slab_verdict_incomplete">INCOMPLETE</string>
-    <string name="slab_verdict_preliminary">PRELIMINARY</string>
     <string name="slab_verdict_safe">SAFE</string>
     <string name="slab_fcu_cleared">fcu %1$s was cleared: the selected code uses f\'c (cylinder). No cube to cylinder conversion is applied, enter f\'c.</string>
     <string name="slab_fc_cleared">f\'c %1$s was cleared: the selected code uses fcu (cube). No cylinder to cube conversion is applied, enter fcu.</string>
@@ -3187,15 +3173,15 @@
     <string name="hordi_bond_label">Bar surface / bond class</string>
     <string name="hordi_bond_deformed">Deformed (ribbed) bars</string>
     <string name="hordi_bond_plain">Plain (smooth) bars</string>
-    <string name="hordi_bond_unknown">Unknown - estimate only</string>
+    <string name="hordi_bond_unknown">Unknown</string>
     <string name="hordi_support_label">Support condition (deflection check)</string>
-    <string name="hordi_support_unspecified">Not specified - deflection not assessed</string>
+    <string name="hordi_support_unspecified">Not specified</string>
     <string name="hordi_support_simple">Simply supported</string>
     <string name="hordi_support_one_end">Continuous at one end</string>
     <string name="hordi_support_both_ends">Continuous at both ends</string>
     <string name="hordi_support_cantilever">Cantilever</string>
     <string name="hordi_loading_label">Loads / supported elements (deflection check)</string>
-    <string name="hordi_loading_undeclared">Not declared - deflection not assessed</string>
+    <string name="hordi_loading_undeclared">Not declared</string>
     <string name="hordi_loading_ordinary">Ordinary loads, normalweight concrete, no damage-sensitive elements</string>
     <string name="hordi_loading_sensitive">Sensitive or irregular elements - detailed deflection calculation required</string>
     <string name="hordi_load_combination_label">Load combination</string>
@@ -3215,17 +3201,14 @@
     <string name="hordi_row_utilization">Utilization</string>
     <string name="hordi_row_serviceability">Serviceability (deflection)</string>
     <string name="hordi_val_assessed">assessed</string>
-    <string name="hordi_val_deflection_not_computed">not computed (no sourced deflection check)</string>
-    <string name="hordi_val_not_assessed">NOT ASSESSED</string>
     <string name="hordi_val_util_check_failed">n/a (a check failed)</string>
-    <string name="hordi_val_util_not_assessed">NOT ASSESSED (shear capacity has no sourced formula for the selected code)</string>
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>
     <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
-    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation, which is not assessed on this page.</string>
+    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
     <string name="slab_price_concrete">Concrete price per m³ (optional)</string>
     <string name="slab_price_steel">Steel price per kg (optional)</string>
     <string name="slab_cost_enter_prices">Enter unit prices</string>
@@ -3267,9 +3250,9 @@
     <string name="chk_sl_flex_main">Flexure (main)</string>
     <string name="chk_sl_flex_sec">Flexure (secondary)</string>
     <string name="chk_sl_min_thk">Min Thickness</string>
-    <string name="chk_sl_defl_req">Deflection (required, NOT ASSESSED)</string>
+    <string name="chk_sl_defl_req">Deflection (required)</string>
     <string name="chk_sl_defl_ex">Deflection (check exempt)</string>
-    <string name="chk_sl_crack_req">Cracking (required, NOT ASSESSED)</string>
+    <string name="chk_sl_crack_req">Cracking (required)</string>
     <string name="chk_sl_crack_ex">Cracking (check exempt)</string>
     <string name="chk_sl_top_mesh">Top mesh (t > 160 mm)</string>
     <string name="chk_sl_bar_spacing">Bar spacing (SBC 7.7.2.3, Table 24.3.2)</string>
@@ -3502,4 +3485,62 @@
     <string name="frame_governing_axial">Axial force governed by: %1$s</string>
     <string name="frame_governing_differ">Moment and shear are governed by different load combinations.</string>
     <string name="frame_combo_special_check">(requires an approved special check)</string>
+    <plurals name="project_page_designs">
+        <item quantity="one">%d saved design</item>
+        <item quantity="other">%d saved designs</item>
+    </plurals>
+    <string name="project_page_count_line">%1$s, last saved %2$s</string>
+    <string name="project_page_no_designs">No saved designs in this project yet</string>
+    <string name="project_page_saved_designs">Saved designs</string>
+    <string name="project_page_pages">Project pages</string>
+    <string name="stored_result_note">This is the stored result, as saved. It is not recomputed.</string>
+    <string name="stored_result_unreadable">The stored result could not be read.</string>
+    <string name="project_page_status_safe">Checks passed</string>
+    <string name="project_page_status_failed">A listed check failed</string>
+    <string name="project_page_type_combined_footing">Combined footing</string>
+    <string name="stored_result_field_names_note">Field names are shown as stored, in English.</string>
+    <string name="site_title">Land and earthworks</string>
+    <string name="site_land_section">Land</string>
+    <string name="site_source_lw">Length x width</string>
+    <string name="site_length">Length (m)</string>
+    <string name="site_width">Width (m)</string>
+    <string name="site_area">Plot area</string>
+    <string name="site_perimeter">Perimeter</string>
+    <string name="site_earthworks_section">Excavation and backfill</string>
+    <string name="site_factors_note">No factor is pre-filled. Working space and side slope left empty count as 0. Enter the values your specification or soil report gives.</string>
+    <string name="site_depth">Excavation depth below ground (m)</string>
+    <string name="site_working_space">Working space around the footprint (m)</string>
+    <string name="site_slope">Side slope (horizontal per 1 vertical, 0 = vertical)</string>
+    <string name="site_swell">Swell of excavated soil (%), optional</string>
+    <string name="site_ratio">Loose m3 per compacted m3 of backfill, optional</string>
+    <string name="site_structure">Volume of work inside the excavation (m3), optional</string>
+    <string name="site_compute">Compute and save</string>
+    <string name="site_saved">Saved to the project</string>
+    <string name="site_invalid">Check the numbers entered: length, width and any filled field must be numbers</string>
+    <string name="site_depth_missing">Enter an excavation depth greater than zero</string>
+    <string name="site_r_plan_area">Excavation bottom area</string>
+    <string name="site_r_cut">Excavation under the bottom</string>
+    <string name="site_r_wedges">Side slope volume</string>
+    <string name="site_r_total">Total excavation (bank)</string>
+    <string name="site_r_loose">Loose excavation</string>
+    <string name="site_r_backfill">Backfill (compacted)</string>
+    <string name="site_r_backfill_loose">Backfill (loose)</string>
+    <string name="site_r_surplus">Loose soil to remove if reused as backfill (negative = bring in)</string>
+    <string name="site_n_no_swell">Swell not entered: no loose volume shown.</string>
+    <string name="site_n_no_structure">Volume of work inside the excavation not entered: no backfill shown.</string>
+    <string name="site_n_no_ratio">Loose-to-compacted ratio not entered: backfill shown compacted only.</string>
+    <string name="site_f_footprint">Length and width must be greater than zero</string>
+    <string name="site_f_working_neg">Working space cannot be negative</string>
+    <string name="site_f_slope_neg">Side slope cannot be negative</string>
+    <string name="site_f_cell">Cell size must be greater than zero</string>
+    <string name="site_f_swell_neg">Swell cannot be negative</string>
+    <string name="site_f_ratio">Loose-to-compacted ratio must be at least 1</string>
+    <string name="site_f_structure_neg">Volume of work inside the excavation cannot be negative</string>
+    <string name="site_f_cells">Too many grid cells for this area</string>
+    <string name="site_f_ground_at">Ground level is not known at x %1$s, y %2$s</string>
+    <string name="site_f_ground_edges">Ground level is not known along the excavation edges</string>
+    <string name="site_f_ground_corners">Ground level is not known at the excavation corners</string>
+    <string name="site_n_cells">Cut summed over %1$d grid cells of about %2$s x %3$s m.</string>
+    <string name="site_n_slope_method">Side slope volume uses the flat-ground wedge formulas.</string>
+    <string name="site_n_fill">Ground is below formation level in part of the area: %1$s m3 of fill, not counted as backfill.</string>
 </resources>

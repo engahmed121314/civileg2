@@ -333,6 +333,28 @@ fun AppNavigation(
                 composable(AppScreen.StairDesign.route) {
                     StairScreen(onNavigateBack = { navController.popBackStack() })
                 }
+                composable(AppScreen.ColumnForProject.route) { e ->
+                    ColumnScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.BeamForProject.route) { e ->
+                    BeamScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.SlabForProject.route) { e ->
+                    SlabScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.FootingForProject.route) { e ->
+                    FootingScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToStrap = { navController.navigate(AppScreen.StrapFooting.route) },
+                        onNavigateToPile = { navController.navigate(AppScreen.PileFoundation.route) },
+                        onNavigateToRaft = { navController.navigate(AppScreen.RaftFoundation.route) },
+                        onNavigateToStrip = { navController.navigate(AppScreen.StripFoundation.route) }
+                    )
+                }
+                composable(AppScreen.StairForProject.route) { e ->
+                    StairScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
                 composable(AppScreen.RetainingWall.route) {
                     RetainingWallScreen(onNavigateBack = { navController.popBackStack() })
                 }
@@ -344,6 +366,18 @@ fun AppNavigation(
                 }
                 composable(AppScreen.FrameAnalysis.route) {
                     FrameAnalysisScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.RetainingWallForProject.route) { e ->
+                    RetainingWallScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.TankForProject.route) { e ->
+                    TankScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.SeismicForProject.route) { e ->
+                    SeismicScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.FrameAnalysisForProject.route) { e ->
+                    FrameAnalysisScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.PileFoundation.route) {
                     PileFoundationScreen(onNavigateBack = { navController.popBackStack() })
@@ -401,6 +435,15 @@ fun AppNavigation(
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
+                composable(AppScreen.BOQForProject.route) { e ->
+                    BOQScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        onNavigateToSummary = { id -> navController.navigate("project_summary/$id") },
+                        onNavigateToExecution = { id -> navController.navigate("execution_log/$id") },
+                        onNavigateToMasterBbs = { id -> navController.navigate("master_bbs/$id") },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
                 composable(AppScreen.WaterLevel.route) {
                     WaterLevelScreen(onNavigateBack = { navController.popBackStack() })
                 }
@@ -411,7 +454,18 @@ fun AppNavigation(
                     RulerScreen(onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.Plan2D.route) {
-                    Plan2DScreen(onNavigateBack = { navController.popBackStack() })
+                    // The plan belongs to a project, so the tile opens a picker rather than a plan of its own.
+                    Plan2DProjectPickerScreen(
+                        onOpenProject = { id -> navController.navigate("plan_2d/$id") },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+                composable(AppScreen.Plan2DEdit.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    Plan2DScreen(
+                        projectId = projectId,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
                 }
                 composable(AppScreen.RebarTool.route) {
                     RebarToolScreen(onNavigateBack = { navController.popBackStack() })
@@ -433,7 +487,7 @@ fun AppNavigation(
                 composable(AppScreen.Projects.route) {
                     ArchiveScreen(
                         viewModel = hiltViewModel(),
-                        onProjectClick = { },
+                        onProjectClick = { project -> navController.navigate("project_workspace/${project.id}") },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
@@ -448,6 +502,38 @@ fun AppNavigation(
                     SiteLayoutScreen()
                 }
                 
+                composable(AppScreen.ProjectWorkspace.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    val project = allProjects.find { it.id == projectId }
+                    val projectDesigns by remember(projectId) { projectViewModel.getDesignsForProject(projectId) }.observeAsState(initial = emptyList())
+                    ProjectWorkspaceScreen(
+                        projectName = project?.name ?: "",
+                        projectId = projectId,
+                        designs = projectDesigns,
+                        onOpen = { route -> navController.navigate(route) },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(AppScreen.ProjectSite.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    val project = allProjects.find { it.id == projectId }
+                    ProjectSiteScreen(
+                        projectId = projectId,
+                        projectName = project?.name ?: "",
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(AppScreen.StoredDesign.route) { backStackEntry ->
+                    val designId = backStackEntry.arguments?.getString("designId")?.toLongOrNull() ?: 0L
+                    val allStoredDesigns by projectViewModel.allDesigns.observeAsState(initial = emptyList())
+                    StoredDesignScreen(
+                        design = allStoredDesigns.find { it.id == designId },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
                 composable(AppScreen.ProjectSummary.route) { backStackEntry ->
                     val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
                     val project = allProjects.find { it.id == projectId }

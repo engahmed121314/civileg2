@@ -238,7 +238,7 @@ class BeamViewModel @Inject constructor(
                 )),
                 "Support zone length from the calc when given, else L/4 (derived)",
                 "Cut lengths are PRELIMINARY: bend allowances to be confirmed by the fabricator. Steel cost NOT ISSUED"
-            )
+            ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
         )
         // The beam BBS is not issued (no verified cutting-length basis); say so inside the DXF itself.
         return com.civileg.app.utils.DxfDrawable { exporter ->

@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.compose.components.localizedEngineNote
 import com.civileg.app.ui.responsive.dimens
@@ -78,6 +81,7 @@ import kotlinx.coroutines.launch
 fun ColumnScreen(
     viewModel: ColumnViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -122,7 +126,7 @@ fun ColumnScreen(
         } else form.clearAll()
     }
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val columnDefaultName = stringResource(R.string.column_default_name)
     var designName by remember { mutableStateOf(columnDefaultName) }
 
@@ -233,7 +237,9 @@ fun ColumnScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize().toggleable(value = uiState.isSeismic, role = Role.Switch, onValueChange = { viewModel.updateInputs(isSeismic = it) })
+                            .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -242,7 +248,7 @@ fun ColumnScreen(
                         }
                         Switch(
                             checked = uiState.isSeismic,
-                            onCheckedChange = { viewModel.updateInputs(isSeismic = it) }
+                            onCheckedChange = null
                         )
                     }
                 }
@@ -304,7 +310,7 @@ fun ColumnScreen(
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (result.utilizationRatio > 1.0) stringResource(R.string.column_section_unsafe)
-                                            else if (result.utilizationRatio > 0.9) stringResource(R.string.design_caution)
+                                            else if (result.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (result.utilizationRatio > 0.4) stringResource(R.string.column_section_ideal)
                                             else stringResource(R.string.column_section_large),
                                             fontWeight = FontWeight.Bold,
@@ -401,11 +407,14 @@ fun ColumnScreen(
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(value = uiState.autoOptimize, role = Role.Switch, onValueChange = { viewModel.updateAutoOptimize(it) })
+                            ) {
                                 AppText(stringResource(R.string.column_custom_rebar), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                 Switch(
                                     checked = uiState.autoOptimize,
-                                    onCheckedChange = { viewModel.updateAutoOptimize(it) },
+                                    onCheckedChange = null,
                                     thumbContent = { if (uiState.autoOptimize) Icon(Icons.Default.Check, null, modifier = Modifier.size(12.dp)) }
                                 )
                             }
@@ -675,8 +684,9 @@ fun ColumnScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         uiState.result?.let { viewModel.saveColumn(pId, designName, it) }
                         showSaveDialog = false
                     }
@@ -716,7 +726,7 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
                     when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
-                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> stringResource(R.string.column_preliminary_label)
+                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },

@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.validation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -180,11 +183,15 @@ fun OptionalInputGroup(
     content: @Composable () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .testTag(testTag)
+                .minimumInteractiveComponentSize().toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Checkbox(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.testTag(testTag)
+                onCheckedChange = null
             )
             Spacer(Modifier.width(8.dp))
             AppText(label)

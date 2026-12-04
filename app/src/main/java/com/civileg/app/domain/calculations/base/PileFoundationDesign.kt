@@ -97,7 +97,13 @@ data class PileCapResult(
     /** Punching of the governing pile through the cap (stress and capacity in MPa); capacity 0 when no pile is in compression. */
     val pilePunchingOk: Boolean = true,
     val pilePunchingStress: Double = 0.0,
-    val pilePunchingCapacity: Double = 0.0
+    val pilePunchingCapacity: Double = 0.0,
+    /** True when the cap is still over-reinforced at the 2500 mm page limit: no cap flexure steel is issued and the verdict must not read SAFE. */
+    val flexureOverReinforced: Boolean = false,
+    /** Top shrinkage/temperature mat along x: ECP 203-2025 6-7-2-2-6 requires it and points to 6-7-4 for the amount (0.15% of the actual concrete section for high-strength steel, 0.25% for ordinary steel, five 10 mm bars per metre each way); null on engines that do not issue one. */
+    val topReinforcementAlongX: RebarDetail? = null,
+    /** Top shrinkage/temperature mat along y. */
+    val topReinforcementAlongY: RebarDetail? = null
 )
 
 data class RebarDetail(

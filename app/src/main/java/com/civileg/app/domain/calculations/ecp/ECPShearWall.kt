@@ -7,13 +7,13 @@ import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
 
 /**
- * ECP 203-2025 / ECP 201 Shear Wall Design Implementation
+ * ECP 203-2025 6-8-3 Shear Wall Design Implementation
  *
  * References:
  *  - ECP 203-2025 §6-8: Structural walls (general provisions)
  *  - ECP 203-2025 §4-2-1-2: Flexural design (K-method / strain compatibility)
  *  - ECP 203-2025 §4-2-4: Shear limit state
- *  - ECP 201 (Seismic): Special and ordinary wall requirements
+ *  - No ECP 201 text is held; the special and ordinary wall requirements are ECP 203-2025 6-8-3
  *  - Ties and confinement: no ECP 203-2025 clause located for walls; the spacing limits below are the app's
  *
  * Material safety factors: γc = 1.5, γs = 1.15
@@ -28,7 +28,6 @@ import kotlin.math.*
  *  - Minimum ρv = 0.0025, ρh = 0.0025
  *  - Max spacing vertical: min(L/3, 3t, 450mm)
  *  - Max spacing horizontal: min(L/5, 3t, 450mm)
- *  - Coupling beam: diagonal reinforcement when V/(√fcu × bw × d) > 0.15
  *  - Slenderness: H/t ratio check (H = total height, t = thickness)
  */
 class ECPShearWall : ShearWallDesign {
@@ -39,15 +38,12 @@ class ECPShearWall : ShearWallDesign {
         private const val GAMMA_S = 1.15       // steel
 
         // Stress block parameters
-        private const val ALPHA = 0.85          // Whitney block factor
-        private const val BETA_1_BASE = 0.85    // β1 for fcu ≤ 28 MPa
         private const val EPSILON_CU = 0.003    // extreme fiber strain at failure
         private const val ES = 200000.0         // steel modulus (MPa)
 
         // Reinforcement limits — ECP 203-2025 §6-8 (structural walls)
         private const val RHO_V_MIN = 0.0025   // min vertical reinforcement ratio
         private const val RHO_H_MIN = 0.0025   // min horizontal reinforcement ratio
-        private const val RHO_V_MAX = 0.06     // max vertical reinforcement ratio
 
         // Available bar diameters (mm)
         private val BAR_DIAMETERS = listOf(10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 32.0)
@@ -60,7 +56,7 @@ class ECPShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     override fun designWall(input: ShearWallInput): ShearWallResult {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
+        // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
@@ -80,7 +76,7 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8 / ECP 201: Shear Wall Design")
+        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
@@ -130,19 +126,20 @@ class ECPShearWall : ShearWallDesign {
             vertRebar.providedArea, vertRebar.requiredArea))
 
         // ── 4. Shear design ────────────────────────────────────────
-        val (Vc, Vs) = calculateShearStrength(input)
-        val VnMax = maxWallShearKn(input)  // Eq 6-65 cap, ECP 203-2025 PDF
-        val Vn = min(Vc + Vs, VnMax)
-        val shearOk = input.shearForce <= Vn
-        val shearUtilRatio = if (Vn > 0) input.shearForce / Vn else 2.0
-        // Shear is NOT assessed: Eq 6-65 is a stress limit whose d, hw and mu_st inputs the app does not
-        // define from a source (d = 0.8 Lw is unsourced), and the ordinary-wall Vc is unverified. Row removed.
+        // No kN shear capacity is reported. The only sourced wall-shear evaluation is the Eq 6-65 stress
+        // check (6-8-3-5), which needs the effective depth the user enters and runs further down. The
+        // former Vc/Vs/Vn rested on d = 0.8 Lw, which the code does not define for walls, and for ordinary
+        // walls on a ch.4 beam rule whose applicability here is unverified. Those numbers were saved with
+        // the design, so they are reported as not assessed rather than kept as a value.
+        val Vc = Double.NaN
+        val Vs = Double.NaN
+        val Vn = Double.NaN
 
         // ── Wall shear, ductile walls: ECP 203-2025 Eq 6-65 ──
         val ws = wallShearEval(input)
 
         // Horizontal reinforcement (sized for shear when the Eq 6-65 row runs and qu is within the 0.55 sqrt cap)
-        val horzRebar = designHorizontalReinforcement(input, Vc, d, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        val horzRebar = designHorizontalReinforcement(input, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
         ws?.let {
             it.muProv = horzRebar.providedArea / (bw * 1000.0)   // mu_st = Ast/(b s), Eq 4-34
             // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
@@ -150,6 +147,8 @@ class ECPShearWall : ShearWallDesign {
             it.qumax = if (it.qu > it.cap) it.cap
                 else ECP2025WallShear.wallQumax(it.qc, it.muProv, input.fyv, GAMMA_S, input.fcu, GAMMA_C)
         }
+        // shearOk follows the assessed check only: Eq 6-65 with the entered effective depth. No row ran, no pass.
+        val shearOk = ws != null && ws.qu <= ws.qumax + 1e-9
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -163,16 +162,6 @@ class ECPShearWall : ShearWallDesign {
             beRebar?.let {
                 codeNotes.add(String.format("  BE rebar: %dΦ%d @ %d mm", it.bars, it.diameter, it.spacing))
             }
-        }
-
-        // ── 6. Coupling beam design ────────────────────────────────
-        val couplingResult = designCouplingBeam(input)
-        if (couplingResult != null) {
-            codeNotes.add(String.format(
-                "Coupling beam: %dΦ%d diagonal, transverse Φ%d @ %d mm",
-                couplingResult.diagonalBars, couplingResult.diagonalBarDiameter,
-                couplingResult.transverseBarsDiameter, couplingResult.transverseBarsSpacing
-            ))
         }
 
         // ── 7. Slenderness check ───────────────────────────────────
@@ -206,12 +195,14 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
             unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length not implemented")
             if (input.fy != 240.0 && input.fy < 350.0) {
+                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa is not a grade in the table (240 or >= 350)".format(input.fy))
                 unassessed.add("Vertical steel minimum: fy = %.0f MPa is not a grade in Table 6-14 (240 or >= 350); layout ratio is not code-verified".format(input.fy))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
+                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa is not a grade in the clause (240 or >= 350)".format(input.fyv))
                 unassessed.add("Horizontal steel minimum: fyv = %.0f MPa is not a grade in 6-5-2-2-2 (240 or >= 350); layout ratio is not code-verified".format(input.fyv))
             }
-            unassessed.add("Vertical steel: Table 6-14 stress-state row not assessed, the largest row (envelope) is drawn")
+            unassessed.add("Vertical steel (Table 6-14): the envelope row of the stress-state table is drawn")
         }
 
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
@@ -223,12 +214,15 @@ class ECPShearWall : ShearWallDesign {
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
         val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
         if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Cross ties required, not provided by this app ($crossTieClause)",
-                rhoVProv * 100.0, 1.0, "%", false))
+            // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
+            val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
+            codeNotes.add(tieNote)
+            unassessed.add(tieNote)
         } else if (allCompUnknown) {
-            unassessed.add("Cross ties ($crossTieClause): not scheduled by this app; distributed vertical <= 1% " +
-                "but the all-compression trigger needs flexure, which is not assessed")
+            val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
+                "flexure did not run, and cross ties are not part of this page's output"
+            codeNotes.add(tieNote)
+            unassessed.add(tieNote)
         } else {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",
@@ -417,7 +411,7 @@ class ECPShearWall : ShearWallDesign {
      * @return Pair<Vc_kN, Vs_kN>
      */
     override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
+        // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fyv", input.fyv)
@@ -439,7 +433,7 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 6-8-3-5 (Eq 6-65) replaces the former 0.24 formula:
         //  SPECIAL/COUPLED (ductile shear walls): Vc = 0.9 αc √(fcu/γc) bw d, Eq 6-65 concrete term.
         //  ORDINARY: no dedicated wall shear clause was read; the ch.4 beam rule with stirrups is used
-        //  (cracked qcu = 0.12 √(fcu/γc) x δc, Eq 4-30/4-31, PDF). UNVERIFIED applicability.
+        //  (cracked qcu = 0.12 √(fcu/γc) x δc, Eq 4-30/4-31). UNVERIFIED applicability.
         val vcStress = wallConcreteShearStress(input)
         val Vc = vcStress * bw * d / 1000.0  // kN
 
@@ -478,7 +472,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 4. BOUNDARY ELEMENT DESIGN — ECP 201 / ECP 203
+    // 4. BOUNDARY ELEMENT DESIGN — ECP 203-2025 6-8-3-3-3
     // ══════════════════════════════════════════════════════════════════
 
     /**
@@ -535,130 +529,38 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 5. COUPLING BEAM DESIGN — ECP 201 §8-5
+    // 5. COUPLING BEAM DESIGN
     // ══════════════════════════════════════════════════════════════════
 
-    /**
-     * Design coupling beam for coupled shear walls.
-     *
-     * ECP 201 §8-5 / ACI 18.10.7:
-     *  - When V / (√fcu × bw × d) > 0.15 → diagonal reinforcement required
-     *  - Diagonal bars: Asd = V / (2 × fy × sin θ)
-     *  - θ = arctan(hb / Lb)
-     *  - Transverse reinforcement around diagonal bars
-     *
-     * @return CouplingBeamResult or null if not applicable
-     */
-    override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
-        InputGuard.notNull("input", input)
-        InputGuard.positive("fcu", input.fcu)
-        InputGuard.positive("fy", input.fy)
-        InputGuard.positive("wallLength", input.wallLength)
-        InputGuard.positive("wallThickness", input.wallThickness)
-
-        // Only for coupled walls
-        if (input.wallType != WallType.COUPLED) return null
-        if (input.couplingBeamLength <= 0 || input.couplingBeamHeight <= 0) return null
-
-        val Lb = input.couplingBeamClearSpan.let { if (it > 0) it else input.couplingBeamLength }
-        val hb = input.couplingBeamHeight
-        val bw = input.wallThickness
-        val fcu = input.fcu
-        val fy = input.fy
-
-        // Calculate beam shear from wall equilibrium
-        // For coupled walls: coupling beam shear ≈ M_beam / (Lw/2) approximately
-        // Use provided shear if non-zero, else estimate from moment
-        val Vb = if (input.shearForce > 0 && input.couplingBeamClearSpan > 0) {
-            // Estimate coupling beam shear as fraction of wall base shear
-            input.shearForce * 0.3  // approximate 30% redistribution
-        } else if (input.bendingMoment > 0) {
-            input.bendingMoment * 1000.0 / (input.wallLength / 2.0) * 0.15 / 1000.0
-        } else {
-            input.shearForce * 0.3
-        }
-
-        // ── Check if diagonal reinforcement needed ─────────────────
-        val d = hb - 50.0  // effective depth of beam
-        val vuRatio = if (bw > 0 && d > 0) {
-            Vb * 1000.0 / (sqrt(fcu) * bw * d)
-        } else 0.0
-
-        val needsDiagonal = vuRatio > 0.15 || input.wallType == WallType.COUPLED
-
-        if (!needsDiagonal) {
-            // Conventional reinforcement (not typical for coupled walls but possible)
-            return CouplingBeamResult(
-                diagonalBars = 0, diagonalBarDiameter = 0,
-                transverseBarsDiameter = 10, transverseBarsSpacing = 150,
-                isSafe = true, utilizationRatio = 0.5
-            )
-        }
-
-        // ── Diagonal reinforcement design ───────────────────────────
-        val theta = atan(hb / Lb)  // angle of diagonal
-        val sinT = sin(theta)
-
-        // Asd = Vb / (2 × (fy/γs) × sin θ)
-        val fsDesign = fy / GAMMA_S
-        val AsdPerLeg = if (sinT > 0.1) {
-            Vb * 1000.0 / (2.0 * fsDesign * sinT)
-        } else 0.0
-
-        // Select diagonal bar diameter
-        var diagDia = 20.0
-        var diagCount = 4  // 2 per diagonal group
-        for (dia in BAR_DIAMETERS) {
-            val barArea = PI * dia * dia / 4
-            val count = ceil(AsdPerLeg / barArea).toInt().coerceAtLeast(2)
-            if (count <= 8 && barArea >= AsdPerLeg / 4.0) {
-                diagDia = dia; diagCount = count * 2; break  // ×2 for both diagonals
-            }
-        }
-
-        // ── Transverse reinforcement around diagonal bars ──────────
-        // Per ECP 201: spacing ≤ min(hb/4, 6×db, 100mm)
-        val transDia = max(8.0, diagDia / 3.0).coerceAtLeast(10.0)
-        val transSpacing = minOf(hb / 4.0, 6 * diagDia, 100.0).toInt().coerceAtLeast(50)
-
-        // ── Utilization check ──────────────────────────────────────
-        val providedAs = diagCount / 2 * PI * diagDia * diagDia / 4
-        val capacityV = 2.0 * providedAs * fsDesign * sinT / 1000.0
-        val utilRatio = if (capacityV > 0) Vb / capacityV else 2.0
-
-        return CouplingBeamResult(
-            diagonalBars = diagCount,
-            diagonalBarDiameter = diagDia.toInt(),
-            transverseBarsDiameter = transDia.toInt(),
-            transverseBarsSpacing = transSpacing,
-            isSafe = utilRatio <= 1.0,
-            utilizationRatio = utilRatio
-        )
-    }
+    // Coupling beams (ECP 203-2025 6-8-7): no sourced rule is implemented, so the function
+    // returns null and the coupled-wall case is reported in the unassessed list. The former
+    // body (0.15 diagonal trigger, 30% shear redistribution, transverse spacing rule) was
+    // unsourced and is deleted rather than kept behind a null.
+    override fun designCouplingBeam(input: ShearWallInput): CouplingBeamResult? = null
 
     // ══════════════════════════════════════════════════════════════════
     // 6. SLENDERNESS CHECK — H/t ratio
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Check wall slenderness: H_total / thickness.
-     * ECP 203: walls with H/t > 25 require second-order analysis.
-     * For braced structures: limit may be relaxed to H/t ≤ 30.
+     * Wall slenderness as the thickness rule of ECP 203-2025 6-8-3-2: bw >= hu/10, hu the clear storey
+     * height. No second-order H/t rule is implemented: no text stating one is held, so none is claimed
+     * here and the unassessed list carries that statement for the page.
      *
-     * @return Pair<isOk, ratio>
+     * @return Pair(isOk, ratio); (false, NaN) when hu is not entered, because a missing input is not a pass.
      */
     override fun checkSlenderness(input: ShearWallInput): Pair<Boolean, Double> {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
+        // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("wallLength", input.wallLength)
         InputGuard.positive("wallThickness", input.wallThickness)
         InputGuard.positive("wallHeight", input.wallHeight)
 
         // ECP 203-2025 6-8-3-2: wall thickness >= hu/10, hu = clear storey height.
-        // hu is a user input. Not entered => not assessed (ratio 0.0, reported in ShearWallResult.unassessed).
+        // hu is a user input. Not entered => not assessed: (false, NaN), reported in ShearWallResult.unassessed.
         val hu = input.clearHeight
-        if (hu == null || hu <= 0.0) return Pair(true, 0.0)
+        // Missing input is not a pass: no ratio exists, so the pair reports not-assessed (false, NaN).
+        if (hu == null || hu <= 0.0) return Pair(false, Double.NaN)
         val ratio = hu / input.wallThickness
         return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
     }
@@ -757,7 +659,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double, shearRatio: Double = 0.0
+        input: ShearWallInput, shearRatio: Double = 0.0
     ): RebarResult {
         val bw = input.wallThickness
         val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)
@@ -776,30 +678,8 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 11. EFFECTIVE FLANGE WIDTH — L/T SHAPED WALLS
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Calculate effective flange width for L or T shaped walls.
-     * ECP 203: effective flange = min(6bw, Lw/2 from web face)
-     */
-    private fun calculateEffectiveFlangeWidth(
-        flangeWidth: Double, wallThickness: Double, wallLength: Double
-    ): Double {
-        if (flangeWidth <= 0) return 0.0
-        return min(flangeWidth, min(6.0 * wallThickness, wallLength / 2.0))
-    }
-
-    // ══════════════════════════════════════════════════════════════════
     // 12. MAXIMUM SHEAR CAPACITY CHECK
     // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Check maximum shear capacity: Vn_max = 0.5 × √fcu × b × d / γc
-     * ECP 203 limits the maximum shear that can be resisted.
-     */
-    private fun checkMaxShearCapacity(input: ShearWallInput): Boolean =
-        input.shearForce <= maxWallShearKn(input)
 
     /** Eq 6-65 upper cap qumax <= 0.55 √(fcu/γc), as force in kN with d = 0.8 Lw (no source for d). */
     fun maxWallShearKn(input: ShearWallInput): Double =
@@ -817,44 +697,6 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 13. MINIMUM WALL THICKNESS CHECK
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Check minimum wall thickness per ECP 203.
-     * Ordinary: min 150mm, Special: min 200mm (seismic), Coupled: min 200mm
-     */
-    private fun checkMinThickness(input: ShearWallInput): Pair<Boolean, Double> {
-        val minT = when (input.wallType) {
-            WallType.ORDINARY -> 150.0
-            WallType.SPECIAL -> 200.0
-            WallType.COUPLED -> 200.0
-        }
-        return Pair(input.wallThickness >= minT, minT)
-    }
-
-    // ══════════════════════════════════════════════════════════════════
-    // 14. DEVELOPMENT LENGTH CALCULATION
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Calculate development length: no ECP 203-2025 clause was located in the supplied scan for it, so the
-     * relation below is the app's.
-     * Ld = (fy / (4 × √fcu)) × db  (simplified, normal weight concrete)
-     * Minimum Ld = 20 × db
-     */
-    private fun calculateDevelopmentLength(barDia: Double, fcu: Double, fy: Double, isTension: Boolean): Double {
-        val sqrtFcu = sqrt(fcu).coerceAtLeast(1.0)
-        val LdBasic = fy / (4.0 * sqrtFcu) * barDia
-        val LdMin = 20.0 * barDia
-        return if (isTension) {
-            max(LdBasic, LdMin)
-        } else {
-            max(LdBasic * 0.75, LdMin * 0.75)  // compression: 75% of tension
-        }
-    }
-
-    // ══════════════════════════════════════════════════════════════════
     // 15. REINFORCEMENT INDEX — ρω (mechanical ratio)
     // ══════════════════════════════════════════════════════════════════
 
@@ -866,18 +708,4 @@ class ECPShearWall : ShearWallDesign {
         return rho * fy / fcu
     }
 
-    // ══════════════════════════════════════════════════════════════════
-    // 16. OVERSTRENGTH CHECK FOR SPECIAL WALLS
-    // ══════════════════════════════════════════════════════════════════
-
-    /**
-     * Check that the wall can develop its flexural overstrength
-     * before shear failure (capacity design principle).
-     * Vn ≥ 1.2 × Mn / Lw  (ECP 201 capacity design)
-     */
-    private fun checkOverstrength(input: ShearWallInput, Mn: Double, Vn: Double): Boolean {
-        val Lw = input.wallLength
-        val Voverstrength = 1.2 * Mn * 1000.0 / Lw / 1000.0  // kN
-        return Vn >= Voverstrength
-    }
 }

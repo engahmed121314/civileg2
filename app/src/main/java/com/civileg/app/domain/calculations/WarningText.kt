@@ -1,0 +1,53 @@
+package com.civileg.app.domain.calculations
+
+/**
+ * Warnings that keep their English side for the exports.
+ *
+ * The sheets and the PDF report are English-only, but the app's text is composed bilingually through
+ * [fsT], which collapses the pair where the pair exists: it returns the Arabic string on an Arabic
+ * device, and by the time a warning is a String the English original is gone. An export therefore cannot
+ * force English at the boundary - there is nothing left to force. A warning that has an Arabic original
+ * has to keep its English twin from the moment it is composed, which is what this file does.
+ *
+ * One list of pairs, not two lists: the result's `warnings` and `warningsEn` are projections of the same
+ * list, so the two are index-parallel by construction and cannot fall out of step. A two-list version
+ * would make a missed site a silent mismatch - the English for one warning and not for another - which
+ * looks complete and falls back to nothing.
+ *
+ * Additive by design: a result type gains `warningsEn` with an empty default, so nothing that builds a
+ * result changes, and a screen that has not been migrated keeps reading `warnings`.
+ */
+internal data class Warn(val display: String, val en: String)
+
+/**
+ * A warning with an Arabic original: [ar] is the display text on every locale, [en] is the export twin.
+ *
+ * The display side is the Arabic original itself, not [fsT] of the pair. The app's text is Arabic, and a
+ * warning whose language followed the device would change what the screen shows and what a test reads out
+ * of the result for the same inputs. The English side exists only so an export can print it.
+ */
+internal fun warn(list: MutableList<Warn>, ar: String, en: String) {
+    list += Warn(ar, en)
+}
+
+/** A warning that is English already: the same string in both projections. */
+internal fun warnEn(list: MutableList<Warn>, en: String) {
+    list += Warn(en, en)
+}
+
+/**
+ * The warnings an export prints.
+ *
+ * - both empty: the page has no warnings (not an unmigrated page), print nothing;
+ * - sizes match: the page is migrated, print the English list;
+ * - otherwise: the page is not migrated, print what it printed before. A missing warning is worse than an
+ *   Arabic one, because the Arabic one is visible and the missing one is not.
+ *
+ * No not-migrated marker: a marker is noise to the person holding the sheet and would print on every page
+ * that has nothing to migrate.
+ */
+internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>): List<String> = when {
+    warnings.isEmpty() && warningsEn.isEmpty() -> emptyList()
+    warningsEn.size == warnings.size -> warningsEn
+    else -> warnings
+}

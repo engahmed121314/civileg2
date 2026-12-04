@@ -62,6 +62,7 @@ import com.civileg.app.ui.theme.onColorFor
 fun RetainingWallScreen(
     viewModel: RetainingWallViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -80,7 +81,7 @@ fun RetainingWallScreen(
     val screenW = configuration.screenWidthDp.dp
 
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val rwDefaultName = stringResource(R.string.rw_default_name)
     var designName by remember { mutableStateOf(rwDefaultName) }
 
@@ -623,8 +624,9 @@ fun RetainingWallScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) (projects.firstOrNull()?.id ?: 1L) else selectedProjectId
+                        val pId = selectedProjectId
                         result?.let { viewModel.saveRetainingWall(pId, designName, it) }
                         showSaveDialog = false
                     }

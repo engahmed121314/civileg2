@@ -212,6 +212,8 @@ class CalculatorEngine @Inject constructor(
         val confinementLength: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], one string per warning at the same position; every export reads this. */
+        val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
          *  and the actual bar positions. While false, no consumer may present isSafe as a confirmed safe result. */
@@ -219,8 +221,15 @@ class CalculatorEngine @Inject constructor(
         /** False when the axial formula's own domain does not cover the case (ECP 203-2025 Eq 4-12-a needs
          *  e <= max(0.05t, 20 mm)). Then axialCapacity is 0 only as a placeholder and must be shown as "not assessed". */
         val axialAssessed: Boolean = true,
+        /** The eccentricity the axial check was run at (mm): sqrt(Mx^2 + My^2) / Pu, 0 when Pu = 0. */
+        val axialEccentricityMm: Double = 0.0,
+        /** The limit that eccentricity was tested against (mm): the ECP 203-2025 Eq 4-11 max(0.05 t, 20 mm) on the
+         *  bending-side dimension. Meaningful only where [axialAssessed] can be false, i.e. for ECP. */
+        val axialEccentricityLimitMm: Double = 0.0,
         /** As required by the engine for the applied loads (mm2), before bar selection. */
-        val astRequiredMm2: Double = 0.0
+        val astRequiredMm2: Double = 0.0,
+        /** How the column moment capacity was computed: real bar positions, or the simplified half-steel-per-face model and why. */
+        val momentBasisNote: String? = null
     ) : Parcelable {
         /** Text for any consumer that prints the axial capacity. */
         val axialCapacityLabel: String get() =
@@ -711,6 +720,8 @@ class CalculatorEngine @Inject constructor(
         val props = ecpSectionProperties(section)
         val ecpGrade = ecpSteelGrade(grade)
         val warnings = mutableListOf<String>()
+        // The English twin of every warning, from the engine's pair list; the export reads this one.
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val mRef = max(Mu, 1.0)
@@ -730,6 +741,8 @@ class CalculatorEngine @Inject constructor(
 
         warnings.addAll(beam.warnings)
         warnings.addAll(compression.warnings)
+        warningsEn.addAll(beam.warningsEn)
+        warningsEn.addAll(compression.warningsEn)
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(compression.codeNotes)
         codeNotes.add("ECP 205 — utilization = max(axial, flexure, shear) = ${"%.3f".format(utilization)}")
@@ -761,6 +774,7 @@ class CalculatorEngine @Inject constructor(
             weight = section.weight,
             cost = 0.0,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes,
             // Propagate the engine's completeness flag: a noncompact/slender section whose
             // flexure used Zx without a local-buckling reduction is not fully assessed.
@@ -1286,7 +1300,7 @@ class CalculatorEngine @Inject constructor(
         // ── Axial capacity (kN). For circular columns the engine uses b×h, so pass an
         // equivalent depth that reproduces πD²/4 instead of D².
         val axialDepth = if (isCircular) width * PI / 4.0 else depth
-        // ECP 203-2025 Eq 4-12-a only covers e <= max(0.05t, 20 mm): outside it the axial capacity is NOT ASSESSED.
+        // ECP 203-2025 Eq 4-12-a only covers e <= max(0.05t, 20 mm): outside it no axial capacity is derived.
         val ecpEccentricityMm = if (puDesign > 0) sqrt(designMx * designMx + designMy * designMy) * 1e3 / puDesign else 0.0
         // ECP 203-2025 Eq 4-11: max(0.05 t, 20 mm), t = bending-side dimension. ASSUMPTION: mx across depth, my across width.
         val ecpEccentricityLimitMm = com.civileg.app.domain.calculations.ecp.EcpColumnRules.minEccentricity(
@@ -1303,16 +1317,46 @@ class CalculatorEngine @Inject constructor(
         // zero capacity).
         val momentWidth = if (isCircular) width * sqrt(PI / 4.0) else width
         val momentDepth = if (isCircular) width * sqrt(PI / 4.0) else depth
+        // ECP 203-2025 3-2-1-2, Eq 3-16-a/b: bending with axial compression raises gamma_c and gamma_s at the DESIGN e
+        // (e = max(Mu, Pu e_min)/Pu, larger and so more conservative than the e of a capacity point); t is the bending-side dimension.
+        val ecpFactorsX = com.civileg.app.domain.calculations.ecp.EcpColumnRules.bendingWithAxialFactors(puDesign * 1000.0, abs(designMx) * 1e6, momentDepth)
+        val ecpFactorsY = com.civileg.app.domain.calculations.ecp.EcpColumnRules.bendingWithAxialFactors(puDesign * 1000.0, abs(designMy) * 1e6, momentWidth)
+        // Real bar positions: the perimeter rule of the column drawing. The capacity is computed from them, and the moment
+        // check is complete only when EVERY bar was placed and the provided area equals count x bar area.
+        val barAreaMm2 = PI * res.barDiameter * res.barDiameter / 4.0
+        val placement = when {
+            isCircular -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
+                "circular section: the layout rule places bars on the rectangle perimeter, and the compression zone of a circular section is taken as the equivalent square")
+            abs(res.numberOfBars * barAreaMm2 - res.astProvided) > 0.005 * res.astProvided + 1.0 ->
+                com.civileg.app.domain.calculations.column.ColumnBarPlacement.Placement(null,
+                    "provided steel ${"%.0f".format(res.astProvided)} mm2 is not ${res.numberOfBars} bars x ${"%.0f".format(barAreaMm2)} mm2")
+            else -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rectangular(
+                width, depth, com.civileg.app.domain.calculations.column.ColumnCover.mm(domainCode),
+                res.tiesDiameter.takeIf { it > 0.0 } ?: 10.0, res.barDiameter, res.numberOfBars)
+        }
+        val rowsForMx = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.second }, barAreaMm2) }
+        val rowsForMy = placement.points?.let { pts -> com.civileg.app.domain.calculations.column.ColumnBarPlacement.rows(pts.map { it.first }, barAreaMm2) }
         val mxCapacity = columnMomentCapacity(
             code = domainCode, width = momentWidth, depth = momentDepth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
-            fcu = fcu, fy = fy, axialKn = puDesign
+            fcu = fcu, fy = fy, axialKn = puDesign,
+            gammaC = ecpFactorsX.gammaC, gammaS = ecpFactorsX.gammaS, steelRows = rowsForMx
         )
         val myCapacity = columnMomentCapacity(
             code = domainCode, width = momentDepth, depth = momentWidth,
             reinforcementArea = res.astProvided, barDiameter = res.barDiameter,
-            fcu = fcu, fy = fy, axialKn = puDesign
+            fcu = fcu, fy = fy, axialKn = puDesign,
+            gammaC = ecpFactorsY.gammaC, gammaS = ecpFactorsY.gammaS, steelRows = rowsForMy
         )
+        // ECP has its hand case pinned (ColumnRealBarPositionTest); ACI and SBC carry a fixed phi 0.65 and the displacement
+        // correction that no hand case checks yet, so their moment capacity is not confirmed whatever the placement.
+        val codeConfirmed = domainCode == DesignCode.ECP
+        val codeGateNote = "Moment capacity is not confirmed for ${domainCode.version} yet: the fixed phi 0.65 and the concrete displacement correction are not hand-checked for this code."
+        val positionsText = "Moment capacity from ${res.numberOfBars} bars at their layout positions (${placement.perHorizontalFace} extra on each of the two faces across the width, ${placement.perVerticalFace} extra on each of the two faces across the depth, corners always), compression steel displacing concrete"
+        val momentBasisNote = if (placement.placed && !codeConfirmed) "$positionsText. $codeGateNote"
+        else if (placement.placed) positionsText
+        else
+            "Half of the steel is placed on each of the two faces (d' = cover + tie + bar radius) because the bars could not be placed: ${placement.reason}. Bars between the faces are not at their layout positions, so capacity can be overestimated for layouts with intermediate bars."
 
         // Bresler load-contour check for biaxial bending.
         val momentReview = ColumnMomentReview.assess(designMx,designMy,mxCapacity,myCapacity)
@@ -1354,20 +1398,33 @@ class CalculatorEngine @Inject constructor(
         val ecpMaxSlenderness = if (isCircular) 25.0 else 30.0
         val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
-        val warnings = (res.warnings + buildList {
+        val extraWarnings = buildList {
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5); braced frame assumed, effective length = clear height; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
             if (!withinEcpMaxSlenderness) add("FAIL: slenderness λ=${"%.1f".format(slenderness)} exceeds the Table 6-8 upper limit of ${"%.0f".format(ecpMaxSlenderness)} for braced columns (ECP 203-2025). Increase the section.")
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
-            if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2025 Eq 4-12-a. Use a full P-M interaction check.")
+            // Plain statement of the sourced limit and of what the page did: no "NOT ASSESSED" wording, no instruction.
+            if (!axialAssessed) add("ECP 203-2025 4-2-1-3, Eq 4-12-a covers e <= max(0.05t, 20 mm) = ${"%.1f".format(ecpEccentricityLimitMm)} mm. The design e here is ${"%.1f".format(ecpEccentricityMm)} mm, so no axial capacity is derived and the axial capacity row is left out.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
             if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
             if (isSlender && domainCode != DesignCode.ECP) add("Slender column: braced (nonsway) frame assumed with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
-            if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
+            if (!placement.placed) add("Moment capacity is not computed at the real bar positions: ${placement.reason}")
+            else if (!codeConfirmed) add(codeGateNote)
+            if (!momentReview.assessed) add("No biaxial moment verdict is reported: the section has no computed moment capacity to compare the demand against.")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add("Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits")
-        }).distinct()
+        }
+        // The engine's own warnings keep their English twin when it has one; every line added above is
+        // English already. One pair list, so warnings and warningsEn stay index-parallel by construction.
+        val warn = mutableListOf<com.civileg.app.domain.calculations.Warn>()
+        res.warnings.forEachIndexed { i, w ->
+            warn += com.civileg.app.domain.calculations.Warn(w, res.warningsEn.getOrElse(i) { w })
+        }
+        extraWarnings.forEach { warn += com.civileg.app.domain.calculations.Warn(it, it) }
+        val warnDistinct = warn.distinctBy { it.display }
+        val warnings = warnDistinct.map { it.display }
+        val warningsEn = warnDistinct.map { it.en }
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
@@ -1422,9 +1479,19 @@ class CalculatorEngine @Inject constructor(
             confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
                 else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
+            warningsEn = warningsEn,
             axialAssessed = axialAssessed,
+            axialEccentricityMm = ecpEccentricityMm,
+            axialEccentricityLimitMm = ecpEccentricityLimitMm,
+            assessmentComplete = placement.placed && codeConfirmed && momentReview.assessed,
+            momentBasisNote = momentBasisNote,
             astRequiredMm2 = res.astRequired,
-            codeNotes = res.codeNotes + "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.",
+            codeNotes = res.codeNotes + (
+                if (placement.placed)
+                    "Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result."
+                else
+                    "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face because the bars could not be placed. It can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check."
+                ),
             calculationSteps = columnSteps(
                 code, pu, puDesign, selfWeightKn, designMx, designMy, fcu, fy, res,
                 width, depth, clearHeight, slenderness, slendernessLimit,
@@ -1473,9 +1540,13 @@ class CalculatorEngine @Inject constructor(
     }
 
     /**
-     * Design moment capacity (kN·m) of a rectangular tied column at a given factored
-     * axial load, from a symmetric-reinforcement strain-compatibility interaction curve.
-     * The result depends on the section and axial load only — never on the applied moment.
+     * Uniaxial moment capacity (kN.m) of a rectangular tied column section at the factored axial load [axialKn],
+     * from a strain-compatibility interaction curve. The result depends on the section and axial load only, never on
+     * the applied moment.
+     * [steelRows] = (distance from the compression face, steel area) for each row of bars at its REAL position; when
+     * given, compression steel inside the stress block displaces concrete of stress fc and the capacity is the lesser of
+     * the two bending directions (the row set is not symmetric for an odd bar count). When null, half of the steel is
+     * placed on each face at d' (the simplified model).
      */
     private fun columnMomentCapacity(
         code: DesignCode,
@@ -1485,7 +1556,10 @@ class CalculatorEngine @Inject constructor(
         barDiameter: Double,
         fcu: Double,
         fy: Double,
-        axialKn: Double
+        axialKn: Double,
+        gammaC: Double = 1.5,
+        gammaS: Double = 1.15,
+        steelRows: List<Pair<Double, Double>>? = null
     ): Double {
         if (width <= 0.0 || depth <= 0.0 || reinforcementArea <= 0.0) return 0.0
         val cover = if (code == DesignCode.SBC) 50.0 else 40.0
@@ -1494,11 +1568,11 @@ class CalculatorEngine @Inject constructor(
         val halfSteel = reinforcementArea / 2.0
 
         val fcDesign = when (code) {
-            DesignCode.ECP -> 0.67 * fcu / 1.5
+            DesignCode.ECP -> 0.67 * fcu / gammaC
             DesignCode.ACI, DesignCode.SBC -> 0.85 * 0.8 * fcu
         }
         val fsDesign = when (code) {
-            DesignCode.ECP -> minOf(fy,420.0) / 1.15
+            DesignCode.ECP -> minOf(fy,420.0) / gammaS
             DesignCode.ACI, DesignCode.SBC -> fy
         }
         val phi = if (code == DesignCode.ECP) 1.0 else 0.65
@@ -1509,42 +1583,41 @@ class CalculatorEngine @Inject constructor(
         }
         val es = 200000.0
         val epsilonCu = 0.003
+        val placed = steelRows != null
 
-        fun axialAt(c: Double): Double {
-            val a = min(beta1 * c, depth)
-            val cc = fcDesign * width * a
-            val epsTop = epsilonCu * (c - dPrime) / c
-            val epsBot = epsilonCu * (c - d) / c
-            val fsTop = (epsTop * es).coerceIn(-fsDesign, fsDesign)
-            val fsBot = (epsBot * es).coerceIn(-fsDesign, fsDesign)
-            return cc + halfSteel * (fsTop + fsBot)
+        fun solve(rows: List<Pair<Double, Double>>): Double {
+            fun stress(c: Double, y: Double) = (epsilonCu * (c - y) / c * es).coerceIn(-fsDesign, fsDesign)
+
+            fun axialAt(c: Double): Double {
+                val a = min(beta1 * c, depth)
+                var f = fcDesign * width * a
+                for ((y, area) in rows) f += area * (stress(c, y) - if (placed && y <= a) fcDesign else 0.0)
+                return f
+            }
+
+            fun momentAt(c: Double): Double {
+                val a = min(beta1 * c, depth)
+                var m = fcDesign * width * a * (depth / 2.0 - a / 2.0)
+                for ((y, area) in rows) m += area * (stress(c, y) - if (placed && y <= a) fcDesign else 0.0) * (depth / 2.0 - y)
+                return phi * m / 1e6
+            }
+
+            // Convert the factored demand to the code's nominal/design axial scale.
+            val target = if (code == DesignCode.ECP) axialKn * 1000.0 else axialKn / phi * 1000.0
+            val pureCompression = axialAt(depth * 20.0)
+            val cappedTarget = min(target, pureCompression * 0.98)
+            var lo = 1.0
+            var hi = depth * 20.0
+            repeat(60) {
+                val mid = (lo + hi) / 2.0
+                if (axialAt(mid) < cappedTarget) lo = mid else hi = mid
+            }
+            val c = (lo + hi) / 2.0
+            return momentAt(c).coerceAtLeast(0.0)
         }
 
-        fun momentAt(c: Double): Double {
-            val a = min(beta1 * c, depth)
-            val cc = fcDesign * width * a
-            val epsTop = epsilonCu * (c - dPrime) / c
-            val epsBot = epsilonCu * (c - d) / c
-            val fsTop = (epsTop * es).coerceIn(-fsDesign, fsDesign)
-            val fsBot = (epsBot * es).coerceIn(-fsDesign, fsDesign)
-            val m = cc * (depth / 2.0 - a / 2.0) +
-                halfSteel * fsTop * (depth / 2.0 - dPrime) -
-                halfSteel * fsBot * (d - depth / 2.0)
-            return phi * m / 1e6
-        }
-
-        // Convert the factored demand to the code's nominal/design axial scale.
-        val target = if (code == DesignCode.ECP) axialKn * 1000.0 else axialKn / phi * 1000.0
-        val pureCompression = axialAt(depth * 20.0)
-        val cappedTarget = min(target, pureCompression * 0.98)
-        var lo = 1.0
-        var hi = depth * 20.0
-        repeat(60) {
-            val mid = (lo + hi) / 2.0
-            if (axialAt(mid) < cappedTarget) lo = mid else hi = mid
-        }
-        val c = (lo + hi) / 2.0
-        return momentAt(c).coerceAtLeast(0.0)
+        if (steelRows == null) return solve(listOf(dPrime to halfSteel, d to halfSteel))
+        return min(solve(steelRows), solve(steelRows.map { (depth - it.first) to it.second }))
     }
 
     private fun columnSteps(
@@ -2716,11 +2789,11 @@ class CalculatorEngine @Inject constructor(
             val nRisers = geometry.riserCount
             val totalRise = geometry.riseMm / 1000.0
             // Adopted waist thickness (the app has no thickness input). Sized so the code's deemed-to-satisfy
-            // span/thickness table is met (ECP Table 4-10: Ln/t <= 25*(0.40+fy/700); ACI/SBC Table 7.3.1.1:
+            // span/thickness table is met (ECP Table 4-10 with Eq 4-81: Ln/t <= 25/(0.40+fy/700); ACI/SBC Table 7.3.1.1:
             // h >= l/20 * (0.4+fy/700)), rounded up to 10 mm, and never below the lane's own minimum waist.
             // No upper clamp: a thicker result is reported as is.
             val requiredWaistMm = when (code) {
-                DesignCode.ECP -> span * 1000.0 / (25.0 * (0.40 + fy / 700.0))
+                DesignCode.ECP -> span * 1000.0 * (0.40 + fy / 700.0) / 25.0
                 DesignCode.ACI, DesignCode.SBC -> span * 1000.0 / 20.0 * (0.4 + fy / 700.0)
             }
             val laneMinWaistMm = when (code) {
@@ -3551,54 +3624,73 @@ class CalculatorEngine @Inject constructor(
         code: DesignCode
     ): List<CalculationStep> {
         val ref = codeNoteRef(code)
-        return listOf(
-            CalculationStep(
-                stepNumber = 1, title = "Single Pile Capacity",
+        // PILE-STEP-OMIT-1: a check the engine did not make is not printed on this sheet at all - no
+        // NOT ASSESSED row and no INFO row; the page warning already says why. The step numbers are taken
+        // from the list order at the end, so an omitted step leaves no gap and no renumbering by hand.
+        val steps = buildList {
+            add(CalculationStep(
+                stepNumber = 0, title = "Single Pile Capacity",
                 formula = "Qu = Qs + Qb; Qall = Qu / FS",
                 formulaWithValues = "Qu = ${"%.1f".format(res.capacityResult.ultimateCapacity)} kN, Qall = ${"%.1f".format(res.capacityResult.allowableCapacity)} kN",
                 result = "${"%.1f".format(res.capacityResult.allowableCapacity)} kN", unit = "kN",
                 codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 2, title = "Group Efficiency",
+            ))
+            add(CalculationStep(
+                stepNumber = 0, title = "Group Efficiency",
                 formula = "η = Qgroup / (n·Qsingle)",
                 formulaWithValues = "η = ${"%.2f".format(res.groupResult.efficiencyFactor)}, n = ${res.groupResult.numberOfPiles} (${res.groupResult.pattern})",
                 result = "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", unit = "kN",
                 codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 3, title = "Settlement",
-                formula = "δtotal ≤ δallow",
-                formulaWithValues = "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm",
-                result = if (res.settlementResult.isOk) "OK" else "Exceeds allowable", unit = "mm",
-                codeReference = ref, isPass = res.settlementResult.isOk,
-                status = if (res.settlementResult.isOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 4, title = "Pile Reinforcement",
+            ))
+            // PILE-STEP-OMIT-1: no settlement row when the engine computed none - Es or the allowable
+            // settlement missing (the default page), or a rock socket. The computed row keeps its verdict.
+            if (res.settlementResult.computed) {
+                add(CalculationStep(
+                    stepNumber = 0, title = "Settlement",
+                    formula = "δtotal ≤ δallow",
+                    formulaWithValues = "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm",
+                    result = if (res.settlementResult.isOk) "OK" else "Exceeds allowable",
+                    unit = "mm",
+                    codeReference = ref,
+                    isPass = res.settlementResult.isOk,
+                    status = if (res.settlementResult.isOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ))
+            }
+            add(CalculationStep(
+                stepNumber = 0, title = "Pile Reinforcement",
                 formula = "As = ρ·Ac",
                 formulaWithValues = "As,req = ${"%.0f".format(res.pileReinforcement.requiredLongitudinalArea)} mm² → ${res.pileReinforcement.barString}",
                 result = res.pileReinforcement.barString, unit = "mm²",
                 codeReference = ref, isPass = res.pileReinforcement.isSafe,
                 status = if (res.pileReinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 5, title = "Lateral Capacity",
-                formula = "Hu ≤ Hallowable (Broms)",
-                formulaWithValues = "Hu = ${"%.1f".format(input.lateralLoad)} kN vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN",
-                result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity", unit = "kN",
-                codeReference = ref, isPass = res.lateralUtilizationRatio <= 1.0,
-                status = if (res.lateralUtilizationRatio <= 1.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 6, title = "Overall Safety",
+            ))
+            // PILE-STEP-OMIT-1: no lateral row when the engine has no lateral capacity - a rock socket, or
+            // a head moment that alone needs more than the pile length. A zero allowable is never printed.
+            if (res.lateralCapacity > 0.0) {
+                add(CalculationStep(
+                    stepNumber = 0, title = "Lateral Capacity (per pile)",
+                    // PILE-STEP-LAT-2: the applied demand is H, not Hu. Hu is the ultimate lateral capacity
+                    // everywhere else on this page, so calling the demand Hu made the row read as if the
+                    // applied load were a capacity.
+                    formula = "H ≤ Hallowable (FHWA GEC-9 6.5, free head)",
+                    formulaWithValues = "H = ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile applied vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN per pile",
+                    result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity",
+                    unit = "kN",
+                    codeReference = ref,
+                    isPass = res.lateralUtilizationRatio <= 1.0,
+                    status = if (res.lateralUtilizationRatio <= 1.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ))
+            }
+            add(CalculationStep(
+                stepNumber = 0, title = "Overall Safety",
                 formula = "Capacity · settlement · structural",
                 formulaWithValues = "utilization = ${"%.2f".format(res.utilizationRatio)}",
                 result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe,
                 status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            )
-        )
+            ))
+        }
+        return steps.mapIndexed { index, step -> step.copy(stepNumber = index + 1) }
     }
 
     /**

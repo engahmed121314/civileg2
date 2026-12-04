@@ -12,15 +12,19 @@ class ECPColumnAxialSteelTest {
     private fun run(b: Double, d: Double, pu: Double, mx: Double = 0.0, my: Double = 0.0) =
         ECPColumn().calculateReinforcement(25.0, 400.0, b, d, pu, mx, my, LoadCombination.DEAD_LIVE, false)
 
-    @Test fun `axial load of 1009 kN needs 856 mm2 not the 720 mm2 minimum`() {
+    @Test fun `axial load of 1009 kN is governed by the Eq 3-16 P-M check, above the Eq 4-12-a 856 mm2`() {
+        // Eq 4-12-a alone gives (1 009 450 - 787 500) / 259.25 = 856.1 mm2. The design moment Pu x e_min = 20.2 kN.m has
+        // e = 20 mm, t = 300, e/t = 0.0667, brace 7/6 - 0.0222 = 1.1444, gamma_c 1.7167, gamma_s 1.3161 (ECP 203-2025 3-2-1-2,
+        // Eq 3-16-a/b). The P-M diagram at those factors needs 1035 mm2 (23 steps of 0.05 % Ag, hand port of the diagram), so it governs.
         val r = run(300.0, 300.0, 1009.45)
-        assertEquals(856.1, r.astRequired, 0.5) // (1 009 450 - 787 500) / 259.25
+        assertEquals(1035.0, r.astRequired, 0.5)
         assertTrue(r.isSafe)
     }
 
-    @Test fun `axial load of 1209 kN needs 1628 mm2 and is safe with the bars provided`() {
+    @Test fun `axial load of 1209 kN needs 1890 mm2 by Eq 3-16 P-M, Eq 4-12-a alone gives 1628 mm2`() {
+        // Eq 4-12-a: (1 209 450 - 787 500) / 259.25 = 1627.6 mm2. Same e/t, gamma_c 1.7167, gamma_s 1.3161: P-M needs 1890 mm2.
         val r = run(300.0, 300.0, 1209.45)
-        assertEquals(1627.6, r.astRequired, 0.5) // (1 209 450 - 787 500) / 259.25
+        assertEquals(1890.0, r.astRequired, 0.5)
         assertTrue(r.astProvided >= r.astRequired)
         assertTrue(r.isSafe)
     }

@@ -446,7 +446,8 @@ class ColumnViewModel @Inject constructor(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Bar values: SBC 304-CR-2018 Table 25.3.1 (foot hook 12 db), Table 25.3.2 (tie 135 deg hook), 25.5.5.1(a) (compression lap, greater of 0.071 fy db and 300 mm); ECP 203-2025 column detailing: printed (6-4-7)",
                     "Cut lengths PRELIMINARY (foot hook plus clear height plus lap). Steel cost NOT ISSUED"
-                ),
+                ) + com.civileg.app.domain.calculations.exportWarnings(res.warnings, res.warningsEn),
+                // Warnings change how a reader uses the sheet; the code notes stay in the report.
                 part = part
             )
         }
@@ -577,8 +578,9 @@ class ColumnViewModel @Inject constructor(
                     }
                 }
                 if (!res.assessmentComplete) {
-                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: moment capacity is not validated for the actual bar positions. No safe conclusion is given."
+                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
                 }
+                res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,

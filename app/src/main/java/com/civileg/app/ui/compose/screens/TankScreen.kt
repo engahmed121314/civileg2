@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.responsive.dimens
 
@@ -63,6 +66,7 @@ import com.civileg.app.ui.theme.onColorFor
 fun TankScreen(
     viewModel: TankViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -88,7 +92,7 @@ fun TankScreen(
     val screenW = configuration.screenWidthDp.dp
 
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val defaultTankName = stringResource(R.string.tank_default_name)
     var designName by remember { mutableStateOf(defaultTankName) }
     
@@ -264,8 +268,11 @@ fun TankScreen(
 
             if (floorConfirmApplies) {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = floorSupportConfirmed, onCheckedChange = { floorSupportConfirmed = it })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = floorSupportConfirmed, role = Role.Checkbox, onValueChange = { floorSupportConfirmed = it }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = floorSupportConfirmed, onCheckedChange = null)
                         AppText(stringResource(R.string.tank_floor_support_confirm), fontSize = AppFontSize.Small)
                     }
                 }
@@ -333,7 +340,7 @@ fun TankScreen(
                     val tankFailed = !res.isSafe || (res.codeAcceptanceComplete && res.utilizationRatio > 1.0)
                     val ecoColor = when {
                         tankFailed -> Color.Red
-                        !res.codeAcceptanceComplete -> Color(0xFF757575)   // NOT ASSESSED: neutral, a real failure above outranks it
+                        !res.codeAcceptanceComplete -> Color(0xFF757575)   // Incomplete basis: neutral, a real failure above outranks it
                         res.utilizationRatio > 0.9 -> Color(0xFFFF9800)
                         res.utilizationRatio > 0.4 -> Color(0xFF4CAF50)
                         else -> Color(0xFF2196F3)
@@ -359,15 +366,17 @@ fun TankScreen(
                                             tint = ecoColor
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        AppText(
-                                            if (tankFailed) stringResource(R.string.tank_design_unsafe)
-                                            else if (!res.codeAcceptanceComplete) stringResource(R.string.tank_not_assessed)
-                                            else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
-                                            else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
-                                            else stringResource(R.string.tank_section_large),
-                                            fontWeight = FontWeight.Bold,
-                                            color = ecoColor
-                                        )
+                                        // Incomplete basis: no status word here; the ring in this row shows a dash.
+                                        if (tankFailed || res.codeAcceptanceComplete) {
+                                            AppText(
+                                                if (tankFailed) stringResource(R.string.tank_design_unsafe)
+                                                else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
+                                                else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
+                                                else stringResource(R.string.tank_section_large),
+                                                fontWeight = FontWeight.Bold,
+                                                color = ecoColor
+                                            )
+                                        }
                                     }
                                     AppText(
                                         stringResource(R.string.consultant_ratio),
@@ -412,7 +421,6 @@ fun TankScreen(
                             ResultRow("Wall horizontal / أفقي", res.wallHorizontalBar.barString)
                             ResultRow(stringResource(R.string.lbl_concrete_volume), "${"%.3f".format(res.concreteVolume)} m³")
                             ResultRow(stringResource(R.string.lbl_steel_indicative), "${"%.1f".format(res.steelWeight)} kg")
-                            ResultRow("Cost", "Unavailable (no price basis)")
                         }
                     }
                 }
@@ -458,25 +466,25 @@ fun TankScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
+                                // Only computed checks are listed: a check with an incomplete basis has no row here.
                                 res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         AppText(
-                                            if (check.notAssessed) "–" else if (check.isSafe) "✓" else "✗",
-                                            color = if (check.notAssessed) Color(0xFF757575) else if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
+                                            if (check.isSafe) "✓" else "✗",
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color(0xFFC62828),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = AppFontSize.Body
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), fontSize = AppFontSize.Medium)
                                         AppText(
-                                            if (check.notAssessed) stringResource(R.string.tank_check_not_assessed)
-                                            else "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
+                                            "\u2066${"%.2f".format(check.value)} / ${"%.2f".format(check.limit)} ${check.unit}\u2069",
                                             fontSize = AppFontSize.Small,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.notAssessed) Color(0xFF757575) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
@@ -678,8 +686,9 @@ fun TankScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         result?.let { viewModel.saveTank(pId, designName, it) }
                         showSaveDialog = false
                     }

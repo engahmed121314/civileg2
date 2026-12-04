@@ -81,6 +81,7 @@ private data class BeamDiagramInputSnapshot(
 fun BeamScreen(
     viewModel: BeamViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -107,7 +108,7 @@ fun BeamScreen(
     var pdfError by remember { mutableStateOf<String?>(null) }
     // ... existing state vars ...
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val beamDefaultName = stringResource(R.string.beam_default_name)
     var designName by remember { mutableStateOf(beamDefaultName) }
     
@@ -275,26 +276,6 @@ fun BeamScreen(
             result?.let { res ->
                 item { SectionHeader(stringResource(R.string.beam_results_economy), R.drawable.ic_calculator) }
 
-                // No bar bending schedule: cutting lengths have no verified code basis (see BbsGenerator).
-                if (res.codeAcceptanceComplete) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                AppText(stringResource(R.string.beam_bbs_unavailable_title), fontWeight = FontWeight.Bold)
-                                AppText(
-                                    stringResource(R.string.beam_bbs_unavailable_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
                 val boqRows = runCatching {
                     BoqEstimator.beamRows(res, "B1")
                 }.getOrDefault(emptyList())
@@ -333,7 +314,7 @@ fun BeamScreen(
                                         AppText(
                                             if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
                                             else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
-                                            else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
+                                            else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
                                             else stringResource(R.string.beam_section_large),
                                             fontWeight = FontWeight.Bold,
@@ -645,8 +626,9 @@ fun BeamScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         result?.let { viewModel.saveBeam(pId, designName, it) }
                         showSaveDialog = false
                     }
