@@ -367,6 +367,18 @@ fun AppNavigation(
                 composable(AppScreen.FrameAnalysis.route) {
                     FrameAnalysisScreen(onNavigateBack = { navController.popBackStack() })
                 }
+                composable(AppScreen.RetainingWallForProject.route) { e ->
+                    RetainingWallScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.TankForProject.route) { e ->
+                    TankScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.SeismicForProject.route) { e ->
+                    SeismicScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.FrameAnalysisForProject.route) { e ->
+                    FrameAnalysisScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
                 composable(AppScreen.PileFoundation.route) {
                     PileFoundationScreen(onNavigateBack = { navController.popBackStack() })
                 }

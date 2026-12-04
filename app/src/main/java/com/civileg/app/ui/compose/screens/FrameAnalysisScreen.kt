@@ -76,6 +76,7 @@ private val FrameActionBlue = Color(0xFF1565C0)
 fun FrameAnalysisScreen(
     viewModel: FrameAnalysisViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val nodes by viewModel.nodes.observeAsState(emptyList())
@@ -322,6 +323,7 @@ fun FrameAnalysisScreen(
     if (showSaveDesignDialog) {
         FrameSaveDesignDialog(
             projects = projects,
+            initialProjectId = projectId,
             defaultName = "$defaultDesignName ${savedFrameDesigns.size + 1}",
             onDismiss = { showSaveDesignDialog = false },
             onSave = { projectId, name ->
@@ -332,7 +334,7 @@ fun FrameAnalysisScreen(
     }
     if (showOpenDesignDialog) {
         FrameOpenDesignDialog(
-            designs = savedFrameDesigns,
+            designs = if (projectId > 0) savedFrameDesigns.filter { it.projectId == projectId } else savedFrameDesigns,
             projects = projects,
             onDismiss = { showOpenDesignDialog = false },
             onOpen = { designId ->
@@ -390,19 +392,14 @@ fun FrameAnalysisScreen(
 private fun FrameSaveDesignDialog(
     projects: List<Project>,
     defaultName: String,
+    initialProjectId: Long,
     onDismiss: () -> Unit,
     onSave: (projectId: Long, name: String) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf(defaultName) }
-    var selectedProjectId by rememberSaveable {
-        mutableStateOf(projects.firstOrNull()?.id ?: 0L)
-    }
+    // Only a project the caller opened this page for is preselected; otherwise the user must choose.
+    var selectedProjectId by rememberSaveable { mutableStateOf(initialProjectId.coerceAtLeast(0L)) }
     var projectMenuExpanded by remember { mutableStateOf(false) }
-    LaunchedEffect(projects) {
-        if (selectedProjectId == 0L) {
-            selectedProjectId = projects.firstOrNull()?.id ?: 0L
-        }
-    }
     val selectedProject = projects.firstOrNull { it.id == selectedProjectId }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -450,7 +447,7 @@ private fun FrameSaveDesignDialog(
         confirmButton = {
             AppButton(
                 label = stringResource(R.string.save),
-                enabled = name.isNotBlank() && selectedProjectId > 0,
+                enabled = name.isNotBlank() && projects.any { it.id == selectedProjectId },
                 onClick = { onSave(selectedProjectId, name.trim()) },
                 style = AppButtonStyle.Text,
                 fillMaxWidth = false

@@ -135,6 +135,7 @@ private data class SeismicUiResult(
 @Composable
 fun SeismicScreen(
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     viewModel: SeismicViewModel = hiltViewModel(),
     onNavigateBack: () -> Unit = {}
 ) {
@@ -176,7 +177,7 @@ fun SeismicScreen(
     var calcError by remember { mutableStateOf<String?>(null) }
     var isExporting by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val seismicDefaultName = stringResource(R.string.seismic_default_name)
     var designName by remember { mutableStateOf(seismicDefaultName) }
     var showSuccessMsg by remember { mutableStateOf(false) }
@@ -1127,6 +1128,7 @@ fun SeismicScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
                         result?.let { res ->
                             val engineResult = CalculatorEngine.SeismicResult(
@@ -1147,7 +1149,7 @@ fun SeismicScreen(
                                 totalWeight = totalWeight.toDoubleOrNull() ?: 5000.0,
                                 height = totalHeight
                             )
-                            val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                            val pId = selectedProjectId
                             projectViewModel.saveSeismic(pId, designName, engineResult)
                             showSuccessMsg = true
                         }
