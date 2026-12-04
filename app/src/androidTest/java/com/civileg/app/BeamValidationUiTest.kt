@@ -34,6 +34,7 @@ class BeamValidationUiTest {
   (1..d.numberOfPages).joinToString("\n") {com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(d.getPage(it))}
  }.replace(Regex("\\s+")," ")
  /** Evidence for a missing PDF: directory listing with sizes and file tails, button state, error text, app logcat. */
+ private var pdfClicks=0
  private fun diag(dir:File,before:Set<String>):String {
   val sb=StringBuilder()
   sb.append("documents=").append(dir.absolutePath).append("\n")
@@ -41,12 +42,25 @@ class BeamValidationUiTest {
    val tail=if(f.extension=="pdf" && f.name.startsWith("Beam_Report_")) runCatching {String(f.readBytes().takeLast(60).toByteArray(),Charsets.ISO_8859_1).replace(Regex("[^\\x20-\\x7e]"),".")}.getOrDefault("?") else ""
    sb.append(f.name).append(" size=").append(f.length()).append(" new=").append(f.name !in before).append(" tail=").append(tail).append("\n")
   }
+  sb.append("pdfClicks=").append(pdfClicks).append("\n")
+  val docs=ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)
+  sb.append("getExternalFilesDir(DOCUMENTS)=").append(docs?.absolutePath).append(" same_as_listed=").append(docs?.absolutePath==dir.absolutePath).append("\n")
+  sb.append("cacheDir=").append(ctx.cacheDir.absolutePath).append("\n")
+  listOfNotNull(docs,ctx.cacheDir).forEach {d->
+   sb.append("-- ls ").append(d.absolutePath).append("\n")
+   d.listFiles().orEmpty().sortedBy {it.name}.forEach {f->sb.append("  ").append(f.name).append(" size=").append(f.length()).append("\n")}
+  }
   val btn=rule.onAllNodesWithText(ar(R.string.pdf_report)).fetchSemanticsNodes()
   sb.append("pdf_report nodes=").append(btn.size).append(" disabled=").append(btn.map {it.config.contains(SemanticsProperties.Disabled)}).append("\n")
+  val progress=runCatching {rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo),useUnmergedTree=true).fetchSemanticsNodes().size}.getOrElse {-1}
+  sb.append("loading_indicators(ProgressBarRangeInfo, unmerged)=").append(progress).append("\n")
   sb.append("beam_pdf_error shown=").append(rule.onAllNodesWithText(ar(R.string.beam_pdf_error)).fetchSemanticsNodes().isNotEmpty()).append("\n")
-  sb.append("--- logcat ---\n").append(runCatching {
-   android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -t 800 -s EnglishPdfReporter:V ExportManager:V AndroidRuntime:E")).bufferedReader().readText().takeLast(6000)
-  }.getOrElse {"logcat unavailable: "+it}).append("\n")
+  fun sh(cmd:String)=runCatching {
+   android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)).bufferedReader().readText()
+  }.getOrElse {"unavailable: "+it}
+  val pid=android.os.Process.myPid()
+  sb.append("--- logcat app pid=").append(pid).append(" last 200, unfiltered ---\n").append(sh("logcat -d --pid="+pid+" -t 200")).append("\n")
+  sb.append("--- logcat BeamExportDiag markers ---\n").append(sh("logcat -d -s BeamExportDiag:V")).append("\n")
   return sb.toString()
  }
  private fun reveal(m:SemanticsMatcher) {
@@ -96,13 +110,13 @@ class BeamValidationUiTest {
   val viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
    android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
   val pdf=try {
-   reveal(hasText(ar(R.string.pdf_report)));rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
+   reveal(hasText(ar(R.string.pdf_report)));pdfClicks++;rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
    awaitNewBeamPdf(documents,before,60_000)
   } finally {InstrumentationRegistry.getInstrumentation().removeMonitor(viewer)}
   val issued=pdf ?: run {
    val d=diag(documents,before)
    runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within 60s\n"+d)}
-   throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(1500))
+   throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(2500)+"\n...\n"+d.takeLast(4000))
   }
   val text=pdfText(issued)
   assertTrue("Beam PDF has no not-fully-checked status banner",text.contains("NOT FULLY CHECKED")||text.contains("also not assessed"))

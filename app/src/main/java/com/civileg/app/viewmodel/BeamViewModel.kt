@@ -275,6 +275,7 @@ class BeamViewModel @Inject constructor(
         // failing checks and the UNSAFE banner (ProfessionalEnglishPdfReporter), instead of no file.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { _isExporting.value = true }
+                android.util.Log.i("BeamExportDiag", "exportToPdf start thread=" + Thread.currentThread().name + " isExporting=" + _isExporting.value + " dir=" + context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS))
             try {
                 // PDF + DXF via ExportManager.exportReportAndDxf (iText, EN-only per ADR-005/009).
                 // The old NativePdfExporter (android.graphics.pdf + Canvas) was removed:
@@ -293,6 +294,7 @@ class BeamViewModel @Inject constructor(
                 val shearPoints = diagram.map { it.xM to it.shearKn }
 
                 // Use captured Compose drawing bitmap if available, otherwise fallback to PdfDrawingGenerator
+                android.util.Log.i("BeamExportDiag", "exportToPdf before render")
                 val drawingBitmap = com.civileg.app.utils.DxfBitmapRenderer.render(buildDxfDrawing(forScreen = true)) ?: pendingDrawingBitmap ?: try {
                     PdfDrawingGenerator.generateBeamDrawingWithDiagrams(
                         beamWidth = res.width.toDouble(),
@@ -314,6 +316,7 @@ class BeamViewModel @Inject constructor(
                     )
                 } catch (e: Exception) { e.printStackTrace(); null }
                 pendingDrawingBitmap = null  // consume after use
+                android.util.Log.i("BeamExportDiag", "exportToPdf after render: drawingBitmap=" + (drawingBitmap != null) + " " + drawingBitmap?.width + "x" + drawingBitmap?.height)
 
                 val codeName = when(res.code) {
                     DesignCode.ACI -> "ACI 318"
@@ -364,6 +367,7 @@ class BeamViewModel @Inject constructor(
                 }
 
                 // Professional English PDF Report — English only, no Arabic encoding issues
+                android.util.Log.i("BeamExportDiag", "exportToPdf before exportReportAndDxf out=" + file.absolutePath + " dirExists=" + directory.exists())
                 val generated = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم الكمرة - ${lastSupportType.displayNameAr}",
                     titleEn = "Beam Design Report - ${lastSupportType.displayNameEn}",
@@ -384,12 +388,14 @@ class BeamViewModel @Inject constructor(
                 ).pdfFile
 
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                android.util.Log.i("BeamExportDiag", "exportToPdf completion on Main: generated=" + generated + " exists=" + (generated?.exists()) + " size=" + (generated?.length()))
                     generated?.let { com.civileg.app.utils.ExportUtils.openPdf(context, it) }
                     onComplete(generated)
                     _isExporting.value = false
                 }
             } catch (e: Throwable) {
                 e.printStackTrace()
+                android.util.Log.i("BeamExportDiag", "exportToPdf catch: " + e + " isExporting=" + _isExporting.value)
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     _error.value = "PDF export failed: ${e.message ?: "Unknown error"}"
                     _errorMessage.value = "PDF export failed / فشل تصدير PDF: ${e.message ?: "Unknown error"}"
