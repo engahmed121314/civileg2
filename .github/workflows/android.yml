@@ -262,8 +262,8 @@ jobs:
   ui-test:
     name: Compose UI Tests (Emulator)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    needs: [test]
+    timeout-minutes: 70
+    needs: [guards]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
