@@ -271,12 +271,13 @@ class ECPStaircase : StaircaseDesign {
         }
 
         val K_DIVISOR = 2.0 * 0.67 / GAMMA_C   // z = d·(0.5 + √(0.25 − K/K_DIVISOR)) from Mu = (0.67·fcu/γc)·b·a·(d − a/2)
+        // 6-2-1-3-2 item 1 is a percentage of the actual concrete section, the gross b x waist, as in ECPSlab
+        val minSteelArea = EcpMinSteel.slabArea(input.fcu, input.fy, b, waistThickness)
         val minSteelRatio = minMainSteelRatioSlab(input.fcu, input.fy)
 
         var K = 0.0
         var leverArm = 0.0
         var astRequired = 0.0
-        var minSteelArea = 0.0
         var mainRebar = ""
         var mainRebarArea = 0.0
         var refined = false
@@ -291,7 +292,6 @@ class ECPStaircase : StaircaseDesign {
                 d * 0.7
             }
             val astFlexure = if (fs > 0 && leverArm > 0) Mu / (fs * leverArm) else 0.0
-            minSteelArea = minSteelRatio * b * d
             astRequired = max(astFlexure, minSteelArea)
             mainRebar = selectBars(astRequired)
             mainRebarArea = parseBarArea(mainRebar)
@@ -318,7 +318,7 @@ class ECPStaircase : StaircaseDesign {
         }
         val dEffective = d
         if (astRequired == minSteelArea) {
-            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (ECP 203-2025 §6-2-1-3-2 item 1, printed 6-6: ratio ≥ max(0.6/fy, class floor) of b×d)")
+            codeNotes.add("Minimum steel governs: ${String.format("%.0f", minSteelArea)} mm²/m (ECP 203-2025 §6-2-1-3-2 item 1: ratio ≥ max(0.6/fy, class floor) of the gross section b×h)")
         }
 
         codeNotes.add("K = ${String.format("%.4f", K)}, K_max = Rmax/γc = ${String.format("%.4f", kMax)} (Rmax = ${String.format("%.3f", rMax)} for fy = ${"%.0f".format(input.fy)}, ECP 203-2025 Table 4-1, no redistribution)")
@@ -335,15 +335,15 @@ class ECPStaircase : StaircaseDesign {
             }
         ))
 
-        // Minimum main steel — ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6):
-        // ratio ≥ 0.6/fy of the effective concrete area (b×d), and ≥ 0.25% for mild steel
+        // Minimum main steel — ECP 203-2025 §6-2-1-3-2 item 1:
+        // ratio ≥ 0.6/fy of the actual concrete area (b×h), and ≥ 0.25% for mild steel
         // or 0.15% (fcu ≤ 30) / 0.18% (fcu ≥ 40) for high-strength steel, linear between.
         // Steel class follows the grade implied by fy (≤ 280 mild, higher = high-strength).
         safetyChecks.add(StairSafetyCheck(
             name = "Minimum main steel (ECP §6-2-1-3-2)",
             value = mainRebarArea, limit = minSteelArea, unit = "mm²/m",
             isSafe = mainRebarArea >= minSteelArea,
-            description = "ECP 203-2025 §6-2-1-3-2 item 1 (printed 6-6): ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of b×d; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa"
+            description = "ECP 203-2025 §6-2-1-3-2 item 1: ratio ≥ max(0.6/fy = ${"%.3f".format(0.6 / input.fy * 100)}%, ${if (input.fy <= 280.0) "0.25% mild" else "0.15/0.18% high-strength by fcu"} floor) of the gross section b×h; required ${"%.0f".format(minSteelArea)} mm²/m, provided ${"%.0f".format(mainRebarArea)} mm²/m. Steel class taken from fy = ${"%.0f".format(input.fy)} MPa"
         ))
         val rho = mainRebarArea / (b * d)
 

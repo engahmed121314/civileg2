@@ -96,17 +96,18 @@ class ECPBeam : BeamDesign {
         
         // تطبيق حدود التسليح
         val Ag = width * effectiveDepth
-        val minSteel = getMinReinforcementRatioDynamic(fcu, fy) * Ag
+        // Eq 4-9 on b x d; the percentage floors on the actual concrete section b x h (4-2-1-2-4-ح item 1)
+        val minSteel = EcpMinSteel.beamArea(fcu, fy, width, effectiveDepth, totalDepth)
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
             // ECP 203-2025 4-2-1-2-4-c item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
-            // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Ratios taken on b x d.
+            // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Eq 4-9 on b x d, the floors on the gross section b x h.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
-            val floorSteel = muMinFloor(fcu, fy) * Ag
+            val floorSteel = EcpMinSteel.floorArea(fcu, fy, width, totalDepth)
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
-            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-c item 1, Eq 4-9 (ratios on b x d)")
+            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-c item 1, Eq 4-9 (on b x d), floors on the gross section b x h")
         }
         
         // Bar choice and layout: the design reference and
@@ -334,11 +335,6 @@ class ECPBeam : BeamDesign {
         return ceil(Ld / 50) * 50
     }
 
-    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-c item 1,
-    // i.e. max(0.225 √fcu/fy, 1.1/fy, floor). The former comment gave an ACI-style 0.26 √fcu/fy with a 0.13% floor,
-    // which is neither the formula this function evaluates nor an ECP value.
-    private fun getMinReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
-        max(muMinEq49(fcu, fy), muMinFloor(fcu, fy))
     // App rule: as K approaches K_bal, rho is held to ~75% of the balanced ratio.
     private fun getMaxReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
         min(muMax(fcu, fy), 0.04)   // Table 4-1 mu_max (Eq 4-5); the 4% ceiling is the app's earlier cap, not verified in the 2025 text
