@@ -1334,11 +1334,22 @@ object FrameAnalysisEngine {
                 val b = cs.width / 1000.0  // mm -> m
                 val h = cs.depth / 1000.0
                 val Ig = b * h * h * h / 12.0
-                // Cracked inertia: 0.35Ig for beams, 0.70Ig for columns (ACI 318 §6.6.3.1.1)
-                val crackedFactor = when (member.memberType) {
-                    FrameMemberType.Beam -> 0.35
-                    FrameMemberType.Column -> 0.70
-                    else -> 0.50
+                // Effective inertia by the selected code. ACI 318 §6.6.3.1.1 gives 0.35Ig for beams and
+                // 0.70Ig for columns. ECP 203-2025 clause 1-6 sets its own values: beams 0.50Ig, flat slabs
+                // 0.25Ig, columns 0.70Ig without cracks and 0.50Ig with cracks, shear walls 0.70Ig and
+                // 0.35Ig. The engine has no flat-slab or shear-wall member type and no crack-state input, so
+                // a column takes the uncracked value and the remaining types keep their previous factor.
+                val crackedFactor = when (settings.designCode) {
+                    DesignCode.ECP -> when (member.memberType) {
+                        FrameMemberType.Beam -> 0.50
+                        FrameMemberType.Column -> 0.70
+                        else -> 0.50
+                    }
+                    else -> when (member.memberType) {
+                        FrameMemberType.Beam -> 0.35
+                        FrameMemberType.Column -> 0.70
+                        else -> 0.50
+                    }
                 }
                 Pair(b * h, Ig * crackedFactor)
             }
