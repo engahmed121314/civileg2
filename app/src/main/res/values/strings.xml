@@ -2727,7 +2727,7 @@
     <string name="st_flex_exceeds" formatted="false">Flexure check exceeds its limit</string>
     <string name="st_flex_unavail" formatted="false">Flexure ratio unavailable</string>
     <string name="st_flex_within" formatted="false">Flexure check within its limit</string>
-    <string name="st_flex_none" formatted="false">No assessed flexure row: no ratio is shown</string>
+    <string name="st_flex_none" formatted="false">No flexure row: no ratio is shown</string>
     <string name="st_code_incomplete" formatted="false">Code acceptance incomplete</string>
     <string name="st_top_not_designed" formatted="false">Top and landing reinforcement are not designed</string>
     <string name="st_bbs_unavail" formatted="false">Final steel and fabrication BBS unavailable: anchorage, bends, laps, top and landing steel unresolved</string>
@@ -2849,7 +2849,7 @@
     <string name="steel_brace_fu" formatted="false">Brace Fu (MPa), tension check</string>
     <string name="steel_brace_ae" formatted="false">Brace net area Ae (mm², after bolt holes and shear lag)</string>
     <string name="st_status_model" formatted="false">Analysis model implemented for this case</string>
-    <string name="st_status_fallback" formatted="false">Conservative simply-supported fallback, restraint not verified</string>
+    <string name="st_status_fallback" formatted="false">Simply supported flight, M = wL²/8; the declared restraint is not used</string>
     <string name="st_status_unsupported" formatted="false">Unsupported case: choose Single Flight or Double Flight</string>
     <string name="st_reference_label" formatted="false">Reference supplied: ECP 203-2025 (scanned); stair equation coverage is incomplete</string>
     <string name="st_bar_class_undeclared" formatted="false">Not declared: fy alone does not identify the bar surface or grade</string>
@@ -2879,7 +2879,7 @@
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
-    <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown: no hook rule is verified for this code (main bar dia %1$d mm, distribution dia %2$d mm)</string>
+    <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown (main bar dia %1$d mm, distribution dia %2$d mm)</string>
     <string name="st_dwg_final" formatted="false">Final fabrication schedule not available</string>
     <string name="st_dwg_footer" formatted="false">Stair | %1$s | review only | NTS</string>
     <string name="st_dwg_checks" formatted="false">Implemented checks: %1$s, review required</string>
