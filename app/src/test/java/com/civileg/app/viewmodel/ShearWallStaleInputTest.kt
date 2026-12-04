@@ -62,10 +62,15 @@ class ShearWallPdfRowsTest {
         }
     }
 
-    @Test fun familyWithoutRowPrintsNotAssessed() {
-        // ECP ordinary wall: no ordinary-wall shear clause is implemented, so no Wall shear row exists.
+    @Test fun familyWithoutRowPrintsNoRow() {
+        // ECP ordinary wall: no ordinary-wall shear clause is implemented, so no Wall shear row exists,
+        // and nothing stands in for it - no placeholder and no status text.
         val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(ordinary)
         val rows = shearWallPdfResults(ShearWallUiState(designCode = "ECP"), res)
-        assertEquals("NOT ASSESSED", rows["Wall shear"])
+        assertFalse(rows.containsKey("Wall shear"))
+        assertFalse(rows.containsKey("Flexure"))
+        assertFalse(rows.containsKey("Not assessed"))
+        assertFalse(rows.containsKey("Overall verdict"))   // incomplete design: no verdict row is printed
+        assertFalse(rows.values.any { it.contains("NOT ASSESSED") || it.contains("not assessed") })
     }
 }

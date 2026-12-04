@@ -224,6 +224,12 @@ class ACIShearWall : ShearWallDesign {
         if (input.wallType != WallType.ORDINARY) {
             val sg = if (input.flangeThickness > 0.0) Double.NaN
                 else input.axialLoad * 1000.0 / (bw * Lw) + 6.0 * input.bendingMoment * 1e6 / (bw * Lw * Lw)
+            if (!sg.isNaN()) {
+                codeNotes.add(if (sg > 0.2 * input.fcu) String.format(
+                    "Special boundary element required by 18.10.6.3 via SBC 304: extreme fibre stress %.1f MPa > 0.2 f'c = %.1f MPa", sg, 0.2 * input.fcu)
+                else String.format(
+                    "Special boundary element not required by 18.10.6.3 via SBC 304: %.1f MPa <= 0.2 f'c = %.1f MPa", sg, 0.2 * input.fcu))
+            }
             unassessed.add(
                 if (sg.isNaN()) "Boundary elements (18.10.6.3 via SBC 304): flanged wall not modelled; not assessed"
                 else if (sg > 0.2 * input.fcu) String.format(

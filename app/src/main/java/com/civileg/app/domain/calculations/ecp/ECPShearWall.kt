@@ -195,9 +195,11 @@ class ECPShearWall : ShearWallDesign {
             safetyChecks.add(ShearWallSafetyCheck("Minimum wall thickness 120 mm (6-5-1-1)", bw, 120.0, "mm", bw >= 120.0))
             unassessed.add("Wall slenderness He/t (Table 6-13): support conditions and effective length not implemented")
             if (input.fy != 240.0 && input.fy < 350.0) {
+                codeNotes.add("Vertical steel minimum (Table 6-14): fy = %.0f MPa is not a grade in the table (240 or >= 350)".format(input.fy))
                 unassessed.add("Vertical steel minimum: fy = %.0f MPa is not a grade in Table 6-14 (240 or >= 350); layout ratio is not code-verified".format(input.fy))
             }
             if (input.fyv != 240.0 && input.fyv < 350.0) {
+                codeNotes.add("Horizontal steel minimum (6-5-2-2-2): fyv = %.0f MPa is not a grade in the clause (240 or >= 350)".format(input.fyv))
                 unassessed.add("Horizontal steel minimum: fyv = %.0f MPa is not a grade in 6-5-2-2-2 (240 or >= 350); layout ratio is not code-verified".format(input.fyv))
             }
             unassessed.add("Vertical steel (Table 6-14): the envelope row of the stress-state table is drawn")
@@ -213,10 +215,14 @@ class ECPShearWall : ShearWallDesign {
         val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
         if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
             // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
-            unassessed.add("Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0))
+            val tieNote = "Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0)
+            codeNotes.add(tieNote)
+            unassessed.add(tieNote)
         } else if (allCompUnknown) {
-            unassessed.add("Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
-                "flexure did not run, and cross ties are not part of this page's output")
+            val tieNote = "Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
+                "flexure did not run, and cross ties are not part of this page's output"
+            codeNotes.add(tieNote)
+            unassessed.add(tieNote)
         } else {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",

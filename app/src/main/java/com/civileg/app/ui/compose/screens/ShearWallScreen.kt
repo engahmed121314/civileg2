@@ -214,7 +214,7 @@ fun ShearWallScreen(
                     { viewModel.updateClearHeight(it) }, Modifier.fillMaxWidth(),
                     isError = uiState.clearHeightError,
                     supportingText = if (uiState.clearHeightError) "hu must be > 0, or leave blank"
-                        else "Clear storey height. Blank: thickness check not assessed")
+                        else "Clear storey height hu for the bw >= hu/10 rule (6-8-3-2)")
             }
 
             if (uiState.wallType != WallType.ORDINARY) {
@@ -223,7 +223,7 @@ fun ShearWallScreen(
                         { viewModel.updateShearDepth(it) }, Modifier.fillMaxWidth(),
                         isError = uiState.shearDepthError,
                         supportingText = if (uiState.shearDepthError) "d must be > 0 and <= Lw, or leave blank"
-                            else "Effective depth for qu = Q/(bw d). Blank: wall shear not assessed")
+                            else "Effective depth d for qu = Q/(bw d) (Eq 4-24)")
                 }
             }
 
@@ -318,22 +318,15 @@ fun ShearWallScreen(
                             ratio = result.utilizationRatio.toFloat(),
                             isSafe = true
                         )
-                    } else {
-                        val failed = result.verdict == com.civileg.app.domain.ShearWallVerdict.FAIL
+                    } else if (result.verdict == com.civileg.app.domain.ShearWallVerdict.FAIL) {
                         Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (failed) MaterialTheme.colorScheme.errorContainer
-                                else MaterialTheme.colorScheme.surfaceVariant),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                Text(if (failed) "FAIL: a check failed" else "INCOMPLETE: not all checks could be run",
+                                Text("FAIL: a check failed",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                if (failed && result.unassessed.isNotEmpty()) {
-                                    Text("Also not assessed:")
-                                }
-                                result.unassessed.forEach { Text("• $it") }
                             }
                         }
                     }
@@ -368,8 +361,7 @@ fun ShearWallScreen(
                             DesignResultRow("Block depth a = 0.8c", "${"%.1f".format(result.compressionDepth)} mm")
                             DesignResultRow("Layout", "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm")
                         }
-                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Flexure") }.ifEmpty { result.unassessed },
-                        "${result.verticalReinforcement.bars}Φ${result.verticalReinforcement.diameter} @ ${result.verticalReinforcement.spacing} mm (layout only, not a capacity result)")
+                    }
                 }
 
                 // Shear Design Results
@@ -383,8 +375,7 @@ fun ShearWallScreen(
                             DesignResultRow("qumax (Eq 6-65)", "${"%.3f".format(shearRow.limit)} N/mm²")
                             DesignResultRow("Horizontal", "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm")
                         }
-                    } else NotAssessedCard(result.unassessed.filter { it.startsWith("Wall shear") }.ifEmpty { result.unassessed },
-                        "${result.horizontalReinforcement.bars}Φ${result.horizontalReinforcement.diameter} @ ${result.horizontalReinforcement.spacing} mm (layout only, not a capacity result)")
+                    }
                 }
 
                 // End-zone (concentrated) steel, ductile walls only: ECP 203-2025 6-8-3-3-3
@@ -606,21 +597,6 @@ private fun SafetyCheckRow(check: ShearWallSafetyCheck) {
     }
 }
 
-
-@Composable
-private fun NotAssessedCard(reasons: List<String>, layout: String) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("NOT ASSESSED", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            reasons.forEach { Text(it) }
-            Text(layout, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
 
 /** The drawing is produced only from the input the result was calculated from; otherwise it says why it is not drawn. */
 @Composable
