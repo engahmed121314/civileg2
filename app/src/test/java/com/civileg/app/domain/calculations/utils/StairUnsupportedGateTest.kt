@@ -76,11 +76,8 @@ class StairUnsupportedConsumersTest {
     }
 
     @Test
-    fun `BOQ builder rejects an unsupported case with an explicit message`() {
-        val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            BoqEstimator.stairRows(unsupported(), 1.2, "ST1")
-        }
-        assertTrue(e.message.orEmpty().contains("not an assessed design"))
+    fun `BOQ builder returns no rows for an unsupported case`() {
+        assertTrue(BoqEstimator.stairRows(unsupported(), 1.2, "ST1").isEmpty())
     }
 
     @Test
