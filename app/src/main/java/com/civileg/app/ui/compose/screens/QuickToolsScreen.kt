@@ -2,6 +2,7 @@ package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -467,10 +468,10 @@ private fun QSelect(label: String, options: List<String>, selected: String, onSe
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
         )
-        Box(Modifier.matchParentSize().clickable { expanded = true })
+        Box(Modifier.matchParentSize().testTag("qt_select").clickable { expanded = true })
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { opt ->
-                DropdownMenuItem(text = { AppText(qtDisplay(opt)) }, onClick = { onSelect(opt); expanded = false })
+                DropdownMenuItem(text = { AppText(qtDisplay(opt)) }, modifier = Modifier.testTag("qt_option"), onClick = { onSelect(opt); expanded = false })
             }
         }
     }

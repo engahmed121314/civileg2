@@ -39,6 +39,13 @@ class QuickToolsReachabilityTest {
         R.string.qt_tool_plaster_paint_title to "plaster_paint"
     )
 
+    /** All text on the page, including parts scrolled out of view, so a changed result is detected. */
+    private fun pageText(): String =
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text))
+            .fetchSemanticsNodes()
+            .flatMap { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].map { t -> t.text } }
+            .joinToString("|")
+
     private fun shot(dir: File, name: String) {
         val bmp = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot for $name" }
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -86,6 +93,23 @@ class QuickToolsReachabilityTest {
                 }
                 rule.onAllNodesWithText(results)[0].assertIsDisplayed()
                 shot(out, "${name}_result")
+                // Pages with a selector: open each one, pick the second option, recalculate, and require the page text to change.
+                val selectors = rule.onAllNodesWithTag("qt_select").fetchSemanticsNodes().size
+                if (name in setOf("pre_dimension", "formwork", "masonry")) {
+                    assertTrue("$name: expected selectors, found $selectors", selectors >= 1)
+                    for (i in 0 until selectors) {
+                        val before = pageText()
+                        rule.onAllNodesWithTag("qt_select")[i].performScrollTo().performClick()
+                        rule.waitUntil(20000) { rule.onAllNodesWithTag("qt_option").fetchSemanticsNodes().size >= 2 }
+                        rule.onAllNodesWithTag("qt_option")[1].performClick()
+                        rule.waitForIdle()
+                        rule.onAllNodes(hasText(calc) and hasClickAction())[0].performScrollTo().performClick()
+                        rule.waitForIdle()
+                        val after = pageText()
+                        assertTrue("$name selector $i: page text did not change after picking the second option and calculating", after != before)
+                        shot(out, "${name}_select${i}_result")
+                    }
+                }
                 rule.onNodeWithContentDescription(ar(R.string.back)).performClick()
                 rule.waitForIdle()
                 // Back at the hub: the scrolling grid is there again and the card can be found.
