@@ -1240,14 +1240,14 @@ private fun SectionHeader(title: String, iconRes: Int) {
 private fun StairStepsArabic(res: CalculatorEngine.StairResult) {
     val failed = res.safetyChecks.count { !it.isSafe && !it.notAssessed }
     val passed = res.safetyChecks.count { it.isSafe }
-    val lines = listOf(
+    val lines = listOfNotNull(
         stringResource(R.string.sta_s1_title) to stringResource(R.string.sta_s1_body, res.riser.toInt(), res.tread.toInt(), res.thickness.toInt()),
         stringResource(R.string.sta_s2_title) to stringResource(R.string.sta_s2_body, "%.2f".format(java.util.Locale.US, res.wu)),
         stringResource(R.string.sta_s3_title) to stringResource(R.string.sta_s3_body, "%.1f".format(java.util.Locale.US, res.mu)),
         stringResource(R.string.sta_s4_title) to stringResource(R.string.sta_s4_body, res.reinforcement.barString),
         stringResource(R.string.sta_s5_title) to stringResource(R.string.sta_s5_body, res.flightTopRebar.ifBlank { "-" }),
         stringResource(R.string.sta_s6_title) to stringResource(R.string.sta_s6_body, res.distributionReinforcement.barString),
-        stringResource(R.string.sta_s7_title) to stringResource(R.string.sta_s7_body, res.landingRebar.ifBlank { "-" }),
+        if (res.landingRebar.isNotBlank()) stringResource(R.string.sta_s7_title) to stringResource(R.string.sta_s7_body, res.landingRebar) else null,
         stringResource(R.string.sta_s8_title) to String.format(java.util.Locale.ENGLISH, stringResource(R.string.sta_s8_body), passed, failed)  // ASCII digits like the rest of the page
     )
     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
