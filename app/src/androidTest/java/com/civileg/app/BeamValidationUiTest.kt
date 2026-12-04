@@ -18,17 +18,18 @@ class BeamValidationUiTest {
   return ctx.createConfigurationContext(c).getString(id)
  }
  /** A Beam_Report_ PDF created after [before] that is fully written (ends with the PDF end marker). */
+ private fun newBeamPdf(dir:File,before:Set<String>):File? =
+  dir.listFiles().orEmpty()
+   .filter {it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in before && it.length()>1000}
+   .sortedByDescending {it.lastModified()}
+   .firstOrNull {runCatching {check(it.readBytes().takeLast(1024).toByteArray().toString(Charsets.ISO_8859_1).contains("%%EOF"))}.isSuccess}
+ /** Wait through rule.waitUntil, not a plain sleep: the click handler awaits Compose frames (captureToAndroidBitmap), and under the
+  *  Compose test rule those frames only advance while the test thread is inside the rule's idle/clock sync. A sleeping test thread
+  *  starved it for the full wait (run c844a233: capture 60165 ms, then PDF written in ~70 ms). */
  private fun awaitNewBeamPdf(dir:File,before:Set<String>,ms:Long):File? {
-  val deadline=System.currentTimeMillis()+ms
-  while(System.currentTimeMillis()<deadline) {
-   val f=dir.listFiles().orEmpty()
-    .filter {it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in before && it.length()>1000}
-    .sortedByDescending {it.lastModified()}
-    .firstOrNull {runCatching {check(it.readBytes().takeLast(1024).toByteArray().toString(Charsets.ISO_8859_1).contains("%%EOF"))}.isSuccess}
-   if(f!=null) return f
-   android.os.SystemClock.sleep(500)
-  }
-  return null
+  var f:File?=null
+  runCatching {rule.waitUntil(ms) {f=newBeamPdf(dir,before);f!=null}}
+  return f ?: newBeamPdf(dir,before)
  }
  private fun pdfText(f:File):String=com.itextpdf.kernel.pdf.PdfDocument(com.itextpdf.kernel.pdf.PdfReader(f.absolutePath)).use {d->
   (1..d.numberOfPages).joinToString("\n") {com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(d.getPage(it))}
