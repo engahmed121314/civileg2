@@ -181,4 +181,32 @@ class AciSbcWallOpeningTest {
             assertTrue(r.warnings.any { it.contains("Anchorage of the lintel bars") && it.contains("not assessed") })
         }
     }
+
+    // Each warning carries a kind, set where it is added. A FAIL must not turn a disclosure into a failed row.
+    @Test
+    fun warningKinds_deepBeamFail_failureThenNotAssessedDisclosure() {
+        val r = ACIWallOpening().design(
+            inputs(openingWidthMm = 1500.0, openingHeightMm = 1000.0, openingFromBaseMm = 1000.0,
+                wallLengthMm = 5000.0, loadAboveOpeningKNm = 2000.0)
+        )
+        assertEquals(WallOpeningDesign.Status.FAIL, r.status)
+        assertEquals(r.warnings.size, r.warningKinds.size)
+        val vuRow = r.warnings.indexOfFirst { it.startsWith("Vu = ") }
+        val deepRow = r.warnings.indexOfFirst { it.startsWith("Lintel is a deep beam") }
+        assertEquals(WallOpeningDesign.WarningKind.FAILURE, r.warningKinds[vuRow])
+        assertEquals(WallOpeningDesign.WarningKind.NOT_ASSESSED, r.warningKinds[deepRow])
+    }
+
+    @Test
+    fun warningKinds_beamLaneFail_anchorageStaysNotAssessed() {
+        listOf(ACIWallOpening(), SBCWallOpening()).forEach { lane ->
+            val r = lane.design(inputs(loadAboveOpeningKNm = 5000.0))
+            assertEquals(WallOpeningDesign.Status.FAIL, r.status)
+            assertEquals(r.warnings.size, r.warningKinds.size)
+            val anchorage = r.warnings.indexOfFirst { it.startsWith("Anchorage of the lintel bars") }
+            assertEquals(WallOpeningDesign.WarningKind.NOT_ASSESSED, r.warningKinds[anchorage])
+            assertTrue("a real failure reason must be tagged FAILURE",
+                r.warningKinds.contains(WallOpeningDesign.WarningKind.FAILURE))
+        }
+    }
 }

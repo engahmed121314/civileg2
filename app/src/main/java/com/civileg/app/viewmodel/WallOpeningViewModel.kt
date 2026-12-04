@@ -191,29 +191,18 @@ class WallOpeningViewModel @Inject constructor(
             )
         } else {
             // ACI/SBC: engine warnings and notes are already English; reuse them verbatim.
-            // On FAIL every warning on this lane is a failure reason (each is added with ok = false),
-            // so every one is shown as a failed row.
-            if (res.status == WallOpeningDesign.Status.FAIL && res.warnings.isNotEmpty()) {
+            // Each warning carries the kind the engine gave it where it was added: FAILURE is a failed row,
+            // NOT_ASSESSED a not-assessed row, INFO an informational row. Mapped by kind, never by text. A warning
+            // with no kind (an engine that does not supply them) is shown as NOT ASSESSED, never as a failure it did not claim.
+            res.warnings.forEachIndexed { i, text ->
+                val kind = res.warningKinds.getOrNull(i) ?: WallOpeningDesign.WarningKind.NOT_ASSESSED
                 checks += GenericSafetyCheck(
-                    name = res.warnings.first(),
+                    name = text,
                     calculated = Double.NaN, limit = Double.NaN, unit = "",
-                    passed = false
+                    passed = false,
+                    notAssessed = kind == WallOpeningDesign.WarningKind.NOT_ASSESSED,
+                    informational = kind == WallOpeningDesign.WarningKind.INFO
                 )
-                res.warnings.drop(1).forEach {
-                    checks += GenericSafetyCheck(
-                        name = it,
-                        calculated = Double.NaN, limit = Double.NaN, unit = "",
-                        passed = false
-                    )
-                }
-            } else {
-                res.warnings.forEach {
-                    checks += GenericSafetyCheck(
-                        name = it,
-                        calculated = Double.NaN, limit = Double.NaN, unit = "",
-                        passed = false, notAssessed = true
-                    )
-                }
             }
             // Disclosures (cylinder-strength input, analysis model, lambda/phi, SBC shear equation, detailing
             // choices, omitted sill) are INFO. The wall-mesh note says an applicability condition of Table 11.6.1
