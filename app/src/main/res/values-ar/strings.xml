@@ -3507,4 +3507,26 @@
     <string name="frame_governing_axial">القوة المحورية تحكمها: %1$s</string>
     <string name="frame_governing_differ">العزم والقص تحكمهما توافيق أحمال مختلفة.</string>
     <string name="frame_combo_special_check">(يتطلب فحصًا خاصًا معتمدًا)</string>
+    <plurals name="project_page_designs">
+        <item quantity="zero">%d تصميم محفوظ</item>
+        <item quantity="one">تصميم محفوظ واحد</item>
+        <item quantity="two">تصميمان محفوظان</item>
+        <item quantity="few">%d تصاميم محفوظة</item>
+        <item quantity="many">%d تصميمًا محفوظًا</item>
+        <item quantity="other">%d تصميم محفوظ</item>
+    </plurals>
+    <string name="project_page_count_line">%1$s، آخر حفظ %2$s</string>
+    <string name="project_page_no_designs">لا توجد تصاميم محفوظة في هذا المشروع بعد</string>
+    <string name="project_page_saved_designs">التصاميم المحفوظة</string>
+    <string name="project_page_pages">صفحات المشروع</string>
+    <string name="stored_result_note">هذه النتيجة المحفوظة كما تم حفظها. لم يتم إعادة حسابها.</string>
+    <string name="stored_result_unreadable">تعذّرت قراءة النتيجة المحفوظة.</string>
+    <string name="project_page_status_safe">آمن</string>
+    <string name="project_page_status_incomplete">غير مكتمل التقييم</string>
+    <string name="project_page_status_failed">لم يجتز</string>
+    <string name="project_page_status_not_assessed">لم يتم التقييم</string>
+    <string name="project_page_type_combined_footing">قاعدة مشتركة</string>
+    <string name="project_page_flag_set">علامة الأمان المحفوظة: مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
+    <string name="project_page_flag_not_set">علامة الأمان المحفوظة: غير مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
+    <string name="stored_result_field_names_note">أسماء الحقول معروضة كما هي مخزّنة، بالإنجليزية.</string>
 </resources>
