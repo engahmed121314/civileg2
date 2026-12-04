@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPShearWall — ECP 203-2020 / ECP 201 shear wall design engine.
+ * Unit tests for ECPShearWall — ECP 203-2025 shear wall design engine.
  * Covers flexural design, shear design, boundary elements, slenderness,
  * InputGuard validation, and edge cases.
  */
