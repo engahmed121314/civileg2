@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203-2025.
  *
  * كل معادلة من الكود المصري 203-2025:
- *  - γc = 1.50، γs = 1.15 ........................
+ *  - γc = 1.50، γs = 1.15 — بند 3-2-1-2-3، Eq.(3-15-a) وEq.(3-15-b)
  *  - الانحناء: Eq.(4-1), (4-2), (4-4), Table 4-1 ...
  *  - الحد الأدنى للتسليح: Eq.(4-9) .................
  *  - القص: Eq.(4-24) والبند 4-2-2-1-3، ثم Eq.(4-27), (4-29), (4-30), (4-33), (4-34)
@@ -41,8 +41,8 @@ import kotlin.math.sqrt
 class ECPWallOpening : WallOpeningDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5   //
-        private const val GAMMA_S = 1.15  //
+        private const val GAMMA_C = 1.5   // بند 3-2-1-2-3، Eq.(3-15-a)
+        private const val GAMMA_S = 1.15  // بند 3-2-1-2-3، Eq.(3-15-b)
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         private val STIRRUP_DIAS = doubleArrayOf(8.0, 10.0, 12.0)
         private const val MAX_BARS_ONE_LAYER = 4          // اختيار تفصيلي، ليس من الكود
