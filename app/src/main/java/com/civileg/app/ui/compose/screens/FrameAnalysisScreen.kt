@@ -1593,6 +1593,9 @@ private fun ResultsTab(
                             Spacer(modifier = Modifier.width(8.dp))
                         AppText(stringResource(R.string.frame_result_member_id, cr.memberName, cr.memberId), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
+                        if (!isColumn && cr.isSafe) {
+                            AppText(stringResource(R.string.frame_concrete_pass_basis), fontSize = 10.sp, color = Color.DarkGray)
+                        }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_concrete_section_info, cr.section.width, cr.section.depth, cr.section.fcu), fontSize = 11.sp, color = Color.Gray)
                         Spacer(Modifier.height(2.dp))
@@ -1664,6 +1667,9 @@ private fun ResultsTab(
                             )
                             Spacer(Modifier.width(8.dp))
                             AppText(stringResource(R.string.frame_result_member_id, sr.memberName, sr.memberId), fontWeight = FontWeight.Bold)
+                        }
+                        if (sr.isSafe) {
+                            AppText(stringResource(R.string.frame_steel_pass_basis), fontSize = 10.sp, color = Color.DarkGray)
                         }
                         Spacer(Modifier.height(4.dp))
                         AppText(stringResource(R.string.frame_selected_section, sr.selectedSection), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE65100))
