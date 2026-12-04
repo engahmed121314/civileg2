@@ -15,9 +15,9 @@ import kotlin.math.sqrt
  * كل معادلة من الكود المصري 203-2025:
  *  - γc = 1.50، γs = 1.15 — بند 3-2-1-2-3، Eq.(3-15-a) وEq.(3-15-b)
  *  - الانحناء: Eq.(4-1), (4-2), (4-4), Table 4-1 ...
- *  - الحد الأدنى للتسليح: Eq.(4-9) .................
- *  - القص: Eq.(4-24) والبند 4-2-2-1-3، ثم Eq.(4-27), (4-29), (4-30), (4-33), (4-34)
- *  - الحد الأدنى للكانات: Eq.(4-40) والبند 4-2-2-1-6 ...
+ *  - الحد الأدنى للتسليح: Eq.(4-9) والبند 4-2-1-2-ح (1) — زيادة 30% على المحسوب بحد أقصى Eq.(4-9)
+ *  - القص: Eq.(4-24) والبند 4-2-2-1-2، ثم Eq.(4-27), (4-29), (4-30), (4-33), (4-34)
+ *  - الحد الأدنى للكانات: Eq.(4-40) والبند 4-2-2-1-6 (أ) ...
  *  - البحر الفعال للكمرة بسيطة الارتكاز: بند 6-3-1-2
  *    Le = min(المسافة بين مراكز الدعامات، البحر الصافي + d، 1.05 × البحر الصافي)
  *  - حدود التطبيق: بند 6-3-1-1 — أحكام الكمرات العادية فوق Le/d = 4،
@@ -121,7 +121,7 @@ class ECPWallOpening : WallOpeningDesign {
         val clear = inputs.openingWidthMm                 // البحر الصافي Ln = عرض الفتحة
         val w = inputs.loadAboveOpeningKNm                // kN/m نهائي
         val fyd = fy / GAMMA_S
-        val fcd = 0.67 * fcu / GAMMA_C                    // البند 4-1-2-1-2 (9) / شكل 4-4: 0.67 f'cu/γc
+        val fcd = 0.67 * fcu / GAMMA_C                    // البند 4-2-1-1 (9) / شكل 4-4: 0.67 f'cu/γc
         val sqrtF = sqrt(fcu / GAMMA_C)
 
         // ارتفاع العتب = شريط الحائط فوق الفتحة حتى قمة الحائط
@@ -313,9 +313,9 @@ class ECPWallOpening : WallOpeningDesign {
         }
         val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
         val asMin = muMin * b * d
-        // البند 4-2-1-2-ج-1: إذا قلّ التسليح المحسوب عن قيمة Eq.4-9 يُؤخذ 4/3 × المحسوب،
+        // البند 4-2-1-2-ح (1): إذا قلّ التسليح المحسوب عن قيمة Eq.4-9 تُؤخذ نسبة التسليح أكبر من المحسوبة بمقدار 30%،
         // بشرط ألا تتعدى النسبة بعد الزيادة قيمة Eq.4-9 نفسها.
-        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, (4.0 / 3.0) * asReq))
+        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
         val barArea = area(bd)
         val n = max(2, ceil(asDesign / barArea).toInt())
         val provided = n * barArea
@@ -358,8 +358,10 @@ class ECPWallOpening : WallOpeningDesign {
         }
         val qsu = if (qu > qcuUnc) qu - qcuCr else 0.0           // Eq.4-33
         // الحد الأدنى للكانات: Eq.4-40، وفي الكمرة العميقة البند 4-2-2-7-1-ك (0.0030 / 0.0025 وsv ≤ 200 مم)
-        val rhoMinBeam = max(0.4 / fy, if (fy <= 240.0) 0.0015 else 0.0010)
-        val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025
+        // البند 4-2-2-1-6 (أ): 0.15% للصلب الأملس العادي (خضوع 240) و0.10% للصلب عالي المقاومة.
+        // التصنيف عند fy <= 280 تبعاً لعرف باقي الصفحات (280 = حد الصلب العادي) وهو أكثر تحفظاً من 240 في البند.
+        val rhoMinBeam = max(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010)
+        val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025   // البند 4-2-2-7-1-ك: حد 240 كما في البند
         val rhoMin = if (deep) rhoMinDeep else rhoMinBeam
         // القص كله محمول على الكانات الرأسية (Eq.4-34) وليس بتركيبة Eq.4-56-f (δv·qsuv + δh·qsuh)،
         // وهذا أكثر تحفظاً من التركيبة؛ ويُشترط معه ρh ≥ ρv كما في Eq.4-56-g.

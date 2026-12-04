@@ -3632,8 +3632,10 @@ object PdfDrawingGenerator {
 
         // Lintel zone: the wall strip above the opening, from the opening head to the wall top
         val lintelH = if (lintelDepth > 0.0) lintelDepth else (wallHeight - openingFromBase - openingHeight)
-        // Lintel bars are anchored into the piers either side of the opening, not stopped at the reveal:
-        // anchorage = min(pier width, 40*db) each side.
+        // Lintel bars are anchored into the piers either side of the opening, not stopped at the reveal.
+        // 40*db is the minimum development length of ECP 203-2025 section 4-2-5-1 item (c) (max(40*db, 300 mm));
+        // the 300 mm leg cannot apply here because the extension is capped by the available pier width.
+        // Detailing choice: this is the drawn extension only. The page does not check Ld against the available anchorage.
         val anchorageMm = if (lintelBarCount > 0 && lintelBarDia > 0.0)
             minOf(
                 offset.coerceAtLeast(0.0),

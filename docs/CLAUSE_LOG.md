@@ -416,3 +416,20 @@ what the page shows and do not reconcile it.
 | SL-07 | Table 4-9 lb in multiples of phi: 50 phi at fcu 30 deformed fy 400 tension; 55 phi at fcu 25 | 4-53 | Verified (primary) |
 | SL-08 | Figure 7-4-b-1 / 7-4-b-2 flat slab straight-bar lengths from the column face | 7-4 | Used from the drawing as printed; figure page not re-read in this pass |
 | SL-09 | Crank point L_clear/7 (edge), L_clear/5 (interior), 45 deg, half the bars alternating | n/a | Detailing convention confirmed by the owner, NOT a clause value |
+
+## Wall opening page audit (ECP 203-2025, read on the supplied scan)
+
+Every row below was read on the supplied ECP 203-2025 (6th update) scan, not recalled.
+
+| ID | Clause / value | Source | Status |
+|---|---|---|---|
+| WO-01 | Clause 3-2-1-2-3: gamma_c = 1.50 (Eq. 3-15-a), gamma_s = 1.15 (Eq. 3-15-b) | ECP 203-2025 scan | Verified (primary) |
+| WO-02 | Clause 4-2-1-1 item 9: equivalent rectangular stress block, a = 0.8c, stress 0.67 f'cu/gamma_c (Fig 4-4). Cited for fcd | ECP 203-2025 scan | Verified (primary) |
+| WO-03 | Clause 4-2-1-2-ح item 1: Eq. 4-9 As,min = 0.225 sqrt(fcu)/fy >= 1.1/fy; where the flexure steel is below it, the ratio taken is the computed one increased by 30%, not above the Eq. 4-9 value. Code uses min(As,min, 1.3 x As,req). An earlier review draft used 4/3; the scan says 30%, so 1.3 stays | ECP 203-2025 scan | Verified (primary) |
+| WO-04 | Clause 4-2-2-1-2 with Eq. 4-24 (qu = Qu/(b d)); Eq. 4-27 (0.70 sqrt(fcu/gamma_c), cap 4.4 MPa, table backs it); Eq. 4-29, 4-30, 4-33, 4-34 | ECP 203-2025 scan | Verified (primary) |
+| WO-05 | Clause 4-2-2-1-6: Eq. 4-40 mu,min = 0.4/fy, floors 0.15% plain mild steel (fy 240), 0.10% high strength; legs <= 250 mm (item ب); spacing <= 200 mm (item و). The page treats fy <= 280 as the mild class, matching the beam page; the clause names fy = 240 | ECP 203-2025 scan | Verified (primary); 280 boundary is an app convention |
+| WO-06 | Clause 4-2-2-7-1: deep beams, critical section 0.15 Ln (items ب), Eq. 4-56-a to 4-56-e (delta_d = 7/8 + 0.5/(Ln/d), delta_dc = 3.5 - 2.5 Mu/(Qu d), caps 0.30 and 0.23 sqrt(fcu/gamma_c)) | ECP 203-2025 scan | Verified (primary) |
+| WO-07 | Clause 4-2-2-7-1 item ك: deep-beam minimum stirrup and horizontal ratios 0.0030 (fy 240) / 0.0025 (high strength), spacing <= 200 mm. Eq. 4-56-f to 4-56-j split qsu between vertical and horizontal steel; the page carries all of qsu on vertical stirrups (conservative) | ECP 203-2025 scan | Verified (primary) |
+| WO-08 | Clauses 6-5-2-6-1 and 6-5-2-6-2 with Table 6-14: wall vertical minimum 0.40% in compression, horizontal 0.30% (fy 240) / 0.25% (fy >= 350), bars >= 8 mm, spacing <= min(15 x vertical bar diameter, 200 mm) | ECP 203-2025 scan | Verified (primary) |
+| WO-09 | Clause 6-3-1-1 (deep beam limits Le/d <= 1.25 simple, xrefs 4-2-2-7-2 and 6-3-2-3) and clause 6-3-1-2 (Le = min of three), Eq. 6-28, 6-29a, 6-30a | ECP 203-2025 scan | Verified (primary) |
+| WO-10 | Clause 4-2-5-1 (development length), item for minimum length: max(40 db, 300 mm). The wall drawing extends lintel bars min(pier width, 40 db) into each pier. This is a drawn detailing choice, not a checked Ld | ECP 203-2025 scan | Verified clause; extension length is a detailing choice |
