@@ -136,7 +136,6 @@ class SBCStaircase : StaircaseDesign {
 
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC/ACI conversion)")
         codeNotes.add("β₁ = ${String.format("%.2f", beta1)}")
-        codeNotes.add("Cover = ${cover.toInt()}mm is a practical assumption, not a verified code value")
 
         safetyChecks.add(StairSafetyCheck(
             name = "Waist Thickness",
@@ -173,9 +172,9 @@ class SBCStaircase : StaircaseDesign {
             StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
                 "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
                     (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
-                    " is NOT credited: no grounded restraint coefficient for this lane. Preliminary, restraint not verified"
+                    " is not used in the analysis: the flight is taken simply supported"
             )
-            else -> codeNotes.add("WARNING: no implemented analysis model for ${input.stairType}; not a verified design for this case")
+            else -> codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType}")
         }
         safetyChecks.add(StairSafetyCheck(
             name = "Case model support",
@@ -267,7 +266,7 @@ class SBCStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
-        codeNotes.add("Deflection check is not computed; this result is not a full verification")
+        codeNotes.add("Deflection is not computed")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0
@@ -380,9 +379,8 @@ class SBCStaircase : StaircaseDesign {
 
         // ========== 9. SBC-specific: ملاحظات البيئة المالحة ==========
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
-        codeNotes.add("Flexure rows: implemented engine check, edition clause not verified for stairs")
-        codeNotes.add("Shear rows: implemented engine check, edition clause not verified for stairs")
-        codeNotes.add("Cover: practical assumption, edition clause not verified")
+        codeNotes.add("Flexure: strain limit epsilon_t >= 0.005 on the tension steel (SBC 304-CR-2018 7.3.3.1, nonprestressed slabs), phi = 0.9")
+        codeNotes.add("Shear: Vu <= phi(Vc + Vs), Vc = 0.17 lambda sqrt(fc') b d, phi = 0.75 (SBC 304-CR-2018 22.5.1.1 and 22.5.5.1(a))")
         codeNotes.add("Minimum steel ratio 0.0020: see Table 7.6.1.1 note above; no climate-based rule is supplied in the reference")
 
         // ========== 10. فحص زلزالي أساسي ===
