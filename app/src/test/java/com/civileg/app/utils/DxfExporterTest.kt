@@ -27,15 +27,18 @@ class DxfExporterTest {
         val on = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0))
         assertTrue(on.contains("0_STAIR_CAGE"))
         assertTrue(!on.contains("NOT CALCULATED") && !on.contains("UNVERIFIED") && !on.contains("SITE PRACTICE"))
-        assertTrue(on.contains("SPACING: NOT DEFINED"))
-        assertTrue(on.contains("dia, spacing: not defined"))
+        // Blank dia and spacing: the row states the size only. Nothing is printed in place of the missing values.
+        assertTrue(on.contains("7 = STIRRUP CAGE PER STEP, 110 x 285.4 MM"))
+        assertTrue(!on.contains("NOT DEFINED") && !on.contains("not defined") && !on.contains("285.4 MM |"))
         // Hand check (args: rise 150, waist 160, cover 25): step run 3900/13 = 300; slope step = sqrt(300^2 + 150^2) = 335.41;
         // cage length = 335.41 - 2*25 = 285.4; cage height = waist 160 - 2*25 = 110.
         assertTrue(on.contains("110 x 285.4 MM"))
         val custom = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0, stepCageHeightMm = 200.0, stepCageLengthMm = 500.0, stepCageSpacingMm = 150.0))
         assertTrue(custom.contains("200 x 500 MM"))
         assertTrue(custom.contains("SPACING 150 MM"))
-        assertTrue(!custom.contains("SPACING: NOT DEFINED"))
+        assertTrue(!custom.contains("NOT DEFINED"))
+        val withDia = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0, stepCageDiaMm = 8.0, stepCageSpacingMm = 150.0))
+        assertTrue(withDia.contains("110 x 285.4 MM | Ø8 | SPACING 150 MM"))
         val off = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0, stepCage = false))
         assertTrue(!off.contains("STIRRUP CAGE PER STEP"))
     }

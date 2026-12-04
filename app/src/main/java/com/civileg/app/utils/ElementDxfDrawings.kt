@@ -1982,7 +1982,7 @@ object ElementDxfDrawings {
         stepCage: Boolean = true,
         stepCageHeightMm: Double = 0.0,
         stepCageLengthMm: Double = 0.0,
-        /** 0 = blank input: label says spacing is not defined. Height and length of 0 = derived from the stair design. */
+        /** 0 = blank input: the label leaves spacing out. Height and length of 0 = derived from the stair design. */
         stepCageSpacingMm: Double = 0.0,
         /** Step bar and cage bar diameters and the step bar spacing across the width: user inputs; 0 = blank, so no row and no size label. */
         stepBarDiaMm: Double = 0.0,
@@ -2146,7 +2146,7 @@ object ElementDxfDrawings {
                     val cx1 = (cx0 + cageL).coerceAtMost(runMm - coverMm)
                     ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_STAIR_CAGE", closed = true)
                 }
-                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM | " + (if (stepCageSpacingMm > 0.0) "SPACING ${fmt(stepCageSpacingMm)} MM" else "SPACING: NOT DEFINED"), th * 0.8, "TEXT")
+                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else ""), th * 0.8, "TEXT")
             }
             // Main bars: along the flight, at the calc spacing, across the width.
             if (barSpacingMm > 0.0) {
