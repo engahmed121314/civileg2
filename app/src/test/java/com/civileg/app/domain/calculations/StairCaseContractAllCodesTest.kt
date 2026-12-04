@@ -65,7 +65,7 @@ class StairCaseContractAllCodesTest {
     fun `declared continuity with landing dimensions is reported as not credited`() {
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true))
-            assertTrue(name, r.codeNotes.any { it.contains("NOT credited") })
+            assertTrue(name, r.codeNotes.any { it.contains("is not used in the analysis") })
         }
     }
 

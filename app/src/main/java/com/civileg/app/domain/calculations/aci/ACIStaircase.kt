@@ -173,9 +173,9 @@ class ACIStaircase : StaircaseDesign {
             StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
                 "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
                     (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
-                    " is NOT credited: no grounded restraint coefficient for this lane. Preliminary, restraint not verified"
+                    " is not used in the analysis: the flight is taken simply supported"
             )
-            else -> codeNotes.add("WARNING: no implemented analysis model for ${input.stairType}; not a verified design for this case")
+            else -> codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType}")
         }
         safetyChecks.add(StairSafetyCheck(
             name = "Case model support",
@@ -395,7 +395,7 @@ class ACIStaircase : StaircaseDesign {
         codeNotes.add(CodeReference.ACI.SLAB_ONE_WAY)
         codeNotes.add("ACI 318: Chapter 9 (Flexure - one-way slab)")
         codeNotes.add("ACI 318: Chapter 22 (Shear)")
-        codeNotes.add("ACI 318M-14 Table 7.3.1.1 deflection is deemed-to-satisfy only when no partitions or other construction likely to be damaged by deflection is supported; that condition is not verified, and no computed deflection is reported")
+        codeNotes.add("ACI 318M-14 Table 7.3.1.1 deflection is deemed-to-satisfy only when no partitions or other construction likely to be damaged by deflection is supported; no computed deflection is reported")
         codeNotes.add("IBC Section 1011 (Stair geometry requirements)")
         codeNotes.add("f'c = 0.8 × fcu (cube to cylinder conversion)")
         codeNotes.add("φ = $PHI_FLEXURE flexure, φ = $PHI_SHEAR shear")

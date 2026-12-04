@@ -2730,7 +2730,7 @@
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
     <string name="st_flex_unavail" formatted="false">نسبة الانحناء غير متاحة</string>
     <string name="st_flex_within" formatted="false">فحص الانحناء ضمن حده</string>
-    <string name="st_flex_none" formatted="false">لا يوجد صف انحناء مُقيَّم، لذلك لا تُعرض نسبة</string>
+    <string name="st_flex_none" formatted="false">لا يوجد صف انحناء، لذلك لا تُعرض نسبة</string>
     <string name="st_code_incomplete" formatted="false">قبول التصميم وفق الكود غير مكتمل</string>
     <string name="st_top_not_designed" formatted="false">تسليح البسطة والحديد العلوي غير مُصمَّمين</string>
     <string name="st_bbs_unavail" formatted="false">الحديد النهائي وجدول القص والثني غير متاحين: التثبيت والثنيات والوصلات والحديد العلوي وحديد البسطة غير محسومة</string>
@@ -2882,7 +2882,7 @@
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_not_bars" formatted="false">خطاف النهاية 90 درجة بطول 10 أقطار (الرئيسي %1$d مم، التوزيع %2$d مم، ECP 203-2025). لا تشمل أقواس الثني والوصلات والكانات</string>
-    <string name="st_dwg_not_bars_nohook" formatted="false">الخطافات وأقواس الثني والوصلات والكانات غير موضحة: لا توجد قاعدة خطاف موثقة لهذا الكود (قطر الرئيسي %1$d مم، قطر التوزيع %2$d مم)</string>
+    <string name="st_dwg_not_bars_nohook" formatted="false">الخطافات وأقواس الثني والوصلات والكانات غير موضحة (قطر الرئيسي %1$d مم، قطر التوزيع %2$d مم)</string>
     <string name="st_dwg_final" formatted="false">جدول الحديد النهائي للتنفيذ غير متاح</string>
     <string name="st_dwg_footer" formatted="false">سلم | %1$s | للمراجعة فقط | بدون مقياس</string>
     <string name="st_dwg_checks" formatted="false">الفحوصات المنفّذة: %1$s، والمراجعة مطلوبة</string>
