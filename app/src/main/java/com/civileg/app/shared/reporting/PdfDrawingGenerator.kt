@@ -3637,11 +3637,12 @@ object PdfDrawingGenerator {
         // Lintel bars are anchored into the piers either side of the opening, not stopped at the reveal.
         // 40*db is the minimum development length of ECP 203-2025 section 4-2-5-1 item (c) (max(40*db, 300 mm));
         // the 300 mm leg cannot apply here because the extension is capped by the available pier width.
-        // Detailing choice: this is the drawn extension only. The page does not check Ld against the available anchorage.
+        // Each pier gives pier width less cover (the bar stops a cover short of the wall face); one shared
+        // helper with the engine check and the PDF anchorage row. The page does not check Ld against it.
         val anchorageMm = if (lintelBarCount > 0 && lintelBarDia > 0.0)
             minOf(
-                offset.coerceAtLeast(0.0),
-                (wallLength - offset - openingWidth).coerceAtLeast(0.0),
+                com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.providedAnchorageMm(offset.coerceAtLeast(0.0), cover),
+                com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.providedAnchorageMm((wallLength - offset - openingWidth).coerceAtLeast(0.0), cover),
                 40.0 * lintelBarDia
             ) else 0.0
         if (lintelBarCount > 0 && lintelBarDia > 0.0) {
@@ -3684,8 +3685,25 @@ object PdfDrawingGenerator {
                     moveTo(oL, dimY); lineTo(oL - arrowSize * 2, dimY - arrowSize); lineTo(oL - arrowSize * 2, dimY + arrowSize); close()
                 }, dimP)
                 canvas.drawText(label, mid, dimY - (tp.ascent() + tp.descent()) / 2f, tp)
+            } else if (oL - wL > 4f) {
+                // The label does not fit between the extension lines (narrow pier): the dimension stays, with its
+                // line, arrows and extension lines, and the value is written just right of the opening-side
+                // extension line on the dimension line's level. A dimension is never dropped for lack of room.
+                val ar = minOf(arrowSize, (oL - wL) / 3f)
+                canvas.drawLine(wL, wT + wH + 2f, wL, dimY + extLen, dimP)
+                canvas.drawLine(oL, wT + wH + 2f, oL, dimY + extLen, dimP)
+                canvas.drawLine(wL, dimY, oL, dimY, dimP)
+                canvas.drawPath(Path().apply {
+                    moveTo(wL, dimY); lineTo(wL + ar * 2, dimY - ar); lineTo(wL + ar * 2, dimY + ar); close()
+                }, dimP)
+                canvas.drawPath(Path().apply {
+                    moveTo(oL, dimY); lineTo(oL - ar * 2, dimY - ar); lineTo(oL - ar * 2, dimY + ar); close()
+                }, dimP)
+                canvas.drawText(label, oL + 8f, dimY - (tp.ascent() + tp.descent()) / 2f,
+                    tp.apply { textAlign = Paint.Align.LEFT })
             }
         }
+        canvas.drawHDim(wL, wL + wW, wT + wH, "L = ${wallLength.toInt()} mm", 44f)
         canvas.drawVDim(wT, wT + wH, wL + wW, "H = ${wallHeight.toInt()} mm", 30f)
         if (oW > 120f && oH > 40f) {
             canvas.drawText("${openingWidth.toInt()} x ${openingHeight.toInt()}", oL + 8f, oT + oH / 2f, textP)

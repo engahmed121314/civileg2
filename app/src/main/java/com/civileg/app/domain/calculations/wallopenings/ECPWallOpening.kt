@@ -41,6 +41,14 @@ import kotlin.math.sqrt
 class ECPWallOpening : WallOpeningDesign {
 
     companion object {
+        /**
+         * Bond length a straight lintel bar can actually use in a pier: the pier width less the cover at the
+         * wall face (the bar cannot run to the face). Single source for the engine check, the PDF anchorage
+         * row and the drawing, so the three cannot drift apart.
+         */
+        fun providedAnchorageMm(pierWidthMm: Double, coverMm: Double): Double =
+            (pierWidthMm - coverMm).coerceAtLeast(0.0)
+
         private const val GAMMA_C = 1.5   // بند 3-2-1-2-3، Eq.(3-15-a)
         private const val GAMMA_S = 1.15  // بند 3-2-1-2-3، Eq.(3-15-b)
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -202,12 +210,13 @@ class ECPWallOpening : WallOpeningDesign {
                 }
                 // Anchorage of the lintel bars into the piers: clause 4-2-5-1 item (ج) gives the minimum bond length
                 // of deformed bars as max(40 db, 300 mm). The bars are straight (this page designs no hooks), so the
-                // narrowest pier is the most length that can be provided. Short of the minimum the design does not comply.
+                // narrowest pier less the cover at the wall face is the most length that can be provided. Short of the minimum the design does not comply.
                 val anchorageRequired = max(40.0 * tr.barDia, 300.0)
                 val narrowestPier = min(pierLeft, pierRight)
-                if (narrowestPier < anchorageRequired) {
+                val providedAnchorage = providedAnchorageMm(narrowestPier, cover)
+                if (providedAnchorage < anchorageRequired) {
                     st = WallOpeningDesign.Status.FAIL
-                    warnings.add(0, "تثبيت أسياخ العتب غير كافٍ: أضيق قطاع حائط بجوار الفتحة ${fmt(narrowestPier)} مم، وهو أقل من الحد الأدنى لطول التماسك ${fmt(anchorageRequired)} مم (40Φ أو 300 مم أيهما أكبر، بند 4-2-5-1 ج). صغّر قطر الأسياخ أو زد عرض القطاع أو استخدم تثبيتاً بكوع (غير مصمم هنا).")
+                    warnings.add(0, "تثبيت أسياخ العتب غير كافٍ: أضيق قطاع حائط بجوار الفتحة ${fmt(narrowestPier)} مم، والطول المتاح بعد خصم الغطاء ${fmt(cover)} مم هو ${fmt(providedAnchorage)} مم، وهو أقل من الحد الأدنى لطول التماسك ${fmt(anchorageRequired)} مم (40Φ أو 300 مم أيهما أكبر، بند 4-2-5-1 ج). صغّر قطر الأسياخ أو زد عرض القطاع أو استخدم تثبيتاً بكوع (غير مصمم هنا).")
                 }
                 st
             }

@@ -228,7 +228,7 @@ class WallOpeningTest {
     @Test fun stirrupLegsWideLintelGetsFourWhateverTheDepth() = assertEquals(4, legsFor(400.0, 900.0))   // width >= 400
 
     // Clause 4-2-5-1 item (ج): deformed bars need max(40 db, 300 mm); T12 -> 480 mm. Straight bars (no hooks are designed)
-    // can only run as far as the pier is wide. Same inputs as the wall-opening sample cases 1 and 2.
+    // can only run as far as the pier is wide less the cover at the wall face (default 25 mm). Same inputs as the wall-opening sample cases 1 and 2.
     private val anchorageInputs = WallOpeningDesign.Inputs(
         wallHeightMm = 3000.0,
         wallThicknessMm = 250.0,
@@ -262,9 +262,21 @@ class WallOpeningTest {
     }
 
     @Test
-    fun anchoragePierEqualToMinimumPasses() {
-        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 1960.0))   // piers 480 / 480 = 40 x 12
+    fun anchoragePierWidthEqualToMinimumNowFailsBecauseOfCover() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 1960.0))   // piers 480 / 480: 480 - 25 cover = 455 < 480
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
+    }
+
+    @Test
+    fun anchoragePierEqualToMinimumPlusCoverPasses() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 2010.0))   // piers 505 / 505: 505 - 25 = 480 = 40 x 12
         assertEquals(WallOpeningDesign.Status.PASS, res.status)
+    }
+
+    @Test
+    fun anchoragePierBetweenMinimumAndMinimumPlusCoverFails() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 2000.0))   // piers 500 / 500: 475 < 480 (was optimistic PASS)
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
     }
 
     @Test
