@@ -227,9 +227,16 @@ object RebarCalculator {
     ): DevelopmentLengthResult {
         val notes = mutableListOf<String>()
 
-        // Basic development length
-        var basicLd = (0.5 * fy / sqrt(fcu)) * diameterMm
-        notes.add("Basic Ld = (0.5 × $fy / √$fcu) × $diameterMm = ${"%.1f".format(basicLd)} mm")
+        // Basic development length, ECP 203-2025 Eq 4-66:
+        //   Ld = alpha * beta * eta * (fy / gamma_s) / (4 * fbu) * phi,   fbu = 0.30 * sqrt(fcu / gamma_c)
+        // gamma_s = 1.15, gamma_c = 1.5, alpha = 1.0 (end shape is taken by the modifiers below),
+        // beta = 0.75 for deformed bars, and eta = 1.3 for a top bar with more than 300 mm of fresh
+        // concrete below it, which the topBarModifier below applies. The earlier form, 0.5 fy / sqrt(fcu) * phi,
+        // returned 584 mm for a 16 mm bar at fy 400 and fcu 30, where Eq 4-66 gives 777.8 mm.
+        val fbu = 0.30 * sqrt(fcu / 1.5)
+        val beta = 0.75
+        val basicLd = beta * (fy / 1.15) / (4.0 * fbu) * diameterMm
+        notes.add("Basic Ld = $beta × ($fy / 1.15) / (4 × ${"%.3f".format(fbu)}) × $diameterMm = ${"%.1f".format(basicLd)} mm")
 
         // Bar type modifier
         val barTypeModifier = if (barType == "plain") 1.4 else 1.0
