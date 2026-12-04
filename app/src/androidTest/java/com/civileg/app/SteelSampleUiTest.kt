@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
@@ -87,8 +88,9 @@ class SteelSampleUiTest {
     /** The page's own scroller: the vertical one, not the horizontal tab row that comes first in the tree. */
     private fun page(): SemanticsNodeInteraction {
         val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
-        val vertical = nodes.indexOfFirst { it.config.contains(SemanticsProperties.VerticalScrollAxisRange) }
-        return rule.onAllNodes(hasScrollAction())[if (vertical >= 0) vertical else 0]
+        val vertical = nodes.indexOfFirst { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }
+        val pick = if (vertical >= 0) vertical else nodes.indices.maxByOrNull { nodes[it].boundsInRoot.height } ?: 0
+        return rule.onAllNodes(hasScrollAction())[pick]
     }
 
     private fun swipeUpPage() {
@@ -217,7 +219,7 @@ class SteelSampleUiTest {
         val nodes = rule.onAllNodes(matcher).fetchSemanticsNodes()
         when {
             nodes.isEmpty() -> k.failures += "NOT FOUND: " + wordings(name).joinToString(" | ")
-            nodes.any { it.config.contains(SemanticsProperties.Disabled) } ->
+            nodes.any { it.config.getOrNull(SemanticsProperties.Disabled) != null } ->
                 k.failures += "DISABLED: " + wordings(name).joinToString(" | ")
         }
     }
