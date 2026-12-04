@@ -435,13 +435,16 @@ class SBCBeam : BeamDesign {
 
         // SBC 304-CR-2018 25.4.2.2 Table 25.4.2.2 via RcDevelopmentLength.aciSbcTension, "other cases" row because the caller
         // passes no spacing or cover: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db, k = 1.4 (db <= 20) or 1.1.
-        // psi_t 1.3 top, psi_e 1.2 epoxy, psi_t*psi_e <= 1.7 (Table 25.4.2.4), minimum 300 mm (25.4.2.1). The first-row
-        // assumption (2.1 / 1.7) the code used before was unconservative. f'c = 0.8*fcu. Pending confirmation against the SBC text (not held).
+        // psi_t 1.3 top, psi_e 1.5 epoxy, psi_t*psi_e <= 1.7 (Table 25.4.2.4), minimum 300 mm (25.4.2.1). The first-row
+        // assumption (2.1 / 1.7) the code used before was unconservative. Table 25.4.2.2, Table 25.4.2.4 p.213 (read on the scan).
+        // App choices, not clauses: f'c = 0.8*fcu (SBC gives no cube conversion); psi_e = 1.5 for epoxy because there is no layout to test the cover (< 3db) and spacing (< 6db) conditions of Table 25.4.2.4; 1.5 is the branch that
+        // does not understate Ld, matching the Other-cases choice (1.2 applies only to epoxy bars that pass those conditions).
+        // Deliberate omission: the As,required/As,provided reduction of 25.4.10.1 is NOT applied. That is conservative; do not add it as a default.
         var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
             fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 20.0,
             spacingAndCoverMet = false,
             topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
-            epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.2 else 1.0
+            epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.5 else 1.0
         ).length
 
         Ld = max(Ld, SBC_MIN_DEVELOPMENT_LENGTH)

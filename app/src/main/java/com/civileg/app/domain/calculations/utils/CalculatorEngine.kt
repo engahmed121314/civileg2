@@ -185,7 +185,9 @@ class CalculatorEngine @Inject constructor(
         val warnings: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val shearCodeReview: @RawValue BeamShearCodeReview.Review? = null,
-        val codeAcceptanceComplete: Boolean = false
+        val codeAcceptanceComplete: Boolean = false,
+        /** Clear cover (mm) the engine used for d, stirrup and bar lengths; 0 = not recorded (legacy). Drawings and schedules must show this value. */
+        val coverMm: Double = 0.0
     ) : Parcelable
 
     @Parcelize
@@ -1190,6 +1192,9 @@ class CalculatorEngine @Inject constructor(
 
         // ── Second-order moment magnification (δ = 1/(1 − Pu/Pcr), capped at 2.5) ──
         var momentMagnifier = 1.0
+        // Largest delta among the axes whose delta is finite (an axis with Pu >= 0.75 Pc has none and is reported as UNSTABLE).
+        var finiteDelta = 1.0
+        var anyFiniteDelta = false
         if (isSlender && domainCode == DesignCode.ECP) {
             // ECP 203-2025 6-4-5, braced columns: additional-moment method, not an EI / Pcr magnifier.
             // Madd = Pu x delta (Eq 6-36), delta = lambda^2 t / 2000 (Eq 6-37a/b rectangular, 6-37c circular), where lambda = He/t
@@ -1227,16 +1232,15 @@ class CalculatorEngine @Inject constructor(
         } else if (isSlender) {
             // ACI 318M-14 / SBC 304-CR-18, nonsway (braced) frame, k = 1.0 (6.6.4.4.3). M1/M2 is not an input, so Cm = 1.0
             // (its upper bound, 6.6.4.5.3b). M2 is never below Pu(15 + 0.03h) (6.6.4.5.4, h in mm along the bending
-            // direction), applied to each entered moment axis separately; with no moment entered, to the axis across the
-            // smaller dimension. Each axis is magnified with its own EI.
+            // direction), applied to both axes separately (app choice, see below). Each axis is magnified with its own EI.
             val puN = puDesign * 1000.0
             val hx = if (isCircular) width else depth
             val hy = width
-            val noMoment = designMx <= 0.0 && designMy <= 0.0
-            val applyX = designMx > 0.0 || (noMoment && depth < width)
-            val applyY = designMy > 0.0 || (noMoment && !(depth < width))
-            if (applyX) designMx = max(designMx, puN * (15.0 + 0.03 * hx) / 1e6)
-            if (applyY) designMy = max(designMy, puN * (15.0 + 0.03 * hy) / 1e6)
+            // The minimum moment is taken about EACH axis, whether or not a moment was entered about it. This is the app's choice,
+            // following the "about each axis" wording of 6.6.4.5.4 (no printed ACI/SBC text is held here): adding the minimum moment
+            // is the conservative reading, omitting it on the axis with no entered moment is not.
+            designMx = max(designMx, puN * (15.0 + 0.03 * hx) / 1e6)
+            designMy = max(designMy, puN * (15.0 + 0.03 * hy) / 1e6)
             res = designSteel(designMx, designMy)
             val steelArea = manualArea ?: res.astProvided
             val deltaX = columnMomentMagnifier(
@@ -1247,12 +1251,16 @@ class CalculatorEngine @Inject constructor(
                 code = domainCode, puKn = puDesign, clearHeightMm = clearHeight,
                 fcu = fcu, width = depth, depth = width, reinforcementArea = steelArea, isCircular = isCircular
             )
+            // Each axis is magnified on its own. One unstable axis (infinite delta) must not switch off the magnification of
+            // the other: the verdict is already a FAIL through UNSTABLE, but the reported moments, the steel and the 6.2.6 row
+            // for the stable axis stay the second-order values.
             momentMagnifier = max(deltaX, deltaY)
-            if (momentMagnifier.isFinite()) {
-                designMx *= deltaX
-                designMy *= deltaY
-                if (momentMagnifier > 1.0) res = designSteel(designMx, designMy)
-            }
+            val finiteDeltas = listOf(deltaX, deltaY).filter { it.isFinite() }
+            anyFiniteDelta = finiteDeltas.isNotEmpty()
+            finiteDelta = finiteDeltas.maxOrNull() ?: 1.0
+            if (deltaX.isFinite()) designMx *= deltaX
+            if (deltaY.isFinite()) designMy *= deltaY
+            if (finiteDelta > 1.0) res = designSteel(designMx, designMy)
         }
 
         if (manualBars != null) {
@@ -1342,7 +1350,7 @@ class CalculatorEngine @Inject constructor(
         val secondOrderStable = momentMagnifier.isFinite()
         // The 1.4 limit (ACI 318 / SBC 304 6.2.6) applies only when slenderness effects cannot be neglected under 6.2.5.
         // Bracing and M1/M2 are not inputs here, so applicability is unverified: warn, do not decide the verdict.
-        val withinSecondOrderLimit = domainCode == DesignCode.ECP || !secondOrderStable || momentMagnifier <= 1.4 + 1e-9
+        val withinSecondOrderLimit = domainCode == DesignCode.ECP || finiteDelta <= 1.4 + 1e-9
         // ECP Table 6-8 (braced): a column above lambda_t or lambda_b 30 (lambda_D 25 circular) is not permitted. Tables 6-9 a/b relaxations are not applied (conservative).
         // ECP Table 6-8, braced: lambda_t or lambda_b 30 (rectangular), lambda_D 25 (circular).
         val ecpMaxSlenderness = if (isCircular) 25.0 else 30.0
@@ -1356,7 +1364,7 @@ class CalculatorEngine @Inject constructor(
             if (manualBars != null) add("Entered bars (${manualBars} \u00D8${preferredDiameter}) are used for every check; ties (\u00D8${"%.0f".format(res.tiesDiameter)} @ ${"%.0f".format(res.tiesSpacing ?: 0.0)} mm) are sized from the entered bar diameter.")
             if (!axialAssessed) add("AXIAL CAPACITY NOT ASSESSED: e=${"%.1f".format(ecpEccentricityMm)} mm exceeds max(0.05t, 20 mm)=${"%.1f".format(ecpEccentricityLimitMm)} mm, outside ECP 203-2025 Eq 4-12-a. Use a full P-M interaction check.")
             if (!secondOrderStable) add("UNSTABLE: Pu is not below the elastic buckling load Pcr, so no second-order moment exists. Increase the section; no passing result.")
-            else if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(momentMagnifier)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
+            if (!withinSecondOrderLimit) add("FAIL: second-order delta=${"%.2f".format(finiteDelta)} exceeds 1.4. SBC 304-CR-18 6.2.6 (ACI 318M-14 6.2.6) limits Mu with second-order effects to 1.4 x the first-order Mu. Increase the section.")
             if (isSlender && domainCode != DesignCode.ECP) add("Slender column: braced (nonsway) frame assumed with k = 1.0 (6.6.4.4.3); M1/M2 and the sustained-load share are not inputs, so Cm = 1.0 and beta_dns = 1.0 are used (6.6.4.5.2, 6.6.4.4.4b); M2 is not taken below Pu(15 + 0.03h) (6.6.4.5.4).")
             if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
@@ -1384,8 +1392,8 @@ class CalculatorEngine @Inject constructor(
                     engine.getMaxReinforcementRatio() * 100.0, "%", ratioSafe),
                 DesignSafetyCheck("Slenderness", slenderness, slendernessLimit, "", !isSlender),
                 // Code limit 6.2.6 (ACI/SBC): a failing row, not a note. Unstable columns already fail the verdict.
-                if (isSlender && domainCode != DesignCode.ECP && momentMagnifier.isFinite())
-                    DesignSafetyCheck("Second-order moment (6.2.6)", momentMagnifier, 1.4, "x", withinSecondOrderLimit) else null,
+                if (isSlender && domainCode != DesignCode.ECP && anyFiniteDelta)
+                    DesignSafetyCheck("Second-order moment (6.2.6)", finiteDelta, 1.4, "x", withinSecondOrderLimit) else null,
                 if (isSlender && domainCode == DesignCode.ECP)
                     DesignSafetyCheck("Slender upper limit (Table 6-8)", slenderness, ecpMaxSlenderness, "", withinEcpMaxSlenderness) else null
             ),
@@ -1676,12 +1684,7 @@ class CalculatorEngine @Inject constructor(
         }
         val mu = maxOf(topMoment, bottomMoment)
 
-        val cover = when (code) {
-            DesignCode.ECP -> 40.0
-            DesignCode.ACI -> 40.0
-            DesignCode.SBC -> 50.0
-            else -> 40.0
-        }
+        val cover = BeamCover.defaultMm(code)
 
         // ── Effective depth: cover + stirrup + half the main bar ──
         var stirrupDiameter = 8.0
@@ -1766,8 +1769,15 @@ class CalculatorEngine @Inject constructor(
         // Hand calc, b 600, h 600, cover 40, 4 legs: 2 x (520 + 520) + 2 x 520 + 100 hook = 3220 mm; the old length was 2080 mm.
         val internalLegsMm = (shearRes.numLegs - 2).coerceAtLeast(0) * (height - 2 * cover)
         // Flat 100 mm hook allowance per stirrup, the same as CalculateElementBoq.calculateStirrupsWeight (one convention for the card and the BOQ).
-        val stirrupPerimeter = (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
-        val numStirrups = max(5, (span / (stirrupSpacing / 1000.0)).roundToInt() + 1)
+        // ECP: the outer stirrup is the same cut length the sheet schedules for mark 3 (BeamStirrupLayout.ecpStirrupCutMm: 10 phi hooks and the
+        // Table 4-7 bend diameter, an app rule built on those two code values) and no flat 100 mm is added. ACI and SBC keep the flat 100 mm,
+        // because their hook text is not read here.
+        val stirrupPerimeter = if (code == DesignCode.ECP) {
+            (BeamStirrupLayout.ecpStirrupCutMm(width - 2 * cover, height - 2 * cover, stirrupDia, fy) + internalLegsMm) / 1000.0
+        } else (2.0 * ((width - 2 * cover) + (height - 2 * cover)) + internalLegsMm + 100.0) / 1000.0
+        // Same count the beam sheet schedules (BeamStirrupLayout): support zone span/4 each end plus the middle. This path designs one
+        // spacing for the whole span, so both zone spacings are stirrupSpacing and no zone length is passed (span/4 default).
+        val numStirrups = BeamStirrupLayout.count(span * 1000.0, 0.0, stirrupSpacing, stirrupSpacing)
         val singleStirrupWeight = stirrupPerimeter * (PI / 4.0 * stirrupDia * stirrupDia) * 7850.0 / 1e6
         val stirrupWeight = numStirrups * singleStirrupWeight
 
@@ -1873,6 +1883,7 @@ class CalculatorEngine @Inject constructor(
             appliedShear = vu,
             supportType = supportType,
             span = span,
+            coverMm = cover,
             momentCapacity = if (topMoment >= bottomMoment) topCapacity else bottomCapacity,
             shearCapacity = totalShearCapacity,
             steelRatio = rho,
@@ -2038,7 +2049,7 @@ class CalculatorEngine @Inject constructor(
             val longSpan = longM * 1000.0
             // kN/m² — D+L factored per code — P4-4: driven by CodeProvisions (§9.38)
             val prov = CodeProvisions.forCode(domainCode)
-            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad    // من CodeProvisions — ECP §2-3-1 / ACI,SBC §5.3.1
+            val wu = prov.loadFactorDead * deadLoad + prov.loadFactorLive * liveLoad // من CodeProvisions — ECP 203-2025 3-2-1-1 / ACI,SBC §5.3.1
             val isTwoWay = longM <= 2.0 * shortM
 
             val mainRes: SlabDesignResult

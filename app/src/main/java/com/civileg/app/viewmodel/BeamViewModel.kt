@@ -199,7 +199,7 @@ class BeamViewModel @Inject constructor(
             widthMm = res.width,
             depthMm = res.depth,
             spanMm = res.span * 1000.0,
-            coverMm = 50.0,
+            coverMm = com.civileg.app.domain.calculations.utils.BeamCover.of(res.coverMm, res.code),
             bottomDiaMm = res.reinforcementBottom.diameter.toDouble(),
             bottomCount = res.reinforcementBottom.numBars,
             topDiaMm = res.reinforcementTop.diameter.toDouble(),
@@ -228,7 +228,7 @@ class BeamViewModel @Inject constructor(
                 )),
                 *(if (res.codeAcceptanceComplete) emptyArray<String>() else arrayOf("PRELIMINARY: the code acceptance review of this design is incomplete (see the result card)")),
                 *((res.shearCodeReview?.unresolved ?: emptyList()).map { "UNRESOLVED: $it" }.toTypedArray()),
-                "Cover 50 mm is the page default, not a verified exposure class",
+                "Cover ${com.civileg.app.domain.calculations.utils.BeamCover.of(res.coverMm, res.code).toInt()} mm is the engine default for this code, not a verified exposure class",
                 *(if (res.code == DesignCode.ECP) arrayOf(
                     "Bar values: hooks and bends SBC 304-CR-2018 Table 25.3.2 and 25.3.1 (stirrup 135 deg hook, 4 db bend, extension max 6 db / 75 mm); laps ECP 203-2025 4-2-5-4-4-1 (1.3 x lb from cube fcu)",
                     "Bars drawn straight with the span length less cover; laps added only above the 12 m stock length (assumed)"
@@ -302,7 +302,7 @@ class BeamViewModel @Inject constructor(
                         mainRebarCount = res.reinforcementBottom.numBars,
                         stirrupDia = res.stirrups.diameter.toDouble(),
                         stirrupSpacing = res.stirrups.spacing.toDouble(),
-                        cover = 50.0,
+                        cover = com.civileg.app.domain.calculations.utils.BeamCover.of(res.coverMm, res.code),
                         hasTopSteel = res.reinforcementTop.numBars > 0,
                         topRebarDia = res.reinforcementTop.diameter.toDouble(),
                         topRebarCount = res.reinforcementTop.numBars,

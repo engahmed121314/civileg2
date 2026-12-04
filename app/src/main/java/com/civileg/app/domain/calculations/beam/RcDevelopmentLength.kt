@@ -81,7 +81,8 @@ object RcDevelopmentLength {
      *  ld = (fy * psi_t * psi_e * psi_s / (k * lambda * sqrt(fc'))) * db, not less than 300 mm (25.4.2.1),
      *  with sqrt(fc') not more than 8.3 MPa (25.4.1.4) and psi_t*psi_e not more than 1.7.
      * Table 25.4.2.2: [spacingAndCoverMet] true gives k = 2.1 (small bars) / 1.7 (large bars), false ("Other cases")
-     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (the 0.8 psi_s belongs to the older ACI 318-11 form with divisor 1.1; applying both double counted it; removal pending confirmation against the ACI 318 and SBC 304 text, direction is conservative). The caller should pass false unless spacing, cover and ties are shown to meet the table row.
+     * gives 1.4 / 1.1. The size effect is in these k values, so there is no separate psi_s (SBC 25.4.2.3a, carries psi_s 0.8 for Dia 20 and smaller / 1.0 for Dia 22 and larger; the Table 25.4.2.2 rows do not). Read on the SBC scan.
+     * SBC sizes: the k boundary is Dia 20 / Dia 22 (a Dia 22 bar takes 1.7 / 1.1).
      * Small bars: SBC "Dia 20 and smaller"; ACI 318M-14 "No. 19 and smaller". [smallBarLimitMm] is 20.0 for SBC
      * and 19.0 for ACI. psi_t = 1.3 for more than 300 mm of fresh concrete
      * below the bar (top bars in a deep beam), else 1.0.
@@ -119,9 +120,9 @@ object RcDevelopmentLength {
         max(if (classB) 1.3 * ld else ld, 300.0)
 
     /**
-     * SBC 304-CR-2018 25.4.3.1 standard hook, tension: the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
+     * SBC 304-CR-2018 25.4.3.1 standard hook, tension (; Table 25.4.3.2; read on the scan; matches this formula): the greatest of (0.24 fy psi_e psi_c psi_r /(lambda sqrt(fc'))) db,
      * 8 db and 150 mm, taking psi_e = psi_c = psi_r = lambda = 1.0 (uncoated, normalweight; psi_c and psi_r may
-     * be taken as 1.0 per 25.4.3.2).
+     * be taken as 1.0 per 25.4.3.2). Epoxy hooks would take psi_e 1.2 (Table 25.4.3.2); this helper is for uncoated bars, so do not call it for epoxy bars.
      */
     fun sbcHookTension(fcPrimeMpa: Double, fyMpa: Double, dbMm: Double): Double {
         require(fcPrimeMpa > 0 && fyMpa > 0 && dbMm > 0) { "fc', fy and db must be positive" }

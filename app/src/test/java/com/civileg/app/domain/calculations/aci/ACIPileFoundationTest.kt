@@ -47,16 +47,17 @@ class ACIPileFoundationTest {
     //    Table values (4-4 Ca for driven piles, alpha 0.35 bored, Nq table 4-5, K_HC table 4-6) are the
     //    values already in BookPileGeotech; the printed pages were NOT re-read by this reviewer
     //    (the reference was not supplied), only the arithmetic below was re-done by hand.
-    //    Embedment factor min(embedmentDepth / 5D, 1) is an app value (default embedment 1.5 m).
+    //    PILE-02: the end-bearing embedment factor min(embedmentDepth / 5D, 1) had no printed source and
+    //    was removed; the Qb pins below carry no embedment reduction.
     // ---------------------------------------------------------------
 
     @Test
     fun `clay driven pile Ca from table 4-4 shaft and Nc9 end bearing`() {
         // cu = 20 kPa, table 4-4 between (12.5, 12.5) and (25, 24): Ca = 12.5 + 11.5 * 7.5/12.5 = 19.4 kPa
-        // D = 0.45, L = 12: perimeter 1.413717 m, area 0.159043 m2, embedment factor min(1.5/2.25,1) = 0.66667
+        // D = 0.45, L = 12: perimeter 1.413717 m, area 0.159043 m2
         //   Qs = 19.4 * 1.413717 * 12 = 329.113 kN
-        //   Qb = 9 * 20 * 0.159043 * 0.66667 = 19.085 kN
-        //   Qu = 348.198 kN; Qa = Qu / 2.5 = 139.279 kN; utilisation = 100 / 139.279 = 0.71798
+        //   Qb = 9 * 20 * 0.159043 = 28.628 kN (PILE-02: the 0.66667 embedment factor went, no printed source)
+        //   Qu = 357.741 kN; Qa = Qu / 2.5 = 143.096 kN; utilisation = 100 / 143.096 = 0.69883
         val input = PileInput(
             pileType = PileType.DRIVEN, pileDiameter = 450.0, pileLength = 12.0,
             soilType = SoilType.CLAY, cu = 20.0, waterTableDepth = 12.0,
@@ -64,10 +65,10 @@ class ACIPileFoundationTest {
         )
         val r = engine.calculatePileCapacity(input)
         assertClose(329.113, r.shaftResistance, "Qs")
-        assertClose(19.085, r.endBearingResistance, "Qb")
-        assertClose(348.198, r.ultimateCapacity, "Qu")
-        assertClose(139.279, r.allowableCapacity, "Qa")
-        assertClose(100.0 / 139.279, r.utilizationRatio, "utilization")
+        assertClose(28.628, r.endBearingResistance, "Qb")
+        assertClose(357.741, r.ultimateCapacity, "Qu")
+        assertClose(143.096, r.allowableCapacity, "Qa")
+        assertClose(100.0 / 143.096, r.utilizationRatio, "utilization")
     }
 
     @Test
@@ -113,8 +114,8 @@ class ACIPileFoundationTest {
         // driven: K_HC = 1.0; sigma' at mid length = 18 * 5 = 90 kPa; delta = 0.75 * 32 = 24 deg, tan = 0.445229
         //   fs = 1.0 * 90 * 0.445229 = 40.0706 kPa; Qs = 40.0706 * 1.256637 * 10 = 503.542 kN
         // phi' = (32 + 40)/2 = 36 deg; Nq (table 4-5, 35 -> 75, 40 -> 150) = 75 + 75 * 1/5 = 90
-        //   sigma'(L) = 180 kPa; embedment factor min(1.5/2.0, 1) = 0.75
-        //   Qb = 90 * 180 * 0.125664 * 0.75 = 1526.814 kN; Qa = (503.542 + 1526.814) / 3 = 676.785 kN
+        //   sigma'(L) = 180 kPa; PILE-02: the embedment factor min(1.5/2.0, 1) = 0.75 had no printed source and went
+        //   Qb = 90 * 180 * 0.125664 = 2035.752 kN; Qa = (503.542 + 2035.752) / 3 = 846.431 kN
         val input = PileInput(
             pileType = PileType.DRIVEN, pileDiameter = 400.0, pileLength = 10.0,
             soilType = SoilType.SAND, phi = 32.0, gammaSoil = 18.0,
@@ -122,8 +123,8 @@ class ACIPileFoundationTest {
         )
         val r = engine.calculatePileCapacity(input)
         assertClose(503.542, r.shaftResistance, "Qs sand")
-        assertClose(1526.814, r.endBearingResistance, "Qb sand")
-        assertClose(676.785, r.allowableCapacity, "Qa sand")
+        assertClose(2035.752, r.endBearingResistance, "Qb sand")
+        assertClose(846.431, r.allowableCapacity, "Qa sand")
     }
 
     @Test
