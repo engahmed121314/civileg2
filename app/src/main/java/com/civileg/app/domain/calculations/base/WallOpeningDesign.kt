@@ -40,7 +40,7 @@ interface WallOpeningDesign {
         val isSafe: Boolean
     )
 
-    /** الحكم الوحيد للصفحة: ناجح / فاشل / غير مُقيّم (لا يوجد حكمان معاً). */
+    /** الحكم الوحيد للصفحة: ناجح / فاشل / معلّق (لا يوجد حكمان معاً). */
     enum class Status { PASS, FAIL, NOT_ASSESSED }
 
     data class Result(

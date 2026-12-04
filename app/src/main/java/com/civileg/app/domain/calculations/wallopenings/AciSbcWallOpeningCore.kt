@@ -60,8 +60,8 @@ import kotlin.math.sqrt
  *
  * Verdict is tri-state (WallOpeningDesign.Status): PASS only when every
  * flexure/shear check passes and the user confirmed the factored load basis;
- * FAIL for a real failed check (it outranks any NOT ASSESSED wording);
- * NOT_ASSESSED for the deep-beam strut-and-tie case or an unconfirmed load.
+ * FAIL for a real failed check (it outranks any other description of the result);
+ * the third state covers the deep-beam strut-and-tie case and an unconfirmed load.
  */
 internal class AciSbcWallOpeningCore(private val lane: Lane) {
 
