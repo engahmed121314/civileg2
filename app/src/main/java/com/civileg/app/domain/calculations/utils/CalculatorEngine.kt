@@ -212,6 +212,8 @@ class CalculatorEngine @Inject constructor(
         val confinementLength: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], one string per warning at the same position; every export reads this. */
+        val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
          *  and the actual bar positions. While false, no consumer may present isSafe as a confirmed safe result. */
@@ -711,6 +713,8 @@ class CalculatorEngine @Inject constructor(
         val props = ecpSectionProperties(section)
         val ecpGrade = ecpSteelGrade(grade)
         val warnings = mutableListOf<String>()
+        // The English twin of every warning, from the engine's pair list; the export reads this one.
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val mRef = max(Mu, 1.0)
@@ -730,6 +734,8 @@ class CalculatorEngine @Inject constructor(
 
         warnings.addAll(beam.warnings)
         warnings.addAll(compression.warnings)
+        warningsEn.addAll(beam.warningsEn)
+        warningsEn.addAll(compression.warningsEn)
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(compression.codeNotes)
         codeNotes.add("ECP 205 — utilization = max(axial, flexure, shear) = ${"%.3f".format(utilization)}")
@@ -761,6 +767,7 @@ class CalculatorEngine @Inject constructor(
             weight = section.weight,
             cost = 0.0,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes,
             // Propagate the engine's completeness flag: a noncompact/slender section whose
             // flexure used Zx without a local-buckling reduction is not fully assessed.
@@ -1354,7 +1361,7 @@ class CalculatorEngine @Inject constructor(
         val ecpMaxSlenderness = if (isCircular) 25.0 else 30.0
         val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
-        val warnings = (res.warnings + buildList {
+        val extraWarnings = buildList {
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5); braced frame assumed, effective length = clear height; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
@@ -1367,7 +1374,17 @@ class CalculatorEngine @Inject constructor(
             if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add("Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits")
-        }).distinct()
+        }
+        // The engine's own warnings keep their English twin when it has one; every line added above is
+        // English already. One pair list, so warnings and warningsEn stay index-parallel by construction.
+        val warn = mutableListOf<com.civileg.app.domain.calculations.Warn>()
+        res.warnings.forEachIndexed { i, w ->
+            warn += com.civileg.app.domain.calculations.Warn(w, res.warningsEn.getOrElse(i) { w })
+        }
+        extraWarnings.forEach { warn += com.civileg.app.domain.calculations.Warn(it, it) }
+        val warnDistinct = warn.distinctBy { it.display }
+        val warnings = warnDistinct.map { it.display }
+        val warningsEn = warnDistinct.map { it.en }
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
@@ -1422,6 +1439,7 @@ class CalculatorEngine @Inject constructor(
             confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
                 else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
+            warningsEn = warningsEn,
             axialAssessed = axialAssessed,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.",

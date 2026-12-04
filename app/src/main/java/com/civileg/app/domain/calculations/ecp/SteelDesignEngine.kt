@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warn
 import com.civileg.app.domain.entities.CodeReference
 import kotlin.math.*
 
@@ -49,6 +51,8 @@ class SteelDesignEngine {
         val localBucklingCheck: SteelCheckResult?,
         val isSafe: Boolean,
         val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], one string per warning at the same position; exports read this. */
+        val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /**
          * false when a governing check is not implemented for this section (e.g. flexure of a
@@ -67,6 +71,8 @@ class SteelDesignEngine {
         val isSlender: Boolean,
         val isSafe: Boolean,
         val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], one string per warning at the same position; exports read this. */
+        val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList()
     )
 
@@ -211,7 +217,7 @@ class SteelDesignEngine {
         InputGuard.positive("span", span)
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
-        val warnings = mutableListOf<String>()
+        val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         val momentCheck = checkBeamMoment(Mu, section, grade, Lb)
@@ -246,10 +252,10 @@ class SteelDesignEngine {
             codeNotes.add("Lb=%.0fmm, Lp=%.0fmm, Lb%s Lp".format(Lb, Lp, if (Lb <= Lp) "≤" else ">"))
         }
 
-        if (!momentCheck.isSafe) warnings.add("العزم يتجاوز القدرة - اختر مقطع أكبر")
-        if (!shearCheck.isSafe) warnings.add("القص يتجاوز القدرة - زِد سماكة الجذع")
-        if (!deflectionCheck.isSafe) warnings.add("الانحراف يتجاوز الحد المسموح")
-        if (ltbCheck != null && !ltbCheck.isSafe) warnings.add("الالتواء الجانبي يتجاوز القدرة - قلّل طول الدعم الجانبي أو اختر مقطعاً أكبر")
+        if (!momentCheck.isSafe) warn(warn, "العزم يتجاوز القدرة - اختر مقطع أكبر", "Moment exceeds the capacity - choose a larger section")
+        if (!shearCheck.isSafe) warn(warn, "القص يتجاوز القدرة - زِد سماكة الجذع", "Shear exceeds the capacity - increase the web thickness")
+        if (!deflectionCheck.isSafe) warn(warn, "الانحراف يتجاوز الحد المسموح", "Deflection exceeds the allowable limit")
+        if (ltbCheck != null && !ltbCheck.isSafe) warn(warn, "الالتواء الجانبي يتجاوز القدرة - قلّل طول الدعم الجانبي أو اختر مقطعاً أكبر", "Lateral-torsional buckling exceeds the capacity - shorten the unbraced length or choose a larger section")
 
         // C-65/C-71: flexural capacity carries the full local-buckling treatment:
         // F3 flange reduction (non-slender web) or F5 with Rpg (slender web).
@@ -270,7 +276,8 @@ class SteelDesignEngine {
             ltbCheck = ltbCheck,
             localBucklingCheck = localBucklingCheck,
             isSafe = momentCheck.isSafe && shearCheck.isSafe && deflectionCheck.isSafe,
-            warnings = warnings,
+            warnings = warn.map { it.display },
+            warningsEn = warn.map { it.en },
             codeNotes = codeNotes,
             assessmentComplete = incompleteReasons.isEmpty(),
             incompleteReasons = incompleteReasons
@@ -295,7 +302,7 @@ class SteelDesignEngine {
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
         InputGuard.positive("L", L)
-        val warnings = mutableListOf<String>()
+        val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // نسبة النحافة - نأخذ الأكبر بين المحورين rx,ry
@@ -328,7 +335,7 @@ class SteelDesignEngine {
         codeNotes.add("ECP 205 / AISC 360: Compression Members")
         codeNotes.add("Slenderness ratio λ = ${"%.1f".format(lambda)}")
         codeNotes.add("Fcr = ${"%.1f".format(Fcr)} MPa")
-        if (isSlender) warnings.add("عمود نحيف (λ>100) - فحص P-Delta مطلوب")
+        if (isSlender) warn(warn, "عمود نحيف (λ>100) - فحص P-Delta مطلوب", "Slender column (lambda > 100) - a P-Delta check is required")
 
         return ColumnDesignResult(
             axialCheck = axialCheck,
@@ -336,7 +343,8 @@ class SteelDesignEngine {
             slendernessRatio = lambda,
             isSlender = isSlender,
             isSafe = axialCheck.isSafe,
-            warnings = warnings,
+            warnings = warn.map { it.display },
+            warningsEn = warn.map { it.en },
             codeNotes = codeNotes
         )
     }
@@ -358,7 +366,7 @@ class SteelDesignEngine {
         InputGuard.notNull("section", section)
         InputGuard.notNull("grade", grade)
         InputGuard.positive("L", L)
-        val warnings = mutableListOf<String>()
+        val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // 1. فحص الضغط المحوري
@@ -398,7 +406,7 @@ class SteelDesignEngine {
         )
 
         val isSafe = interaction <= 1.0
-        if (!isSafe) warnings.add("معادلة التفاعل = %.2f > 1.0 - زِد المقطع".format(interaction))
+        if (!isSafe) warn(warn, "معادلة التفاعل = %.2f > 1.0 - زِد المقطع".format(interaction), "Interaction equation = %.2f > 1.0 - choose a larger section".format(interaction))
 
         codeNotes.add(CodeReference.ECP.STEEL_COMBINED_STRESS)
         codeNotes.add("AISC H1: Combined Axial + Flexure")
@@ -410,7 +418,8 @@ class SteelDesignEngine {
             slendernessRatio = compressionResult.slendernessRatio,
             isSlender = compressionResult.isSlender,
             isSafe = isSafe,
-            warnings = warnings,
+            warnings = warn.map { it.display },
+            warningsEn = warn.map { it.en },
             codeNotes = codeNotes
         )
     }
