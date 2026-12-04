@@ -12,11 +12,15 @@ import org.junit.Test
  * computed check, and its verdict is SAFE or NOT SAFE from the engine isSafe alone.
  *
  * Default pile page inputs (ECP, 2x2, 4 piles, D 600 mm, L 15 m, P 2000 kN, clay cu 50 kPa, Es not entered):
- *   cap 3200 x 3200 x 700 mm -> concrete 3.2 * 3.2 * 0.7 = 7.168 m3, steel 312.511 kg
+ *   cap 3200 x 3200 x 850 mm -> concrete 3.2 * 3.2 * 0.85 = 8.704 m3, steel 470.556 kg
+ *     850 mm is the one-way shear at d/2 from the column face: the governing direction carries
+ *     1644.4 kN over 3200 x 765 mm = 0.6718 MPa against qcu 0.7155 MPa; at 800 mm the same section
+ *     reads 0.7186 MPa and fails, so the 50 mm step lands on 850
  *   PILE-C2 (pile-02 form): at the default 3.0D spacing the cap is a deep beam, so the cap shear
  *   rows are omitted and the strut-and-tie note rides in the warnings. Listed checks: axial
- *   945.321/207.345 FAIL, lateral per pile 25/481.230 PASS, pile steel 4.111% > 4% FAIL (the demand is
- *   clamped at the 4% cap and the bar round-up overshoots it) - so 3 checks, 2 failed.
+ *   959.209/207.345 FAIL, lateral per pile 25/481.230 PASS, pile steel 0.569% PASS (the shaft moment is
+ *   the 36.2 kN.m at the applied lateral load, so the 0.5% minimum governs: 8 dia 16 = 1608.5 mm2 over
+ *   282743 mm2) - so 3 checks, 1 failed.
  *   The settlement row is NOT listed either: Es was not entered, the row is not computed, and its
  *   plain prompt rides in the warnings the sheet prints (PILE-02).
  */
@@ -26,16 +30,18 @@ class PileDrawingSummaryTest {
     @Test
     fun sheetCarriesTheCapQuantities() {
         val s = pileDrawingSummary(result)
-        assertEquals(7.168, s.concreteVolume, 1e-3)
-        assertEquals(312.511, s.steelWeight, 1e-2)
+        assertEquals(8.704, s.concreteVolume, 1e-3)
+        assertEquals(470.556, s.steelWeight, 1e-2)
     }
 
     @Test
     fun sheetListsTheComputedChecksAndOmitsTheUncomputedSettlement() {
         val s = pileDrawingSummary(result)
         assertEquals(3, s.safetyChecks.size)
-        // axial (945.321/207.345) and pile steel (4.111% > 4%) fail; lateral passes.
-        assertEquals(2, s.failedCheckCount)
+        // the axial row fails; lateral and pile steel pass. The row prints the AVERAGE per pile
+        // (2000/4 + 445.321 = 945.321 kN) while the verdict ratio uses the governing pile
+        // (513.889 + 445.321 = 959.209 kN) - both fail, and the row still understates the demand.
+        assertEquals(1, s.failedCheckCount)
         assertEquals(0, s.notAssessedCheckCount)
         assertTrue(s.safetyChecks.none { it.name.contains("Settlement") })
         assertTrue(s.safetyChecks.none { it.name.startsWith("Cap") })
@@ -66,7 +72,8 @@ class PileDrawingSummaryTest {
         //   group: eta 1.0 (bored clay, GEC-12 7.2.2.2); block 9792 kN does not govern (Eq 7-36/7-37)
         //   allowable per pile = 829.380 / 4 = 207.345 kN
         //   negative skin friction = 17.5 * (pi*0.6) * (15 - 1.5) = 445.321 kN (clay adhesion, same alpha as the shaft)
-        //   demand per pile = 2000/4 + 445.321 = 945.321 kN; ratio = 945.321 / 207.345 = 4.55919
-        assertEquals(4.55919, s.utilizationRatio, 1e-4)
+        //   governing pile load (MS-1) = 2000/4 + 50 x 0.9 / 3.24 = 513.889 kN
+        //   demand per pile = 513.889 + 445.321 = 959.209 kN; ratio = 959.209 / 207.345 = 4.62615
+        assertEquals(4.62615, s.utilizationRatio, 1e-4)
     }
 }

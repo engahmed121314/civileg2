@@ -305,15 +305,15 @@ fun pileInputPrompts(input: PileInput): List<String> {
 
 /**
  * PILE-C2 (pile-02 form): pile-centre spacing of 3 diameters or less puts the cap in the
- * deep-member regime: ECP 203-2025 permits a strut-and-tie model for caps at that spacing
- * (6-7-2-4) and this page does not implement it, and the beam equations do not
- * cover deep-member action. In that regime the cap punching, one-way shear and flexure results are
+ * deep-beam regime: ECP 203-2025 6-7-2-7-4 makes strut-and-tie the pile-cap model at that spacing,
+ * the beam model is allowed only above 3 pile diameters (6-7-2-7-2-4), and this page does not
+ * implement strut-and-tie. In that regime the cap punching, one-way shear and flexure results are
  * left out of the checks and the verdict is not assessed, never SAFE.
  */
 fun pileCapNeedsStrutTie(input: PileInput): Boolean = input.spacing <= 3.0
 
 const val PILE_CAP_STRUT_TIE_NOTE =
-    "Not assessed: ECP 203-2025 permits a strut-and-tie model for caps at this pile spacing (6-7-2-4) and this page does not implement it, and the beam equations do not cover deep-member action; the cap punching, one-way shear and flexure results are not used for the verdict and the page cannot read SAFE"
+    "Not assessed: at a pile-centre spacing of 3 pile diameters or less ECP 203-2025 6-7-2-7-4 makes strut-and-tie the pile-cap model, and this page does not implement it; the beam equations do not cover deep-beam action, so the cap punching, one-way shear and flexure results are not used for the verdict and the page cannot read SAFE"
 
 /**
  * PILE-02: sourced geotechnical methods shared by the ECP, SBC and ACI engines. None of the three

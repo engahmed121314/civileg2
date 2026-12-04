@@ -491,7 +491,7 @@ class ECPPileFoundation : PileFoundationDesign {
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-member action: ECP 203-2025 permits a strut-and-tie model for pile caps (6-7-2-4); this page does not implement it and the beam equations do not cover deep-member action" +
+        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-7-4 states strut-and-tie as the pile-cap model, and the beam model is allowed only when the pile-centre spacing exceeds 3 pile diameters (6-7-2-7-2-4); this page does not implement strut-and-tie and the beam equations do not cover deep-beam action" +
             (if (spacing > 3.0 * Dp) ": here the spacing is %.1f diameters, above the 3-diameter gate, so the beam checks below stand".format(spacing / Dp)
              else ": here the spacing is %.1f diameters, so this cap is outside what this page assesses and the beam results are not used for the verdict".format(spacing / Dp)))
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
