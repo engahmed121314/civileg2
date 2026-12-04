@@ -14,7 +14,7 @@ interface WallOpeningDesign {
         val wallThicknessMm: Double,     // سماكة الحائط (mm)
         val openingWidthMm: Double,      // عرض الفتحة (mm)
         val openingHeightMm: Double,     // ارتفاع الفتحة (mm)
-        val openingFromBaseMm: Double,   // مسافة нижية الفتحة من قاعدة الحائط (mm)
+        val openingFromBaseMm: Double,   // مسافة أسفل الفتحة من قاعدة الحائط (mm)
         val wallLengthMm: Double,        // طول الحائط بين الدعامات (mm)
         val fcu: Double,                 // مقاومة الخرسانة (MPa)
         val fy: Double,                  // إجهاد دخوب الحديد (MPa)
@@ -40,7 +40,7 @@ interface WallOpeningDesign {
         val isSafe: Boolean
     )
 
-    /** الحكم الوحيد للصفحة: ناجح / فاشل / غير مُقيّم (لا يوجد حكمان معاً). */
+    /** الحكم الوحيد للصفحة: ناجح / فاشل / معلّق (لا يوجد حكمان معاً). */
     enum class Status { PASS, FAIL, NOT_ASSESSED }
 
     data class Result(
@@ -51,6 +51,8 @@ interface WallOpeningDesign {
         val maxStressMpa: Double = 0.0,                   // مهمل: فحص الإجهاد حُذف (لا مصدر كودي)
         val status: Status,
         val warnings: List<String> = emptyList(),
+        /** English twins of [warnings], index-parallel; every export prints these. */
+        val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),
         /** تفاصيل تصميم الكمرة العلوية والتسليح (تملؤها محركات ECP فقط حالياً). */
