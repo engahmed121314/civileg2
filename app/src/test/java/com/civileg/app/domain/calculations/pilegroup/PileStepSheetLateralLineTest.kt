@@ -3,6 +3,7 @@ package com.civileg.app.domain.calculations.pilegroup
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.entities.DesignCode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -38,6 +39,7 @@ class PileStepSheetLateralLineTest {
         val step = result.calculationSteps.first { it.stepNumber == 5 }
         val line = step.formulaWithValues
         assertTrue("demand must be the total over the pile count: $line", line.contains("Hu = 25.0 kN per pile"))
+        assertEquals("Hu = 25.0 kN per pile vs Hallow = 481.2 kN per pile", line)
         assertTrue("both sides must say per pile: $line", line.split("per pile").size - 1 == 2)
         assertTrue("the old total must not appear: $line", !line.contains("Hu = 100.0"))
     }
