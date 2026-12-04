@@ -70,6 +70,9 @@ internal fun designStatusLabel(design: Design): String? = when (design.assessmen
     DesignAssessment.NOT_TRACKED -> null   // no tracked assessment: print no status text at all
 }
 
+/** Plain (non-composable) test for whether the saved-flag line applies, usable directly in a LazyListScope. */
+internal fun hasSavedFlagLine(design: Design): Boolean = design.assessment() == DesignAssessment.NOT_TRACKED
+
 /** For types with no tracked assessment: what the saved safe flag says, labelled as a flag, never as an assessment. */
 @Composable
 internal fun savedFlagLine(design: Design): String? =
@@ -272,8 +275,11 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
                         fontWeight = FontWeight.Bold
                     )
                 }
-                savedFlagLine(design)?.let { line ->
-                    item { AppText(line, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
+                if (hasSavedFlagLine(design)) {
+                    item {
+                        // savedFlagLine is @Composable, so it is read inside the item block, not in the LazyListScope.
+                        AppText(savedFlagLine(design) ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                    }
                 }
             }
             if (design != null && rows == null) {
