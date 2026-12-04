@@ -263,12 +263,14 @@ object RebarCalculator {
 
         val modifiedLd = basicLd * barTypeModifier * topBarModifier * confinementModifier * excessModifier
 
-        // Minimum development length per ECP 203
-        val minLd = maxOf(12.0 * diameterMm, 200.0)
+        // Minimum development length, ECP 203-2025 Eq 4-66 item (c): not less than
+        // max(40 phi, 300 mm). The earlier max(12 phi, 200 mm) returned 200 mm for a 10 mm bar where
+        // the clause requires 400 mm.
+        val minLd = maxOf(40.0 * diameterMm, 300.0)
         val finalLd = maxOf(modifiedLd, minLd)
 
         if (modifiedLd < minLd) {
-            notes.add("Minimum Ld = max(12d, 200mm) = $minLd mm applied")
+            notes.add("Minimum Ld = max(40 phi, 300 mm) = $minLd mm applied")
         }
 
         return DevelopmentLengthResult(
