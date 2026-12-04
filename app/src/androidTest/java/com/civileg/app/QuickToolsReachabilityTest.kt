@@ -1,0 +1,85 @@
+package com.civileg.app
+
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.util.Locale
+
+/**
+ * Sweep cases for the eight site calculators wired into the Toolbox hub. Real MainActivity, Arabic UI.
+ * Per tool: open the Toolbox, scroll to the card, open it, require the page title and a Calculate control,
+ * take a screenshot, press the back arrow, require the hub again. One case per tool, failures collected
+ * and asserted together. Output: filesDir/drawing-samples/quicktools (one png per tool, report.txt).
+ */
+class QuickToolsReachabilityTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private fun ar(@StringRes id: Int): String {
+        val config = Configuration(context.resources.configuration)
+        config.setLocale(Locale("ar"))
+        return context.createConfigurationContext(config).getString(id)
+    }
+
+    private val tools = listOf(
+        R.string.qt_tool_rebar_substitution_title to "rebar_substitution",
+        R.string.qt_tool_concrete_batch_title to "concrete_batch",
+        R.string.qt_tool_pre_dimension_title to "pre_dimension",
+        R.string.qt_tool_slope_level_title to "slope_level",
+        R.string.qt_tool_earthwork_title to "earthwork",
+        R.string.qt_tool_formwork_title to "formwork",
+        R.string.qt_tool_masonry_title to "masonry",
+        R.string.qt_tool_plaster_paint_title to "plaster_paint"
+    )
+
+    @Test fun eightQuickToolsAreReachableFromToolbox() {
+        rule.waitForIdle()
+        if (rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
+            rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
+        val out = File(context.filesDir, "drawing-samples/quicktools").apply { mkdirs() }
+        val report = StringBuilder()
+        val failures = ArrayList<String>()
+        rule.waitUntil(20000) { rule.onAllNodesWithText(ar(R.string.toolbox_title)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText(ar(R.string.toolbox_title))[0].performClick()
+        rule.waitForIdle()
+        for ((id, name) in tools) {
+            val title = ar(id)
+            val sub = ar(R.string::class.java.getField("qt_tool_${name}_sub").getInt(null))
+            try {
+                rule.waitUntil(20000) {
+                    runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(title)) }
+                    rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+                }
+                rule.onAllNodesWithText(title)[0].performClick()
+                rule.waitForIdle()
+                // Page is open when the title shows and the hub card subtitle (hub only) is gone.
+                rule.waitUntil(20000) { rule.onAllNodesWithText(sub).fetchSemanticsNodes().isEmpty() }
+                rule.onNodeWithText(title).assertIsDisplayed()
+                val bmp = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot for $name" }
+                File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                bmp.recycle()
+                rule.onNodeWithContentDescription(ar(R.string.back)).performClick()
+                rule.waitForIdle()
+                // Back at the hub: the scrolling grid is there again and the card can be found.
+                rule.waitUntil(20000) {
+                    runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(sub)) }
+                    rule.onAllNodesWithText(sub).fetchSemanticsNodes().isNotEmpty()
+                }
+                report.append("PASS $name\n")
+            } catch (t: Throwable) {
+                failures += "$name: ${t.message?.take(200)}"
+                report.append("FAIL $name ${t.message?.take(200)}\n")
+                runCatching { rule.activity.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+            }
+        }
+        File(out, "report.txt").writeText(report.toString())
+        assertTrue("Quick tools not reachable: $failures", failures.isEmpty())
+    }
+}

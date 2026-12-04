@@ -175,7 +175,7 @@ private fun RebarWeightTab() {
 
 // ── Tab 1: Rebar Substitution ──────────────────────────────
 @Composable
-private fun RebarSubstitutionTab() {
+internal fun RebarSubstitutionTab() {
     var cnt by remember { mutableStateOf("6") }
     var d1 by remember { mutableStateOf("16") }
     var d2 by remember { mutableStateOf("12") }
@@ -262,7 +262,7 @@ private fun DevelopmentLengthTab() {
 
 // ── Tab 3: Concrete Batch ──────────────────────────────────
 @Composable
-private fun ConcreteBatchTab() {
+internal fun ConcreteBatchTab() {
     var vol by remember { mutableStateOf("10.0") }
     var bags by remember { mutableStateOf("7.0") }
     var res by remember { mutableStateOf<QuickToolsEngine.ConcreteBatchResult?>(null) }
@@ -295,7 +295,7 @@ private fun ConcreteBatchTab() {
 
 // ── Tab 4: Pre-Dimensioning ────────────────────────────────
 @Composable
-private fun PreDimensioningTab() {
+internal fun PreDimensioningTab() {
     var type by remember { mutableStateOf("BEAM_SIMPLE") }
     var span by remember { mutableStateOf("6.0") }
     var res by remember { mutableStateOf<QuickToolsEngine.PreDimensioningResult?>(null) }
@@ -331,7 +331,7 @@ private fun PreDimensioningTab() {
 
 // ── Tab 5: Slope ──────────────────────────────────────────
 @Composable
-private fun SlopeTab() {
+internal fun SlopeTab() {
     var l1 by remember { mutableStateOf("10.0") }
     var l2 by remember { mutableStateOf("10.5") }
     var dist by remember { mutableStateOf("25.0") }
@@ -365,7 +365,7 @@ private fun SlopeTab() {
 
 // ── Tab 6: Masonry ────────────────────────────────────────
 @Composable
-private fun MasonryTab() {
+internal fun MasonryTab() {
     var area by remember { mutableStateOf("20.0") }
     var brick by remember { mutableStateOf("RED_BRICK_25_12_6") }
     var thick by remember { mutableStateOf("HALF_BRICK_12CM") }
@@ -404,7 +404,7 @@ private fun MasonryTab() {
 
 // ── Tab 7: Formwork ───────────────────────────────────────
 @Composable
-private fun FormworkTab() {
+internal fun FormworkTab() {
     var type by remember { mutableStateOf("VERTICAL_SIDES") }
     var span by remember { mutableStateOf("4.0") }
     var res by remember { mutableStateOf<QuickToolsEngine.FormworkStrippingResult?>(null) }
@@ -560,7 +560,7 @@ private fun UnitConverterTab() {
 
 // ── Tab 9: Earthwork Volume ───────────────────────────────
 @Composable
-private fun EarthworkVolumeTab() {
+internal fun EarthworkVolumeTab() {
     var a1 by remember { mutableStateOf("12.0") }
     var a2 by remember { mutableStateOf("16.0") }
     var dist by remember { mutableStateOf("50.0") }
@@ -597,7 +597,7 @@ private fun EarthworkVolumeTab() {
 
 // ── Tab 10: Plaster & Paint ───────────────────────────────
 @Composable
-private fun PlasterPaintTab() {
+internal fun PlasterPaintTab() {
     var gross by remember { mutableStateOf("100.0") }
     var openings by remember { mutableStateOf("15.0") }
     var thick by remember { mutableStateOf("2.0") }
