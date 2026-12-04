@@ -25,7 +25,7 @@ class SBCWaffleSlabDesignTest {
     }
 
     @Test fun `legacy head punching is computed and deflection still is not`() {
-        // Hand calculation, ACI 318-19 two-way shear (SBC 304-CR-18 text): f'c = 0.8 x 30 = 24 N/mm2, root = 4.8990;
+        // Hand calculation, ACI 318 two-way shear table (edition not verified): f'c = 0.8 x 30 = 24 N/mm2, root = 4.8990;
         // d = 350 - 20 - 1.5 x 16 = 306 mm (22.6.2.1); bo = 4 x 400 + 4 x 306 = 2824 mm (22.6.4.1); beta = 1.
         // Table 22.6.5.2 with alpha_s = 40 (22.6.5.3) and lambda = 1:
         //   0.33 root = 1.6167;  0.17 (1 + 2/beta) root = 2.4985;  0.083 (2 + 40 d / bo) root = 2.5756 -> 1.6167 governs
@@ -36,7 +36,7 @@ class SBCWaffleSlabDesignTest {
         assertEquals(1047.8, p.vc, 0.5)
         assertEquals(0.4772, p.utilizationRatio, 1e-3)
         assertTrue(p.isSafe)
-        // Deflection has no sourced procedure for the waffle page, so it stays a non-pass.
+        // Deflection has no sourced procedure for the waffle page, so that check is a non-pass.
         assertFalse(engine.checkDeflection(6000.0,350.0,150.0,300.0,30.0,420.0,500.0,LoadCombination.DEAD_LIVE).isSafe)
     }
 }

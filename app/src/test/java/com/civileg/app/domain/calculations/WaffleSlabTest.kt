@@ -85,7 +85,7 @@ class WaffleSlabTest {
         val aci = aciWaffle.checkPunchingShear(30.0, 60.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
         val sbc = sbcWaffle.checkPunchingShear(30.0, 400.0, 1200.0, 400.0, 200.0, 200.0, 350.0)
         assertEquals(1221.3, ecp.vc, 0.5)
-        // ACI and SBC: hand calculation by ACI 318-19 two-way shear. f'c = 0.8 x 30 = 24 N/mm2, root = 4.8990;
+        // ACI and SBC: hand calculation by the ACI 318 two-way shear table (edition not verified). f'c = 0.8 x 30 = 24 N/mm2, root = 4.8990;
         // d = 350 - 20 - 1.5 x 16 = 306 mm (22.6.2.1); bo = 4 x 400 + 4 x 306 = 2824 mm (22.6.4.1); beta = 1.
         // Table 22.6.5.2 with alpha_s = 40 (22.6.5.3) and lambda = 1:
         //   0.33 root = 1.6167;  0.17 (1 + 2/beta) root = 2.4985;  0.083 (2 + 40 d / bo) root = 2.5756 -> 1.6167 governs
