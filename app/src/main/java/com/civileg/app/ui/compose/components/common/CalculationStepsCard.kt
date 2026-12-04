@@ -50,7 +50,10 @@ fun CalculationStepsCard(
     title: String = "Calculation Steps"
 ) {
     if (steps.isEmpty()) return
-    val sorted = steps.sortedBy { it.stepNumber }
+    // A step whose own text reports an assessment that was not made is not listed: the card states the
+    // computed results, not the checks the page left out.
+    val sorted = steps.filterNot { it.reportsNoAssessment() }.sortedBy { it.stepNumber }
+    if (sorted.isEmpty()) return
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -168,6 +171,15 @@ private fun rememberStepLocalizer(): (String) -> String {
         out = Regex("\\bUNSAFE\\b").replace(out, unsafe)
         Regex("\\bSAFE\\b").replace(out, safe)
     }
+}
+
+/**
+ * True when the step's own text says the check behind it was not assessed. Such a step is a status
+ * report, not a result, and the shared steps card leaves it out.
+ */
+private fun CalculationStep.reportsNoAssessment(): Boolean {
+    val text = "$title $subtitle $formula $formulaWithValues $result"
+    return text.contains("not assessed", ignoreCase = true)
 }
 
 @Composable
