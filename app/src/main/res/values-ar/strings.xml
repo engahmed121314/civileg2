@@ -3507,4 +3507,8 @@
     <string name="frame_governing_axial">القوة المحورية تحكمها: %1$s</string>
     <string name="frame_governing_differ">العزم والقص تحكمهما توافيق أحمال مختلفة.</string>
     <string name="frame_combo_special_check">(يتطلب فحصًا خاصًا معتمدًا)</string>
+    <string name="computed_chip">محسوب</string>
+    <string name="computed_chip_edited">معدّل يدويًا</string>
+    <string name="computed_source">المصدر: %1$s</string>
+    <string name="computed_reset">استرجاع القيمة المحسوبة</string>
 </resources>
