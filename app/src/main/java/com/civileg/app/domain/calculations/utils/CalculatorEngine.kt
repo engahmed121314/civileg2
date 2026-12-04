@@ -3584,7 +3584,7 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 5, title = "Lateral Capacity",
-                formula = "Hu ≤ Hallowable (Broms)",
+                formula = "Hu ≤ Hallowable (FHWA GEC-9 6.5, free head)",
                 formulaWithValues = "Hu = ${"%.1f".format(input.lateralLoad)} kN vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN",
                 result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity", unit = "kN",
                 codeReference = ref, isPass = res.lateralUtilizationRatio <= 1.0,

@@ -722,7 +722,7 @@
     <string name="pile_status">Status</string>
     <string name="pile_ok">✓ OK</string>
     <string name="pile_exceeds">✗ Exceeds limit</string>
-    <string name="pile_lateral_cap_card">Lateral Capacity (Broms)</string>
+    <string name="pile_lateral_cap_card">Lateral Capacity (FHWA GEC-9, free head)</string>
     <string name="pile_allow_lateral">Allowable Lateral</string>
     <string name="pile_applied_lateral">Applied Lateral</string>
     <string name="pile_neg_friction">Neg. Skin Friction</string>

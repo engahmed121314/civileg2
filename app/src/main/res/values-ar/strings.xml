@@ -719,7 +719,7 @@
     <string name="pile_status">الحالة</string>
     <string name="pile_ok">✓ مقبول</string>
     <string name="pile_exceeds">✗ يتجاوز الحد</string>
-    <string name="pile_lateral_cap_card">السعة الجانبية (Broms)</string>
+    <string name="pile_lateral_cap_card">السعة الجانبية (FHWA GEC-9، رأس حر)</string>
     <string name="pile_allow_lateral">الجانبية المسموحة</string>
     <string name="pile_applied_lateral">الجانبية المؤثرة</string>
     <string name="pile_neg_friction">الاحتياك السالب</string>

@@ -36,7 +36,7 @@ data class PileDesignResult(
     // ── Pile cap design ──
     val capResult: PileCapResult,
 
-    // ── Lateral load capacity (Broms) ──
+    // ── Lateral load capacity (FHWA GEC-9 6.5, free head) ──
     val lateralCapacity: Double,          // kN
     val lateralUtilizationRatio: Double,
 
