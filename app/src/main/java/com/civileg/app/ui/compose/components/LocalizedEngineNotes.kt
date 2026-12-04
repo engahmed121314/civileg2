@@ -4,15 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.civileg.app.R
 
-private class NoteRule(val regex: Regex, val resId: Int)
+internal class NoteRule(val regex: Regex, val resId: Int)
 
-private val noteRules: List<NoteRule> = listOf(
+internal val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^ECP 203 §4-2-3: Actual e=([\d.]+)mm < e_min=([\d.]+)mm → using e_min for design$"""), R.string.note_col_use_emin),
     NoteRule(Regex("""^Section capacity exceeds demand — minimum reinforcement applied$"""), R.string.note_col_section_exceeds),
     NoteRule(Regex("""^ECP 203: P-M interaction design with e=([\d.]+)mm, moment factor ([\d.]+)$"""), R.string.note_col_pm_design),
     NoteRule(Regex("""^Cover: ([\d.]+)mm minimum$"""), R.string.note_cover_min),
-    NoteRule(Regex("""^Strain-compatibility P-M check \(screening, clause not verified\): within the diagram at e=([\d.]+)mm$"""), R.string.note_col_pm_within),
-    NoteRule(Regex("""^Strain-compatibility P-M check \(screening, clause not verified\): outside the diagram at e=([\d.]+)mm$"""), R.string.note_col_pm_outside),
+    NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: within the diagram$"""), R.string.note_col_pm_within),
+    NoteRule(Regex("""^Strain-compatibility P-M check at e=([\d.]+)mm: outside the diagram$"""), R.string.note_col_pm_outside),
+    NoteRule(Regex("""^Limitation: the moment capacity is a strain-compatibility screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation_placed),
     NoteRule(Regex("""^Limitation: the moment capacity is a simplified strain-compatibility check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation),
     NoteRule(Regex("""^Short column \(λ=([\d.]+) ≤ ([\d.]+)\) — no moment magnification needed$"""), R.string.note_col_short),
     NoteRule(Regex("""^Long column \(λ=([\d.]+) > ([\d.]+)\) — moment magnification required per ECP 203 §4-2-3$"""), R.string.note_col_long),
@@ -26,10 +27,9 @@ private val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^WARNING: Reinforcement exceeds maximum limit! Consider increasing section size\.$"""), R.string.note_reinf_exceeds_max),
     NoteRule(Regex("""^OUTSIDE FORMULA DOMAIN: e=([\d.]+) mm exceeds max\(0\.05t, 20 mm\)=([\d.]+) mm\..*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_outside_domain),
     NoteRule(Regex("""^ECP 203-2025 4-2-1-3 \(ج\), Eq 4-12-a \(valid for e <= max\(0\.05t, 20 mm\)\)$"""), R.string.note_col_axial_ref),
-    NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(a\), p\.6-55: .*$"""), R.string.note_col_rho_min_ref),
-    NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(b\), p\.6-55: .*$"""), R.string.note_col_rho_max_ref),
-    NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(g, h\), p\.6-55: .*$"""), R.string.note_col_ties_ref),
-    NoteRule(Regex("""^ECP 203: Section 4-1-4 \(Cover ≥ 40mm\) \(clause not verified\)$"""), R.string.note_col_cover_ref)
+    NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(a\): .*$"""), R.string.note_col_rho_min_ref),
+    NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(b\): .*$"""), R.string.note_col_rho_max_ref),
+    NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(g, h\): .*$"""), R.string.note_col_ties_ref),
 )
 
 /**

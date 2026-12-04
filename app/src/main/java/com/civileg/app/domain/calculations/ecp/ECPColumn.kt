@@ -103,8 +103,13 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 Eq 4-11 (p.4-11): max(0.05 t, 20 mm), t = dimension in bending direction. ASSUMPTION: Mx acts across depth, My across width.
         val bendDim = if (abs(momentX) >= abs(momentY)) depth else width
         val minEccentricity = EcpColumnRules.minEccentricity(bendDim)
-        val designEccentricity = max(eccentricity, if (eccentricity > 0) minEccentricity else 0.0)
         val designMoment = max(Mu, Pu * minEccentricity)  // N.mm: actual moment, not below Pu x e_min
+        // The eccentricity the diagram is actually built at: the design moment over Pu. With no moment entered the
+        // design moment is Pu x e_min, so the used value is e_min - the old expression kept 0.0 there, and the P-M
+        // note printed "e=0.0 mm" beside a 21.2 kN.m moment. At Pu = 0 there is no eccentricity to report at all.
+        val designEccentricityMm = if (Pu > 0) designMoment / Pu else minEccentricity
+        val designEccentricityText =
+            if (Pu > 0) "${"%.1f".format(designEccentricityMm)} mm" else "not defined at Pu = 0"
         
         if (eccentricity < minEccentricity && eccentricity > 0) {
             codeNotes.add("ECP 203-2025 Eq 4-11: Actual e=${"%.1f".format(eccentricity)}mm < e_min=${"%.1f".format(minEccentricity)}mm → using e_min for design")
@@ -119,8 +124,11 @@ class ECPColumn : ColumnDesign {
         val diagramDepth = bendDim
         val diagramWidth = if (bendDim == depth) width else depth
         val designMomentKnm = designMoment / 1e6
+        // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
+        val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
         fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48)
+            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48,
+                gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
             val mCap = momentCapacityAt(diagram, axialLoad)
             val ok = mCap >= designMomentKnm - 1e-9
             return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
@@ -135,6 +143,7 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
         // its resistance may be taken from Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu (fy not above 420 N/mm2).
         // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
+        if (materialFactors.applied) codeNotes.add(materialFactors.note())
         val axialOnly = eccentricity <= minEccentricity + 1e-9
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
@@ -158,7 +167,7 @@ class ECPColumn : ColumnDesign {
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
             warnEn(warn, "Minimum reinforcement governs")
         }
-        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${"%.1f".format(designEccentricity)} mm): required As = ${"%.0f".format(requiredSteelArea)} mm2")
+        codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${designEccentricityText}): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
@@ -228,7 +237,7 @@ class ECPColumn : ColumnDesign {
         codeNotes.add(CodeReference.ECP.COLUMN_REINFORCEMENT_MAX)
         codeNotes.add(CodeReference.ECP.COLUMN_COVER)
         codeNotes.add("Cover: ${getMinCover()}mm minimum")
-        codeNotes.add("Strain-compatibility P-M check (screening, clause not verified): ${if (pmSafe) "within" else "outside"} the diagram at e=${"%.1f".format(maxOf(designEccentricity, minEccentricity))}mm")
+        codeNotes.add("Strain-compatibility P-M check at e=${"%.1f".format(maxOf(designEccentricityMm, minEccentricity))}mm: ${if (pmSafe) "within" else "outside"} the diagram")
         
         return ReinforcementResult(
             astRequired = requiredSteelArea,
@@ -372,7 +381,9 @@ class ECPColumn : ColumnDesign {
         depth: Double,
         Ast: Double,
         dPrime: Double = 50.0,
-        numPoints: Int = 20
+        numPoints: Int = 20,
+        gammaC: Double = GAMMA_C,
+        gammaS: Double = GAMMA_S
     ): List<Pair<Double, Double>> {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -381,8 +392,8 @@ class ECPColumn : ColumnDesign {
 
         val d = depth - dPrime
         val AsHalf = Ast / 2.0  // Assume symmetric: half in each face
-        val fs = fy / GAMMA_S
-        val fc = 0.67 * fcu / GAMMA_C
+        val fs = fy / gammaS
+        val fc = 0.67 * fcu / gammaC
         val points = mutableListOf<Pair<Double, Double>>()
 
         // App method: vary the neutral axis depth from 0 to h.
@@ -545,8 +556,9 @@ class ECPColumn : ColumnDesign {
      * Uniaxial design moment capacity (kN.m) of the section with the steel actually provided, at the axial load pu (kN),
      * taken from the P-M interaction diagram of [generateInteractionDiagram]. 0 when pu is above the axial capacity.
      */
-    fun uniaxialMomentCapacity(fcu: Double, fy: Double, width: Double, depth: Double, ast: Double, pu: Double): Double =
-        momentCapacityAt(generateInteractionDiagram(fcu, fy, width, depth, ast), pu)
+    fun uniaxialMomentCapacity(fcu: Double, fy: Double, width: Double, depth: Double, ast: Double, pu: Double,
+                               gammaC: Double = GAMMA_C, gammaS: Double = GAMMA_S): Double =
+        momentCapacityAt(generateInteractionDiagram(fcu, fy, width, depth, ast, gammaC = gammaC, gammaS = gammaS), pu)
 
     private fun momentCapacityAt(diagram: List<Pair<Double, Double>>, pu: Double): Double {
         if (diagram.isEmpty()) return 0.0

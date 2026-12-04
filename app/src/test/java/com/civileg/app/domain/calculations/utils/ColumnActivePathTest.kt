@@ -55,9 +55,14 @@ class ColumnActivePathTest {
  @Test fun incompleteAssessmentIsNeverConfirmedSafe() {
   for(code in DesignCode.values()) {
    val r=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,code,clearHeight=3000.0)
-   assertFalse("assessment is not complete for any layout yet",r.assessmentComplete)
-   assertFalse(r.confirmedSafe)
+   // set by the computation: complete exactly when every bar was placed at its layout position
+   assertEquals(code==DesignCode.ECP,r.assessmentComplete) // ECP: bars placed and hand case pinned; ACI/SBC: gated until their hand case is pinned
+   if(code!=DesignCode.ECP) assertTrue(r.momentBasisNote!!.contains("not confirmed for"))
+   assertEquals(r.isSafe && r.assessmentComplete,r.confirmedSafe)
   }
+  val round=engine().designColumn(400.0,400.0,500.0,10.0,10.0,30.0,400.0,DesignCode.ECP,isCircular=true,clearHeight=3000.0)
+  assertFalse("a circular section is not placed by the layout rule",round.assessmentComplete)
+  assertFalse(round.confirmedSafe)
   val big=engine().designColumn(300.0,300.0,3000.0,0.0,0.0,25.0,400.0,DesignCode.ECP,clearHeight=3000.0)
   assertFalse(big.confirmedSafe)
  }
