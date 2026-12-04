@@ -17,14 +17,19 @@ import org.junit.Test
  *                            9792 kN does not govern over 4 x 622.035 = 2488.1 kN). The old pins 0.734944
  *                            (SBC) / 0.795167 (ACI) came from Converse-Labarre variants off the approved
  *                            source list and went with the rewrite -> 829.380 kN group, 207.345 per pile
- *   design axial per pile  = 2000/4 + 40.524 (dragload, PILE-NSF-2: 0.3*0.7*20.475*pi*0.6*5; unchanged) = 540.524 kN
+ *   dragload (PILE-NSF-4)  = 17.5 * 1.884956 * 5.0 = 164.934 kN. The clay profile now takes the clay adhesion,
+ *                            0.35 * 50 = 17.5 kPa, the same unit friction the positive shaft uses (the design
+ *                            reference); the old 40.524 kN was the SAND expression 0.3 * 0.7 * 20.475 = 4.30 kPa
+ *                            applied to a declared clay soil, which is the wrong mechanism for the soil. The
+ *                            depth is still the water-table depth, min(5.0, 15.0) = 5.0 m.
+ *   design axial per pile  = 2000/4 + 164.934 = 664.934 kN
  *   settlement             = NOT computed: Es is no longer defaulted (a missing settlement input is a plain
  *                            prompt, PILE-02); the old 72.222 mm pin assumed the removed app default Es
  *   lateral (PILE-02, FHWA GEC-9 6.5, short free-head pile in clay): solve L = 1.5B + f + g with
  *                            f = Hu/(9*cu*B), Mmax = Mt + Hu*(1.5B + f/2), g = sqrt(Mmax/(2.25*cu*B)),
  *                            B = 0.6, cu = 50, Mt = 50/4 = 12.5 kN.m -> Hu = 1443.7 kN, Ha = Hu/3 = 481.230 kN.
  *                            The old 21.477 kN pin came from an unsourced fixity-depth method and went with PILE-02.
- *   utilisation = max(540.524/207.345 = 2.60688 axial, 25/481.230 = 0.20780 lateral) = 2.606882 (AXIAL governs)
+ *   utilisation = max(664.934/207.345 = 3.206893 axial, 25/481.230 = 0.20780 lateral) = 3.206893 (AXIAL governs)
  */
 class ACIPileAxialUtilisationHandCheckTest {
     private val engine = ACIPileFoundation()
@@ -34,15 +39,15 @@ class ACIPileAxialUtilisationHandCheckTest {
         val r = engine.designPile(PileInput())
         assertEquals(207.345, r.capacityResult.allowableCapacity, 0.01)
         assertEquals(1.0, r.groupResult.efficiencyFactor, 1e-9)
-        assertEquals(40.524, r.negativeSkinFriction, 0.01)
+        assertEquals(164.934, r.negativeSkinFriction, 0.01)
         assertFalse(r.settlementResult.computed)
         assertEquals(0.0, r.settlementResult.totalSettlement, 1e-9)
         assertEquals(481.230, r.lateralCapacity, 0.01)
-        assertEquals(2.606882, r.utilizationRatio, 1e-5)
+        assertEquals(3.206893, r.utilizationRatio, 1e-5)
         assertFalse(r.isSafe)
 
         val allowablePerPile = r.capacityResult.allowableCapacity * r.groupResult.efficiencyFactor
-        assertEquals(2.606882, (500.0 + r.negativeSkinFriction) / allowablePerPile, 1e-5)
+        assertEquals(3.206893, (500.0 + r.negativeSkinFriction) / allowablePerPile, 1e-5)
         // the reported utilisation is the largest named ratio, here the axial one (lateral is 25/481.230)
         assertEquals((500.0 + r.negativeSkinFriction) / allowablePerPile, r.utilizationRatio, 1e-9)
     }

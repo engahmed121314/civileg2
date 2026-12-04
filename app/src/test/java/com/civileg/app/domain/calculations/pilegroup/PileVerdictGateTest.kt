@@ -17,9 +17,16 @@ import org.junit.Test
  *   (computed = false), never labelled.
  *
  * Harness-verified: PileInput(axialLoad = 600, spacing = 3.5, pileDiameter = 1200, embedmentDepth = 15,
- * Es = 20 MPa, allowable 25 mm) is SAFE on all three engines (engine runs: ECP util 0.300, SBC/ACI 0.463);
+ * Es = 20 MPa, allowable 25 mm) is SAFE on all three engines (engine runs: ECP util 0.300, SBC/ACI 0.961);
  * the same input without Es is NOT SAFE with both prompts in the warnings; spacing 2.5D blocks SAFE with
  * the minimum-spacing warning.
+ *
+ * PILE-NSF-4: the SBC/ACI figure was 0.463 before clay dragload became the adhesion. Both engines take the
+ * dragload depth as the water-table depth, so this pile, fully embedded with no compressible layer above the
+ * bearing stratum, still carries a dragload: 17.5 * 3.769911 * 5.0 = 329.867 kN per pile, demand
+ * 150 + 329.867 = 479.867 kN against a 499.513 kN allowable = 0.960670. It passes, and the margin is gone.
+ * The old 0.463 (81.048 kN of sand friction on a clay profile) was the same understatement of about four
+ * times that the default page carried.
  */
 class PileVerdictGateTest {
     private val engines = listOf(ECPPileFoundation(), SBCPileFoundation(), ACIPileFoundation())

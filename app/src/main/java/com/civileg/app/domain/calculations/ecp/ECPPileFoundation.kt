@@ -823,11 +823,7 @@ class ECPPileFoundation : PileFoundationDesign {
         }
 
         val unitBasis = if (input.soilType == SoilType.CLAY) {
-            String.format(
-                java.util.Locale.US,
-                "the clay adhesion alpha x cu with cu %.1f kPa, the same adhesion factor and the same cap as the positive shaft resistance (the design reference)",
-                input.cu
-            )
+            clayDragloadUnitFrictionBasis(input.pileType, input.cu)
         } else {
             String.format(
                 java.util.Locale.US,

@@ -702,19 +702,31 @@ class SBCPileFoundation : PileFoundationDesign {
         val gammaEffective = (input.gammaSoil - 9.81).coerceAtLeast(5.0)  // submerged unit weight
         val avgStress = gammaEffective * compressibleDepth / 2.0
 
-        // PILE-NSF-2: the design reference: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
-        // (K_HC from table 4-6). PILE-NSF-3 only carries the basis to the page; the arithmetic is unchanged.
-        val qf = 0.3 * input.pileType.kHc * avgStress
+        // PILE-NSF-4: this used the sand expression 0.3 * K_HC * sigma' whatever soilType said, so a declared
+        // clay profile got sand friction: 4.30 kPa at cu 50, against the 17.5 kPa the same clay carries as
+        // adhesion in the ECP engine. Clay now takes the adhesion this engine already applies to the positive
+        // shaft (BookPileGeotech.clay -> clayUnitAdhesion, the design reference); sand keeps the beta method
+        // 0.3 * K_HC * sigma' (K_HC from table 4-6); rock has no dragload, which is what ECP returns there too.
+        val qf = when (input.soilType) {
+            SoilType.CLAY -> com.civileg.app.domain.BookPileGeotech.clayUnitAdhesion(input.pileType, input.cu)
+            SoilType.SAND -> 0.3 * input.pileType.kHc * avgStress
+            SoilType.ROCK -> return null
+        }
+
+        val unitBasis = when (input.soilType) {
+            SoilType.CLAY -> clayDragloadUnitFrictionBasis(input.pileType, input.cu)
+            else -> String.format(
+                java.util.Locale.US,
+                "the sand expression 0.3 x K_HC x sigma' = 0.3 x %.2f x %.2f kPa, sigma' the average effective stress over that depth, %.2f kN/m3 x %.2f m / 2 (the design reference)",
+                input.pileType.kHc, avgStress, gammaEffective, compressibleDepth
+            )
+        }
 
         return DragloadBasis(
             unitFrictionKPa = qf,
             perimeterM = PI * D,
             depthM = compressibleDepth,
-            unitFrictionBasis = String.format(
-                java.util.Locale.US,
-                "the sand expression 0.3 x K_HC x sigma' = 0.3 x %.2f x %.2f kPa, sigma' the average effective stress over that depth, %.2f kN/m3 x %.2f m / 2 (the design reference)",
-                input.pileType.kHc, avgStress, gammaEffective, compressibleDepth
-            ),
+            unitFrictionBasis = unitBasis,
             depthBasis = String.format(
                 java.util.Locale.US,
                 "the water-table depth %.1f m, not a settling-layer thickness: the page has no settling-layer input",

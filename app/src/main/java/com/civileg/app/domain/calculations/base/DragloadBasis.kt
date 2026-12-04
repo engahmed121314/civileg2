@@ -1,5 +1,6 @@
 package com.civileg.app.domain.calculations.base
 
+import com.civileg.app.domain.PileType
 import java.util.Locale
 
 /**
@@ -41,3 +42,24 @@ data class DragloadBasis(
         unitFrictionBasis, depthBasis, methodBasis
     )
 }
+
+/**
+ * The sentence that says what the clay unit friction is. A driven pile takes the design reference printed
+ * table 4-4 (maximum adhesion Ca against cohesion c, interpolated); every other pile type takes alpha x cu
+ * with the same cap. This is the same function the positive shaft resistance uses, so the text cannot
+ * describe a value the engine does not use.
+ */
+fun clayDragloadUnitFrictionBasis(pileType: PileType, cu: Double): String =
+    if (pileType == PileType.DRIVEN) {
+        String.format(
+            Locale.US,
+            "the design reference table 4-4 maximum adhesion Ca against cohesion c, interpolated at c = %.1f kPa, the same adhesion the positive shaft resistance uses in this engine",
+            cu
+        )
+    } else {
+        String.format(
+            Locale.US,
+            "the clay adhesion alpha x cu = %.2f x %.1f kPa, the same adhesion factor and the same cap as the positive shaft resistance in this engine (the design reference)",
+            pileType.alpha, cu
+        )
+    }
