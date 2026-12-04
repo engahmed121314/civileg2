@@ -53,6 +53,8 @@ fun ArchiveScreen(
         }
     }
 
+    // Hoisted so the scroll position survives opening a project and coming back
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var searchQuery by remember { mutableStateOf("") }
     var showSearchBar by remember { mutableStateOf(false) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -182,6 +184,7 @@ fun ArchiveScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .padding(padding)
                     .padding(horizontal = MaterialTheme.dimens.screenHorizontalPadding),

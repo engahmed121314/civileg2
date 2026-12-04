@@ -60,6 +60,7 @@ import java.util.Locale
 fun BOQScreen(
     projectViewModel: ProjectViewModel = hiltViewModel(),
     boqViewModel: BOQViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateToSummary: (Long) -> Unit = {},
     onNavigateToExecution: (Long) -> Unit = {},
     onNavigateToMasterBbs: (Long) -> Unit = {},
@@ -105,7 +106,8 @@ fun BOQScreen(
                     projectViewModel, 
                     onNavigateToSummary = onNavigateToSummary,
                     onNavigateToExecution = onNavigateToExecution,
-                    onNavigateToMasterBbs = onNavigateToMasterBbs
+                    onNavigateToMasterBbs = onNavigateToMasterBbs,
+                    projectId = projectId
                 )
                 1 -> SmartEstimatorProContent(boqViewModel)
             }
@@ -275,12 +277,13 @@ fun DesignsBOQContent(
     boqViewModel: BOQViewModel = hiltViewModel(),
     onNavigateToSummary: (Long) -> Unit = {},
     onNavigateToExecution: (Long) -> Unit = {},
-    onNavigateToMasterBbs: (Long) -> Unit = {}
+    onNavigateToMasterBbs: (Long) -> Unit = {},
+    projectId: Long = -1L
 ) {
     val context = LocalContext.current
     val designs by projectViewModel.allDesigns.observeAsState(emptyList())
     val projects by projectViewModel.allProjects.observeAsState(emptyList())
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     var selectedDesignId by remember { mutableLongStateOf(-1L) }
     val elementBoqItems by boqViewModel.elementBoqItems.observeAsState(emptyList())
     val elementBoqTotal by boqViewModel.elementBoqTotal.observeAsState(0.0)

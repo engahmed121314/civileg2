@@ -462,3 +462,31 @@ data class NonConformity(
     val closedDate: Date = Date(),
     val createdAt: Date = Date()
 )
+
+
+/**
+ * The site record of a project: how the land was described and the earthworks worked from it.
+ * One row per project. [landJson] holds the land model (source and boundary polygon) and [earthworksInputJson] /
+ * [earthworksResultJson] hold what the user entered and what was computed. [projectType] and [geometryJson] are
+ * reserved for the room drawing and project type steps and are empty until then.
+ */
+@Entity(
+    tableName = "project_sites",
+    foreignKeys = [ForeignKey(
+        entity = Project::class,
+        parentColumns = ["id"],
+        childColumns = ["projectId"],
+        onDelete = ForeignKey.CASCADE
+    )]
+)
+data class ProjectSite(
+    @PrimaryKey
+    val projectId: Long,
+    val landSource: String,
+    val landJson: String,
+    val earthworksInputJson: String,
+    val earthworksResultJson: String,
+    val projectType: String,
+    val geometryJson: String,
+    val updatedAt: Date = Date()
+)
