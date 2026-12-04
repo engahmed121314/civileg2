@@ -1,6 +1,8 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -297,10 +299,7 @@ internal fun PreDimensioningTab() {
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
             AppText(stringResource(R.string.qt_structural_pre_dimensioning), fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(type), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_member_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = types, selected = type, onSelect = { type = it })
-            }
+            QSelect(label = stringResource(R.string.qt_member_type), options = types, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val s = span.toDoubleOrNull() ?: return@AppButton
@@ -368,14 +367,8 @@ internal fun MasonryTab() {
         QCard {
             AppText(stringResource(R.string.qt_brickwork_mortar), fontWeight = FontWeight.Bold)
             QInput(stringResource(R.string.qt_wall_area_m), area, { area = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(brick), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_brick_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(thick), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_thickness)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
-            }
+            QSelect(label = stringResource(R.string.qt_brick_type), options = QuickToolsEngine.BrickType.values().map { it.name }, selected = brick, onSelect = { brick = it })
+            QSelect(label = stringResource(R.string.qt_thickness), options = QuickToolsEngine.WallThickness.values().map { it.name }, selected = thick, onSelect = { thick = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val a = area.toDoubleOrNull() ?: return@AppButton
                 val b = QuickToolsEngine.BrickType.valueOf(brick)
@@ -405,10 +398,7 @@ internal fun FormworkTab() {
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
             AppText(stringResource(R.string.qt_formwork_stripping_time), fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(type), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_element_type)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
-            }
+            QSelect(label = stringResource(R.string.qt_element_type), options = QuickToolsEngine.FormworkElementType.values().map { it.name }, selected = type, onSelect = { type = it })
             QInput(stringResource(R.string.qt_span_m), span, { span = it })
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {
                 val s = span.toDoubleOrNull() ?: return@AppButton
@@ -466,6 +456,26 @@ private fun qtDisplay(name: String): String = when (name) {
     else -> name
 }
 
+/** One full-width read-only field that opens a menu when tapped. Replaces the old field plus outline button row, whose button took the whole row and squeezed the field to nothing. */
+@Composable
+private fun QSelect(label: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = qtDisplay(selected), onValueChange = {}, readOnly = true,
+            label = { AppText(label, fontSize = 13.sp) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+        )
+        Box(Modifier.matchParentSize().clickable { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { opt ->
+                DropdownMenuItem(text = { AppText(qtDisplay(opt)) }, onClick = { onSelect(opt); expanded = false })
+            }
+        }
+    }
+}
+
 @Composable
 private fun DropdownSelector(
     options: List<String>,
@@ -509,10 +519,7 @@ private fun UnitConverterTab() {
     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QCard {
             AppText(stringResource(R.string.qt_unit_converter), fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = qtDisplay(qtyType), onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_quantity)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-                DropdownSelector(options = types, selected = qtyType, onSelect = { qtyType = it; fromUnit = QuickToolsEngine.unitsFor(QuickToolsEngine.QuantityType.values().first { q -> q.label == it }).firstOrNull() ?: fromUnit; toUnit = fromUnit; result = null })
-            }
+            QSelect(label = stringResource(R.string.qt_quantity), options = types, selected = qtyType, onSelect = { qtyType = it; fromUnit = QuickToolsEngine.unitsFor(QuickToolsEngine.QuantityType.values().first { q -> q.label == it }).firstOrNull() ?: fromUnit; toUnit = fromUnit; result = null })
             QInput(stringResource(R.string.qt_value), value, { value = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = fromUnit, onValueChange = {}, readOnly = true, label = { AppText(stringResource(R.string.qt_from)) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
