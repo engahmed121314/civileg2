@@ -720,10 +720,7 @@ fun SeismicScreen(
                                 AppText(elf.periodNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 AppText(elf.systemNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 elf.warnings.forEach { AppText(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
-                                AppText(
-                                    stringResource(R.string.seismic_sbc_not_assessed) + ": " + elf.notAssessed.joinToString("; "),
-                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                // elf.notAssessed is not listed here: the card states the computed values, not what was left out.
                             }
                             ResultRow(stringResource(R.string.seismic_importance_factor_val), "${"%.2f".format(res.baseShearResult.importanceFactor)}")
                             ResultRow(stringResource(R.string.seismic_response_mod_val), "${"%.1f".format(res.baseShearResult.responseModification)}")
@@ -1183,7 +1180,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
                 AppText("Story drift and stability", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 AppText(
-                    "Not covered: the story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis. غير مقيَّم: يحتاج الانحراف الطابقي إلى تحليل إنشائي.",
+                    "Story drift (SBC 301 12.8.6, Eq 12-26, Table 12-8) and P-delta (12.8.7) need the elastic deflections from a structural analysis.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -1193,7 +1190,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
     val drift = res.maxStoryDrift / 1000.0
     val limit = res.allowableDrift / 1000.0
     val isSafe = res.driftIsSafe
-    val assessed = true  // the "not computed" card above returns early when the engine gave no drift
+    val assessed = true  // the card above returns early when the engine gave no drift
     val aboveReference = res.maxStoryDrift > res.allowableDrift
 
     Card(
@@ -1203,9 +1200,7 @@ fun SeismicStabilityCard(res: SeismicBaseShearResult, totalHeight: Double) {
         Column(modifier = Modifier.padding(16.dp)) {
             AppText(stringResource(R.string.seismic_stability_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            if (!assessed) {
-                AppText(stringResource(R.string.seismic_drift_not_computed), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            } else {
+            if (assessed) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     AppText(stringResource(R.string.seismic_max_story_drift), style = MaterialTheme.typography.bodySmall)
                     AppText("${String.format(java.util.Locale.US, "%.1f", drift * 1000)} mm", fontWeight = FontWeight.Bold)

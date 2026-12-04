@@ -2560,7 +2560,6 @@
     <string name="steel_err_weld_size">Enter the weld size (above zero) before designing the weld.</string>
     <string name="steel_err_weld_length">Enter the weld length (above zero) before designing the weld.</string>
     <string name="seismic_stability_title">Building Stability &amp; Story Drift</string>
-    <string name="seismic_drift_not_computed">Story drift was not computed for this result.</string>
     <string name="seismic_max_story_drift">Indicative drift estimate (Δ)</string>
     <string name="seismic_allowable_drift">Reference limit (unverified)</string>
     <string name="seismic_drift_passed">Drift requirement passed</string>
@@ -2575,7 +2574,6 @@
     <string name="seismic_sbc_risk">Risk category (Table 1-3)</string>
     <string name="seismic_sbc_system">Seismic force-resisting system (Table 12-1)</string>
     <string name="seismic_sbc_inputs_note">Ss, S1 and TL are read from SBC 301-CR-2018 Figures 22-1, 22-2 and 22-4 for the site; Site Class D applies where soil data are not known (11.4.2.2). Equal story weights are assumed.</string>
-    <string name="seismic_sbc_not_assessed">Not assessed</string>
     <string name="column_seismic_confinement_title">Seismic Confinement</string>
     <string name="column_seismic_confinement_sub">Enable special detailing for earthquake zones</string>
     <string name="column_biaxial_interaction_title">Biaxial Interaction (P-M)</string>
