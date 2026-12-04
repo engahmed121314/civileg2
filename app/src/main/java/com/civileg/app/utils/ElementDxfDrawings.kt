@@ -3230,7 +3230,9 @@ object ElementDxfDrawings {
         /** Number of ribs of the panel when known (0 = floor of width / spacing). */
         ribCount: Int = 0,
         /** Multiplies the label, callout and panel text so it reads at A3 print on a large plan. */
-        textScale: Double = 1.6
+        textScale: Double = 1.6,
+        /** English warnings that change how the sheet is read (caller passes exportWarnings). */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         require(lxMm > 0 && lyMm > 0 && ribSpacingMm > ribWidthMm && ribWidthMm > 0 && ribHeightMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
         val r = maxOf((ribHeightMm / 3.0).coerceIn(50.0, 110.0), lxMm / 50.0) * textScale.coerceIn(0.5, 3.0)
@@ -3372,6 +3374,7 @@ object ElementDxfDrawings {
         else if (!oneWay) n += "Ribs spanning ${fmt(lyMm)} mm: not computed, concrete outline only"
         n += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED: concrete input is cube strength fcu, no ECP or f'c lap clause is implemented)"
         n += "Section 3:1, plan at true scale, rib positions are a schematic (centred in the panel); cover ${fmt(coverMm)} mm"
-        ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n)
+        ex.notes(title, panelLeft + panelW, sheetH, "RIB ${fmt(ribWidthMm)} x ${fmt(hTot)} @ ${fmt(ribSpacingMm)} c/c", "", reviewNotes + n +
+            (if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }))
     }
 }
