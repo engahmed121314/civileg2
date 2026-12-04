@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * Tank page sample cases for the closure audit: five evidenced states.
- * 1 = ECP ground default: NOT ASSESSED, the honest and most important state.
+ * 1 = ECP ground default: incomplete basis. The page prints no status word for it; the utilization ring shows a dash.
  * 2 = ECP elevated + floor-support confirmed: the only fully assessed configuration.
  * 3 = circular. 4 = underground. 5 = stale: an input change after a result clears it.
  * Expected values are the ECP engine's own doubles (JVM run) put through the screen formats.
@@ -53,7 +53,7 @@ class TankSampleUiTest {
             // strip samples already do.
             k.tapClickable(k.L("Egyptian Code"))
             design("1")
-            k.expect("1", "Not assessed: outside the sourced scope",
+            k.expect("1", "–",
                 "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "10Ø10/m'",
                 "Wall Shear", "70.32 / 228.26", "0.23 / 0.21",
                 "Tank calculation steps", "23.275 m³", "2793.0 kg")
@@ -66,11 +66,10 @@ class TankSampleUiTest {
             k.setField("Steel fy (MPa)", "350")
             k.setChecked(k.L("I confirm the floor is a slab carried on all four walls with equal fixity both ways (ECP elevated rectangular tank)"), true)
             design("2")
-            k.expect("2", "Caution: Preliminary Design Only",
+            k.expect("2", "Utilization of assessed checks",
                 "300 mm", "275 mm", "26.5 kN/m²", "7Ø12", "8Ø10/m'",
                 "Floor Support Confirmation", "50.06 / 192.48", "173.38 / 200.00", "0.24 / 0.19",
                 "Tank calculation steps")
-            k.expectAbsent("2", "Not assessed: outside the sourced scope")
             k.export("2-ecp-elevated", k.L("PDF Report"))
         }
         k.step("3-ecp-circular") {
@@ -79,7 +78,7 @@ class TankSampleUiTest {
             k.setField("Height (m)", "3.5")
             k.setField("Steel fy (MPa)", "400")
             design("3")
-            k.expect("3", "Not assessed: outside the sourced scope",
+            k.expect("3", "–",
                 "300 mm", "450 mm", "31.4 kN/m²", "9Ø14",
                 "Base One-Way Shear", "78.38 / 280.49")
             k.expectAbsent("3", "Wall Shear")
@@ -87,7 +86,7 @@ class TankSampleUiTest {
         k.step("4-ecp-underground") {
             k.tapClickable(k.L("Underground Tank"))
             design("4")
-            k.expect("4", "Not assessed: outside the sourced scope",
+            k.expect("4", "–",
                 "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "Wall Shear")
             k.expectAbsent("4", "Uplift Safety Factor")
         }
