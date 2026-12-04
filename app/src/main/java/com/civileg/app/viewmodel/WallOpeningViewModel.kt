@@ -10,6 +10,7 @@ import com.civileg.app.domain.calculations.wallopenings.ECPWallOpening
 import com.civileg.app.domain.calculations.wallopenings.ACIWallOpening
 import com.civileg.app.domain.calculations.wallopenings.SBCWallOpening
 import com.civileg.app.domain.entities.DesignCode
+import com.civileg.app.domain.entities.GenericSafetyCheck
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -83,6 +84,143 @@ class WallOpeningViewModel @Inject constructor(
         _result.value = null
         _error.value = null
         _isLoading.value = false
+    }
+
+    /**
+     * Rows for the PDF's Safety Verification table. The PDF is EN-only (ADR-005/009), and the wall
+     * page passes no engine text to it, so this table is the only place the reason for a FAIL and
+     * the page's disclosures can appear in the report.
+     *
+     * Numbers are derived from the engine result, never re-computed: pier widths from the resolved
+     * opening offset, the anchorage minimum from the designed bar diameter (clause 4-2-5-1 item (c):
+     * max(40 db, 300 mm); the bars are straight, so the narrowest pier is the most that can be
+     * provided), and utilization/stresses straight from [WallOpeningDesign.LintelDetail].
+     *
+     * The ECP engine's warnings/codeNotes are Arabic, so the English sentences below are the
+     * translation the PDF shows; they sit next to the engine strings by construction and move
+     * together with them (ECPWallOpening warnings/codeNotes). On the ACI/SBC lane the engine text
+     * is already English and is reused verbatim, so the PDF cannot drift from the engine.
+     */
+    private fun buildSafetyChecks(
+        res: WallOpeningDesign.Result,
+        wallLengthMm: Double,
+        openingWidthMm: Double,
+        coverMm: Double,
+        code: DesignCode
+    ): List<GenericSafetyCheck> {
+        val checks = mutableListOf<GenericSafetyCheck>()
+        val l = res.lintel
+        if (code == DesignCode.ECP) {
+            val designed = l != null && (l.mode == "DEEP" || l.mode == "BEAM")
+            if (l != null && designed) {
+                val barDia = res.headerBeamReinforcement.barDiameterMm
+                val anchorageRequired = maxOf(40.0 * barDia, 300.0)
+                val narrowestPier = minOf(
+                    l.openingOffsetLeftMm,
+                    wallLengthMm - l.openingOffsetLeftMm - openingWidthMm
+                )
+                checks += GenericSafetyCheck(
+                    name = "Lintel bar anchorage into piers (straight bars; minimum bond length)",
+                    calculated = narrowestPier,
+                    limit = anchorageRequired,
+                    unit = "mm",
+                    passed = narrowestPier >= anchorageRequired,
+                    reference = "ECP 203-2025 cl. 4-2-5-1 item (c)"
+                )
+                checks += GenericSafetyCheck(
+                    name = "Lintel shear stress",
+                    calculated = l.shearStressMpa,
+                    limit = l.shearStressLimitMpa,
+                    unit = "MPa",
+                    passed = l.shearStressMpa <= l.shearStressLimitMpa,
+                    reference = "ECP 203-2025 Eq. 4-27"
+                )
+                checks += GenericSafetyCheck(
+                    name = "Lintel demand/capacity ratio (flexure, shear, steel)",
+                    calculated = l.utilization,
+                    limit = 1.0,
+                    unit = "ratio",
+                    passed = l.utilization <= 1.0
+                )
+                if (res.status == WallOpeningDesign.Status.NOT_ASSESSED) {
+                    checks += GenericSafetyCheck(
+                        name = "Structural checks pass, but the safety verdict is suspended: the entered load is not confirmed as the factored (ultimate) linear load including self-weight.",
+                        calculated = Double.NaN, limit = Double.NaN, unit = "",
+                        passed = false, notAssessed = true
+                    )
+                }
+            } else if (l != null && l.mode == "STRUT_AND_TIE") {
+                checks += GenericSafetyCheck(
+                    name = "Le/d between 1.25 and 4.0: outside the application range (cl. 6-3-1-1); strut-and-tie design (cl. 4-2-2-7-2 and 6-3-2-3) is required and not implemented here. Increase the lintel depth or design by strut-and-tie.",
+                    calculated = l.spanToDepth, limit = Double.NaN, unit = "Le/d",
+                    passed = false, notAssessed = true
+                )
+            } else if (l != null) {
+                // NO_SECTION: the lintel strip does not fit; the engine FAILs on geometry, not on a computed limit.
+                checks += GenericSafetyCheck(
+                    name = "Lintel depth above the opening too small for cover, stirrups and bars; increase the distance between the opening and the top of the wall.",
+                    calculated = l.depthMm, limit = Double.NaN, unit = "mm",
+                    passed = false
+                )
+            }
+            // Advisory notes in engine order (the engine's four codeNotes, English wording).
+            checks += GenericSafetyCheck(
+                name = "ECP 203-2025: the lintel over the opening is designed in flexure and shear on the effective span (cl. 6-3-1-2); wall minimum reinforcement from Table 6-14.",
+                calculated = Double.NaN, limit = Double.NaN, unit = "",
+                passed = false, notAssessed = true
+            )
+            checks += GenericSafetyCheck(
+                name = "The entered load is treated as a factored linear load including self-weight; explicit confirmation is required before a safety verdict.",
+                calculated = Double.NaN, limit = Double.NaN, unit = "",
+                passed = false, notAssessed = true
+            )
+            if (designed) {
+                checks += GenericSafetyCheck(
+                    name = "Lintel bar anchorage into the piers is checked against the minimum of cl. 4-2-5-1 item (c) only; a pass does not prove the computed bond length.",
+                    calculated = Double.NaN, limit = Double.NaN, unit = "",
+                    passed = false, notAssessed = true
+                )
+            }
+            checks += GenericSafetyCheck(
+                name = "Cover ${"%.0f".format(l?.coverMm ?: coverMm)} mm from Table (2-21); bottom bar count/diameter (up to ${ECPWallOpening.MAX_BARS_ONE_LAYER} bars in one layer, stirrup spacing not under ${"%.0f".format(ECPWallOpening.MIN_PRACTICAL_STIRRUP_S)} mm) is a detailing choice, not a code requirement.",
+                calculated = Double.NaN, limit = Double.NaN, unit = "",
+                passed = false, notAssessed = true
+            )
+        } else {
+            // ACI/SBC: engine warnings and notes are already English; reuse them verbatim.
+            // On FAIL the first warning is the engine's failure reason with its numbers - show it
+            // as the real failed row, the rest as NOT ASSESSED advisories.
+            if (res.status == WallOpeningDesign.Status.FAIL && res.warnings.isNotEmpty()) {
+                checks += GenericSafetyCheck(
+                    name = res.warnings.first(),
+                    calculated = Double.NaN, limit = Double.NaN, unit = "",
+                    passed = false
+                )
+                res.warnings.drop(1).forEach {
+                    checks += GenericSafetyCheck(
+                        name = it,
+                        calculated = Double.NaN, limit = Double.NaN, unit = "",
+                        passed = false, notAssessed = true
+                    )
+                }
+            } else {
+                res.warnings.forEach {
+                    checks += GenericSafetyCheck(
+                        name = it,
+                        calculated = Double.NaN, limit = Double.NaN, unit = "",
+                        passed = false, notAssessed = true
+                    )
+                }
+            }
+            res.codeNotes.forEach {
+                checks += GenericSafetyCheck(
+                    name = it,
+                    calculated = Double.NaN, limit = Double.NaN, unit = "",
+                    passed = false, notAssessed = true
+                )
+            }
+        }
+        return checks
     }
 
     /** Export Wall Opening Design report to PDF with 3-view engineering drawings. */
@@ -183,6 +321,7 @@ class WallOpeningViewModel @Inject constructor(
                     designType = "Wall Opening",
                     inputs = inputsMap,
                     results = resultsMap,
+                    safetyChecks = buildSafetyChecks(res, wallLengthMm, openingWidthMm, coverMm, code),
                     isSafe = res.isSafe,
                     drawingBitmap = drawingBitmap,
                     outputPath = file.absolutePath,

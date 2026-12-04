@@ -45,8 +45,8 @@ class ECPWallOpening : WallOpeningDesign {
         private const val GAMMA_S = 1.15  // بند 3-2-1-2-3، Eq.(3-15-b)
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         private val STIRRUP_DIAS = doubleArrayOf(8.0, 10.0, 12.0)
-        private const val MAX_BARS_ONE_LAYER = 4          // اختيار تفصيلي، ليس من الكود
-        private const val MIN_PRACTICAL_STIRRUP_S = 100.0  // اختيار تفصيلي، ليس من الكود
+        internal const val MAX_BARS_ONE_LAYER = 4          // اختيار تفصيلي، ليس من الكود
+        internal const val MIN_PRACTICAL_STIRRUP_S = 100.0  // اختيار تفصيلي، ليس من الكود
 
         private fun area(dia: Double) = PI * dia * dia / 4.0
 
@@ -236,7 +236,7 @@ class ECPWallOpening : WallOpeningDesign {
         if (mode == "DEEP" || mode == "BEAM") {
             codeNotes.add("تثبيت أسياخ العتب في القطاعين مفحوص مقابل الحد الأدنى فقط (بند 4-2-5-1 ج)، والنجاح لا يعني إثبات طول التماسك المحسوب")
         }
-        codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
+        codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن ${fmt(MIN_PRACTICAL_STIRRUP_S)} مم) اختيار تفصيلي وليس شرطاً كودياً")
 
         val designed = mode == "DEEP" || mode == "BEAM"
         val lintelRes = if (designed) tr.bars else EMPTY
