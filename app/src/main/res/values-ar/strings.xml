@@ -3529,12 +3529,9 @@
     <string name="project_page_pages">صفحات المشروع</string>
     <string name="stored_result_note">هذه النتيجة المحفوظة كما تم حفظها. لم يتم إعادة حسابها.</string>
     <string name="stored_result_unreadable">تعذّرت قراءة النتيجة المحفوظة.</string>
-    <string name="project_page_status_safe">آمن</string>
-    <string name="project_page_status_incomplete">غير مكتمل التقييم</string>
-    <string name="project_page_status_failed">لم يجتز</string>
+    <string name="project_page_status_safe">اجتاز الفحوصات</string>
+    <string name="project_page_status_failed">لم يجتز أحد الفحوصات</string>
     <string name="project_page_type_combined_footing">قاعدة مشتركة</string>
-    <string name="project_page_flag_set">علامة الأمان المحفوظة: مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
-    <string name="project_page_flag_not_set">علامة الأمان المحفوظة: غير مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
     <string name="stored_result_field_names_note">أسماء الحقول معروضة كما هي مخزّنة، بالإنجليزية.</string>
     <string name="site_title">الأرض وأعمال الحفر والردم</string>
     <string name="site_land_section">الأرض</string>

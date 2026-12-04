@@ -3522,12 +3522,9 @@
     <string name="project_page_pages">Project pages</string>
     <string name="stored_result_note">This is the stored result, as saved. It is not recomputed.</string>
     <string name="stored_result_unreadable">The stored result could not be read.</string>
-    <string name="project_page_status_safe">Safe</string>
-    <string name="project_page_status_incomplete">Incomplete</string>
-    <string name="project_page_status_failed">Failed</string>
+    <string name="project_page_status_safe">Checks passed</string>
+    <string name="project_page_status_failed">A listed check failed</string>
     <string name="project_page_type_combined_footing">Combined footing</string>
-    <string name="project_page_flag_set">Saved safe flag: set (a stored flag, not an assessment)</string>
-    <string name="project_page_flag_not_set">Saved safe flag: not set (a stored flag, not an assessment)</string>
     <string name="stored_result_field_names_note">Field names are shown as stored, in English.</string>
     <string name="site_title">Land and earthworks</string>
     <string name="site_land_section">Land</string>
