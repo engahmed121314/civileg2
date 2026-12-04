@@ -433,7 +433,7 @@ fun AppNavigation(
                 composable(AppScreen.Projects.route) {
                     ArchiveScreen(
                         viewModel = hiltViewModel(),
-                        onProjectClick = { },
+                        onProjectClick = { project -> navController.navigate("project_summary/${project.id}") },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
