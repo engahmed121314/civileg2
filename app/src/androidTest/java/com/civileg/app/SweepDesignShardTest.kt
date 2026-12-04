@@ -8,7 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Shard 1 of 4: the design modules. 23 pages, 104 cases.
+ * Shard 1 of 4: the design modules. 23 pages, 102 cases.
  * Base: master 68a106a5. Nothing here fixes anything; see SweepSupport for the contract.
  *
  * Inputs: every case runs on the page's own default input set. No value is invented. A page whose
@@ -59,10 +59,17 @@ class SweepDesignShardTest {
         val HORDI = codes3("hordi_slab", "hordi_slab", "home_hordi_slab", hasDxf = false)
         val SHEAR_WALL = codes3("shear_wall", "shear_wall", "home_shear_wall")
 
-        /** soil_structure opens from the home module grid: the design hub has no card for it. */
-        val SOIL_STRUCTURE = codes3("soil_structure", "soil_structure", "home_soil_structure",
-            hasDxf = false, openFrom = "home",
-            note = "expected to hang on master 68a106a5 (SampleKit pre-hang-guard); a recorded hang is the result")
+        /**
+         * soil_structure opens from the home module grid: the design hub has no card for it.
+         * ONE case, not three: SoilStructureScreen.kt carries no ECP/SBC/ACI selection at all
+         * (grep of the file at 68a106a5 finds no code chip and no designCode state).
+         * Expected to hang on master 68a106a5 (SampleKit pre-hang-guard); a recorded hang is the result.
+         */
+        val SOIL_STRUCTURE = listOf(
+            single("soil_structure", "soil_structure", "home_soil_structure", "", "soil_structure-default",
+                openFrom = "home", hasDxf = false,
+                note = "no code selector on this screen: one case; expected to hang on master 68a106a5")
+        )
 
         /** Seismic code options are ECP 201 / ASCE 7-16 / SBC 301, not the ECP/SBC/ACI chip set. */
         val SEISMIC = listOf(
@@ -133,7 +140,7 @@ class SweepDesignShardTest {
             SEISMIC + STEEL + FRAME + ADVANCED + QC_CONCRETE + QC_GROUND + QC_INFRA + QC_BUILDING + QC_REPORTS
 
         @JvmStatic @AfterClass fun closeShard() {
-            shared?.let { it.closeDangling("design shard finished"); it.writeRun("design shard: 23 pages, 104 cases") }
+            shared?.let { it.closeDangling("design shard finished"); it.writeRun("design shard: 23 pages, 102 cases") }
         }
     }
 

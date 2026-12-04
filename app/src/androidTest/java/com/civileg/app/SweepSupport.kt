@@ -449,7 +449,8 @@ class SweepKit(
     }
 
     private fun openToolsHub(): Boolean {
-        if (bottomTab("nav_tools_hub", "nav_tools")) return true
+        // The bottom bar's third tab is labelled toolbox_title (ProfessionalBottomNavBar.kt:98).
+        if (bottomTab("toolbox_title", "nav_tools_hub", "nav_tools")) return true
         bottomTab("nav_home")
         return runCatching { kit.tap(kit.R_("toolbox_title")); true }.getOrDefault(false)
     }
@@ -487,8 +488,15 @@ class SweepKit(
     fun selectCode(c: SweepCase): Boolean {
         if (c.code.isBlank()) return false
         for (label in codeCandidates(c.code)) {
-            if (kit.exists(kit.L(label))) {
+            if (runCatching { kit.exists(kit.L(label)) }.getOrDefault(false)) {
                 runCatching { kit.tapClickable(kit.L(label)) }
+                rule.waitForIdle()
+                return true
+            }
+        }
+        for (label in codeCandidates(c.code)) {
+            if (runCatching { kit.exists(kit.L(label, substring = true)) }.getOrDefault(false)) {
+                runCatching { kit.tapClickable(kit.L(label, substring = true)) }
                 rule.waitForIdle()
                 return true
             }

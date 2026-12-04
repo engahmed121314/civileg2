@@ -32,12 +32,11 @@ class SweepHubsShardTest {
 
         val HOME = hub("home", "home", "bottom", navTab = "nav_home")
         val DESIGN_HUB = hub("design_hub", "design_hub", "bottom", navTab = "nav_design_hub")
-        val TOOLS_HUB = hub("tools_hub", "tools_hub", "home", cards = listOf("toolbox_title", "hub_tools_quick_title"))
-        val BUILDING_DESIGNER = hub("building_designer", "building_designer", "bottom",
-            cards = listOf("building_plan_title"), navTab = "nav_building_designer")
+        val TOOLS_HUB = hub("tools_hub", "tools_hub", "bottom", navTab = "toolbox_title")
+        val BUILDING_DESIGNER = hub("building_designer", "building_designer", "bottom", navTab = "building_plan_title")
         val MORE_HUB = hub("more_hub", "more_hub", "bottom", navTab = "nav_more_hub")
-        val PROJECTS = hub("projects", "projects", "more_hub", cards = listOf("nav_projects", "projects_title", "home_projects"))
-        val SETTINGS = hub("settings", "settings", "more_hub", cards = listOf("settings", "nav_settings", "settings_title"))
+        val PROJECTS = hub("projects", "projects", "more_hub", cards = listOf("nav_projects"))
+        val SETTINGS = hub("settings", "settings", "more_hub", cards = listOf("nav_settings", "settings_title"))
         val INVENTORY = hub("inventory", "inventory", "tools_hub", cards = listOf("home_inventory"))
         val EXECUTION_LOG = hub("execution_log", "execution_log", "tools_hub", cards = listOf("nav_inventory"),
             note = "reached without a projectId from the tools hub; the {projectId} variant is project_summary's case")
@@ -74,7 +73,7 @@ class SweepHubsShardTest {
     private fun projectRoute(c: SweepCase) {
         kit.declineDonation()
         val reachedList = s.bottomTab("nav_more_hub", "nav_more") &&
-            listOf("nav_projects", "projects_title", "home_projects").any {
+            listOf("nav_projects").any {
                 runCatching { kit.tap(kit.R_(it)); true }.getOrDefault(false)
             }
         if (!reachedList) {
