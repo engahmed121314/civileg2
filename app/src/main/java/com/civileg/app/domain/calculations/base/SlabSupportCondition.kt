@@ -2,7 +2,7 @@ package com.civileg.app.domain.calculations.base
 
 /** End-support/continuity condition of a one-way slab or beam span, as used by
  * deemed-to-satisfy deflection span/depth tables:
- * ECP 203-2020 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
+ * ECP 203-2025 Table 4-10 and SBC 304-CR-2018 Table 9.3.1.1.
  * UNSPECIFIED means the caller did not state the support system: the deemed
  * check MUST NOT run (no case is presumed; a simply-supported assumption is
  * NOT conservative against a cantilever, whose limit is far stricter). */
@@ -12,7 +12,7 @@ enum class SlabSupportCondition {
 
 /** User-declared applicability of the deemed-to-satisfy tables with respect to
  * loading and supported elements:
- * ECP 203-2020 Table 4-10 notes ج/د exclude members carrying elements that
+ * ECP 203-2025 Table 4-10 notes ج/د exclude members carrying elements that
  * could be damaged by deflection, spans > 6 m (cantilevers > 2 m), heavy or
  * irregular loads and unusual buildings; SBC 304-CR-2018 §9.3.1.1 excludes
  * members supporting/attached to construction likely to be damaged by large
@@ -56,7 +56,7 @@ object HordiDeemedToSatisfy {
         else -> null
     }
 
-    /** ECP 203-2020 Table 4-10:
+    /** ECP 203-2025 Table 4-10:
      * clear-span to TOTAL depth Ln/t for ribbed slabs (البلاطات ذات الأعصاب),
      * valid for spans <= 6 m (cantilevers <= 2 m) and ordinary buildings/loads;
      * base steel fy = 420, other grades (fy <= 500) divide the table by Eq. 4-81: 0.40 + fy/700 (note b).
