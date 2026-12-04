@@ -217,10 +217,8 @@ class ACIPileFoundation : PileFoundationDesign {
         // utilisation, the cap rows are omitted downstream, and SAFE stays out of reach. The plain note
         // says why, and says the threshold is the app's.
         val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
-        if (capModelNA) {
-            warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
-            warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
-        }
+        // PILE-C2 (pile-02 form): this page prints no ECP clause - only the code-neutral app-rule note.
+        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
         val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
         val beamShearUtil = if (capModelNA || capResult.beamShearCapacity <= 0.0) 0.0 else

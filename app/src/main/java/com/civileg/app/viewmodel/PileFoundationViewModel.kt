@@ -285,8 +285,9 @@ class PileFoundationViewModel @Inject constructor(
                         unit = ""
                     )
                 )
-                // PILE-C2 (pile-02 form): at or below 3D spacing the cap is a deep beam; the cap shear
-                // rows are left out (the plain strut-and-tie note rides in the warnings).
+                // PILE-C2 (pile-02 form): the app's own rule, with no code cite - at or below 3D spacing
+                // this page treats the cap as a stocky element and its shear rows are left out (the plain
+                // strut-and-tie note rides in the warnings).
                 val capModelNA = res.groupResult.spacing <= 3.0 * res.pileDiameterMm
                 if (!capModelNA) {
                     safetyChecks.add(
