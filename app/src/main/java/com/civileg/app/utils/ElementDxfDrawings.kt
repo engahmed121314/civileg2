@@ -2305,7 +2305,9 @@ object ElementDxfDrawings {
         /** Hydrostatic pressure at the base from the engine (kN/m2); 0 = not drawn. */
         basePressureKpa: Double = 0.0,
         /** Code lines for the notes block (clause or table the value comes from). */
-        codeRefs: List<String> = emptyList()
+        codeRefs: List<String> = emptyList(),
+        /** English warnings that change how the sheet is read (caller passes exportWarnings). */
+        warnings: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val showBars = view == SheetView.ALL || view == SheetView.REINFORCEMENT
         val showDims = view == SheetView.ALL || view == SheetView.SECTION || view == SheetView.PRESSURE
@@ -2398,7 +2400,7 @@ object ElementDxfDrawings {
                 "WALL MAIN Ø${fmt(barDiaMm)} @ ${fmt(barSpacingMm)}, COVER ${fmt(c)} mm.",
             ) + (if (hDraw) listOf("WALL HORIZONTAL Ø${fmt(wallHDiaMm!!)} @ ${fmt(wallHSpacingMm!!)} EACH FACE (SHOWN AS DOTS).") else emptyList()) + listOf(
                 "BARS ARE DRAWN STRAIGHT. ANCHORAGE, LAPS AND BENDS BY THE DETAILER. PRELIMINARY."
-            ) + codeRefs,
+            ) + codeRefs + warningLines(warnings),
             topGap = dim * 5.0
         )
     }
@@ -3113,6 +3115,10 @@ object ElementDxfDrawings {
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
     }
+
+    /** The WARNINGS block of a sheet's notes: one entry per warning; notes() wraps long lines, never cuts them. */
+    private fun warningLines(warnings: List<String>): List<String> =
+        if (warnings.isEmpty()) emptyList() else listOf("WARNINGS:") + warnings.map { "- $it" }
 
     private fun DxfExporter.notes(
         title: String,

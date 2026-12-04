@@ -1,5 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warnEn
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.TankDesign
 import com.civileg.app.domain.calculations.base.TankResult
@@ -84,7 +87,7 @@ class ECPTank : TankDesign {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
 
-        val warnings = mutableListOf<String>()
+        val warnList = mutableListOf<Warn>()
         val recommendations = mutableListOf<String>()
         val safetyChecks = mutableListOf<TankSafetyCheck>()
         val codeNotes = mutableListOf<String>()
@@ -154,15 +157,15 @@ class ECPTank : TankDesign {
             ))
         }
         val wallDesignResult = if (isCircular) {
-            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnings, codeNotes)
+            designCircularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes)
         } else {
-            designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnings, codeNotes, safetyChecks)
+            designRectangularWall(L, B, H, hW, fcu, fy, wallThickness, warnList, codeNotes, safetyChecks)
         }
 
         // 5. تصميم القاعدة
         val baseDesignResult = designBase(
             L, B, H, hW, fcu, fy, baseThickness, wallThickness,
-            isCircular, isUnderground, warnings, codeNotes, safetyChecks
+            isCircular, isUnderground, warnList, codeNotes, safetyChecks
         )
 
         // 6. حساب الكميات
@@ -239,7 +242,7 @@ class ECPTank : TankDesign {
             },
             recommendations = recommendations,
             safetyChecks = safetyChecks,
-            warnings = warnings,
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             coverMm = if (isCircular) MIN_COVER else coverSection3(fcu)
         )
     }
@@ -255,7 +258,7 @@ class ECPTank : TankDesign {
     private fun designRectangularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
-        warnings: MutableList<String>, codeNotes: MutableList<String>,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val b = 1000.0
@@ -266,8 +269,8 @@ class ECPTank : TankDesign {
         val des = designWaterFlexure(Mu * 1e6, fcu, fy, wallThickness, cover)
         val d = des.d
         val K_bal = ECP2025FlexureLimits.kMax(fy)   // ECP 203-2025 Table 4-1
-        if (des.K > K_bal) warnings.add("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار")
-        if (!betaCrTabulated(fy)) warnings.add("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد")
+        if (des.K > K_bal) warnList += Warn("المقطع مفرط التسليح - يُنصح بزيادة سمك الجدار", "Section is over-reinforced - increase wall thickness")
+        if (!betaCrTabulated(fy)) warnList += Warn("fy = ${fy.toInt()} ليس في جداول βcr (240/350/420): التسليح استرشادي (بدون ضبط الشروخ) ولا يُعتمد", "fy = ${fy.toInt()} is not in the beta_cr tables (240/350/420): reinforcement is indicative (no crack control) and not for approval")
         if (des.minGoverned) codeNotes.add("حكم التسليح الأدنى: max(ρmin = ${"%.3f".format(des.rhoMin * 100)}%·b·t (ECP 203-2025), 5Φ12/m (the tank design notes))")
 
         val barDiameter = des.dia
@@ -325,7 +328,7 @@ class ECPTank : TankDesign {
             isSafe = shearCheck && crackSafe && rho >= des.rhoMin - 1e-9,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = "V: ${barsPerMeter}Ø${barDiameter.toInt()}@${spacing.toInt()}mm, H: ${hBarsPerMeter}Ø${hBarDia.toInt()}@${hSpacing.toInt()}mm"
         )
@@ -339,7 +342,7 @@ class ECPTank : TankDesign {
     private fun designCircularWall(
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, wallThickness: Double,
-        warnings: MutableList<String>, codeNotes: MutableList<String>
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>
     ): ReinforcementResult {
         val radius = min(L, B) / 2.0
         val d = wallThickness - MIN_COVER - 8.0
@@ -398,7 +401,7 @@ class ECPTank : TankDesign {
         codeNotes.add("Vertical: ${vertBarsPerMeter}Ø${vertBarDia.toInt()} @ ${vertSpacing.toInt()}mm")
 
         if (!isCrackSafe) {
-            warnings.add("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار")
+            warnList += Warn("التسليح الحلقي الموجود أقل من المطلوب - راجع الاختيار", "Provided hoop reinforcement is less than required - review the selection")
         }
 
         return ReinforcementResult(
@@ -411,7 +414,7 @@ class ECPTank : TankDesign {
             isSafe = isCrackSafe,
             utilizationRatio = asHoopRequired / asHoopProvided,
             spacing = hoopSpacing,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = "Hoop: ${hoopBarsPerMeter}Ø${hoopBarDia.toInt()}@${hoopSpacing.toInt()}mm, Vert: ${vertBarsPerMeter}Ø${vertBarDia.toInt()}@${vertSpacing.toInt()}mm"
         )
@@ -426,11 +429,11 @@ class ECPTank : TankDesign {
         L: Double, B: Double, H: Double, hW: Double,
         fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
         isCircular: Boolean, isUnderground: Boolean,
-        warnings: MutableList<String>, codeNotes: MutableList<String>,
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>,
         safetyChecks: MutableList<TankSafetyCheck>
     ): ReinforcementResult {
         val b = 1000.0
-        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnings, codeNotes)
+        if (!isCircular) return designRectBase(L, B, hW, fcu, fy, baseThickness, wallThickness, warnList, codeNotes)
         val d = baseThickness - MIN_COVER - 8.0
 
         // حمولة القاعدة: وزن الماء + الوزن الذاتي، كناتئ من وجه الجدار (نموذج محافظ؛ قاعدة الخزان الأرضي على التربة
@@ -485,7 +488,7 @@ class ECPTank : TankDesign {
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
             baseShearSafe, "ECP 203-2025 Eq 4-29 (printed 4-19): qsu = 0.16*sqrt(fcu/gamma_c) at d from wall face"
         ))
-        if (!baseShearSafe) warnings.add("ECP 203: Base one-way shear FAILED — increase base thickness")
+        if (!baseShearSafe) warnEn(warnList, "ECP 203: Base one-way shear FAILED — increase base thickness")
 
         codeNotes.add("Base: ${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)")
 
@@ -499,7 +502,7 @@ class ECPTank : TankDesign {
             isSafe = asProvided >= asRequired - 1e-6 && baseShearSafe,
             utilizationRatio = asRequired / asProvided,
             spacing = spacing,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = "${barsPerMeter}Ø${barDiameter.toInt()} @ ${spacing.toInt()}mm (each way)"
         )
@@ -579,7 +582,7 @@ class ECPTank : TankDesign {
      */
     private fun designRectBase(
         L: Double, B: Double, hW: Double, fcu: Double, fy: Double, baseThickness: Double, wallThickness: Double,
-        warnings: MutableList<String>, codeNotes: MutableList<String>
+        warnList: MutableList<Warn>, codeNotes: MutableList<String>
     ): ReinforcementResult {
         val cover = coverSection3(fcu)
         val ls = min(L, B)
@@ -604,7 +607,7 @@ class ECPTank : TankDesign {
             isSafe = des.asProvided >= des.asRequired - 1e-6,
             utilizationRatio = des.asRequired / des.asProvided,
             spacing = des.spacing,
-            warnings = warnings,
+            warnings = warnList.map { it.display },
             codeNotes = codeNotes,
             description = "${barsPerMeter}Ø${des.dia.toInt()} @ ${des.spacing.toInt()}mm (each way)"
         )
