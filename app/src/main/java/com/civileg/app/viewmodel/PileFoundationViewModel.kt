@@ -82,7 +82,8 @@ class PileFoundationViewModel @Inject constructor(
         code: DesignCode = DesignCode.ECP,
         loadCase: com.civileg.app.domain.PileLoadCase = com.civileg.app.domain.PileLoadCase.NORMAL,
         soilModulusEsMpa: Double = 0.0,
-        allowableSettlementMm: Double = 0.0
+        allowableSettlementMm: Double = 0.0,
+        settlingLayerDepth: Double = 0.0
     ) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -133,7 +134,8 @@ class PileFoundationViewModel @Inject constructor(
                     columnLength = columnLength,
                     loadCase = loadCase,
                     soilModulusEsMpa = soilModulusEsMpa,
-                    allowableSettlementMm = allowableSettlementMm
+                    allowableSettlementMm = allowableSettlementMm,
+                    settlingLayerDepth = settlingLayerDepth
                 )
 
                 val res = designEngine.designPile(input)

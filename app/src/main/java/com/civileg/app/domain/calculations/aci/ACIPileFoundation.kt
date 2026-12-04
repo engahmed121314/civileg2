@@ -682,47 +682,40 @@ class ACIPileFoundation : PileFoundationDesign {
      * over that depth.
      */
     private fun dragloadBasis(input: PileInput): DragloadBasis? {
-        if (input.waterTableDepth >= input.pileLength) return null
+        if (input.soilType == SoilType.ROCK) return null
+
+        // PILE-NSF-5: the depth is entered on the page. It is not assumed here, and an empty field is not a
+        // depth of zero: with no depth there is no dragload, and pileInputPrompts asks for it in words. The
+        // water table no longer sets this depth, so it can no longer zero the dragload silently; it only
+        // shapes sigma' below.
+        val depthM = dragloadDepthM(input) ?: return null
 
         val D = input.pileDiameter / 1000.0  // m
-        val compressibleDepth = min(input.waterTableDepth, input.pileLength)
+        val perimeter = PI * D
 
-        if (compressibleDepth <= 0) return null
-
-        // Negative skin friction in compressible layer above water table
-        val gammaEffective = (input.gammaSoil - 9.81).coerceAtLeast(5.0)  // submerged unit weight
-        val avgStress = gammaEffective * compressibleDepth / 2.0
+        val sigmaV = dragloadMidDepthEffectiveStress(input, depthM)
 
         // PILE-NSF-4: this used the sand expression 0.3 * K_HC * sigma' whatever soilType said, so a declared
-        // clay profile got sand friction: 4.30 kPa at cu 50, against the 17.5 kPa the same clay carries as
-        // adhesion in the ECP engine. Clay now takes the adhesion this engine already applies to the positive
-        // shaft (BookPileGeotech.clay -> clayUnitAdhesion, the design reference); sand keeps the beta method
-        // 0.3 * K_HC * sigma' (K_HC from table 4-6); rock has no dragload, which is what ECP returns there too.
+        // clay profile got sand friction. Clay now takes the adhesion this engine already applies to the
+        // positive shaft (BookPileGeotech.clay -> clayUnitAdhesion, the design reference); sand keeps the beta
+        // method 0.3 * K_HC * sigma' (K_HC from table 4-6); rock has no dragload, as in the ECP engine.
         val qf = when (input.soilType) {
             SoilType.CLAY -> com.civileg.app.domain.BookPileGeotech.clayUnitAdhesion(input.pileType, input.cu)
-            SoilType.SAND -> 0.3 * input.pileType.kHc * avgStress
+            SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV
             SoilType.ROCK -> return null
         }
 
         val unitBasis = when (input.soilType) {
             SoilType.CLAY -> clayDragloadUnitFrictionBasis(input.pileType, input.cu)
-            else -> String.format(
-                java.util.Locale.US,
-                "the sand expression 0.3 x K_HC x sigma' = 0.3 x %.2f x %.2f kPa, sigma' the average effective stress over that depth, %.2f kN/m3 x %.2f m / 2 (the design reference)",
-                input.pileType.kHc, avgStress, gammaEffective, compressibleDepth
-            )
+            else -> sandDragloadUnitFrictionBasis(input, depthM, sigmaV)
         }
 
         return DragloadBasis(
             unitFrictionKPa = qf,
-            perimeterM = PI * D,
-            depthM = compressibleDepth,
+            perimeterM = perimeter,
+            depthM = depthM,
             unitFrictionBasis = unitBasis,
-            depthBasis = String.format(
-                java.util.Locale.US,
-                "the water-table depth %.1f m, not a settling-layer thickness: the page has no settling-layer input",
-                compressibleDepth
-            ),
+            depthBasis = dragloadDepthBasis(input, depthM),
             methodBasis = "No ACI clause for negative skin friction is cited in this app; the unit friction follows the design reference."
         )
     }

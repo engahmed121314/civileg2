@@ -21,7 +21,8 @@ import org.junit.Test
  *                            0.35 * 50 = 17.5 kPa, the same unit friction the positive shaft uses (the design
  *                            reference); the old 40.524 kN was the SAND expression 0.3 * 0.7 * 20.475 = 4.30 kPa
  *                            applied to a declared clay soil, which is the wrong mechanism for the soil. The
- *                            depth is still the water-table depth, min(5.0, 15.0) = 5.0 m.
+ *                            depth is entered on the page (PILE-NSF-5) as 5.0 m, and the clay adhesion does
+ *                            not read sigma', so the entered depth is the only change here.
  *   design axial per pile  = 2000/4 + 164.934 = 664.934 kN
  *   settlement             = NOT computed: Es is no longer defaulted (a missing settlement input is a plain
  *                            prompt, PILE-02); the old 72.222 mm pin assumed the removed app default Es
@@ -36,7 +37,7 @@ class SBCPileAxialUtilisationHandCheckTest {
 
     @Test
     fun utilisationIsTheGoverningPerPileRatioNotAClamp() {
-        val r = engine.designPile(PileInput())
+        val r = engine.designPile(PileInput(settlingLayerDepth = 5.0))
         assertEquals(207.345, r.capacityResult.allowableCapacity, 0.01)
         assertEquals(1.0, r.groupResult.efficiencyFactor, 1e-9)
         assertEquals(164.934, r.negativeSkinFriction, 0.01)

@@ -676,6 +676,7 @@
     <string name="pile_soil_params_section">بارامترات التربة</string>
     <string name="pile_cu">Cu - مقاومة القص غير المصرفة (kPa)</string>
     <string name="pile_qu_rock">qu - مقاومة الصخر السليم (kPa)</string>
+    <string name="pile_settling_layer">عمق الطبقة الهاطلة (م)</string>
     <string name="pile_soil_modulus_es">معامل مرونة التربة Es (MPa)</string>
     <string name="pile_allowable_settlement">الهبوط المسموح به (مم)</string>
     <string name="pile_phi">Phi - زاوية الاحتكاك (°)</string>

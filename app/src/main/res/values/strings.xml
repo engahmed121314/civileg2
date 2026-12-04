@@ -679,6 +679,7 @@
     <string name="pile_soil_params_section">Soil Parameters</string>
     <string name="pile_cu">Cu - Undrained Shear (kPa)</string>
     <string name="pile_qu_rock">qu - Intact Rock Strength (kPa)</string>
+    <string name="pile_settling_layer">Settling-Layer Depth (m)</string>
     <string name="pile_soil_modulus_es">Soil Modulus Es (MPa)</string>
     <string name="pile_allowable_settlement">Allowable Settlement (mm)</string>
     <string name="pile_phi">Phi - Friction Angle (°)</string>

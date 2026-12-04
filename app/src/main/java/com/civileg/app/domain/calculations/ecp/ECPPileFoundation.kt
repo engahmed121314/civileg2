@@ -790,23 +790,14 @@ class ECPPileFoundation : PileFoundationDesign {
     private fun dragloadBasis(input: PileInput): DragloadBasis? {
         if (input.soilType == SoilType.ROCK) return null
 
+        // PILE-NSF-5: the depth is entered on the page. It is not assumed here, and an empty field is not a
+        // depth of zero: with no depth there is no dragload, and pileInputPrompts asks for it in words.
+        val depthM = dragloadDepthM(input) ?: return null
+
         val D = input.pileDiameter / 1000.0
         val perimeter = PI * D
 
-        // Compressible layer depth (from ground surface to top of bearing layer)
-        val compressibleDepth = kotlin.math.max(input.pileLength - input.embedmentDepth, 0.0)
-        if (compressibleDepth <= 0) return null
-
-        // Average effective vertical stress in compressible layer
-        val gammaSub = input.gammaSoil - 9.81  // submerged unit weight
-        val wtDepth = input.waterTableDepth
-        val midDepth = compressibleDepth / 2.0
-
-        val sigmaV = if (midDepth <= wtDepth) {
-            input.gammaSoil * midDepth
-        } else {
-            input.gammaSoil * wtDepth + gammaSub * (midDepth - wtDepth)
-        }
+        val sigmaV = dragloadMidDepthEffectiveStress(input, depthM)
 
         // Unit negative skin friction (kN/m2).
         // PILE-NSF-1: clay used K * sigmaV * 0.5 under the comment "delta = 0.5 * cu approach". That 0.5 is not
@@ -814,8 +805,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // it gave 36.5 kPa of negative unit friction against the pile's own POSITIVE unit shaft resistance of
         // alpha * cu = 25 kPa. The same soil-pile interface cannot carry more load in reverse than forward.
         // Clay uses adhesion alpha * cu with the same adhesion factor as the positive shaft resistance; sand
-        // keeps the beta method, 0.3 K_HC sigma' (PILE-NSF-2). PILE-NSF-3 carries the basis to the page and
-        // leaves this arithmetic alone.
+        // keeps the beta method, 0.3 K_HC sigma' (PILE-NSF-2). PILE-NSF-3 carries the basis to the page.
         val nsfStress = when (input.soilType) {
             SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
             SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV
@@ -825,23 +815,15 @@ class ECPPileFoundation : PileFoundationDesign {
         val unitBasis = if (input.soilType == SoilType.CLAY) {
             clayDragloadUnitFrictionBasis(input.pileType, input.cu)
         } else {
-            String.format(
-                java.util.Locale.US,
-                "the sand expression 0.3 x K_HC x sigma' = 0.3 x %.2f x %.2f kPa, sigma' the effective vertical stress at mid-depth of the settling layer (the design reference)",
-                input.pileType.kHc, sigmaV
-            )
+            sandDragloadUnitFrictionBasis(input, depthM, sigmaV)
         }
 
         return DragloadBasis(
             unitFrictionKPa = nsfStress,
             perimeterM = perimeter,
-            depthM = compressibleDepth,
+            depthM = depthM,
             unitFrictionBasis = unitBasis,
-            depthBasis = String.format(
-                java.util.Locale.US,
-                "the shaft above the tip, pile length %.1f m less embedment %.1f m, taken as the settling layer because the page has no settling-layer input",
-                input.pileLength, input.embedmentDepth
-            ),
+            depthBasis = dragloadDepthBasis(input, depthM),
             methodBasis = "No ECP 203-2025 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
         )
     }
