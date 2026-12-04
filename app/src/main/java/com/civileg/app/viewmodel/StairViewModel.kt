@@ -197,7 +197,10 @@ class StairViewModel @Inject constructor(
                 "Overall height dimension = total rise + waist thickness",
                 beamSupport?.let { "Supporting beam: stirrup size and spacing are user inputs, not designed; stirrup hook per SBC 304-CR-2018 Table 25.3.2; shape after the design reference" },
                 currentResult.barMaterialClassification
-            )
+            ) + currentResult.qualificationNotes
+            // StairResult has no warnings field: qualificationNotes stands in for one here, because a
+            // qualification note says what this sheet's result does not cover, which is what a warning is.
+            // Give stair a real warnings list later rather than reading this as the intended mapping.
         )
     }
 

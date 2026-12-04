@@ -186,7 +186,11 @@ class PileFoundationViewModel @Inject constructor(
             mainBarDiaMm = reinf.longitudinalDiameter.toDouble(),
             mainBarCount = reinf.longitudinalBars,
             tieDiaMm = reinf.tiesDiameter.toDouble(),
-            tieSpacingMm = reinf.tiesSpacing.toDouble()
+            tieSpacingMm = reinf.tiesSpacing.toDouble(),
+            // The sheet carries the engine's warnings: what changes how a reader uses this drawing (an
+            // assumption, a refusal, a not-assessed state). The code notes are the derivation trail and
+            // belong in the report, not on the drawing. Until now the sheet printed neither.
+            notes = res.warnings
         )
     }
 

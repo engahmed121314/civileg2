@@ -1,6 +1,8 @@
 package com.civileg.app.domain.calculations.ecp
 
 import com.civileg.app.domain.calculations.InputGuard
+import com.civileg.app.domain.calculations.Warn
+import com.civileg.app.domain.calculations.warnEn
 import com.civileg.app.domain.calculations.base.ColumnDesign
 import com.civileg.app.domain.calculations.column.ColumnTieRules
 import com.civileg.app.domain.entities.CodeReference
@@ -91,7 +93,7 @@ class ECPColumn : ColumnDesign {
         
         val eccentricity = if (Pu > 0) Mu / Pu else 0.0
         
-        val warnings = mutableListOf<String>()
+        val warn = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // تصميم العزم المحوري — ECP 203-2025 البند 6-4 (الأعمدة، مطبوع ص.6-41)
@@ -152,9 +154,9 @@ class ECPColumn : ColumnDesign {
             // Eq 4-12-a demand above the 4% maximum is reported as it is (never clamped to the maximum), so the page can state
             // "required X exceeds the maximum Y". Without an Eq 4-12-a figure the maximum stays as the reference value.
             requiredSteelArea = if (axialSteelDemand.isFinite() && axialSteelDemand > maxSteel) axialSteelDemand else maxSteel
-            warnings.add("Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
+            warnEn(warn, "Section cannot carry Pu=${"%.0f".format(axialLoad)} kN with M=${"%.1f".format(designMomentKnm)} kN.m within the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% steel limit: increase the section")
         } else if (!axialSteelBinding && requiredSteelArea <= minSteel + 1e-9) {
-            warnings.add("Minimum reinforcement governs")
+            warnEn(warn, "Minimum reinforcement governs")
         }
         codeNotes.add("ECP 203-2025: steel from the P-M interaction at Pu=${"%.0f".format(axialLoad)} kN, design moment ${"%.1f".format(designMomentKnm)} kN.m (e=${"%.1f".format(designEccentricity)} mm): required As = ${"%.0f".format(requiredSteelArea)} mm2")
 
@@ -188,7 +190,7 @@ class ECPColumn : ColumnDesign {
         }
         val barsFit = fitting != null
         if (!barsFit) {
-            warnings.add("FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section.")
+            warnEn(warn, "FAIL: no bar diameter from 12 to 25 mm gives the required steel within the bar-count limit (70 mm clear on the perimeter of ${"%.0f".format(width)} x ${"%.0f".format(depth)} mm). Increase the section.")
         }
         val astProvided = numberOfBars * barArea
         
@@ -211,7 +213,7 @@ class ECPColumn : ColumnDesign {
         val capacity = calculateAxialCapacity(fcu, fy, width, depth, astProvided, loadCombination)
         val axialUtilization = if (capacity > 0) axialLoad / capacity else 2.0
         InputGuard.finite("axialUtilization", axialUtilization)
-        if (astProvided > maxSteel + 1e-9) warnings.add("Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
+        if (astProvided > maxSteel + 1e-9) warnEn(warn, "Provided steel ${"%.0f".format(astProvided)} mm2 exceeds the ${"%.1f".format(getMaxReinforcementRatio() * 100)}% limit: increase the section")
         
         val isSafe = barsFit && pmFound && pmSafe && axialUtilization <= 1.0 && astProvided <= maxSteel + 1e-9
         // momentUtilization is the fixed 2.0 marker when the diagram has no capacity at this Pu; the measured axial ratio
@@ -237,7 +239,8 @@ class ECPColumn : ColumnDesign {
             tiesSpacing = tiesSpacing,
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
-            warnings = warnings,
+            warnings = warn.map { it.display },
+            warningsEn = warn.map { it.en },
             codeNotes = codeNotes
         )
     }
