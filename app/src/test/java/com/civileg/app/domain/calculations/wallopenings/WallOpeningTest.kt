@@ -32,7 +32,7 @@ class WallOpeningTest {
     // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam.
     // Mu = 50*1.05^2/8 = 6.89 kN.m; yα = min(0.86*1050, 0.87*861) = 749.1 mm (Eq. 6-30a).
     // As = 6.89e6/(360/1.15*749.1) = 29.4 mm2; Eq. 4-9: 0.225*5/360 = 0.003125 -> As,min = 538 mm2 > 1.3*29.4,
-    // so As = min(538, 38.2) = 38.2 -> 2 bars minimum -> 2 phi 12 = 226 mm2.
+    // so As = min(538, 38.2) = 38.2 (clause 4-2-1-2-ح (1): +30%) -> 2 bars minimum -> 2 phi 12 = 226 mm2.
     @Test
     fun ecpDeepLintelHandCalc() {
         val res = ECPWallOpening().design(baseInputs)
@@ -60,7 +60,8 @@ class WallOpeningTest {
         assertEquals(1045.0, l.spanMm, 1e-9)
         assertEquals(1000.0, l.clearSpanMm, 1e-9)
         assertEquals("DEEP", l.mode)
-        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+        // 45 mm piers cannot hold the T12 anchorage minimum, so the verdict is FAIL (see the anchorage tests below).
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
     }
 
     // Hand calculation: h = 200 mm lintel (3000-800-2000), t = 250, w = 20, Le = 1050.
@@ -210,5 +211,65 @@ class WallOpeningTest {
         assertTrue("steps must mention lintel depth", stepsText.contains("ارتفاع العتب"))
         assertTrue("steps must mention shear", stepsText.contains("القص"))
         assertTrue("steps must cite the effective-span clause", stepsText.contains("6-3-1-2"))
+    }
+
+    // Clause 4-2-2-1-6 item (ب): at least 4 stirrup legs where the width is 400 mm or more, or where the width exceeds the depth.
+    private fun legsFor(thickness: Double, lintelDepth: Double): Int {
+        val inputs = baseInputs.copy(
+            wallThicknessMm = thickness,
+            openingHeightMm = 3000.0 - 900.0 - lintelDepth,
+            loadAboveOpeningKNm = 5.0
+        )
+        return ECPWallOpening().design(inputs).lintel!!.stirrupLegs
+    }
+
+    @Test fun stirrupLegsNarrowAndShallowLintelGetFour() = assertEquals(4, legsFor(200.0, 150.0))   // width > depth
+    @Test fun stirrupLegsNarrowAndDeepLintelStaysTwo() = assertEquals(2, legsFor(200.0, 900.0))   // 600 deep with a 1000 opening is the unassessed 1.25 < Le/d <= 4 band (0 legs), so 900 is used
+    @Test fun stirrupLegsWideLintelGetsFourWhateverTheDepth() = assertEquals(4, legsFor(400.0, 900.0))   // width >= 400
+
+    // Clause 4-2-5-1 item (ج): deformed bars need max(40 db, 300 mm); T12 -> 480 mm. Straight bars (no hooks are designed)
+    // can only run as far as the pier is wide. Same inputs as the wall-opening sample cases 1 and 2.
+    private val anchorageInputs = WallOpeningDesign.Inputs(
+        wallHeightMm = 3000.0,
+        wallThicknessMm = 250.0,
+        openingWidthMm = 1000.0,
+        openingHeightMm = 2000.0,
+        openingFromBaseMm = 800.0,
+        wallLengthMm = 5000.0,
+        fcu = 25.0,
+        fy = 360.0,
+        loadAboveOpeningKNm = 20.0,
+        loadBasisConfirmed = true
+    )
+
+    @Test
+    fun anchorageWidePiersPass() {
+        val res = ECPWallOpening().design(anchorageInputs)   // piers 2000 / 2000
+        assertEquals(12.0, res.headerBeamReinforcement.barDiameterMm, 0.0)
+        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+        assertFalse(res.warnings.any { it.contains("تثبيت أسياخ العتب") })
+        assertTrue("a PASS must say the bond length is checked against the minimum only",
+            res.codeNotes.any { it.contains("الحد الأدنى فقط") && it.contains("4-2-5-1") })
+    }
+
+    @Test
+    fun anchorageNarrowPiersFail() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 1800.0))   // piers 400 / 400
+        assertEquals(12.0, res.headerBeamReinforcement.barDiameterMm, 0.0)
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
+        assertFalse(res.isSafe)
+        assertTrue("the anchorage shortfall must be stated", res.warnings.first().contains("تثبيت أسياخ العتب"))
+    }
+
+    @Test
+    fun anchoragePierEqualToMinimumPasses() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 1960.0))   // piers 480 / 480 = 40 x 12
+        assertEquals(WallOpeningDesign.Status.PASS, res.status)
+    }
+
+    @Test
+    fun anchorageOnePierShortFailsEvenWhenTheOtherIsWide() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 5000.0, openingOffsetFromLeftMm = 400.0))   // piers 400 / 3600
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
     }
 }

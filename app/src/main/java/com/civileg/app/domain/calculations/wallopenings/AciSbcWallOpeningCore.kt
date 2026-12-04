@@ -230,10 +230,12 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
             steps.add("Bottom bars: ${tr.bars.numberOfBars}T${tr.barDia.toInt()} = ${fmt1(tr.bars.areaProvidedMm2)} mm2 (required ${fmt1(tr.asDesign)} mm2 incl. As,min 9.6.1.2, ${lane.pAsMin})")
             steps.add("Shear at d from face (9.4.3.2, ${lane.pShearSection}): Vu = ${fmt1(tr.vuKn)} kN; Vc = ${fmt1(tr.vcN / 1000.0)} kN (${if (lane.sbcShear) "Table 22.5.5.1, ${lane.pVc}" else "22.5.5.1, ${lane.pVc}"}); stirrups T${tr.stirrupDia.toInt()} x ${tr.stirrupLegs} legs @ ${fmt(tr.stirrupS)} mm (Vs = ${fmt1(tr.vsProvN / 1000.0)} kN, 22.5.10.5.3, ${lane.pVs}; Av,min Table 9.6.3.3, ${lane.pAvMin}; s,max Table 9.7.6.2.2, ${lane.pSmax}) -> phi*Vn = ${fmt1(tr.phiVnN / 1000.0)} kN")
             tr.notes.forEach { warnings.add(it) }
+            // No development-length check is implemented on this lane (no sourced basis yet), so say so where the user reads the result.
+            warnings.add("Anchorage of the lintel bars into the piers is not assessed on this code lane; the bar extension drawn into the piers is a detail only and the verdict does not cover it.")
             var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
             if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
                 st = WallOpeningDesign.Status.NOT_ASSESSED
-                warnings.add("Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight.")
+                warnings.add("Structural checks pass, but the safety verdict is suspended: confirm that the entered load is the factored (ultimate) linear load including self-weight. Tick the load-basis box above once confirmed.")
             }
             status = st
             util = max(tr.mu / max(tr.phiMnKNm, 1e-9), max(tr.vuKn * 1000.0 / max(tr.phiVnN, 1e-9), tr.asDesign / max(tr.bars.areaProvidedMm2, 1e-9)))

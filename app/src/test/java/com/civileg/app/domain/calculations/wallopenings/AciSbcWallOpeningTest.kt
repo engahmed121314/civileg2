@@ -171,4 +171,14 @@ class AciSbcWallOpeningTest {
         // asVFace = 0.0025*300*1000/2 = 375 mm2/m -> floor5(78.54e3/375) = 205
         assertEquals(205.0, r.lintel!!.verticalMeshSpacingMm, 0.5)
     }
+
+    // Anchorage into the piers has no sourced check on the ACI/SBC lanes: it must be stated as not assessed, and the verdict stays as computed.
+    @Test
+    fun aci_and_sbc_stateThatAnchorageIsNotAssessed() {
+        listOf(ACIWallOpening(), SBCWallOpening()).forEach { lane ->
+            val r = lane.design(inputs())
+            assertEquals(WallOpeningDesign.Status.PASS, r.status)
+            assertTrue(r.warnings.any { it.contains("Anchorage of the lintel bars") && it.contains("not assessed") })
+        }
+    }
 }

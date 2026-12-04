@@ -13,19 +13,20 @@ import kotlin.math.sqrt
  * تصميم الكمرة العلوية (العتب) فوق فتحة في حائط خرساني مسلح حسب ECP 203-2025.
  *
  * كل معادلة من الكود المصري 203-2025:
- *  - γc = 1.50، γs = 1.15 ........................
+ *  - γc = 1.50، γs = 1.15 — بند 3-2-1-2-3، Eq.(3-15-a) وEq.(3-15-b)
  *  - الانحناء: Eq.(4-1), (4-2), (4-4), Table 4-1 ...
- *  - الحد الأدنى للتسليح: Eq.(4-9) .................
- *  - القص: Eq.(4-24), (4-27), (4-29), (4-30), (4-33), (4-34) ... إلى 4-22
- *  - الحد الأدنى للكانات: Eq.(4-40) والبند 4-2-2-1-6 ...
+ *  - الحد الأدنى للتسليح: Eq.(4-9) والبند 4-2-1-2-ح (1) — زيادة 30% على المحسوب بحد أقصى Eq.(4-9)
+ *  - القص: Eq.(4-24) والبند 4-2-2-1-2، ثم Eq.(4-27), (4-29), (4-30), (4-33), (4-34)
+ *  - الحد الأدنى للكانات: Eq.(4-40) والبند 4-2-2-1-6 (أ) ...
  *  - البحر الفعال للكمرة بسيطة الارتكاز: بند 6-3-1-2
  *    Le = min(المسافة بين مراكز الدعامات، البحر الصافي + d، 1.05 × البحر الصافي)
  *  - حدود التطبيق: بند 6-3-1-1 — أحكام الكمرات العادية فوق Le/d = 4،
  *    والكمرات العميقة (Le/d <= 1.25 بسيطة) يُفضّل تصميمها بنموذج الضغط والشد
  *    (بند 4-2-2-7-2 و6-3-2-3). النطاق الوسطي 1.25 < Le/d <= 4 ليس له طريقة
  *    تصميم افتراضية في الكود، لذلك تكون النتيجة NOT_ASSESSED (وليست فشلاً).
- *  - الكمرات العميقة Le/d <= 1.25: Eq.(6-28), (6-29a), (6-30a)، Eq.(4-56) إلى 4-42
- *  - الحد الأدنى لتسليح الحوائط: جدول 6-14 والبند 6-5-2-2
+ *  - الكمرات العميقة Le/d <= 1.25: Eq.(6-28), (6-29a), (6-30a)، والقص بالبند 4-2-2-7-1
+ *    (Eq.4-56-a إلى Eq.4-56-e)
+ *  - الحد الأدنى لتسليح الحوائط: جدول 6-14 والبندان 6-5-2-6-1 (رأسي) و6-5-2-6-2 (أفقي)
  *  - الغطاء الخرساني: جدول (2-21)
  *
  * فحص الإجهاد حول الفتحة (معاملات 0.45 fcu و1.5) حُذف لعدم وجود مصدر كودي له.
@@ -40,8 +41,8 @@ import kotlin.math.sqrt
 class ECPWallOpening : WallOpeningDesign {
 
     companion object {
-        private const val GAMMA_C = 1.5   //
-        private const val GAMMA_S = 1.15  //
+        private const val GAMMA_C = 1.5   // بند 3-2-1-2-3، Eq.(3-15-a)
+        private const val GAMMA_S = 1.15  // بند 3-2-1-2-3، Eq.(3-15-b)
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
         private val STIRRUP_DIAS = doubleArrayOf(8.0, 10.0, 12.0)
         private const val MAX_BARS_ONE_LAYER = 4          // اختيار تفصيلي، ليس من الكود
@@ -120,7 +121,7 @@ class ECPWallOpening : WallOpeningDesign {
         val clear = inputs.openingWidthMm                 // البحر الصافي Ln = عرض الفتحة
         val w = inputs.loadAboveOpeningKNm                // kN/m نهائي
         val fyd = fy / GAMMA_S
-        val fcd = 0.67 * fcu / GAMMA_C                    // Eq.(4-2)
+        val fcd = 0.67 * fcu / GAMMA_C                    // البند 4-2-1-1 (9) / شكل 4-4: 0.67 f'cu/γc
         val sqrtF = sqrt(fcu / GAMMA_C)
 
         // ارتفاع العتب = شريط الحائط فوق الفتحة حتى قمة الحائط
@@ -133,8 +134,8 @@ class ECPWallOpening : WallOpeningDesign {
         steps.add("البحر الصافي Ln = عرض الفتحة = ${fmt(clear)} مم، قطاعا الارتكاز ${fmt(pierLeft)} / ${fmt(pierRight)} مم، الحمل النهائي w = ${fmt1(w)} ك.ن/م")
 
         // ───────── جدول 6-14: الحد الأدنى لتسليح الحائط (مستقل عن العتب) ─────────
-        val rhoV = 0.0040                                 // ضغط، جدول 6-14
-        val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // جدول 6-14
+        val rhoV = 0.0040                                 // ضغط، جدول 6-14 والبند 6-5-2-6-1
+        val rhoH0 = if (fy < 350.0) 0.0030 else 0.0025    // أفقي، البند 6-5-2-6-2
 
         // ───────── اختيار قطر الكانات وقطر التسليح السفلي ─────────
         // الأولوية: مقطع قابل للتصميم وناجح وعملي، ثم قابل وناجح، ثم نطاق وسطي
@@ -174,7 +175,7 @@ class ECPWallOpening : WallOpeningDesign {
         val asVFace = rhoV * t * 1000.0 / 2.0              // مم²/م لكل وجه
         val vSpacing = min(250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
         var rhoH = rhoH0
-        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // Eq.(4-56-g) مع δv+δh = 1
+        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // Eq.(4-56-g): ρh ≥ ρv
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
@@ -197,7 +198,16 @@ class ECPWallOpening : WallOpeningDesign {
                 var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
                 if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
                     st = WallOpeningDesign.Status.NOT_ASSESSED
-                    warnings.add("الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي.")
+                    warnings.add("الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي. علّم المربع أعلاه بعد التأكد من ذلك.")
+                }
+                // Anchorage of the lintel bars into the piers: clause 4-2-5-1 item (ج) gives the minimum bond length
+                // of deformed bars as max(40 db, 300 mm). The bars are straight (this page designs no hooks), so the
+                // narrowest pier is the most length that can be provided. Short of the minimum the design does not comply.
+                val anchorageRequired = max(40.0 * tr.barDia, 300.0)
+                val narrowestPier = min(pierLeft, pierRight)
+                if (narrowestPier < anchorageRequired) {
+                    st = WallOpeningDesign.Status.FAIL
+                    warnings.add(0, "تثبيت أسياخ العتب غير كافٍ: أضيق قطاع حائط بجوار الفتحة ${fmt(narrowestPier)} مم، وهو أقل من الحد الأدنى لطول التماسك ${fmt(anchorageRequired)} مم (40Φ أو 300 مم أيهما أكبر، بند 4-2-5-1 ج). صغّر قطر الأسياخ أو زد عرض القطاع أو استخدم تثبيتاً بكوع (غير مصمم هنا).")
                 }
                 st
             }
@@ -222,6 +232,10 @@ class ECPWallOpening : WallOpeningDesign {
 
         codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2)، وتسليح الحائط الأدنى (جدول 6-14)")
         codeNotes.add("الحمل المدخل يُعامل كحمل خطي نهائي شاملاً الوزن الذاتي، ويُشترط تأكيد ذلك صراحة قبل الحكم بالأمان")
+        // Only the minimum of 4-2-5-1 (ج) is checked, not the computed bond length of Eq.(4-66): say so, a PASS must not imply more.
+        if (mode == "DEEP" || mode == "BEAM") {
+            codeNotes.add("تثبيت أسياخ العتب في القطاعين مفحوص مقابل الحد الأدنى فقط (بند 4-2-5-1 ج)، والنجاح لا يعني إثبات طول التماسك المحسوب")
+        }
         codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
 
         val designed = mode == "DEEP" || mode == "BEAM"
@@ -312,6 +326,8 @@ class ECPWallOpening : WallOpeningDesign {
         }
         val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
         val asMin = muMin * b * d
+        // البند 4-2-1-2-ح (1): إذا قلّ التسليح المحسوب عن قيمة Eq.4-9 تُؤخذ نسبة التسليح أكبر من المحسوبة بمقدار 30%،
+        // بشرط ألا تتعدى النسبة بعد الزيادة قيمة Eq.4-9 نفسها.
         val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
         val barArea = area(bd)
         val n = max(2, ceil(asDesign / barArea).toInt())
@@ -354,13 +370,20 @@ class ECPWallOpening : WallOpeningDesign {
             notes.add("إجهاد القص qu = ${"%.2f".format(qu)} MPa أكبر من الحد qu,max = ${"%.2f".format(qumax)} MPa (Eq.4-27): زد سماكة الحائط أو ارتفاع العتب أو fcu.")
         }
         val qsu = if (qu > qcuUnc) qu - qcuCr else 0.0           // Eq.4-33
-        // الحد الأدنى للكانات: Eq.4-40، وفي الكمرة العميقة 0.30% / 0.25%
-        val rhoMinBeam = max(0.4 / fy, if (fy <= 240.0) 0.0015 else 0.0010)
-        val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025
+        // الحد الأدنى للكانات: Eq.4-40، وفي الكمرة العميقة البند 4-2-2-7-1-ك (0.0030 / 0.0025 وsv ≤ 200 مم)
+        // البند 4-2-2-1-6 (أ): 0.15% للصلب الأملس العادي (خضوع 240) و0.10% للصلب عالي المقاومة.
+        // التصنيف عند fy <= 280 تبعاً لعرف باقي الصفحات (280 = حد الصلب العادي) وهو أكثر تحفظاً من 240 في البند.
+        val rhoMinBeam = max(0.4 / fy, if (fy <= 280.0) 0.0015 else 0.0010)
+        val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025   // البند 4-2-2-7-1-ك: حد 240 كما في البند
         val rhoMin = if (deep) rhoMinDeep else rhoMinBeam
-        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34 / 4-56-f
+        // القص كله محمول على الكانات الرأسية (Eq.4-34) وليس بتركيبة Eq.4-56-f (δv·qsuv + δh·qsuh)،
+        // وهذا أكثر تحفظاً من التركيبة؛ ويُشترط معه ρh ≥ ρv كما في Eq.4-56-g.
+        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34
         val innerWidth = b - 2.0 * cover
-        val legs = max(2, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)   // (ب): الأفرع لا تبعد أكثر من 250 مم
+        // البند 4-2-2-1-6 (ب): أربعة فروع على الأقل إذا كان عرض الكمرة 400 مم أو أكثر أو إذا زاد العرض على الارتفاع،
+        // والأفرع لا تبعد أكثر من 250 مم. "أو" هنا تعطي أفرعاً لا تقل عن القراءة الأخرى (الجانب الآمن).
+        val minLegs = if (b >= 400.0 || b > h) 4 else 2
+        val legs = max(minLegs, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)
         val sCalc = legs * area(sd) / (rho * b)
         val sMax = 200.0                                          // (و): كانات رأسية لا تتجاوز 200 مم
         val s = max(floorTo5(min(sCalc, sMax)), 0.0)
