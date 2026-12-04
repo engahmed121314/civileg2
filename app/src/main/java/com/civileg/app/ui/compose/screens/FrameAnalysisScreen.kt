@@ -1572,20 +1572,22 @@ private fun ResultsTab(
         // === Concrete Design Results ===
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
             items(concreteResults) { cr ->
+                // Columns are not designed on this page (beam flexure and shear only): show forces, never steel or a pass/fail.
+                val isColumn = cr.memberType == FrameMemberType.Column
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(4.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+                        containerColor = if (isColumn) Color(0xFFF5F5F5) else if (cr.isSafe) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
                     )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                if (isColumn) Icons.Default.Info else if (cr.isSafe) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                tint = if (isColumn) Color.Gray else if (cr.isSafe) Color(0xFF4CAF50) else Color(0xFFF44336),
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1596,41 +1598,46 @@ private fun ResultsTab(
                         Spacer(Modifier.height(2.dp))
                         AppText(stringResource(R.string.frame_max_forces, cr.maxMoment, cr.maxShear, cr.axialForce), fontSize = 11.sp)
                         GoverningCombinationLines(cr.forcesFromEnvelope, cr.governingMomentCombination, cr.governingShearCombination, cr.governingAxialCombination, combinations)
-                        Spacer(Modifier.height(4.dp))
-                        AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
-                        if (cr.numBarsBot > 0) {
-                            AppText(stringResource(R.string.frame_reinforcement_bottom, cr.numBarsBot, cr.barDia.toInt(), cr.asBot), fontSize = 11.sp)
-                        }
-                        if (cr.numBarsTop > 0) {
-                            AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)
-                        }
-                        if (cr.stirrupDia > 0) {
-                            AppText(stringResource(R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()), fontSize = 11.sp)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        FrameRebarSectionDrawing(
-                            result = cr,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp)
-                        )
-                        Spacer(Modifier.height(4.dp))
-
-                        // Utilization bars
-                        Row {
-                            AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
-                            UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row {
-                            AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
-                            UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
-                        }
-
-                        if (cr.warnings.isNotEmpty()) {
+                        if (isColumn) {
                             Spacer(Modifier.height(4.dp))
-                            for (w in cr.warnings) {
-                                AppText("⚠ $w", fontSize = 10.sp, color = Color(0xFFF44336))
+                            AppText(stringResource(R.string.frame_column_not_designed), fontSize = 12.sp, color = Color.DarkGray)
+                        } else {
+                            Spacer(Modifier.height(4.dp))
+                            AppText(stringResource(R.string.frame_reinforcement_required, cr.asRequired), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                            if (cr.numBarsBot > 0) {
+                                AppText(stringResource(R.string.frame_reinforcement_bottom, cr.numBarsBot, cr.barDia.toInt(), cr.asBot), fontSize = 11.sp)
+                            }
+                            if (cr.numBarsTop > 0) {
+                                AppText(stringResource(R.string.frame_reinforcement_top, cr.numBarsTop, cr.barDia.toInt(), cr.asTop), fontSize = 11.sp)
+                            }
+                            if (cr.stirrupDia > 0) {
+                                AppText(stringResource(R.string.frame_stirrups, cr.stirrupDia.toInt(), cr.stirrupSpacing.toInt()), fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            FrameRebarSectionDrawing(
+                                result = cr,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(200.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
+
+                            // Utilization bars
+                            Row {
+                                AppText(stringResource(R.string.frame_bending), fontSize = 11.sp)
+                                UtilizationBar(cr.momentUtilization, Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Row {
+                                AppText(stringResource(R.string.frame_shear_label), fontSize = 11.sp)
+                                UtilizationBar(cr.shearUtilization, Modifier.weight(1f))
+                            }
+
+                            if (cr.warnings.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                for (w in cr.warnings) {
+                                    AppText("⚠ $w", fontSize = 10.sp, color = Color(0xFFF44336))
+                                }
                             }
                         }
                     }
