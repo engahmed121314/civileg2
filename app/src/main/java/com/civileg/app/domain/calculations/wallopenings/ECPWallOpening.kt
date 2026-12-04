@@ -198,7 +198,7 @@ class ECPWallOpening : WallOpeningDesign {
                 var st = if (tr.ok) WallOpeningDesign.Status.PASS else WallOpeningDesign.Status.FAIL
                 if (st == WallOpeningDesign.Status.PASS && !inputs.loadBasisConfirmed) {
                     st = WallOpeningDesign.Status.NOT_ASSESSED
-                    warnings.add("الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي.")
+                    warnings.add("الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي. علّم المربع أعلاه بعد التأكد من ذلك.")
                 }
                 st
             }
