@@ -333,6 +333,28 @@ fun AppNavigation(
                 composable(AppScreen.StairDesign.route) {
                     StairScreen(onNavigateBack = { navController.popBackStack() })
                 }
+                composable(AppScreen.ColumnForProject.route) { e ->
+                    ColumnScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.BeamForProject.route) { e ->
+                    BeamScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.SlabForProject.route) { e ->
+                    SlabScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
+                composable(AppScreen.FootingForProject.route) { e ->
+                    FootingScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToStrap = { navController.navigate(AppScreen.StrapFooting.route) },
+                        onNavigateToPile = { navController.navigate(AppScreen.PileFoundation.route) },
+                        onNavigateToRaft = { navController.navigate(AppScreen.RaftFoundation.route) },
+                        onNavigateToStrip = { navController.navigate(AppScreen.StripFoundation.route) }
+                    )
+                }
+                composable(AppScreen.StairForProject.route) { e ->
+                    StairScreen(projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L, onNavigateBack = { navController.popBackStack() })
+                }
                 composable(AppScreen.RetainingWall.route) {
                     RetainingWallScreen(onNavigateBack = { navController.popBackStack() })
                 }
