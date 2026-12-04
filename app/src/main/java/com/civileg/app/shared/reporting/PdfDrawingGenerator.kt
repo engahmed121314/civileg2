@@ -3660,8 +3660,32 @@ object PdfDrawingGenerator {
             canvas.drawLine(oL - anch, barY, oL + oW + anch, barY, rebarP)
         }
 
-        // Dimensions: two rows below the wall (offset, then overall length); sizes inside/right so nothing overprints
-        if (oL - wL > 60f) canvas.drawHDim(wL, oL, wT + wH, "${offset.toInt()}", 18f)
+        // Dimensions below the wall. The opening-offset dimension carries its label in a gap on the
+        // dimension line itself: drawn drawHDim-style (label below the line) it floated free of its
+        // short line and read as a stray number. drawHDim itself is shared and stays untouched.
+        run {
+            val label = "${offset.toInt()} mm"
+            val dimY = wT + wH + 18f
+            val arrowSize = 5f
+            val extLen = 8f
+            val dimP = createPaint(DIM_TEXT, 1f)
+            val tp = textPaint(DIM_TEXT, 18f).apply { textAlign = Paint.Align.CENTER }
+            val gap = tp.measureText(label) + 12f
+            if (oL - wL > gap + 4 * arrowSize) {
+                val mid = (wL + oL) / 2f
+                canvas.drawLine(wL, wT + wH + 2f, wL, dimY + extLen, dimP)
+                canvas.drawLine(oL, wT + wH + 2f, oL, dimY + extLen, dimP)
+                canvas.drawLine(wL + arrowSize, dimY, mid - gap / 2f, dimY, dimP)
+                canvas.drawLine(mid + gap / 2f, dimY, oL - arrowSize, dimY, dimP)
+                canvas.drawPath(Path().apply {
+                    moveTo(wL, dimY); lineTo(wL + arrowSize * 2, dimY - arrowSize); lineTo(wL + arrowSize * 2, dimY + arrowSize); close()
+                }, dimP)
+                canvas.drawPath(Path().apply {
+                    moveTo(oL, dimY); lineTo(oL - arrowSize * 2, dimY - arrowSize); lineTo(oL - arrowSize * 2, dimY + arrowSize); close()
+                }, dimP)
+                canvas.drawText(label, mid, dimY - (tp.ascent() + tp.descent()) / 2f, tp)
+            }
+        }
         canvas.drawVDim(wT, wT + wH, wL + wW, "H = ${wallHeight.toInt()} mm", 30f)
         if (oW > 120f && oH > 40f) {
             canvas.drawText("${openingWidth.toInt()} x ${openingHeight.toInt()}", oL + 8f, oT + oH / 2f, textP)
