@@ -17,11 +17,29 @@ class BeamValidationUiTest {
   val c=Configuration(ctx.resources.configuration);c.setLocale(Locale("ar"))
   return ctx.createConfigurationContext(c).getString(id)
  }
+ /** A Beam_Report_ PDF created after [before] that is fully written (ends with the PDF end marker). */
+ private fun awaitNewBeamPdf(dir:File,before:Set<String>,ms:Long):File? {
+  val deadline=System.currentTimeMillis()+ms
+  while(System.currentTimeMillis()<deadline) {
+   val f=dir.listFiles().orEmpty()
+    .filter {it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in before && it.length()>1000}
+    .sortedByDescending {it.lastModified()}
+    .firstOrNull {runCatching {check(it.readBytes().takeLast(1024).toByteArray().toString(Charsets.ISO_8859_1).contains("%%EOF"))}.isSuccess}
+   if(f!=null) return f
+   android.os.SystemClock.sleep(500)
+  }
+  return null
+ }
+ private fun pdfText(f:File):String=com.itextpdf.kernel.pdf.PdfDocument(com.itextpdf.kernel.pdf.PdfReader(f.absolutePath)).use {d->
+  (1..d.numberOfPages).joinToString("\n") {com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(d.getPage(it))}
+ }.replace(Regex("\\s+")," ")
  private fun reveal(m:SemanticsMatcher) {
   rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m);rule.waitForIdle()
  }
  @Test fun invalidInputsAreRejectedAndEditsRemovePreviousResults() {
   rule.waitForIdle()
+  val documents=ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!
+  val beforeAll=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
   if(rule.onAllNodesWithText(ar(R.string.donation_decline)).fetchSemanticsNodes().isNotEmpty())
    rule.onNodeWithText(ar(R.string.donation_decline)).performClick()
   rule.onNodeWithText(ar(R.string.nav_design_hub)).performClick()
@@ -31,6 +49,10 @@ class BeamValidationUiTest {
   rule.waitForIdle()
   rule.onNodeWithTag("field_width").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
   rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
+  // Invalid input: the Design click clears the result (BeamScreen onClick -> clearResult), the PDF button lives
+  // inside the result block, and BeamViewModel.exportToPdf returns when the result is null. No PDF can exist.
+  rule.onNodeWithText(ar(R.string.pdf_report)).assertDoesNotExist()
+  assertTrue("Invalid Beam input issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in beforeAll})
   rule.onNodeWithTag("field_width").performTextReplacement("٢٥٠")
   reveal(hasText(ar(R.string.beam_design_now)));rule.onNodeWithText(ar(R.string.beam_design_now)).performClick()
   rule.waitUntil(20000){
@@ -50,14 +72,22 @@ class BeamValidationUiTest {
   val bitmap=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
   assertTrue("Actual Beam screenshot absent",bitmap!=null)
   File(out,"design-page.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-  // Current selected-code acceptance is deliberately incomplete. Confirm that the
-  // real export button cannot issue a report, rather than forging a PDF fixture.
-  val documents=ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!
+  // Selected-code acceptance is incomplete here. BeamViewModel.exportToPdf still writes the report, on an IO
+  // coroutine, stamped as not fully checked; it must never read as compliant. Wait for the file instead of
+  // asserting absence: waitForIdle does not wait for that coroutine, so absence was a race against it.
   val before=documents.listFiles().orEmpty().filter {it.extension=="pdf"}.map{it.name}.toSet()
-  reveal(hasText(ar(R.string.pdf_report)));rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
-  rule.waitForIdle()
-  assertTrue("Incomplete Beam unexpectedly issued a PDF",documents.listFiles().orEmpty().none{it.extension=="pdf" && it.name.startsWith("Beam_Report_") && it.name !in before})
-  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. Export blocked by incomplete selected-code acceptance. No PDF sample issued.\n")
+  // The app opens the finished PDF in a viewer; swallow that intent so the app stays in front for the steps below.
+  val viewer=InstrumentationRegistry.getInstrumentation().addMonitor(
+   android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {addDataType("application/pdf")},null,true)
+  val pdf=try {
+   reveal(hasText(ar(R.string.pdf_report)));rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
+   awaitNewBeamPdf(documents,before,60_000)
+  } finally {InstrumentationRegistry.getInstrumentation().removeMonitor(viewer)}
+  val issued=checkNotNull(pdf) {"Incomplete-acceptance Beam issued no PDF within 60s"}
+  val text=pdfText(issued)
+  assertTrue("Beam PDF has no not-fully-checked status banner",text.contains("NOT FULLY CHECKED")||text.contains("also not assessed"))
+  assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
+  File(out,"pdf-status.txt").writeText("Actual Beam PDF button invoked. PDF issued (${issued.name}) with a not-fully-checked status banner; no compliance claim. Not engineering acceptance.\n")
   reveal(hasTestTag("field_width"));rule.onNodeWithTag("field_width").performTextReplacement("300")
   rule.waitForIdle();rule.onNodeWithText(ar(R.string.beam_results_economy)).assertDoesNotExist()
   File(ctx.filesDir,"drawing-samples/beam").apply{mkdirs()}.resolve("validation.txt").writeText(
