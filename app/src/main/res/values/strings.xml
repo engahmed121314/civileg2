@@ -2723,6 +2723,9 @@
     <string name="st_cage_h" formatted="false">Stirrup cage height (mm), optional, blank = from the stair design</string>
     <string name="st_cage_len" formatted="false">Stirrup cage length (mm), optional, blank = from the stair design</string>
     <string name="st_cage_sp" formatted="false">Stirrup cage spacing (mm), optional, blank = not defined</string>
+    <string name="st_cage_dia" formatted="false">Stirrup cage bar diameter (mm), optional, blank = no schedule row</string>
+    <string name="st_step_dia" formatted="false">Step bar diameter (mm), optional, blank = no step bars</string>
+    <string name="st_step_sp" formatted="false">Step bar spacing across the width (mm), optional</string>
     <string name="st_no_model" formatted="false">No analysis model for this stair case. This is NOT a design for this case and no results are shown. Results, drawing, quantities, saving and PDF are not offered.</string>
     <string name="st_flex_exceeds" formatted="false">Flexure check exceeds its limit</string>
     <string name="st_flex_unavail" formatted="false">Flexure ratio unavailable</string>

@@ -1982,8 +1982,14 @@ object ElementDxfDrawings {
         stepCage: Boolean = true,
         stepCageHeightMm: Double = 0.0,
         stepCageLengthMm: Double = 0.0,
-        /** 0 = blank input: label says spacing is not defined. Height and length of 0 = derived from the stair design. */
-        stepCageSpacingMm: Double = 0.0
+        /** 0 = blank input: the label leaves spacing out. Height and length of 0 = derived from the stair design. */
+        stepCageSpacingMm: Double = 0.0,
+        /** Step bar and cage bar diameters and the step bar spacing across the width: user inputs; 0 = blank, so no row and no size label. */
+        stepBarDiaMm: Double = 0.0,
+        stepBarSpacingMm: Double = 0.0,
+        stepCageDiaMm: Double = 0.0,
+        /** Top-bar extension from the support; 0 = use L/4 of the flight length. */
+        topExtensionMm: Double = 0.0
     ): DxfDrawable = DxfDrawable { ex ->
         require(steps > 0 && treadCount > 0 && (steps == treadCount || steps == treadCount + 1))
         // Stirrup cage per step, sized from the stair design: height = waist thickness less cover top and bottom (perpendicular to the slope),
@@ -2029,10 +2035,10 @@ object ElementDxfDrawings {
         val y1 = totalRise + off * ny
         ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
         // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
-        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
+        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = max(L/4 of the flight length, development length per ECP 4-2-5-1).
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
-            val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+            val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
             val tx0 = ot * nx
             val ty0 = ot * ny
             ex.addPolyline(listOf(tx0 to (ty0 - hook), tx0 to ty0, ext * ux + tx0 to ext * uy + ty0), "0_REBAR_TOP", closed = false)
@@ -2041,7 +2047,7 @@ object ElementDxfDrawings {
             ex.addPolyline(listOf(sx to sy, runMm + tx0 to totalRise + ty0, runMm + tx0 to (totalRise + ty0 - hook)), "0_REBAR_TOP", closed = false)
         }
         // Step bar at every step: up the riser and along the tread nose (the design reference: one bar per step with links).
-        if (distBarDiaMm > 0.0) {
+        if (stepBarDiaMm > 0.0) {
             for (i in 0 until steps) {
                 val xs = i * stepRun + coverMm
                 val yTop = waistThicknessMm + (i + 1) * riseMm - coverMm
@@ -2091,7 +2097,7 @@ object ElementDxfDrawings {
             callout(ex, "1", t1 * ux + off * nx + nx * (-r * 3.0), t1 * uy + off * ny + ny * (-r * 3.0), t1 * ux + off * nx, t1 * uy + off * ny, r)
             if (topBarDiaMm > 0.0) {
                 val ot = waistThicknessMm * ux - off
-                val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val t2 = ext * 0.5
                 val px = t2 * ux + ot * nx
                 val py = t2 * uy + ot * ny
@@ -2140,7 +2146,7 @@ object ElementDxfDrawings {
                     val cx1 = (cx0 + cageL).coerceAtMost(runMm - coverMm)
                     ex.addPolyline(listOf(cx0 to py0 + coverMm, cx1 to py0 + coverMm, cx1 to py0 + w - coverMm, cx0 to py0 + w - coverMm), "0_STAIR_CAGE", closed = true)
                 }
-                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM | " + (if (stepCageSpacingMm > 0.0) "SPACING ${fmt(stepCageSpacingMm)} MM" else "SPACING: NOT DEFINED"), th * 0.8, "TEXT")
+                ex.addText(0.0, py0 + w + th * 3.2, "7 = STIRRUP CAGE PER STEP, ${fmt(cageH)} x ${fmt(cageL)} MM" + (if (stepCageDiaMm > 0.0) " | Ø${fmt(stepCageDiaMm)}" else "") + (if (stepCageSpacingMm > 0.0) " | SPACING ${fmt(stepCageSpacingMm)} MM" else ""), th * 0.8, "TEXT")
             }
             // Main bars: along the flight, at the calc spacing, across the width.
             if (barSpacingMm > 0.0) {
@@ -2202,16 +2208,17 @@ object ElementDxfDrawings {
             val p1 = listOf(0.0 to hk, 0.0 to 0.0, barLen to 0.0, barLen to hk)
             shapes += BarShape("1", p1, barDiaMm, barSpacingMm, nAcross(barSpacingMm), cutMm = Detailing.cutLength(p1, barDiaMm))
             if (topBarDiaMm > 0.0) {
-                val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
+                val ext = if (topExtensionMm > 0.0) topExtensionMm.coerceAtMost(barLen / 2.0) else (barLen / 4.0).coerceAtMost(barLen / 2.0)
                 val p2 = listOf(0.0 to -hk, 0.0 to 0.0, ext to 0.0)
                 shapes += BarShape("2", p2, topBarDiaMm, topBarSpacingMm, 2 * nAcross(topBarSpacingMm), cutMm = Detailing.cutLength(p2, topBarDiaMm))
             }
             if (distBarDiaMm > 0.0 && stairWidthMm > 0.0) {
                 val nd = if (distBarSpacingMm > 0.0) kotlin.math.floor((barLen - 2.0 * coverMm) / distBarSpacingMm).toInt() + 1 else 0
                 shapes += BarShape("3", listOf(0.0 to 0.0, stairWidthMm - 2.0 * coverMm to 0.0), distBarDiaMm, distBarSpacingMm, nd, cutMm = stairWidthMm - 2.0 * coverMm)
-                // Step bars: diameter taken equal to the secondary bar (the design reference shows them without a size), labelled in the notes.
+            }
+            if (stepBarDiaMm > 0.0) {
                 val p4 = listOf(0.0 to 0.0, 0.0 to riseMm - coverMm, stepRun - 2.0 * coverMm to riseMm - coverMm)
-                shapes += BarShape("4", p4, distBarDiaMm, 0.0, steps, cutMm = Detailing.cutLength(p4, distBarDiaMm))
+                shapes += BarShape("4", p4, stepBarDiaMm, stepBarSpacingMm, if (stepBarSpacingMm > 0.0) steps * nAcross(stepBarSpacingMm) else 0, cutMm = Detailing.cutLength(p4, stepBarDiaMm))
             }
             if (landLen > 0.0 && landingThicknessMm > 0.0 && landingBarDiaMm > 0.0) {
                 val lh = hk.coerceAtMost(landingThicknessMm - 2.0 * coverMm)
@@ -2250,8 +2257,10 @@ object ElementDxfDrawings {
                 secRight = sx0 + wStair + 700.0
             }
             if (stepCage) {
-                shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), 0.0, stepCageSpacingMm, 0, setOf(3, 4, 5), 0.0, mapOf(0 to "hook"),
-                    listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input", if (stepCageSpacingMm > 0.0) "dia: not defined" else "dia, spacing: not defined"))
+                val cageCount = if (stepCageDiaMm > 0.0 && stepCageSpacingMm > 0.0) treadCount * nAcross(stepCageSpacingMm) else 0
+                val cageCut = if (stepCageDiaMm > 0.0) Detailing.stirrupCut(cageL, cageH, stepCageDiaMm) else 0.0
+                shapes += BarShape("7", closedStirrupPath(cageL, cageH, STAIR_CAGE_HOOK_MM), stepCageDiaMm, stepCageSpacingMm, cageCount, setOf(3, 4, 5), cageCut, mapOf(0 to "hook"),
+                    listOf(if (cageDerivedH && cageDerivedL) "size from waist, cover and step" else "size: user input"))
             }
             // Supporting beam section with closed stirrup (the design reference Sec 3-3 Sec 1-1). Stirrup dia and spacing are user inputs.
             if (beam != null && beam.stirrupDiaMm > 0.0 && beam.stirrupSpacingMm > 0.0) {
