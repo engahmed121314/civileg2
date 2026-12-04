@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 object EcpMinSteel {
 
     /**
-     * Percentage floors, ECP 203-2025 4-2-1-2-4-c item 1: 0.25% for ordinary mild
+     * Percentage floors, ECP 203-2025 4-2-1-2-4-ح item 1: 0.25% for ordinary mild
      * steel; for high-grade ribbed steel 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40, linearly
      * between. The steel class is taken from fy (<= 280 MPa = mild), which is the app's existing
      * convention; the code distinguishes the steel type, not fy.
@@ -30,8 +30,8 @@ object EcpMinSteel {
      * Slabs and stairs, ECP 203-2025 6-2-1-3-2 item 1: the main-direction ratio is not
      * less than 0.6/fy of the actual concrete area Ac, and not less than 0.25% of Ac for ordinary mild
      * steel or, for high-grade ribbed steel, 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40.
-     * Item 3 of 4-2-1-2-4 makes the slab minimum the ratio of 4-2-1-2-4-3 for
-     * one-way slabs, i.e. this clause's floors rather than Eq 4-9.
+     * Item 3 of 4-2-1-2-4-ح takes the slab minimum from 4-2-1-2-6-1 (one-way) and 4-2-1-2-6-3
+     * (two-way), i.e. this clause's floors rather than Eq 4-9.
      */
     fun ratioSlab(fcu: Double, fy: Double): Double = max(0.6 / fy, floorRatio(fcu, fy))
 

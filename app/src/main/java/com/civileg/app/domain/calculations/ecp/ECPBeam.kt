@@ -15,6 +15,10 @@ class ECPBeam : BeamDesign {
         // ECP 203-2025 Table 4-1: maximum neutral axis depth ratio c_max/d by steel grade (fy, N/mm2), tension steel only.
         // fy is not tabulated at every grade; values between rows are linearly interpolated (labelled in the notes).
         private val CMAX_OVER_D_TABLE_4_1 = listOf(240.0 to 0.50, 350.0 to 0.45, 400.0 to 0.42, 420.0 to 0.41, 500.0 to 0.39, 600.0 to 0.36, 700.0 to 0.33)
+        // ECP 203-2025 Table 4-1: Rmax by steel grade, the tabulated column for the same rows as c_max/d above.
+        private val RMAX_TABLE_4_1 = listOf(240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186, 500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155)
+        // ECP 203-2025 Table 4-1: mu_max as a coefficient on fcu, same rows in the same order.
+        private val MU_MAX_TABLE_4_1 = listOf(8.56e-4, 5.23e-4, 4.36e-4, 4.08e-4, 3.19e-4, 2.46e-4, 1.96e-4)
         // ECP 203-2025 4-1-2-1 item 9: equivalent rectangular block a = 0.8 c
         private const val BLOCK_DEPTH_FACTOR = 0.8
         fun cMaxOverD(fy: Double): Double {
@@ -25,10 +29,49 @@ class ECPBeam : BeamDesign {
             val (f0, c0) = t[i]; val (f1, c1) = t[i + 1]
             return c0 + (c1 - c0) * (fy - f0) / (f1 - f0)
         }
-        /** Rmax / gamma_c of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c), derived from c_max/d and the 0.8 c stress block. */
-        fun kMax(fy: Double): Double { val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy); return (0.67 / GAMMA_C) * u * (1.0 - u / 2.0) }
-        /** mu_max of Table 4-1 / Eq 4-5: (0.67 fcu / gamma_c)(a_max/d) / (fy / gamma_s). */
-        fun muMax(fcu: Double, fy: Double): Double = (0.67 * fcu / GAMMA_C) * (BLOCK_DEPTH_FACTOR * cMaxOverD(fy)) / (fy / GAMMA_S)
+        /** Rmax from c_max/d and the 0.8 c stress block, before the table cap. */
+        private fun derivedRMax(fy: Double): Double {
+            val u = BLOCK_DEPTH_FACTOR * cMaxOverD(fy)
+            return 0.67 * u * (1.0 - u / 2.0)
+        }
+        /**
+         * The Table 4-1 row that governs fy: its own row where the grade is tabulated, or the first or last row
+         * where c_max/d is held because fy is outside the table. Null between rows, where c_max/d interpolates.
+         */
+        private fun tableRow(fy: Double): Int? {
+            val t = CMAX_OVER_D_TABLE_4_1
+            return when {
+                fy <= t.first().first -> 0
+                fy >= t.last().first -> t.lastIndex
+                else -> t.indexOfFirst { abs(it.first - fy) < 1e-9 }.takeIf { it >= 0 }
+            }
+        }
+        /**
+         * Rmax of Table 4-1 (Eq 4-4: Mu,max = Rmax fcu b d^2 / gamma_c).
+         *
+         * The derivation is not the tabulated number. The table's Rmax is rounded and the derivation is not, so at
+         * some grades the derived value lands above the printed one (fy 350 gives 0.1978 against 0.196, fy 500
+         * 0.1764 against 0.176). A design tool must not print a capacity above the code's own table, so wherever a
+         * single row governs - an exact grade, or a grade below 240 or above 700 where c_max/d is held at the first
+         * or last row - Rmax is the lower of the derived and the tabulated value. Grades between rows keep the
+         * derived value, matching the interpolation note on c_max/d above.
+         */
+        fun rMax(fy: Double): Double {
+            val row = tableRow(fy) ?: return derivedRMax(fy)
+            return min(derivedRMax(fy), RMAX_TABLE_4_1[row].second)
+        }
+        /** Rmax / gamma_c of Table 4-1 (Eq 4-4), the single-reinforcement limit K of the K-method. */
+        fun kMax(fy: Double): Double = rMax(fy) / GAMMA_C
+        /**
+         * mu_max of Table 4-1 / Eq 4-5: (0.67 fcu / gamma_c)(a_max/d) / (fy / gamma_s), capped at the table's own
+         * mu_max column (a coefficient on fcu) wherever a single row governs, for the same reason as [rMax]. This
+         * one is not cosmetic: mu_max sets As,max, and As,max is part of the beam's isSafe verdict.
+         */
+        fun muMax(fcu: Double, fy: Double): Double {
+            val derived = (0.67 * fcu / GAMMA_C) * (BLOCK_DEPTH_FACTOR * cMaxOverD(fy)) / (fy / GAMMA_S)
+            val row = tableRow(fy) ?: return derived
+            return min(derived, MU_MAX_TABLE_4_1[row] * fcu)
+        }
         /** Minimum steel ratio, ECP 203-2025 Eq 4-9 with the clause's percentage floors; the rule itself lives in [EcpMinSteel]. */
         fun muMinEq49(fcu: Double, fy: Double): Double = EcpMinSteel.ratioEq49(fcu, fy)
         fun muMinFloor(fcu: Double, fy: Double): Double = EcpMinSteel.floorRatio(fcu, fy)
@@ -100,13 +143,13 @@ class ECPBeam : BeamDesign {
         val maxSteel = getMaxReinforcementRatioDynamic(fcu, fy) * Ag
         
         if (astRequired < minSteel) {
-            // ECP 203-2025 4-2-1-2-4-c item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
+            // ECP 203-2025 4-2-1-2-4-ح item 1: when the calculated steel is below the minimum, 1.3 x calculated may be provided,
             // not exceeding the Eq 4-9 minimum and not below the 0.25% (mild) / 0.15-0.18% (high-grade) floors. Ratios taken on b x d.
             // (The former cite, 4-1-2-2-h, does not appear in the 2025 text's minimum-steel clause.)
             val floorSteel = muMinFloor(fcu, fy) * Ag
             val relief = max(floorSteel, min(minSteel, 1.3 * astRequired))
             astRequired = relief
-            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-c item 1, Eq 4-9 (ratios on b x d)")
+            warnings.add("Minimum reinforcement applied per ECP 203-2025 4-2-1-2-4-h item 1, Eq 4-9 (ratios on b x d)")
         }
         
         // Bar choice and layout: the design reference and
@@ -334,7 +377,7 @@ class ECPBeam : BeamDesign {
         return ceil(Ld / 50) * 50
     }
 
-    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-c item 1,
+    // ECP 203-2025 minimum steel: Eq 4-9 with the percentage floors of 4-2-1-2-4-ح item 1,
     // i.e. max(0.225 √fcu/fy, 1.1/fy, floor). The former comment gave an ACI-style 0.26 √fcu/fy with a 0.13% floor,
     // which is neither the formula this function evaluates nor an ECP value.
     private fun getMinReinforcementRatioDynamic(fcu: Double, fy: Double): Double =
@@ -356,11 +399,10 @@ class ECPBeam : BeamDesign {
     }
     
     /**
-     * حساب K_bal ديناميكياً حسب fcu و fy
-     * ECP 203-2025 البند 4-2-1-2-4-ب (مطبوع ص.4-5): يعتمد على نسبة المحور المحايد عند التوازن
-     * K_bal = (0.67/γc) × (a/d) × (1 - a/(2d))
-     * حيث a/d = 0.9 × εcu/(εcu + fy/(Es×γs))
-     * التحقيق: fcu=25, fy=360 → K_bal=0.186
+     * K_bal, the single-reinforcement limit: ECP 203-2025 Table 4-1 and Eq 4-4, K,max = Rmax / gamma_c.
+     * It depends on fy only, through the table row; fcu cancels, which is why the argument is unused here.
+     * The strain-balance form this comment used to give (a/d = 0.9 eps_cu/(eps_cu + fy/(Es gamma_s))) is not the
+     * code's: 4-1-2-1 item 9 gives a = 0.8 c, and Table 4-1's c_max/d governs.
      */
     private fun calculateKBal(fcu: Double, fy: Double): Double = kMax(fy)   // ECP 203-2025 Table 4-1 / Eq 4-4: K,max = Rmax / gamma_c
 
