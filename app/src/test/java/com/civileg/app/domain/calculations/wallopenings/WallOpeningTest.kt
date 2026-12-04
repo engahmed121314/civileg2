@@ -101,7 +101,10 @@ class WallOpeningTest {
         assertEquals("DEEP", res.lintel!!.mode)
         assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
         assertFalse(res.isSafe)
-        assertEquals(2, res.headerBeamReinforcement.numberOfBars) // design rows still computed
+        // 900 mm lintel, b 200, fcu 25, fy 360: the absolute floor of 4-2-1-2-4 item (ح) is 0.0015 x 200 x 900 = 270 mm2.
+        // The old rule gave 1.3 x 29.4 = 38 mm2, so the two-bar minimum (2T12 = 226 mm2) sat below the clause; 3T12 = 339 mm2
+        // is the first count that clears 270. Hand-derived: the first trial (stirrup 8, bar 12) stays the chosen one.
+        assertEquals(3, res.headerBeamReinforcement.numberOfBars) // design rows still computed
         assertTrue(res.warnings.any { it.contains("الوزن الذاتي") })
     }
 
@@ -228,7 +231,7 @@ class WallOpeningTest {
     @Test fun stirrupLegsWideLintelGetsFourWhateverTheDepth() = assertEquals(4, legsFor(400.0, 900.0))   // width >= 400
 
     // Clause 4-2-5-1 item (ج): deformed bars need max(40 db, 300 mm); T12 -> 480 mm. Straight bars (no hooks are designed)
-    // can only run as far as the pier is wide. Same inputs as the wall-opening sample cases 1 and 2.
+    // can only run as far as the pier is wide less the cover at the wall face (default 25 mm). Same inputs as the wall-opening sample cases 1 and 2.
     private val anchorageInputs = WallOpeningDesign.Inputs(
         wallHeightMm = 3000.0,
         wallThicknessMm = 250.0,
@@ -261,15 +264,92 @@ class WallOpeningTest {
         assertTrue("the anchorage shortfall must be stated", res.warnings.first().contains("تثبيت أسياخ العتب"))
     }
 
+    // The band is minimum + cover: a pier passes only from (minimum + cover). Outside the band the old verdict was
+    // right, which is why no sample case ever showed it; only a boundary pair does.
     @Test
-    fun anchoragePierEqualToMinimumPasses() {
-        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 1960.0))   // piers 480 / 480 = 40 x 12
+    fun anchorageT12BoundaryPair() {
+        // piers 504 / 504 -> 504 - 25 = 479 < 480 FAIL; piers 505 / 505 -> 480 PASS
+        assertEquals(WallOpeningDesign.Status.FAIL, ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 2008.0)).status)
+        assertEquals(WallOpeningDesign.Status.PASS, ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 2010.0)).status)
+    }
+
+    // Pure arithmetic of the shared helper, one boundary pair per bar diameter (minimum = max(40 db, 300), cover 25):
+    // the first passing pier is minimum + 25.
+    @Test
+    fun providedAnchorageBoundaryPairsPerDiameter() {
+        for ((db, firstPassing) in listOf(12.0 to 505.0, 16.0 to 665.0, 20.0 to 825.0, 25.0 to 1025.0)) {
+            val required = maxOf(40.0 * db, 300.0)
+            assertTrue("T${db.toInt()} pier ${firstPassing - 1} must fail",
+                ECPWallOpening.providedAnchorageMm(firstPassing - 1.0, 25.0) < required)
+            assertTrue("T${db.toInt()} pier $firstPassing must pass",
+                ECPWallOpening.providedAnchorageMm(firstPassing, 25.0) >= required)
+        }
+    }
+
+    @Test
+    fun anchoragePierWidthEqualToMinimumNowFailsBecauseOfCover() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 1960.0))   // piers 480 / 480: 480 - 25 cover = 455 < 480
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
+    }
+
+    @Test
+    fun anchoragePierEqualToMinimumPlusCoverPasses() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 2010.0))   // piers 505 / 505: 505 - 25 = 480 = 40 x 12
         assertEquals(WallOpeningDesign.Status.PASS, res.status)
+    }
+
+    @Test
+    fun anchoragePierBetweenMinimumAndMinimumPlusCoverFails() {
+        val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 2000.0))   // piers 500 / 500: 475 < 480 (was optimistic PASS)
+        assertEquals(WallOpeningDesign.Status.FAIL, res.status)
     }
 
     @Test
     fun anchorageOnePierShortFailsEvenWhenTheOtherIsWide() {
         val res = ECPWallOpening().design(anchorageInputs.copy(wallLengthMm = 5000.0, openingOffsetFromLeftMm = 400.0))   // piers 400 / 3600
         assertEquals(WallOpeningDesign.Status.FAIL, res.status)
+    }
+
+    // Table 4-1 (no redistribution), read off the scan: 240 .214, 350 .196, 400 .189, 420 .186, 500 .176, 600 .165, 700 .155.
+    // Before the 600/700 rows were added the ladder returned 0.176 for both, so the last two assertions fail on the old code.
+    @Test
+    fun rMaxFollowsTable41IncludingTheHighGrades() {
+        assertEquals(0.214, ECPWallOpening.rMax(240.0), 1e-12)
+        assertEquals(0.196, ECPWallOpening.rMax(350.0), 1e-12)
+        assertEquals(0.189, ECPWallOpening.rMax(400.0), 1e-12)
+        assertEquals(0.186, ECPWallOpening.rMax(420.0), 1e-12)
+        assertEquals(0.176, ECPWallOpening.rMax(500.0), 1e-12)
+        assertEquals(0.165, ECPWallOpening.rMax(600.0), 1e-12)
+        assertEquals(0.155, ECPWallOpening.rMax(700.0), 1e-12)
+        assertEquals(0.165, ECPWallOpening.rMax(550.0), 1e-12)   // rounds up to the next listed grade
+    }
+
+    // 4-2-1-2-4 item (ح): the absolute floor sits above the 30 percent relaxation. Before it was applied a lightly
+    // loaded lintel got 1.3 x the computed steel even when that was far below floor x gross area.
+    @Test
+    fun flexureAreaNeverBelowTheAbsoluteFloor() {
+        assertEquals(1200.0, ECPWallOpening.designFlexureArea(100.0, 500.0, 1200.0), 1e-9)   // relaxation gives 130, floor wins
+        assertEquals(390.0, ECPWallOpening.designFlexureArea(300.0, 500.0, 100.0), 1e-9)     // 1.3 x 300, floor inactive
+        assertEquals(500.0, ECPWallOpening.designFlexureArea(Double.POSITIVE_INFINITY, 500.0, 100.0), 1e-9)
+        assertEquals(1200.0, ECPWallOpening.designFlexureArea(Double.POSITIVE_INFINITY, 500.0, 1200.0), 1e-9)
+    }
+
+    // Floor through the real EcpMinSteel ratio on an engine run. fy 700 / fcu 20: Eq. 4-9 gives max(0.225 sqrt(20)/700 = 0.001437,
+    // 1.1/700 = 0.001571) = 0.001571 of b x d, so Eq. 4-9 alone is close to the floor ratio of 0.0015; what the floor changes is the
+    // 1.3 x relaxation, which on this light load (about 5 mm2 computed) would leave about 7 mm2. The floor on the gross b x h
+    // (0.0015 x 250 x 1500 = 562.5 mm2) must hold. Hand-traced, not run; fails on the version without the floor (about 7 mm2).
+    @Test
+    fun lightHighGradeLintelRespectsTheAbsoluteFloorOnGrossArea() {
+        val inputs = WallOpeningDesign.Inputs(
+            wallHeightMm = 4300.0, wallThicknessMm = 250.0, openingWidthMm = 1000.0, openingHeightMm = 2000.0,
+            openingFromBaseMm = 800.0, wallLengthMm = 5000.0, fcu = 20.0, fy = 700.0,
+            loadAboveOpeningKNm = 20.0, loadBasisConfirmed = true
+        )
+        val res = ECPWallOpening().design(inputs)
+        val floorAs = com.civileg.app.domain.calculations.ecp.EcpMinSteel.floorRatio(20.0, 700.0) * 250.0 * 1500.0
+        assertEquals(562.5, floorAs, 1e-9)
+        assertTrue("required area ${res.headerBeamReinforcement.areaRequiredMm2} must be at least the floor $floorAs",
+            res.headerBeamReinforcement.areaRequiredMm2 >= floorAs - 1e-9)
+        assertTrue(res.headerBeamReinforcement.areaProvidedMm2 >= floorAs - 1e-9)
     }
 }

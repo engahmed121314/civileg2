@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.wallopenings
 
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.base.WallOpeningDesign
+import com.civileg.app.domain.calculations.ecp.EcpMinSteel
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -41,6 +42,14 @@ import kotlin.math.sqrt
 class ECPWallOpening : WallOpeningDesign {
 
     companion object {
+        /**
+         * Bond length a straight lintel bar can actually use in a pier: the pier width less the cover at the
+         * wall face (the bar cannot run to the face). Single source for the engine check, the PDF anchorage
+         * row and the drawing, so the three cannot drift apart.
+         */
+        fun providedAnchorageMm(pierWidthMm: Double, coverMm: Double): Double =
+            (pierWidthMm - coverMm).coerceAtLeast(0.0)
+
         private const val GAMMA_C = 1.5   // بند 3-2-1-2-3، Eq.(3-15-a)
         private const val GAMMA_S = 1.15  // بند 3-2-1-2-3، Eq.(3-15-b)
         private val BAR_DIAS = doubleArrayOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)
@@ -48,15 +57,21 @@ class ECPWallOpening : WallOpeningDesign {
         internal const val MAX_BARS_ONE_LAYER = 4          // اختيار تفصيلي، ليس من الكود
         internal const val MIN_PRACTICAL_STIRRUP_S = 100.0  // اختيار تفصيلي، ليس من الكود
 
+        /** As = max(1.3 x computed capped at Eq. 4-9, absolute floor of 4-2-1-2-4 item (ح)); infinite demand takes the Eq. 4-9 minimum. */
+        internal fun designFlexureArea(asReq: Double, asMin: Double, floorAs: Double): Double =
+            max(if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq)), floorAs)
+
         private fun area(dia: Double) = PI * dia * dia / 4.0
 
-        /** Table 4-1: Rmax، تُقرّب fy لأعلى قيمة مدرجة (أكثر تحفظاً). */
+        /** Table 4-1 (بدون إعادة توزيع للعزوم، وليس Table 4-2): Rmax، تُقرّب fy لأعلى قيمة مدرجة (أكثر تحفظاً). الصفوف 240/350/400/420/500/600/700. */
         internal fun rMax(fy: Double): Double = when {
             fy <= 240.0 -> 0.214
             fy <= 350.0 -> 0.196
             fy <= 400.0 -> 0.189
             fy <= 420.0 -> 0.186
-            else -> 0.176
+            fy <= 500.0 -> 0.176
+            fy <= 600.0 -> 0.165
+            else -> 0.155
         }
 
         private val EMPTY = WallOpeningDesign.ReinforcementResult(0.0, 0, 0.0, 0.0, 0.0, true)
@@ -175,7 +190,7 @@ class ECPWallOpening : WallOpeningDesign {
         val asVFace = rhoV * t * 1000.0 / 2.0              // مم²/م لكل وجه
         val vSpacing = min(250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
         var rhoH = rhoH0
-        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // Eq.(4-56-g): ρh ≥ ρv
+        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // أخذ الأكبر من ρh الأدنى (بند 4-2-2-1-6 ك) وρv تحفّظ من عندنا وليس شرطاً كودياً (Eq.4-56-g تعرّف qsuh فقط)
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
@@ -202,12 +217,13 @@ class ECPWallOpening : WallOpeningDesign {
                 }
                 // Anchorage of the lintel bars into the piers: clause 4-2-5-1 item (ج) gives the minimum bond length
                 // of deformed bars as max(40 db, 300 mm). The bars are straight (this page designs no hooks), so the
-                // narrowest pier is the most length that can be provided. Short of the minimum the design does not comply.
+                // narrowest pier less the cover at the wall face is the most length that can be provided. Short of the minimum the design does not comply.
                 val anchorageRequired = max(40.0 * tr.barDia, 300.0)
                 val narrowestPier = min(pierLeft, pierRight)
-                if (narrowestPier < anchorageRequired) {
+                val providedAnchorage = providedAnchorageMm(narrowestPier, cover)
+                if (providedAnchorage < anchorageRequired) {
                     st = WallOpeningDesign.Status.FAIL
-                    warnings.add(0, "تثبيت أسياخ العتب غير كافٍ: أضيق قطاع حائط بجوار الفتحة ${fmt(narrowestPier)} مم، وهو أقل من الحد الأدنى لطول التماسك ${fmt(anchorageRequired)} مم (40Φ أو 300 مم أيهما أكبر، بند 4-2-5-1 ج). صغّر قطر الأسياخ أو زد عرض القطاع أو استخدم تثبيتاً بكوع (غير مصمم هنا).")
+                    warnings.add(0, "تثبيت أسياخ العتب غير كافٍ: أضيق قطاع حائط بجوار الفتحة ${fmt(narrowestPier)} مم، والطول المتاح بعد خصم الغطاء ${fmt(cover)} مم هو ${fmt(providedAnchorage)} مم، وهو أقل من الحد الأدنى لطول التماسك ${fmt(anchorageRequired)} مم (40Φ أو 300 مم أيهما أكبر، بند 4-2-5-1 ج). صغّر قطر الأسياخ أو زد عرض القطاع أو استخدم تثبيتاً بكوع (غير مصمم هنا).")
                 }
                 st
             }
@@ -328,7 +344,11 @@ class ECPWallOpening : WallOpeningDesign {
         val asMin = muMin * b * d
         // البند 4-2-1-2-ح (1): إذا قلّ التسليح المحسوب عن قيمة Eq.4-9 تُؤخذ نسبة التسليح أكبر من المحسوبة بمقدار 30%،
         // بشرط ألا تتعدى النسبة بعد الزيادة قيمة Eq.4-9 نفسها.
-        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
+        // وعلى ألا تقل نسبة التسليح عن الحد المطلق في البند 4-2-1-2-4 (ح): 0.25% من المساحة الفعلية للقطاع الخرساني
+        // للصلب الطري، و0.15% (fcu ≤ 30) إلى 0.18% (fcu ≥ 40) لعالي المقاومة بخط مستقيم بينهما. تُطبّق فوق زيادة الـ30%
+        // وليس بدلاً منها، لأن الزيادة قد تنتج تسليحاً أقل منها (EcpMinSteel: fy ≤ 280 = طري، وهو الاعتماد المعمول به بالتطبيق).
+        val floorAs = EcpMinSteel.floorRatio(fcu, fy) * b * h
+        val asDesign = designFlexureArea(asReq, asMin, floorAs)
         val barArea = area(bd)
         val n = max(2, ceil(asDesign / barArea).toInt())
         val provided = n * barArea
@@ -377,7 +397,7 @@ class ECPWallOpening : WallOpeningDesign {
         val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025   // البند 4-2-2-7-1-ك: حد 240 كما في البند
         val rhoMin = if (deep) rhoMinDeep else rhoMinBeam
         // القص كله محمول على الكانات الرأسية (Eq.4-34) وليس بتركيبة Eq.4-56-f (δv·qsuv + δh·qsuh)،
-        // وهذا أكثر تحفظاً من التركيبة؛ ويُشترط معه ρh ≥ ρv كما في Eq.4-56-g.
+        // وهذا أكثر تحفظاً من التركيبة؛ وأخذ ρh لا يقل عن ρv تحفّظ من عندنا وليس شرطاً كودياً (الحد الأدنى الأفقي في البند 4-2-2-1-6 ك، وEq.4-56-g تعرّف qsuh فقط).
         val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34
         val innerWidth = b - 2.0 * cover
         // البند 4-2-2-1-6 (ب): أربعة فروع على الأقل إذا كان عرض الكمرة 400 مم أو أكثر أو إذا زاد العرض على الارتفاع،

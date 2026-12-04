@@ -119,16 +119,19 @@ class WallOpeningViewModel @Inject constructor(
                     l.openingOffsetLeftMm,
                     wallLengthMm - l.openingOffsetLeftMm - openingWidthMm
                 )
+                // A straight bar cannot use the last cover depth at the wall face, so the bond length
+                // the detail can give is the pier width minus the cover.
+                val providedAnchorage = ECPWallOpening.providedAnchorageMm(narrowestPier, l.coverMm)
                 checks += GenericSafetyCheck(
-                    name = "Lintel bar anchorage into piers (straight bars; minimum bond length)",
-                    calculated = narrowestPier,
+                    name = "Lintel bar anchorage into piers (straight bars; pier width minus cover vs minimum bond length)",
+                    calculated = providedAnchorage,
                     limit = anchorageRequired,
                     unit = "mm",
-                    passed = narrowestPier >= anchorageRequired,
+                    passed = providedAnchorage >= anchorageRequired,
                     reference = "ECP 203-2025 cl. 4-2-5-1 item (c)"
                 )
                 checks += GenericSafetyCheck(
-                    name = "Lintel shear stress",
+                    name = "Lintel shear stress vs code cap qu,max (Eq. 4-27); not the concrete or stirrup capacity",
                     calculated = l.shearStressMpa,
                     limit = l.shearStressLimitMpa,
                     unit = "MPa",
@@ -167,29 +170,29 @@ class WallOpeningViewModel @Inject constructor(
             checks += GenericSafetyCheck(
                 name = "ECP 203-2025: the lintel over the opening is designed in flexure and shear on the effective span (cl. 6-3-1-2); wall minimum reinforcement from Table 6-14.",
                 calculated = Double.NaN, limit = Double.NaN, unit = "",
-                passed = false, notAssessed = true
+                passed = false, informational = true
             )
             checks += GenericSafetyCheck(
                 name = "The entered load is treated as a factored linear load including self-weight; explicit confirmation is required before a safety verdict.",
                 calculated = Double.NaN, limit = Double.NaN, unit = "",
-                passed = false, notAssessed = true
+                passed = false, informational = true
             )
             if (designed) {
                 checks += GenericSafetyCheck(
                     name = "Lintel bar anchorage into the piers is checked against the minimum of cl. 4-2-5-1 item (c) only; a pass does not prove the computed bond length.",
                     calculated = Double.NaN, limit = Double.NaN, unit = "",
-                    passed = false, notAssessed = true
+                    passed = false, informational = true
                 )
             }
             checks += GenericSafetyCheck(
                 name = "Cover ${"%.0f".format(l?.coverMm ?: coverMm)} mm from Table (2-21); bottom bar count/diameter (up to ${ECPWallOpening.MAX_BARS_ONE_LAYER} bars in one layer, stirrup spacing not under ${"%.0f".format(ECPWallOpening.MIN_PRACTICAL_STIRRUP_S)} mm) is a detailing choice, not a code requirement.",
                 calculated = Double.NaN, limit = Double.NaN, unit = "",
-                passed = false, notAssessed = true
+                passed = false, informational = true
             )
         } else {
             // ACI/SBC: engine warnings and notes are already English; reuse them verbatim.
-            // On FAIL the first warning is the engine's failure reason with its numbers - show it
-            // as the real failed row, the rest as NOT ASSESSED advisories.
+            // On FAIL every warning on this lane is a failure reason (each is added with ok = false),
+            // so every one is shown as a failed row.
             if (res.status == WallOpeningDesign.Status.FAIL && res.warnings.isNotEmpty()) {
                 checks += GenericSafetyCheck(
                     name = res.warnings.first(),
@@ -200,7 +203,7 @@ class WallOpeningViewModel @Inject constructor(
                     checks += GenericSafetyCheck(
                         name = it,
                         calculated = Double.NaN, limit = Double.NaN, unit = "",
-                        passed = false, notAssessed = true
+                        passed = false
                     )
                 }
             } else {
@@ -212,11 +215,15 @@ class WallOpeningViewModel @Inject constructor(
                     )
                 }
             }
+            // Disclosures (cylinder-strength input, analysis model, lambda/phi, SBC shear equation, detailing
+            // choices, omitted sill) are INFO. The wall-mesh note says an applicability condition of Table 11.6.1
+            // is not computed, which may be a check that was not run, so it stays NOT ASSESSED.
             res.codeNotes.forEach {
+                val meshCondition = it.startsWith("Wall mesh minima")
                 checks += GenericSafetyCheck(
                     name = it,
                     calculated = Double.NaN, limit = Double.NaN, unit = "",
-                    passed = false, notAssessed = true
+                    passed = false, notAssessed = meshCondition, informational = !meshCondition
                 )
             }
         }

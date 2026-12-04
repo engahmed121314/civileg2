@@ -3637,11 +3637,12 @@ object PdfDrawingGenerator {
         // Lintel bars are anchored into the piers either side of the opening, not stopped at the reveal.
         // 40*db is the minimum development length of ECP 203-2025 section 4-2-5-1 item (c) (max(40*db, 300 mm));
         // the 300 mm leg cannot apply here because the extension is capped by the available pier width.
-        // Detailing choice: this is the drawn extension only. The page does not check Ld against the available anchorage.
+        // Each pier gives pier width less cover (the bar stops a cover short of the wall face); one shared
+        // helper with the engine check and the PDF anchorage row. The page does not check Ld against it.
         val anchorageMm = if (lintelBarCount > 0 && lintelBarDia > 0.0)
             minOf(
-                offset.coerceAtLeast(0.0),
-                (wallLength - offset - openingWidth).coerceAtLeast(0.0),
+                com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.providedAnchorageMm(offset.coerceAtLeast(0.0), cover),
+                com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.providedAnchorageMm((wallLength - offset - openingWidth).coerceAtLeast(0.0), cover),
                 40.0 * lintelBarDia
             ) else 0.0
         if (lintelBarCount > 0 && lintelBarDia > 0.0) {
@@ -3684,9 +3685,55 @@ object PdfDrawingGenerator {
                     moveTo(oL, dimY); lineTo(oL - arrowSize * 2, dimY - arrowSize); lineTo(oL - arrowSize * 2, dimY + arrowSize); close()
                 }, dimP)
                 canvas.drawText(label, mid, dimY - (tp.ascent() + tp.descent()) / 2f, tp)
+            } else {
+                // The label does not fit between the extension lines (narrow pier, or the opening flush with the
+                // wall end): the offset dimension is ALWAYS drawn, with its line, arrows and extension lines, and
+                // the value (0 when flush) is written right of the dimension. Span >= 4 arrows: arrows inside.
+                // Smaller span (including 0): arrows outside, pointing in, and the text moves out past them.
+                val span = (oL - wL).coerceAtLeast(0f)
+                val inside = span >= 4f * arrowSize
+                val ar = arrowSize
+                canvas.drawLine(wL, wT + wH + 2f, wL, dimY + extLen, dimP)
+                canvas.drawLine(oL, wT + wH + 2f, oL, dimY + extLen, dimP)
+                if (inside) {
+                    canvas.drawLine(wL, dimY, oL, dimY, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(wL, dimY); lineTo(wL + ar * 2, dimY - ar); lineTo(wL + ar * 2, dimY + ar); close()
+                    }, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(oL, dimY); lineTo(oL - ar * 2, dimY - ar); lineTo(oL - ar * 2, dimY + ar); close()
+                    }, dimP)
+                } else {
+                    canvas.drawLine(wL - ar * 2, dimY, oL + ar * 2, dimY, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(wL, dimY); lineTo(wL - ar * 2, dimY - ar); lineTo(wL - ar * 2, dimY + ar); close()
+                    }, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(oL, dimY); lineTo(oL + ar * 2, dimY - ar); lineTo(oL + ar * 2, dimY + ar); close()
+                    }, dimP)
+                }
+                val textX = (if (inside) oL else oL + ar * 2) + 8f
+                canvas.drawText(label, textX, dimY - (tp.ascent() + tp.descent()) / 2f,
+                    tp.apply { textAlign = Paint.Align.LEFT })
             }
         }
-        canvas.drawVDim(wT, wT + wH, wL + wW, "H = ${wallHeight.toInt()} mm", 30f)
+        canvas.drawHDim(wL, wL + wW, wT + wH, "L = ${wallLength.toInt()} mm", 44f)
+        // Height dimension, drawn here instead of through the shared drawVDim so its label can be clamped:
+        // the label is MEASURED and the dimension line is pulled left if needed, so x + measured width never
+        // passes the bitmap width less a 12 px margin (a fixed estimate could clip it to "H = 3000 m").
+        run {
+            val hText = "H = ${wallHeight.toInt()} mm"
+            val hp = createPaint(DIM_TEXT, 1f)
+            val htp = textPaint(DIM_TEXT, 18f)
+            val tw = htp.measureText(hText)
+            val hExt = 8f
+            val dimX = (wL + wW + 30f).coerceAtMost(W - 12f - tw - hExt - 4f).coerceAtLeast(wL + wW + 10f)
+            val textX = minOf(dimX + hExt + 4f, W - 12f - tw)
+            canvas.drawLine(wL + wW + 2f, wT, dimX + hExt, wT, hp)
+            canvas.drawLine(wL + wW + 2f, wT + wH, dimX + hExt, wT + wH, hp)
+            canvas.drawLine(dimX, wT + 5f, dimX, wT + wH - 5f, hp)
+            canvas.drawText(hText, textX, wT + wH / 2f + 6f, htp)
+        }
         if (oW > 120f && oH > 40f) {
             canvas.drawText("${openingWidth.toInt()} x ${openingHeight.toInt()}", oL + 8f, oT + oH / 2f, textP)
         }
