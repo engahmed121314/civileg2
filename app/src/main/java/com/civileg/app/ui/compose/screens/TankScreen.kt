@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 import com.civileg.app.ui.responsive.dimens
 
@@ -264,8 +267,11 @@ fun TankScreen(
 
             if (floorConfirmApplies) {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = floorSupportConfirmed, onCheckedChange = { floorSupportConfirmed = it })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = floorSupportConfirmed, role = Role.Checkbox, onValueChange = { floorSupportConfirmed = it }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = floorSupportConfirmed, onCheckedChange = null)
                         AppText(stringResource(R.string.tank_floor_support_confirm), fontSize = AppFontSize.Small)
                     }
                 }

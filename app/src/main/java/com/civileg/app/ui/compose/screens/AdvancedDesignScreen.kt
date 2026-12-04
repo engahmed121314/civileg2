@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.responsive.dimens
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.components.AppButton
 import com.civileg.app.ui.components.AppButtonStyle
 import com.civileg.app.ui.components.AppText
@@ -910,9 +913,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.columnContent(
             onSelected = { form.colSlab = it }
         )
         Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.colHasCap, role = Role.Switch, onValueChange = { form.colHasCap = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Column cap / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
-            Switch(checked = form.colHasCap, onCheckedChange = { form.colHasCap = it })
+            Switch(checked = form.colHasCap, onCheckedChange = null)
         }
     }
     item {
@@ -1136,9 +1139,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.deepContent(
         )
     }
     item {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.deepContinuous, role = Role.Switch, onValueChange = { form.deepContinuous = it }), verticalAlignment = Alignment.CenterVertically) {
             AppText(AdvancedLocale.loc("\u2066Continuous beam / \u2067كمرة مستمرة\u2069\u2069"), modifier = Modifier.weight(1f))
-            Switch(checked = form.deepContinuous, onCheckedChange = { form.deepContinuous = it })
+            Switch(checked = form.deepContinuous, onCheckedChange = null)
         }
     }
     item {
@@ -1490,13 +1493,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.slabContent(
             }
         }
         SlabKind.TWO_WAY -> item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.slDropPanel, role = Role.Switch, onValueChange = { form.slDropPanel = it }), verticalAlignment = Alignment.CenterVertically) {
                 AppText(AdvancedLocale.loc("\u2066Drop panel / \u2067إسقاط\u2069\u2069"), modifier = Modifier.weight(1f))
-                Switch(checked = form.slDropPanel, onCheckedChange = { form.slDropPanel = it })
+                Switch(checked = form.slDropPanel, onCheckedChange = null)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = form.slColCapital, role = Role.Switch, onValueChange = { form.slColCapital = it }), verticalAlignment = Alignment.CenterVertically) {
                 AppText(AdvancedLocale.loc("\u2066Column capital / \u2067تاج عمود\u2069\u2069"), modifier = Modifier.weight(1f))
-                Switch(checked = form.slColCapital, onCheckedChange = { form.slColCapital = it })
+                Switch(checked = form.slColCapital, onCheckedChange = null)
             }
         }
         SlabKind.FLAT_PLATE -> item {

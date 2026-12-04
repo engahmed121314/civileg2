@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.compose.components.localizedCheckName
 import com.civileg.app.ui.responsive.dimens
 
@@ -586,8 +589,11 @@ fun SlabScreen(
                     item {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Switch(checked = slabCrankOn, onCheckedChange = { slabCrankOn = it })
+                                Row(
+                                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = slabCrankOn, role = Role.Switch, onValueChange = { slabCrankOn = it }),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Switch(checked = slabCrankOn, onCheckedChange = null)
                                     Spacer(modifier = Modifier.width(10.dp))
                                     AppText(stringResource(R.string.slab_crank_toggle), fontWeight = FontWeight.Bold)
                                 }

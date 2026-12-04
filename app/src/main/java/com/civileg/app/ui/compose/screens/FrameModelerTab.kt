@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import android.content.Intent
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -1904,13 +1907,19 @@ private fun HingeDialog(
         title = { AppText(t("مفاصل العضو ${member.id}", "Member ${member.id} releases")) },
         text = {
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = releaseI, onCheckedChange = { releaseI = it })
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = releaseI, role = Role.Switch, onValueChange = { releaseI = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(checked = releaseI, onCheckedChange = null)
                     Spacer(Modifier.width(8.dp))
                     AppText(t("مفصل عند العقدة ${member.nodeI}", "Hinge at joint ${member.nodeI}"), fontSize = 12.sp)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = releaseJ, onCheckedChange = { releaseJ = it })
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = releaseJ, role = Role.Switch, onValueChange = { releaseJ = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(checked = releaseJ, onCheckedChange = null)
                     Spacer(Modifier.width(8.dp))
                     AppText(t("مفصل عند العقدة ${member.nodeJ}", "Hinge at joint ${member.nodeJ}"), fontSize = 12.sp)
                 }

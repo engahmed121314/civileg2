@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.annotation.StringRes
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -2150,14 +2153,18 @@ private fun DisciplineQcTab(
                             modifier = Modifier.fillMaxWidth()
                         )
                         QcFieldType.BOOL -> Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(
+                                value = (values[field.key] ?: "false").equals("true", true),
+                                role = Role.Switch,
+                                onValueChange = { values[field.key] = it.toString() }
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             AppText(stringResource(field.labelRes), style = MaterialTheme.typography.bodyMedium)
                             Switch(
                                 checked = (values[field.key] ?: "false").equals("true", true),
-                                onCheckedChange = { values[field.key] = it.toString() }
+                                onCheckedChange = null
                             )
                         }
                     }

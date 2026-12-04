@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -224,8 +227,11 @@ private fun DevelopmentLengthTab() {
             QInput(stringResource(R.string.qt_diameter_mm), d, { d = it })
             QInput(stringResource(R.string.qt_fc_fcu_mpa), fc, { fc = it })
             QInput(stringResource(R.string.qt_fy_mpa), fy, { fy = it })
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = top, onCheckedChange = { top = it })
+            Row(
+                modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = top, role = Role.Checkbox, onValueChange = { top = it }),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(checked = top, onCheckedChange = null)
                 AppText(stringResource(R.string.qt_top_bar))
             }
             AppButton(label = stringResource(R.string.qt_calculate), onClick = {

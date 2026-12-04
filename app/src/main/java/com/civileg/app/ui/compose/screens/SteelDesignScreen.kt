@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import android.content.Context
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.theme.AppFontSize
 import android.content.Intent
 import android.graphics.Bitmap
@@ -1612,13 +1615,14 @@ fun ConnectionDesignTab(viewModel: SteelViewModel) {
                                 }
                             }
                             Row(
+                                modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isDoubleShear, role = Role.Switch, onValueChange = { isDoubleShear = it }),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AppText(stringResource(R.string.steel_double_shear), fontWeight = FontWeight.Bold, fontSize = AppFontSize.Small, modifier = Modifier.weight(0.6f))
                                 Switch(
                                     checked = isDoubleShear,
-                                    onCheckedChange = { isDoubleShear = it },
+                                    onCheckedChange = null,
                                     modifier = Modifier.weight(0.4f)
                                 )
                             }
