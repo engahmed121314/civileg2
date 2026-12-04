@@ -223,7 +223,7 @@ class SBCStaircase : StaircaseDesign {
 
         var astRequired = rho * b * d
 
-        // SBC 304-CR-18 Table 7.6.1.1 (printed 48): As,min on the gross area Ag = b x h.
+        // SBC 304-CR-18 Table 7.6.1.1: As,min on the gross area Ag = b x h.
         // fy < 420: 0.0020 Ag; fy >= 420: greater of 0.0018 x 420 / fy and 0.0014, times Ag.
         val minSteelRatio = minSteelRatioFor(input.fy)
         val minSteelArea = minSteelRatio * b * waistThickness
@@ -258,7 +258,7 @@ class SBCStaircase : StaircaseDesign {
         }
 
         // Distribution bars are shrinkage and temperature steel: SBC 304-CR-18 7.6.4.1 sends one-way slabs to 24.4,
-        // Table 24.4.3.2 (printed 197): same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
+        // Table 24.4.3.2: same ratios as Table 7.6.1.1, on Ag. The earlier 20% of main steel is the
         // ECP 203 rule (6-2-1-3-2 item 7); no SBC clause supplies it, so it is not used.
         // Area is mm2 per metre of flight length; bars run across the width, spacing is along the flight.
         val distAreaFinal = distributionAreaPerM(input.fy, waistThickness)
@@ -455,7 +455,7 @@ class SBCStaircase : StaircaseDesign {
         return "Ø${barDia.toInt()} @ ${spacing.toInt()} mm c/c"
     }
 
-    /** SBC 304-CR-18 Table 7.6.1.1 (printed 48) / Table 24.4.3.2 (printed 197), checked on the page images. */
+    /** SBC 304-CR-18 Table 7.6.1.1 / Table 24.4.3.2, checked on the page images. */
     internal fun minSteelRatioFor(fy: Double): Double =
         if (fy < 420.0) SBC_MIN_STEEL_RATIO else max(0.0018 * 420.0 / fy, 0.0014)
 
@@ -464,7 +464,7 @@ class SBCStaircase : StaircaseDesign {
 
     /**
      * Distribution (shrinkage and temperature) bars, mm2 per metre of flight length, spacing along the flight.
-     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3 (printed 194).
+     * Spacing may not exceed the lesser of 4h and 300 mm: SBC 304-CR-18 24.4.3.3.
      * This differs from the ACI 318-14 translation (5h, 450), so the two engines carry their own limits.
      */
     internal fun selectDistBars(requiredAreaPerM: Double, hMm: Double): String {
