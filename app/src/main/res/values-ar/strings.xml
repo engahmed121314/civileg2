@@ -2723,9 +2723,7 @@
     <string name="st_cage_sp" formatted="false">تباعد قفص الكانات (مم)، اختياري، فارغ = غير محدد</string>
     <string name="st_no_model" formatted="false">لا يوجد نموذج تحليل لهذه الحالة. هذه ليست تصميمًا لهذه الحالة ولا تُعرض نتائج، والنتائج والرسم والكميات والحفظ وPDF غير متاحة.</string>
     <string name="st_flex_exceeds" formatted="false">فحص الانحناء يتجاوز حده</string>
-    <string name="st_flex_unavail" formatted="false">نسبة الانحناء غير متاحة</string>
     <string name="st_flex_within" formatted="false">فحص الانحناء ضمن حده</string>
-    <string name="st_flex_none" formatted="false">لا يوجد صف انحناء مُقيَّم، لذلك لا تُعرض نسبة</string>
     <string name="st_code_incomplete" formatted="false">قبول التصميم وفق الكود غير مكتمل</string>
     <string name="st_top_not_designed" formatted="false">تسليح البسطة والحديد العلوي غير مُصمَّمين</string>
     <string name="st_bbs_unavail" formatted="false">الحديد النهائي وجدول القص والثني غير متاحين: التثبيت والثنيات والوصلات والحديد العلوي وحديد البسطة غير محسومة</string>

@@ -419,6 +419,9 @@ fun StairScreen(
                 item {
                     // One measured flexure-row ratio (unclamped) or none. Never an approved/ideal reading while acceptance is incomplete.
                     val cardState = com.civileg.app.domain.calculations.base.flexureCardState(res.flexureRatio, res.codeAcceptanceComplete)
+                    // No card when there is no measured ratio: the only content would be a statement that
+                    // there is none, so the card is not drawn.
+                    if (cardState == com.civileg.app.domain.calculations.base.FlexureCardState.UNAVAILABLE) return@item
                     val ecoColor = when (cardState) {
                         com.civileg.app.domain.calculations.base.FlexureCardState.EXCEEDS_LIMIT -> Color.Red
                         com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> Color(0xFFEF6C00)
@@ -452,16 +455,14 @@ fun StairScreen(
                                             when (cardState) {
                                                 com.civileg.app.domain.calculations.base.FlexureCardState.EXCEEDS_LIMIT -> stringResource(R.string.st_flex_exceeds)
                                                 com.civileg.app.domain.calculations.base.FlexureCardState.PRELIMINARY -> stringResource(R.string.design_caution)
-                                                com.civileg.app.domain.calculations.base.FlexureCardState.UNAVAILABLE -> stringResource(R.string.st_flex_unavail)
-                                                com.civileg.app.domain.calculations.base.FlexureCardState.WITHIN_LIMIT -> stringResource(R.string.st_flex_within)
+                                                else -> stringResource(R.string.st_flex_within)
                                             },
                                             fontWeight = FontWeight.Bold,
                                             color = ecoColor
                                         )
                                     }
                                     AppText(
-                                        if (res.flexureRatio == null) stringResource(R.string.st_flex_none)
-                                        else "One flexure check (${res.flexureRatioBasis}), not an overall utilization or acceptance",
+                                        "One flexure check (${res.flexureRatioBasis}), not an overall utilization or acceptance",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
