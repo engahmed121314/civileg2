@@ -65,7 +65,7 @@ class StairCaseContractAllCodesTest {
     fun `declared continuity with landing dimensions is reported as not credited`() {
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true))
-            assertTrue(name, r.codeNotes.any { it.contains("NOT credited") })
+            assertTrue(name, r.codeNotes.any { it.contains("is not used in the analysis") })
         }
     }
 
@@ -91,7 +91,7 @@ class StairDeflectionTable731Test {
     fun `ACI and SBC report a sourced span-depth row and keep the not-computed note`() {
         for (lane in listOf<StaircaseDesign>(ACIStaircase(), SBCStaircase())) {
             val r = lane.designStaircase(StaircaseInput(span = 3.0, totalRise = 1.8, stairWidth = 1.2, waistThickness = 200.0, fcu = 25.0, fy = 420.0))
-            assertTrue(r.codeNotes.any { it.contains("Deflection check is not computed") })
+            assertTrue(r.codeNotes.any { it.contains("Deflection is not computed") })
             val sbc = true  // ACI and SBC both report a real pass/fail now
             assertEquals(20.0, check(lane, 200.0).limit, 1e-9)
             assertEquals(20.0 / (0.4 + 360.0 / 700.0), check(lane, 200.0, 360.0).limit, 1e-9)
