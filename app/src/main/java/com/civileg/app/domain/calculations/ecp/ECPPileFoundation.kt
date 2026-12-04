@@ -187,13 +187,23 @@ class ECPPileFoundation : PileFoundationDesign {
             lateralDemandPerPile / lateralResult.allowableLateralCapacity else 0.0
         // A failed bar check has no continuous demand/capacity ratio (the provided area is always >= the
         // required one); it reports 100% so a steel failure can never sit under a passing utilisation figure.
-        val steelUtil = if (pileReinforcement.isSafe) 0.0 else 1.0
+        // The pile steel check has a real ratio when the demand exceeds the maximum: demand / maximum area.
+        val steelUtil = if (pileReinforcement.isSafe) 0.0 else
+            maxOf(1.0, pileReinforcement.requiredLongitudinalArea / (MAX_LONGITUDINAL_RATIO * Math.PI * input.pileDiameter * input.pileDiameter / 4.0))
+        if (!pileReinforcement.isSafe) warnings.add(
+            "Pile longitudinal steel: the demand is %.0f mm2 (%.2f%% of the gross section) against the maximum ratio of %.1f%%; the pile cannot be reinforced within the limit, increase the pile diameter or the concrete strength".format(
+                pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0)
+        )
+        codeNotes.add("Pile longitudinal ratio limits: 0.6%% minimum and 4.0%% maximum of the gross section are the app's rules borrowed from the column limits (ECP 203-2025 6-4-7 (a), (b)); the code gives no pile percentage. The shaft is designed for the bending moment of %.1f kN.m, taken as the larger of the entered moment per pile and the maximum bending moment of the lateral-capacity model at its ULTIMATE lateral capacity (not the entered lateral load)".format(maxMomentOnPile))
 
         val utilizationRatio = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
         // printed minimum (pileSpacingBlocksSafety) for SAFE; anything else is NOT SAFE.
         val isSafe = utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
+            pileReinforcement.isSafe && !capResult.flexureOverReinforced &&
             !com.civileg.app.domain.pileSpacingBlocksSafety(input)
+        if (capResult.flexureOverReinforced && !capModelNA) warnings.add(
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.")
         val governingCheck = listOf(
             "axial capacity (load + dragload)" to axialUtil,
             "settlement" to settlementUtil,
@@ -424,6 +434,9 @@ class ECPPileFoundation : PileFoundationDesign {
         var beamShearStress = 0.0
         var beamShearOk = false
         var pilePunch: PileCapStatics.PilePunch? = null
+        var flexOver = false
+        var capFlexKx = 0.0
+        var capFlexKy = 0.0
         while (true) {
             d = capThickness - input.cover - 10.0  // effective depth
 
@@ -454,7 +467,18 @@ class ECPPileFoundation : PileFoundationDesign {
             }
             val pileOk = pilePunch?.ok ?: true
 
-            if ((punchingOk && beamShearOk && pileOk) || capThickness >= maxCapThickness) break
+            // Flexure limit (Eq 4-4 / Table 4-1): a section over the singly-reinforced limit needs more depth.
+            val muXk = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.X, colW / 2.0)
+            val muYk = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0)
+            val xLower = muXk >= muYk
+            val dXk = if (xLower) d else d - LAYER_OFFSET
+            val dYk = if (xLower) d - LAYER_OFFSET else d
+            val kBal = ECP2025Flexure.kLimit(input.fy)
+            capFlexKx = muXk * 1e6 / (input.fcu * capLength * dXk * dXk)
+            capFlexKy = muYk * 1e6 / (input.fcu * capWidth * dYk * dYk)
+            flexOver = capFlexKx > kBal || capFlexKy > kBal
+
+            if ((punchingOk && beamShearOk && pileOk && !flexOver) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
 
@@ -475,8 +499,12 @@ class ECPPileFoundation : PileFoundationDesign {
         val dX = if (xIsLower) d else d - LAYER_OFFSET
         val dY = if (xIsLower) d - LAYER_OFFSET else d
         notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
-        val reinfX = designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, warnings, "X")
-        val reinfY = designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, warnings, "Y")
+        // Over the limit at the thickness cap: no steel number (a clamped lever arm would print a design
+        // that does not exist); the warning gives the K values and the verdict fails.
+        val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
+        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, warnings, "X")
+        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, warnings, "Y")
+        if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
 
         // Use the larger reinforcement as flexural
         val flexuralReinf = if (reinfX.requiredArea >= reinfY.requiredArea) reinfX else reinfY
@@ -532,7 +560,8 @@ class ECPPileFoundation : PileFoundationDesign {
             notes = notes,
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
-            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0
+            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            flexureOverReinforced = flexOver
         )
     }
 
@@ -879,11 +908,13 @@ class ECPPileFoundation : PileFoundationDesign {
         // Minimum reinforcement: app value 0.5% Ag (not a located ECP clause)
         val asMin = MIN_LONGITUDINAL_RATIO * Ag
 
-        // Maximum reinforcement
+        // Maximum reinforcement: 4% of the gross section, the app's rule borrowed from the column maximum (6-4-7 (b))
         val asMax = MAX_LONGITUDINAL_RATIO * Ag
 
         // Final area
-        val asFinal = asRequired.coerceIn(asMin, asMax)
+        // The required area is the demand (floored at the minimum), never clamped to the maximum: a pile that
+        // needs more than the maximum ratio reports its demand and fails.
+        val asFinal = maxOf(asRequired, asMin)
 
         // Select longitudinal bars (minimum 6 for piles per ECP 203)
         val barDia = selectPileBarDiameter(asFinal, D)
@@ -902,7 +933,7 @@ class ECPPileFoundation : PileFoundationDesign {
         ).coerceAtLeast(100)
 
         val ratio = asProvided / Ag
-        val isSafe = asProvided >= asMin && ratio <= MAX_LONGITUDINAL_RATIO
+        val isSafe = asProvided >= asMin && asFinal <= asMax && ratio <= MAX_LONGITUDINAL_RATIO
 
         return PileReinforcementResult(
             longitudinalBars = nBars,
