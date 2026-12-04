@@ -55,8 +55,7 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                     kind = PlanElementKind.valueOf(row.kind),
                     typeId = row.typeId,
                     gridI = row.gridI,
-                    gridJ = row.gridJ,
-                    number = row.markNumber
+                    gridJ = row.gridJ
                 )
             }
             Load.Loaded(
@@ -67,8 +66,6 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                         columnTypes = types.columnTypes,
                         footingTypes = types.footingTypes,
                         nextId = stored.plan.nextElementId,
-                        columnMarkHighWater = stored.plan.columnMarkHighWater,
-                        footingMarkHighWater = stored.plan.footingMarkHighWater,
                         elements = elements
                     )
                 )
@@ -80,18 +77,22 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
 
     suspend fun save(projectId: Long, state: PlanState) {
         val snapshot = Plan2DPersistence.snapshotOf(state)
+        val marks = Plan2DPersistence.markNumbersOf(snapshot)
         val header = Plan2DEntity(
             projectId = projectId,
             gridXSpansJson = gson.toJson(snapshot.gridXSpansMm),
             gridYSpansJson = gson.toJson(snapshot.gridYSpansMm),
             typesJson = gson.toJson(Plan2DTypesPayload(snapshot.columnTypes, snapshot.footingTypes)),
             nextElementId = snapshot.nextId,
-            columnMarkHighWater = snapshot.columnMarkHighWater,
-            footingMarkHighWater = snapshot.footingMarkHighWater,
+            // The two high-water columns are NOT NULL in the fixed migration, but the model derives a mark
+            // from placement order, so the highest mark in use of a kind is simply how many of that kind are
+            // placed. They are written for the columns' sake and ignored on load.
+            columnMarkHighWater = snapshot.elements.count { it.kind == PlanElementKind.COLUMN },
+            footingMarkHighWater = snapshot.elements.count { it.kind == PlanElementKind.FOOTING },
             schemaVersion = SCHEMA_VERSION,
             updatedAt = System.currentTimeMillis()
         )
-        val elements = snapshot.elements.map { row ->
+        val elements = snapshot.elements.mapIndexed { i, row ->
             Plan2DElementEntity(
                 projectId = projectId,
                 elementId = row.elementId,
@@ -99,7 +100,7 @@ class Plan2DRepository @Inject constructor(private val dao: Plan2DDao) {
                 typeId = row.typeId,
                 gridI = row.gridI,
                 gridJ = row.gridJ,
-                markNumber = row.number
+                markNumber = marks[i]
             )
         }
         dao.save(header, elements)
