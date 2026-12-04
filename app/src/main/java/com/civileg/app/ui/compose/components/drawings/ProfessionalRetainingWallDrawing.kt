@@ -81,10 +81,10 @@ fun ProfessionalRetainingWallDrawing(
     InputGuard.positive("cover", cover)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: active Ka = tan²(45-φ/2), FS_ot ≥ 1.5, FS_sl ≥ 1.5
+    // ECP 203-2025: active Ka = tan²(45-φ/2), FS_ot ≥ 1.5, FS_sl ≥ 1.5
     // ACI 318-19:  Chapter 11 — cantilever retaining walls, factored earth pressure
     // SBC 304-2018: adopts ACI provisions with SBC load factors on earth loads
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = designCode.version  // DesignCode.version: names the family only, no edition claimed
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 

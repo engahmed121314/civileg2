@@ -62,7 +62,7 @@ fun ProfessionalPileDrawing(
     InputGuard.positive("cover", 75.0) // default cover for piles
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: pile capacity per ECP 202-2015, shaft resistance fs
+    // ECP 203-2025: pile capacity per ECP 202-2015, shaft resistance fs
     // ACI 318-19:  Chapter 18 — soil-structure interaction, φ = 0.70
     // SBC 304-2018: adopts ACI pile provisions with SBC SRS factors
     val codeLabel = foundationCodeTitle(designCode)  // edition the foundation engines cite on their steps

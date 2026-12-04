@@ -65,11 +65,11 @@ fun MomentShearForceDiagram(
     InputGuard.nonNegative("liveLoad", liveLoad)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: γ_f = 1.4D + 1.6L, moment coefficients per ECP
+    // ECP 203-2025: γ_f = 1.4D + 1.6L
     // ACI 318-19:  γ_f = 1.2D + 1.6L, moment coefficients per ACI
     // SBC 304-2018: γ_f = 1.2D + 1.6L (same as ACI)
     // Note: load factors are already applied via designCode.getDeadLoadFactor/getLiveLoadFactor
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = designCode.version  // DesignCode.version: names the family only, no edition claimed
 
     val txtBendingTitle = stringResource(R.string.msf_bending_title)
     val txtShearTitle = stringResource(R.string.msf_shear_title)

@@ -80,10 +80,10 @@ fun ProfessionalShearWallDrawing(
     InputGuard.positive("storyHeight", storyHeight)
 
     // ── Code-reference annotation ──────────────────────────────────────────
-    // ECP 203-2020: shear wall per ECP Chapter 8, boundary element per ECP
+    // ECP 203-2025: shear wall and boundary element provisions not assessed here (no clause pinned in the held text)
     // ACI 318-19:  Chapter 18 — special structural walls, φ = 0.75 (tension), 0.60 (shear)
     // SBC 304-2018: adopts ACI Chapter 18 with SBC ductility class requirements
-    val codeLabel = designCode.version  // e.g. "ECP 203-2020", "ACI 318-19", "SBC 304-2018"
+    val codeLabel = designCode.version  // DesignCode.version: names the family only, no edition claimed
 
     Canvas(
         modifier = modifier
