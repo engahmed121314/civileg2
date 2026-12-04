@@ -367,7 +367,10 @@ class ECPWallOpening : WallOpeningDesign {
         // وهذا أكثر تحفظاً من التركيبة؛ ويُشترط معه ρh ≥ ρv كما في Eq.4-56-g.
         val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34
         val innerWidth = b - 2.0 * cover
-        val legs = max(2, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)   // (ب): الأفرع لا تبعد أكثر من 250 مم
+        // البند 4-2-2-1-6 (ب): أربعة فروع على الأقل إذا كان عرض الكمرة 400 مم أو أكثر أو إذا زاد العرض على الارتفاع،
+        // والأفرع لا تبعد أكثر من 250 مم. "أو" هنا تعطي أفرعاً لا تقل عن القراءة الأخرى (الجانب الآمن).
+        val minLegs = if (b >= 400.0 || b > h) 4 else 2
+        val legs = max(minLegs, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)
         val sCalc = legs * area(sd) / (rho * b)
         val sMax = 200.0                                          // (و): كانات رأسية لا تتجاوز 200 مم
         val s = max(floorTo5(min(sCalc, sMax)), 0.0)
