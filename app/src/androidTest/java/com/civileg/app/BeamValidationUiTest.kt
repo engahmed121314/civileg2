@@ -33,6 +33,22 @@ class BeamValidationUiTest {
  private fun pdfText(f:File):String=com.itextpdf.kernel.pdf.PdfDocument(com.itextpdf.kernel.pdf.PdfReader(f.absolutePath)).use {d->
   (1..d.numberOfPages).joinToString("\n") {com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(d.getPage(it))}
  }.replace(Regex("\\s+")," ")
+ /** Evidence for a missing PDF: directory listing with sizes and file tails, button state, error text, app logcat. */
+ private fun diag(dir:File,before:Set<String>):String {
+  val sb=StringBuilder()
+  sb.append("documents=").append(dir.absolutePath).append("\n")
+  dir.listFiles().orEmpty().sortedBy {it.name}.forEach {f->
+   val tail=if(f.extension=="pdf" && f.name.startsWith("Beam_Report_")) runCatching {String(f.readBytes().takeLast(60).toByteArray(),Charsets.ISO_8859_1).replace(Regex("[^\\x20-\\x7e]"),".")}.getOrDefault("?") else ""
+   sb.append(f.name).append(" size=").append(f.length()).append(" new=").append(f.name !in before).append(" tail=").append(tail).append("\n")
+  }
+  val btn=rule.onAllNodesWithText(ar(R.string.pdf_report)).fetchSemanticsNodes()
+  sb.append("pdf_report nodes=").append(btn.size).append(" disabled=").append(btn.map {it.config.contains(SemanticsProperties.Disabled)}).append("\n")
+  sb.append("beam_pdf_error shown=").append(rule.onAllNodesWithText(ar(R.string.beam_pdf_error)).fetchSemanticsNodes().isNotEmpty()).append("\n")
+  sb.append("--- logcat ---\n").append(runCatching {
+   android.os.ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -t 800 -s EnglishPdfReporter:V ExportManager:V AndroidRuntime:E")).bufferedReader().readText().takeLast(6000)
+  }.getOrElse {"logcat unavailable: "+it}).append("\n")
+  return sb.toString()
+ }
  private fun reveal(m:SemanticsMatcher) {
   rule.onAllNodes(hasScrollAction())[0].performScrollToNode(m);rule.waitForIdle()
  }
@@ -83,7 +99,11 @@ class BeamValidationUiTest {
    reveal(hasText(ar(R.string.pdf_report)));rule.onNodeWithText(ar(R.string.pdf_report)).performClick()
    awaitNewBeamPdf(documents,before,60_000)
   } finally {InstrumentationRegistry.getInstrumentation().removeMonitor(viewer)}
-  val issued=checkNotNull(pdf) {"Incomplete-acceptance Beam issued no PDF within 60s"}
+  val issued=pdf ?: run {
+   val d=diag(documents,before)
+   runCatching {File(out,"pdf-status.txt").writeText("NO COMPLETED PDF within 60s\n"+d)}
+   throw AssertionError("Incomplete-acceptance Beam issued no completed PDF within 60s\n"+d.take(1500))
+  }
   val text=pdfText(issued)
   assertTrue("Beam PDF has no not-fully-checked status banner",text.contains("NOT FULLY CHECKED")||text.contains("also not assessed"))
   assertTrue("Beam PDF claims compliance while acceptance is incomplete",!text.contains("Design Complies with Code"))
