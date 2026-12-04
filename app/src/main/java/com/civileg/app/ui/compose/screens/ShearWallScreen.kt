@@ -422,7 +422,7 @@ fun ShearWallScreen(
                             DesignResultRow(stringResource(R.string.steel_weight),
                                 "${"%.1f".format(result.steelWeightPerStory)} kg")
                             if (result.unassessed.isNotEmpty()) {
-                                Text("Provisional: bar layout is not a verified design, do not use for BOQ",
+                                Text("Indicative bar layout, not designed bars",
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }

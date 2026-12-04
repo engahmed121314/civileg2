@@ -97,7 +97,7 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
         state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
-    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (PROVISIONAL: bar layout not verified, not a design quantity)")
+    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (indicative bar layout, not designed bars)")
     resultsMap["Utilization"] = if (res.utilizationRatio.isNaN()) "n/a" else "${(res.utilizationRatio * 100).toInt()}%"
     // Rows that exist for one code only are shown for that code only (the hu/bw thickness row is ECP-only in the engine).
     if (state.designCode == "ECP") {
