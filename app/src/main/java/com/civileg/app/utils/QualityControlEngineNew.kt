@@ -138,6 +138,14 @@ object QualityControlEngineNew {
 
         // Lateral capacity - Broms (short pile, cohesive soil).
         val lateralCapacity = maxOf(0.0, 9.0 * cu * diameterM * (pileLength - 1.5 * diameterM))
+        // QC-LAT-1: this row used to compare a single-pile ultimate against the TOTAL lateral load entered,
+        // with no factor of safety anywhere. The demand is now the entered load over the pile count, the
+        // same division the design page makes for its per-pile lateral demand, and the form's own factor of
+        // safety field is applied to the capacity, which is what the axial rows already do. The method and
+        // its citation are unchanged.
+        val lateralFs = if (safetyFactor > 0.0) safetyFactor else 1.0
+        val lateralDemandPerPile = lateralLoad / safePileCount
+        val allowableLateralPerPile = lateralCapacity / lateralFs
         // Simplified P-M interaction bound for the pile section.
         val momentCapacity = 0.25 * ultimateCapacity * diameterM
 
@@ -170,8 +178,9 @@ object QualityControlEngineNew {
                 capConcreteCover >= 75.0, "ACI 318-19 20.6"),
             GenericSafetyCheck("Group efficiency ≥ 0.7", groupEfficiency, 0.7, "-",
                 groupEfficiency >= 0.7, "AASHTO 10.7"),
-            GenericSafetyCheck("Lateral capacity ≥ lateral load", lateralCapacity, lateralLoad, "kN",
-                lateralCapacity >= lateralLoad, "Broms method"),
+            GenericSafetyCheck("Allowable lateral capacity per pile ≥ lateral load per pile",
+                allowableLateralPerPile, lateralDemandPerPile, "kN",
+                allowableLateralPerPile >= lateralDemandPerPile, "Broms method"),
             GenericSafetyCheck("Moment load ≤ 0.25 P_u d", momentLoad, momentCapacity, "kN·m",
                 momentLoad <= momentCapacity, "P-M interaction"),
             GenericSafetyCheck("Group pattern matches pile count", patternCount.toDouble(),
