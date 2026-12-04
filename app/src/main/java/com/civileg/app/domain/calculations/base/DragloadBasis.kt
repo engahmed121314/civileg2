@@ -74,15 +74,42 @@ fun clayDragloadUnitFrictionBasis(pileType: PileType, cu: Double): String =
  *   when the pile has no shaft above the tip for settling soil to act on.
  */
 fun dragloadDepthM(input: PileInput): Double? {
-    if (input.settlingLayerDepth <= 0.0) return null
+    val entered = input.settlingLayerDepth ?: return null   // not entered: a prompt, not a zero
+    if (entered <= 0.0) return 0.0                          // no compressible layer, a decision
     val shaftAboveTip = input.pileLength - input.embedmentDepth
-    if (shaftAboveTip <= 0.0) return null
-    return minOf(input.settlingLayerDepth, shaftAboveTip)
+    if (shaftAboveTip <= 0.0) return 0.0                    // nothing for settling soil to act on
+    return minOf(entered, shaftAboveTip)
+}
+
+/**
+ * PILE-NSF-6: the sentence a zero dragload needs when the zero was decided rather than computed. A sheet or
+ * a page that shows nothing where a dragload would go cannot be told apart from one that forgot to compute
+ * it, so the decision is printed. Returns null when the dragload is computed, when no depth was entered (a
+ * prompt covers that) and for a rock socket, which has no dragload for a different reason.
+ */
+fun settlingLayerDecisionNote(input: PileInput): String? {
+    if (input.soilType == com.civileg.app.domain.SoilType.ROCK) return null
+    val entered = input.settlingLayerDepth ?: return null
+    if (entered <= 0.0) {
+        return "Dragload zero by the entry on this page: no compressible layer above the shaft, so the " +
+            "design load carries no negative skin friction (0 entered for the settling-layer depth, not a " +
+            "missing input)"
+    }
+    val shaftAboveTip = input.pileLength - input.embedmentDepth
+    if (shaftAboveTip <= 0.0) {
+        return String.format(
+            Locale.US,
+            "Dragload zero: the pile has no shaft above the tip (pile length %.1f m, embedment %.1f m), so no settling soil acts on it and the entered settling-layer depth of %.2f m cannot apply",
+            input.pileLength, input.embedmentDepth, entered
+        )
+    }
+    return null
 }
 
 /** The sentence that says which depth the dragload used, and whether the entered depth was limited. */
 fun dragloadDepthBasis(input: PileInput, depthM: Double): String {
-    val entered = input.settlingLayerDepth
+    // Called only when the dragload is computed, so a depth was entered; the fallback keeps the type honest.
+    val entered = input.settlingLayerDepth ?: depthM
     val shaftAboveTip = input.pileLength - input.embedmentDepth
     return if (entered <= shaftAboveTip + 1e-9) {
         String.format(Locale.US, "the settling-layer depth entered, %.2f m from the pile head", depthM)

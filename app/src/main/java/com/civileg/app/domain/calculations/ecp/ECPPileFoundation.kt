@@ -231,6 +231,10 @@ class ECPPileFoundation : PileFoundationDesign {
             // does: no drawing renderer prints DrawingResultSummary.codeNotes, so the sheet shows the dragload
             // only inside its axial row.
             dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
+        } else {
+            // PILE-NSF-6: a zero dragload that was decided is said out loud; a missing depth is a prompt.
+            // One list only: the sheet prints warnings + codeNotes, so adding it to both would print it twice.
+            settlingLayerDecisionNote(input)?.let { warnings.add(it) }
         }
 
         return PileDesignResult(
@@ -793,6 +797,7 @@ class ECPPileFoundation : PileFoundationDesign {
         // PILE-NSF-5: the depth is entered on the page. It is not assumed here, and an empty field is not a
         // depth of zero: with no depth there is no dragload, and pileInputPrompts asks for it in words.
         val depthM = dragloadDepthM(input) ?: return null
+        if (depthM <= 0.0) return null
 
         val D = input.pileDiameter / 1000.0
         val perimeter = PI * D

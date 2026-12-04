@@ -658,7 +658,7 @@ fun PileFoundationScreen(
                             code = selectedCode,
                             soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
                             allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,
-                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull() ?: 0.0
+                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

@@ -148,6 +148,10 @@ class ACIPileFoundation : PileFoundationDesign {
             // The old warning read "reduces net capacity", which is not what this engine does: the dragload
             // is added to the per-pile design load below. The note now says what the code does, and with what.
             dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
+        } else {
+            // PILE-NSF-6: a zero dragload that was decided is said out loud; a missing depth is a prompt.
+            // One list only: the sheet prints warnings + codeNotes, so adding it to both would print it twice.
+            settlingLayerDecisionNote(input)?.let { warnings.add(it) }
         }
 
         // ── 6. Pile structural reinforcement ──────────────────────
@@ -689,6 +693,7 @@ class ACIPileFoundation : PileFoundationDesign {
         // water table no longer sets this depth, so it can no longer zero the dragload silently; it only
         // shapes sigma' below.
         val depthM = dragloadDepthM(input) ?: return null
+        if (depthM <= 0.0) return null
 
         val D = input.pileDiameter / 1000.0  // m
         val perimeter = PI * D

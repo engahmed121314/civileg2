@@ -83,7 +83,7 @@ class PileFoundationViewModel @Inject constructor(
         loadCase: com.civileg.app.domain.PileLoadCase = com.civileg.app.domain.PileLoadCase.NORMAL,
         soilModulusEsMpa: Double = 0.0,
         allowableSettlementMm: Double = 0.0,
-        settlingLayerDepth: Double = 0.0
+        settlingLayerDepth: Double? = null
     ) {
         viewModelScope.launch {
             _isLoading.value = true

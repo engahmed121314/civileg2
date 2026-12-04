@@ -25,9 +25,12 @@ data class PileInput(
     val waterTableDepth: Double = 5.0,      // m
     val embedmentDepth: Double = 1.5,       // m (into bearing layer)
     // PILE-NSF-5: the depth over which settling soil drags on the shaft, measured from the pile head.
-    // 0 = not entered: no dragload is computed and a plain prompt asks for it. The page never assumes this
-    // depth, and an empty field is not a depth of zero.
-    val settlingLayerDepth: Double = 0.0,   // m
+    // Three states, and they are not the same thing:
+    //   null  = not entered: no dragload is computed and a plain prompt asks for it;
+    //   0.0   = no compressible layer above the shaft, a decision the page prints in words;
+    //   > 0   = the depth the dragload acts over.
+    // The page never assumes this depth, and an empty field is not a depth of zero.
+    val settlingLayerDepth: Double? = null,  // m
     val safetyFactor: Double = 3.0,
     val pileGroupPattern: String = "2x2",
     val eccentricityX: Double = 0.0,        // m
@@ -283,11 +286,13 @@ fun pileSpacingBlocksSafety(input: PileInput): Boolean {
 fun pileInputPrompts(input: PileInput): List<String> {
     val out = mutableListOf<String>()
     if (input.soilType != SoilType.ROCK) {
-        // PILE-NSF-5: no depth, no dragload - said in words, never a printed zero.
-        if (input.settlingLayerDepth <= 0.0) {
+        // PILE-NSF-5: no depth, no dragload - said in words, never a printed zero. A typed 0 is a decision
+        // (no compressible layer above the shaft), not a missing answer, so it does not prompt.
+        if (input.settlingLayerDepth == null) {
             out.add(
-                "Enter the settling-layer depth (m) from the pile head: without it the dragload is not " +
-                    "computed, and the design load carries no negative skin friction"
+                "Enter the settling-layer depth (m) from the pile head, or 0 if there is no compressible " +
+                    "layer above the shaft: without it the dragload is not computed, and the design load " +
+                    "carries no negative skin friction"
             )
         }
         if (input.soilModulusEsMpa <= 0.0) {
