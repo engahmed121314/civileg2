@@ -416,3 +416,11 @@ what the page shows and do not reconcile it.
 | SL-07 | Table 4-9 lb in multiples of phi: 50 phi at fcu 30 deformed fy 400 tension; 55 phi at fcu 25 | 4-53 | Verified (primary) |
 | SL-08 | Figure 7-4-b-1 / 7-4-b-2 flat slab straight-bar lengths from the column face | 7-4 | Used from the drawing as printed; figure page not re-read in this pass |
 | SL-09 | Crank point L_clear/7 (edge), L_clear/5 (interior), 45 deg, half the bars alternating | n/a | Detailing convention confirmed by the owner, NOT a clause value |
+
+## Minimum-steel clause citation, ECP 203-2025 (recorded 2026-12-04)
+
+Third variant of this citation seen in one day; the form below is the one to use. The form "4-2-1-2-4" does not exist in the 2025 text: the flexure clause is 4-2-1-2 with lettered items.
+
+| ID | Clause / value | Printed page | Status |
+|---|---|---|---|
+| MS-01 | Clause 4-2-1-2-ح item 1: minimum steel, 1.3 x the calculated steel may be provided when it is below the minimum, capped at Eq 4-9; percentage floors 0.25% mild steel, 0.15% (fcu <= 30) to 0.18% (fcu >= 40) high-grade ribbed, on the actual concrete area | 4-10 | Read against the scan by QA (relayed by the owner of the queue); not re-read by the integrator who committed this row |
