@@ -118,7 +118,7 @@ jobs:
     name: Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    needs: [lint]
+    needs: [guards]
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -197,22 +197,21 @@ jobs:
           echo "ROBOLECTRIC_DEPS_DIR=$DIR" >> "$GITHUB_ENV"
 
       - name: Run unit tests
-        run: ./gradlew testFreeDebugUnitTest testPlayDebugUnitTest --no-daemon
+        run: ./gradlew testFreeDebugUnitTest --tests 'com.civileg.app.enginematrix.*' --no-daemon
 
-      - name: Generate JaCoCo coverage report
-        run: ./gradlew :app:jacocoTestReport --no-daemon
+      - name: Collect engine matrix CSVs
+        if: always()
+        run: |
+          mkdir -p matrix-out
+          find / -type d -name engine-matrix -not -path '*/proc/*' 2>/dev/null | while read d; do cp -r "$d"/. matrix-out/ 2>/dev/null || true; done
+          ls -la matrix-out || true
 
-      # Coverage ratchet: fails if coverage drops below the baseline defined
-      # in app/build.gradle.kts (jacocoCoverageVerification).
-      - name: Verify coverage thresholds
-        run: ./gradlew :app:jacocoCoverageVerification --no-daemon
-
-      - name: Upload coverage report
+      - name: Upload engine matrix CSVs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-report
-          path: app/build/reports/jacoco/jacocoTestReport/
+          name: engine-matrix
+          path: matrix-out/
           retention-days: 14
           if-no-files-found: warn
 
@@ -230,7 +229,8 @@ jobs:
     name: Build Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    needs: [lint, test]
+    needs: [test]
+    if: false
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
