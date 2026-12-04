@@ -2681,7 +2681,8 @@ class CalculatorEngine @Inject constructor(
     /**
      * Preliminary landing (بسطة) bottom steel: one-way strip simply supported over the declared landing length,
      * wu = 1.4*DL + 1.6*LL (the DL input already includes self weight and finishes; this is conservative against
-     * El-Leithy 2013 p.21 wsh = 1.4(ts*gc + FC) + 1.6 LL), M = wu*L^2/8, K-method flexure as in the flight (ECP 203-2025),
+     * a dead-load term reduced to self weight and finishes alone, 1.4(ts*gc + FC) + 1.6 LL), M = wu*L^2/8,
+     * K-method flexure as in the flight (ECP 203-2025),
      * minimum ratio max(0.6/fy, 0.15%). Returns "" when the landing is not declared or the code is not ECP.
      */
     private fun designLanding(code: DesignCode, lenMm: Double?, thkMm: Double?, dl: Double, ll: Double, fcu: Double, fy: Double): String {

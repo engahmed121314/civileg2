@@ -2029,7 +2029,7 @@ object ElementDxfDrawings {
         val y1 = totalRise + off * ny
         ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
         // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
-        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
+        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, clause 4-2-5 pending.
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
             val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
@@ -2160,7 +2160,7 @@ object ElementDxfDrawings {
                     x += sp
                 }
             }
-            // Top bars at both supports, extension L/4 (derived, code page pending).
+            // Top bars at both supports, extension L/4 (derived, clause not located).
             if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
                 val ext = runMm / 4.0
                 val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
