@@ -28,8 +28,16 @@ class ACIWaffleSlabDesign : WaffleSlabDesign {
     override fun designSolidHead(fcu: Double, fy: Double, solidHeadSize: Double, ribWidth: Double, columnSize: Double, axialLoad: Double, moment: Double, totalDepth: Double): WaffleSlabDesign.SolidHeadDesignResult =
         WaffleSlabDesign.SolidHeadDesignResult(RebarResult(0,0,0,0.0,0.0,0.0), checkPunchingShear(fcu,fy,solidHeadSize,columnSize,axialLoad,axialLoad,totalDepth), false)
 
-    override fun checkPunchingShear(fcu: Double, fy: Double, solidHeadSize: Double, columnSize: Double, axialLoad: Double, shear: Double, totalDepth: Double): WaffleSlabDesign.PunchingShearCheck =
-        WaffleSlabDesign.PunchingShearCheck(0.0,0.0,false,0.0)
+    override fun checkPunchingShear(fcu: Double, fy: Double, solidHeadSize: Double, columnSize: Double, axialLoad: Double, shear: Double, totalDepth: Double): WaffleSlabDesign.PunchingShearCheck {
+        // ACI 318 two-way shear as the app already evaluates it from SBC 304-CR-18, the same helper ECP calls with
+        // its own code. A zero ratio with the failure marker off read as a pass for a check that was never computed
+        // (the matrix run showed 0.0, marker false, against ECP's 2.0 with the marker on).
+        com.civileg.app.domain.calculations.InputGuard.positive("fcu", fcu)
+        com.civileg.app.domain.calculations.InputGuard.positive("solidHeadSize", solidHeadSize)
+        com.civileg.app.domain.calculations.InputGuard.positive("columnSize", columnSize)
+        com.civileg.app.domain.calculations.InputGuard.nonNegative("axialLoad", axialLoad)
+        return WaffleHeadCalc.punching(WaffleHeadCalc.Code.SBC_ACI, fcu, solidHeadSize, columnSize, totalDepth, maxOf(axialLoad, shear))
+    }
 
     override fun checkDeflection(span: Double, totalDepth: Double, ribWidth: Double, ribHeight: Double, fcu: Double, fy: Double, providedAs: Double, loadCombination: LoadCombination): FlatSlabDesign.DeflectionResult =
         FlatSlabDesign.DeflectionResult(immediate = 0.0, longTerm = 0.0, allowable = 0.0, isSafe = false, ratio = 0.0)
