@@ -7,13 +7,13 @@ import com.civileg.app.domain.calculations.base.ShearWallDesign
 import kotlin.math.*
 
 /**
- * ECP 203-2025 / ECP 201 Shear Wall Design Implementation
+ * ECP 203-2025 6-8-3 Shear Wall Design Implementation
  *
  * References:
  *  - ECP 203-2025 §6-8: Structural walls (general provisions)
  *  - ECP 203-2025 §4-2-1-2: Flexural design (K-method / strain compatibility)
  *  - ECP 203-2025 §4-2-4: Shear limit state
- *  - ECP 201 (Seismic): Special and ordinary wall requirements
+ *  - No ECP 201 text is held; the special and ordinary wall requirements are ECP 203-2025 6-8-3
  *  - Ties and confinement: no ECP 203-2025 clause located for walls; the spacing limits below are the app's
  *
  * Material safety factors: γc = 1.5, γs = 1.15
@@ -80,7 +80,7 @@ class ECPShearWall : ShearWallDesign {
         val safetyChecks = mutableListOf<ShearWallSafetyCheck>()
 
         codeNotes.add(CodeReference.ECP.SW_SHEAR)
-        codeNotes.add("ECP 203-2025 §6-8 / ECP 201: Shear Wall Design")
+        codeNotes.add("ECP 203-2025 §6-8: Shear Wall Design")
         codeNotes.add("Wall Type: ${input.wallType.displayName}")
         codeNotes.add("γc = $GAMMA_C, γs = $GAMMA_S")
 
@@ -131,7 +131,7 @@ class ECPShearWall : ShearWallDesign {
 
         // ── 4. Shear design ────────────────────────────────────────
         val (Vc, Vs) = calculateShearStrength(input)
-        val VnMax = maxWallShearKn(input)  // Eq 6-65 cap, ECP 203-2025 PDF
+        val VnMax = maxWallShearKn(input)  // Eq 6-65 cap
         val Vn = min(Vc + Vs, VnMax)
         val shearOk = input.shearForce <= Vn
         val shearUtilRatio = if (Vn > 0) input.shearForce / Vn else 2.0
@@ -439,7 +439,7 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 6-8-3-5 (Eq 6-65) replaces the former 0.24 formula:
         //  SPECIAL/COUPLED (ductile shear walls): Vc = 0.9 αc √(fcu/γc) bw d, Eq 6-65 concrete term.
         //  ORDINARY: no dedicated wall shear clause was read; the ch.4 beam rule with stirrups is used
-        //  (cracked qcu = 0.12 √(fcu/γc) x δc, Eq 4-30/4-31, PDF). UNVERIFIED applicability.
+        //  (cracked qcu = 0.12 √(fcu/γc) x δc, Eq 4-30/4-31). UNVERIFIED applicability.
         val vcStress = wallConcreteShearStress(input)
         val Vc = vcStress * bw * d / 1000.0  // kN
 
@@ -478,7 +478,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // 4. BOUNDARY ELEMENT DESIGN — ECP 201 / ECP 203
+    // 4. BOUNDARY ELEMENT DESIGN — ECP 203-2025 6-8-3-3-3
     // ══════════════════════════════════════════════════════════════════
 
     /**

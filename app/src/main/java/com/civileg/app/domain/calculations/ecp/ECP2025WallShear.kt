@@ -3,10 +3,10 @@ package com.civileg.app.domain.calculations.ecp
 import kotlin.math.sqrt
 
 /**
- * ECP 203-2025 wall shear stresses (scan PDF file-6f2d5588.pdf, read as images).
+ * ECP 203-2025 wall shear stresses.
  *  Eq 6-65: qumax = 0.9 ac sqrt(fcu/gc) + mu_st fy/gs <= 0.55 sqrt(fcu/gc)
  *   ac = 0.18 for hw/Lw <= 1.5; 0.133 for hw/Lw >= 2; linear between.
- *  6-8-3-5-c (PDF): concrete shear ignored in critical zones when axial compression under the
+ *  6-8-3-5-c: concrete shear ignored in critical zones when axial compression under the
  *   seismic combination is below 0.05 fcu Ac. Applied here to the whole wall (conservative), and the app's
  *   axial load is assumed to be that combination: UNVERIFIED.
  *  Ordinary walls: Eq 4-30/4-31, cracked qcu = 0.12 sqrt(fcu/gc), dc = 1+0.07 Pu/Ac <= 1.5.
