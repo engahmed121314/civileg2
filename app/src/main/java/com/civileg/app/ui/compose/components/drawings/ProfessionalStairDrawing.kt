@@ -138,14 +138,12 @@ fun ProfessionalStairDrawing(
     // ── Responsive config ──────────────────────────────────────────────────
     val cfg = drawingDimensionsConfig()
 
-    val dwgNetTitle = stringResource(R.string.st_dwg_net_title)
     val dwgMainFmt = stringResource(R.string.st_dwg_main)
     val dwgDistFmt = stringResource(R.string.st_dwg_dist)
     // The 10 phi end hook is the ECP 203-2025 Fig 4-24 rule (the design reference). No hook rule is verified for ACI or SBC,
     // so hooks are drawn and described only on ECP drawings.
     val hooksVerified = designCode == DesignCode.ECP
-    val dwgNotBars = stringResource(if (hooksVerified) R.string.st_dwg_not_bars else R.string.st_dwg_not_bars_nohook)
-    val dwgFinal = stringResource(R.string.st_dwg_final)
+    val dwgNotBars = stringResource(R.string.st_dwg_not_bars)
     val dwgFooterFmt = stringResource(R.string.st_dwg_footer)
     val dwgChecksFmt = stringResource(R.string.st_dwg_checks)
     Canvas(
@@ -282,11 +280,9 @@ fun ProfessionalStairDrawing(
             }
             val lri = "\u2066"
             val pdi = "\u2069"
-            line(dwgNetTitle)
             line(dwgMainFmt.format(quantityReview.main.count, lri + quantityReview.main.diameterMm + pdi, quantityReview.main.netFlightLengthMm.toInt()))
             line(dwgDistFmt.format(quantityReview.distribution.count, lri + quantityReview.distribution.diameterMm + pdi, quantityReview.distribution.netFlightLengthMm.toInt()))
-            line(dwgNotBars.format(quantityReview.main.diameterMm * 10, quantityReview.distribution.diameterMm * 10))
-            line(dwgFinal)
+            if (hooksVerified) line(dwgNotBars.format(quantityReview.main.diameterMm * 10, quantityReview.distribution.diameterMm * 10))
         } else drawReinforcementScheduleTable(
             cw = cw, ch = ch, tableTop = tableTop,
             nRisers = nRisers, nTreads = nTreads,

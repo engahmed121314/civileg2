@@ -310,7 +310,7 @@ fun ColumnScreen(
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (result.utilizationRatio > 1.0) stringResource(R.string.column_section_unsafe)
-                                            else if (result.utilizationRatio > 0.9) stringResource(R.string.design_caution)
+                                            else if (result.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (result.utilizationRatio > 0.4) stringResource(R.string.column_section_ideal)
                                             else stringResource(R.string.column_section_large),
                                             fontWeight = FontWeight.Bold,
@@ -726,7 +726,7 @@ private fun ColumnResultCard(result: CalculatorEngine.ColumnResult) {
                 Spacer(modifier = Modifier.width(8.dp))
                 AppText(
                     when (com.civileg.app.domain.calculations.column.ColumnStatus.of(result)) {
-                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> stringResource(R.string.column_preliminary_label)
+                        com.civileg.app.domain.calculations.column.ColumnStatus.PRELIMINARY -> ""
                         com.civileg.app.domain.calculations.column.ColumnStatus.SAFE -> stringResource(R.string.column_section_safe)
                         com.civileg.app.domain.calculations.column.ColumnStatus.FAIL -> stringResource(R.string.column_section_unsafe_label)
                     },
