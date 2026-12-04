@@ -1245,7 +1245,7 @@ private fun StairStepsArabic(res: CalculatorEngine.StairResult) {
         stringResource(R.string.sta_s2_title) to stringResource(R.string.sta_s2_body, "%.2f".format(java.util.Locale.US, res.wu)),
         stringResource(R.string.sta_s3_title) to stringResource(R.string.sta_s3_body, "%.1f".format(java.util.Locale.US, res.mu)),
         stringResource(R.string.sta_s4_title) to stringResource(R.string.sta_s4_body, res.reinforcement.barString),
-        stringResource(R.string.sta_s5_title) to stringResource(R.string.sta_s5_body, res.flightTopRebar.ifBlank { "-" }),
+        if (res.flightTopRebar.isNotBlank()) stringResource(R.string.sta_s5_title) to stringResource(R.string.sta_s5_body, res.flightTopRebar) else null,
         stringResource(R.string.sta_s6_title) to stringResource(R.string.sta_s6_body, res.distributionReinforcement.barString),
         if (res.landingRebar.isNotBlank()) stringResource(R.string.sta_s7_title) to stringResource(R.string.sta_s7_body, res.landingRebar) else null,
         stringResource(R.string.sta_s8_title) to String.format(java.util.Locale.ENGLISH, stringResource(R.string.sta_s8_body), passed, failed)  // ASCII digits like the rest of the page

@@ -2857,14 +2857,14 @@
     <string name="sta_s6_body">%1$s</string>
     <string name="sta_s7_title">Landing steel</string>
     <string name="sta_s7_body">%1$s</string>
-    <string name="sta_s8_title">Implemented checks</string>
+    <string name="sta_s8_title">Checks</string>
     <string name="sta_s8_body">Passed %1$d, failed %2$d.</string>
     <string name="st_dwg_main" formatted="false">Main: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_dist" formatted="false">Distribution: %1$d bars, dia %2$s, net length %3$d mm</string>
     <string name="st_dwg_not_bars" formatted="false">End hooks 90 deg, extension 10 dia (main %1$d mm, distribution %2$d mm, ECP 203-2025). Excludes bend arcs, laps, links</string>
     <string name="st_dwg_not_bars_nohook" formatted="false">Hooks, bend arcs, laps and links are not shown: no hook rule is verified for this code (main bar dia %1$d mm, distribution dia %2$d mm)</string>
-    <string name="st_dwg_footer" formatted="false">Stair | %1$s | review only | NTS</string>
-    <string name="st_dwg_checks" formatted="false">Implemented checks: %1$s, review required</string>
+    <string name="st_dwg_footer" formatted="false">Stair | %1$s | NTS</string>
+    <string name="st_dwg_checks" formatted="false">Checks: %1$s</string>
     <string name="col_eq_1" formatted="false">1. Pu = 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu applied</string>
     <string name="col_eq_1n" formatted="false">fy not above 420 N/mm2 (ECP 203-2025 Eq 4-12-a)</string>
     <string name="col_eq_1_na" formatted="false">1. The axial formula does not apply: e is above max(0.05 t, 20 mm)</string>
