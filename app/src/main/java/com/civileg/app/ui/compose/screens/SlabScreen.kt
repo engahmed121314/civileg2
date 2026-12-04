@@ -75,6 +75,7 @@ import com.civileg.app.ui.theme.onColorFor
 fun SlabScreen(
     viewModel: SlabViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -149,7 +150,7 @@ fun SlabScreen(
 
     var showSaveDialog by remember { mutableStateOf(false) }
     var pdfError by remember { mutableStateOf<String?>(null) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val defaultSlabName = stringResource(R.string.slab_default_name)
     var designName by remember { mutableStateOf(defaultSlabName) }
     val configuration = LocalConfiguration.current
@@ -1063,8 +1064,9 @@ fun SlabScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         result?.let { viewModel.saveSlab(pId, designName, it) }
                         showSaveDialog = false
                     }

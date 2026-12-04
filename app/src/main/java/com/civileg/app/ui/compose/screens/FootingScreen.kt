@@ -72,6 +72,7 @@ import com.civileg.app.ui.theme.onColorFor
 fun FootingScreen(
     viewModel: FootingViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {},
     onNavigateToStrap: () -> Unit = {},
     onNavigateToPile: () -> Unit = {},
@@ -102,17 +103,10 @@ fun FootingScreen(
     val screenHeightPx = (config.screenHeightDp * density.density).toInt()
 
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val footingDefaultName = stringResource(R.string.footing_default_name)
     var designName by remember { mutableStateOf(footingDefaultName) }
 
-    // Pre-select the first available project instead of saving against a hardcoded id.
-    LaunchedEffect(showSaveDialog, projects) {
-        if (showSaveDialog && projects.isNotEmpty() && projects.none { it.id == selectedProjectId }) {
-            selectedProjectId = projects.first().id
-        }
-    }
-    
     var selectedType by remember { mutableStateOf(CalculatorEngine.FootingType.ISOLATED) }
     var expandedType by remember { mutableStateOf(false) }
     var barDiameter by remember { mutableStateOf("16") }
@@ -905,7 +899,7 @@ fun FootingScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
-                    enabled = selectedProjectId != -1L,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
                         result?.let { viewModel.saveFooting(selectedProjectId, designName, it) }
                         showSaveDialog = false

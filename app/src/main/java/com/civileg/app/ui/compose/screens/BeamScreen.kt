@@ -81,6 +81,7 @@ private data class BeamDiagramInputSnapshot(
 fun BeamScreen(
     viewModel: BeamViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -107,7 +108,7 @@ fun BeamScreen(
     var pdfError by remember { mutableStateOf<String?>(null) }
     // ... existing state vars ...
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val beamDefaultName = stringResource(R.string.beam_default_name)
     var designName by remember { mutableStateOf(beamDefaultName) }
     
@@ -645,8 +646,9 @@ fun BeamScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         result?.let { viewModel.saveBeam(pId, designName, it) }
                         showSaveDialog = false
                     }
