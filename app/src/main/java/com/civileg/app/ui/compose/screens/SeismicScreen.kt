@@ -161,6 +161,9 @@ fun SeismicScreen(
     var reductionFactor by remember { mutableStateOf("5.0") }
     // Ct of T1 = Ct x H^0.75 (ECP 201; ECP 201-2012) - ECP only
     var selectedCt by remember { mutableDoubleStateOf(0.075) }
+    // ECP 203-2025 clause 2-8-6-2 detailing: when it is not confirmed, clause 2-8-6-1 computes the
+    // seismic loads with 85% of the R value. Unconfirmed by default.
+    var detailingMet by remember { mutableStateOf(false) }
 
     // ── SBC 301-CR-2018 inputs (Ss, S1, TL come from the code maps and stay blank until entered) ──
     var ssText by remember { mutableStateOf("") }
@@ -254,7 +257,12 @@ fun SeismicScreen(
             // ECP: engine carries the selected Ct; the plotted curve is the SAME design
             // spectrum Sd(T) the base shear comes from (ECP 201 Eq. 8-13), so the plot,
             // the result table and the drawing can never disagree.
-            val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201) ECPSeismic(ct = selectedCt, storeys = nFloors) else null
+            val ecpEngine = if (selectedCode == SeismicCodeOption.ECP_201)
+                ECPSeismic(ct = selectedCt, storeys = nFloors, meetsLimitedDuctilityDetailing = detailingMet)
+            else null
+            // The plotted curve uses the same R as the base shear: 85% of the entered value unless the
+            // clause 2-8-6-2 detailing is confirmed (ECP 203-2025 clause 2-8-6-1).
+            val ecpDesignR = if (detailingMet) R else 0.85 * R
             val activeDesigner: SeismicDesign = ecpEngine ?: designer
 
             val baseShearResult = activeDesigner.calculateBaseShear(
@@ -275,7 +283,7 @@ fun SeismicScreen(
                 if (ecpEngine != null) {
                     SpectrumValue(
                         spectralAcceleration = ecpEngine.designSpectrumSd(
-                            period, selectedZone, selectedSoil, I, R
+                            period, selectedZone, selectedSoil, I, ecpDesignR
                         ),
                         period = period,
                         dampingRatio = 0.05,
@@ -500,6 +508,30 @@ fun SeismicScreen(
                     ECP_CT_OPTIONS.first { it.first == selectedCt }.second,
                     ECP_CT_OPTIONS.map { it.second }
                 ) { selectedCt = ECP_CT_OPTIONS[it].first; result = null }
+            }
+
+            if (selectedCode == SeismicCodeOption.ECP_201) item {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AppText(
+                            stringResource(R.string.seismic_ecp_detailing_met),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = detailingMet,
+                            onCheckedChange = { detailingMet = it; result = null }
+                        )
+                    }
+                    AppText(
+                        stringResource(R.string.seismic_ecp_detailing_rule),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             if (selectedCode == SeismicCodeOption.SBC_301) {

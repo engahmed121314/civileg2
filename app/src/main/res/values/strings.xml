@@ -2566,6 +2566,8 @@
     <string name="seismic_drift_unverified">Preliminary estimate only. The drift value comes from an equivalent single-degree-of-freedom approximation and the limit is an unverified reference, not a code drift check. No pass or fail is stated.</string>
     <string name="seismic_drift_above_reference">The estimate is above this reference. A full structural analysis is needed.</string>
     <string name="seismic_ecp_ct">Ct (structural system, ECP 201)</string>
+    <string name="seismic_ecp_detailing_met">The frame meets the limited-ductility detailing of clause 2-8-6-2</string>
+    <string name="seismic_ecp_detailing_rule">When that detailing is not confirmed, R is taken as 85% of the value entered here and the spectrum and base shear are computed with it (clause 2-8-6-1).</string>
     <string name="seismic_sbc_ss">Ss (g)</string>
     <string name="seismic_sbc_s1">S1 (g)</string>
     <string name="seismic_sbc_tl">TL (s)</string>
