@@ -435,6 +435,15 @@ fun AppNavigation(
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
+                composable(AppScreen.BOQForProject.route) { e ->
+                    BOQScreen(
+                        projectId = e.arguments?.getString("projectId")?.toLongOrNull() ?: -1L,
+                        onNavigateToSummary = { id -> navController.navigate("project_summary/$id") },
+                        onNavigateToExecution = { id -> navController.navigate("execution_log/$id") },
+                        onNavigateToMasterBbs = { id -> navController.navigate("master_bbs/$id") },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
                 composable(AppScreen.WaterLevel.route) {
                     WaterLevelScreen(onNavigateBack = { navController.popBackStack() })
                 }
