@@ -12,11 +12,11 @@ object EcpMinSteel {
     /**
      * Percentage floors, ECP 203-2025 4-2-1-2-4-c item 1: 0.25% for ordinary mild
      * steel; for high-grade ribbed steel 0.15% at fcu <= 30 N/mm2 and 0.18% at fcu >= 40, linearly
-     * between. The steel class is taken from fy (<= 280 MPa = mild), which is the app's existing
-     * convention; the code distinguishes the steel type, not fy.
+     * between. The steel class is taken from fy (<= 240 MPa = the plain-bar grade of clause 2-5-2-1),
+     * which is the app's existing convention; the code distinguishes the steel type, not fy.
      */
     fun floorRatio(fcu: Double, fy: Double): Double =
-        if (fy <= 280.0) 0.0025
+        if (fy <= 240.0) 0.0025
         else 0.0015 + (0.0018 - 0.0015) * ((fcu - 30.0).coerceIn(0.0, 10.0) / 10.0)
 
     /**
