@@ -79,227 +79,231 @@ fun SoilStructureScreen(
             )
         }
     ) { padding ->
-        Column(
+        // One LazyColumn for inputs and results, as the other design pages do (strip, raft, tank).
+        // Results used to sit in a plain Column below a weight(1f) LazyColumn: with results shown the
+        // input list was squeezed toward zero height and the results could not be scrolled.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
         ) {
-            DesignSectionHeader(title = "بيانات الأساس والتربة")
-            AppText(
-                text = "ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                item {
-                    DesignInputField(value = foundationLengthMm, label = "طول الأساس (mm)", onValueChange = { foundationLengthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = foundationWidthMm, label = "عرض الأساس (mm)", onValueChange = { foundationWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = foundationThicknessMm, label = "سماكة الأساس (mm)", onValueChange = { foundationThicknessMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = columnLoadKN, label = "حمل العمود (kN)", onValueChange = { columnLoadKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = momentKNm, label = "العزم (kN.m)", onValueChange = { momentKNm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = soilBearingCapacityKpa, label = "سعة التربة المسموحة (kPa)", onValueChange = { soilBearingCapacityKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = soilUnitWeightKNm3, label = "الوزن النوعي للتربة (kN/m³)", onValueChange = { soilUnitWeightKNm3 = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = frictionAngleDeg, label = "زاوية الاحتكاك (درجة)", onValueChange = { frictionAngleDeg = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = fcu, label = "مقاومة الخرسانة fcu (MPa)", onValueChange = { fcu = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = fy, label = "إجهاد الخضوع fy (MPa)", onValueChange = { fy = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = columnWidthMm, label = "عرض العمود للرسم فقط (mm)", onValueChange = { columnWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = columnDepthMm, label = "عمق العمود للرسم فقط (mm)", onValueChange = { columnDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm)", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = cohesionKpa, label = "تماسك التربة c (kPa) - اختياري، للرسم فقط", onValueChange = { cohesionKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                }
-                item {
-                    DesignInputField(value = gwtDepthM, label = "عمق المياه الجوفية تحت سطح الأرض (m) - اختياري، للرسم فقط", onValueChange = { gwtDepthM = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            item {
+                Column {
+                    DesignSectionHeader(title = "بيانات الأساس والتربة")
+                    AppText(
+                        text = "ضغط التربة وفحص عدم الشد يُحسبان بالاتزان الستاتيكي مقابل الضغط المسموح الذي تدخله أنت. الكود المختار لا يغيّر هذه النتائج. أبعاد العمود والتماسك ومنسوب المياه الجوفية للرسم فقط.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                 }
             }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AppButton(
-                    label = "حساب",
-                    onClick = {
-                        if (!inputsValid) {
-                            viewModel.setInputError("أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية والتماسك والمياه الجوفية اختيارية).")
-                            return@AppButton
-                        }
-                        viewModel.calculate(
-                            foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                            foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                            foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                            columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                            momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                            soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                            soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
-                            frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                            fcu = fcu.toDoubleOrNull()!!,
-                            fy = fy.toDoubleOrNull()!!,
-                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                            horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
-                            code = selectedCode
+            item {
+                DesignInputField(value = foundationLengthMm, label = "طول الأساس (mm)", onValueChange = { foundationLengthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = foundationWidthMm, label = "عرض الأساس (mm)", onValueChange = { foundationWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = foundationThicknessMm, label = "سماكة الأساس (mm)", onValueChange = { foundationThicknessMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = columnLoadKN, label = "حمل العمود (kN)", onValueChange = { columnLoadKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = momentKNm, label = "العزم (kN.m)", onValueChange = { momentKNm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = soilBearingCapacityKpa, label = "سعة التربة المسموحة (kPa)", onValueChange = { soilBearingCapacityKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = soilUnitWeightKNm3, label = "الوزن النوعي للتربة (kN/m³)", onValueChange = { soilUnitWeightKNm3 = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = frictionAngleDeg, label = "زاوية الاحتكاك (درجة)", onValueChange = { frictionAngleDeg = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = fcu, label = "مقاومة الخرسانة fcu (MPa)", onValueChange = { fcu = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = fy, label = "إجهاد الخضوع fy (MPa)", onValueChange = { fy = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = horizontalForceKN, label = "القوة الأفقية H (kN) - اختياري، لفحص الانزلاق", onValueChange = { horizontalForceKN = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = columnWidthMm, label = "عرض العمود للرسم فقط (mm)", onValueChange = { columnWidthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = columnDepthMm, label = "عمق العمود للرسم فقط (mm)", onValueChange = { columnDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = embedmentDepthMm, label = "عمق الدفن (mm)", onValueChange = { embedmentDepthMm = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = cohesionKpa, label = "تماسك التربة c (kPa) - اختياري، للرسم فقط", onValueChange = { cohesionKpa = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                DesignInputField(value = gwtDepthM, label = "عمق المياه الجوفية تحت سطح الأرض (m) - اختياري، للرسم فقط", onValueChange = { gwtDepthM = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+            item {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppButton(
+                            label = "حساب",
+                            onClick = {
+                                if (!inputsValid) {
+                                    viewModel.setInputError("أدخل أرقامًا صحيحة في كل الحقول (العزم والقوة الأفقية والتماسك والمياه الجوفية اختيارية).")
+                                    return@AppButton
+                                }
+                                viewModel.calculate(
+                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
+                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
+                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
+                                    frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
+                                    fcu = fcu.toDoubleOrNull()!!,
+                                    fy = fy.toDoubleOrNull()!!,
+                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
+                                    horizontalForceKN = horizontalForceKN.toDoubleOrNull() ?: 0.0,
+                                    code = selectedCode
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                AppButton(
-                    label = "إعادة تعيين",
-                    onClick = { viewModel.reset() },
-                    modifier = Modifier.weight(1f),
-                    style = AppButtonStyle.Outline
-                )
-            }
-
-            if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-            }
-
-            error?.let { err ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    AppText(err, modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error)
-                }
-            }
-
-            uiState?.takeIf { inputsValid }?.let { res ->
-                val context = androidx.compose.ui.platform.LocalContext.current
-
-                AppButton(
-                    label = "تصدير تقرير PDF برو (3 قطاعات)",
-                    onClick = {
-                        viewModel.exportToPdf(
-                            context = context,
-                            foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                            foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                            foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                            columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                            momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                            soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                            soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
-                            frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
-                            embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
-                            cohesionKpa = cohesionKpa.toDoubleOrNull(),
-                            gwtDepthM = gwtDepthM.toDoubleOrNull()
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    fontWeight = FontWeight.Bold,
-                    icon = androidx.compose.material.icons.Icons.Default.PictureAsPdf,
-                    containerOverride = MaterialTheme.colorScheme.tertiary,
-                    contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
-                )
-
-                DesignSectionHeader(title = "الرسم الهندسي لتفاعل المنشأ مع التربة")
-
-                Card(
-                    modifier = Modifier.fillMaxWidth().height(350.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    ProfessionalSoilStructureDrawing(
-                        foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
-                        foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
-                        foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
-                        columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
-                        momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
-                        soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
-                        maxPressureKpa = res.bearing.maxPressureKpa,
-                        minPressureKpa = res.bearing.minPressureKpa,
-                        averagePressureKpa = res.bearing.averagePressureKpa,
-                        settlementMm = 0.0,
-                        overturningFS = res.stability.factorOfSafetyOverturning,
-                        slidingFS = res.stability.factorOfSafetySliding,
-                        bearingFS = res.stability.factorOfSafetyBearing,
-                        cover = 75.0,
-                        columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
-                        columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
-                        waterTableDepthM = gwtDepthM.toDoubleOrNull(),
-                        designCode = selectedCode,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                DesignSectionHeader(title = "النتيجة")
-
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    DesignResultRow(
-                        label = "النتيجة النهائية",
-                        value = res.verdict
-                    )
-                    DesignResultRow(
-                        label = "أقصى ضغط تربة",
-                        value = "${res.bearing.maxPressureKpa.toInt()} kPa"
-                    )
-                    DesignResultRow(
-                        label = "أقل ضغط تربة",
-                        value = "${res.bearing.minPressureKpa.toInt()} kPa"
-                    )
-                    DesignResultRow(
-                        label = "عامل الأمان الانقلاب",
-                        value = com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning)
-                    )
-                    if (!res.stability.factorOfSafetySliding.isInfinite()) {
-                        DesignResultRow(
-                            label = "عامل الأمان الانزلاق",
-                            value = "%.2f".format(res.stability.factorOfSafetySliding)
+                        AppButton(
+                            label = "إعادة تعيين",
+                            onClick = { viewModel.reset() },
+                            modifier = Modifier.weight(1f),
+                            style = AppButtonStyle.Outline
                         )
                     }
-                    DesignResultRow(
-                        label = "نسبة الضغط المسموح / الأقصى",
-                        value = "%.2f".format(res.stability.factorOfSafetyBearing)
-                    )
-                }
 
-                res.codeNotes.forEach { noteText ->
-                    AppText(noteText, style = MaterialTheme.typography.bodySmall)
-                }
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                    }
 
-                res.warnings.forEach { warningText ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    ) {
-                        AppText(warningText, modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    error?.let { err ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            AppText(err, modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+
+                    uiState?.takeIf { inputsValid }?.let { res ->
+                        val context = androidx.compose.ui.platform.LocalContext.current
+
+                        AppButton(
+                            label = "تصدير تقرير PDF برو (3 قطاعات)",
+                            onClick = {
+                                viewModel.exportToPdf(
+                                    context = context,
+                                    foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                                    foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                                    foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                                    columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
+                                    momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                                    soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
+                                    soilUnitWeightKNm3 = soilUnitWeightKNm3.toDoubleOrNull()!!,
+                                    frictionAngleDeg = frictionAngleDeg.toDoubleOrNull()!!,
+                                    embedmentDepthMm = embedmentDepthMm.toDoubleOrNull()!!,
+                                    cohesionKpa = cohesionKpa.toDoubleOrNull(),
+                                    gwtDepthM = gwtDepthM.toDoubleOrNull()
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            fontWeight = FontWeight.Bold,
+                            icon = androidx.compose.material.icons.Icons.Default.PictureAsPdf,
+                            containerOverride = MaterialTheme.colorScheme.tertiary,
+                            contentOverride = onColorFor(MaterialTheme.colorScheme.tertiary)
+                        )
+
+                        DesignSectionHeader(title = "الرسم الهندسي لتفاعل المنشأ مع التربة")
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth().height(350.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            ProfessionalSoilStructureDrawing(
+                                foundationLengthMm = foundationLengthMm.toDoubleOrNull()!!,
+                                foundationWidthMm = foundationWidthMm.toDoubleOrNull()!!,
+                                foundationThicknessMm = foundationThicknessMm.toDoubleOrNull()!!,
+                                columnLoadKN = columnLoadKN.toDoubleOrNull()!!,
+                                momentKNm = (momentKNm.toDoubleOrNull() ?: 0.0),
+                                soilBearingCapacityKpa = soilBearingCapacityKpa.toDoubleOrNull()!!,
+                                maxPressureKpa = res.bearing.maxPressureKpa,
+                                minPressureKpa = res.bearing.minPressureKpa,
+                                averagePressureKpa = res.bearing.averagePressureKpa,
+                                settlementMm = 0.0,
+                                overturningFS = res.stability.factorOfSafetyOverturning,
+                                slidingFS = res.stability.factorOfSafetySliding,
+                                bearingFS = res.stability.factorOfSafetyBearing,
+                                cover = 75.0,
+                                columnWidthMm = columnWidthMm.toDoubleOrNull()!!,
+                                columnDepthMm = columnDepthMm.toDoubleOrNull()!!,
+                                waterTableDepthM = gwtDepthM.toDoubleOrNull(),
+                                designCode = selectedCode,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        DesignSectionHeader(title = "النتيجة")
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            DesignResultRow(
+                                label = "النتيجة النهائية",
+                                value = res.verdict
+                            )
+                            DesignResultRow(
+                                label = "أقصى ضغط تربة",
+                                value = "${res.bearing.maxPressureKpa.toInt()} kPa"
+                            )
+                            DesignResultRow(
+                                label = "أقل ضغط تربة",
+                                value = "${res.bearing.minPressureKpa.toInt()} kPa"
+                            )
+                            DesignResultRow(
+                                label = "عامل الأمان الانقلاب",
+                                value = com.civileg.app.domain.calculations.soilstructure.SoilStructureCommonText.fs(res.stability.factorOfSafetyOverturning)
+                            )
+                            if (!res.stability.factorOfSafetySliding.isInfinite()) {
+                                DesignResultRow(
+                                    label = "عامل الأمان الانزلاق",
+                                    value = "%.2f".format(res.stability.factorOfSafetySliding)
+                                )
+                            }
+                            DesignResultRow(
+                                label = "نسبة الضغط المسموح / الأقصى",
+                                value = "%.2f".format(res.stability.factorOfSafetyBearing)
+                            )
+                        }
+
+                        res.codeNotes.forEach { noteText ->
+                            AppText(noteText, style = MaterialTheme.typography.bodySmall)
+                        }
+
+                        res.warnings.forEach { warningText ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                AppText(warningText, modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             }
