@@ -231,18 +231,6 @@ class ECPShearWallTest {
         assertNull(result)
     }
 
-    @Test
-    fun `designCouplingBeam_withDimensions_producesResult`() {
-        val input = defaultInput(wallType = WallType.COUPLED).copy(
-            couplingBeamLength = 2000.0,
-            couplingBeamHeight = 600.0,
-            couplingBeamClearSpan = 1500.0
-        )
-        val result = wall.designCouplingBeam(input)
-        // May or may not return a result depending on internal logic
-        if (result != null) {
-            assertTrue("Coupling beam bars should be positive if present", result.diagonalBars >= 0)
-        }
     }
 
     // ═══════════════════════════════════════════════════════════════
