@@ -97,7 +97,9 @@ internal fun shearWallPdfResults(state: ShearWallUiState, res: ShearWallResult):
         state.wallType == WallType.ORDINARY -> resultsMap["Boundary Element"] = "n/a (ordinary wall)"
     }
     resultsMap["Concrete/Story"] = "${"%.3f".format(res.concreteVolumePerStory)} m³"
-    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg" + (if (res.unassessed.isEmpty()) "" else " (indicative bar layout, not designed bars)")
+    // The engine lays out minimum steel; it never designs a bar schedule. The row says so every time, because
+    // that basis does not depend on which other inputs were left blank.
+    resultsMap["Steel/Story"] = "${"%.1f".format(res.steelWeightPerStory)} kg (indicative bar layout, not designed bars)"
     resultsMap["Utilization"] = if (res.utilizationRatio.isNaN()) "n/a" else "${(res.utilizationRatio * 100).toInt()}%"
     // Rows that exist for one code only are shown for that code only (the hu/bw thickness row is ECP-only in the engine).
     if (state.designCode == "ECP") {

@@ -58,6 +58,14 @@ class ShearWallPdfRowsTest {
         assertEquals("3000 mm", shearWallPdfInputs(st)["Clear storey height hu"])
     }
 
+    @Test fun steelRowStatesItsBasisWhateverIsLeftBlank() {
+        // The layout is minimum steel, never a designed schedule, so the row says so even with hu left blank.
+        val st = ShearWallUiState(designCode = "ECP", shearDepth = "3200")
+        val res = com.civileg.app.domain.calculations.ecp.ECPShearWall().designWall(ecpInput)
+        assertTrue(shearWallPdfResults(st, res)["Steel/Story"].orEmpty()
+            .endsWith("kg (indicative bar layout, not designed bars)"))
+    }
+
     @Test fun sbcAndAciHaveNoEcpOnlyRows() {
         for (code in listOf("SBC", "ACI")) {
             val st = ShearWallUiState(designCode = code)
