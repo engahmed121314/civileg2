@@ -3505,4 +3505,6 @@
     <string name="frame_governing_axial">القوة المحورية تحكمها: %1$s</string>
     <string name="frame_governing_differ">العزم والقص تحكمهما توافيق أحمال مختلفة.</string>
     <string name="frame_combo_special_check">(يتطلب فحصًا خاصًا معتمدًا)</string>
+    <string name="frame_column_not_designed">لا يُجرى تصميم الأعمدة في هذه الصفحة: العمود تحت قوة محورية وعزم يحتاج تصميمًا بتوافق الانفعالات (ECP 4-2-1-3) وهذا غير متاح في التطبيق بعد. القوى أدناه من التحليل. لا يُعرض تسليح ولا فحص أمان.</string>
+    <string name="frame_column_not_designed_drawing">لم يُجرَ تصميم العمود: القطاع فقط</string>
 </resources>
