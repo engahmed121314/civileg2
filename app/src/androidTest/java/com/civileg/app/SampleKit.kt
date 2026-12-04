@@ -23,7 +23,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val context: Context get() = instrumentation.targetContext
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
-    val failures = ArrayList<String>()
+    val failures: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
     /** Soft mode: failures.txt is still written but finish() does not throw, so a mismatch is published as evidence instead of failing the run. */
     var soft = false
     var lastDump: String = ""
@@ -34,7 +34,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         set(v) { field = v; hangDumped = false }
     /** Names of steps that finished, in order, so a hang report shows how far the test got. */
     val seenSteps = ArrayList<String>()
-    private var hangDumped = false
+    @Volatile private var hangDumped = false
+    /** Heartbeat for the watchdog: the last time the test thread made any progress. */
+    @Volatile private var lastProgressAt = System.currentTimeMillis()
+    /** True while a step body is running; the watchdog dumps only while a step is in flight. */
+    @Volatile private var stepActive = false
+    /** Set by finish() so the watchdog thread exits instead of outliving its class. */
+    @Volatile private var finished = false
+    @Volatile private var watchdogStarted = false
+    /** Set when an idle-synced action exhausts its bound: later actions retry with a short cap. */
+    @Volatile private var pageStuck = false
 
     private fun localized(l: Locale): Context {
         val c = Configuration(context.resources.configuration); c.setLocale(l)
@@ -90,7 +99,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         val state = target.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
         val isOn = state == androidx.compose.ui.state.ToggleableState.On
-        if (isOn != on) { target.performClick(); rule.waitForIdle() }
+        if (isOn != on) {
+            guarded("setChecked click", 15_000) { target.performClick() }
+            boundedIdle(15_000)
+        }
     }
 
     fun hideKeyboard() {
@@ -101,13 +113,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 view.clearFocus()
             }
         }
-        rule.waitForIdle()
+        boundedIdle(10_000)
     }
 
     /** After an export the viewer/chooser can cover the app; press Back until the compose hierarchy is there again. */
     fun heal() {
         if (runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes() }.getOrDefault(emptyList()).isEmpty())
-            runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+            guarded("heal back", 10_000) { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
     }
     /**
      * Test-delivery only, no assertion: after an export the share sheet of the previous case can still be the
@@ -119,10 +131,10 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         repeat(6) {
             val pkg = runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull()
             if (pkg == null || pkg == context.packageName) return
-            runCatching { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+            guarded("settleForeground back", 10_000) { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
             android.os.SystemClock.sleep(700)
         }
-        rule.waitForIdle()
+        boundedIdle(10_000)
     }
     @Volatile var last = ""
     fun scrollTo(m: SemanticsMatcher) {
@@ -133,43 +145,53 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         // the design hub, so a card above the viewport was never found).
         var dir = 1
         var prev: Set<String>? = null
-        rule.waitUntil(60000) {
+        // Manual deadline, not rule.waitUntil: waitUntil syncs on idle internally, so on a page
+        // that never idles its bound is never checked - run 47307099150 lost 12 minutes inside a
+        // single condition evaluation that way. Every idle-synced call below is guarded instead.
+        val deadline = System.currentTimeMillis() + 60_000
+        while (System.currentTimeMillis() < deadline) {
+            heartbeat()
             heal()
             if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
                 val n = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
                 for (i in 0 until n) {
-                    runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m) }
+                    guarded("performScrollToNode " + m.description, 20_000) {
+                        rule.onAllNodes(hasScrollAction())[i].performScrollToNode(m)
+                    }
                     if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) break
                 }
             }
-            if (rule.onAllNodes(m).fetchSemanticsNodes().isEmpty()) {
-                val now = screenTexts()
-                if (prev != null && now == prev) dir = -dir
-                prev = now
-                if (dir > 0) smallUp() else smallDown()
-                settle(200)
+            if (rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()) {
+                boundedIdle(30_000)
+                return
             }
-            rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
+            val now = screenTexts()
+            if (prev != null && now == prev) dir = -dir
+            prev = now
+            if (dir > 0) smallUp() else smallDown()
+            settle(200)
         }
-        rule.waitForIdle()
+        throw AssertionError("scrollTo timeout (60000ms) in " +
+            (currentStep ?: "?") + "/" + (currentCase ?: "?") + ": " + m.description)
     }
     /** Short downward swipe (30% of the viewport), the reverse of smallUp. */
-    fun smallDown() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeDown(startY = height * 0.35f, endY = height * 0.65f, durationMillis = 250) } } }
+    fun smallDown() { guarded("smallDown", 10_000) { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeDown(startY = height * 0.35f, endY = height * 0.65f, durationMillis = 250) } } }
     /** Short upward swipe (30% of the viewport) so LazyColumn items are never skipped between two reads. */
-    fun smallUp() { runCatching { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
+    fun smallUp() { guarded("smallUp", 10_000) { rule.onAllNodes(hasScrollAction())[0].performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } } }
     fun exists(m: SemanticsMatcher) = rule.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-    fun tap(m: SemanticsMatcher) { scrollTo(m); rule.onAllNodes(m)[0].performClick(); rule.waitForIdle() }
+    fun tap(m: SemanticsMatcher) { scrollTo(m); guarded("tap " + m.description, 15_000) { rule.onAllNodes(m)[0].performClick() }; boundedIdle(15_000) }
     fun tapClickable(m: SemanticsMatcher) {
         scrollTo(m)
         val merged = m and hasClickAction()
         when {
-            exists(merged) -> rule.onAllNodes(merged)[0].performClick()
+            exists(merged) -> guarded("tap " + m.description, 15_000) { rule.onAllNodes(merged)[0].performClick() }
             else -> {
                 val anc = hasClickAction() and hasAnyDescendant(m)
-                if (exists(anc)) rule.onAllNodes(anc).onLast().performClick() else rule.onAllNodes(m)[0].performClick()
+                if (exists(anc)) guarded("tap " + m.description, 15_000) { rule.onAllNodes(anc).onLast().performClick() }
+                else guarded("tap " + m.description, 15_000) { rule.onAllNodes(m)[0].performClick() }
             }
         }
-        rule.waitForIdle()
+        boundedIdle(15_000)
     }
     /** Waits until a node exists, scrolling down while waiting: LazyColumn only composes the visible items. */
     fun waitVisible(m: SemanticsMatcher, timeoutMs: Long = 30000) {
@@ -186,14 +208,64 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     /** Fixed settle for use inside bounded loops; never blocks longer than ms. */
     fun settle(ms: Long) { android.os.SystemClock.sleep(ms) }
 
+    /** Records progress and starts the watchdog on first use. */
+    private fun heartbeat() {
+        lastProgressAt = System.currentTimeMillis()
+        if (!watchdogStarted) {
+            watchdogStarted = true
+            val w = Thread {
+                while (!finished) {
+                    Thread.sleep(2000)
+                    // The dump fires from THIS thread, never the blocked one, so a stall anywhere -
+                    // even on a call site nobody wrapped - is recorded well before the JUnit backstop.
+                    if (stepActive && !hangDumped && System.currentTimeMillis() - lastProgressAt > 60_000) hangSnapshot()
+                }
+            }
+            w.isDaemon = true
+            w.name = "SampleKit-watchdog"
+            w.start()
+        }
+    }
+
     /**
-     * waitForIdle with a hard bound, for calls that must not hang a bounded loop. waitForIdle runs
-     * off-thread so a page that never idles cannot block the test thread; on timeout it records a
-     * failure naming the step, writes HANG-<step>.txt with the visible state and the steps seen so
-     * far, and the caller's own bound then fires. waitForIdle stays correct at the top level of a
-     * step; the bug was calling it inside loops that believed they were bounded.
+     * Runs an idle-synced action (every perform*, sendKeyDownUpSync, anything that waits on the app
+     * going idle) on a daemon worker with a hard bound, so a page that stops idling can never block
+     * the test thread. Run 47307099150 sat 12 minutes inside Espresso.onIdle under a single
+     * performScrollToNode; the JUnit backstop then orphaned the test thread and the orphaned rule
+     * poisoned the next two classes ("Callback has already been registered"). On timeout the step
+     * failure is recorded and the HANG dump fires; the worker stays parked on its latch and dies
+     * with the process, and because the test thread itself always finishes, the rule tears down
+     * cleanly and the next class starts unpolluted. Once a stall is seen, later calls retry with a
+     * 2s cap so the remaining cases fail fast but still pass if the page recovers.
+     */
+    private fun guarded(label: String, timeoutMs: Long, block: () -> Unit) {
+        heartbeat()
+        val latch = CountDownLatch(1)
+        val t = Thread {
+            runCatching { block() }
+            latch.countDown()
+        }
+        t.isDaemon = true
+        t.name = "SampleKit-action"
+        t.start()
+        val cap = if (pageStuck) minOf(timeoutMs, 2_000L) else timeoutMs
+        if (latch.await(cap, TimeUnit.MILLISECONDS)) { heartbeat(); return }
+        pageStuck = true
+        failures += "IDLE TIMEOUT " + (currentStep ?: "?") + "/" + (currentCase ?: "?") +
+            ": " + label + " blocked > " + cap + "ms (foreground " + foregroundPkg() + ")"
+        hangSnapshot()
+        heartbeat()
+    }
+
+    /**
+     * waitForIdle with a hard bound. waitForIdle runs off-thread so a page that never idles cannot
+     * block the test thread; on timeout it records a failure naming the step, writes HANG-<step>.txt
+     * with the visible state and the steps seen so far, and the caller's own bound then fires.
+     * Every waitForIdle in this class goes through here: run 47307099150 showed there is no safe
+     * unguarded idle call site, at the top level of a step included.
      */
     fun boundedIdle(timeoutMs: Long = 8000): Boolean {
+        heartbeat()
         val latch = CountDownLatch(1)
         val t = Thread {
             runCatching { rule.waitForIdle() }
@@ -201,18 +273,27 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         t.isDaemon = true
         t.start()
-        if (latch.await(timeoutMs, TimeUnit.MILLISECONDS)) return true
+        val cap = if (pageStuck) minOf(timeoutMs, 2_000L) else timeoutMs
+        if (latch.await(cap, TimeUnit.MILLISECONDS)) { heartbeat(); return true }
+        pageStuck = true
         failures += "IDLE TIMEOUT " + (currentStep ?: "?") + "/" + (currentCase ?: "?") +
-            ": page not idle after " + timeoutMs + "ms (foreground " + foregroundPkg() + ")"
+            ": page not idle after " + cap + "ms (foreground " + foregroundPkg() + ")"
         hangSnapshot()
+        heartbeat()
         return false
     }
 
     private fun foregroundPkg(): String =
         runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull() ?: "unknown"
 
-    /** Where the hang happened: steps seen, the visible text that is still readable, and a frame. */
-    private fun hangSnapshot() {
+    /**
+     * Where the hang happened: steps seen, the visible text that is still readable, a frame, and
+     * the main thread's own stack. The stack is what settles "app or harness" if a stall comes
+     * back: an app frame on top means the page code was running; parked in a binder call or in
+     * nativePollOnce means the main thread was waiting below the app. Fires from the watchdog
+     * thread when the test thread is the one that is stuck.
+     */
+    @Synchronized private fun hangSnapshot() {
         if (hangDumped) return
         hangDumped = true
         val tag = currentStep ?: "unknown"
@@ -222,10 +303,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 "step=" + tag + "\ncase=" + (currentCase ?: "?") +
                     "\nforeground=" + foregroundPkg() +
                     "\nstepsSeen=" + seenSteps.joinToString(",") +
-                    "\nlast=" + last + "\n--- visible text ---\n" +
-                    screenTexts().joinToString("\n"))
+                    "\nlast=" + last +
+                    "\n--- main thread stack ---\n" + mainThreadStack() +
+                    "\n--- visible text ---\n" +
+                    runCatching { screenTexts().joinToString("\n") }.getOrDefault("unavailable"))
         }
     }
+
+    private fun mainThreadStack(): String = runCatching {
+        android.os.Looper.getMainLooper().thread.stackTrace.take(50).joinToString("\n") { "  at " + it }
+    }.getOrDefault("unavailable")
     /**
      * Scrolls back to the top. A fixed fifteen swipes is not enough for the longest pages (flat slab
      * under ECP: form, steps, bar schedule, result cards, formula card), and once a dump ended with a
@@ -236,7 +323,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun toTop() {
         var last: Set<String>? = null
         for (i in 0 until 60) {
-            runCatching {
+            guarded("toTop swipe", 10_000) {
                 rule.onAllNodes(hasScrollAction())[0]
                     .performTouchInput { swipeDown(startY = height * 0.15f, endY = height * 0.85f, durationMillis = 200) }
             }
@@ -245,23 +332,35 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
             if (now == last) break
             last = now
         }
-        rule.waitForIdle()
+        boundedIdle(15_000)
     }
     fun setField(label: String, value: String) {
         val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label)))
         scrollTo(m)
-        rule.onAllNodes(m)[0].performTextReplacement(value)
-        rule.waitForIdle()
+        guarded("setField " + label, 15_000) { rule.onAllNodes(m)[0].performTextReplacement(value) }
+        boundedIdle(15_000)
     }
     fun clearField(label: String) {
-        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label))); scrollTo(m); rule.onAllNodes(m)[0].performTextClearance(); rule.waitForIdle()
+        val m = (L(label) and hasSetTextAction()) or (hasSetTextAction() and hasAnyDescendant(L(label))); scrollTo(m)
+        guarded("clearField " + label, 15_000) { rule.onAllNodes(m)[0].performTextClearance() }
+        boundedIdle(15_000)
     }
     /** Dropdown: tap the field by its label, then the option whose text contains `option`. */
     fun pick(label: String, option: String) {
-        val f = L(label); scrollTo(f); rule.onAllNodes(f)[0].performClick(); rule.waitForIdle()
-        rule.waitUntil(10000) { rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodes(hasText(option, substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        rule.waitForIdle()
+        val f = L(label); scrollTo(f)
+        guarded("pick field " + label, 15_000) { rule.onAllNodes(f)[0].performClick() }
+        boundedIdle(15_000)
+        val opt = hasText(option, substring = true) and hasClickAction()
+        // Manual deadline, not rule.waitUntil: waitUntil syncs on idle internally and its bound
+        // is never checked while blocked.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            heartbeat()
+            if (rule.onAllNodes(opt).fetchSemanticsNodes().isNotEmpty()) break
+            settle(200)
+        }
+        guarded("pick option " + option, 15_000) { rule.onAllNodes(opt).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+        boundedIdle(15_000)
     }
 
     fun shot(name: String) {
@@ -304,7 +403,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         }
         // One jump to the last item, then collect what is on screen: the tail must be in the dump
         // whatever the walk did in the middle.
-        runCatching {
+        guarded("dump jump to tail", 15_000) {
             rule.onAllNodes(hasScrollAction())[0]
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex) { it(5000) }
         }
@@ -383,23 +482,30 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     fun step(name: String, block: () -> Unit) {
         currentStep = name
         currentCase = name.substringBefore("-")
+        stepActive = true
+        heartbeat()
         try { block() } catch (t: Throwable) {
             failures += "STEP $name: ${t.javaClass.simpleName}: ${t.message?.take(300)} [last: ${last.take(200)}]"
             hangSnapshot()
             runCatching { shot("FAILED-$name") }
             runCatching { dump("FAILED-$name") }
         }
+        stepActive = false
         seenSteps += name
         boundedIdle(30_000)
     }
     fun finish() {
-        File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
-        if (failures.isNotEmpty() && !soft) throw AssertionError(failures.joinToString("\n"))
+        stepActive = false
+        finished = true
+        synchronized(failures) {
+            File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
+            if (failures.isNotEmpty() && !soft) throw AssertionError(failures.joinToString("\n"))
+        }
     }
     fun declineDonation() {
-        rule.waitForIdle()
+        boundedIdle(15_000)
         val m = R_("donation_decline")
-        if (exists(m)) rule.onAllNodes(m)[0].performClick()
+        if (exists(m)) guarded("declineDonation click", 15_000) { rule.onAllNodes(m)[0].performClick() }
     }
     fun open(homeStringName: String) {
         declineDonation()
@@ -413,13 +519,13 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 tapClickable(L(localized(Locale.ENGLISH).getString(res(homeStringName + "_sub")), substring = true))
             }
         }
-        rule.waitForIdle()
+        boundedIdle(30_000)
     }
     /** For pages whose card is on the Home tab and not in the Design Hub (the hub lists a fixed set of design pages). */
     fun openFromHome(homeStringName: String) {
         declineDonation()
         tap(R_("nav_home"))
         tap(R_(homeStringName))
-        rule.waitForIdle()
+        boundedIdle(30_000)
     }
 }
