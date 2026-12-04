@@ -114,10 +114,12 @@ object PostTensionedExporter {
                 "Shear Capacity", us.requiredShear, us.shearCapacity, "kN",
                 us.isShearSafe, "Ultimate limit state"
             ),
+            // Required steel against provided steel, both in mm2, so the two columns can be compared.
+            // The pass flag is unchanged (anchorageZone.isAdequate).
             SafetyCheck(
-                "Anchorage Zone", result.anchorageZone.burstingForce,
-                result.anchorageZone.burstingReinforcement, "mm²",
-                result.anchorageZone.isAdequate, "Bursting / spalling"
+                "Anchorage Zone", result.anchorageZone.burstingReinforcement,
+                result.anchorageZone.providedBurstingSteel, "mm²",
+                result.anchorageZone.isAdequate, "Bursting steel, required vs provided"
             ),
             SafetyCheck(
                 "Deflection", df.totalDeflection, df.allowableDeflection, "mm",

@@ -308,7 +308,13 @@ data class AnchorageZoneResult(
     val zoneLength: Double = 0.0,
     val isAdequate: Boolean = false,
     val notes: List<String> = emptyList()
-)
+) {
+    /** Provided bursting steel, mm2: legs x pi x dia^2 / 4 x zone length / spacing. Same expression as the engine's providedBurst. */
+    val providedBurstingSteel: Double
+        get() = if (stirrupSpacing > 0.0)
+            stirrupLegs * Math.PI * stirrupDiameter * stirrupDiameter / 4.0 * zoneLength / stirrupSpacing
+        else 0.0
+}
 
 /**
  * نتائج فحص الترخيم مع الإجهاد المسبق.
