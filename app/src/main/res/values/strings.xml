@@ -3504,4 +3504,6 @@
     <string name="frame_combo_special_check">(requires an approved special check)</string>
     <string name="frame_column_not_designed">Column design is not performed on this page: a column under axial force and bending needs a strain-compatibility design (ECP 4-2-1-3); use the Column page. Forces only here; no reinforcement and no safety check is shown.</string>
     <string name="frame_column_not_designed_drawing">Column design not performed: section only</string>
+    <string name="frame_concrete_pass_basis">CHECKS PASS (PRELIMINARY - beam flexure and shear from a first-order analysis; no second-order effects, no column design)</string>
+    <string name="frame_steel_pass_basis">CHECKS PASS (PRELIMINARY - steel code edition unverified)</string>
 </resources>
