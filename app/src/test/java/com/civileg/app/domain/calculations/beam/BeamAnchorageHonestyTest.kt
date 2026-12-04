@@ -23,7 +23,7 @@ class BeamAnchorageHonestyTest {
             assertEquals(com.civileg.app.domain.entities.StepStatus.WARNING, r.step.status)
             if (code == DesignCode.ECP) {
                 // The requirement pinned here is that the step names the edition. The engine targets ECP 203-2025, so that
-                // is the name it must carry; the label was "ECP 203-2020" before the edition label was unified.
+                // is the name it must carry.
                 assertTrue("ECP step must name the ECP 203-2025 edition: ${r.step.codeReference}", r.step.codeReference.contains("ECP 203-2025"))
                 assertTrue("ECP required length is at least the 300 mm minimum", r.required >= 300.0)
             } else {
