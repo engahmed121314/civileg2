@@ -58,6 +58,20 @@ private val toolsList = listOf(
     ToolItem(R.string.building_plan_title, R.string.home_site_layout_sub, Icons.Default.Architecture, Color(0xFFC2185B).copy(alpha = 0.12f), Color(0xFFC2185B), AppScreen.BuildingDesigner.route)
 )
 
+private val designQuickTools = listOf(
+    ToolItem(R.string.qt_tool_rebar_substitution_title, R.string.qt_tool_rebar_substitution_sub, Icons.Default.Repeat, Color(0xFF33691E).copy(alpha = 0.12f), Color(0xFF558B2F), AppScreen.RebarSubstitution.route),
+    ToolItem(R.string.qt_tool_concrete_batch_title, R.string.qt_tool_concrete_batch_sub, Icons.Default.Layers, Color(0xFF33691E).copy(alpha = 0.12f), Color(0xFF558B2F), AppScreen.ConcreteBatch.route),
+    ToolItem(R.string.qt_tool_pre_dimension_title, R.string.qt_tool_pre_dimension_sub, Icons.Default.AspectRatio, Color(0xFF33691E).copy(alpha = 0.12f), Color(0xFF558B2F), AppScreen.PreDimension.route)
+)
+
+private val siteQuickTools = listOf(
+    ToolItem(R.string.qt_tool_slope_level_title, R.string.qt_tool_slope_level_sub, Icons.Default.Height, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.SlopeLevel.route),
+    ToolItem(R.string.qt_tool_earthwork_title, R.string.qt_tool_earthwork_sub, Icons.Default.Terrain, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.Earthwork.route),
+    ToolItem(R.string.qt_tool_formwork_title, R.string.qt_tool_formwork_sub, Icons.Default.Widgets, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.Formwork.route),
+    ToolItem(R.string.qt_tool_masonry_title, R.string.qt_tool_masonry_sub, Icons.Default.ViewModule, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.Masonry.route),
+    ToolItem(R.string.qt_tool_plaster_paint_title, R.string.qt_tool_plaster_paint_sub, Icons.Default.FormatPaint, Color(0xFF0D47A1).copy(alpha = 0.12f), Color(0xFF1565C0), AppScreen.PlasterPaint.route)
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsHubScreen(
@@ -99,6 +113,29 @@ fun ToolsHubScreen(
             }
 
             items(toolsList) { tool ->
+                ToolHubCard(tool = tool, onClick = { onNavigateTo(tool.route) })
+            }
+
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                AppText(
+                    stringResource(R.string.qt_group_design_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                )
+            }
+            items(designQuickTools) { tool ->
+                ToolHubCard(tool = tool, onClick = { onNavigateTo(tool.route) })
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                AppText(
+                    stringResource(R.string.qt_group_site_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                )
+            }
+            items(siteQuickTools) { tool ->
                 ToolHubCard(tool = tool, onClick = { onNavigateTo(tool.route) })
             }
 
