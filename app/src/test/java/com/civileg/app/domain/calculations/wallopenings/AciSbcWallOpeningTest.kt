@@ -171,4 +171,42 @@ class AciSbcWallOpeningTest {
         // asVFace = 0.0025*300*1000/2 = 375 mm2/m -> floor5(78.54e3/375) = 205
         assertEquals(205.0, r.lintel!!.verticalMeshSpacingMm, 0.5)
     }
+
+    // Anchorage into the piers has no sourced check on the ACI/SBC lanes: it must be stated as not assessed, and the verdict stays as computed.
+    @Test
+    fun aci_and_sbc_stateThatAnchorageIsNotAssessed() {
+        listOf(ACIWallOpening(), SBCWallOpening()).forEach { lane ->
+            val r = lane.design(inputs())
+            assertEquals(WallOpeningDesign.Status.PASS, r.status)
+            assertTrue(r.warnings.any { it.contains("Anchorage of the lintel bars") && it.contains("not assessed") })
+        }
+    }
+
+    // Each warning carries a kind, set where it is added. A FAIL must not turn a disclosure into a failed row.
+    @Test
+    fun warningKinds_deepBeamFail_failureThenNotAssessedDisclosure() {
+        val r = ACIWallOpening().design(
+            inputs(openingWidthMm = 1500.0, openingHeightMm = 1000.0, openingFromBaseMm = 1000.0,
+                wallLengthMm = 5000.0, loadAboveOpeningKNm = 2000.0)
+        )
+        assertEquals(WallOpeningDesign.Status.FAIL, r.status)
+        assertEquals(r.warnings.size, r.warningKinds.size)
+        val vuRow = r.warnings.indexOfFirst { it.startsWith("Vu = ") }
+        val deepRow = r.warnings.indexOfFirst { it.startsWith("Lintel is a deep beam") }
+        assertEquals(WallOpeningDesign.WarningKind.FAILURE, r.warningKinds[vuRow])
+        assertEquals(WallOpeningDesign.WarningKind.NOT_ASSESSED, r.warningKinds[deepRow])
+    }
+
+    @Test
+    fun warningKinds_beamLaneFail_anchorageStaysNotAssessed() {
+        listOf(ACIWallOpening(), SBCWallOpening()).forEach { lane ->
+            val r = lane.design(inputs(loadAboveOpeningKNm = 5000.0))
+            assertEquals(WallOpeningDesign.Status.FAIL, r.status)
+            assertEquals(r.warnings.size, r.warningKinds.size)
+            val anchorage = r.warnings.indexOfFirst { it.startsWith("Anchorage of the lintel bars") }
+            assertEquals(WallOpeningDesign.WarningKind.NOT_ASSESSED, r.warningKinds[anchorage])
+            assertTrue("a real failure reason must be tagged FAILURE",
+                r.warningKinds.contains(WallOpeningDesign.WarningKind.FAILURE))
+        }
+    }
 }

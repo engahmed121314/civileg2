@@ -43,6 +43,13 @@ interface WallOpeningDesign {
     /** الحكم الوحيد للصفحة: ناجح / فاشل / غير مُقيّم (لا يوجد حكمان معاً). */
     enum class Status { PASS, FAIL, NOT_ASSESSED }
 
+    /**
+     * What a warning line is, set where the engine adds it. FAILURE: a check ran and failed. NOT_ASSESSED: a check or
+     * design step that was not performed (a limitation, not a result). INFO: a statement that is neither.
+     * Consumers map by this kind, never by matching text.
+     */
+    enum class WarningKind { FAILURE, NOT_ASSESSED, INFO }
+
     data class Result(
         val openingReinforcement: ReinforcementResult,    // تسليح حول الفتحة
         val headerBeamReinforcement: ReinforcementResult, // تسليح الكمر العلوي فوق الفتحة
@@ -51,11 +58,20 @@ interface WallOpeningDesign {
         val maxStressMpa: Double = 0.0,                   // مهمل: فحص الإجهاد حُذف (لا مصدر كودي)
         val status: Status,
         val warnings: List<String> = emptyList(),
+        /** Parallel to [warnings] (same size) where the engine supplies it (ACI/SBC and ECP both do); empty where it does not, and a missing kind reads as NOT_ASSESSED. */
+        val warningKinds: List<WarningKind> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         val calculationSteps: List<String> = emptyList(),
         /** تفاصيل تصميم الكمرة العلوية والتسليح (تملؤها محركات ECP فقط حالياً). */
         val lintel: LintelDetail? = null
     ) {
+        /**
+         * Kind of warning i. The engine's own kind always wins. With none, a FAIL result reads as FAILURE (fail loud:
+         * never understate a failed page) and any other status reads as NOT_ASSESSED (never a failure nobody claimed).
+         */
+        fun warningKindAt(i: Int): WarningKind =
+            warningKinds.getOrNull(i) ?: if (status == Status.FAIL) WarningKind.FAILURE else WarningKind.NOT_ASSESSED
+
         /** اختصار توافقي: آمن فقط عندما يكون الحكم PASS صراحة. */
         val isSafe: Boolean get() = status == Status.PASS
     }

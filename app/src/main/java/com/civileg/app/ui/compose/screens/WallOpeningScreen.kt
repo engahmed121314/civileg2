@@ -274,6 +274,11 @@ fun WallOpeningScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                AppText(
+                    text = stringResource(R.string.wo_load_basis_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             item {
@@ -413,21 +418,42 @@ fun WallOpeningScreen(
                     }
                 }
 
-                res.warnings.forEach { warningText ->
+                // Each warning is drawn by the kind the engine gave it, with a label, so a person can tell
+                // "this check failed" from "this check was not performed" from a plain note. Only FAILURE is red.
+                res.warnings.forEachIndexed { i, warningText ->
+                    val kind = res.warningKindAt(i)
+                    val failedKind = kind == WallOpeningDesign.WarningKind.FAILURE
+                    val labelRes = when (kind) {
+                        WallOpeningDesign.WarningKind.FAILURE -> R.string.wo_warning_failed
+                        WallOpeningDesign.WarningKind.NOT_ASSESSED -> R.string.wo_warning_not_assessed
+                        WallOpeningDesign.WarningKind.INFO -> R.string.wo_warning_info
+                    }
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                                containerColor = if (failedKind)
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                                else
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
-                            AppText(
-                                text = warningText,
-                                modifier = Modifier.padding(12.dp),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                AppText(
+                                    text = stringResource(labelRes),
+                                    color = if (failedKind) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onTertiaryContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                AppText(
+                                    text = warningText,
+                                    color = if (failedKind) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onTertiaryContainer,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
                 }
