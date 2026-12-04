@@ -42,4 +42,41 @@ class ECPBeam2025FlexureTest {
     @Test fun `old limit is no longer the single reinforcement limit`() {
         assertTrue(ECPBeam.kMax(360.0) < 0.15)
     }
+
+    @Test fun `K at a table grade is the table's Rmax over gamma_c, not the derivation`() {
+        // The derivation is not the printed number: it gives 240 -> 0.2144, 350 -> 0.1978, 500 -> 0.1764, 600 -> 0.1652,
+        // all above the table row, so K at those grades was 0.142933 / 0.131856 / 0.117620 / 0.110116 before the cap.
+        assertEquals(0.214 / 1.5, ECPBeam.kMax(240.0), 1e-9)
+        assertEquals(0.196 / 1.5, ECPBeam.kMax(350.0), 1e-9)
+        assertEquals(0.176 / 1.5, ECPBeam.kMax(500.0), 1e-9)
+        assertEquals(0.165 / 1.5, ECPBeam.kMax(600.0), 1e-9)
+    }
+
+    @Test fun `no grade prints an Rmax above its table row`() {
+        val rmax = mapOf(240.0 to 0.214, 350.0 to 0.196, 400.0 to 0.189, 420.0 to 0.186, 500.0 to 0.176, 600.0 to 0.165, 700.0 to 0.155)
+        for ((fy, r) in rmax) assertTrue("fy $fy: Rmax ${ECPBeam.rMax(fy)} is above the table's $r", ECPBeam.rMax(fy) <= r + 1e-12)
+    }
+
+    @Test fun `grades whose derivation is already below the table do not move`() {
+        // 400 derives 0.18730, 420 0.18372 and 700 0.15353, all under their row, so the cap leaves them where they were.
+        assertEquals(0.18730, ECPBeam.rMax(400.0), 1e-4)
+        assertEquals(0.18372, ECPBeam.rMax(420.0), 1e-4)
+        assertEquals(0.15353, ECPBeam.rMax(700.0), 1e-4)
+    }
+
+    @Test fun `grades between table rows keep the derived Rmax`() {
+        // fy 360 sits between the 350 and 400 rows and is not tabulated, so nothing is capped there.
+        assertEquals(0.1305, ECPBeam.kMax(360.0), 5e-4)
+        assertTrue(ECPBeam.rMax(360.0) > 0.194)
+    }
+
+    @Test fun `mu_max is capped by the table where the derivation lands above it`() {
+        // the derived coefficient at fy 350 is 5.2834e-4 fcu against the table's 5.23e-4, at fy 500 3.2053e-4
+        // against 3.19e-4 and at fy 600 2.4656e-4 against 2.46e-4; mu_max sets As,max, which is part of isSafe.
+        assertEquals(5.23e-4 * 25.0, ECPBeam.muMax(25.0, 350.0), 1e-12)
+        assertEquals(3.19e-4 * 25.0, ECPBeam.muMax(25.0, 500.0), 1e-12)
+        assertEquals(2.46e-4 * 25.0, ECPBeam.muMax(25.0, 600.0), 1e-12)
+        // fy 420 derives below its row, so the cap leaves it alone
+        assertTrue(ECPBeam.muMax(25.0, 420.0) < 4.08e-4 * 25.0)
+    }
 }
