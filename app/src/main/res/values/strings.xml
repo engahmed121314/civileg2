@@ -544,7 +544,7 @@
     <string name="save_design_in_project">Save in Project Vault</string>
     <string name="select_project">Select Project</string>
     <string name="no_projects_available">No Projects Available</string>
-    <string name="safe_check">Check passes (PRELIMINARY)</string>
+    <string name="safe_check">Check passes</string>
     <string name="unsafe_check">Check fails ✗</string>
     <string name="safety_checks">Safety Checks</string>
     <string name="status">Status</string>
@@ -1247,7 +1247,6 @@
     <string name="view_perspective">3D Perspective</string>
     <string name="column_name_hint">Column Name</string>
     <string name="column_section_safe">Section is Safe</string>
-    <string name="column_preliminary_label">Preliminary: moment capacity not fully checked for the actual bar layout</string>
     <string name="column_section_unsafe_label">Unsafe Status</string>
     <string name="column_provided_reinforcement">Provided Reinforcement</string>
     <string name="column_reinforcement_ratio">Reinforcement Ratio</string>
@@ -1358,7 +1357,7 @@
     <string name="footing_design_now">Design Footing Now</string>
     <string name="slab_results">Design Results</string>
     <string name="footing_safe_economical">Safe &amp; Economical</string>
-    <string name="footing_safe_review">Preliminary - listed checks passed, not a full assessment</string>
+    <string name="footing_safe_review">Listed checks passed</string>
     <string name="footing_unsafe_review">UNSAFE - one or more checks failed, review design</string>
     <string name="footing_dims">Foundation Dims</string>
     <string name="footing_thickness_label2">Thickness (t) mm</string>
@@ -3109,7 +3108,7 @@
     <string name="qtd_force">Force</string>
     <string name="qtd_stress">Stress</string>
     <string name="qtd_moment">Moment</string>
-    <string name="qt_area_pass">Passes (preliminary)</string>
+    <string name="qt_area_pass">Passes</string>
     <string name="qt_area_fail">Fails</string>
     <string name="sc_detailed_results">Detailed Results</string>
     <string name="sc_design_equations">Design Equations</string>

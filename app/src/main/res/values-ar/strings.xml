@@ -541,7 +541,7 @@
     <string name="save_design_in_project">حفظ في خزنة المشاريع</string>
     <string name="select_project">اختر المشروع</string>
     <string name="no_projects_available">لا توجد مشاريع متاحة</string>
-    <string name="safe_check">اجتاز الفحص (أولي)</string>
+    <string name="safe_check">اجتاز الفحص</string>
     <string name="unsafe_check">لم يجتز الفحص ✗</string>
     <string name="safety_checks">فحوصات الأمان</string>
     <string name="status">الحالة</string>
@@ -1242,7 +1242,6 @@
     <string name="view_perspective">منظور ثلاثي الأبعاد</string>
     <string name="column_name_hint">اسم العمود</string>
     <string name="column_section_safe">القطاع آمن</string>
-    <string name="column_preliminary_label">نتيجة أولية: لم يكتمل التحقق من قدرة العزم لتوزيع الأسياخ الفعلي</string>
     <string name="column_section_unsafe_label">حالة غير آمنة</string>
     <string name="column_provided_reinforcement">التسليح الموفر</string>
     <string name="column_reinforcement_ratio">نسبة التسليح</string>
@@ -1353,7 +1352,7 @@
     <string name="footing_design_now">تصميم القاعدة الآن</string>
     <string name="slab_results">نتائج التصميم</string>
     <string name="footing_safe_economical">آمن واقتصادي</string>
-    <string name="footing_safe_review">مبدئي - اجتازت الفحوصات المدرجة، وليس تقييماً كاملاً</string>
+    <string name="footing_safe_review">اجتازت الفحوصات المدرجة</string>
     <string name="footing_unsafe_review">غير آمن - فشل فحص أو أكثر، راجع التصميم</string>
     <string name="footing_dims">أبعاد الأساس</string>
     <string name="footing_thickness_label2">السمك (t) مم</string>
@@ -3112,7 +3111,7 @@
     <string name="qtd_force">القوة</string>
     <string name="qtd_stress">الإجهاد</string>
     <string name="qtd_moment">العزم</string>
-    <string name="qt_area_pass">يجتاز (مبدئي)</string>
+    <string name="qt_area_pass">يجتاز</string>
     <string name="qt_area_fail">لا يجتاز</string>
     <string name="sc_detailed_results">النتائج التفصيلية</string>
     <string name="sc_design_equations">معادلات التصميم</string>
