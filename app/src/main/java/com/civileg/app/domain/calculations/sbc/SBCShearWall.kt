@@ -181,8 +181,9 @@ class SBCShearWall : ShearWallDesign {
 
         // Coupling beam and slenderness H/t: no SBC 304 source implemented, rows removed (see unassessed).
         val couplingResult: CouplingBeamResult? = null
-        val slenderOk = true
-        val slendernessRatio = 0.0
+        // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
+        val slenderOk = false
+        val slendernessRatio = Double.NaN
 
         // ── 8. Quantities per story ────────────────────────────────
         val concreteVolPerStory = Lw * bw * input.wallHeight / 1e9

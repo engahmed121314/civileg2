@@ -226,9 +226,8 @@ class ECPShearWall : ShearWallDesign {
         val rhoTrigger = rhoVProv > 0.01 + 1e-9
         val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
         if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
-            safetyChecks.add(ShearWallSafetyCheck(
-                "Cross ties required, not provided by this app ($crossTieClause)",
-                rhoVProv * 100.0, 1.0, "%", false))
+            // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
+            unassessed.add("Cross ties ($crossTieClause): required at this vertical steel ratio (%.2f %% of the section); this app does not schedule cross ties, so they are not assessed".format(rhoVProv * 100.0))
         } else if (allCompUnknown) {
             unassessed.add("Cross ties ($crossTieClause): not scheduled by this app; distributed vertical <= 1% " +
                 "but the all-compression trigger needs flexure, which is not assessed")
@@ -661,7 +660,8 @@ class ECPShearWall : ShearWallDesign {
         // ECP 203-2025 6-8-3-2: wall thickness >= hu/10, hu = clear storey height.
         // hu is a user input. Not entered => not assessed (ratio 0.0, reported in ShearWallResult.unassessed).
         val hu = input.clearHeight
-        if (hu == null || hu <= 0.0) return Pair(true, 0.0)
+        // Missing input is not a pass: no ratio exists, so the pair reports not-assessed (false, NaN).
+        if (hu == null || hu <= 0.0) return Pair(false, Double.NaN)
         val ratio = hu / input.wallThickness
         return Pair(!thicknessRuleApplies(input) || ratio <= 10.0, ratio)
     }

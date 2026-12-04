@@ -112,10 +112,12 @@ class ECPShearWallTest {
 
     @Test
     fun `designWall_slendernessRatioIsPositive`() {
-        // hu/bw = 3000/300 = 10.0; without hu the ratio is 0.0 by design (not assessed)
+        // hu/bw = 3000/300 = 10.0; without hu nothing is assessed, so the ratio is NaN and no pass is claimed
         val result = wall.designWall(defaultInput(clearHeight = 3000.0))
         assertEquals(10.0, result.slendernessRatio, 1e-9)
-        assertEquals(0.0, wall.designWall(defaultInput()).slendernessRatio, 0.0)
+        val noHu = wall.designWall(defaultInput())
+        assertTrue("Missing clear height reports no ratio", noHu.slendernessRatio.isNaN())
+        assertFalse("Missing clear height is not a pass", noHu.slendernessOk)
     }
 
     // ═══════════════════════════════════════════════════════════════

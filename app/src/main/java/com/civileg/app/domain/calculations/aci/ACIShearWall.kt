@@ -255,8 +255,9 @@ class ACIShearWall : ShearWallDesign {
             concreteShearCapacity = Double.NaN,
             steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
-            slendernessOk = true,
-            slendernessRatio = 0.0,
+            // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
+            slendernessOk = false,
+            slendernessRatio = Double.NaN,
             couplingBeamResult = null,
             concreteVolumePerStory = concreteVol,
             steelWeightPerStory = vertWeight + horzWeight,
