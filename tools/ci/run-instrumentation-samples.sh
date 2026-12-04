@@ -3,6 +3,15 @@
 set +e
 ./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
 TEST_EXIT=$?
+# The emulator sometimes does not launch the Activity ("No compose hierarchies found").
+# Retry once, and only when every failure in the report is that message; a real
+# failure fails twice and still fails.
+if [ "$TEST_EXIT" -ne 0 ] && python3 tools/ci/only_compose_launch_failures.py; then
+  adb shell input keyevent 82
+  adb shell wm dismiss-keyguard
+  ./gradlew connectedFreeDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon
+  TEST_EXIT=$?
+fi
 # Read the actual variant application id, never assume a suffix.
 PACKAGE=$(python3 -c 'import json; print(json.load(open("app/build/outputs/apk/free/debug/output-metadata.json"))["applicationId"])')
 if [ -z "$PACKAGE" ]; then exit 1; fi
