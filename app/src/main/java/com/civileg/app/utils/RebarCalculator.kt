@@ -315,12 +315,19 @@ object RebarCalculator {
         val lambda = if (lightweightConcrete) 0.75 else 1.0
         if (lightweightConcrete) notes.add("Lightweight concrete modifier λ = 0.75")
 
-        // Basic development length (inches)
-        var basicLdIn = (fy * psiT * psiE * psiS) / (1.1 * lambda * sqrt(fPrimeC)) * db
-        notes.add("Basic Ld = (${"%.0f".format(fy)} × $psiT × $psiE × $psiS) / (1.1 × $lambda × √${"%.0f".format(fPrimeC)}) × ${"%.3f".format(db)}")
-
-        // Convert to mm
-        var basicLdMm = basicLdIn * 25.4
+        // Basic development length, ACI 318M-14 25.4.2.3 written in SI units on MPa and mm:
+        //   ld = (fy * psi_t * psi_e) / (k * lambda * sqrt(f'c)) * db
+        // The k values of Table 25.4.2.2 already carry the 1.1 divisor of the SI equation
+        // (2.1 / 1.7 where spacing and cover are met, 1.4 / 1.1 otherwise). This function has no
+        // spacing-and-cover input, so it takes the "other cases" row, the conservative one.
+        // The earlier form mixed the SI constant 1.1 with psi inputs and an inch db, which made Ld
+        // about 15 times too long: 12,793 mm for a 16 mm bar where 25.4.2 gives 834.6 mm.
+        val fyMpa = fy / 145.038
+        val fcMpa = fPrimeC / 145.038
+        val kSize = if (diameterMm <= 19.0) 1.4 else 1.1
+        val sqrtFcMpa = minOf(sqrt(fcMpa), 8.3)
+        val basicLdMm = fyMpa * minOf(psiT * psiE, 1.7) / (kSize * lambda * sqrtFcMpa) * diameterMm
+        notes.add("Basic Ld = (${"%.0f".format(fyMpa)} × $psiT × $psiE) / ($kSize × $lambda × √${"%.2f".format(fcMpa)}) × $diameterMm = ${"%.1f".format(basicLdMm)} mm")
 
         // Confinement modifier
         val confinementModifier = if (isConfined) 0.67 else 1.0
