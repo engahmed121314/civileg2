@@ -165,12 +165,10 @@ class ACIShearWall : ShearWallDesign {
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
 
-        // Max shear check: ACI 18.10.4.1 — Vn ≤ 0.66 × √fc' × Acv
-        val VnMax = 0.66 * sqrt(fc) * bw * d / 1000.0
-        val maxShearOk = input.shearForce <= PHI_SHEAR * VnMax
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Max Shear (Vu/φVmax)", input.shearForce, PHI_SHEAR * VnMax, "kN", maxShearOk
-        ))
+        // Max shear: no separate row. The in-plane cap is applied inside the sourced wall-shear row
+        // (sbcWallShear), as 0.83 sqrt(f'c) h d for ordinary walls (11.5.4.3) and 0.66 Acv sqrt(f'c)
+        // with Acv = bw x Lw for special and coupled walls (18.10.4.4). The row that stood here was
+        // wiped by the section-9 clear and computed its cap from bw x d, 20 percent below the clause.
 
         // ── 5. Boundary elements ────────────────────────────────────
         val (beType, beRebar) = designBoundaryElements(input)
@@ -195,10 +193,8 @@ class ACIShearWall : ShearWallDesign {
         }
 
         // ── 7. Slenderness ──────────────────────────────────────────
-        val (slenderOk, slendernessRatio) = checkSlenderness(input)
-        safetyChecks.add(ShearWallSafetyCheck(
-            "Slenderness (H/t)", slendernessRatio, 25.0, "ratio", slenderOk
-        ))
+        // No row: no slenderness limit is sourced for this page, and the row that stood here was cleared
+        // in section 9 before it could render. The unassessed list carries the statement instead.
 
         // ── 8. Quantities ───────────────────────────────────────────
         val concreteVol = Lw * bw * input.wallHeight / 1e9
@@ -208,7 +204,8 @@ class ACIShearWall : ShearWallDesign {
         val horzWeight = horzBars * Lw / 1000.0 * PI * (horzRebar.diameter / 2.0).pow(2) / 1e6 * 7850.0
 
         // ── 9. Overall ──────────────────────────────────────────────
-        // No ACI 318 source is available: every check row is removed, nothing can PASS or FAIL.
+        // Rows built above from sources we do not hold are cleared here; what follows is the SBC 304-CR-18
+        // evaluation the page stands on, and any row added after this point is one that renders.
         safetyChecks.clear()
         codeNotes.removeAll { it.startsWith("φMn =") || it.startsWith("φPn =") || it.startsWith("Neutral axis") ||
             it.startsWith("Boundary element") || it.startsWith("  BE:") || it.startsWith("Coupling beam:") || it.startsWith("φ_flex") }
