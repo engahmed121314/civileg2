@@ -433,7 +433,7 @@ fun AppNavigation(
                 composable(AppScreen.Projects.route) {
                     ArchiveScreen(
                         viewModel = hiltViewModel(),
-                        onProjectClick = { },
+                        onProjectClick = { project -> navController.navigate("project_workspace/${project.id}") },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
@@ -448,6 +448,17 @@ fun AppNavigation(
                     SiteLayoutScreen()
                 }
                 
+                composable(AppScreen.ProjectWorkspace.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    val project = allProjects.find { it.id == projectId }
+                    ProjectWorkspaceScreen(
+                        projectName = project?.name ?: "",
+                        projectId = projectId,
+                        onOpen = { route -> navController.navigate(route) },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
                 composable(AppScreen.ProjectSummary.route) { backStackEntry ->
                     val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
                     val project = allProjects.find { it.id == projectId }
