@@ -110,6 +110,15 @@ class WindLoadCalculator {
      * pressure coefficients for rectangular buildings.
      */
     fun calculate(input: WindLoadInput): WindLoadResult {
+        // Input guards (ADR-010). The matrix run accepted zero floors, zero wind speed and zero height; the zero-floor
+        // case divided the height by a zero storey count, the profile came out empty and the minimum-shear rescale
+        // divided 0 by 0, so the screen showed a base shear with a NaN overturning moment.
+        com.civileg.app.domain.calculations.InputGuard.positive("basicWindSpeed", input.basicWindSpeed)
+        com.civileg.app.domain.calculations.InputGuard.positive("buildingHeight", input.buildingHeight)
+        com.civileg.app.domain.calculations.InputGuard.positive("buildingWidth", input.buildingWidth)
+        com.civileg.app.domain.calculations.InputGuard.positive("buildingDepth", input.buildingDepth)
+        com.civileg.app.domain.calculations.InputGuard.positive("topographyFactor", input.topographyFactor)
+        require(input.numberOfFloors >= 1) { "A wind pressure profile needs at least one storey; numberOfFloors was ${input.numberOfFloors}" }
         // SBC 301-CR-2018, MWFRS Directional Procedure, enclosed / partially enclosed rigid or flexible building (see SbcWind301 for page cites).
         // Interpretation (labelled): building width = dimension normal to the wind (B), building depth = dimension parallel to the wind (L).
         // Terrain mapping to the code exposure is the user's selection approximated: sea coast -> D, open -> C, suburban and urban -> B.
