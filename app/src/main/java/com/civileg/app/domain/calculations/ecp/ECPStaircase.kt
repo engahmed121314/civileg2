@@ -357,7 +357,7 @@ class ECPStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-3-2 item 7, printed 6-6)")
-        codeNotes.add("Deflection check is not computed; this result is not a full verification")
+        codeNotes.add("Deflection is not computed")
         codeNotes.add("Detailing per §6-2-1-3-2 (printed 6-6): bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
         // ========== 5ب. حديد علوي عند الركائز ==========

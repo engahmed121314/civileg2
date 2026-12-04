@@ -266,7 +266,7 @@ class SBCStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m)")
-        codeNotes.add("Deflection check is not computed; this result is not a full verification")
+        codeNotes.add("Deflection is not computed")
 
         // ========== 6. تصميم القص ==========
         val Vu = adjustedShear * 1000.0

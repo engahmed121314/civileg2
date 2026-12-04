@@ -79,7 +79,7 @@ class StairCheckSemanticsTest {
         for ((name, lane) in lanes) {
             val r = lane.designStaircase(input(StairSupportCondition.SIMPLY_SUPPORTED))
             assertTrue(name, r.safetyChecks.none { it.name.contains("Deflection") && it.notAssessed })
-            assertTrue(name, r.codeNotes.contains("Deflection check is not computed; this result is not a full verification"))
+            assertTrue(name, r.codeNotes.contains("Deflection is not computed"))
         }
     }
 
