@@ -119,8 +119,11 @@ class ECPColumn : ColumnDesign {
         val diagramDepth = bendDim
         val diagramWidth = if (bendDim == depth) width else depth
         val designMomentKnm = designMoment / 1e6
+        // Bending with axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b (flat 1.5 / 1.15 only for Pu = 0)
+        val materialFactors = EcpColumnRules.bendingWithAxialFactors(Pu, designMoment, bendDim)
         fun pmCheck(ast: Double): Pair<Boolean, Double> {
-            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48)
+            val diagram = generateInteractionDiagram(fcu, fy, diagramWidth, diagramDepth, ast, numPoints = 48,
+                gammaC = materialFactors.gammaC, gammaS = materialFactors.gammaS)
             val mCap = momentCapacityAt(diagram, axialLoad)
             val ok = mCap >= designMomentKnm - 1e-9
             return ok to (if (mCap > 0) designMomentKnm / mCap else if (designMomentKnm <= 0.0) 0.0 else 2.0)
@@ -135,6 +138,7 @@ class ECPColumn : ColumnDesign {
         // ECP 203-2025 4-2-1-3 (ج): when the applied moment is not above Pu x e_min the member is designed for Pu x e_min and
         // its resistance may be taken from Eq 4-12-a: 0.35 fcu (Ac - Asc) + 0.67 fy Asc >= Pu (fy not above 420 N/mm2).
         // The P-M diagram alone can accept less steel than Eq 4-12-a needs, so the larger of the two governs.
+        if (materialFactors.applied) codeNotes.add(materialFactors.note())
         val axialOnly = eccentricity <= minEccentricity + 1e-9
         var axialSteelBinding = false
         var axialSteelDemand = 0.0
@@ -372,7 +376,9 @@ class ECPColumn : ColumnDesign {
         depth: Double,
         Ast: Double,
         dPrime: Double = 50.0,
-        numPoints: Int = 20
+        numPoints: Int = 20,
+        gammaC: Double = GAMMA_C,
+        gammaS: Double = GAMMA_S
     ): List<Pair<Double, Double>> {
         InputGuard.positive("fcu", fcu)
         InputGuard.positive("fy", fy)
@@ -381,8 +387,8 @@ class ECPColumn : ColumnDesign {
 
         val d = depth - dPrime
         val AsHalf = Ast / 2.0  // Assume symmetric: half in each face
-        val fs = fy / GAMMA_S
-        val fc = 0.67 * fcu / GAMMA_C
+        val fs = fy / gammaS
+        val fc = 0.67 * fcu / gammaC
         val points = mutableListOf<Pair<Double, Double>>()
 
         // App method: vary the neutral axis depth from 0 to h.
@@ -545,8 +551,9 @@ class ECPColumn : ColumnDesign {
      * Uniaxial design moment capacity (kN.m) of the section with the steel actually provided, at the axial load pu (kN),
      * taken from the P-M interaction diagram of [generateInteractionDiagram]. 0 when pu is above the axial capacity.
      */
-    fun uniaxialMomentCapacity(fcu: Double, fy: Double, width: Double, depth: Double, ast: Double, pu: Double): Double =
-        momentCapacityAt(generateInteractionDiagram(fcu, fy, width, depth, ast), pu)
+    fun uniaxialMomentCapacity(fcu: Double, fy: Double, width: Double, depth: Double, ast: Double, pu: Double,
+                               gammaC: Double = GAMMA_C, gammaS: Double = GAMMA_S): Double =
+        momentCapacityAt(generateInteractionDiagram(fcu, fy, width, depth, ast, gammaC = gammaC, gammaS = gammaS), pu)
 
     private fun momentCapacityAt(diagram: List<Pair<Double, Double>>, pu: Double): Double {
         if (diagram.isEmpty()) return 0.0

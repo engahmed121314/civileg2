@@ -13,6 +13,7 @@ private val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^Cover: ([\d.]+)mm minimum$"""), R.string.note_cover_min),
     NoteRule(Regex("""^Strain-compatibility P-M check \(screening, clause not verified\): within the diagram at e=([\d.]+)mm$"""), R.string.note_col_pm_within),
     NoteRule(Regex("""^Strain-compatibility P-M check \(screening, clause not verified\): outside the diagram at e=([\d.]+)mm$"""), R.string.note_col_pm_outside),
+    NoteRule(Regex("""^Limitation: the moment capacity is a strain-compatibility screening check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation_placed),
     NoteRule(Regex("""^Limitation: the moment capacity is a simplified strain-compatibility check.*$""", RegexOption.DOT_MATCHES_ALL), R.string.note_col_pm_limitation),
     NoteRule(Regex("""^Short column \(λ=([\d.]+) ≤ ([\d.]+)\) — no moment magnification needed$"""), R.string.note_col_short),
     NoteRule(Regex("""^Long column \(λ=([\d.]+) > ([\d.]+)\) — moment magnification required per ECP 203 §4-2-3$"""), R.string.note_col_long),

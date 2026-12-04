@@ -32,6 +32,6 @@ class ColumnAxialDomainTest {
             fcu = 25.0, fy = 420.0, code = DesignCode.ECP, autoIncludeSelfWeight = false)
         assertTrue(r.axialAssessed)
         assertTrue(r.axialCapacity > 0.0)
-        assertFalse(r.confirmedSafe)
+        assertEquals(r.isSafe && r.assessmentComplete, r.confirmedSafe)
     }
 }

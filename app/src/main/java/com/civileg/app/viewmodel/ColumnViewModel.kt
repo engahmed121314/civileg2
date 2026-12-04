@@ -578,8 +578,9 @@ class ColumnViewModel @Inject constructor(
                     }
                 }
                 if (!res.assessmentComplete) {
-                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: moment capacity is not validated for the actual bar positions. No safe conclusion is given."
+                    resultsMap["Assessment status"] = "PRELIMINARY - NOT FULLY CHECKED: the moment capacity is not confirmed for this column; the moment capacity basis line gives the reason."
                 }
+                res.momentBasisNote?.let { resultsMap["Moment capacity basis"] = it }
                 val safetyChecks = res.safetyChecks.map { chk ->
                     GenericSafetyCheck(
                         name = chk.name, calculated = chk.value,

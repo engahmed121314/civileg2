@@ -304,8 +304,11 @@ class ECPAdvancedColumn : ColumnDesign {
             else -> sqrt(type.getGrossArea()).let { it to it }
         }
         // Mx acts about the x axis (depth h resists), My about the y axis (depth b resists)
-        val mx0 = baseDesign.uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu)
-        val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu)
+        // Each axis carries axial compression: material factors of ECP 203-2025 3-2-1-2, Eq 3-16-a/b at that axis's design e
+        val fx = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(Mx) * 1e6, h)
+        val fy2 = EcpColumnRules.bendingWithAxialFactors(Pu * 1000.0, abs(My) * 1e6, b)
+        val mx0 = baseDesign.uniaxialMomentCapacity(fcu, fy, b, h, astProvided, Pu, fx.gammaC, fx.gammaS)
+        val my0 = baseDesign.uniaxialMomentCapacity(fcu, fy, h, b, astProvided, Pu, fy2.gammaC, fy2.gammaS)
         val po = calculateAxialCapacity(fcu, fy, type, b * h, astProvided)
         val alpha = EcpColumnRules.alphaN(if (po > 0) Pu / po else 1.0)
         val factor = if (mx0 > 0 && my0 > 0) {
@@ -314,7 +317,7 @@ class ECPAdvancedColumn : ColumnDesign {
         return BiaxialCheckResult(
             abs(Mx), abs(My), factor,
             factor <= 1.0,
-            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2", alpha, mx0, my0, Pu, astProvided)
+            String.format("ECP 203-2025 Eq 6-47 with Table 6-12-c, alpha=%.2f, Mux0 %.1f, Muy0 %.1f kN.m at Pu %.0f kN, steel provided %.0f mm2; Eq 3-16-a/b gamma_c %.3f / %.3f, gamma_s %.3f / %.3f (x / y axis)", alpha, mx0, my0, Pu, astProvided, fx.gammaC, fy2.gammaC, fx.gammaS, fy2.gammaS)
         )
     }
 

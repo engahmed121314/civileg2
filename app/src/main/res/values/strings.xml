@@ -2663,6 +2663,7 @@
     <string name="note_col_pm_within">Strain-compatibility P-M check (screening, clause not verified): within the diagram at e=%1$smm</string>
     <string name="note_col_pm_outside">Strain-compatibility P-M check (screening, clause not verified): outside the diagram at e=%1$smm</string>
     <string name="note_col_pm_limitation">Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.</string>
+    <string name="note_col_pm_limitation_placed">Limitation: the moment capacity is a strain-compatibility screening check on the bars at their layout positions, not a full interaction-diagram check. Treat the safe/unsafe label as a screening result.</string>
     <string name="note_col_short">Short column (λ=%1$s ≤ %2$s) — no moment magnification needed</string>
     <string name="note_col_long">Long column (λ=%1$s > %2$s) — moment magnification required per ECP 203 §4-2-3</string>
     <string name="note_col_shear_title">ECP 203 §4-2-5: Column Shear Design</string>

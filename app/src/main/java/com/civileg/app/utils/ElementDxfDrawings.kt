@@ -1,5 +1,7 @@
 package com.civileg.app.utils
 
+import com.civileg.app.domain.calculations.column.ColumnBarPlacement
+
 /**
  * ElementDxfDrawings — data-driven [DxfDrawable] factories for structural elements.
  *
@@ -381,7 +383,15 @@ object ElementDxfDrawings {
         callout(ex, "2", elevX + widthMm + r * 2.2, heightMm * 0.78, elevX + widthMm - coverMm, run { var yy = coverMm; while (yy + sT <= heightMm * 0.78) yy += sT; yy }, r)
         }
         // Section (width b horizontal = depthMm side, h vertical = widthMm side)
-        if (drawSec) ex.addText(secX, secH + 250.0, "SECTION (3:1)", r * 0.9, "TEXT")
+        // Bar positions come from the shared layout rule (ColumnBarPlacement), the same one the column moment capacity is
+        // computed from, so the section drawn and the capacity computed cannot disagree.
+        // The section shows the depth across (x) and the width up (y), so the rule's width is depthMm and its depth is widthMm.
+        val placement = ColumnBarPlacement.rectangular(
+            widthMm = depthMm, depthMm = widthMm, coverMm = coverMm,
+            tieDiaMm = tieDiaMm, barDiaMm = barDiaMm, count = barCount
+        )
+        if (drawSec) ex.addText(secX, secH + 250.0,
+            "SECTION (3:1)" + if (placement.placed) "" else " - BARS NOT PLACED: ${placement.reason}", r * 0.9, "TEXT")
         if (drawSec) ex.rect(secX, 0.0, sw, secH, "COLUMNS")
         val sc = coverMm * f
         val sdia = tieDiaMm * f
@@ -393,19 +403,9 @@ object ElementDxfDrawings {
         val x1 = secX + sw - sc - sdia - bd / 2.0
         val y0 = sc + sdia + bd / 2.0
         val y1 = secH - sc - sdia - bd / 2.0
-        // Corners always; the rest in symmetric pairs on the faces (one extra on the bottom face when the count is odd).
-        var a = 0 // extra bars on each horizontal face
-        var b = 0 // extra bars on each vertical face
-        var rem = barCount - 4
-        while (rem >= 2) { if ((x1 - x0) / (a + 1) >= (y1 - y0) / (b + 1)) a++ else b++; rem -= 2 }
-        val pts = ArrayList<Pair<Double, Double>>()
-        pts += x0 to y0; pts += x1 to y0; pts += x0 to y1; pts += x1 to y1
-        // Odd count: the bottom face carries one more interior bar than the top face, all equally spaced on their face
-        // (a bar added at mid-face would sit on top of the existing mid bar and the drawing would show one bar fewer than the schedule).
-        for (k in 1..a) { val xx = x0 + k * (x1 - x0) / (a + 1); pts += xx to y1 }
-        val nBottom = a + (if (rem == 1) 1 else 0)
-        for (k in 1..nBottom) { val xx = x0 + k * (x1 - x0) / (nBottom + 1); pts += xx to y0 }
-        for (k in 1..b) { val yy = y0 + k * (y1 - y0) / (b + 1); pts += x0 to yy; pts += x1 to yy }
+        val a = placement.perHorizontalFace
+        val b = placement.perVerticalFace
+        val pts = placement.points?.map { (px, py) -> secX + px * f to py * f } ?: emptyList()
         if (drawSec) pts.forEach { (px, py) -> ex.rebar(px, py, bd) }
         val gapAcross = ((x1 - x0) / f) / (a + 1) - barDiaMm
         val gapDown = ((y1 - y0) / f) / (b + 1) - barDiaMm
