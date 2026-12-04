@@ -2916,6 +2916,13 @@
     <string name="plan2d_dxf_failed">DXF export failed</string>
     <string name="plan2d_dxf_failed_detail">DXF export failed: %1$s</string>
     <string name="plan2d_unknown">unknown</string>
+    <string name="plan2d_pick_title">2D Plan: choose a project</string>
+    <string name="plan2d_pick_hint">The plan is saved inside the project you open here.</string>
+    <string name="plan2d_pick_empty">No projects yet. Create one below to start a plan.</string>
+    <string name="plan2d_pick_create_title">New project</string>
+    <string name="plan2d_pick_new_name">Project name</string>
+    <string name="plan2d_pick_create">Create and open</string>
+    <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b mm</string>

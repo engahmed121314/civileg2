@@ -46,6 +46,9 @@ object AppModule {
     fun provideProjectSiteDao(database: AppDatabase): ProjectSiteDao = database.projectSiteDao()
 
     @Provides
+    fun providePlan2DDao(database: AppDatabase): Plan2DDao = database.plan2DDao()
+
+    @Provides
     fun provideProjectDao(database: AppDatabase): ProjectDao = database.projectDao()
 
     @Provides

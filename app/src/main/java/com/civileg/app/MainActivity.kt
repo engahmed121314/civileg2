@@ -454,7 +454,18 @@ fun AppNavigation(
                     RulerScreen(onNavigateBack = { navController.popBackStack() })
                 }
                 composable(AppScreen.Plan2D.route) {
-                    Plan2DScreen(onNavigateBack = { navController.popBackStack() })
+                    // The plan belongs to a project, so the tile opens a picker rather than a plan of its own.
+                    Plan2DProjectPickerScreen(
+                        onOpenProject = { id -> navController.navigate("plan_2d/$id") },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+                composable(AppScreen.Plan2DEdit.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    Plan2DScreen(
+                        projectId = projectId,
+                        onNavigateBack = { navController.popBackStack() }
+                    )
                 }
                 composable(AppScreen.RebarTool.route) {
                     RebarToolScreen(onNavigateBack = { navController.popBackStack() })

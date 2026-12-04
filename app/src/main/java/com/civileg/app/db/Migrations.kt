@@ -418,7 +418,9 @@ object Migrations {
 
     /**
      * Migration from version 14 to 15.
-     * Adds the project_sites table (land model and earthworks per project).
+     * Adds the project_sites table (land model and earthworks per project) and the 2D plan tables
+     * (plan_2d and plan_2d_elements). One version step for all three: two patches must not each declare
+     * their own 14 to 15.
      */
     val MIGRATION_14_15: Migration = object : Migration(14, 15) {
         override fun migrate(database: SupportSQLiteDatabase) {
@@ -436,6 +438,36 @@ object Migrations {
                     "FOREIGN KEY(projectId) REFERENCES projects(id) ON DELETE CASCADE" +
                     ")"
             )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS plan_2d (" +
+                    "projectId INTEGER NOT NULL, " +
+                    "gridXSpansJson TEXT NOT NULL, " +
+                    "gridYSpansJson TEXT NOT NULL, " +
+                    "typesJson TEXT NOT NULL, " +
+                    "nextElementId INTEGER NOT NULL, " +
+                    "columnMarkHighWater INTEGER NOT NULL, " +
+                    "footingMarkHighWater INTEGER NOT NULL, " +
+                    "schemaVersion INTEGER NOT NULL, " +
+                    "updatedAt INTEGER NOT NULL, " +
+                    "PRIMARY KEY(projectId), " +
+                    "FOREIGN KEY(projectId) REFERENCES projects(id) ON DELETE CASCADE" +
+                    ")"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS plan_2d_elements (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "projectId INTEGER NOT NULL, " +
+                    "elementId INTEGER NOT NULL, " +
+                    "kind TEXT NOT NULL, " +
+                    "typeId TEXT NOT NULL, " +
+                    "gridI INTEGER NOT NULL, " +
+                    "gridJ INTEGER NOT NULL, " +
+                    "markNumber INTEGER NOT NULL, " +
+                    "FOREIGN KEY(projectId) REFERENCES projects(id) ON DELETE CASCADE" +
+                    ")"
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_plan_2d_elements_projectId ON plan_2d_elements(projectId)")
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_plan_2d_elements_projectId_kind_markNumber ON plan_2d_elements(projectId, kind, markNumber)")
         }
     }
 

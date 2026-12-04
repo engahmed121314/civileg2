@@ -37,10 +37,14 @@ import kotlin.math.min
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Plan2DScreen(
+    projectId: Long,
     onNavigateBack: () -> Unit = {},
     viewModel: Plan2DViewModel = hiltViewModel()
 ) {
+    // The plan belongs to one project: load that project's saved plan once per project id.
+    LaunchedEffect(projectId) { viewModel.load(projectId) }
     val state by viewModel.state.collectAsState()
+    val loadError by viewModel.loadError.collectAsState()
     val table by viewModel.table.collectAsState()
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
@@ -65,6 +69,14 @@ fun Plan2DScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(stringResource(R.string.plan2d_disclaimer), style = MaterialTheme.typography.bodySmall)
+
+            loadError?.let {
+                Text(
+                    stringResource(R.string.plan2d_load_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
 
             GridEditor(state.grid) { viewModel.setGrid(it) }
             TypeEditor(

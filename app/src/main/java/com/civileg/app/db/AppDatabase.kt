@@ -29,7 +29,9 @@ import androidx.room.TypeConverters
         NonConformity::class,
         BuildingLayoutEntity::class,
         ExportEntity::class,
-        ProjectSite::class
+        ProjectSite::class,
+        Plan2DEntity::class,
+        Plan2DElementEntity::class
     ],
     version = 15,
     exportSchema = true
@@ -56,6 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun buildingLayoutDao(): BuildingLayoutDao
     abstract fun exportDao(): ExportDao
     abstract fun projectSiteDao(): ProjectSiteDao
+    abstract fun plan2DDao(): Plan2DDao
 
     companion object {
         @Volatile

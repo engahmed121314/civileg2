@@ -2919,6 +2919,13 @@
     <string name="plan2d_dxf_failed">فشل تصدير DXF</string>
     <string name="plan2d_dxf_failed_detail">فشل تصدير DXF: %1$s</string>
     <string name="plan2d_unknown">غير معروف</string>
+    <string name="plan2d_pick_title">مخطط 2D: اختر مشروعاً</string>
+    <string name="plan2d_pick_hint">يُحفظ المخطط داخل المشروع الذي تفتحه من هنا.</string>
+    <string name="plan2d_pick_empty">لا توجد مشاريع بعد. أنشئ مشروعاً بالأسفل لبدء مخطط.</string>
+    <string name="plan2d_pick_create_title">مشروع جديد</string>
+    <string name="plan2d_pick_new_name">اسم المشروع</string>
+    <string name="plan2d_pick_create">إنشاء وفتح</string>
+    <string name="plan2d_load_failed">تعذر قراءة المخطط المحفوظ لهذا المشروع. لن يُحفظ شيء فوقه.</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b مم</string>
