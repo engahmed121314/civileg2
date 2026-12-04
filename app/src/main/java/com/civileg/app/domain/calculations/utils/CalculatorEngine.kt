@@ -438,7 +438,9 @@ class CalculatorEngine @Inject constructor(
         /** False when part of the tank is outside the sourced scope (NOT ASSESSED). [isSafe] = no supported check failed. */
         val codeAcceptanceComplete: Boolean = true,
         /** Designer confirmed the floor is a slab on four wall lines (ECP rectangular elevated tank only). */
-        val floorSupportConfirmed: Boolean = false
+        val floorSupportConfirmed: Boolean = false,
+        /** True when [steelWeight] sums the designed bars (the tank design notes' paths); false when it is an indicative ratio x concrete volume. */
+        val steelIsDesigned: Boolean = false
     ) : Parcelable {
         val wallThick: Double get() = wallThickness
         val baseThick: Double get() = baseThickness
@@ -2959,7 +2961,7 @@ class CalculatorEngine @Inject constructor(
     }
 
     /** [heightM] is the wall height in METRES (as entered on the screen); the result length/width/height are metres too. */
-    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP, floorSupportConfirmed: Boolean = false): TankResult {
+    fun designTank(type: TankType, capacity: Double, heightM: Double, fcu: Double, fy: Double, preferredDiameter: Int = 12, code: DesignCode = DesignCode.ECP, floorSupportConfirmed: Boolean = false, allowableBearing: Double? = null, gwtDepthM: Double? = null): TankResult {
         InputGuard.positive("height", heightM)
         InputGuard.positive("capacity", capacity)
         InputGuard.positive("fcu", fcu)
@@ -2970,6 +2972,8 @@ class CalculatorEngine @Inject constructor(
         val tankEngine = CalculationFactory.getTankDesign(domainCode)
 
         require(height > 300.0) { "Tank height must exceed the 300 mm freeboard assumed by this design." }
+        if (allowableBearing != null) InputGuard.positive("allowableBearing", allowableBearing)
+        if (gwtDepthM != null) require(gwtDepthM >= 0.0) { "Groundwater depth must be zero or positive." }
         val hM = height / 1000.0
         // Size the plan area for the requested capacity at the depth the design actually uses
         // (water depth = height - 300 mm freeboard). Sizing on the full height delivered less than requested.
@@ -2990,7 +2994,7 @@ class CalculatorEngine @Inject constructor(
         }
 
         val res = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) {
-            tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, floorSupportConfirmed)
+            tankEngine.calculateTank(sideMm, sideMm, height, waterDepthMm, fcu, fy, baseType, floorSupportConfirmed, allowableBearing, gwtDepthM)
         } else tankEngine.calculateTank(
             length = sideMm, width = sideMm, height = height, waterDepth = waterDepthMm,
             fcu = fcu, fy = fy, type = baseType
@@ -3032,6 +3036,15 @@ class CalculatorEngine @Inject constructor(
         // condition, so the saved verdict, PDF and drawing must say UNSAFE too.
         val steelShortfall = res.assessmentComplete && tankUtilization > 1.0 + 1e-9
 
+        // ECP rested/underground rectangular and all circular tanks use the tank design notes' method (gamma_w = 10 kN/m3,
+        // ultimate 1.5 x working); the other engines keep gamma_w = 9.81 and their own factors.
+        val notesMethod = tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank &&
+            (baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_GROUND ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_UNDERGROUND ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.CIRCULAR_ELEVATED ||
+                baseType == com.civileg.app.domain.calculations.base.TankType.CIRCULAR_UNDERGROUND)
+
         val steps = listOf(
             CalculationStep(
                 stepNumber = 1, title = "Tank Geometry",
@@ -3043,7 +3056,7 @@ class CalculatorEngine @Inject constructor(
             CalculationStep(
                 stepNumber = 2, title = "Water Pressure",
                 formula = "p = γw·hw",
-                formulaWithValues = "p = 9.81 × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
+                formulaWithValues = "p = ${if (notesMethod) "10" else "9.81"} × ${"%.2f".format((height - 300.0) / 1000.0)} = ${"%.1f".format(res.pressure)} kN/m²",
                 result = "${"%.1f".format(res.pressure)} kN/m²", unit = "kN/m²",
                 codeReference = ref
             ),
@@ -3091,16 +3104,20 @@ class CalculatorEngine @Inject constructor(
             floorSupportConfirmed = floorSupportConfirmed && baseType == com.civileg.app.domain.calculations.base.TankType.RECTANGULAR_ELEVATED && tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank,
             capacity = planAreaM2 * waterDepthMm / 1000.0, safetyChecks = checks, fcu = fcu, fy = fy,
             // Factored wall design moment for the PDF "Design Moment" row. ECP engines store the
-            // working moment (gamma_w*h^3/6, the tank design notes), so the 1.4 fluid factor (ECP 203-2025
-            // Eq 3-3, printed) is applied here; SBC/ACI engines already store it factored
+            // working moment: the rested/underground rectangular method (the tank design notes) factors
+            // it 1.5 x working; the remaining ECP paths keep the 1.4 fluid factor (ECP 203-2025 Eq 3-3,
+            // printed) until their own re-sourcing. SBC/ACI engines already store it factored
             // (SBC 304-CR-18 5.3.7(a), printed). No soil model exists on this page, so
             // soilPressure stays unset and the PDF does not print a Soil Pressure row.
-            mu = if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4 else res.maxMomentWall,
+            mu = if (notesMethod) res.maxMomentWall * 1.5
+            else if (tankEngine is com.civileg.app.domain.calculations.ecp.ECPTank) res.maxMomentWall * 1.4
+            else res.maxMomentWall,
             calculationSteps = steps,
             utilizationRatio = tankUtilization,
             coverMm = res.coverMm.takeIf { it > 0.0 } ?: 50.0,  // ECP rectangular: Table 4-13; otherwise MIN_COVER of ACITank/SBCTank/circular
             wallVerticalBar = if (isCircularWall) tiesBar else wallBar,
-            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar
+            wallHorizontalBar = if (isCircularWall) wallBar else tiesBar,
+            steelIsDesigned = res.steelIsDesigned
         )
     }
 

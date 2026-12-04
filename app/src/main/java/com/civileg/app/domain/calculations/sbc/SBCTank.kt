@@ -56,7 +56,7 @@ class SBCTank : TankDesign {
         safetyChecks.add(TankSafetyCheck(
             "Code Scope", 0.0, 0.0, "-",
             false,
-            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no printed source in the supplied references",
+            "NOT ASSESSED as a tank: SBC 304-CR-18 1.4.8 excludes tanks and reservoirs. The rows below are generic member checks, not a tank design; tank-specific rules (environmental min steel 0.20%, crack width 0.25 mm, fs limit min(0.6fy, 240), liquid-face cover, H/12 sizing) have no source located in SBC 304-CR-18",
             notAssessed = true
         ))
 
@@ -219,7 +219,7 @@ class SBCTank : TankDesign {
         val shearSafe = maxShear <= Vc
         safetyChecks.add(TankSafetyCheck(
             "Wall Shear", maxShear, Vc, "kN/m",
-            shearSafe, "SBC 304-CR-18 Table 22.5.5.1: Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b), printed)"
+            shearSafe, "SBC 304-CR-18 Table 22.5.5.1: Vc = least of (a)/(b)/(c), λ=1.0 normalweight; φ=0.75 (Table 21.2.1(b))"
         ))
 
         // ضبط الشقوق حسب SBC 304: إجهاد الحديد عند الخدمة (عزم غير مضروب في المعامل —
@@ -233,13 +233,13 @@ class SBCTank : TankDesign {
         val crackSafe = spacing <= sMax
         safetyChecks.add(TankSafetyCheck(
             "Crack Control (spacing)", spacing, sMax, "mm",
-            crackSafe, "SBC 304 Table 24.3.2 (printed): s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs from unfactored moment (24.3.2.1, printed)"
+            crackSafe, "SBC 304 Table 24.3.2: s <= min(380(280/fs)-2.5cc, 300(280/fs)), fs from unfactored moment (24.3.2.1)"
         ))
 
         val rhoActual = asProvided / (b * wallThickness)
         safetyChecks.add(TankSafetyCheck(
             "Wall Reinforcement Ratio", rhoActual, if (fy >= 420.0) 0.0012 else 0.0015, "-",
-            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304 Table 11.6.1 (printed): longitudinal min on gross area"
+            rhoActual >= (if (fy >= 420.0) 0.0012 else 0.0015), "SBC 304 Table 11.6.1: longitudinal min on gross area"
         ))
 
         val rhoActualD = asProvided / (b * d)
@@ -316,7 +316,7 @@ class SBCTank : TankDesign {
 
         safetyChecks.add(TankSafetyCheck(
             "Hoop Tension Stress (service)", hoopStress, fct, "MPa",
-            isCrackSafe, "SBC 304 §19.2.3.1 (printed): service hoop stress vs fr = 0.62*sqrt(fc')"
+            isCrackSafe, "SBC 304 §19.2.3.1: service hoop stress vs fr = 0.62*sqrt(fc')"
         ))
 
         codeNotes.add("SBC 304: Circular Tank - Hoop Tension")
@@ -388,7 +388,7 @@ class SBCTank : TankDesign {
         val baseShearSafe = baseVu <= baseVc
         safetyChecks.add(TankSafetyCheck(
             "Base One-Way Shear", baseVu, baseVc, "kN/m",
-            baseShearSafe, "SBC 304 §22.5.6.1 (printed): Vc = 0.17*sqrt(fc')*b*d at d from wall face"
+            baseShearSafe, "SBC 304 §22.5.6.1: Vc = 0.17*sqrt(fc')*b*d; section at d from the wall face (SBC 304 §7.4.3.2)"
         ))
         if (!baseShearSafe) warnings.add("SBC 304: Base one-way shear FAILED — increase base thickness")
 

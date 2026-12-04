@@ -321,18 +321,33 @@ class EngineeringDetailExpansionTest {
         // C-61: the "NOT ASSESSED (surrogate)" punching note was replaced by a real
         // one-way shear check at d from the wall face: qsu = 0.16*sqrt(fcu/gamma_c)
         // (ECP 203-2025 Eq 4-29, printed 4-19), Vc = qsu x 1000 x d / 1000 kN/m.
+        val rc = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
+            length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
+            type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
+        )
+        val check = rc.safetyChecks.first { it.name.contains("Base One-Way Shear") }
+        val d = rc.baseThickness - 58.0
+        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
+        assertEquals(expectedVc, check.limit, 0.01)
+    }
+
+    @Test
+    fun `ECP circular tank carries the ECP one-way shear rows and no NOT ASSESSED marker`() {
+        // Circular tanks use the notes' axisymmetric shell method, which runs no shear check of
+        // its own; the Wall/Floor One-Way Shear rows are the ECP code requirement (6-7-2-3-2 +
+        // Fig 6-33-a, section at d/2; Eq 4-29, concrete only) evaluated on the shell analysis'
+        // own shears, sitting alongside the reference method. Every reported row is sourced.
         val r = com.civileg.app.domain.calculations.ecp.ECPTank().calculateTank(
             length = 4000.0, width = 4000.0, height = 3500.0, waterDepth = 3200.0, fcu = 30.0, fy = 400.0,
             type = com.civileg.app.domain.calculations.base.TankType.CIRCULAR_GROUND
         )
-        // Circular base only: the rectangular base is the floor-on-wall-supports strip model (no one-way shear row, the
-        // punching/one-way models for floors have no sourced load path), so the d-from-face check lives in the circular base.
-        assertTrue("no NOT ASSESSED surrogate remains",
-            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
-        val check = r.safetyChecks.first { it.name.contains("Base One-Way Shear") }
-        val d = r.baseThickness - 58.0  // engine: 50 cover + 8 (assumed bar)
-        val expectedVc = 0.16 * Math.sqrt(30.0 / 1.5) * 1000.0 * d / 1000.0
-        assertEquals(expectedVc, check.limit, 0.01)
+        assertTrue(r.safetyChecks.any { it.name == "Wall One-Way Shear" })
+        assertTrue(r.safetyChecks.any { it.name == "Floor One-Way Shear" })
+        assertTrue(r.safetyChecks.none { it.name.contains("Base One-Way Shear") })
+        assertTrue(r.safetyChecks.none { it.notAssessed })
+        assertTrue("no NOT ASSESSED marker remains",
+            r.baseReinforcement.codeNotes.none { it.contains("NOT ASSESSED") } &&
+                r.wallReinforcement.codeNotes.none { it.contains("NOT ASSESSED") })
     }
 
     @Test
@@ -562,15 +577,14 @@ class EngineeringDetailExpansionTest {
     fun `tank result exposes calculation steps`() {
         val r = engine.designTank(
             type = CalculatorEngine.TankType.RECTANGULAR_GROUND,
-            capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 420.0,
+            capacity = 100.0, heightM = 3.0, fcu = 30.0, fy = 360.0,
             preferredDiameter = 12, code = DesignCode.ECP
         )
         assertEquals("six design steps; the base punching row is removed (no source), the note stays in codeNotes", 6, r.calculationSteps.size)
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
 
-        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. For this ground tank the
-        // floor rests on soil and only the wall-supported floor slab is sourced (the tank design notes),
-        // so the page is honestly NOT ASSESSED; forbidding that line would force a fake SAFE.
+        // The verdict step MAY read NOT ASSESSED, but only with the reason attached. This ground tank is
+        // now fully sourced (two-way strip method, the tank design notes), so no step reads NOT ASSESSED.
         val notAssessedSteps = r.calculationSteps.filter { it.result.contains("NOT ASSESSED") }
         assertTrue("at most the verdict step may read NOT ASSESSED: $notAssessedSteps", notAssessedSteps.size <= 1)
         notAssessedSteps.forEach { step ->

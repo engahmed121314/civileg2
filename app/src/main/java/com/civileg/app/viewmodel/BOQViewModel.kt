@@ -330,17 +330,17 @@ if (stairWidth > 0 && totalHeight > 0 && stairLength > 0 && waistThickness > 0 &
                     val tankH = input.optDouble("tankHeight", input.optDouble("height", 0.0))
                     val wallT = input.optDouble("wallThickness", input.optDouble("tw", 0.0))
                     val baseT = input.optDouble("baseThickness", input.optDouble("tb", 0.0))
-                    val wallDia = input.optDouble("wallRebarDia", input.optDouble("d1", 12.0))
-                    val wallSpH = input.optDouble("wallRebarSpacingH", input.optDouble("s1", 200.0))
-                    val wallSpV = input.optDouble("wallRebarSpacingV", input.optDouble("s2", 200.0))
-                    val baseDia = input.optDouble("baseRebarDia", input.optDouble("d2", 12.0))
-                    val baseSp = input.optDouble("baseRebarSpacing", input.optDouble("s3", 200.0))
                     val excDepth = input.optDouble("excavationDepth", 0.5)
-                    if (tankL > 0 && tankW > 0 && tankH > 0 && wallT > 0 && baseT > 0) {
+                    // Steel comes only from the saved engine result: the same figure the tank page, its PDF
+                    // and its BOQ card show. Synthesizing bars from assumed defaults here showed steel the
+                    // engine never designed (it diverged from the engine's own figure by ~43%).
+                    val steelKg = results?.optDouble("steelWeight", 0.0) ?: 0.0
+                    val steelDesigned = results?.optBoolean("steelIsDesigned", false) ?: false
+                    if (tankL > 0 && tankW > 0 && tankH > 0 && wallT > 0 && baseT > 0 && steelKg > 0) {
                         calculateElementBoq.calculateTankBoq(
                             tankL, tankW, tankH, wallT, baseT,
-                            wallDia, wallSpH, wallSpV,
-                            baseDia, baseSp, prices, excDepth
+                            0.0, 0.0, 0.0, 0.0, 0.0, prices, excDepth,
+                            designedSteelKg = steelKg, steelIsDesigned = steelDesigned
                         )
                     } else emptyList()
                 }

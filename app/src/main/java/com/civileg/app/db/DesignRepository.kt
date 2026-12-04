@@ -207,10 +207,10 @@ class DesignRepository @Inject constructor(
             put("baseThickness", result.baseThickness)
             put("floorSupportConfirmed", result.floorSupportConfirmed)
             put("verdict", result.safetyCheck)   // SAFE / UNSAFE / NOT ASSESSED; read by Design.tankAssessment()
-            // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the steel is a
-            // fixed kg/m3 ratio times concrete volume (not designed bars) and the cost uses fixed prices with no
-            // currency or date, so neither is a designed quantity or a current price.
-            put("steelBasis", "indicative_ratio_not_designed_bars")
+            // Records saved before this flag carry a steel/cost figure of unknown basis. From here on the basis is
+            // recorded: the tank design notes' paths sum their designed bars; the remaining paths use a fixed kg/m3
+            // ratio times concrete volume (not designed bars). The cost uses fixed prices with no currency or date.
+            put("steelBasis", if (result.steelIsDesigned) "designed_bars" else "indicative_ratio_not_designed_bars")
             put("costBasis", "unavailable_fixed_unit_prices_no_basis")
         }.toString()
         saveGeneralDesign(projectId, DesignType.WATER_TANK, name, result.isSafe && result.codeAcceptanceComplete, result.utilizationRatio, result.concreteVolume, result.steelWeight, result.cost, result, result.code.displayName, inputData)
