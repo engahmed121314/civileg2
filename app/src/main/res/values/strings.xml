@@ -3522,4 +3522,34 @@
     <string name="project_page_flag_set">Saved safe flag: set (a stored flag, not an assessment)</string>
     <string name="project_page_flag_not_set">Saved safe flag: not set (a stored flag, not an assessment)</string>
     <string name="stored_result_field_names_note">Field names are shown as stored, in English.</string>
+    <string name="site_title">Land and earthworks</string>
+    <string name="site_land_section">Land</string>
+    <string name="site_source_lw">Length x width</string>
+    <string name="site_length">Length (m)</string>
+    <string name="site_width">Width (m)</string>
+    <string name="site_area">Plot area</string>
+    <string name="site_perimeter">Perimeter</string>
+    <string name="site_earthworks_section">Excavation and backfill</string>
+    <string name="site_factors_note">No factor is pre-filled. Working space and side slope left empty count as 0. Enter the values your specification or soil report gives.</string>
+    <string name="site_depth">Excavation depth below ground (m)</string>
+    <string name="site_working_space">Working space around the footprint (m)</string>
+    <string name="site_slope">Side slope (horizontal per 1 vertical, 0 = vertical)</string>
+    <string name="site_swell">Swell of excavated soil (%), optional</string>
+    <string name="site_ratio">Loose m3 per compacted m3 of backfill, optional</string>
+    <string name="site_structure">Volume of work inside the excavation (m3), optional</string>
+    <string name="site_compute">Compute and save</string>
+    <string name="site_saved">Saved to the project</string>
+    <string name="site_invalid">Check the numbers entered: length, width and any filled field must be numbers</string>
+    <string name="site_depth_missing">Enter an excavation depth greater than zero</string>
+    <string name="site_r_plan_area">Excavation bottom area</string>
+    <string name="site_r_cut">Excavation under the bottom</string>
+    <string name="site_r_wedges">Side slope volume</string>
+    <string name="site_r_total">Total excavation (bank)</string>
+    <string name="site_r_loose">Loose excavation</string>
+    <string name="site_r_backfill">Backfill (compacted)</string>
+    <string name="site_r_backfill_loose">Backfill (loose)</string>
+    <string name="site_r_surplus">Loose soil to remove if reused as backfill (negative = bring in)</string>
+    <string name="site_n_no_swell">Swell not entered: no loose volume shown.</string>
+    <string name="site_n_no_structure">Volume of work inside the excavation not entered: no backfill shown.</string>
+    <string name="site_n_no_ratio">Loose-to-compacted ratio not entered: backfill shown compacted only.</string>
 </resources>

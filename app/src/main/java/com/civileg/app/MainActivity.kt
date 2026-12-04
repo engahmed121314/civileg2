@@ -504,6 +504,16 @@ fun AppNavigation(
                     )
                 }
 
+                composable(AppScreen.ProjectSite.route) { backStackEntry ->
+                    val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
+                    val project = allProjects.find { it.id == projectId }
+                    ProjectSiteScreen(
+                        projectId = projectId,
+                        projectName = project?.name ?: "",
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
                 composable(AppScreen.StoredDesign.route) { backStackEntry ->
                     val designId = backStackEntry.arguments?.getString("designId")?.toLongOrNull() ?: 0L
                     val allStoredDesigns by projectViewModel.allDesigns.observeAsState(initial = emptyList())

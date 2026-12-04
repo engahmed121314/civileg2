@@ -417,6 +417,29 @@ object Migrations {
     }
 
     /**
+     * Migration from version 14 to 15.
+     * Adds the project_sites table (land model and earthworks per project).
+     */
+    val MIGRATION_14_15: Migration = object : Migration(14, 15) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS project_sites (" +
+                    "projectId INTEGER NOT NULL, " +
+                    "landSource TEXT NOT NULL, " +
+                    "landJson TEXT NOT NULL, " +
+                    "earthworksInputJson TEXT NOT NULL, " +
+                    "earthworksResultJson TEXT NOT NULL, " +
+                    "projectType TEXT NOT NULL, " +
+                    "geometryJson TEXT NOT NULL, " +
+                    "updatedAt INTEGER NOT NULL, " +
+                    "PRIMARY KEY(projectId), " +
+                    "FOREIGN KEY(projectId) REFERENCES projects(id) ON DELETE CASCADE" +
+                    ")"
+            )
+        }
+    }
+
+    /**
      * Helper to create a no-op migration between consecutive versions.
      * Use only when no schema changes occurred between versions.
      */

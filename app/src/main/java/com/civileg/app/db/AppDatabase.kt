@@ -28,9 +28,10 @@ import androidx.room.TypeConverters
         InspectionTestPlan::class,
         NonConformity::class,
         BuildingLayoutEntity::class,
-        ExportEntity::class
+        ExportEntity::class,
+        ProjectSite::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -54,6 +55,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun qualityDao(): QualityDao
     abstract fun buildingLayoutDao(): BuildingLayoutDao
     abstract fun exportDao(): ExportDao
+    abstract fun projectSiteDao(): ProjectSiteDao
 
     companion object {
         @Volatile
@@ -74,7 +76,8 @@ abstract class AppDatabase : RoomDatabase() {
                     Migrations.MIGRATION_10_11,
                     Migrations.MIGRATION_11_12,
                     Migrations.MIGRATION_12_13,
-                    Migrations.MIGRATION_13_14
+                    Migrations.MIGRATION_13_14,
+                    Migrations.MIGRATION_14_15
                 )
                 .fallbackToDestructiveMigrationFrom(true, 1, 2, 3, 4, 5)
                 .fallbackToDestructiveMigrationOnDowngrade(true)

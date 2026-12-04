@@ -1,0 +1,249 @@
+package com.civileg.app.ui.compose.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.civileg.app.R
+import com.civileg.app.db.ProjectSite
+import com.civileg.app.domain.site.EarthworksInput
+import com.civileg.app.domain.site.EarthworksOutcome
+import com.civileg.app.domain.site.EarthworksResult
+import com.civileg.app.domain.site.EarthworksEngine
+import com.civileg.app.domain.site.FlatGround
+import com.civileg.app.domain.site.FootprintRect
+import com.civileg.app.domain.site.LandModel
+import com.civileg.app.domain.site.LandSource
+import com.civileg.app.ui.components.AppText
+import com.civileg.app.viewmodel.ProjectSiteViewModel
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Date
+import java.util.Locale
+
+/** Parses a number typed on an Arabic or English keyboard. Blank or unreadable gives null. */
+internal fun parseSiteNumber(raw: String): Double? {
+    val sb = StringBuilder()
+    for (ch in raw.trim()) {
+        when (ch) {
+            in '\u0660'..'\u0669' -> sb.append('0' + (ch - '\u0660'))
+            in '\u06F0'..'\u06F9' -> sb.append('0' + (ch - '\u06F0'))
+            '\u066B', '\u060C', ',' -> sb.append('.')
+            else -> sb.append(ch)
+        }
+    }
+    val v = sb.toString().toDoubleOrNull() ?: return null
+    return if (v.isFinite()) v else null
+}
+
+private fun fmt(v: Double): String = String.format(Locale.US, "%.2f", v)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProjectSiteScreen(
+    projectId: Long,
+    projectName: String,
+    onNavigateBack: () -> Unit,
+    viewModel: ProjectSiteViewModel = hiltViewModel()
+) {
+    val scope = rememberCoroutineScope()
+    var length by remember { mutableStateOf("") }
+    var width by remember { mutableStateOf("") }
+    var depth by remember { mutableStateOf("") }
+    var workingSpace by remember { mutableStateOf("") }
+    var slope by remember { mutableStateOf("") }
+    var swellPct by remember { mutableStateOf("") }
+    var ratio by remember { mutableStateOf("") }
+    var structure by remember { mutableStateOf("") }
+    var outcome by remember { mutableStateOf<EarthworksOutcome?>(null) }
+    var inputError by remember { mutableStateOf(false) }
+    var depthMissing by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+
+    val land = remember(length, width) {
+        val l = parseSiteNumber(length); val w = parseSiteNumber(width)
+        if (l != null && w != null) LandModel.fromLengthWidth(l, w) else null
+    }
+
+    fun compute(persist: Boolean) {
+        inputError = false; depthMissing = false; saved = false
+        val lm = land
+        val d = parseSiteNumber(depth)
+        if (lm == null) { inputError = true; outcome = null; return }
+        if (d == null || d <= 0.0) { depthMissing = true; outcome = null; return }
+        // Optional fields: blank means not entered; text that is not a number is an error, not a silent zero.
+        fun optional(s: String): Pair<Boolean, Double?> =
+            if (s.isBlank()) Pair(true, null) else parseSiteNumber(s).let { Pair(it != null, it) }
+        val ws = optional(workingSpace); val sl = optional(slope); val sw = optional(swellPct)
+        val ra = optional(ratio); val st = optional(structure)
+        if (!ws.first || !sl.first || !sw.first || !ra.first || !st.first) { inputError = true; outcome = null; return }
+        val l = parseSiteNumber(length)!!; val w = parseSiteNumber(width)!!
+        val wsv = ws.second ?: 0.0
+        val cell = maxOf(l, w) + 2 * wsv + 1.0   // level ground: one cell is exact
+        val result = EarthworksEngine.compute(
+            FlatGround(d),
+            EarthworksInput(
+                footprint = FootprintRect(l / 2, w / 2, l, w),
+                formationLevel = 0.0,
+                workingSpace = wsv,
+                sideSlopeHPerV = sl.second ?: 0.0,
+                cellSize = cell,
+                swellFraction = sw.second?.let { it / 100.0 },
+                looseToCompactedRatio = ra.second,
+                structureInExcavationM3 = st.second
+            )
+        )
+        outcome = result
+        if (persist && result is EarthworksOutcome.Ok) {
+            val boundary = JSONArray().also { arr ->
+                lm.boundary.forEach { arr.put(JSONObject().put("x", it.x).put("y", it.y)) }
+            }
+            val landJson = JSONObject().put("source", LandSource.LENGTH_WIDTH.name).put("boundary", boundary)
+                .put("areaM2", lm.areaM2).put("perimeterM", lm.perimeterM).toString()
+            val inputJson = JSONObject().put("length", length).put("width", width).put("depth", depth)
+                .put("workingSpace", workingSpace).put("slope", slope).put("swellPct", swellPct)
+                .put("ratio", ratio).put("structure", structure).toString()
+            val r = result.result
+            val resultJson = JSONObject().put("excavationPlanAreaM2", r.excavationPlanAreaM2)
+                .put("cutUnderFormationPlanM3", r.cutUnderFormationPlanM3).put("sideSlopeWedgesM3", r.sideSlopeWedgesM3)
+                .put("totalExcavationBankM3", r.totalExcavationBankM3)
+                .put("looseExcavationM3", r.looseExcavationM3 ?: JSONObject.NULL)
+                .put("backfillCompactedM3", r.backfillCompactedM3 ?: JSONObject.NULL)
+                .put("backfillLooseM3", r.backfillLooseM3 ?: JSONObject.NULL)
+                .put("surplusLooseM3", r.surplusLooseM3 ?: JSONObject.NULL).toString()
+            scope.launch {
+                val existing = viewModel.load(projectId)
+                viewModel.save(
+                    ProjectSite(
+                        projectId = projectId,
+                        landSource = LandSource.LENGTH_WIDTH.name,
+                        landJson = landJson,
+                        earthworksInputJson = inputJson,
+                        earthworksResultJson = resultJson,
+                        projectType = existing?.projectType ?: "",
+                        geometryJson = existing?.geometryJson ?: "{}",
+                        updatedAt = Date()
+                    )
+                )
+                saved = true
+            }
+        }
+    }
+
+    LaunchedEffect(projectId) {
+        val site = viewModel.load(projectId) ?: return@LaunchedEffect
+        try {
+            val j = JSONObject(site.earthworksInputJson)
+            length = j.optString("length"); width = j.optString("width"); depth = j.optString("depth")
+            workingSpace = j.optString("workingSpace"); slope = j.optString("slope")
+            swellPct = j.optString("swellPct"); ratio = j.optString("ratio"); structure = j.optString("structure")
+            // Show the stored result again from the stored inputs (same inputs, same engine, so same numbers).
+            if (length.isNotBlank() && width.isNotBlank() && depth.isNotBlank()) compute(persist = false)
+        } catch (e: Exception) { /* unreadable saved inputs: start empty */ }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        AppText(stringResource(R.string.site_title), fontWeight = FontWeight.Bold)
+                        AppText(projectName, style = MaterialTheme.typography.labelMedium)
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Spacer(Modifier.height(4.dp))
+            AppText(stringResource(R.string.site_land_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.site_source_lw), style = MaterialTheme.typography.labelLarge)
+            SiteField(stringResource(R.string.site_length), length) { length = it }
+            SiteField(stringResource(R.string.site_width), width) { width = it }
+            land?.let {
+                SiteRow(stringResource(R.string.site_area), fmt(it.areaM2) + " m\u00B2")
+                SiteRow(stringResource(R.string.site_perimeter), fmt(it.perimeterM) + " m")
+            }
+            HorizontalDivider()
+            AppText(stringResource(R.string.site_earthworks_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            AppText(stringResource(R.string.site_factors_note), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SiteField(stringResource(R.string.site_depth), depth) { depth = it }
+            SiteField(stringResource(R.string.site_working_space), workingSpace) { workingSpace = it }
+            SiteField(stringResource(R.string.site_slope), slope) { slope = it }
+            SiteField(stringResource(R.string.site_swell), swellPct) { swellPct = it }
+            SiteField(stringResource(R.string.site_ratio), ratio) { ratio = it }
+            SiteField(stringResource(R.string.site_structure), structure) { structure = it }
+            Button(onClick = { compute(persist = true) }, modifier = Modifier.fillMaxWidth()) {
+                AppText(stringResource(R.string.site_compute))
+            }
+            if (inputError) AppText(stringResource(R.string.site_invalid), color = MaterialTheme.colorScheme.error)
+            if (depthMissing) AppText(stringResource(R.string.site_depth_missing), color = MaterialTheme.colorScheme.error)
+            if (saved) AppText(stringResource(R.string.site_saved), color = MaterialTheme.colorScheme.primary)
+            when (val o = outcome) {
+                is EarthworksOutcome.Failed -> AppText(o.reason, color = MaterialTheme.colorScheme.error)
+                is EarthworksOutcome.Ok -> SiteResultCard(o.result)
+                null -> {}
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SiteField(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { AppText(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun SiteRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppText(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        AppText(value, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SiteResultCard(r: EarthworksResult) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SiteRow(stringResource(R.string.site_r_plan_area), fmt(r.excavationPlanAreaM2) + " m\u00B2")
+            SiteRow(stringResource(R.string.site_r_cut), fmt(r.cutUnderFormationPlanM3) + " m\u00B3")
+            SiteRow(stringResource(R.string.site_r_wedges), fmt(r.sideSlopeWedgesM3) + " m\u00B3")
+            SiteRow(stringResource(R.string.site_r_total), fmt(r.totalExcavationBankM3) + " m\u00B3")
+            r.looseExcavationM3?.let { SiteRow(stringResource(R.string.site_r_loose), fmt(it) + " m\u00B3") }
+            r.backfillCompactedM3?.let { SiteRow(stringResource(R.string.site_r_backfill), fmt(it) + " m\u00B3") }
+            r.backfillLooseM3?.let { SiteRow(stringResource(R.string.site_r_backfill_loose), fmt(it) + " m\u00B3") }
+            r.surplusLooseM3?.let { SiteRow(stringResource(R.string.site_r_surplus), fmt(it) + " m\u00B3") }
+            if (r.looseExcavationM3 == null) AppText(stringResource(R.string.site_n_no_swell), style = MaterialTheme.typography.bodySmall)
+            if (r.backfillCompactedM3 == null) AppText(stringResource(R.string.site_n_no_structure), style = MaterialTheme.typography.bodySmall)
+            else if (r.backfillLooseM3 == null) AppText(stringResource(R.string.site_n_no_ratio), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}

@@ -3529,4 +3529,34 @@
     <string name="project_page_flag_set">علامة الأمان المحفوظة: مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
     <string name="project_page_flag_not_set">علامة الأمان المحفوظة: غير مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
     <string name="stored_result_field_names_note">أسماء الحقول معروضة كما هي مخزّنة، بالإنجليزية.</string>
+    <string name="site_title">الأرض وأعمال الحفر والردم</string>
+    <string name="site_land_section">الأرض</string>
+    <string name="site_source_lw">الطول × العرض</string>
+    <string name="site_length">الطول (م)</string>
+    <string name="site_width">العرض (م)</string>
+    <string name="site_area">مساحة القطعة</string>
+    <string name="site_perimeter">المحيط</string>
+    <string name="site_earthworks_section">الحفر والردم</string>
+    <string name="site_factors_note">لا توجد قيم مسبقة للمعاملات. مسافة العمل وميل الجوانب إذا تُركت فارغة تُحسب صفرًا. أدخل القيم من المواصفات أو تقرير التربة.</string>
+    <string name="site_depth">عمق الحفر تحت سطح الأرض (م)</string>
+    <string name="site_working_space">مسافة العمل حول حدود المبنى (م)</string>
+    <string name="site_slope">ميل جوانب الحفر (أفقي لكل 1 رأسي، 0 = رأسي)</string>
+    <string name="site_swell">انتفاش التربة المحفورة (%)، اختياري</string>
+    <string name="site_ratio">م٣ سائب لكل م٣ مدموك من الردم، اختياري</string>
+    <string name="site_structure">حجم الأعمال داخل الحفر (م٣)، اختياري</string>
+    <string name="site_compute">احسب واحفظ</string>
+    <string name="site_saved">تم الحفظ في المشروع</string>
+    <string name="site_invalid">راجع الأرقام المدخلة: الطول والعرض وأي حقل مملوء يجب أن تكون أرقامًا</string>
+    <string name="site_depth_missing">أدخل عمق حفر أكبر من صفر</string>
+    <string name="site_r_plan_area">مساحة قاع الحفر</string>
+    <string name="site_r_cut">الحفر تحت القاع</string>
+    <string name="site_r_wedges">حجم ميل الجوانب</string>
+    <string name="site_r_total">إجمالي الحفر (في الموقع)</string>
+    <string name="site_r_loose">الحفر بعد الانتفاش</string>
+    <string name="site_r_backfill">الردم (مدموك)</string>
+    <string name="site_r_backfill_loose">الردم (سائب)</string>
+    <string name="site_r_surplus">تربة سائبة تُرحَّل إذا أُعيد استخدامها في الردم (السالب = تُورَّد)</string>
+    <string name="site_n_no_swell">لم يُدخل الانتفاش: لا يوجد حجم سائب.</string>
+    <string name="site_n_no_structure">لم يُدخل حجم الأعمال داخل الحفر: لا يوجد ردم.</string>
+    <string name="site_n_no_ratio">لم تُدخل نسبة سائب إلى مدموك: الردم مدموك فقط.</string>
 </resources>
