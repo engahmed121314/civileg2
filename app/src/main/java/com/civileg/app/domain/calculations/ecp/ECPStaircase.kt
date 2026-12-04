@@ -481,7 +481,7 @@ class ECPStaircase : StaircaseDesign {
         val fyFactor = 0.40 + input.fy / 700.0
         val allowableRatio = table410SimplySupportedSolid / fyFactor
         val actualRatio = (span * 1000) / waistThickness
-        val spanWithinTable = span <= 6.0
+        val spanWithinTable = span <= 6.0 && input.fy <= 500.0 // Table 4-10 note b: above 500 N/mm2 a computed deflection is required
         val deflectionOk = spanWithinTable && actualRatio <= allowableRatio
         val minThicknessMm = span * 1000 / allowableRatio
         val calculatedDeflection = 0.0     // not computed in this version
@@ -492,7 +492,7 @@ class ECPStaircase : StaircaseDesign {
             value = actualRatio, limit = allowableRatio, unit = "",
             isSafe = deflectionOk,
             description = if (!spanWithinTable) {
-                "ECP 203-2025 Table 4-10 applies to spans up to 6 m; this span is outside it, so a computed deflection (ECP 4-3) is required"
+                "ECP 203-2025 Table 4-10 applies to spans up to 6 m and fy up to 500 N/mm2; this case is outside it, so a computed deflection (ECP 4-3) is required"
             } else if (deflectionOk) {
                 "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
             } else {
