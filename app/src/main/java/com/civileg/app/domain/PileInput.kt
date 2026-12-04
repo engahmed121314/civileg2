@@ -332,6 +332,14 @@ const val PILE_CAP_STRUT_TIE_NOTE =
     "At pile-centre spacing of 3 pile diameters or less the cap works as a deep beam and needs a strut-and-tie model (ECP 203-2025 6-7-2-7-4), which this page does not implement; the cap shear and flexure results are not used for the verdict"
 
 /**
+ * PILE-LAT-1: the conditions the FHWA GEC-9 section 6.5 lateral equations are written for, and the one
+ * place this page goes past them. Every engine prints it in the warnings when a lateral row is computed,
+ * so it reaches the page and the sheet's notes; a rock socket has no lateral row and does not print it.
+ */
+const val PILE_LATERAL_GEC9_METHOD_LIMITS =
+    "Lateral capacity (FHWA GEC-9 section 6.5): the source's equations are for one short, stiff element with a free head, in one uniform soil and one element diameter, rotating about a point below the tip with the soil fully mobilised on opposite sides. The source gives no numeric slenderness limit, so no L/B is checked here and none is a limit met. The equations are written for the load that mobilises the soil, so evaluating them at the applied load is this app's extrapolation, not the method; the method is not calibrated to LRFD. The free head is this app's choice: the source says a pile cap usually restrains the head and it does not recommend the fixed-head solution for elements that bend"
+
+/**
  * PILE-02: sourced geotechnical methods shared by the ECP, SBC and ACI engines. None of the three
  * concrete codes gives a geotechnical pile method, so these rows come from the references the page
  * cites: FHWA GEC-12 (NHI-16-009) for group efficiency and block failure, FHWA GEC-9 (HIF-18-031)

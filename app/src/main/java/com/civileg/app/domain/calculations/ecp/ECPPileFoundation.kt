@@ -136,6 +136,8 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
+        // PILE-LAT-1: the method's conditions and where this page leaves them, printed with the result
+        if (lateralResult.computed) warnings.add(com.civileg.app.domain.PILE_LATERAL_GEC9_METHOD_LIMITS)
 
         // 6. Negative skin friction (PILE-NSF-3: the design uses the same basis object the page prints)
         val dragload = dragloadBasis(input)

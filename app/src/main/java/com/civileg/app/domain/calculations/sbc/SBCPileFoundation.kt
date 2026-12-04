@@ -132,6 +132,8 @@ class SBCPileFoundation : PileFoundationDesign {
         val lateralDemandPerPile = input.lateralLoad / input.numberOfPiles
         val lateralOk = !lateralResult.computed || lateralDemandPerPile <= lateralResult.allowableLateralCapacity
         if (lateralResult.computed) {
+            // PILE-LAT-1: the method's conditions and where this page leaves them, printed with the result
+            warnings.add(com.civileg.app.domain.PILE_LATERAL_GEC9_METHOD_LIMITS)
             codeNotes.add(String.format(
                 "Lateral: Hu = %.0f kN, Ha = %.0f kN per pile, M_max = %.1f kN.m (demand %.0f kN per pile) → %s",
                 lateralResult.ultimateLateralCapacity, lateralResult.allowableLateralCapacity,
