@@ -1957,10 +1957,10 @@
     <string name="home_advanced_design_sub">كمرات مركبة، حريق، كمرات عميقة، خوازيق، هبوط</string>
     <string name="screen_post_tensioned_title">تصميم ما بعد الشد</string>
     <string name="design_status_not_verified">غير متحقق - مؤشرات أولية فقط. يلزم استكمال أساس التصميم ومدخلات المشروع ومراجعتها.</string>
-    <string name="load_distribution_unavailable">توزيع الأحمال غير متاح. لم يُنفذ تحليل إنشائي موثوق ولم يتم تغيير النموذج.</string>
-    <string name="quantity_geometry_invalid">الكميات غير متاحة: يجب أن تحتوي كل بلاطة على ثلاث عقد صحيحة غير واقعة على خط واحد على الأقل.</string>
-    <string name="quantity_estimate_notice">الكميات والتكاليف تقديرية أولية؛ يجب التحقق من الهندسة والقياسات والأسعار.</string>
-    <string name="live_prices_unavailable">الأسعار المباشرة غير متاحة؛ لم يتم تغيير الأسعار المخزنة.</string>
+    <string name="load_distribution_unavailable">لم يتم تغيير النموذج.</string>
+    <string name="quantity_geometry_invalid">يجب أن تحتوي كل بلاطة على ثلاث عقد صحيحة غير واقعة على خط واحد على الأقل.</string>
+    <string name="quantity_estimate_notice">يجب التحقق من الهندسة والقياسات والأسعار.</string>
+    <string name="live_prices_unavailable">لم يتم تغيير الأسعار المخزنة.</string>
     <string name="slab_tool_unavailable">إنشاء البلاطات غير متاح حاليا؛ لم يتم تغيير النموذج.</string>
     <string name="home_quick_tools">أدوات سريعة</string>
     <string name="home_quick_tools_sub">حديد وخرسانة وميول ومباني وأكثر</string>

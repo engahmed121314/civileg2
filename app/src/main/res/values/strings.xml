@@ -2041,10 +2041,10 @@
     <string name="home_advanced_design_sub">Composite, Fire, Deep Beam, Piles &amp; Settlement</string>
     <string name="screen_post_tensioned_title">Post-Tensioned Design</string>
     <string name="design_status_not_verified">Not verified - preliminary metrics only. A verified design basis and complete project inputs are required.</string>
-    <string name="load_distribution_unavailable">Load distribution unavailable. No verified structural analysis was performed; the model was not changed.</string>
-    <string name="quantity_geometry_invalid">Quantities unavailable: each slab must have at least three valid, non-collinear nodes.</string>
-    <string name="quantity_estimate_notice">Quantities and costs are preliminary estimates; verify geometry, measurements, and rates.</string>
-    <string name="live_prices_unavailable">Live prices are unavailable; stored prices were not changed.</string>
+    <string name="load_distribution_unavailable">The model was not changed.</string>
+    <string name="quantity_geometry_invalid">Each slab must have at least three valid, non-collinear nodes.</string>
+    <string name="quantity_estimate_notice">Verify geometry, measurements and rates.</string>
+    <string name="live_prices_unavailable">Stored prices were not changed.</string>
     <string name="slab_tool_unavailable">Slab creation is not available yet; the model was not changed.</string>
     <string name="home_quick_tools">Quick Tools</string>
     <string name="home_quick_tools_sub">Rebar, concrete, slope, masonry &amp; more</string>
