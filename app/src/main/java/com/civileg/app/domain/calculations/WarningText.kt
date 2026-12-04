@@ -24,6 +24,11 @@ internal fun warn(list: MutableList<Warn>, ar: String, en: String) {
     list += Warn(fsT(ar, en), en)
 }
 
+/** A formatted warning: the same arguments fill the Arabic (screen) and English (export) templates. */
+internal fun warnFmt(list: MutableList<Warn>, ar: String, en: String, vararg args: Any?) {
+    list += Warn(String.format(fsT(ar, en), *args), String.format(en, *args))
+}
+
 /** A warning that is English already: the same string in both projections. */
 internal fun warnEn(list: MutableList<Warn>, en: String) {
     list += Warn(en, en)
@@ -42,6 +47,13 @@ internal fun warnEn(list: MutableList<Warn>, en: String) {
  */
 internal fun exportWarnings(warnings: List<String>, warningsEn: List<String>): List<String> = when {
     warnings.isEmpty() && warningsEn.isEmpty() -> emptyList()
-    warningsEn.size == warnings.size -> warningsEn
+    warningsEn.size == warnings.size -> warningsEn.map { sheetAscii(it) }
     else -> warnings
 }
+
+/**
+ * The sheets are drawn in plain ASCII, so the few math symbols an English warning may carry are spelled
+ * out. Only these five symbols are folded; any other character is left as it is.
+ */
+internal fun sheetAscii(text: String): String =
+    text.replace("≥", ">=").replace("≤", "<=").replace("–", "-").replace("—", "-").replace("×", "x")
