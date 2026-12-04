@@ -8,6 +8,19 @@ import com.civileg.app.domain.entities.*
 /** SBC 304-CR-18. Full panel design remains unassessed. */
 class SBCWaffleSlabDesign : WaffleSlabDesign {
     override fun design(input: WaffleSlabDesign.WaffleSlabInput): WaffleSlabDesign.WaffleSlabResult {
+        // The same input guards the ECP path applies. The matrix run showed a clear cover deeper than the rib accepted here.
+        com.civileg.app.domain.calculations.InputGuard.notNull("input", input)
+        com.civileg.app.domain.calculations.InputGuard.positive("fcu", input.fcu)
+        com.civileg.app.domain.calculations.InputGuard.positive("fy", input.fy)
+        com.civileg.app.domain.calculations.InputGuard.positive("lx", input.lx)
+        com.civileg.app.domain.calculations.InputGuard.positive("ly", input.ly)
+        com.civileg.app.domain.calculations.InputGuard.positive("ribHeight", input.ribHeight)
+        com.civileg.app.domain.calculations.InputGuard.positive("ribWidth", input.ribWidth)
+        com.civileg.app.domain.calculations.InputGuard.positive("ribSpacing", input.ribSpacing)
+        com.civileg.app.domain.calculations.InputGuard.positive("clearCover", input.clearCover)
+        require(input.clearCover < input.ribHeight) { "Clear cover must be less than rib height" }
+        require(input.ribSpacing > input.ribWidth) { "Rib spacing must exceed rib width" }
+        require(input.supportWidthMm < input.lx) { "Support width must be smaller than the span it supports" }
         val supports = SlabSupportConditions(EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED, EdgeCondition.SIMPLY_SUPPORTED)
         val slab = SlabType.Waffle(input.ribHeight + input.toppingThickness, input.ribWidth, input.ribHeight, input.ribSpacing, input.lx / 1000.0, input.ly / 1000.0, supports)
         val r = SBCWaffleReview.evaluate(slab, input.fcu, input.fy, false)
