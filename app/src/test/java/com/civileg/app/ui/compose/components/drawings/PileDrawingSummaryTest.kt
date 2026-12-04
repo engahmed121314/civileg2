@@ -13,15 +13,16 @@ import org.junit.Test
  *
  * Default pile page inputs (ECP, 2x2, 4 piles, D 600 mm, L 15 m, P 2000 kN, clay cu 50 kPa, Es not entered):
  *   cap 3200 x 3200 x 700 mm -> concrete 3.2 * 3.2 * 0.7 = 7.168 m3, steel 312.511 kg
- *   PILE-C2 (pile-02 form): at the default 3.0D spacing the cap is a deep beam, so the cap shear
- *   rows are omitted and the strut-and-tie note rides in the warnings. Listed checks: axial
+ *   PILE-C2 (pile-02 form): the app's own rule (no ECP cite) - at the default 3.0D spacing this page
+ *   treats the cap as a stocky element, so the cap shear rows are omitted and the strut-and-tie note
+ *   rides in the warnings. Listed checks: axial
  *   945.321/207.345 FAIL, lateral per pile 25/481.230 PASS, pile steel 4.111% > 4% FAIL (the demand is
  *   clamped at the 4% cap and the bar round-up overshoots it) - so 3 checks, 2 failed.
  *   The settlement row is NOT listed either: Es was not entered, the row is not computed, and its
  *   plain prompt rides in the warnings the sheet prints (PILE-02).
  */
 class PileDrawingSummaryTest {
-    private val result = ECPPileFoundation().designPile(PileInput())
+    private val result = ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5))
 
     @Test
     fun sheetCarriesTheCapQuantities() {
@@ -41,12 +42,12 @@ class PileDrawingSummaryTest {
         assertTrue(s.safetyChecks.none { it.name.startsWith("Cap") })
         // The settlement row appears once Es and the allowable settlement are entered.
         val withEs = pileDrawingSummary(
-            ECPPileFoundation().designPile(PileInput(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
         )
         assertTrue(withEs.safetyChecks.any { it.name == "Settlement" })
         // Above 3D the beam model applies and the cap shear rows come back (PILE-C2).
         val wide = pileDrawingSummary(
-            ECPPileFoundation().designPile(PileInput(spacing = 3.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            ECPPileFoundation().designPile(PileInput(spacing = 3.5, settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
         )
         assertTrue(wide.safetyChecks.count { it.name.startsWith("Cap") } >= 2)
     }

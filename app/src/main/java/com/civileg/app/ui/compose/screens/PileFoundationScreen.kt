@@ -115,6 +115,8 @@ fun PileFoundationScreen(
     // instead of estimating settlement from an assumed modulus.
     var soilModulusEs by remember { mutableStateOf("") }
     var allowableSettlement by remember { mutableStateOf("") }
+    // PILE-NSF-5: the dragload depth is entered, never assumed. An empty field is not a depth of zero.
+    var settlingLayerDepth by remember { mutableStateOf("") }
     var gammaSoil by remember { mutableStateOf("18") }
     var waterTableDepth by remember { mutableStateOf("5") }
     var embedmentDepth by remember { mutableStateOf("1.5") }
@@ -434,6 +436,15 @@ fun PileFoundationScreen(
                             // PILE-02: settlement needs the soil modulus and the limit from the user;
                             // rock sockets have no settlement row, so no fields there.
                             if (selectedSoilType != SoilType.ROCK) {
+                                // PILE-NSF-5: the settling-layer depth the dragload acts over. Empty means
+                                // no dragload and a plain prompt, not a depth of zero.
+                                PileInputField(
+                                    settlingLayerDepth,
+                                    stringResource(R.string.pile_settling_layer),
+                                    { settlingLayerDepth = it },
+                                    Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     PileInputField(soilModulusEs, stringResource(R.string.pile_soil_modulus_es), { soilModulusEs = it }, Modifier.weight(1f))
                                     PileInputField(allowableSettlement, stringResource(R.string.pile_allowable_settlement), { allowableSettlement = it }, Modifier.weight(1f))
@@ -646,7 +657,8 @@ fun PileFoundationScreen(
                             columnLength = columnLength.toDoubleOrNull() ?: 400.0,
                             code = selectedCode,
                             soilModulusEsMpa = soilModulusEs.toDoubleOrNull() ?: 0.0,
-                            allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0
+                            allowableSettlementMm = allowableSettlement.toDoubleOrNull() ?: 0.0,
+                            settlingLayerDepth = settlingLayerDepth.toDoubleOrNull()
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -858,8 +870,9 @@ fun PileFoundationScreen(
                         AppText(stringResource(R.string.pile_shear_checks), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        // PILE-C2 (pile-02 form): at or below 3D spacing the cap is a deep beam; the
-                        // shear rows are left out and the plain strut-and-tie note shows in the warnings.
+                        // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite - at or below 3D
+                        // spacing the cap is treated as a stocky element, the shear rows are left out and
+                        // the plain strut-and-tie note shows in the warnings.
                         val capModelNA = group.spacing <= 3.0 * res.pileDiameterMm
                         if (!capModelNA) {
                             ShearCheckRow(

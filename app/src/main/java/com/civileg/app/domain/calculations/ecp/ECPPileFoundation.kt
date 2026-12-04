@@ -136,9 +136,12 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
+        // PILE-LAT-1: the method's conditions and where this page leaves them, printed with the result
+        if (lateralResult.computed) warnings.add(com.civileg.app.domain.PILE_LATERAL_GEC9_METHOD_LIMITS)
 
-        // 6. Negative skin friction
-        val negFriction = calculateNegativeSkinFriction(input)
+        // 6. Negative skin friction (PILE-NSF-3: the design uses the same basis object the page prints)
+        val dragload = dragloadBasis(input)
+        val negFriction = dragload?.totalKN ?: 0.0
 
         // 7. Structural pile reinforcement design
         val maxMomentOnPile = kotlin.math.max(input.momentLoad / input.numberOfPiles, lateralResult.maxBendingMoment)
@@ -168,11 +171,15 @@ class ECPPileFoundation : PileFoundationDesign {
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
-        // PILE-C2 (pile-02 form): at spacing <= 3D the cap works as a deep beam; strut-and-tie is not
-        // implemented, so the cap ratios leave the utilisation, the cap rows are omitted downstream,
-        // and SAFE stays out of reach. The plain note says why.
+        // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite. At spacing <= 3D this page treats
+        // the cap as a stocky element; strut-and-tie is not implemented, so the cap ratios leave the
+        // utilisation, the cap rows are omitted downstream, and SAFE stays out of reach. The plain note
+        // says why, and says the threshold is the app's.
         val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
-        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+        if (capModelNA) {
+            warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+            warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
+        }
         val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
         val beamShearUtil = if (capModelNA || capResult.beamShearCapacity <= 0.0) 0.0 else
@@ -225,7 +232,15 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
-            warnings.add("Negative skin friction (dragload) ${"%.1f".format(negFriction)} kN per pile is added to the design load")
+            // PILE-NSF-3: the page printed the dragload as a bare number, so a reader could not reproduce it.
+            // The warning now carries the product and the basis of each factor. It is the only surface that
+            // does: no drawing renderer prints DrawingResultSummary.codeNotes, so the sheet shows the dragload
+            // only inside its axial row.
+            dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
+        } else {
+            // PILE-NSF-6: a zero dragload that was decided is said out loud; a missing depth is a prompt.
+            // One list only: the sheet prints warnings + codeNotes, so adding it to both would print it twice.
+            settlingLayerDecisionNote(input)?.let { warnings.add(it) }
         }
 
         return PileDesignResult(
@@ -397,10 +412,9 @@ class ECPPileFoundation : PileFoundationDesign {
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-7-4 states strut-and-tie as the pile-cap model; the beam model is allowed when the pile-centre spacing exceeds 3 pile diameters (6-7-2-7-2-4)" +
-            (if (spacing > 3.0 * Dp) ": here the spacing is %.1f diameters, so the beam-shear and flexure checks below apply".format(spacing / Dp)
-             else ": here the spacing is %.1f diameters, so the beam model below does not apply and strut-and-tie is required".format(spacing / Dp)) +
-            "; main tension steel is spread over 1.5 pile diameters (6-7-2-7-1-4)")
+        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
+            (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
+             else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and this page does not design the cap in that case".format(spacing / Dp)))
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
         notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
 
@@ -769,52 +783,59 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("pileDiameter", input.pileDiameter)
         InputGuard.positive("pileLength", input.pileLength)
+        return dragloadBasis(input)?.totalKN ?: 0.0
+    }
 
-        // Negative skin friction occurs when soil settles more than the pile
-        // This typically happens in compressible soil layers (clay, fill)
-        // Only applies if there is a compressible layer above the bearing stratum
+    /**
+     * PILE-NSF-3: the dragload of one pile and the sentence that explains it come from the same three
+     * factors, so the page cannot print a product its own calculation does not use.
+     *
+     * Depth: the shaft above the tip, pile length less the embedment into the bearing layer. That is an app
+     * assumption and not a soil property: the page has no settling-layer input, so the whole shaft above the
+     * tip is taken as settling soil, and the printed note says so.
+     * Unit friction: clay uses the same adhesion factor and the same cap as the positive shaft resistance;
+     * sand uses 0.3 K_HC sigma' (the design reference).
+     */
+    private fun dragloadBasis(input: PileInput): DragloadBasis? {
+        if (input.soilType == SoilType.ROCK) return null
 
-        if (input.soilType == SoilType.ROCK) return 0.0
+        // PILE-NSF-5: the depth is entered on the page. It is not assumed here, and an empty field is not a
+        // depth of zero: with no depth there is no dragload, and pileInputPrompts asks for it in words.
+        val depthM = dragloadDepthM(input) ?: return null
+        if (depthM <= 0.0) return null
 
         val D = input.pileDiameter / 1000.0
         val perimeter = PI * D
 
-        // Compressible layer depth (from ground surface to top of bearing layer)
-        val compressibleDepth = kotlin.math.max(input.pileLength - input.embedmentDepth, 0.0)
-        if (compressibleDepth <= 0) return 0.0
-
-        // Average effective vertical stress in compressible layer
-        val gammaSub = input.gammaSoil - 9.81  // submerged unit weight
-        val wtDepth = input.waterTableDepth
-        val midDepth = compressibleDepth / 2.0
-
-        val sigmaV = if (midDepth <= wtDepth) {
-            input.gammaSoil * midDepth
-        } else {
-            input.gammaSoil * wtDepth + gammaSub * (midDepth - wtDepth)
-        }
-
-        // Negative skin friction per ECP 203 (clause unverified)
-        // K * sigma_v' * tan(delta)
-        // K = 0.5 to 1.0 (use 0.7 typical for bored, 1.0 for driven)
+        val sigmaV = dragloadMidDepthEffectiveStress(input, depthM)
 
         // Unit negative skin friction (kN/m2).
         // PILE-NSF-1: clay used K * sigmaV * 0.5 under the comment "delta = 0.5 * cu approach". That 0.5 is not
         // an angle and not an adhesion: it is a multiplier on the effective stress, and for the default cu = 50 kPa
         // it gave 36.5 kPa of negative unit friction against the pile's own POSITIVE unit shaft resistance of
         // alpha * cu = 25 kPa. The same soil-pile interface cannot carry more load in reverse than forward.
-        // Clay (and the clay half of a mixed profile) now uses adhesion alpha * cu with the same adhesion factor
-        // as the positive shaft resistance; sand keeps the beta method K * sigmaV' * tan(2/3 phi).
+        // Clay uses adhesion alpha * cu with the same adhesion factor as the positive shaft resistance; sand
+        // keeps the beta method, 0.3 K_HC sigma' (PILE-NSF-2). PILE-NSF-3 carries the basis to the page.
         val nsfStress = when (input.soilType) {
-            com.civileg.app.domain.SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
-            com.civileg.app.domain.SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV  // PILE-NSF-2: the design reference Fs = 0.3 K_HC sigma'
-            com.civileg.app.domain.SoilType.ROCK -> 0.0
+            SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
+            SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV
+            SoilType.ROCK -> 0.0
         }
 
-        // Total negative skin friction force
-        val negativeFriction = nsfStress * perimeter * compressibleDepth  // kN
+        val unitBasis = if (input.soilType == SoilType.CLAY) {
+            clayDragloadUnitFrictionBasis(input.pileType, input.cu)
+        } else {
+            sandDragloadUnitFrictionBasis(input, depthM, sigmaV)
+        }
 
-        return negativeFriction
+        return DragloadBasis(
+            unitFrictionKPa = nsfStress,
+            perimeterM = perimeter,
+            depthM = depthM,
+            unitFrictionBasis = unitBasis,
+            depthBasis = dragloadDepthBasis(input, depthM),
+            methodBasis = "No ECP 203-2025 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
+        )
     }
 
     // ══════════════════════════════════════════════════════════

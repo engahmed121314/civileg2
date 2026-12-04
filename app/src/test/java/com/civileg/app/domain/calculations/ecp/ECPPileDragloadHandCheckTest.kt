@@ -12,7 +12,8 @@ import org.junit.Test
  *
  * Default page inputs: BORED (alpha = 0.35, PILE-ALPHA-1: the design reference; was 0.5), D = 600 mm, L = 15 m, embedment 1.5 m, clay cu = 50 kPa.
  *   perimeter          = pi * 0.6              = 1.8849556 m
- *   compressible depth = 15 - 1.5              = 13.5 m
+ *   settling depth     = entered as 13.5 m (PILE-NSF-5: the depth is an input now; the shaft above the tip
+ *                        is 15 - 1.5 = 13.5 m, so the entered depth is used unchanged)
  *   unit friction      = alpha * cu = 0.35 * 50 = 17.5 kPa (<= 100 kPa cap); PILE-NSF-1 was 25.0, originally 36.52
  *   dragload           = 17.5 * 1.8849556 * 13.5 = 445.321 kN   (PILE-NSF-1: 636.172; original 929.229 kN)
  * The dragload stays below the positive shaft resistance 0.35 * 50 * 1.8849556 * 15 = 494.801 kN.
@@ -22,7 +23,7 @@ class ECPPileDragloadHandCheckTest {
 
     @Test
     fun clayDragloadUsesAdhesionNotEffectiveStress() {
-        val input = PileInput()
+        val input = PileInput(settlingLayerDepth = 13.5)
         val dragload = engine.calculateNegativeSkinFriction(input)
         assertEquals(445.321, dragload, 1e-2)
         val positive = engine.calculatePileCapacity(input).shaftResistance
@@ -33,7 +34,7 @@ class ECPPileDragloadHandCheckTest {
     /** PILE-ALPHA-1: the design reference, Fs = alpha * c_soil but not more than 100 kN/m2. BORED, cu 400: 0.35*400 = 140 -> 100. */
     @Test
     fun unitFrictionIsCappedAt100kPa() {
-        val input = PileInput(cu = 400.0)
+        val input = PileInput(cu = 400.0, settlingLayerDepth = 13.5)
         // dragload = 100 * 1.8849556 * 13.5 = 2544.690 kN; positive shaft = 100 * 1.8849556 * 15 = 2827.433 kN
         assertEquals(2544.690, engine.calculateNegativeSkinFriction(input), 1e-2)
         assertEquals(2827.433, engine.calculatePileCapacity(input).shaftResistance, 1e-2)
@@ -47,7 +48,7 @@ class ECPPileDragloadHandCheckTest {
      */
     @Test
     fun sandDragloadUsesPointThreeKSigma() {
-        val input = PileInput(soilType = com.civileg.app.domain.SoilType.SAND)
+        val input = PileInput(soilType = com.civileg.app.domain.SoilType.SAND, settlingLayerDepth = 13.5)
         assertEquals(557.537, engine.calculateNegativeSkinFriction(input), 0.01)
     }
 }

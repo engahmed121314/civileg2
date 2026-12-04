@@ -30,7 +30,7 @@ class ECPPileDrivenAdhesionHandCheckTest {
 
     @Test
     fun drivenShaftAndDragloadFollowTable() {
-        val i = PileInput(pileType = PileType.DRIVEN)
+        val i = PileInput(pileType = PileType.DRIVEN, settlingLayerDepth = 13.5)
         assertEquals(1060.288, engine.calculatePileCapacity(i).shaftResistance, 1e-2)
         assertEquals(954.259, engine.calculateNegativeSkinFriction(i), 1e-2)
         assertEquals(1837.832, engine.calculatePileCapacity(PileInput(pileType = PileType.DRIVEN, cu = 300.0)).shaftResistance, 1e-2)

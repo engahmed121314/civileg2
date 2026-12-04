@@ -679,6 +679,7 @@
     <string name="pile_soil_params_section">Soil Parameters</string>
     <string name="pile_cu">Cu - Undrained Shear (kPa)</string>
     <string name="pile_qu_rock">qu - Intact Rock Strength (kPa)</string>
+    <string name="pile_settling_layer">Settling-Layer Depth (m)</string>
     <string name="pile_soil_modulus_es">Soil Modulus Es (MPa)</string>
     <string name="pile_allowable_settlement">Allowable Settlement (mm)</string>
     <string name="pile_phi">Phi - Friction Angle (°)</string>
@@ -721,7 +722,7 @@
     <string name="pile_status">Status</string>
     <string name="pile_ok">✓ OK</string>
     <string name="pile_exceeds">✗ Exceeds limit</string>
-    <string name="pile_lateral_cap_card">Lateral Capacity (Broms)</string>
+    <string name="pile_lateral_cap_card">Lateral Capacity (FHWA GEC-9, free head)</string>
     <string name="pile_allow_lateral">Allowable Lateral</string>
     <string name="pile_applied_lateral">Applied Lateral</string>
     <string name="pile_neg_friction">Neg. Skin Friction</string>
