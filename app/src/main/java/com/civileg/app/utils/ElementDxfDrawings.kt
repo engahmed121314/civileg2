@@ -74,7 +74,7 @@ object ElementDxfDrawings {
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
      * bar shapes panel and schedule (the design reference beam detailing, same method as the stair sheet).
-     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
+     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code reference pending); bars are drawn straight, hooks and laps not issued.
      */
     fun beamSheet(
         title: String,
@@ -263,18 +263,17 @@ object ElementDxfDrawings {
             shapes += BarShape("2", listOf(0.0 to 0.0, barLen to 0.0), topDiaMm, 0.0, topCount, cutMm = split2?.totalCutMm ?: barLen, stock = split2)
         }
         // Same count as the weight card: one function (BeamStirrupLayout), not a second formula.
-        val nSup = com.civileg.app.domain.calculations.utils.BeamStirrupLayout.supportCount(spanMm, supportZoneMm, sSup)
-        val nMid = com.civileg.app.domain.calculations.utils.BeamStirrupLayout.midCount(spanMm, supportZoneMm, sMid)
+        val stirrupCount = com.civileg.app.domain.calculations.utils.BeamStirrupLayout.count(spanMm, supportZoneMm, sSup, sMid)
         // ECP: hook extension 10 phi and bend diameter from Table 4-7 (BeamStirrupLayout, the same function the weight card reads);
         // other codes keep the SBC/ACI stirrup rule of Detailing.stirrupCut.
         val ecpStirrup = code == "ECP" && fyMpa > 0.0
         val stirrupExtMm = if (ecpStirrup) com.civileg.app.domain.calculations.utils.BeamStirrupLayout.ecpHookExtensionMm(stirrupDiaMm) else Detailing.stirrupExt(stirrupDiaMm)
         val stirrupCutMm = if (ecpStirrup) com.civileg.app.domain.calculations.utils.BeamStirrupLayout.ecpStirrupCutMm(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm, fyMpa)
             else Detailing.stirrupCut(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupDiaMm)
-        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupExtMm), stirrupDiaMm, sSup, nSup + nMid, closedStirrupNoLabel, stirrupCutMm)
+        shapes += BarShape("3", closedStirrupPath(widthMm - 2.0 * coverMm, depthMm - 2.0 * coverMm, stirrupExtMm), stirrupDiaMm, sSup, stirrupCount, closedStirrupNoLabel, stirrupCutMm)
         // Internal legs of a multi-leg stirrup are their own mark 4: (legs - 2) straight legs of clear height h - 2 cover per stirrup,
         // the same length rule as CalculatorEngine.designBeam and CalculateElementBoq.calculateStirrupsWeight. No hook or bend is added.
-        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (nSup + nMid)
+        val internalLegCount = ((stirrupLegs - 2).coerceAtLeast(0)) * (stirrupCount)
         if (stirrupLegs > 2 && internalLegCount > 0) {
             val legLen = depthMm - 2.0 * coverMm
             shapes += BarShape("4", listOf(0.0 to 0.0, legLen to 0.0), stirrupDiaMm, sSup, internalLegCount, cutMm = legLen)
@@ -296,9 +295,9 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
-        termNotes += if (ecpStirrup) "Mark 3 cut length (app rule, ECP gives no stirrup cut-length formula): perimeter to the bar axes less 4 corner arcs plus 2 hooks with the ECP 10 phi extension (ECP 203-2025 Fig 4-24, printed 4-54) at bend diameter D = ${fmt(com.civileg.app.domain.calculations.utils.BeamStirrupLayout.ecpBendDiaMm(stirrupDiaMm, fyMpa))} mm (Table 4-7 footnote, printed 4-52); the hook angle drawn is this sheet's detailing choice. The cut length includes hooks and bends."
+        termNotes += if (ecpStirrup) "Mark 3 cut length (app rule, ECP gives no stirrup cut-length formula): perimeter to the bar axes less 4 corner arcs plus 2 hooks with the ECP 10 phi extension at 135 degrees (ECP 203-2025 Fig 4-24) at bend diameter D = ${fmt(com.civileg.app.domain.calculations.utils.BeamStirrupLayout.ecpBendDiaMm(stirrupDiaMm, fyMpa))} mm (Table 4-7). The cut length includes hooks and bends."
             else "Mark 3 cut length includes hooks and bends by the SBC/ACI stirrup rule (135 degree hook, extension greater of 6 db and 75 mm, bend diameter 4 db up to 16 mm, else 6 db): not an ECP rule."
-        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
+        if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${stirrupCount} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
             BeamSheetPart.ELEVATION -> spanMm
@@ -319,7 +318,7 @@ object ElementDxfDrawings {
      * at the calc spacing, section with the bars at the corners and along the faces (never a loose bar off the faces) and a closed tie
      * with 135 degree hooks, mark callouts (1 longitudinal, 2 tie), bar shapes panel and schedule.
      * Values: SBC 304-CR-2018 Table 25.3.1 (90 degree hook, 12 db extension), Table 25.3.2 (tie hook), 25.5.5.1(a) (compression lap).
-     * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code page).
+     * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code reference).
      */
     fun columnSheet(
         title: String,
@@ -2029,7 +2028,7 @@ object ElementDxfDrawings {
         val y1 = totalRise + off * ny
         ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
         // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
-        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
+        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code reference 4-2-5 pending.
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
             val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
@@ -2160,7 +2159,7 @@ object ElementDxfDrawings {
                     x += sp
                 }
             }
-            // Top bars at both supports, extension L/4 (derived, code page pending).
+            // Top bars at both supports, extension L/4 (derived, code reference pending).
             if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
                 val ext = runMm / 4.0
                 val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
@@ -2813,7 +2812,10 @@ object ElementDxfDrawings {
         fun mainBendDia(db: Double) = db * (if (db <= 25.0) 6.0 else if (db <= 36.0) 8.0 else 10.0)
         /** Stirrup/tie 135 degree hook: inside bend diameter 4 db (dia 10-16) or 6 db (dia 18-25), Table 25.3.2. */
         fun stirrupBendDia(db: Double) = db * (if (db <= 16.0) 4.0 else 6.0)
-        /** Stirrup/tie 135 degree hook straight extension: greater of 6 db and 75 mm, Table 25.3.2. */
+        /**
+         * Stirrup/tie 135 degree hook straight extension: greater of 6 db and 75 mm, Table 25.3.2. An SBC rule only.
+         * The ECP path does not read this: it takes the 10 phi extension of Fig 4-24 from BeamStirrupLayout.ecpHookExtensionMm.
+         */
         fun stirrupExt(db: Double) = maxOf(6.0 * db, 75.0)
         /** Length lost at one 90 degree bend when bar legs are measured to the outside corner. */
         fun bendDeduction90(db: Double, bendDia: Double): Double {
@@ -3093,7 +3095,7 @@ object ElementDxfDrawings {
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
         // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
         val firstFive = chars.take(5).sum()
-        val labelChars = "TOTAL (PRELIMINARY)".length + 2.0
+        val labelChars = "TOTAL".length + 2.0
         if (firstFive < labelChars) for (c in 0 until 5) chars[c] *= labelChars / firstFive
         val sumChars = chars.sum()
         // Monospace text is drawn about 0.72 of its height per character; shrink the text if the table is narrower than that.
@@ -3108,7 +3110,7 @@ object ElementDxfDrawings {
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
         val yTot = tTop - rowH * (shapes.size + 1)
-        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", tsz, "TEXT")
+        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL", tsz, "TEXT")
         ex.addText(colX[5] + tsz * 0.4, yTot - rowH * 0.7, totalText, tsz, "TEXT")
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")
