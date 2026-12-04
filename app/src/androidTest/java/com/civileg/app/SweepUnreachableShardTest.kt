@@ -1,6 +1,7 @@
 package com.civileg.app
 
 import androidx.compose.ui.semantics.getOrNull
+import com.civileg.app.ui.compose.screens.QuickToolsScreen
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.After
@@ -8,7 +9,6 @@ import org.junit.AfterClass
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import com.civileg.app.ui.compose.screens.QuickToolsScreen
 
 /**
  * Shard 4 of 4: the two screens no navigation entry reaches. 2 pages, 4 cases.
@@ -93,7 +93,8 @@ class SweepQuickToolsComposeTest {
         val out = java.io.File(context().filesDir, "drawing-samples/sweep/unreachable").apply { mkdirs() }
         // The three QuickToolsScreen cases live in the same shard index as water_level, so the shard
         // reads as one report. They are marked unreachable because nothing in the app renders them.
-        val idx = SweepIndex(out, "unreachable")
+        // Own sub-folder: SweepIndex rewrites index.csv whole, so sharing the folder with the water_level class would overwrite its rows.
+        val idx = SweepIndex(java.io.File(out, "quicktools").apply { mkdirs() }, "unreachable-quicktools")
         val cases = listOf("ECP 203", "SBC 304", "ACI 318").map { code ->
             SweepCase(pageId = "quick_tools", screen = "quick_tools", route = "(no route)", code = code,
                 caseId = "quick_tools-" + code.take(3).lowercase(), openFrom = "compose",

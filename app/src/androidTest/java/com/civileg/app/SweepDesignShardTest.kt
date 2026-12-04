@@ -8,7 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Shard 1 of 4: the design modules. 23 pages, 102 cases.
+ * Shard 1 of 4: the design modules. 23 pages, 105 cases.
  * Base: master 68a106a5. Nothing here fixes anything; see SweepSupport for the contract.
  *
  * Inputs: every case runs on the page's own default input set. No value is invented. A page whose
@@ -101,10 +101,14 @@ class SweepDesignShardTest {
             Triple("composite", "Composite", "مركبة")
         )
         private val advSingle = listOf(
-            Triple("fire", "Fire", "حريق"),
-            Triple("deep_beam", "Deep Beam", "كمرة عميقة"),
             Triple("pile_group", "Piles", "خوازيق"),
             Triple("settlement", "Settlement", "هبوط")
+        )
+        // Fire has FireCode ECP 203 / ACI 216.1 (FireResistanceDesign.kt:9); deep beam has DeepBeamCode
+        // ECP / ACI / SBC (DeepBeamDesign.kt:16), shown by displayName. Literal chip labels, band 0 if they differ.
+        private val advLiteralCoded = listOf(
+            Triple("fire", listOf("ECP 203", "ACI 216.1"), Pair("Fire", "حريق")),
+            Triple("deep_beam", listOf("Egyptian Code", "American Code", "Saudi Code"), Pair("Deep Beam", "كمرة عميقة"))
         )
 
         val ADVANCED: List<SweepCase> =
@@ -114,6 +118,13 @@ class SweepDesignShardTest {
                         code = code, caseId = "advanced_design-" + id + "-" + code.lowercase(),
                         openFrom = "design_hub", cards = listOf("home_advanced_design"),
                         tabCandidates = listOf(en, ar), timeoutMs = 240_000)
+                }
+            } + advLiteralCoded.flatMap { (id, labels, tab) ->
+                labels.map { label ->
+                    SweepCase(pageId = "advanced_design", screen = "advanced_design/" + id, route = "advanced_design",
+                        code = label, caseId = "advanced_design-" + id + "-" + label.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_'),
+                        openFrom = "design_hub", cards = listOf("home_advanced_design"),
+                        tabCandidates = listOf(tab.first, tab.second), timeoutMs = 240_000)
                 }
             } + advSingle.map { (id, en, ar) ->
                 SweepCase(pageId = "advanced_design", screen = "advanced_design/" + id, route = "advanced_design",
@@ -140,7 +151,7 @@ class SweepDesignShardTest {
             SEISMIC + STEEL + FRAME + ADVANCED + QC_CONCRETE + QC_GROUND + QC_INFRA + QC_BUILDING + QC_REPORTS
 
         @JvmStatic @AfterClass fun closeShard() {
-            shared?.let { it.closeDangling("design shard finished"); it.writeRun("design shard: 23 pages, 102 cases") }
+            shared?.let { it.closeDangling("design shard finished"); it.writeRun("design shard: 23 pages, 105 cases") }
         }
     }
 

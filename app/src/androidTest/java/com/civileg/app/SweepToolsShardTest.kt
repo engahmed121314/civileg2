@@ -8,7 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Shard 2 of 4: the tool pages reached from the tools hub. 11 pages, 15 cases.
+ * Shard 2 of 4: the tool pages reached from the tools hub. 11 pages, 13 cases.
  * water_level is NOT here: no navigation entry reaches it, so it lives in shard 4.
  * Base: master 68a106a5. Nothing here fixes anything; see SweepSupport for the contract.
  */
@@ -48,7 +48,7 @@ class SweepToolsShardTest {
         val PLAN_2D = one("plan_2d", "plan_2d", "plan2d_title", hasDxf = true,
             dxfLabels = listOf("Export AutoCAD DXF", "DXF"), note = "DXF written to cacheDir then opened through a VIEW intent")
         val REBAR_TOOL = three("rebar_tool", "rebar_tool", "home_rebar_tool")
-        val CONCRETE_MIX = three("concrete_mix", "concrete_mix", "home_concrete_mix")
+        val CONCRETE_MIX = one("concrete_mix", "concrete_mix", "home_concrete_mix", note = "no design-code selector on this screen (no DesignCode reference in ConcreteMixScreen.kt); cement type and exposure are wave 2")
         val WIND_LOAD = one("wind_load", "wind_load", "home_wind_load")
         val SITE_LAYOUT = one("site_layout", "site_layout", "home_site_layout_title", hasDxf = true,
             dxfLabels = listOf("Export AutoCAD DXF", "DXF"), note = "DXF written to cacheDir then opened through a VIEW intent")
@@ -57,7 +57,7 @@ class SweepToolsShardTest {
             PLAN_2D + REBAR_TOOL + CONCRETE_MIX + WIND_LOAD + SITE_LAYOUT
 
         @JvmStatic @AfterClass fun closeShard() {
-            shared?.let { it.closeDangling("tools shard finished"); it.writeRun("tools shard: 11 pages, 15 cases") }
+            shared?.let { it.closeDangling("tools shard finished"); it.writeRun("tools shard: 11 pages, 13 cases") }
         }
     }
 
