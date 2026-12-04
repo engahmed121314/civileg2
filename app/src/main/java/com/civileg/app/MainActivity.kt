@@ -494,10 +494,21 @@ fun AppNavigation(
                 composable(AppScreen.ProjectWorkspace.route) { backStackEntry ->
                     val projectId = backStackEntry.arguments?.getString("projectId")?.toLongOrNull() ?: 0L
                     val project = allProjects.find { it.id == projectId }
+                    val projectDesigns by remember(projectId) { projectViewModel.getDesignsForProject(projectId) }.observeAsState(initial = emptyList())
                     ProjectWorkspaceScreen(
                         projectName = project?.name ?: "",
                         projectId = projectId,
+                        designs = projectDesigns,
                         onOpen = { route -> navController.navigate(route) },
+                        onNavigateBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(AppScreen.StoredDesign.route) { backStackEntry ->
+                    val designId = backStackEntry.arguments?.getString("designId")?.toLongOrNull() ?: 0L
+                    val allStoredDesigns by projectViewModel.allDesigns.observeAsState(initial = emptyList())
+                    StoredDesignScreen(
+                        design = allStoredDesigns.find { it.id == designId },
                         onNavigateBack = { navController.popBackStack() }
                     )
                 }
