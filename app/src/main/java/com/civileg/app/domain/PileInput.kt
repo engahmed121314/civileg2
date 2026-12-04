@@ -320,16 +320,25 @@ fun pileInputPrompts(input: PileInput): List<String> {
 }
 
 /**
- * PILE-C2 (pile-02 form): pile-centre spacing of 3 diameters or less puts the cap in the deep-beam
- * (strut-and-tie) regime (ECP 203-2025 6-7-2-7-4; the beam model is allowed only above 3D,
- * 6-7-2-7-2-4). Strut-and-tie is not implemented on this page, so in that regime the cap punching,
- * one-way shear and flexure results are left out of the checks and the SAFE verdict stays out of
- * reach; this plain note says why.
+ * PILE-C2 (pile-02 form): an app rule, not an ECP one. This page does not implement strut-and-tie, so at
+ * pile-centre spacing of 3 pile diameters or less it treats the cap as a stocky element, leaves the cap
+ * punching, one-way shear and flexure results out of the checks, and keeps the SAFE verdict out of reach;
+ * the plain note says why.
+ *
+ * The 3D threshold is a house rule with no ECP cite. ECP 203-2025 6-7-2-4 permits a pile cap to be designed
+ * by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-11), and 6-7-2-4-2 requires the main tie steel to be
+ * spread over 1.5 pile diameters about each pile axis where pile centres are more than 3 pile diameters
+ * apart. Neither clause makes strut-and-tie a requirement at 3D or less, and neither limits a beam model to
+ * spacings above 3D.
  */
 fun pileCapNeedsStrutTie(input: PileInput): Boolean = input.spacing <= 3.0
 
 const val PILE_CAP_STRUT_TIE_NOTE =
-    "At pile-centre spacing of 3 pile diameters or less the cap works as a deep beam and needs a strut-and-tie model (ECP 203-2025 6-7-2-7-4), which this page does not implement; the cap shear and flexure results are not used for the verdict"
+    "ECP 203-2025 6-7-2-4: a pile cap may be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-11). Where pile centres are more than 3 pile diameters apart, spread the main tie steel over 1.5 pile diameters about each pile axis (6-7-2-4-2)."
+
+/** The app rule that goes with [PILE_CAP_STRUT_TIE_NOTE]: the 3D threshold is this page's, not the code's. */
+const val PILE_CAP_APP_RULE_NOTE =
+    "This page does not implement strut-and-tie, so at pile-centre spacing of 3 pile diameters or less it applies an app rule of its own, with no ECP cite: the cap shear and flexure results are not used for the verdict"
 
 /**
  * PILE-LAT-1: the conditions the FHWA GEC-9 section 6.5 lateral equations are written for, and the one

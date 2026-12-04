@@ -49,12 +49,16 @@ class PileVerdictGateTest {
 
     @Test
     fun spacingAtOrBelowThreeDiametersBlocksSafeQuietly() {
-        // PILE-C2 (pile-02 form): the cap works as a deep beam, strut-and-tie is not implemented, so
-        // the page stays NOT SAFE with a plain note and the cap rows are omitted - never a label.
+        // PILE-C2 (pile-02 form): an app rule, not an ECP one. This page does not implement strut-and-tie,
+        // so at 3.0D spacing it treats the cap as a stocky element: the page stays NOT SAFE with a plain
+        // note and the cap rows are omitted - never a label. ECP 203-2025 6-7-2-4 permits strut-and-tie
+        // (6-7-2-4-1, 6-11) and 6-7-2-4-2 spreads the tie steel over 1.5D where centres exceed 3D; neither
+        // clause makes 3D a threshold, so the note names the 3D rule as the app's own.
         for (e in engines) {
             val r = e.designPile(PileInput(axialLoad = 600.0, spacing = 3.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
             assertFalse(r.isSafe)
             assertTrue(r.warnings.contains(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE))
+            assertTrue(r.warnings.contains(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE))
         }
     }
 

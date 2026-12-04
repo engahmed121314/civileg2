@@ -171,11 +171,15 @@ class ECPPileFoundation : PileFoundationDesign {
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
-        // PILE-C2 (pile-02 form): at spacing <= 3D the cap works as a deep beam; strut-and-tie is not
-        // implemented, so the cap ratios leave the utilisation, the cap rows are omitted downstream,
-        // and SAFE stays out of reach. The plain note says why.
+        // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite. At spacing <= 3D this page treats
+        // the cap as a stocky element; strut-and-tie is not implemented, so the cap ratios leave the
+        // utilisation, the cap rows are omitted downstream, and SAFE stays out of reach. The plain note
+        // says why, and says the threshold is the app's.
         val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
-        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+        if (capModelNA) {
+            warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+            warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
+        }
         val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
         val beamShearUtil = if (capModelNA || capResult.beamShearCapacity <= 0.0) 0.0 else
@@ -408,10 +412,9 @@ class ECPPileFoundation : PileFoundationDesign {
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-7-4 states strut-and-tie as the pile-cap model; the beam model is allowed when the pile-centre spacing exceeds 3 pile diameters (6-7-2-7-2-4)" +
-            (if (spacing > 3.0 * Dp) ": here the spacing is %.1f diameters, so the beam-shear and flexure checks below apply".format(spacing / Dp)
-             else ": here the spacing is %.1f diameters, so the beam model below does not apply and strut-and-tie is required".format(spacing / Dp)) +
-            "; main tension steel is spread over 1.5 pile diameters (6-7-2-7-1-4)")
+        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-11); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
+            (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
+             else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and strut-and-tie would be needed to design this cap".format(spacing / Dp)))
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
         notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
 

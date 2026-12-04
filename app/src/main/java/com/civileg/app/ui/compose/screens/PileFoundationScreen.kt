@@ -870,8 +870,9 @@ fun PileFoundationScreen(
                         AppText(stringResource(R.string.pile_shear_checks), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        // PILE-C2 (pile-02 form): at or below 3D spacing the cap is a deep beam; the
-                        // shear rows are left out and the plain strut-and-tie note shows in the warnings.
+                        // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite - at or below 3D
+                        // spacing the cap is treated as a stocky element, the shear rows are left out and
+                        // the plain strut-and-tie note shows in the warnings.
                         val capModelNA = group.spacing <= 3.0 * res.pileDiameterMm
                         if (!capModelNA) {
                             ShearCheckRow(

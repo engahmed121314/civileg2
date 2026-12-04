@@ -211,11 +211,15 @@ class SBCPileFoundation : PileFoundationDesign {
         } else 0.0
         val settlementUtil = if (settlement.computed && settlement.allowableSettlement > 0.0)
             settlement.totalSettlement / settlement.allowableSettlement else 0.0
-        // PILE-C2 (pile-02 form): at spacing <= 3D the cap works as a deep beam; strut-and-tie is not
-        // implemented, so the cap ratios leave the utilisation, the cap rows are omitted downstream,
-        // and SAFE stays out of reach. The plain note says why.
+        // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite. At spacing <= 3D this page treats
+        // the cap as a stocky element; strut-and-tie is not implemented, so the cap ratios leave the
+        // utilisation, the cap rows are omitted downstream, and SAFE stays out of reach. The plain note
+        // says why, and says the threshold is the app's.
         val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
-        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+        if (capModelNA) {
+            warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+            warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
+        }
         val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
         val beamShearUtil = if (capModelNA || capResult.beamShearCapacity <= 0.0) 0.0 else
