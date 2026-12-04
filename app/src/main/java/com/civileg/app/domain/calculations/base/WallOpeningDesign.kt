@@ -14,7 +14,7 @@ interface WallOpeningDesign {
         val wallThicknessMm: Double,     // سماكة الحائط (mm)
         val openingWidthMm: Double,      // عرض الفتحة (mm)
         val openingHeightMm: Double,     // ارتفاع الفتحة (mm)
-        val openingFromBaseMm: Double,   // مسافة нижية الفتحة من قاعدة الحائط (mm)
+        val openingFromBaseMm: Double,   // مسافة أسفل الفتحة من قاعدة الحائط (mm)
         val wallLengthMm: Double,        // طول الحائط بين الدعامات (mm)
         val fcu: Double,                 // مقاومة الخرسانة (MPa)
         val fy: Double,                  // إجهاد دخوب الحديد (MPa)
