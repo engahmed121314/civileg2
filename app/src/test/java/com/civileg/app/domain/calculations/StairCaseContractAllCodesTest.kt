@@ -45,10 +45,10 @@ class StairCaseContractAllCodesTest {
     fun `no lane credits an ungrounded landing restraint`() {
         for ((name, lane) in lanes) {
             val straight = lane.designStaircase(input())
-            for (r in listOf(
-                lane.designStaircase(input(StairType.DOG_LEG)),
-                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING)),
-                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true))
+            for ((r, withLanding) in listOf(
+                lane.designStaircase(input(StairType.DOG_LEG)) to false,
+                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING)) to false,
+                lane.designStaircase(input(StairType.DOG_LEG, StairSupportCondition.CONTINUOUS_OVER_LANDING, landing = true)) to true
             )) {
                 assertEquals(name, StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED, r.analysisStatus)
                 assertEquals(name, straight.maxMoment, r.maxMoment, 1e-9)
@@ -56,7 +56,9 @@ class StairCaseContractAllCodesTest {
                 // the t>160 mm top-mesh rule); that is not a credited landing restraint.
                 if (name == "ECP") assertTrue(name, r.flightTopRebar.isNotEmpty())
                 else assertEquals(name, "", r.flightTopRebar)
-                assertEquals(name, "", r.landingRebar)
+                // ECP designs the landing slab when its dimensions are supplied; the other lanes do not yet.
+                if (name == "ECP" && withLanding) assertTrue(name, r.landingRebar.isNotEmpty())
+                else assertEquals(name, "", r.landingRebar)
             }
         }
     }
