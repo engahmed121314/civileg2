@@ -259,7 +259,7 @@ class QualityControlEngineDetailedTest {
         // Cs_raw = 0.3 × 1.0 / 1.0 = 0.3 (assuming SDS=0.3, Ie=1.0, R=1.0)
         // storyDrift = 0.015 (1.5%) ≤ 2.0% → PASS
         val outcome = QualityControlEngine.buildingQc(
-            code = DesignCode.ECP,
+            code = DesignCode.ACI,
             numFloors = 5,
             floorHeightM = 3.0,
             totalWeightKn = 5000.0,
@@ -279,7 +279,7 @@ class QualityControlEngineDetailedTest {
     fun buildingQc_excessiveDrift_fails() {
         // storyDrift = 0.03 (3%) > 2.0% → FAIL
         val outcome = QualityControlEngine.buildingQc(
-            code = DesignCode.ECP,
+            code = DesignCode.ACI,
             numFloors = 10,
             floorHeightM = 3.0,
             totalWeightKn = 10000.0,
@@ -291,6 +291,24 @@ class QualityControlEngineDetailedTest {
 
         assertFalse("Excessive drift should fail", outcome.passed)
         assertTrue("Should have drift failure", !outcome.checks[0].passed)
+    }
+
+    @Test
+    fun buildingQc_nonAciCode_citesNoOtherCodesClause() {
+        // Under a non-ACI selection the ASCE 7-16 rows are not that code's requirements and the app has no sourced
+        // ECP or SBC equivalent, so the rows are left out rather than printed under the selected code's label.
+        val outcome = QualityControlEngine.buildingQc(
+            code = DesignCode.ECP,
+            numFloors = 5,
+            floorHeightM = 3.0,
+            totalWeightKn = 5000.0,
+            importanceFactor = 1.0,
+            sds = 0.3,
+            responseR = 5.0,
+            storyDrift = 0.015
+        )
+        assertTrue("No check may cite another code", outcome.checks.none { it.reference?.contains("ASCE") == true })
+        assertTrue("An empty check list must not read as a pass", !outcome.passed)
     }
 
     // =========================================================================

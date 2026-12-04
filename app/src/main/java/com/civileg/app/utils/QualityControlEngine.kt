@@ -750,7 +750,10 @@ object QualityControlEngine {
         val baseShear = cs * totalWeightKn
         val allowableDrift = 0.020
 
-        val checks = listOf(
+        // These four are ASCE 7-16 requirements. Under another code they are not that code's checks, and the app
+        // has no sourced ECP or SBC equivalent for them, so a non-ACI selection leaves the rows out instead of
+        // printing ASCE clauses under the selected code's label (the matrix run read ASCE 7-16 with ECP selected).
+        val checks = if (code == DesignCode.ACI) listOf(
             GenericSafetyCheck("Story drift ≤ 2.0% (allowable)", storyDrift * 100.0, allowableDrift * 100.0, "%",
                 storyDrift <= allowableDrift, "ASCE 7-16 Table 12.12-1"),
             GenericSafetyCheck("Base shear coefficient C_s,raw ≥ C_s,min", csRaw, csMin, "-",
@@ -759,10 +762,12 @@ object QualityControlEngine {
                 ta >= 0.1, "ASCE 7-16 §12.8.2"),
             GenericSafetyCheck("Structure height ≤ 100 m (ELF applicability)", hn, 100.0, "m",
                 hn <= 100.0, "ASCE 7-16 §12.8.2")
-        )
+        ) else emptyList()
 
-        val passed = checks.all { it.passed }
-        val utilization = storyDrift / allowableDrift
+        // An empty check list must not read as compliant, and with no checks there is no ratio to show: NaN is the
+        // app's not-computed value, so a drift ratio derived from an ASCE limit cannot surface under an ECP label.
+        val passed = checks.isNotEmpty() && checks.all { it.passed }
+        val utilization = if (checks.isEmpty()) Double.NaN else storyDrift / allowableDrift
         val details = listOf(
             "Building type floors" to numFloors.toString(),
             "Typical floor height" to "%.2f m".format(floorHeightM),
