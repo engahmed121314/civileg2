@@ -175,7 +175,7 @@ class ECPWallOpening : WallOpeningDesign {
         val asVFace = rhoV * t * 1000.0 / 2.0              // مم²/م لكل وجه
         val vSpacing = min(250.0, floorTo5(area(vDia) * 1000.0 / asVFace))
         var rhoH = rhoH0
-        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // Eq.(4-56-g) مع δv+δh = 1
+        if (mode == "DEEP") rhoH = max(rhoH, tr.rho)       // Eq.(4-56-g): ρh ≥ ρv
         val hDia = max(8.0, 0.25 * vDia)                   //
         val asHFace = rhoH * t * 1000.0 / 2.0
         val hSpacing = min(min(15.0 * vDia, 200.0), floorTo5(area(hDia) * 1000.0 / asHFace))
@@ -361,7 +361,9 @@ class ECPWallOpening : WallOpeningDesign {
         val rhoMinBeam = max(0.4 / fy, if (fy <= 240.0) 0.0015 else 0.0010)
         val rhoMinDeep = if (fy <= 240.0) 0.0030 else 0.0025
         val rhoMin = if (deep) rhoMinDeep else rhoMinBeam
-        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34 / 4-56-f
+        // القص كله محمول على الكانات الرأسية (Eq.4-34) وليس بتركيبة Eq.4-56-f (δv·qsuv + δh·qsuh)،
+        // وهذا أكثر تحفظاً من التركيبة؛ ويُشترط معه ρh ≥ ρv كما في Eq.4-56-g.
+        val rho = max(qsu / fyd, rhoMin)                         // Eq.4-34
         val innerWidth = b - 2.0 * cover
         val legs = max(2, ceil(max(innerWidth, 0.0) / 250.0).toInt() + 1)   // (ب): الأفرع لا تبعد أكثر من 250 مم
         val sCalc = legs * area(sd) / (rho * b)
