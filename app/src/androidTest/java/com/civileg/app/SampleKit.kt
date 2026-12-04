@@ -24,14 +24,19 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
     val out = File(context.filesDir, "drawing-samples/$folder").apply { mkdirs() }
     private val documents: File = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)!!.apply { mkdirs() }
     val failures: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
-    /** Soft mode: failures.txt is still written but finish() does not throw, so a mismatch is published as evidence instead of failing the run. */
+    /**
+     * Soft mode: failures.txt is still written, and finish() waives only the "EXPECT " lines (a value
+     * mismatch), so a mismatch is published as evidence instead of failing the run. Every other line
+     * (STEP, IDLE TIMEOUT / ERROR / SKIPPED, EXPORT) means the case did not run or did not finish, and
+     * finish() throws for it in soft mode too.
+     */
     var soft = false
     var lastDump: String = ""
 
     /** Step and case currently running, for timeout messages and hang snapshots. */
     @Volatile var currentStep: String? = null
     @Volatile var currentCase: String? = null
-        set(v) { field = v; hangDumped.set(false) }
+        set(v) { field = v; hangDumped.set(false); stackRing.clear() }
     /** Names of steps that finished, in order, so a hang report shows how far the test got. */
     val seenSteps: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     private val hangDumped = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -132,7 +137,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      */
     fun settleForeground() {
         repeat(6) {
-            val pkg = runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            // Bounded: a null (no answer in time, or no window) ends the loop without pressing Back.
+            val pkg = foregroundPkgOrNull()
             if (pkg == null || pkg == context.packageName) return
             guarded("settleForeground back", 10_000, true) { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
             android.os.SystemClock.sleep(700)
@@ -239,7 +245,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                     // runCatching: an exception here must not end the watchdog silently.
                     runCatching {
                         Thread.sleep(2000)
+                        if (stepActive) sampleMain()
                         if (stepActive && !hangDumped.get() && System.currentTimeMillis() - lastProgressAt > 60_000) hangSnapshot()
+                        Unit
                     }
                 }
             }
@@ -288,9 +296,9 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         parked = t
         parkedReported = false
         pageStuck = true
+        val wrote = runCatching { hangSnapshot() }.getOrDefault(false)
         failures += "IDLE TIMEOUT " + (currentStep ?: "?") + "/" + (currentCase ?: "?") +
-            ": " + label + " blocked > " + cap + "ms (foreground " + foregroundPkg() + ")"
-        hangSnapshot()
+            ": " + label + " blocked > " + cap + "ms (" + (if (wrote) "HANG-" + (currentStep ?: "?") + ".txt written" else "no new HANG file") + ")"
         heartbeat()
     }
 
@@ -327,15 +335,32 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         parked = t
         parkedReported = false
         pageStuck = true
+        val wrote = runCatching { hangSnapshot() }.getOrDefault(false)
         failures += "IDLE TIMEOUT " + (currentStep ?: "?") + "/" + (currentCase ?: "?") +
-            ": page not idle after " + cap + "ms (foreground " + foregroundPkg() + ")"
-        hangSnapshot()
+            ": page not idle after " + cap + "ms (" + (if (wrote) "HANG-" + (currentStep ?: "?") + ".txt written" else "no new HANG file") + ")"
         heartbeat()
         return false
     }
 
-    private fun foregroundPkg(): String =
-        runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull() ?: "unknown"
+    /**
+     * Package of the active window, or null when there is none or the query got no answer within ms.
+     * rootInActiveWindow is an accessibility request the app's UI thread must serve, so it runs on a
+     * daemon worker: with the UI thread stuck, an inline call would block the caller for good.
+     */
+    private fun foregroundPkgOrNull(ms: Long = 1_500): String? {
+        val res = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val latch = CountDownLatch(1)
+        val t = Thread {
+            res.set(runCatching { instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString() }.getOrNull())
+            latch.countDown()
+        }
+        t.isDaemon = true
+        t.name = "SampleKit-foreground"
+        t.start()
+        return if (latch.await(ms, TimeUnit.MILLISECONDS)) res.get() else null
+    }
+
+    private fun foregroundPkg(): String = foregroundPkgOrNull() ?: "unknown or no answer within 1500ms"
 
     /**
      * Where the hang happened: steps seen, the visible text that is still readable, a frame, and
@@ -344,9 +369,16 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
      * nativePollOnce means the main thread was waiting below the app. Fires from the watchdog
      * thread when the test thread is the one that is stuck.
      */
-    private fun hangSnapshot() {
-        if (!hangDumped.compareAndSet(false, true)) return
+    /** Returns true only when this call wrote HANG-<step>.txt. */
+    private fun hangSnapshot(): Boolean {
+        // Sample before the CAS so every dump call has an at-dump entry in the ring, and before any
+        // other query: foregroundPkg() is an accessibility request the main thread must serve, and
+        // running it first would make the sample show the harness's own query.
+        sampleMain()
+        if (!hangDumped.compareAndSet(false, true)) return false
         val tag = currentStep ?: "unknown"
+        val stacks = stackRing.joinToString("\n")
+        val parkedStack = runCatching { parked?.stackTrace?.take(30)?.joinToString("\n") { "  at " + it } }.getOrNull() ?: "none"
         // Direct screenshot, not shot(): shot() hides the keyboard and waits for idle, which is
         // exactly what is stuck when this runs.
         runCatching {
@@ -354,16 +386,20 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
                 File(out, "HANG-$tag.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
+        var wrote = false
         runCatching {
             File(out, "HANG-$tag.txt").writeText(
                 "step=" + tag + "\ncase=" + (currentCase ?: "?") +
                     "\nforeground=" + foregroundPkg() +
                     "\nstepsSeen=" + seenSteps.joinToString(",") +
                     "\nlast=" + last +
-                    "\n--- main thread stack ---\n" + mainThreadStack() +
+                    "\n--- main thread stack samples, oldest first; ring, newest entry taken at the most recent dump or tick ---\n" + stacks +
+                    "\n--- parked worker stack ---\n" + parkedStack +
                     "\n--- visible text ---\n" +
-                    boundedTexts(5_000))
+                    boundedTexts(1_500))
+            wrote = true
         }
+        return wrote
     }
 
     /** Visible text read on a daemon worker: fetchSemanticsNodes runs on the UI thread and blocks when it is blocked. */
@@ -377,7 +413,22 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         t.isDaemon = true
         t.name = "SampleKit-texts"
         t.start()
-        return if (latch.await(ms, TimeUnit.MILLISECONDS)) (out.get() ?: "unavailable") else "unavailable: UI thread did not answer within " + ms + "ms"
+        return if (latch.await(ms, TimeUnit.MILLISECONDS)) (out.get() ?: "unavailable") else "unavailable: UI thread did not answer within " + ms + "ms" +
+            (if (parked?.isAlive == true) " (may be queued behind the parked idle wait)" else "")
+    }
+
+    private val stackRing = java.util.concurrent.ConcurrentLinkedDeque<String>()
+
+    /**
+     * Sampling perturbs little but not nothing: Thread.getStackTrace on the main thread brings it to a
+     * safepoint, so the 2s ticks can slightly delay main-thread work. The ticks run only while a step is
+     * active, and the stack is read from another thread, never by posting a message to the main thread.
+     * Appends one main-thread stack sample, stamped with uptime and the last harness action, keeping the newest 6. */
+    private fun sampleMain() {
+        runCatching {
+            stackRing.addLast("[uptime " + android.os.SystemClock.uptimeMillis() + "ms, last=" + last.take(80) + "]\n" + mainThreadStack())
+            while (stackRing.size > 6) stackRing.pollFirst()
+        }
     }
 
     private fun mainThreadStack(): String = runCatching {
@@ -556,7 +607,7 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         heartbeat()
         try { block() } catch (t: Throwable) {
             failures += "STEP $name: ${t.javaClass.simpleName}: ${t.message?.take(300)} [last: ${last.take(200)}]"
-            hangSnapshot()
+            runCatching { hangSnapshot() }
             runCatching { shot("FAILED-$name") }
             runCatching { dump("FAILED-$name") }
         }
@@ -569,7 +620,8 @@ class SampleKit(private val rule: AndroidComposeTestRule<*, MainActivity>, folde
         finished = true
         synchronized(failures) {
             File(out, "failures.txt").writeText(if (failures.isEmpty()) "none" else failures.joinToString("\n"))
-            if (failures.isNotEmpty() && !soft) throw AssertionError(failures.joinToString("\n"))
+            val blocking = if (soft) failures.filter { !it.startsWith("EXPECT ") } else failures.toList()
+            if (blocking.isNotEmpty()) throw AssertionError(blocking.joinToString("\n"))
         }
     }
     fun declineDonation() {
