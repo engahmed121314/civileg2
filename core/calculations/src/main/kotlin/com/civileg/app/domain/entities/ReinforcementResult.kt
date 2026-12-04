@@ -18,6 +18,8 @@ data class ReinforcementResult(
     val lo: Double = 0.0,           // طول منطقة التكثيف
     val utilizationRatio: Double,   // نسبة الاستغلال
     val warnings: List<String> = emptyList(), // تحذيرات إن وجدت
+    /** English twin of [warnings], one string per warning at the same position; every export reads this. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(), // ملاحظات خاصة بالكود
     val spacing: Double = 0.0,
     val description: String = "",

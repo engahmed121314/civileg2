@@ -212,6 +212,8 @@ class CalculatorEngine @Inject constructor(
         val confinementLength: Double = 0.0,
         val calculationSteps: @RawValue List<CalculationStep> = emptyList(),
         val warnings: List<String> = emptyList(),
+        /** English twin of [warnings], one string per warning at the same position; every export reads this. */
+        val warningsEn: List<String> = emptyList(),
         val codeNotes: List<String> = emptyList(),
         /** False until the moment-capacity model is checked against hand cases for the selected code edition
          *  and the actual bar positions. While false, no consumer may present isSafe as a confirmed safe result. */
@@ -711,6 +713,8 @@ class CalculatorEngine @Inject constructor(
         val props = ecpSectionProperties(section)
         val ecpGrade = ecpSteelGrade(grade)
         val warnings = mutableListOf<String>()
+        // The English twin of every warning, from the engine's pair list; the export reads this one.
+        val warningsEn = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
 
         val mRef = max(Mu, 1.0)
@@ -730,6 +734,8 @@ class CalculatorEngine @Inject constructor(
 
         warnings.addAll(beam.warnings)
         warnings.addAll(compression.warnings)
+        warningsEn.addAll(beam.warningsEn)
+        warningsEn.addAll(compression.warningsEn)
         codeNotes.addAll(beam.codeNotes)
         codeNotes.addAll(compression.codeNotes)
         codeNotes.add("ECP 205 — utilization = max(axial, flexure, shear) = ${"%.3f".format(utilization)}")
@@ -761,6 +767,7 @@ class CalculatorEngine @Inject constructor(
             weight = section.weight,
             cost = 0.0,
             warnings = warnings,
+            warningsEn = warningsEn,
             codeNotes = codeNotes,
             // Propagate the engine's completeness flag: a noncompact/slender section whose
             // flexure used Zx without a local-buckling reduction is not fully assessed.
@@ -1354,7 +1361,7 @@ class CalculatorEngine @Inject constructor(
         val ecpMaxSlenderness = if (isCircular) 25.0 else 30.0
         val withinEcpMaxSlenderness = !(isSlender && domainCode == DesignCode.ECP) || slenderness <= ecpMaxSlenderness + 1e-9
         val secondOrderWithinLimit = secondOrderStable && withinSecondOrderLimit && withinEcpMaxSlenderness
-        val warnings = (res.warnings + buildList {
+        val extraWarnings = buildList {
             if (isSlender) {
                 add("Slender column (λ=${"%.1f".format(slenderness)} > ${"%.0f".format(slendernessLimit)})" + if (domainCode == DesignCode.ECP) ": additional moment Madd = Pu x delta added to M2 (ECP 203-2025 6-4-5); braced frame assumed, effective length = clear height; M1 = M2 (single curvature) is the conservative case" else if (secondOrderStable) ": moments magnified by δ=${"%.2f".format(momentMagnifier)}" else "")
             }
@@ -1367,7 +1374,17 @@ class CalculatorEngine @Inject constructor(
             if (!momentReview.assessed) add("Moment capacity unavailable: interaction check not assessed, no passing result")
             if (!momentSafe) add("Biaxial moment demand exceeds the section capacity — increase the section or reinforcement")
             if (!ratioSafe) add("Reinforcement ratio ${"%.2f".format(reinforcementPercent)}% is outside the code limits")
-        }).distinct()
+        }
+        // The engine's own warnings keep their English twin when it has one; every line added above is
+        // English already. One pair list, so warnings and warningsEn stay index-parallel by construction.
+        val warn = mutableListOf<com.civileg.app.domain.calculations.Warn>()
+        res.warnings.forEachIndexed { i, w ->
+            warn += com.civileg.app.domain.calculations.Warn(w, res.warningsEn.getOrElse(i) { w })
+        }
+        extraWarnings.forEach { warn += com.civileg.app.domain.calculations.Warn(it, it) }
+        val warnDistinct = warn.distinctBy { it.display }
+        val warnings = warnDistinct.map { it.display }
+        val warningsEn = warnDistinct.map { it.en }
 
         val isSafe = res.isSafe && axialSafe && momentSafe && ratioSafe && secondOrderWithinLimit
 
@@ -1422,6 +1439,7 @@ class CalculatorEngine @Inject constructor(
             confinementLength = if (isSeismic) max(6.0 * res.barDiameter, 450.0)
                 else max(6.0 * res.barDiameter, 300.0),
             warnings = warnings,
+            warningsEn = warningsEn,
             axialAssessed = axialAssessed,
             astRequiredMm2 = res.astRequired,
             codeNotes = res.codeNotes + "Limitation: the moment capacity is a simplified strain-compatibility check that places half of the steel on each face. It does not use the real bar positions, so it can overestimate capacity for layouts with many intermediate bars. Treat the safe/unsafe label as a screening result, not a final interaction check.",
@@ -3551,54 +3569,73 @@ class CalculatorEngine @Inject constructor(
         code: DesignCode
     ): List<CalculationStep> {
         val ref = codeNoteRef(code)
-        return listOf(
-            CalculationStep(
-                stepNumber = 1, title = "Single Pile Capacity",
+        // PILE-STEP-OMIT-1: a check the engine did not make is not printed on this sheet at all - no
+        // NOT ASSESSED row and no INFO row; the page warning already says why. The step numbers are taken
+        // from the list order at the end, so an omitted step leaves no gap and no renumbering by hand.
+        val steps = buildList {
+            add(CalculationStep(
+                stepNumber = 0, title = "Single Pile Capacity",
                 formula = "Qu = Qs + Qb; Qall = Qu / FS",
                 formulaWithValues = "Qu = ${"%.1f".format(res.capacityResult.ultimateCapacity)} kN, Qall = ${"%.1f".format(res.capacityResult.allowableCapacity)} kN",
                 result = "${"%.1f".format(res.capacityResult.allowableCapacity)} kN", unit = "kN",
                 codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 2, title = "Group Efficiency",
+            ))
+            add(CalculationStep(
+                stepNumber = 0, title = "Group Efficiency",
                 formula = "η = Qgroup / (n·Qsingle)",
                 formulaWithValues = "η = ${"%.2f".format(res.groupResult.efficiencyFactor)}, n = ${res.groupResult.numberOfPiles} (${res.groupResult.pattern})",
                 result = "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", unit = "kN",
                 codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 3, title = "Settlement",
-                formula = "δtotal ≤ δallow",
-                formulaWithValues = "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm",
-                result = if (res.settlementResult.isOk) "OK" else "Exceeds allowable", unit = "mm",
-                codeReference = ref, isPass = res.settlementResult.isOk,
-                status = if (res.settlementResult.isOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 4, title = "Pile Reinforcement",
+            ))
+            // PILE-STEP-OMIT-1: no settlement row when the engine computed none - Es or the allowable
+            // settlement missing (the default page), or a rock socket. The computed row keeps its verdict.
+            if (res.settlementResult.computed) {
+                add(CalculationStep(
+                    stepNumber = 0, title = "Settlement",
+                    formula = "δtotal ≤ δallow",
+                    formulaWithValues = "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm",
+                    result = if (res.settlementResult.isOk) "OK" else "Exceeds allowable",
+                    unit = "mm",
+                    codeReference = ref,
+                    isPass = res.settlementResult.isOk,
+                    status = if (res.settlementResult.isOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ))
+            }
+            add(CalculationStep(
+                stepNumber = 0, title = "Pile Reinforcement",
                 formula = "As = ρ·Ac",
                 formulaWithValues = "As,req = ${"%.0f".format(res.pileReinforcement.requiredLongitudinalArea)} mm² → ${res.pileReinforcement.barString}",
                 result = res.pileReinforcement.barString, unit = "mm²",
                 codeReference = ref, isPass = res.pileReinforcement.isSafe,
                 status = if (res.pileReinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 5, title = "Lateral Capacity",
-                formula = "Hu ≤ Hallowable (Broms)",
-                formulaWithValues = "Hu = ${"%.1f".format(input.lateralLoad)} kN vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN",
-                result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity", unit = "kN",
-                codeReference = ref, isPass = res.lateralUtilizationRatio <= 1.0,
-                status = if (res.lateralUtilizationRatio <= 1.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 6, title = "Overall Safety",
+            ))
+            // PILE-STEP-OMIT-1: no lateral row when the engine has no lateral capacity - a rock socket, or
+            // a head moment that alone needs more than the pile length. A zero allowable is never printed.
+            if (res.lateralCapacity > 0.0) {
+                add(CalculationStep(
+                    stepNumber = 0, title = "Lateral Capacity (per pile)",
+                    // PILE-STEP-LAT-2: the applied demand is H, not Hu. Hu is the ultimate lateral capacity
+                    // everywhere else on this page, so calling the demand Hu made the row read as if the
+                    // applied load were a capacity.
+                    formula = "H ≤ Hallowable (FHWA GEC-9 6.5, free head)",
+                    formulaWithValues = "H = ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile applied vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN per pile",
+                    result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity",
+                    unit = "kN",
+                    codeReference = ref,
+                    isPass = res.lateralUtilizationRatio <= 1.0,
+                    status = if (res.lateralUtilizationRatio <= 1.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ))
+            }
+            add(CalculationStep(
+                stepNumber = 0, title = "Overall Safety",
                 formula = "Capacity · settlement · structural",
                 formulaWithValues = "utilization = ${"%.2f".format(res.utilizationRatio)}",
                 result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe,
                 status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            )
-        )
+            ))
+        }
+        return steps.mapIndexed { index, step -> step.copy(stepNumber = index + 1) }
     }
 
     /**

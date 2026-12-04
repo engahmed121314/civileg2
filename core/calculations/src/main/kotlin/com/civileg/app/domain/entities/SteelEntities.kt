@@ -597,6 +597,8 @@ data class SteelMemberResult(
     val weight: Double,          // kg/m
     val cost: Double,
     val warnings: List<String>,
+    /** English twin of [warnings], one string per warning at the same position; every export reads this. */
+    val warningsEn: List<String> = emptyList(),
     val codeNotes: List<String>,
     val detailedResults: @RawValue Map<String, Any> = emptyMap(),
     /**

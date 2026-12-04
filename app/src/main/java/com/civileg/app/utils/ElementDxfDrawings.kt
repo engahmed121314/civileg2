@@ -1546,6 +1546,10 @@ object ElementDxfDrawings {
         code: String = "SBC"
     ): DxfDrawable = DxfDrawable { ex ->
         require(lengthMm > 0 && widthMm > 0 && thicknessMm > 0)
+        // An ECP sheet without the real fy/fcu would silently skip the stock-split laps: refuse, never draw it quietly.
+        require(code != "ECP" || (fyMpa > 0.0 && fcuMpa > 0.0)) {
+            "fyMpa/fcuMpa: an ECP strip sheet needs the design yield and cube strength (got fy ${fyMpa.toInt()} MPa, fcu ${fcuMpa.toInt()} MPa); the ECP stock-split laps cannot be drawn without them"
+        }
         val th = (lengthMm / 95.0).coerceIn(30.0, 150.0)
         val stub = 600.0
         val secY = widthMm + th * 8.0
@@ -1680,12 +1684,14 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         val topY = drawPileElevationBody(ex, lengthMm, diameterMm, coverMm, mainBarDiaMm, mainBarCount, tieDiaMm, tieSpacingMm)
         ex.sheetFrame(lengthMm, diameterMm)
         val th = (lengthMm / 95.0).coerceIn(20.0, 150.0)
-        ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", emptyList())
+        ex.notes(title, lengthMm, topY + th * 3.0, "Ø${fmt(diameterMm)} x ${fmt(lengthMm)} mm", "", notes)
     }
 
     /** Pile elevation (lying down) with the x4 cross-section above it. Returns the top y of the section circle. */
@@ -1755,7 +1761,9 @@ object ElementDxfDrawings {
         mainBarDiaMm: Double,
         mainBarCount: Int,
         tieDiaMm: Double,
-        tieSpacingMm: Double
+        tieSpacingMm: Double,
+        /** Explanation lines printed in the sheet's notes block; the block grows to hold every one, none is cut. */
+        notes: List<String> = emptyList()
     ): DxfDrawable = DxfDrawable { ex ->
         // Same pattern parse as the on-screen drawing.
         val parts = pattern.lowercase().split("x")
@@ -1800,7 +1808,7 @@ object ElementDxfDrawings {
             planY + capWidthMm + th * 9.0,
             "CAP ${fmt(capLengthMm)} x ${fmt(capWidthMm)} x ${fmt(capThicknessMm)} mm, $pattern",
             if (capBars > 0 && capBarDiaMm > 0.0) "CAP BOTTOM $capBars x Ø${fmt(capBarDiaMm)}" + (if (capBarSpacingMm > 0.0) " @ ${fmt(capBarSpacingMm)} mm" else "") else "CAP REINFORCEMENT: NOT DEFINED",
-            emptyList()
+            notes
         )
     }
 

@@ -82,7 +82,8 @@ class PileFoundationViewModel @Inject constructor(
         code: DesignCode = DesignCode.ECP,
         loadCase: com.civileg.app.domain.PileLoadCase = com.civileg.app.domain.PileLoadCase.NORMAL,
         soilModulusEsMpa: Double = 0.0,
-        allowableSettlementMm: Double = 0.0
+        allowableSettlementMm: Double = 0.0,
+        settlingLayerDepth: Double? = null
     ) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -133,7 +134,8 @@ class PileFoundationViewModel @Inject constructor(
                     columnLength = columnLength,
                     loadCase = loadCase,
                     soilModulusEsMpa = soilModulusEsMpa,
-                    allowableSettlementMm = allowableSettlementMm
+                    allowableSettlementMm = allowableSettlementMm,
+                    settlingLayerDepth = settlingLayerDepth
                 )
 
                 val res = designEngine.designPile(input)
@@ -184,7 +186,11 @@ class PileFoundationViewModel @Inject constructor(
             mainBarDiaMm = reinf.longitudinalDiameter.toDouble(),
             mainBarCount = reinf.longitudinalBars,
             tieDiaMm = reinf.tiesDiameter.toDouble(),
-            tieSpacingMm = reinf.tiesSpacing.toDouble()
+            tieSpacingMm = reinf.tiesSpacing.toDouble(),
+            // The sheet carries the engine's warnings: what changes how a reader uses this drawing (an
+            // assumption, a refusal, a not-assessed state). The code notes are the derivation trail and
+            // belong in the report, not on the drawing. Until now the sheet printed neither.
+            notes = res.warnings
         )
     }
 
@@ -237,7 +243,7 @@ class PileFoundationViewModel @Inject constructor(
                     "Group Efficiency" to "${"%.2f".format(group.efficiencyFactor)}",
                     "Group Capacity" to "${"%.1f".format(group.groupCapacity)} kN",
                     "Settlement" to "${"%.2f".format(settlement.totalSettlement)} mm",
-                    "Lateral Capacity" to "${"%.1f".format(res.lateralCapacity)} kN",
+                    "Lateral Capacity (per pile)" to "${"%.1f".format(res.lateralCapacity)} kN",
                     "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
                     "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
                     "Cap Steel" to "${"%.1f".format(cap.steelWeight)} kg",
@@ -283,8 +289,9 @@ class PileFoundationViewModel @Inject constructor(
                         unit = ""
                     )
                 )
-                // PILE-C2 (pile-02 form): at or below 3D spacing the cap is a deep beam; the cap shear
-                // rows are left out (the plain strut-and-tie note rides in the warnings).
+                // PILE-C2 (pile-02 form): the app's own rule, with no code cite - at or below 3D spacing
+                // this page treats the cap as a stocky element and its shear rows are left out (the plain
+                // strut-and-tie note rides in the warnings).
                 val capModelNA = res.groupResult.spacing <= 3.0 * res.pileDiameterMm
                 if (!capModelNA) {
                     safetyChecks.add(

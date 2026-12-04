@@ -36,7 +36,7 @@ data class PileDesignResult(
     // ── Pile cap design ──
     val capResult: PileCapResult,
 
-    // ── Lateral load capacity (Broms) ──
+    // ── Lateral load capacity (FHWA GEC-9 6.5, free head) ──
     val lateralCapacity: Double,          // kN
     val lateralUtilizationRatio: Double,
 
@@ -51,7 +51,15 @@ data class PileDesignResult(
     val utilizationRatio: Double,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
-    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList()
+    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
+    /** True: the BOQ steel weight is the sum of the designed pile longitudinal bars and designed cap bars, not a ratio estimate. */
+    val steelIsDesigned: Boolean = false,
+    // MS-1: the pile the elastic distribution governs on - named so the reader can see the edge
+    // pile is the one being checked. upliftPileLoadKn is 0 when no pile is in tension.
+    val governingPileLabel: String = "",
+    val governingPileLoadKn: Double = 0.0,
+    val governingPileUtilisation: Double = 0.0,
+    val upliftPileLoadKn: Double = 0.0
 )
 // PILE-02: the PRELIMINARY/NOT ASSESSED qualification model is removed. Every listed check has a cited
 // method (concrete code, the design reference, FHWA GEC-9/10/12, the open foundation text); a missing
@@ -68,7 +76,13 @@ data class PileReinforcementResult(
     val tiesDiameter: Int,                // mm
     val tiesSpacing: Int,                 // mm
     val isSafe: Boolean,
-    val ratio: Double                     // As/Ac ratio
+    val ratio: Double,                    // As/Ac ratio
+    /** True when the ECP 0.5% floor governed the design: an app value, not a code clause; the page says so in its notes. */
+    val minRatioApplied: Boolean = false,
+    /** ECP 203-2025 3-2-1-2 case (ب) eccentricity brace on the material factors (gamma_c = 1.5 x brace, gamma_s = 1.15 x brace). 1.0 on the other codes, at Pu = 0 and at e/t >= 0.5. */
+    val gammaBrace: Double = 1.0,
+    /** How much the case-(ب) brace raised the shaft steel demand versus the flat factors, in per cent; null when the brace is 1.0 or the flat demand was zero (no meaningful percentage). */
+    val steelDemandIncreasePct: Double? = null
 ) {
     val barString: String
         get() = if (longitudinalBars > 0) {
