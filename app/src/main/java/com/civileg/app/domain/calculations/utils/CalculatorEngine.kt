@@ -2789,11 +2789,11 @@ class CalculatorEngine @Inject constructor(
             val nRisers = geometry.riserCount
             val totalRise = geometry.riseMm / 1000.0
             // Adopted waist thickness (the app has no thickness input). Sized so the code's deemed-to-satisfy
-            // span/thickness table is met (ECP Table 4-10: Ln/t <= 25*(0.40+fy/700); ACI/SBC Table 7.3.1.1:
+            // span/thickness table is met (ECP Table 4-10 with Eq 4-81: Ln/t <= 25/(0.40+fy/700); ACI/SBC Table 7.3.1.1:
             // h >= l/20 * (0.4+fy/700)), rounded up to 10 mm, and never below the lane's own minimum waist.
             // No upper clamp: a thicker result is reported as is.
             val requiredWaistMm = when (code) {
-                DesignCode.ECP -> span * 1000.0 / (25.0 * (0.40 + fy / 700.0))
+                DesignCode.ECP -> span * 1000.0 * (0.40 + fy / 700.0) / 25.0
                 DesignCode.ACI, DesignCode.SBC -> span * 1000.0 / 20.0 * (0.4 + fy / 700.0)
             }
             val laneMinWaistMm = when (code) {
