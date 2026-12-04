@@ -132,6 +132,8 @@ class SBCPileFoundation : PileFoundationDesign {
         val lateralDemandPerPile = input.lateralLoad / input.numberOfPiles
         val lateralOk = !lateralResult.computed || lateralDemandPerPile <= lateralResult.allowableLateralCapacity
         if (lateralResult.computed) {
+            // PILE-LAT-1: the method's conditions and where this page leaves them, printed with the result
+            warnings.add(com.civileg.app.domain.PILE_LATERAL_GEC9_METHOD_LIMITS)
             codeNotes.add(String.format(
                 "Lateral: Hu = %.0f kN, Ha = %.0f kN per pile, M_max = %.1f kN.m (demand %.0f kN per pile) → %s",
                 lateralResult.ultimateLateralCapacity, lateralResult.allowableLateralCapacity,
@@ -140,19 +142,38 @@ class SBCPileFoundation : PileFoundationDesign {
             ))
         }
 
-        // ── 5. Negative skin friction ─────────────────────────────
-        val negSkinFriction = calculateNegativeSkinFriction(input)
+        // ── 5. Negative skin friction (PILE-NSF-3: the page prints the basis with the number) ─────
+        val dragload = dragloadBasis(input)
+        val negSkinFriction = dragload?.totalKN ?: 0.0
         if (negSkinFriction > 0) {
             codeNotes.add(String.format(
-                "Negative skin friction = %.0f kN (embedment above water table)", negSkinFriction
+                "Negative skin friction = %.0f kN (over the settling-layer depth entered)", negSkinFriction
             ))
-            warnings.add(String.format(
-                "Negative skin friction %.0f kN reduces net capacity", negSkinFriction
-            ))
+            // The old warning read "reduces net capacity", which is not what this engine does: the dragload
+            // is added to the per-pile design load below. The note now says what the code does, and with what.
+            dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
+        } else {
+            // PILE-NSF-6: a zero dragload that was decided is said out loud; a missing depth is a prompt.
+            // One list only: the sheet prints warnings + codeNotes, so adding it to both would print it twice.
+            settlingLayerDecisionNote(input)?.let { warnings.add(it) }
         }
 
+        // MS-1: the elastic distribution feeds every pile-level check, not only the cap. Service
+        // loads (the axial check compares to the ALLOWABLE capacity), moment and eccentricity included:
+        // R = P/n + Mx.y/Sum(y^2) + My.x/Sum(x^2), the same expression the cap uses at factored loads.
+        val pileLayout = PileCapStatics.layout(input.numberOfPiles, input.pileDiameter * input.spacing, input.pileGroupPattern)
+        val serviceMx = input.momentLoad + input.axialLoad * input.eccentricityY
+        val serviceMy = input.axialLoad * input.eccentricityX
+        val pileLoads = PileCapStatics.pileLoads(pileLayout, input.axialLoad, serviceMx, serviceMy)
+        val govPile = pileLoads.maxIndex
+        val govPileLoad = pileLoads.maxLoad
+        val minPileLoad = pileLoads.minLoad
+        val loadPerPileDisplay = input.axialLoad / input.numberOfPiles  // display only; never the verdict number
+
         // ── 6. Pile structural reinforcement ──────────────────────
-        val pileReinf = designPileReinforcement(input, input.axialLoad, input.momentLoad)
+        // MS-1: the shaft steel is designed for the governing pile (edge load + dragload, per-pile
+        // moment), not the group total the old call passed.
+        val pileReinf = designPileReinforcement(input, govPileLoad + negSkinFriction, input.momentLoad / input.numberOfPiles)
         codeNotes.add(String.format(
             "Pile reinforcement: %s", pileReinf.barString
         ))
@@ -187,12 +208,19 @@ class SBCPileFoundation : PileFoundationDesign {
         // so a cap that was 2x or 20x overstressed both read 200%. Every ratio below is demand/capacity for
         // one pile, the dragload is added to the per-pile load, and the utilisation is the largest named
         // ratio with no clamp.
-        val loadPerPile = input.axialLoad / input.numberOfPiles
+        val loadPerPile = loadPerPileDisplay
         // PILE-02: the allowable per pile is the group capacity over the pile count, so the block-failure
         // limit (inside groupResult.groupCapacity) governs the axial check when it is the smaller value.
         val allowablePerPile = groupResult.groupCapacity / input.numberOfPiles
-        val axialDemandPerPile = loadPerPile + negSkinFriction
+        val axialDemandPerPile = govPileLoad + negSkinFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        // MS-1: a pile the distribution puts in tension is checked against the shaft-only allowable
+        // (no end bearing in tension; the same shaft model the compression capacity uses).
+        val allowableUpliftPerPile = capacity.shaftResistance / input.effectiveSafetyFactor
+        val upliftUtil = if (minPileLoad < 0.0 && allowableUpliftPerPile > 0.0) -minPileLoad / allowableUpliftPerPile else 0.0
+        if (minPileLoad < 0.0) warnings.add(
+            "Pile ${pileLoads.minIndex + 1} is in tension under the applied moment: uplift demand %.1f kN against the shaft-only allowable %.1f kN (no end bearing in tension)".format(-minPileLoad, allowableUpliftPerPile)
+        )
         // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val axialOk = axialUtil <= 1.0
@@ -204,18 +232,21 @@ class SBCPileFoundation : PileFoundationDesign {
         } else 0.0
         val settlementUtil = if (settlement.computed && settlement.allowableSettlement > 0.0)
             settlement.totalSettlement / settlement.allowableSettlement else 0.0
-        // PILE-C2 (pile-02 form): at spacing <= 3D the cap works as a deep beam; strut-and-tie is not
-        // implemented, so the cap ratios leave the utilisation, the cap rows are omitted downstream,
-        // and SAFE stays out of reach. The plain note says why.
+        // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite. At spacing <= 3D this page treats
+        // the cap as a stocky element; strut-and-tie is not implemented, so the cap ratios leave the
+        // utilisation, the cap rows are omitted downstream, and SAFE stays out of reach. The plain note
+        // says why, and says the threshold is the app's.
         val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
-        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+        // PILE-C2 (pile-02 form): this page prints no ECP clause - only the code-neutral app-rule note.
+        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
         val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
         val beamShearUtil = if (capModelNA || capResult.beamShearCapacity <= 0.0) 0.0 else
             capResult.beamShearStress / capResult.beamShearCapacity
         val steelUtil = if (pileReinf.isSafe) 0.0 else 1.0
         val governingCheck = listOf(
-            "axial capacity (load + dragload)" to axialUtil,
+            "axial capacity (governing pile + dragload)" to axialUtil,
+            "pile uplift (tension)" to upliftUtil,
             "settlement" to settlementUtil,
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
@@ -223,21 +254,30 @@ class SBCPileFoundation : PileFoundationDesign {
             "pile longitudinal steel" to steelUtil,
             "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
-        val maxUtil = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
+        val maxUtil = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
+        codeNotes.add(
+            "Governing pile (MS-1): pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m carries %.1f kN under the elastic distribution at service loads (moment and eccentricity included); the axial check, the concrete working-stress check and the shaft steel use this pile, not the average %.1f kN".format(
+                pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0, govPileLoad, loadPerPile
+            )
+        )
         // Cap punching (SBC 304 Table 22.6.5.2, printed) and one-way shear (Eq 22.5.5.1, printed)
         // are checks like the rest: a failing cap cannot sit under a passing status.
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
         val overallSafe = axialOk && lateralOk && (!settlement.computed || settlement.isOk) && pileReinf.isSafe &&
-            !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && concreteUtil <= 1.0 &&
+            !capModelNA && capResult.punchingShearOk && capResult.beamShearOk && !capResult.flexureOverReinforced &&
+            concreteUtil <= 1.0 &&
             inputPrompts.isEmpty() && !com.civileg.app.domain.pileSpacingBlocksSafety(input)
+        if (capResult.flexureOverReinforced) warnings.add(
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit (SBC 304 / ACI 318-14 Rn method). No cap steel is issued - increase the cap thickness or the concrete strength."
+        )
 
         if (!axialOk) warnings.add(String.format(
             "Pile axial %.0f kN per pile (load %.0f + dragload %.0f) > allowable %.0f kN per pile",
             axialDemandPerPile, loadPerPile, negSkinFriction, allowablePerPile
         ))
         codeNotes.add(String.format(java.util.Locale.US,
-            "Utilisation %.3f (demand/capacity, one pile): governing check %s; design axial %.1f kN = load %.1f + dragload %.1f kN per pile",
-            maxUtil, governingCheck, axialDemandPerPile, loadPerPile, negSkinFriction))
+            "Utilisation %.3f (demand/capacity, one pile): governing check %s; design axial %.1f kN = governing pile load %.1f + dragload %.1f kN per pile (average %.1f kN shown for reference)",
+            maxUtil, governingCheck, axialDemandPerPile, govPileLoad, negSkinFriction, loadPerPile))
 
         return PileDesignResult(
             pileType = input.pileType.displayName,
@@ -261,6 +301,10 @@ class SBCPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
+            governingPileLabel = "pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m".format(pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0),
+            governingPileLoadKn = govPileLoad,
+            governingPileUtilisation = axialUtil,
+            upliftPileLoadKn = if (minPileLoad < 0.0) minPileLoad else 0.0,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -428,7 +472,8 @@ class SBCPileFoundation : PileFoundationDesign {
                 val rn = mu * 1e6 / (PHI_FLEXURE * b * d * d)  // MPa
                 val rhoTerm = 2.0 * rn / (0.85 * fpc)
                 val over = rhoTerm >= 1.0
-                val asReq = if (over) b * d * 0.04  // only reachable at the 2500 mm cap
+                // Over-reinforced: no required area is invented; the cap issues no steel and fails the row instead.
+                val asReq = if (over) 0.0
                 else (0.85 * fpc / input.fy) * (1.0 - sqrt(1.0 - rhoTerm)) * b * d
                 return Triple(asReq, rhoMinSlab * b * capThickness, over)
             }
@@ -465,9 +510,12 @@ class SBCPileFoundation : PileFoundationDesign {
                 ratio = if (asReq > 0) asProv / asReq else 1.0
             )
         }
-        val barsX = selectBars(asReqX, asMinX, capLength)
-        val barsY = selectBars(asReqY, asMinY, capWidth)
-        val flexRebar = if (barsX.requiredArea >= barsY.requiredArea) barsX else barsY
+        // Still over-reinforced at the 2500 mm page limit: no cap steel is issued (a number would
+        // read like a design); the failing warning and the verdict carry it.
+        val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
+        val barsX = if (overReinforced) noSteel else selectBars(asReqX, asMinX, capLength)
+        val barsY = if (overReinforced) noSteel else selectBars(asReqY, asMinY, capWidth)
+        val flexRebar = if (overReinforced) noSteel else (if (barsX.requiredArea >= barsY.requiredArea) barsX else barsY)
         notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
 
         // ── Punching reinforcement (if needed) ────────────────────
@@ -507,7 +555,8 @@ class SBCPileFoundation : PileFoundationDesign {
             notes = notes,
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
-            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0
+            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            flexureOverReinforced = overReinforced
         )
     }
 
@@ -677,24 +726,62 @@ class SBCPileFoundation : PileFoundationDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("input.pileDiameter", input.pileDiameter)
         InputGuard.positive("input.pileLength", input.pileLength)
+        return dragloadBasis(input)?.totalKN ?: 0.0
+    }
 
-        if (input.waterTableDepth >= input.pileLength) return 0.0
+    /**
+     * PILE-NSF-3: the dragload of one pile and the sentence that explains it come from the same three
+     * factors, so the page cannot print a product its own calculation does not use.
+     *
+     * Depth: the settling-layer depth entered on the page (PILE-NSF-5). It is never assumed: with the
+     * field empty there is no dragload and the page asks for the depth in words, and a typed 0 is the
+     * decision that there is no compressible layer above the shaft. The water table does not set the
+     * depth; it only shapes sigma' below it.
+     * Unit friction: 0.3 K_HC sigma' (the design reference), with sigma' the average effective stress
+     * over that depth.
+     */
+    private fun dragloadBasis(input: PileInput): DragloadBasis? {
+        // ── InputGuard (ADR-010) — SBC 304 ──
+        InputGuard.notNull("input", input)
+        InputGuard.positive("input.pileDiameter", input.pileDiameter)
+        InputGuard.positive("input.pileLength", input.pileLength)
+        if (input.soilType == SoilType.ROCK) return null
+
+        // PILE-NSF-5: the depth is entered on the page. It is not assumed here, and an empty field is not a
+        // depth of zero: with no depth there is no dragload, and pileInputPrompts asks for it in words. The
+        // water table no longer sets this depth, so it can no longer zero the dragload silently; it only
+        // shapes sigma' below.
+        val depthM = dragloadDepthM(input) ?: return null
+        if (depthM <= 0.0) return null
 
         val D = input.pileDiameter / 1000.0  // m
-        val compressibleDepth = min(input.waterTableDepth, input.pileLength)
+        val perimeter = PI * D
 
-        if (compressibleDepth <= 0) return 0.0
+        val sigmaV = dragloadMidDepthEffectiveStress(input, depthM)
 
-        // Negative skin friction in compressible layer above water table
-        val gammaEffective = input.gammaSoil - 9.81  // submerged unit weight
-        val avgStress = gammaEffective.coerceAtLeast(5.0) * compressibleDepth / 2.0
+        // PILE-NSF-4: this used the sand expression 0.3 * K_HC * sigma' whatever soilType said, so a declared
+        // clay profile got sand friction. Clay now takes the adhesion this engine already applies to the
+        // positive shaft (BookPileGeotech.clay -> clayUnitAdhesion, the design reference); sand keeps the beta
+        // method 0.3 * K_HC * sigma' (K_HC from table 4-6); rock has no dragload, as in the ECP engine.
+        val qf = when (input.soilType) {
+            SoilType.CLAY -> com.civileg.app.domain.BookPileGeotech.clayUnitAdhesion(input.pileType, input.cu)
+            SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV
+            SoilType.ROCK -> return null
+        }
 
-        // K × tan δ for shaft friction in consolidating layer
-        // PILE-NSF-2: the design reference: negative skin friction in sand Fs = 0.3 * K_HC * sigma'
-        // (K_HC from table 4-6). Was K = 0.5 with tan(2/3 phi).
-        val qf = 0.3 * input.pileType.kHc * avgStress
+        val unitBasis = when (input.soilType) {
+            SoilType.CLAY -> clayDragloadUnitFrictionBasis(input.pileType, input.cu)
+            else -> sandDragloadUnitFrictionBasis(input, depthM, sigmaV)
+        }
 
-        return qf * PI * D * compressibleDepth  // kN
+        return DragloadBasis(
+            unitFrictionKPa = qf,
+            perimeterM = perimeter,
+            depthM = depthM,
+            unitFrictionBasis = unitBasis,
+            depthBasis = dragloadDepthBasis(input, depthM),
+            methodBasis = "No SBC clause for negative skin friction is cited in this app; the unit friction follows the design reference."
+        )
     }
 
     // ══════════════════════════════════════════════════════════════

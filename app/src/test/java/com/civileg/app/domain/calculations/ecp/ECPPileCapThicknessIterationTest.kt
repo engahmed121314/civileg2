@@ -16,6 +16,10 @@ import org.junit.Test
  *   Start t=600 (spacing/3): punch 4.08 vs 1.41 MPa and beam 1.2427 vs 0.7155 both fail.
  *   t=1100 (d=1015): bo=6060, punch 1.3873 vs 1.4079 MPa (lambda_s 0.9963 on Eq 4-46-c);
  *   beam: 3 piles beyond the section, Vu=3200 kN -> 0.6305 vs 0.7155 MPa. Both pass.
+ *   The 6-7-2-3-2 d/2 section does not change this case: the grid piles sit at 1800 mm from the
+ *   centroid, so at 250+1015/2 = 757.5 mm the nearest row is 1042.5 mm out, far beyond the
+ *   half-diameter fringe (300 mm) - the demand and the punching deduction are unchanged. Verified
+ *   by re-running the engine after the section change: identical numbers to those above.
  *   Flexure: Mu_x = 1.55m x 1066.67 x 3 = 4960 kNm, K=0.0321, z=964.25
  *     -> As 14788.7 mm2 > min 7612.5 -> 49T20@104 (prov 15393.8).
  *   Before CAP-THICK-1 the same case stopped at t=600 and reported both failures.

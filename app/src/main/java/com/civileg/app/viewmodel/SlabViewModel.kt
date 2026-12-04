@@ -206,7 +206,7 @@ class SlabViewModel @Inject constructor(
                     if (res.unitPriceConcrete != null && res.unitPriceSteel != null)
                         "Cost " + String.format(java.util.Locale.US, "%,.2f", res.cost) + " from user-entered unit prices (concrete " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceConcrete) + " per m3, steel " + String.format(java.util.Locale.US, "%,.2f", res.unitPriceSteel) + " per kg)"
                     else "Steel cost NOT ISSUED"
-                )
+                ) + res.warnings   // the engine's warnings change how a reader uses this sheet; the code notes stay in the report
             )
         }
         return com.civileg.app.utils.ElementDxfDrawings.slabSection(

@@ -24,6 +24,13 @@ data class PileInput(
     val gammaSoil: Double = 18.0,           // kN/m3
     val waterTableDepth: Double = 5.0,      // m
     val embedmentDepth: Double = 1.5,       // m (into bearing layer)
+    // PILE-NSF-5: the depth over which settling soil drags on the shaft, measured from the pile head.
+    // Three states, and they are not the same thing:
+    //   null  = not entered: no dragload is computed and a plain prompt asks for it;
+    //   0.0   = no compressible layer above the shaft, a decision the page prints in words;
+    //   > 0   = the depth the dragload acts over.
+    // The page never assumes this depth, and an empty field is not a depth of zero.
+    val settlingLayerDepth: Double? = null,  // m
     val safetyFactor: Double = 3.0,
     val pileGroupPattern: String = "2x2",
     val eccentricityX: Double = 0.0,        // m
@@ -279,6 +286,15 @@ fun pileSpacingBlocksSafety(input: PileInput): Boolean {
 fun pileInputPrompts(input: PileInput): List<String> {
     val out = mutableListOf<String>()
     if (input.soilType != SoilType.ROCK) {
+        // PILE-NSF-5: no depth, no dragload - said in words, never a printed zero. A typed 0 is a decision
+        // (no compressible layer above the shaft), not a missing answer, so it does not prompt.
+        if (input.settlingLayerDepth == null) {
+            out.add(
+                "Enter the settling-layer depth (m) from the pile head, or 0 if there is no compressible " +
+                    "layer above the shaft: without it the dragload is not computed, and the design load " +
+                    "carries no negative skin friction"
+            )
+        }
         if (input.soilModulusEsMpa <= 0.0) {
             out.add("Enter the soil modulus Es (MPa) for the settlement check")
         }
@@ -304,16 +320,36 @@ fun pileInputPrompts(input: PileInput): List<String> {
 }
 
 /**
- * PILE-C2 (pile-02 form): pile-centre spacing of 3 diameters or less puts the cap in the deep-beam
- * (strut-and-tie) regime (ECP 203-2025 6-7-2-7-4; the beam model is allowed only above 3D,
- * 6-7-2-7-2-4). Strut-and-tie is not implemented on this page, so in that regime the cap punching,
- * one-way shear and flexure results are left out of the checks and the SAFE verdict stays out of
- * reach; this plain note says why.
+ * PILE-C2 (pile-02 form): an app rule, not an ECP one. This page does not implement strut-and-tie, so at
+ * pile-centre spacing of 3 pile diameters or less it treats the cap as a stocky element, leaves the cap
+ * punching, one-way shear and flexure results out of the checks, and keeps the SAFE verdict out of reach;
+ * the plain note says why.
+ *
+ * The 3D threshold is a house rule with no ECP cite. ECP 203-2025 6-7-2-4 permits a pile cap to be designed
+ * by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3), and 6-7-2-4-2 requires the main tie steel to be
+ * spread over 1.5 pile diameters about each pile axis where pile centres are more than 3 pile diameters
+ * apart. Neither clause makes strut-and-tie a requirement at 3D or less, and neither limits a beam model to
+ * spacings above 3D.
  */
 fun pileCapNeedsStrutTie(input: PileInput): Boolean = input.spacing <= 3.0
 
 const val PILE_CAP_STRUT_TIE_NOTE =
-    "At pile-centre spacing of 3 pile diameters or less the cap works as a deep beam and needs a strut-and-tie model (ECP 203-2025 6-7-2-7-4), which this page does not implement; the cap shear and flexure results are not used for the verdict"
+    "ECP 203-2025 6-7-2-4: a pile cap may be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3). Where pile centres are more than 3 pile diameters apart, spread the main tie steel over 1.5 pile diameters about each pile axis (6-7-2-4-2)."
+
+/**
+ * The app rule that goes with [PILE_CAP_STRUT_TIE_NOTE]: the 3D threshold is this page's, not the code's.
+ * Code-neutral on purpose - the ACI and SBC pile pages print this note and no ECP clause.
+ */
+const val PILE_CAP_APP_RULE_NOTE =
+    "This page does not implement strut-and-tie, so at pile-centre spacing of 3 pile diameters or less it applies an app rule of its own, with no code cite: the cap shear and flexure results are not used for the verdict"
+
+/**
+ * PILE-LAT-1: the conditions the FHWA GEC-9 section 6.5 lateral equations are written for, and the one
+ * place this page goes past them. Every engine prints it in the warnings when a lateral row is computed,
+ * so it reaches the page and the sheet's notes; a rock socket has no lateral row and does not print it.
+ */
+const val PILE_LATERAL_GEC9_METHOD_LIMITS =
+    "Lateral capacity (FHWA GEC-9 section 6.5): the source's equations are for one short, stiff element with a free head, in one uniform soil and one element diameter, rotating about a point below the tip with the soil fully mobilised on opposite sides. The source gives no numeric slenderness limit, so no L/B is checked here and none is a limit met. The equations are written for the load that mobilises the soil, so evaluating them at the applied load is this app's extrapolation, not the method; the method is not calibrated to LRFD. The free head is this app's choice: the source says a pile cap usually restrains the head and it does not recommend the fixed-head solution for elements that bend. Ha is this app's own division of Hu by the axial load-case factor of safety (3.0 for D+L, 2.5 for wind, 2.0 for seismic), which the source does not give for lateral load"
 
 /**
  * PILE-02: sourced geotechnical methods shared by the ECP, SBC and ACI engines. None of the three
@@ -474,6 +510,32 @@ object PileGeotechSourced {
      * (Eq 6-17). gamma' is the effective unit weight (see effectiveGamma). Returns 0 when the head
      * moment alone needs more than the length gives.
      */
+    /**
+     * Maximum bending moment in ONE pile at an APPLIED lateral load H (kN), free head, uniform soil.
+     * The same limit-equilibrium expressions as lateralClay, evaluated with Pt = H instead of the
+     * ultimate capacity: the soil reaction over the mobilised depth f is taken at its ultimate value,
+     * so a working load is assumed to mobilise ultimate resistance over a shorter depth - the
+     * conservative direction for a rigid short pile, and the same idealisation the capacity model
+     * already makes. Not verified for slender piles. GEC-9 section 6.5, Eq 6-8 and 6-9.
+     */
+    fun lateralClayMomentAtLoad(Bb: Double, suKpa: Double, mtKnM: Double, hKn: Double): Double {
+        if (hKn <= 0.0 || suKpa <= 0.0 || Bb <= 0.0) return mtKnM
+        val f = hKn / (9.0 * suKpa * Bb)
+        return mtKnM + hKn * (1.5 * Bb + 0.5 * f)
+    }
+
+    /**
+     * Maximum bending moment in ONE pile at an APPLIED lateral load H (kN) in SAND, free head, uniform
+     * soil: lateralSand's Eq 6-16 and 6-17 with Pt = H. Same idealisation and the same caveat as the
+     * clay form above - conservative for a rigid short pile, not verified for slender piles.
+     */
+    fun lateralSandMomentAtLoad(Bb: Double, gammaEff: Double, phiDeg: Double, mtKnM: Double, hKn: Double): Double {
+        if (hKn <= 0.0 || gammaEff <= 0.0 || Bb <= 0.0) return mtKnM
+        val kp = kotlin.math.tan(Math.PI / 4.0 + phiDeg * Math.PI / 360.0).let { it * it }
+        val f = kotlin.math.sqrt(hKn / (1.5 * Bb * gammaEff * kp))
+        return mtKnM + hKn * f - Bb * gammaEff * f * f * f * kp / 2.0
+    }
+
     fun lateralSand(Bb: Double, L: Double, gammaEff: Double, phiDeg: Double, mtKnM: Double): Pair<Double, Double> {
         val kp = kotlin.math.tan(Math.PI / 4.0 + phiDeg * Math.PI / 360.0).let { it * it }
         val pt = gammaEff * Bb * L * kp / 2.0 - mtKnM / L

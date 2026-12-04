@@ -81,6 +81,10 @@ class StripFoundationViewModel @Inject constructor() : ViewModel() {
             bottomBar = sheetBar(res.longitudinal.bottom, inp.widthMm),
             topBar = sheetBar(res.longitudinal.top, inp.widthMm),
             transverseBar = sheetBar(res.transverse.bars, inp.lengthMm),
+            // the sheet's ECP stock-split laps engage only with the real design values; the strip page's fcu is the cube strength on the ECP lane (cylinder f'c on the others, unused by the sheet there)
+            fyMpa = inp.fy,
+            fcuMpa = if (inp.code == DesignCode.ECP) inp.fcu else 0.0,
+            code = inp.code.name,
             notes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 // The calc is the rigid (linear pressure) method for every code; the sheet must not claim the ECP applicability

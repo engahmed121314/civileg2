@@ -127,7 +127,6 @@ object QualityControlEngineNew {
         val endDrained = nq * sigmaVToe * PI * diameterM.pow(2) / 4.0
         val drainedCapacity = shaftDrained + endDrained
         val ultimateCapacity = maxOf(undrainedCapacity, drainedCapacity)
-        val allowableCapacity = ultimateCapacity / safetyFactor
 
         val minSpacing = 3.0 * diameterM
         val safePileCount = maxOf(numberOfPiles, 1)
@@ -138,6 +137,20 @@ object QualityControlEngineNew {
 
         // Lateral capacity - Broms (short pile, cohesive soil).
         val lateralCapacity = maxOf(0.0, 9.0 * cu * diameterM * (pileLength - 1.5 * diameterM))
+        // QC-LAT-1: the axial and lateral rows compared SINGLE-PILE capacities against the TOTAL loads
+        // entered, and applied the factor of safety inconsistently (on the load in one axial row, not at
+        // all in the other two). All three now compare per pile: the demand is the entered load over the
+        // pile count, the same division the design page makes, and the form's own factor of safety is
+        // applied to the capacity. The methods and their citations are unchanged.
+        // QC-LAT-2: a non-positive factor of safety is an input error, not a capacity. It gets its own
+        // failed row naming the input, and the three rows that divide by it are left out of the list rather
+        // than computed with a substituted value - a clamped factor of safety would make a check pass by
+        // construction, which is the one thing this row exists to prevent.
+        val fsValid = safetyFactor > 0.0
+        val axialDemandPerPile = axialLoad / safePileCount
+        val lateralDemandPerPile = lateralLoad / safePileCount
+        val allowableAxialPerPile = if (fsValid) ultimateCapacity / safetyFactor else 0.0
+        val allowableLateralPerPile = if (fsValid) lateralCapacity / safetyFactor else 0.0
         // Simplified P-M interaction bound for the pile section.
         val momentCapacity = 0.25 * ultimateCapacity * diameterM
 
@@ -155,11 +168,17 @@ object QualityControlEngineNew {
         val columnLengthM = columnLength / 1000.0
         val columnFits = columnWidthM <= footprintWidth && columnLengthM <= footprintLength
 
-        val checks = listOf(
-            GenericSafetyCheck("Ultimate capacity ≥ axial load x FS", ultimateCapacity, axialLoad * safetyFactor, "kN",
-                ultimateCapacity >= axialLoad * safetyFactor, "AASHTO 10.7"),
-            GenericSafetyCheck("Allowable capacity ≥ axial load", allowableCapacity, axialLoad, "kN",
-                allowableCapacity >= axialLoad, "AASHTO 10.7"),
+        val checks = listOfNotNull(
+            if (!fsValid) GenericSafetyCheck(
+                "Factor of safety must be greater than zero (entered ${"%.2f".format(safetyFactor)})",
+                safetyFactor, 0.0, "-", false, "Input"
+            ) else null,
+            if (fsValid) GenericSafetyCheck("Ultimate capacity ≥ axial load per pile x FS",
+                ultimateCapacity, axialDemandPerPile * safetyFactor, "kN",
+                ultimateCapacity >= axialDemandPerPile * safetyFactor, "AASHTO 10.7") else null,
+            if (fsValid) GenericSafetyCheck("Allowable capacity per pile ≥ axial load per pile",
+                allowableAxialPerPile, axialDemandPerPile, "kN",
+                allowableAxialPerPile >= axialDemandPerPile, "AASHTO 10.7") else null,
             GenericSafetyCheck("Pile spacing ≥ 3d", pileSpacing, minSpacing, "m",
                 pileSpacing >= minSpacing, "AASHTO 10.7"),
             GenericSafetyCheck("Embedment below scour ≥ 5d", embedmentBelowScour, 5.0 * diameterM, "m",
@@ -170,8 +189,9 @@ object QualityControlEngineNew {
                 capConcreteCover >= 75.0, "ACI 318-19 20.6"),
             GenericSafetyCheck("Group efficiency ≥ 0.7", groupEfficiency, 0.7, "-",
                 groupEfficiency >= 0.7, "AASHTO 10.7"),
-            GenericSafetyCheck("Lateral capacity ≥ lateral load", lateralCapacity, lateralLoad, "kN",
-                lateralCapacity >= lateralLoad, "Broms method"),
+            if (fsValid) GenericSafetyCheck("Allowable lateral capacity per pile ≥ lateral load per pile",
+                allowableLateralPerPile, lateralDemandPerPile, "kN",
+                allowableLateralPerPile >= lateralDemandPerPile, "Broms method") else null,
             GenericSafetyCheck("Moment load ≤ 0.25 P_u d", momentLoad, momentCapacity, "kN·m",
                 momentLoad <= momentCapacity, "P-M interaction"),
             GenericSafetyCheck("Group pattern matches pile count", patternCount.toDouble(),
@@ -190,9 +210,9 @@ object QualityControlEngineNew {
             "Undrained capacity" to "%.0f kN".format(undrainedCapacity),
             "Drained capacity" to "%.0f kN".format(drainedCapacity),
             "Governing ultimate capacity" to "%.0f kN".format(ultimateCapacity),
-            "Allowable capacity" to "%.0f kN".format(allowableCapacity),
-            "Axial load" to "%.0f kN".format(axialLoad),
-            "Lateral capacity" to "%.0f kN".format(lateralCapacity),
+            "Allowable capacity per pile" to "%.0f kN".format(allowableAxialPerPile),
+            "Axial load per pile" to "%.1f kN".format(axialDemandPerPile),
+            "Lateral capacity (ultimate, per pile)" to "%.0f kN".format(lateralCapacity),
             "Group pattern" to pileGroupPattern
         )
         return QcOutcome(
@@ -200,7 +220,8 @@ object QualityControlEngineNew {
             checks = checks,
             details = details,
             passed = passed,
-            utilizationRatio = if (ultimateCapacity > 0) axialLoad / ultimateCapacity else 0.0,
+            utilizationRatio = if (fsValid && allowableAxialPerPile > 0.0)
+            axialDemandPerPile / allowableAxialPerPile else 1.0,
             summary = "Piling QC — " + (if (passed) "compliant" else "review required")
         )
     }

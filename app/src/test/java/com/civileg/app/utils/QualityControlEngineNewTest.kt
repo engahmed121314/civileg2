@@ -58,11 +58,22 @@ class QualityControlEngineNewTest {
         assertEquals(11, outcome.checks.size)
     }
 
+    /**
+     * QC-LAT-1: the axial rows compared a single-pile capacity against the TOTAL axial load, so 1000 kN
+     * total on 9 piles failed against a 728.749 kN single-pile allowable even though each pile carried
+     * 1000 / 9 = 111.111 kN. The rows are per pile now. Ultimate per pile at cu 75, d 0.6 m, L 15 m,
+     * gamma 18, water table 3 m, phi 30: undrained 1272.345 + 190.852 = 1463.197 kN, drained
+     * 1029.591 + 792.282 = 1821.873 kN, so the drained governs at 1821.873 and the allowable per pile is
+     * 1821.873 / 2.5 = 728.749 kN.
+     * The failing case therefore has to be a real overload: 9000 kN total is 1000 kN per pile, above
+     * 728.749, and 1821.873 < 1000 x 2.5 also fails the ultimate row. The old 1000 kN input is now a pass,
+     * pinned in pilingQc_axialRowsArePerPile.
+     */
     @Test
     fun pilingQc_overloadedPile_fails() {
         val outcome = QualityControlEngineNew.pilingQc(
             pileType = "BORED", pileDiameter = 600.0, pileLength = 15.0, numberOfPiles = 9,
-            pileSpacing = 1.8, axialLoad = 1000.0, lateralLoad = 80.0, momentLoad = 150.0,
+            pileSpacing = 1.8, axialLoad = 9000.0, lateralLoad = 80.0, momentLoad = 150.0,
             cu = 75.0, phi = 30.0, gammaSoil = 18.0, waterTableDepth = 3.0,
             safetyFactor = 2.5, pileGroupPattern = "3x3", scourDepth = 0.5,
             capConcreteCover = 75.0, columnWidth = 600.0, columnLength = 600.0
@@ -609,16 +620,101 @@ class QualityControlEngineNewTest {
     // Every input must be able to change the outcome.
     // ==================================================================
 
+    /**
+     * QC-LAT-1: the lateral row used to compare a single-pile ultimate against the TOTAL lateral load
+     * entered, so "overload" meant anything above 9 cu d (L - 1.5d) whatever the pile count. The row now
+     * compares the per-pile demand against the per-pile allowable:
+     *   9 cu d (L - 1.5d) = 9 x 75 x 0.6 x (15 - 0.9) = 405 x 14.1 = 5710.5 kN
+     *   allowable per pile  = 5710.5 / FS 2.5 = 2284.2 kN
+     *   demand per pile     = total / 9
+     * so the failing case has to be a real overload: 30000 kN total is 30000 / 9 = 3333.333 kN per pile,
+     * which is above 2284.2. The old 10000 kN input (1111.111 per pile) is no longer an overload, and it
+     * is pinned as a pass in pilingQc_lateralUsesPerPileAllowableWithFs.
+     */
     @Test
     fun pilingQc_lateralOverload_fails() {
         val outcome = QualityControlEngineNew.pilingQc(
+            pileType = "BORED", pileDiameter = 600.0, pileLength = 15.0, numberOfPiles = 9,
+            pileSpacing = 1.8, axialLoad = 400.0, lateralLoad = 30000.0, momentLoad = 50.0,
+            cu = 75.0, phi = 30.0, gammaSoil = 18.0, waterTableDepth = 3.0,
+            safetyFactor = 2.5, pileGroupPattern = "3x3", scourDepth = 0.5,
+            capConcreteCover = 75.0, columnWidth = 600.0, columnLength = 600.0
+        )
+        assertFalse(outcome.passed)
+    }
+
+    @Test
+    fun pilingQc_lateralUsesPerPileAllowableWithFs() {
+        // QC-LAT-1, arithmetic: cu 75, d 0.6 m, L 15 m -> 9 x 75 x 0.6 x 14.1 = 5710.5 kN ultimate,
+        // / 2.5 = 2284.2 kN per pile allowable. 10000 kN over 9 piles = 1111.111 kN per pile, which passes
+        // now that the demand is divided and the factor of safety applied; the same input failed under the
+        // old row, which compared 5710.5 kN against the 10000 kN total with no FS at all.
+        val passing = QualityControlEngineNew.pilingQc(
             pileType = "BORED", pileDiameter = 600.0, pileLength = 15.0, numberOfPiles = 9,
             pileSpacing = 1.8, axialLoad = 400.0, lateralLoad = 10000.0, momentLoad = 50.0,
             cu = 75.0, phi = 30.0, gammaSoil = 18.0, waterTableDepth = 3.0,
             safetyFactor = 2.5, pileGroupPattern = "3x3", scourDepth = 0.5,
             capConcreteCover = 75.0, columnWidth = 600.0, columnLength = 600.0
         )
+        assertTrue(passing.passed)
+        val lateralRow = passing.checks.first { it.reference == "Broms method" }
+        assertEquals(2284.2, lateralRow.calculated, 0.1)   // allowable per pile
+        assertEquals(1111.111, lateralRow.limit, 0.01)     // demand per pile
+        // the same total on one pile is an overload: 10000 kN against 2284.2 kN allowable
+        val singlePile = QualityControlEngineNew.pilingQc(
+            pileType = "BORED", pileDiameter = 600.0, pileLength = 15.0, numberOfPiles = 1,
+            pileSpacing = 1.8, axialLoad = 400.0, lateralLoad = 10000.0, momentLoad = 50.0,
+            cu = 75.0, phi = 30.0, gammaSoil = 18.0, waterTableDepth = 3.0,
+            safetyFactor = 2.5, pileGroupPattern = "3x3", scourDepth = 0.5,
+            capConcreteCover = 75.0, columnWidth = 600.0, columnLength = 600.0
+        )
+        assertFalse(singlePile.checks.first { it.reference == "Broms method" }.passed)
+    }
+
+    @Test
+    fun pilingQc_axialRowsArePerPile() {
+        // QC-LAT-1 arithmetic at cu 75, d 0.6 m, L 15 m, gamma 18, water table 3 m, phi 30:
+        //   undrained: shaft 0.6 x 75 x pi x 0.6 x 15 = 1272.345, end 9 x 75 x pi x 0.36 / 4 = 190.852,
+        //              total 1463.197 kN
+        //   drained:   sigma'v toe = 18 x 3 + 8.19 x 12 = 152.28 kPa, sigma'v avg = 87.912 kPa,
+        //              delta = 0.75 x 30 = 22.5 deg, shaft 1029.591, Nq 18.397, end 792.282,
+        //              total 1821.873 kN - drained governs
+        //   allowable per pile = 1821.873 / 2.5 = 728.749 kN; 1000 kN total over 9 piles = 111.111 kN per
+        //   pile, a 6.6x margin, so the outcome passes. Under the old rows the same input failed
+        //   (728.749 >= 1000 was false).
+        val outcome = QualityControlEngineNew.pilingQc(
+            pileType = "BORED", pileDiameter = 600.0, pileLength = 15.0, numberOfPiles = 9,
+            pileSpacing = 1.8, axialLoad = 1000.0, lateralLoad = 80.0, momentLoad = 150.0,
+            cu = 75.0, phi = 30.0, gammaSoil = 18.0, waterTableDepth = 3.0,
+            safetyFactor = 2.5, pileGroupPattern = "3x3", scourDepth = 0.5,
+            capConcreteCover = 75.0, columnWidth = 600.0, columnLength = 600.0
+        )
+        assertTrue(outcome.passed)
+        val axialRow = outcome.checks.first { it.name.startsWith("Allowable capacity per pile") }
+        assertEquals(728.749, axialRow.calculated, 0.01)   // allowable per pile
+        assertEquals(111.111, axialRow.limit, 0.01)        // demand per pile
+        assertEquals(0.152, outcome.utilizationRatio, 0.001)
+    }
+
+    @Test
+    fun pilingQc_nonPositiveFactorOfSafetyIsAnInputErrorNotAPass() {
+        // QC-LAT-2: a zero or negative factor of safety must not become a capacity. It fails, names the
+        // input, and the three rows that divide by it are left out rather than computed with a substitute.
+        val outcome = QualityControlEngineNew.pilingQc(
+            pileType = "BORED", pileDiameter = 600.0, pileLength = 15.0, numberOfPiles = 9,
+            pileSpacing = 1.8, axialLoad = 400.0, lateralLoad = 80.0, momentLoad = 50.0,
+            cu = 75.0, phi = 30.0, gammaSoil = 18.0, waterTableDepth = 3.0,
+            safetyFactor = 0.0, pileGroupPattern = "3x3", scourDepth = 0.5,
+            capConcreteCover = 75.0, columnWidth = 600.0, columnLength = 600.0
+        )
         assertFalse(outcome.passed)
+        val fsRow = outcome.checks.first { it.reference == "Input" }
+        assertFalse(fsRow.passed)
+        assertTrue(fsRow.name.contains("Factor of safety"))
+        assertTrue(outcome.checks.none { it.name.startsWith("Allowable capacity per pile") })
+        assertTrue(outcome.checks.none { it.name.startsWith("Allowable lateral capacity per pile") })
+        // 11 rows on a valid form, minus the three that divide by the FS, plus the input error
+        assertEquals(9, outcome.checks.size)
     }
 
     @Test
