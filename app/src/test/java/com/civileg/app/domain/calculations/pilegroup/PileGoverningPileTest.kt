@@ -15,6 +15,8 @@ import org.junit.Test
  *   P = 4000, M = 1000 (service): R = 4000/4 + 1000 x 1.5 / 9 = 1000 + 166.67 = 1166.67 kN (16.7% over
  *   the 1000 kN average); the opposite edge pile carries 833.33 kN.
  *   P = 3000, M = 0: every pile 750 kN. With M = 1000 the edge pile is 750 + 166.67 = 916.67 kN.
+ *   Settling-layer depth 0 is entered (no compressible layer): an empty field is an input prompt and keeps the
+ *   verdict out of SAFE, so the M = 0 case could not pass without it.
  *   SBC/ACI (cu 200, embedment 15 m so no dragload): allowable per pile 786.9 kN (engine-run), so 750 passes
  *   (0.953) and 916.67 fails (1.165): the verdict flips on the moment alone.
  * ECP asserts the same edge loads and that the moment case is NOT SAFE; its M = 0 verdict is not
@@ -22,7 +24,7 @@ import org.junit.Test
  */
 class PileGoverningPileTest {
     private fun input(p: Double, m: Double, cu: Double = 50.0) = PileInput(
-        axialLoad = p, momentLoad = m, lateralLoad = 0.0, cu = cu, spacing = 5.0, embedmentDepth = 15.0,
+        axialLoad = p, momentLoad = m, lateralLoad = 0.0, cu = cu, spacing = 5.0, embedmentDepth = 15.0, settlingLayerDepth = 0.0,
         soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0
     )
 
@@ -32,9 +34,9 @@ class PileGoverningPileTest {
             assertEquals(1166.67, r.governingPileLoadKn, 0.01)
             assertTrue(r.governingPileLabel.contains("(-1.50, 1.50)"))
             // The axial check carries the dragload on the governing pile, so the identity holds with the
-            // dragload added back, not on the bare load. The dragload models differ by engine (zero for
-            // ECP at cu 50 over 15 m, 40.5 kN for SBC and ACI on the same soil), and negativeSkinFriction
-            // is the number the engine itself used.
+            // dragload added back, not on the bare load. With the depth entered as 0 the dragload is 0 on all
+            // three engines, and negativeSkinFriction is the number the engine itself used.
+            assertEquals(0.0, r.negativeSkinFriction, 1e-9)
             assertEquals((r.governingPileLoadKn + r.negativeSkinFriction) / (r.groupResult.groupCapacity / 4), r.governingPileUtilisation, 1e-9)
             assertFalse(r.isSafe)
         }

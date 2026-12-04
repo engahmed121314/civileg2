@@ -15,29 +15,29 @@ import org.junit.Test
  * Nothing pinned that: the bar string can be identical with and without the dragload, so a pin on
  * the bars would prove nothing. The pin is on the required area, which moves.
  *
- * Case, all engines: 4 piles, D 600, spacing 3.0 m, P 16,000 kN service, M 800 kN.m, cu 50,
- * embedment 15 m, no lateral load.
+ * Case, all engines: 4 piles, D 600, spacing 3.0 m, P 16,000 kN service, M 800 kN.m, cu 50 (clay),
+ * pile length 15 m (default), embedment 10 m, no lateral load, settling-layer depth entered as 5.0 m
+ * (PILE-NSF-5: with no depth entered there is no dragload). The dragload depth is the entered depth limited to
+ * the shaft above the tip, min(5.0, 15 - 10) = 5.0 m; at embedment 15 m that limit is 0 and the dragload would be 0.
+ * The shaft steel call reads the governing pile load and the dragload only, so the embedment does not move it.
  *   governing pile 4222.22 kN from the elastic distribution, M/4 = 200 kN.m head moment per pile.
- *   SBC and ACI: dragload 40.52 kN on that pile.
- *     SBC required area with the dragload 17,959.80 mm2, without it 17,606.04 mm2 (+353.76, +2.01%).
- *     ACI required area with the dragload 5,263.94 mm2, without it 5,030.87 mm2 (+233.07, +4.63%).
- *   The difference is the point: the axial enters the demand, so 40.52 kN on 4222.22 kN is worth
- *   2.01% of the SBC steel and 4.63% of the ACI steel at constant moment.
+ *   dragload (all three engines, clay adhesion) = 0.35 x 50 = 17.5 kPa x pi x 0.6 x 5.0 = 164.934 kN.
+ *   Shaft section: d = 600 - 75 - 10 = 515 mm, lever arm 0.7 d = 360.5 mm, Ag = 282,743 mm2.
+ *   SBC (Pu = 1.7 P, Mu = 1.7 M, phi 0.9 flexure, 0.8 x 0.65 axial):
+ *     with the dragload (4222.22 + 164.934 = 4387.16 kN) the axial term governs: required area 19,045.85 mm2;
+ *     without it (4222.22 kN) 17,606.04 mm2. The dragload adds 1,439.80 mm2 (+8.18%).
+ *   ACI (Pu = max(1.4 P, 1.2 P), Mu likewise, tied phi 0.65):
+ *     with the dragload required area 5,979.45 mm2, without it 5,030.87 mm2 (+948.58, +18.86%).
+ *   The difference is the point: the axial enters the demand, so 164.934 kN on 4222.22 kN is worth
+ *   8.18% of the SBC steel and 18.86% of the ACI steel at constant moment.
  *
- * ECP is not pinned here, and the reason is the input, not the engine. This case sets embedment
- * equal to the pile length (15 m of 15 m), which makes ECP's compressible depth nil by
- * construction - its model is pileLength minus embedmentDepth - so ECP reports zero dragload and
- * there is no term to exercise. On defaults, where embedment is 1.5 m, ECP gives 445.32 kN on the
- * same cu 50 clay: it is soil-aware and per pile (adhesion x cu over the compressible depth for
- * clay, the beta method for sand), while SBC and ACI use the sand formula over the depth to the
- * water table whatever the soil. Nobody has located a clause for any of the three models, and that
- * disagreement is a separate open question this pin does not settle. The ECP assertion below
- * records the degenerate input, nothing more.
+ * ECP is not pinned on steel here. With the depth entered its dragload is the same 164.934 kN as the other
+ * two engines (the depth and the clay adhesion are shared), which the ECP assertion below pins.
  */
 class PileDragloadSteelPinTest {
     private fun input() = PileInput(
         axialLoad = 16000.0, momentLoad = 800.0, lateralLoad = 0.0, cu = 50.0, spacing = 3.0,
-        embedmentDepth = 15.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, numberOfPiles = 4
+        embedmentDepth = 10.0, settlingLayerDepth = 5.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, numberOfPiles = 4
     )
 
     @Test fun sbcSteelCarriesTheDragload() {
@@ -45,10 +45,10 @@ class PileDragloadSteelPinTest {
         val engine = SBCPileFoundation()
         val r = engine.designPile(i)
         assertEquals(4222.22, r.governingPileLoadKn, 0.5)
-        assertEquals(40.52, r.negativeSkinFriction, 0.5)
+        assertEquals(164.934, r.negativeSkinFriction, 0.01)
         val withDrag = engine.designPileReinforcement(i, r.governingPileLoadKn + r.negativeSkinFriction, i.momentLoad / 4.0)
         val without = engine.designPileReinforcement(i, r.governingPileLoadKn, i.momentLoad / 4.0)
-        assertEquals(17959.80, withDrag.requiredLongitudinalArea, 1.0)
+        assertEquals(19045.85, withDrag.requiredLongitudinalArea, 1.0)
         assertEquals(17606.04, without.requiredLongitudinalArea, 1.0)
         assertEquals(withDrag.requiredLongitudinalArea, r.pileReinforcement.requiredLongitudinalArea, 1e-6)
         assertTrue(r.pileReinforcement.requiredLongitudinalArea > without.requiredLongitudinalArea)
@@ -59,20 +59,18 @@ class PileDragloadSteelPinTest {
         val engine = ACIPileFoundation()
         val r = engine.designPile(i)
         assertEquals(4222.22, r.governingPileLoadKn, 0.5)
-        assertEquals(40.52, r.negativeSkinFriction, 0.5)
+        assertEquals(164.934, r.negativeSkinFriction, 0.01)
         val withDrag = engine.designPileReinforcement(i, r.governingPileLoadKn + r.negativeSkinFriction, i.momentLoad / 4.0)
         val without = engine.designPileReinforcement(i, r.governingPileLoadKn, i.momentLoad / 4.0)
-        assertEquals(5263.94, withDrag.requiredLongitudinalArea, 1.0)
+        assertEquals(5979.45, withDrag.requiredLongitudinalArea, 1.0)
         assertEquals(5030.87, without.requiredLongitudinalArea, 1.0)
         assertEquals(withDrag.requiredLongitudinalArea, r.pileReinforcement.requiredLongitudinalArea, 1e-6)
         assertTrue(r.pileReinforcement.requiredLongitudinalArea > without.requiredLongitudinalArea)
     }
 
-    @Test fun ecpReportsNoDragloadWhenEmbedmentEqualsThePileLength() {
-        // Degenerate input, recorded so nobody reads it as "ECP has no dragload term": embedment 15 m
-        // of a 15 m pile leaves no compressible depth, so ECP returns zero by construction. On the
-        // defaults (embedment 1.5 m) the same clay gives 445.32 kN.
+    @Test fun ecpDragloadMatchesTheOtherEnginesOnTheSameEnteredDepth() {
+        // Clay adhesion 17.5 kPa x pi x 0.6 x 5.0 m = 164.934 kN, the same on every engine.
         val r = ECPPileFoundation().designPile(input())
-        assertEquals(0.0, r.negativeSkinFriction, 1e-9)
+        assertEquals(164.934, r.negativeSkinFriction, 0.01)
     }
 }

@@ -27,8 +27,9 @@ fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
     // PILE-02: same allowable the engine verdict uses (group capacity, block failure included, per pile).
     val allowablePerPile = result.groupResult.groupCapacity / result.numberOfPiles
     val axialDemandPerPile = loadPerPile + result.negativeSkinFriction
-    // PILE-C2 (pile-02 form): at or below 3D spacing the cap is a deep beam; its shear rows are omitted
-    // (the plain strut-and-tie note rides in the warnings the sheet prints).
+    // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite - at or below 3D spacing this page
+    // treats the cap as a stocky element and its shear rows are omitted (the plain strut-and-tie note
+    // rides in the warnings the sheet prints).
     val capModelNA = result.groupResult.spacing <= 3.0 * result.pileDiameterMm
     val checks = buildList {
         add(GenericSafetyCheck(

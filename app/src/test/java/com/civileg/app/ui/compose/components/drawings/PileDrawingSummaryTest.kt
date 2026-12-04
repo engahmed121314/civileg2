@@ -21,8 +21,9 @@ import org.junit.Test
  *     850 mm is the one-way shear at d/2 from the column face: the governing direction carries
  *     1644.4 kN over 3200 x 765 mm = 0.6718 MPa against qcu 0.7155 MPa; at 800 mm the same section
  *     reads 0.7186 MPa and fails, so the 50 mm step lands on 850
- *   PILE-C2 (pile-02 form): at the default 3.0D spacing the cap is a deep beam, so the cap shear
- *   rows are omitted and the strut-and-tie note rides in the warnings. Listed checks: axial
+ *   PILE-C2 (pile-02 form): the app's own rule (no ECP cite) - at the default 3.0D spacing this page
+ *   treats the cap as a stocky element, so the cap shear rows are omitted and the strut-and-tie note
+ *   rides in the warnings. Listed checks: axial
  *   959.209/207.345 FAIL, lateral per pile 25/481.230 PASS, pile steel 0.569% PASS (the shaft moment is
  *   the 36.2 kN.m at the applied lateral load, so the 0.5% minimum governs: 8 dia 16 = 1608.5 mm2 over
  *   282743 mm2) - so 3 checks, 1 failed.
@@ -30,7 +31,7 @@ import org.junit.Test
  *   plain prompt rides in the warnings the sheet prints (PILE-02).
  */
 class PileDrawingSummaryTest {
-    private val result = ECPPileFoundation().designPile(PileInput())
+    private val result = ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5))
 
     @Test
     fun sheetCarriesTheCapQuantities() {
@@ -57,12 +58,12 @@ class PileDrawingSummaryTest {
         assertTrue(s.safetyChecks.none { it.name.startsWith("Cap") })
         // The settlement row appears once Es and the allowable settlement are entered.
         val withEs = pileDrawingSummary(
-            ECPPileFoundation().designPile(PileInput(soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            ECPPileFoundation().designPile(PileInput(settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
         )
         assertTrue(withEs.safetyChecks.any { it.name == "Settlement" })
         // Above 3D the beam model applies and the cap shear rows come back (PILE-C2).
         val wide = pileDrawingSummary(
-            ECPPileFoundation().designPile(PileInput(spacing = 3.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
+            ECPPileFoundation().designPile(PileInput(spacing = 3.5, settlingLayerDepth = 13.5, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0))
         )
         assertTrue(wide.safetyChecks.count { it.name.startsWith("Cap") } >= 2)
     }

@@ -12,7 +12,7 @@ import org.junit.Test
  * utilisation of 1.0 and the verdict tested utilisation <= 1.0, so the page read SAFE with the shaft over its
  * maximum ratio; the required area was also clamped to the 4% maximum so it printed the limit as the demand.
  *
- * Case A: P 600, D 600, 3.5 D, embedment 15 m (no dragload), Es 20, 25 mm, entered group moment 6,000 kN.m
+ * Case A: P 600, D 600, 3.5 D, embedment 15 m, settling-layer depth 0 entered (no compressible layer, no dragload; an empty field would be a prompt and keep the page out of SAFE), Es 20, 25 mm, entered group moment 6,000 kN.m
  *   (1,500 kN.m per pile of 4). The design moment is the entered head moment or the moment at the APPLIED
  *   lateral load, whichever is larger: 1,500 + 25 x (1.5 x 0.6 + 0.5 x 0.092593) = 1,523.657 kN.m, the
  *   entered moment governing. Hand calc of the shaft steel (ECP 3-2-1-2 case (ب) brace 1.0 at e/t 1.61):
@@ -28,7 +28,7 @@ import org.junit.Test
  */
 class ECPSteelChannelTest {
     private fun input(d: Double, m: Double = 0.0) = PileInput(axialLoad = 600.0, pileDiameter = d, spacing = 3.5,
-        embedmentDepth = 15.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, momentLoad = m)
+        embedmentDepth = 15.0, settlingLayerDepth = 0.0, soilModulusEsMpa = 20.0, allowableSettlementMm = 25.0, momentLoad = m)
 
     @Test fun overMaximumShaftIsNotSafeAndReportsTheDemand() {
         val r = ECPPileFoundation().designPile(input(600.0, m = 6000.0))
