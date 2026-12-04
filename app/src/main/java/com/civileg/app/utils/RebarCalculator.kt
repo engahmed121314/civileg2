@@ -227,9 +227,16 @@ object RebarCalculator {
     ): DevelopmentLengthResult {
         val notes = mutableListOf<String>()
 
-        // Basic development length
-        var basicLd = (0.5 * fy / sqrt(fcu)) * diameterMm
-        notes.add("Basic Ld = (0.5 × $fy / √$fcu) × $diameterMm = ${"%.1f".format(basicLd)} mm")
+        // Basic development length, ECP 203-2025 Eq 4-66:
+        //   Ld = alpha * beta * eta * (fy / gamma_s) / (4 * fbu) * phi,   fbu = 0.30 * sqrt(fcu / gamma_c)
+        // gamma_s = 1.15, gamma_c = 1.5, alpha = 1.0 (end shape is taken by the modifiers below),
+        // beta = 0.75 for deformed bars, and eta = 1.3 for a top bar with more than 300 mm of fresh
+        // concrete below it, which the topBarModifier below applies. The earlier form, 0.5 fy / sqrt(fcu) * phi,
+        // returned 584 mm for a 16 mm bar at fy 400 and fcu 30, where Eq 4-66 gives 777.8 mm.
+        val fbu = 0.30 * sqrt(fcu / 1.5)
+        val beta = 0.75
+        val basicLd = beta * (fy / 1.15) / (4.0 * fbu) * diameterMm
+        notes.add("Basic Ld = $beta × ($fy / 1.15) / (4 × ${"%.3f".format(fbu)}) × $diameterMm = ${"%.1f".format(basicLd)} mm")
 
         // Bar type modifier
         val barTypeModifier = if (barType == "plain") 1.4 else 1.0
@@ -256,12 +263,14 @@ object RebarCalculator {
 
         val modifiedLd = basicLd * barTypeModifier * topBarModifier * confinementModifier * excessModifier
 
-        // Minimum development length per ECP 203
-        val minLd = maxOf(12.0 * diameterMm, 200.0)
+        // Minimum development length, ECP 203-2025 Eq 4-66 item (c): not less than
+        // max(40 phi, 300 mm). The earlier max(12 phi, 200 mm) returned 200 mm for a 10 mm bar where
+        // the clause requires 400 mm.
+        val minLd = maxOf(40.0 * diameterMm, 300.0)
         val finalLd = maxOf(modifiedLd, minLd)
 
         if (modifiedLd < minLd) {
-            notes.add("Minimum Ld = max(12d, 200mm) = $minLd mm applied")
+            notes.add("Minimum Ld = max(40 phi, 300 mm) = $minLd mm applied")
         }
 
         return DevelopmentLengthResult(
@@ -315,12 +324,19 @@ object RebarCalculator {
         val lambda = if (lightweightConcrete) 0.75 else 1.0
         if (lightweightConcrete) notes.add("Lightweight concrete modifier λ = 0.75")
 
-        // Basic development length (inches)
-        var basicLdIn = (fy * psiT * psiE * psiS) / (1.1 * lambda * sqrt(fPrimeC)) * db
-        notes.add("Basic Ld = (${"%.0f".format(fy)} × $psiT × $psiE × $psiS) / (1.1 × $lambda × √${"%.0f".format(fPrimeC)}) × ${"%.3f".format(db)}")
-
-        // Convert to mm
-        var basicLdMm = basicLdIn * 25.4
+        // Basic development length, ACI 318M-14 25.4.2.3 written in SI units on MPa and mm:
+        //   ld = (fy * psi_t * psi_e) / (k * lambda * sqrt(f'c)) * db
+        // The k values of Table 25.4.2.2 already carry the 1.1 divisor of the SI equation
+        // (2.1 / 1.7 where spacing and cover are met, 1.4 / 1.1 otherwise). This function has no
+        // spacing-and-cover input, so it takes the "other cases" row, the conservative one.
+        // The earlier form mixed the SI constant 1.1 with psi inputs and an inch db, which made Ld
+        // about 15 times too long: 12,793 mm for a 16 mm bar where 25.4.2 gives 834.6 mm.
+        val fyMpa = fy / 145.038
+        val fcMpa = fPrimeC / 145.038
+        val kSize = if (diameterMm <= 19.0) 1.4 else 1.1
+        val sqrtFcMpa = minOf(sqrt(fcMpa), 8.3)
+        val basicLdMm = fyMpa * minOf(psiT * psiE, 1.7) / (kSize * lambda * sqrtFcMpa) * diameterMm
+        notes.add("Basic Ld = (${"%.0f".format(fyMpa)} × $psiT × $psiE) / ($kSize × $lambda × √${"%.2f".format(fcMpa)}) × $diameterMm = ${"%.1f".format(basicLdMm)} mm")
 
         // Confinement modifier
         val confinementModifier = if (isConfined) 0.67 else 1.0

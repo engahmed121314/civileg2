@@ -55,22 +55,19 @@ object QcLimits {
 
     fun boltSpacingMin(d: Double): QcLimit = QcLimit(2.66 * d, "mm", "AISC 360-22 §J3.3")
 
-    fun developmentLength(d: Double, fy: Double, fcu: Double, code: DesignCode): QcLimit = when (code) {
-        DesignCode.ECP -> QcLimit(
-            0.5 * fy / Math.sqrt(fcu) * d,
-            "mm",
-            "${code.version} preliminary estimate; detailed anchorage provisions are not modeled"
-        )
-        DesignCode.ACI -> QcLimit(
-            0.5 * fy / Math.sqrt(fcu) * d,
-            "mm",
-            "${code.version} preliminary estimate; detailed anchorage provisions are not modeled"
-        )
-        DesignCode.SBC -> QcLimit(
-            0.5 * fy / Math.sqrt(fcu) * d,
-            "mm",
-            "${code.version} preliminary estimate; detailed anchorage provisions are not modeled"
-        )
+    fun developmentLength(d: Double, fy: Double, fcu: Double, code: DesignCode): QcLimit {
+        // The code's own tension development length, not one shared estimate: the matrix run showed 584.24 mm
+        // for ECP, ACI and SBC alike, because all three branches returned 0.5 fy / sqrt(fcu) * d.
+        val ld = when (code) {
+            DesignCode.ECP -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .ecpTension(fcuMpa = fcu, fyMpa = fy, dbMm = d)
+            DesignCode.ACI -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .aciSbcTension(fcPrimeMpa = fcu, fyMpa = fy, dbMm = d, smallBarLimitMm = 19.0)
+            DesignCode.SBC -> com.civileg.app.domain.calculations.beam.RcDevelopmentLength
+                .aciSbcTension(fcPrimeMpa = fcu, fyMpa = fy, dbMm = d, smallBarLimitMm = 20.0)
+        }
+        val clause = if (code == DesignCode.ECP) "Eq 4-66" else "25.4.2"
+        return QcLimit(ld.length, "mm", "${code.version} $clause")
     }
 
     fun lapSpliceLength(d: Double, fy: Double, fcu: Double, code: DesignCode, spliceClass: String): QcLimit {
