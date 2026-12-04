@@ -2793,9 +2793,9 @@ object ElementDxfDrawings {
     /**
      * Bar detailing values and cutting lengths. Bend and hook constants are SBC 304-CR-2018 (Chapter 25).
      * Lap splices: SBC path needs cylinder f'c; the ECP path works from cube fcu directly. ECP 203-2025:
-     * development length lb per clause 4-2-5-4-1 (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
-     * RcDevelopmentLength.ecpTension, the single ECP implementation; lap = 1.3 x lb per clause 4-2-5-4-4-1
-     * (verified on the code scan, printed eq. 4-57/4-58).
+     * development length lb per clause 4-2-5-1 (Eq. 4-66/4-67 with Tables 4-7, 4-8 and 4-9), delegated to
+     * RcDevelopmentLength.ecpTension, the single ECP implementation; lap per clause 4-2-5-4-4-1, delegated to
+     * RcDevelopmentLength.ecpTensionLap.
      * PRELIMINARY: the fabricator confirms bend allowances.
      */
     object Detailing {
@@ -2846,7 +2846,7 @@ object ElementDxfDrawings {
             return maxOf(base, 300.0)
         }
         /**
-         * Tension development length from cube strength, ECP 203-2025 clause 4-2-5-4-1 (Eq. 4-66/4-67 with
+         * Tension development length from cube strength, ECP 203-2025 clause 4-2-5-1 (Eq. 4-66/4-67 with
          * Tables 4-7, 4-8 and 4-9; minimum the greater of 40 db and 300 mm). One-line delegate to
          * [com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension], the canonical ECP
          * implementation - no second copy of the formula here.
@@ -2858,12 +2858,14 @@ object ElementDxfDrawings {
         const val MAX_LAP_DIA_MM = 32.0
 
         /**
-         * ECP lap splice length = 1.3 x lb, ECP 203-2025 4-2-5-4-4-1 (verified on the code scan, printed
-         * eq. 4-57/4-58): every cut lands all splices of the bar at the same section, the case that takes
-         * the 1.3 multiplier. Bars over [MAX_LAP_DIA_MM] may not be lap spliced at all (coupler or weld) -
-         * [ecpStockWire] turns that case into a printed warning instead of a lapped schedule.
+         * ECP lap splice length per ECP 203-2025 4-2-5-4-4-1, delegated to
+         * [com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTensionLap]: every cut lands all
+         * splices of the bar at the same section, the case that takes the 1.3 multiplier. Bars over
+         * [MAX_LAP_DIA_MM] may not be lap spliced at all (coupler or weld) - [ecpStockWire] turns that case
+         * into a printed warning instead of a lapped schedule.
          */
-        fun lapEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double = 1.3 * ldEcp(db, fyMpa, fcuMpa, top)
+        fun lapEcp(db: Double, fyMpa: Double, fcuMpa: Double, top: Boolean): Double =
+            com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTensionLap(ldEcp(db, fyMpa, fcuMpa, top), null, null)
 
         /**
          * ECP production wiring of one bar to the 12 m stock: the split to schedule, or the warning the sheet

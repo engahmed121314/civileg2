@@ -13,7 +13,7 @@ class DetailingStockTest {
 
     @Test
     fun ecpDevelopmentLengthMatchesEq466() {
-        // ECP 203-2025 clause 4-2-5-4-1, Eq. 4-66/4-67: fbu = 0.3 x sqrt(30/1.5) = 1.3416; Ld = 0.75 x (400/1.15) / (4 x 1.3416) x 16
+        // ECP 203-2025 clause 4-2-5-1, Eq. 4-66/4-67: fbu = 0.3 x sqrt(30/1.5) = 1.3416; Ld = 0.75 x (400/1.15) / (4 x 1.3416) x 16
         val ld = ElementDxfDrawings.Detailing.ldEcp(16.0, 400.0, 30.0, false)
         assertEquals(777.8, ld, 0.5)
         // Top bar takes eta = 1.3
@@ -73,6 +73,17 @@ class DetailingStockTest {
         val viaDetailing = ElementDxfDrawings.Detailing.ldEcp(16.0, 400.0, 30.0, true)
         val canonical = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(30.0, 400.0, 16.0, true).length
         assertEquals(canonical, viaDetailing, 1e-9)
+    }
+
+    @Test
+    fun lapEcpDelegatesToTheCanonicalImplementation() {
+        // Detailing.lapEcp is a one-line delegate: identical value to RcDevelopmentLength.ecpTensionLap with the
+        // same inputs the calc path passes (area ratio and lapped fraction not known, so the 1.3 Ld case).
+        val ld = ElementDxfDrawings.Detailing.ldEcp(16.0, 400.0, 30.0, true)
+        val viaDetailing = ElementDxfDrawings.Detailing.lapEcp(16.0, 400.0, 30.0, true)
+        val canonical = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTensionLap(ld, null, null)
+        assertEquals(canonical, viaDetailing, 1e-9)
+        assertEquals(1.3 * ld, viaDetailing, 1e-9)
     }
 
     @Test
