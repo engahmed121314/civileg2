@@ -313,7 +313,9 @@ class ECPWallOpening : WallOpeningDesign {
         }
         val muMin = max(0.225 * sqrt(fcu) / fy, 1.1 / fy)   // Eq.4-9
         val asMin = muMin * b * d
-        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq))
+        // البند 4-2-1-2-ج-1: إذا قلّ التسليح المحسوب عن قيمة Eq.4-9 يُؤخذ 4/3 × المحسوب،
+        // بشرط ألا تتعدى النسبة بعد الزيادة قيمة Eq.4-9 نفسها.
+        val asDesign = if (asReq.isInfinite()) asMin else max(asReq, min(asMin, (4.0 / 3.0) * asReq))
         val barArea = area(bd)
         val n = max(2, ceil(asDesign / barArea).toInt())
         val provided = n * barArea
