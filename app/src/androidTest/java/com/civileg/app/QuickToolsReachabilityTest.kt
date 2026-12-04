@@ -97,7 +97,10 @@ class QuickToolsReachabilityTest {
                 val selectors = rule.onAllNodesWithTag("qt_select").fetchSemanticsNodes().size
                 if (name in setOf("pre_dimension", "formwork", "masonry")) {
                     assertTrue("$name: expected selectors, found $selectors", selectors >= 1)
-                    for (i in 0 until selectors) {
+                    // Masonry: wall thickness only changes the result for red brick (QuickToolsEngine.calculateMasonry ignores it for
+                    // blocks), so test the thickness selector first, while the brick is still the default red brick.
+                    val order = if (name == "masonry") (0 until selectors).reversed() else (0 until selectors).toList()
+                    for (i in order) {
                         val before = pageText()
                         rule.onAllNodesWithTag("qt_select")[i].performScrollTo().performClick()
                         rule.waitUntil(20000) { rule.onAllNodesWithTag("qt_option").fetchSemanticsNodes().size >= 2 }
