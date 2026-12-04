@@ -52,6 +52,14 @@ class ECPBeam : BeamDesign {
         InputGuard.positive("effectiveDepth", effectiveDepth)
         InputGuard.positive("totalDepth", totalDepth)
 
+        // ECP 203-2025 clause 2-5-2-1 lists the bar grades: plain bars at 240 N/mm2, ribbed bars at 350, 400,
+        // 420, 500, 600 and 700. No grade lies between 240 and 350, so a value in that band is refused here
+        // instead of being classified as ordinary mild steel and given a floor no legal bar can receive.
+        require(fy <= 240.0 || fy >= 350.0) {
+            "ECP 203-2025 clause 2-5-2-1 lists no bar grade between 240 and 350 N/mm2 " +
+                "(plain 240; ribbed 350, 400, 420, 500, 600, 700): fy = $fy N/mm2 is not a code grade"
+        }
+
         val warnings = mutableListOf<String>()
         val codeNotes = mutableListOf<String>()
         
