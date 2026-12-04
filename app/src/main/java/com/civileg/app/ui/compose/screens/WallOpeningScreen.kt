@@ -386,29 +386,27 @@ fun WallOpeningScreen(
             }
 
             uiState?.let { res ->
-                item {
-                    when (res.status) {
-                        WallOpeningDesign.Status.PASS ->
-                            DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
-                        else -> {
-                            val failed = res.status == WallOpeningDesign.Status.FAIL
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (failed)
-                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-                                    else
-                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                AppText(
-                                    text = stringResource(if (failed) R.string.wo_status_fail else R.string.wo_status_not_assessed),
-                                    modifier = Modifier.padding(12.dp),
-                                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onTertiaryContainer,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                // A case this page cannot verify gets no banner of its own: the warnings below carry what is known.
+                if (res.status != WallOpeningDesign.Status.NOT_ASSESSED) {
+                    item {
+                        when (res.status) {
+                            WallOpeningDesign.Status.PASS ->
+                                DesignStatusBanner(ratio = res.steelUtilization().toFloat(), isSafe = true)
+                            else ->
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    AppText(
+                                        text = stringResource(R.string.wo_status_fail),
+                                        modifier = Modifier.padding(12.dp),
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                         }
                     }
                 }
