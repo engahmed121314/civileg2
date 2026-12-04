@@ -13,6 +13,11 @@ import org.junit.Test
  *
  * Default pile page inputs (ECP, 2x2, 4 piles, D 600 mm, L 15 m, P 2000 kN, clay cu 50 kPa, Es not entered):
  *   cap 3200 x 3200 x 850 mm -> concrete 3.2 * 3.2 * 0.85 = 8.704 m3, steel 470.556 kg
+ *   steel 470.556 kg is the app's take-off, not a weighed bar list: bottom 31 dia 14 each way and
+ *   top 28 dia 14 each way, every bar 3200 mm (the full cap width, no cover deduction) plus 100 mm
+ *   per bar for the bends = 31 x 3.2 x 2 + 28 x 3.2 x 2 + 118 x 0.1 = 389.4 m; dia 14 at 7850 kg/m3
+ *   is 1.20841 kg/m, so 389.4 x 1.20841 = 470.556 kg. The old 312.511 kg read the same way:
+ *   30 dia 16 each way, 3200 mm, plus 100 mm per bar = 198.0 m at 1.57833 kg/m.
  *     850 mm is the one-way shear at d/2 from the column face: the governing direction carries
  *     1644.4 kN over 3200 x 765 mm = 0.6718 MPa against qcu 0.7155 MPa; at 800 mm the same section
  *     reads 0.7186 MPa and fails, so the 50 mm step lands on 850
@@ -38,10 +43,15 @@ class PileDrawingSummaryTest {
     fun sheetListsTheComputedChecksAndOmitsTheUncomputedSettlement() {
         val s = pileDrawingSummary(result)
         assertEquals(3, s.safetyChecks.size)
-        // the axial row fails; lateral and pile steel pass. The row prints the AVERAGE per pile
-        // (2000/4 + 445.321 = 945.321 kN) while the verdict ratio uses the governing pile
-        // (513.889 + 445.321 = 959.209 kN) - both fail, and the row still understates the demand.
+        // the axial row fails; lateral and pile steel pass. The row prints the GOVERNING pile
+        // (513.889 + 445.321 = 959.209 kN), not the average 500 kN, so the row and the verdict ratio
+        // divide to the same number.
         assertEquals(1, s.failedCheckCount)
+        val axialRow = s.safetyChecks.first { it.name.startsWith("Pile axial") }
+        assertEquals(959.209, axialRow.calculated, 1e-2)
+        assertEquals(207.345, axialRow.limit, 1e-2)
+        assertEquals(s.utilizationRatio, axialRow.calculated / axialRow.limit, 1e-4)
+        assertFalse(axialRow.passed)
         assertEquals(0, s.notAssessedCheckCount)
         assertTrue(s.safetyChecks.none { it.name.contains("Settlement") })
         assertTrue(s.safetyChecks.none { it.name.startsWith("Cap") })

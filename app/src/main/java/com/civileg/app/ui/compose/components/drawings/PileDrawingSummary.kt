@@ -16,7 +16,14 @@ import com.civileg.app.domain.entities.GenericSafetyCheck
  */
 fun pileDrawingSummary(result: PileDesignResult): DrawingResultSummary {
     val cap = result.capResult
-    val loadPerPile = result.axialLoad / result.numberOfPiles
+    // MS-1: the row prints the pile the design is checked against, not the average. On the default
+    // 2x2 group the elastic distribution puts 2000/4 + 50 x 0.90 / 3.24 = 500 + 13.889 = 513.889 kN
+    // on the worst pile, and the verdict ratio beside this row is computed from that same pile, so the
+    // printed demand divided by the printed allowable reproduces the printed ratio (959.209 / 207.345
+    // = 4.62615). governingPileLoadKn is 0 on a result assembled without the distribution - a caller
+    // that builds a PileDesignResult by hand - and there the average is the only per-pile load known.
+    val averageLoadPerPile = result.axialLoad / result.numberOfPiles
+    val loadPerPile = if (result.governingPileLoadKn > 0.0) result.governingPileLoadKn else averageLoadPerPile
     // PILE-02: same allowable the engine verdict uses (group capacity, block failure included, per pile).
     val allowablePerPile = result.groupResult.groupCapacity / result.numberOfPiles
     val axialDemandPerPile = loadPerPile + result.negativeSkinFriction
