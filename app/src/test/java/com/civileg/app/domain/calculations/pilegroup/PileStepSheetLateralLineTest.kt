@@ -21,13 +21,9 @@ import org.junit.Test
  * Arithmetic for the default input (axial 2000 kN, lateral 100 kN, 4 piles, 600 mm, 15 m, clay):
  *   per-pile lateral demand = 100 / 4 = 25.0 kN
  *   per-pile allowable      = the engine's own Ha (ECP: Hu 1443.689 / FS 3.0 = 481.230 kN)
- * so the printed line is "Hu = 25.0 kN per pile vs Hallow = 481.2 kN per pile". The allowable half of
- * that string is the engine's number and is deliberately not pinned here - the engine tests own it. What
- * this test pins is the convention: the demand printed is the total divided by the pile count, and both
- * sides of the comparison say per pile.
- *
- * Harness-verified: step 5 of CalculatorEngine.designPileFoundation on the default input prints
- * "25.0 kN per pile" and carries "per pile" twice.
+ * so the printed line is "Hu = 25.0 kN per pile vs Hallow = 481.2 kN per pile". The test pins that whole
+ * line: the demand is the total divided by the pile count, the allowable is the per-pile value with the
+ * factor of safety applied, and both sides of the comparison say per pile.
  */
 class PileStepSheetLateralLineTest {
 
