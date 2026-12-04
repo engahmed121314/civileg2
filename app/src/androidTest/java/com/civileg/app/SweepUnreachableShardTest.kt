@@ -8,6 +8,7 @@ import org.junit.AfterClass
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import com.civileg.app.ui.compose.screens.QuickToolsScreen
 
 /**
  * Shard 4 of 4: the two screens no navigation entry reaches. 2 pages, 4 cases.
