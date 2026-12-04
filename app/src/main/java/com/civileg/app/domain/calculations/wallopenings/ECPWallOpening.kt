@@ -57,7 +57,7 @@ class ECPWallOpening : WallOpeningDesign {
         internal const val MAX_BARS_ONE_LAYER = 4          // اختيار تفصيلي، ليس من الكود
         internal const val MIN_PRACTICAL_STIRRUP_S = 100.0  // اختيار تفصيلي، ليس من الكود
 
-        /** As = max(1.3 x computed capped at Eq. 4-9, absolute floor of 4-2-1-2-4 item (ح)); infinite demand takes the Eq. 4-9 minimum. */
+        /** As = max(1.3 x computed capped at Eq. 4-9, absolute floor of 4-2-1-2 item (ح) sub-item 1); infinite demand takes the Eq. 4-9 minimum. */
         internal fun designFlexureArea(asReq: Double, asMin: Double, floorAs: Double): Double =
             max(if (asReq.isInfinite()) asMin else max(asReq, min(asMin, 1.3 * asReq)), floorAs)
 
@@ -344,7 +344,7 @@ class ECPWallOpening : WallOpeningDesign {
         val asMin = muMin * b * d
         // البند 4-2-1-2-ح (1): إذا قلّ التسليح المحسوب عن قيمة Eq.4-9 تُؤخذ نسبة التسليح أكبر من المحسوبة بمقدار 30%،
         // بشرط ألا تتعدى النسبة بعد الزيادة قيمة Eq.4-9 نفسها.
-        // وعلى ألا تقل نسبة التسليح عن الحد المطلق في البند 4-2-1-2-4 (ح): 0.25% من المساحة الفعلية للقطاع الخرساني
+        // وعلى ألا تقل نسبة التسليح عن الحد المطلق في البند 4-2-1-2 (ح) البند الفرعي 1: 0.25% من المساحة الفعلية للقطاع الخرساني
         // للصلب الطري، و0.15% (fcu ≤ 30) إلى 0.18% (fcu ≥ 40) لعالي المقاومة بخط مستقيم بينهما. تُطبّق فوق زيادة الـ30%
         // وليس بدلاً منها، لأن الزيادة قد تنتج تسليحاً أقل منها (EcpMinSteel: fy ≤ 280 = طري، وهو الاعتماد المعمول به بالتطبيق).
         val floorAs = EcpMinSteel.floorRatio(fcu, fy) * b * h

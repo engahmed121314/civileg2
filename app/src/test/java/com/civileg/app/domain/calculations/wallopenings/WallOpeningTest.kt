@@ -104,7 +104,7 @@ class WallOpeningTest {
         assertEquals("DEEP", res.lintel!!.mode)
         assertEquals(WallOpeningDesign.Status.NOT_ASSESSED, res.status)
         assertFalse(res.isSafe)
-        // 900 mm lintel, b 200, fcu 25, fy 360: the absolute floor of 4-2-1-2-4 item (ح) is 0.0015 x 200 x 900 = 270 mm2.
+        // 900 mm lintel, b 200, fcu 25, fy 360: the absolute floor of 4-2-1-2 item (ح) sub-item 1 is 0.0015 x 200 x 900 = 270 mm2.
         // The old rule gave 1.3 x 29.4 = 38 mm2, so the two-bar minimum (2T12 = 226 mm2) sat below the clause; 3T12 = 339 mm2
         // is the first count that clears 270. Hand-derived: the first trial (stirrup 8, bar 12) stays the chosen one.
         assertEquals(3, res.headerBeamReinforcement.numberOfBars) // design rows still computed
@@ -327,7 +327,7 @@ class WallOpeningTest {
         assertEquals(0.165, ECPWallOpening.rMax(550.0), 1e-12)   // rounds up to the next listed grade
     }
 
-    // 4-2-1-2-4 item (ح): the absolute floor sits above the 30 percent relaxation. Before it was applied a lightly
+    // 4-2-1-2 item (ح) sub-item 1: the absolute floor sits above the 30 percent relaxation. Before it was applied a lightly
     // loaded lintel got 1.3 x the computed steel even when that was far below floor x gross area.
     @Test
     fun flexureAreaNeverBelowTheAbsoluteFloor() {
