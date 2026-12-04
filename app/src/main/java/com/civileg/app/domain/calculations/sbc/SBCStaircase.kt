@@ -172,9 +172,9 @@ class SBCStaircase : StaircaseDesign {
             StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED -> codeNotes.add(
                 "Case model: analyzed simply supported (M = wL²/8). Declared support ${input.supportCondition}" +
                     (if (input.stairType == StairType.DOG_LEG) " and landing continuity" else "") +
-                    " is NOT credited: no grounded restraint coefficient for this lane. Preliminary, restraint not verified"
+                    " is not used in the analysis: the flight is taken simply supported"
             )
-            else -> codeNotes.add("WARNING: no implemented analysis model for ${input.stairType}; not a verified design for this case")
+            else -> codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType}")
         }
         safetyChecks.add(StairSafetyCheck(
             name = "Case model support",
