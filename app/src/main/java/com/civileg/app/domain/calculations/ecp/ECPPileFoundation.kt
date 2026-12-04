@@ -505,11 +505,12 @@ class ECPPileFoundation : PileFoundationDesign {
         val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, warnings, "X")
         val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, warnings, "Y")
 
-        // 6b. Top mat (5b): ECP 203-2025 requires top shrinkage and temperature steel in every isolated pile
-        // cap (6-7-2-2-6, no uplift condition) but gives no cap ratio, so the footing shrinkage rule of 6-7-1
-        // item 3 is applied to the cap top: at least 0.10% of the full section and at least 20% of the main
-        // (bottom) steel, bars at most 200 mm apart. (6-7-4's slab-on-grade ratios were considered and
-        // rejected: they are for slabs on grade, not a cap in the air.)
+        // 6b. Top mat (5b): ECP 203-2025 requires top shrinkage and temperature steel in every isolated
+        // pile cap (6-7-2-2-6) and points to 6-7-4 for the amount: at least 0.15% of the actual concrete
+        // section for high-strength steel, 0.25% for ordinary steel, and at least five 10 mm bars per metre
+        // each way, bars at most 200 mm apart. At the 400 mm minimum thickness the ratio arm is 0.6 mm2/mm
+        // against the floor's 0.3927, so the floor is dormant for any cap this page can design; it stays in
+        // the code because it is the clause minimum, and a future thinner member would bind on it.
         val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
         val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
         notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
