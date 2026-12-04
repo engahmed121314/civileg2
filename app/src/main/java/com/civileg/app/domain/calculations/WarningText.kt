@@ -19,9 +19,15 @@ package com.civileg.app.domain.calculations
  */
 internal data class Warn(val display: String, val en: String)
 
-/** A warning with an Arabic original: [ar] for the screen (through [fsT]), [en] for every export. */
+/**
+ * A warning with an Arabic original: [ar] is the display text on every locale, [en] is the export twin.
+ *
+ * The display side is the Arabic original itself, not [fsT] of the pair. The app's text is Arabic, and a
+ * warning whose language followed the device would change what the screen shows and what a test reads out
+ * of the result for the same inputs. The English side exists only so an export can print it.
+ */
 internal fun warn(list: MutableList<Warn>, ar: String, en: String) {
-    list += Warn(fsT(ar, en), en)
+    list += Warn(ar, en)
 }
 
 /** A warning that is English already: the same string in both projections. */

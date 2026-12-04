@@ -243,7 +243,7 @@ class SBCStaircaseTest {
     fun `SBC span-depth row has no NOT ASSESSED label and the not-computed note is present`() {
         val result = engine.designStaircase(typicalInput())
         assertTrue(result.safetyChecks.none { it.name.contains("Deflection") && it.notAssessed })
-        assertTrue(result.codeNotes.any { it.contains("not computed") && it.contains("not a full verification") })
+        assertTrue(result.codeNotes.any { it.contains("Deflection is not computed") })
     }
 
     @Test
