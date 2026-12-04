@@ -2871,8 +2871,8 @@
     <string name="sta_s6_body">‏⁦%1$s⁩</string>
     <string name="sta_s7_title">حديد البسطة (أولي)</string>
     <string name="sta_s7_body">‏⁦%1$s⁩</string>
-    <string name="sta_s8_title">الفحوصات المنفّذة (ليست قبولاً كودياً)</string>
-    <string name="sta_s8_body">نجح %1$d، فشل %2$d، لم يُقيَّم %3$d. القبول الكودي غير مكتمل.</string>
+    <string name="sta_s8_title">الفحوصات المنفّذة</string>
+    <string name="sta_s8_body">نجح %1$d، فشل %2$d.</string>
     <string name="st_dwg_net_title" formatted="false">صافي طول السيخ داخل القلبة للمراجعة فقط، وليس أطوال القص</string>
     <string name="st_dwg_main" formatted="false">الرئيسي: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
     <string name="st_dwg_dist" formatted="false">التوزيع: %1$d سيخ بقطر %2$s، الطول الصافي %3$d مم</string>
