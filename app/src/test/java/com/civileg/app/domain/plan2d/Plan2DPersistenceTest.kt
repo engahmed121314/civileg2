@@ -7,9 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The plan has to come back from the database as the plan that was saved, including the two things that
- * cannot be recomputed from the elements that survive: the next element id and the mark high-water. These
- * are round-trip checks on the pure mapping; the Room layer is tested separately and is not exercised here.
+ * The plan has to come back from the database as the plan that was saved, including the one value that
+ * cannot be recomputed from the elements that survive: the next element id. These are round-trip checks on
+ * the pure mapping; the Room layer is tested separately and is not exercised here.
  */
 class Plan2DPersistenceTest {
 
@@ -43,25 +43,33 @@ class Plan2DPersistenceTest {
     }
 
     @Test
-    fun aDeletedColumnLeavesAGapThatSurvives() {
+    fun theStoredMarksAreTheMarksTheAppShows() {
+        val placed = base
+            .place(PlanElementKind.COLUMN, "CT1", 0, 0)
+            .place(PlanElementKind.FOOTING, "FT1", 0, 1)
+            .place(PlanElementKind.COLUMN, "CT1", 2, 0)
+        val snapshot = Plan2DPersistence.snapshotOf(placed)
+        val marks = Plan2DPersistence.markNumbersOf(snapshot)
+
+        assertEquals(listOf(1, 1, 2), marks)
+        assertEquals(
+            placed.elements.map { placed.markOf(it) },
+            marks.mapIndexed { i, n -> (if (placed.elements[i].kind == PlanElementKind.COLUMN) "C" else "F") + n }
+        )
+    }
+
+    @Test
+    fun aDeletedNodeCanBeRefilledAndMarksStayConsecutive() {
         val three = base
             .place(PlanElementKind.COLUMN, "CT1", 0, 0)
             .place(PlanElementKind.COLUMN, "CT1", 1, 0)
             .place(PlanElementKind.COLUMN, "CT1", 2, 0)
         val back = roundTrip(three.remove(three.elements[1].id))
 
-        assertEquals(listOf("C1", "C3"), back.elements.map { back.markOf(it) })
-        val replaced = back.place(PlanElementKind.COLUMN, "CT1", 1, 0)
-        assertEquals("a new column does not take the deleted mark", listOf("C1", "C3", "C4"), replaced.elements.map { replaced.markOf(it) })
-    }
-
-    @Test
-    fun aDeletedMarkIsNotHandedOutAfterARoundTrip() {
-        val one = base.place(PlanElementKind.COLUMN, "CT1", 0, 0)
-        val emptied = roundTrip(one.remove(one.elements[0].id))
-        assertTrue(emptied.elements.isEmpty())
-        val again = emptied.place(PlanElementKind.COLUMN, "CT1", 0, 0)
-        assertEquals(listOf("C2"), again.elements.map { again.markOf(it) })
+        // A mark is a position among its kind, so removing the middle column closes the gap.
+        assertEquals(listOf("C1", "C2"), back.elements.map { back.markOf(it) })
+        val refilled = back.place(PlanElementKind.COLUMN, "CT1", 1, 0)
+        assertEquals(listOf("C1", "C2", "C3"), refilled.elements.map { refilled.markOf(it) })
     }
 
     @Test
@@ -75,23 +83,23 @@ class Plan2DPersistenceTest {
     }
 
     @Test
+    fun aStoredNextIdBehindItsElementsIsCorrected() {
+        val placed = base.place(PlanElementKind.COLUMN, "CT1", 0, 0).place(PlanElementKind.COLUMN, "CT1", 1, 0)
+        val damaged = Plan2DPersistence.snapshotOf(placed).copy(nextId = 1)
+        val back = Plan2DPersistence.stateOf(damaged)
+
+        assertEquals(placed.elements.maxOf { it.id } + 1, back.nextId)
+        val again = back.place(PlanElementKind.COLUMN, "CT1", 2, 0)
+        assertEquals("a damaged next id must not hand out an id already in use",
+            placed.elements.map { it.id } + back.nextId, again.elements.map { it.id })
+    }
+
+    @Test
     fun anEmptyPlanRoundTripsToTheDefaultPlan() {
         val back = roundTrip(PlanState())
         assertEquals(PlanState().grid.xSpansMm, back.grid.xSpansMm)
         assertEquals(PlanState().grid.ySpansMm, back.grid.ySpansMm)
         assertTrue(back.elements.isEmpty())
         assertEquals(1, back.nextId)
-    }
-
-    @Test
-    fun aStoredCounterBehindItsElementsIsCorrected() {
-        val placed = base.place(PlanElementKind.COLUMN, "CT1", 0, 0).place(PlanElementKind.COLUMN, "CT1", 1, 0)
-        val snapshot = Plan2DPersistence.snapshotOf(placed)
-        val damaged = snapshot.copy(nextId = 1, columnMarkHighWater = 0, footingMarkHighWater = 0)
-        val back = Plan2DPersistence.stateOf(damaged)
-
-        assertEquals(placed.elements.maxOf { it.id } + 1, back.nextId)
-        val again = back.place(PlanElementKind.COLUMN, "CT1", 2, 0)
-        assertEquals("a damaged counter must not hand out a mark already in use", listOf("C1", "C2", "C3"), again.elements.map { again.markOf(it) })
     }
 }

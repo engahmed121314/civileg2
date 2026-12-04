@@ -7,9 +7,11 @@ package com.civileg.app.domain.plan2d
  * run on its own. The repository owns the JSON encoding of the grid and the type definitions and hands this
  * object typed values; this object never sees a string.
  *
- * Three values are carried through untouched because they cannot be recomputed from the elements that
- * survive: [Snapshot.nextId] and the two mark high-waters. Without them a reopened plan would hand a new
- * element an id a deleted element already used, or a new column the mark a deleted column already carried.
+ * Nothing derived is stored. A mark is not a value on [PlacedElement]; it is the element's position among the
+ * elements of its kind, which [PlanState.markOf] computes, so this mapping stores only the identity and the
+ * node. The one value carried through untouched is [Snapshot.nextId]: it cannot be recomputed from the
+ * elements that survive, and without it a reopened plan would hand a new element an id a deleted element
+ * already used.
  */
 object Plan2DPersistence {
 
@@ -20,8 +22,6 @@ object Plan2DPersistence {
         val columnTypes: List<ColumnTypeDef>,
         val footingTypes: List<FootingTypeDef>,
         val nextId: Int,
-        val columnMarkHighWater: Int,
-        val footingMarkHighWater: Int,
         val elements: List<ElementRow>
     )
 
@@ -31,8 +31,7 @@ object Plan2DPersistence {
         val kind: PlanElementKind,
         val typeId: String,
         val gridI: Int,
-        val gridJ: Int,
-        val number: Int
+        val gridJ: Int
     )
 
     fun snapshotOf(state: PlanState): Snapshot = Snapshot(
@@ -41,10 +40,8 @@ object Plan2DPersistence {
         columnTypes = state.columnTypes,
         footingTypes = state.footingTypes,
         nextId = state.nextId,
-        columnMarkHighWater = highWaterOf(state, PlanElementKind.COLUMN),
-        footingMarkHighWater = highWaterOf(state, PlanElementKind.FOOTING),
         elements = state.elements.map {
-            ElementRow(it.id, it.kind, it.typeId, it.gridI, it.gridJ, it.number)
+            ElementRow(it.id, it.kind, it.typeId, it.gridI, it.gridJ)
         }
     )
 
@@ -56,33 +53,34 @@ object Plan2DPersistence {
     fun stateOf(snapshot: Snapshot): PlanState {
         val grid = GridSpec(snapshot.gridXSpansMm, snapshot.gridYSpansMm)
         val elements = snapshot.elements.map {
-            PlacedElement(it.elementId, it.kind, it.typeId, it.gridI, it.gridJ, it.number)
+            PlacedElement(it.elementId, it.kind, it.typeId, it.gridI, it.gridJ)
         }
-        // A row written before the counters existed, or written by hand, must not hand out an id or a mark
-        // that is already in use.
+        // A stored next id that sits behind the elements it wrote must not hand out an id already in use:
+        // a mark is found by element id, so two elements sharing an id would corrupt the marks.
         val highestId = elements.maxOfOrNull { it.id } ?: 0
-        val highWater = HashMap<PlanElementKind, Int>()
-        for (kind in enumValues<PlanElementKind>()) {
-            val stored = when (kind) {
-                PlanElementKind.COLUMN -> snapshot.columnMarkHighWater
-                PlanElementKind.FOOTING -> snapshot.footingMarkHighWater
-            }
-            val inUse = elements.filter { it.kind == kind }.maxOfOrNull { it.number } ?: 0
-            val high = maxOf(stored, inUse)
-            if (high > 0) highWater[kind] = high
-        }
         return PlanState(
             grid = grid,
             columnTypes = snapshot.columnTypes,
             footingTypes = snapshot.footingTypes,
             elements = elements,
-            nextId = maxOf(snapshot.nextId, highestId + 1),
-            markHighWater = highWater
+            nextId = maxOf(snapshot.nextId, highestId + 1)
         )
     }
 
-    private fun highWaterOf(state: PlanState, kind: PlanElementKind): Int = maxOf(
-        state.markHighWater[kind] ?: 0,
-        state.elements.filter { it.kind == kind }.maxOfOrNull { it.number } ?: 0
-    )
+    /**
+     * The mark number to write with each element, in the same order as [Snapshot.elements].
+     *
+     * The tables keep a NOT NULL markNumber column and a unique index on (projectId, kind, markNumber), and
+     * that migration is fixed, so a number has to be written even though the model derives marks from order.
+     * This writes exactly the mark the app shows today: the element's 1-based position among its own kind,
+     * which is what [PlanState.markOf] prints.
+     */
+    fun markNumbersOf(snapshot: Snapshot): List<Int> {
+        val placedSoFar = HashMap<PlanElementKind, Int>()
+        return snapshot.elements.map { row ->
+            val n = (placedSoFar[row.kind] ?: 0) + 1
+            placedSoFar[row.kind] = n
+            n
+        }
+    }
 }
