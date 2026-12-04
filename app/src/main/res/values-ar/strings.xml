@@ -3509,4 +3509,10 @@
     <string name="frame_column_not_designed_drawing">لم يُجرَ تصميم العمود: القطاع فقط</string>
     <string name="frame_concrete_pass_basis">الفحوص المنفذة اجتازت (أولي - الانحناء والقص للكمرات من تحليل من الرتبة الأولى؛ دون تأثيرات الرتبة الثانية ودون تصميم الأعمدة)</string>
     <string name="frame_steel_pass_basis">الفحوص المنفذة اجتازت (أولي - إصدار كود الحديد لم يُتحقق منه)</string>
+    <string name="frame_basis_title">أساس التحليل</string>
+    <string name="frame_basis_linear">تحليل خطي مرن من الرتبة الأولى. تأثيرات الرتبة الثانية (P-delta) لا تُحلَّل.</string>
+    <string name="frame_basis_members">الانحناء والتشوه المحوري فقط: دون تشوه القص، وتلتقي محاور الأعضاء عند العقد دون مناطق جساءة في العقدة.</string>
+    <string name="frame_basis_stiffness">جساءة الخرسانة: Ec = 4700 sqrt(fcu) وعزم القصور I = 0.35 Ig للكمرات و0.70 Ig للأعمدة و0.50 Ig لباقي الأعضاء. هذه افتراضات من التطبيق. القيمتان 0.35 و0.70 مأخوذتان من ACI 318 6.6.3.1.1، وليستا من ECP 203، ولا يُذكر بند من ECP لهما ولا لـ Ec.</string>
+    <string name="frame_basis_wind">تعمل الرياح في الاتجاه المُدخَل فقط. الاتجاه المعاكس لا يُحلَّل. لتحليله يجب إدخال مجموعة أحمال رياح معكوسة.</string>
+    <string name="frame_basis_envelope">عزم التصميم والقص والقوة المحورية هي القيم القصوى عبر توافيق الأحمال. قد تأتي من توافيق مختلفة وقد لا تعمل معًا.</string>
 </resources>
