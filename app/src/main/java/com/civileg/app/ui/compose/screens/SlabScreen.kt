@@ -94,7 +94,7 @@ fun SlabScreen(
     var preferredDiameter by remember { mutableStateOf("12") }
     // ECP 203-2025 Table 4-13 exposure class (1 to 4); sets the cover. Class 1 is the previous implicit assumption (20 mm).
     var exposureClass by remember { mutableStateOf(1) }
-    // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed keeps the check "NOT ASSESSED".
+    // User confirmation of the ECP 4-3-1-3-1 conditions for skipping the deflection check; unconfirmed leaves the deflection check out of the verdict.
     var deflectionConditionsConfirmed by remember { mutableStateOf(false) }
 
     var prestressForce by remember { mutableStateOf("0.0") }
@@ -655,47 +655,53 @@ fun SlabScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 if (res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            if (res.bondClassAssessed) Icons.Default.CheckCircle else Icons.Default.Error,
-                                            contentDescription = null,
-                                            tint = if (res.bondClassAssessed) Color(0xFF2E7D32) else Color.Red,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(stringResource(R.string.slab_material_assessment), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                        AppText(
-                                            if (res.bondClassAssessed) stringResource(R.string.slab_status_declared) else stringResource(R.string.slab_status_unassessed_estimate),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (res.bondClassAssessed) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                    // Listed only when the bond class is declared; otherwise the row is left out entirely.
+                                    if (res.bondClassAssessed) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = Color(0xFF2E7D32),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            AppText(stringResource(R.string.slab_material_assessment), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                            AppText(
+                                                stringResource(R.string.slab_status_declared),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF2E7D32)
+                                            )
+                                        }
                                     }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            if (res.serviceabilityAssessed) Icons.Default.CheckCircle else Icons.Default.Error,
-                                            contentDescription = null,
-                                            tint = if (res.serviceabilityAssessed) Color(0xFF2E7D32) else Color.Red,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(stringResource(R.string.slab_serviceability_deflection), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                        AppText(
-                                            if (res.serviceabilityAssessed) stringResource(R.string.slab_status_assessed) else stringResource(R.string.slab_status_not_computed),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (res.serviceabilityAssessed) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                    // Listed only when the deflection check has run; otherwise the row is left out entirely.
+                                    if (res.serviceabilityAssessed) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = Color(0xFF2E7D32),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            AppText(stringResource(R.string.slab_serviceability_deflection), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                            AppText(
+                                                stringResource(R.string.slab_status_assessed),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF2E7D32)
+                                            )
+                                        }
                                     }
                                     Row(
                                         modifier = Modifier
@@ -719,6 +725,7 @@ fun SlabScreen(
                                         )
                                     }
                                 }
+                                // Only computed checks are listed: a check with an incomplete basis has no row here.
                                 res.safetyChecks.filter { !it.notAssessed }.forEach { check ->
                                     Row(
                                         modifier = Modifier
@@ -735,10 +742,10 @@ fun SlabScreen(
                                         Spacer(modifier = Modifier.width(12.dp))
                                         AppText(localizedCheckName(check.name), modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
                                         AppText(
-                                            if (check.notAssessed) stringResource(R.string.slab_status_not_assessed) else "\u2066${"%.2f".format(java.util.Locale.US, check.value)} / ${"%.2f".format(java.util.Locale.US, check.limit)} ${check.unit}\u2069",
+                                            "\u2066${"%.2f".format(java.util.Locale.US, check.value)} / ${"%.2f".format(java.util.Locale.US, check.limit)} ${check.unit}\u2069",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (check.notAssessed) Color(0xFFE65100) else if (check.isSafe) Color(0xFF2E7D32) else Color.Red
+                                            color = if (check.isSafe) Color(0xFF2E7D32) else Color.Red
                                         )
                                     }
                                 }
@@ -1110,18 +1117,19 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                     // One verdict. Hollow block keeps its own rule; every other type: a failing check is FAIL and outranks INCOMPLETE; SAFE only when serviceability is assessed too.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
                     // First line: Arabic status word (resource). Second line: the exact English engineering detail, unchanged.
-                    val verdictText = when {
+                    // No verdict line while the deflection check has not run: the page states results, not what it left out.
+                    val verdictText: String? = when {
                         hollow && !res.engineeringAcceptance -> stringResource(R.string.slab_verdict_incomplete)
                         hollow -> stringResource(R.string.slab_verdict_preliminary)
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
-                        !res.serviceabilityAssessed -> stringResource(R.string.slab_verdict_incomplete)
+                        !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
                         hollow && !res.engineeringAcceptance -> "INCOMPLETE - not accepted"
                         hollow -> "PRELIMINARY - computed checks pass, not a full safety verdict"
                         !res.isSafe -> null
-                        !res.serviceabilityAssessed -> "INCOMPLETE - computed checks pass, deflection/cracking not assessed"
+                        !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"
                     }
                     val verdictColor = when {
@@ -1130,22 +1138,24 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         !res.serviceabilityAssessed -> Color(0xFFE65100)
                         else -> Color(0xFF2E7D32)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            if (verdictColor == Color(0xFF2E7D32)) Icons.Default.CheckCircle else Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = verdictColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Column {
-                            AppText(
-                                verdictText,
-                                fontWeight = FontWeight.Bold,
-                                color = verdictColor
+                    if (verdictText != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (verdictColor == Color(0xFF2E7D32)) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = verdictColor,
+                                modifier = Modifier.size(16.dp)
                             )
-                            if (verdictDetail != null) {
-                                AppText(verdictDetail, style = MaterialTheme.typography.labelSmall, color = verdictColor)
+                            Spacer(Modifier.width(4.dp))
+                            Column {
+                                AppText(
+                                    verdictText,
+                                    fontWeight = FontWeight.Bold,
+                                    color = verdictColor
+                                )
+                                if (verdictDetail != null) {
+                                    AppText(verdictDetail, style = MaterialTheme.typography.labelSmall, color = verdictColor)
+                                }
                             }
                         }
                     }

@@ -3164,12 +3164,9 @@
     <string name="slab_serviceability_deflection">حالات حد التشغيل (الترخيم)</string>
     <string name="slab_engineering_acceptance">القبول الهندسي</string>
     <string name="slab_status_declared">مُعلَن</string>
-    <string name="slab_status_unassessed_estimate">غير مُقيَّم - تقدير فقط</string>
     <string name="slab_status_assessed">تم التقييم</string>
-    <string name="slab_status_not_computed">لم يُحسب (لا يوجد فحص ترخيم موثق)</string>
     <string name="slab_status_accepted">مقبول</string>
     <string name="slab_status_not_accepted">لا - التأهيل غير مكتمل</string>
-    <string name="slab_status_not_assessed">لم يُقيَّم</string>
     <string name="slab_view_detail">تفصيل</string>
     <string name="slab_verdict_incomplete">غير مكتمل</string>
     <string name="slab_verdict_preliminary">مبدئي</string>
@@ -3225,7 +3222,7 @@
     <string name="hordi_review_card_title">مراجعة الحالة الجزئية وفق ⁦ECP 203-2025⁩</string>
     <string name="slab_fc_cylinder_label">f\'c (أسطوانة) (ميجاباسكال)</string>
     <string name="slab_asmin_governs">يتحكم الحد الأدنى للتسليح</string>
-    <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم وهو غير مقيّم في هذه الصفحة.</string>
+    <string name="slab_deflection_condition_note_sbc">يمكن إهمال حساب الترخيم للبلاطة في اتجاه واحد فقط إذا كانت البلاطة لا تحمل ولا ترتبط بحوائط فاصلة أو أعمال أخرى قد تتضرر من الترخيم الكبير (SBC 304-CR-18 البند 7.3.1.1). البلاطة في اتجاهين تحتاج دائما إلى حساب الترخيم.</string>
     <string name="slab_price_concrete">سعر المتر المكعب من الخرسانة (اختياري)</string>
     <string name="slab_price_steel">سعر الكيلوجرام من الحديد (اختياري)</string>
     <string name="slab_cost_enter_prices">أدخل أسعار الوحدات</string>
@@ -3267,9 +3264,9 @@
     <string name="chk_sl_flex_main">الانحناء (الاتجاه الرئيسي)</string>
     <string name="chk_sl_flex_sec">الانحناء (الاتجاه الثانوي)</string>
     <string name="chk_sl_min_thk">الحد الأدنى للسمك</string>
-    <string name="chk_sl_defl_req">الترخيم (مطلوب، لم يُقيَّم)</string>
+    <string name="chk_sl_defl_req">الترخيم (مطلوب)</string>
     <string name="chk_sl_defl_ex">الترخيم (الفحص معفى)</string>
-    <string name="chk_sl_crack_req">التشرخ (مطلوب، لم يُقيَّم)</string>
+    <string name="chk_sl_crack_req">التشرخ (مطلوب)</string>
     <string name="chk_sl_crack_ex">التشرخ (الفحص معفى)</string>
     <string name="chk_sl_top_mesh">الشبكة العلوية (السمك > 160 مم)</string>
     <string name="chk_sl_bar_spacing">تباعد الأسياخ (SBC 7.7.2.3، جدول 24.3.2)</string>

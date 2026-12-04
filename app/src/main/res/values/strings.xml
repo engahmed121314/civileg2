@@ -3161,12 +3161,9 @@
     <string name="slab_serviceability_deflection">Serviceability (deflection)</string>
     <string name="slab_engineering_acceptance">Engineering acceptance</string>
     <string name="slab_status_declared">declared</string>
-    <string name="slab_status_unassessed_estimate">UNASSESSED - estimate only</string>
     <string name="slab_status_assessed">assessed</string>
-    <string name="slab_status_not_computed">not computed (no sourced deflection check)</string>
     <string name="slab_status_accepted">ACCEPTED</string>
     <string name="slab_status_not_accepted">NO - qualification incomplete</string>
-    <string name="slab_status_not_assessed">NOT ASSESSED</string>
     <string name="slab_view_detail">Detail</string>
     <string name="slab_verdict_incomplete">INCOMPLETE</string>
     <string name="slab_verdict_preliminary">PRELIMINARY</string>
@@ -3222,7 +3219,7 @@
     <string name="hordi_review_card_title">ECP 203-2025 partial case review</string>
     <string name="slab_fc_cylinder_label">f\'c (cylinder) (MPa)</string>
     <string name="slab_asmin_governs">As,min governs</string>
-    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation, which is not assessed on this page.</string>
+    <string name="slab_deflection_condition_note_sbc">The deflection calculation can be skipped for a one-way slab only if (SBC 304-CR-18 7.3.1.1): the slab does not support and is not attached to partitions or other construction likely to be damaged by large deflections. A two-way slab always needs the deflection calculation.</string>
     <string name="slab_price_concrete">Concrete price per m³ (optional)</string>
     <string name="slab_price_steel">Steel price per kg (optional)</string>
     <string name="slab_cost_enter_prices">Enter unit prices</string>
@@ -3264,9 +3261,9 @@
     <string name="chk_sl_flex_main">Flexure (main)</string>
     <string name="chk_sl_flex_sec">Flexure (secondary)</string>
     <string name="chk_sl_min_thk">Min Thickness</string>
-    <string name="chk_sl_defl_req">Deflection (required, NOT ASSESSED)</string>
+    <string name="chk_sl_defl_req">Deflection (required)</string>
     <string name="chk_sl_defl_ex">Deflection (check exempt)</string>
-    <string name="chk_sl_crack_req">Cracking (required, NOT ASSESSED)</string>
+    <string name="chk_sl_crack_req">Cracking (required)</string>
     <string name="chk_sl_crack_ex">Cracking (check exempt)</string>
     <string name="chk_sl_top_mesh">Top mesh (t > 160 mm)</string>
     <string name="chk_sl_bar_spacing">Bar spacing (SBC 7.7.2.3, Table 24.3.2)</string>
