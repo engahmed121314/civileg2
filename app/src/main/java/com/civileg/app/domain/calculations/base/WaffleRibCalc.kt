@@ -40,6 +40,7 @@ object WaffleRibCalc {
             return x * z / 1e6
         }
         fun req(d: Double, mu: Double): Double {
+            if (d <= 0.0) return Double.POSITIVE_INFINITY   // no depth, no requirement: never a negative area
             val disc = d * d - 2.0 * mu * 1e6 / (fcd * b)
             if (disc < 0.0) return Double.POSITIVE_INFINITY
             val x = fcd * b * (d - sqrt(disc))          // As*fy/gs from Mu = x (d - x/(2 fcd b))
@@ -98,7 +99,14 @@ object WaffleRibCalc {
         val area = PI * dia * dia / 4.0
         val provided = c.n * area
         // The requirement belongs to the section that is designed: same effective depth as the layout and the capacity.
-        val calcAtD = reqAs(c.dUsed)
+        // A layout that does not fit can push the steel centroid below the rib, so dUsed can come out zero or negative.
+        // Nothing can be required of a section with no depth: the requirement is then reported as unmet, never as a
+        // negative area. The matrix run read -362.58 mm2 at 14 kN/m2 before this guard.
+        val sectionHasDepth = c.dUsed > 1e-6
+        if (!sectionHasDepth) {
+            warnings.add("Bars do not fit the rib: the steel centroid leaves no positive effective depth (d = ${f0(c.dUsed)} mm), so the rib cannot be designed at this load")
+        }
+        val calcAtD = if (sectionHasDepth) reqAs(c.dUsed) else Double.POSITIVE_INFINITY
 
         val maxM = flex.maxKnM?.invoke(c.dUsed)
         var flexOk = c.layout.ok && c.cap >= mu - 1e-9 && (maxM == null || mu <= maxM + 1e-9)
@@ -150,8 +158,9 @@ object WaffleRibCalc {
         val combinedUtil = if (sh.utilizationRatio.isNaN()) flexUtil else maxOf(flexUtil, sh.utilizationRatio)
         val flexure = RebarResult(
             bars = c.n, diameter = dia, spacing = ribSpacing.toInt(),
-            providedArea = provided, requiredArea = if (calcAtD.isFinite()) calcAtD else Double.POSITIVE_INFINITY,
-            ratio = provided / (ribWidth * c.dUsed)
+            providedArea = provided,
+            requiredArea = if (calcAtD.isFinite() && calcAtD >= 0.0) calcAtD else Double.POSITIVE_INFINITY,
+            ratio = if (sectionHasDepth) provided / (ribWidth * c.dUsed) else Double.NaN
         )
         return WaffleSlabDesign.RibDesignResult(flexure, sh, safe, combinedUtil, warnings.toList(), codeNotes.toList(), c.layout.rows, c.dUsed, shearDemandKn, utilizationIsFailureMarker = shear == null || !combinedUtil.isFinite())
     }
