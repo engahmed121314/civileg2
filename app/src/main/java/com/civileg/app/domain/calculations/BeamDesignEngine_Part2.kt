@@ -252,7 +252,7 @@ object BeamDesignEnginePart2 {
         if (r.torsionNeglected) {
             steps.add(CalculationStep(
                 1, "Torsion Check (PDF-10)",
-                codeReference = "ECP 203-2025 Eq 4-57, Eq 4-28 (printed 4-43, 4-18)",
+                codeReference = "ECP 203-2025 Eq 4-57, Eq 4-28",
                 formula = "qtu = Mtu / (2 Ao te) <= 0.06 sqrt(fcu/gc)",
                 formulaWithValues = "qtu = ${String.format("%.3f", r.qtu)} N/mm2 <= ${String.format("%.3f", r.qtuNeglectLimit)} N/mm2 (Tu = ${String.format("%.3f", Tu)} kN.m, equivalent threshold ${String.format("%.3f", thresholdKnm)} kN.m) -> torsion neglected",
                 result = "No torsion design needed",
@@ -264,7 +264,7 @@ object BeamDesignEnginePart2 {
         val ok = r.combinedOk
         steps.add(CalculationStep(
             1, "Torsion Design (PDF-10)",
-            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63 (printed 4-43 to 4-47)",
+            codeReference = "ECP 203-2025 Eq 4-57, 4-58, 4-60, 4-62, 4-63",
             formula = "qtu = Mtu/(2 Ao te); sqrt(qu^2 + qtu^2) <= qu,max\nAstr/s = Mtu/(2 Ao fy,st/gs)\nAsl = (Astr/s) Ph (fy,st/fy)",
             formulaWithValues = "qu = ${String.format("%.3f", qu)}, qtu = ${String.format("%.3f", r.qtu)} N/mm2\nsqrt(qu^2 + qtu^2) = ${String.format("%.3f", r.combinedStress)} N/mm2 <= ${String.format("%.3f", r.qumax)} -> ${if (ok) "OK" else "FAIL"}\nAstr/s = ${String.format("%.4f", r.astrOverS)} mm2/mm, Asl = ${String.format("%.0f", r.aslDesign)} mm2",
             result = "Closed torsion stirrups Ø${r.stirrupDia.toInt()} @ ${String.format("%.0f", r.stirrupSpacing)} mm (one leg each, added to shear per Table 4-5)\nLongitudinal torsion: ${r.longBars}Ø${r.longDia.toInt()}",

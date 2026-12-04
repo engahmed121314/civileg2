@@ -160,7 +160,7 @@ class ECPColumn : ColumnDesign {
 
         // اختيار قطر حديد مناسب (12, 16, 20, 22, 25 مم)
         val availableBars = listOf(12.0, 16.0, 20.0, 22.0, 25.0)
-        // El-Leithy Design of Short Columns p.5 (the design reference): bars even in number, symmetric, at least 70 mm between
+        // The design reference: bars even in number, symmetric, at least 70 mm between
         // consecutive bars, on the outer perimeter only. Pick the smallest diameter whose even bar count fits on the perimeter.
         // ECP 203-2025 6-4-7 (و): not fewer than six longitudinal bars in a circular section;
         // 6-4-7 (ج): a bar in every corner of a rectangular section (four).
@@ -506,7 +506,7 @@ class ECPColumn : ColumnDesign {
         val utilizationRatio = if (totalCapacity > 0) Vu / totalCapacity else 2.0
 
         codeNotes.add(CodeReference.ECP.COLUMN_TIES)
-        codeNotes.add("ECP 203-2025 4-2-4-1 (printed pp.4-17 to 4-21): Column Shear Design, Vc with δc at its 1.5 ceiling (Eq 4-31)")
+        codeNotes.add("ECP 203-2025 4-2-4-1: Column Shear Design, Vc with δc at its 1.5 ceiling (Eq 4-31)")
         codeNotes.add("Vc = 0.24√fcu·b·d / γc = ${"%.1f".format(Vc)} kN  (design capacity, γc=${GAMMA_C})")
         if (needsStirrups) {
             codeNotes.add("Vu (${"%.1f".format(Vu)} kN) > Vc → Stirrups required")
