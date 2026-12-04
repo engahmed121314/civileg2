@@ -213,10 +213,7 @@ fun SeismicScreen(
                 ?: throw IllegalArgumentException("Total weight must be a positive number (kN) / الوزن الكلي رقم موجب (kN)")
 
             if (selectedCode == SeismicCodeOption.ASCE_7) {
-                throw IllegalArgumentException(
-                    "ASCE 7-16 / ACI seismic is not available yet: it needs SDS and SD1 from site data (Ss, S1, site class). " +
-                        "No values are shown rather than invented ones / حساب ASCE 7 غير متاح: يلزم SDS و SD1 من بيانات الموقع"
-                )
+                throw IllegalArgumentException("This page applies SBC 301-CR-2018 seismic. Select SBC 301 to run the check.")
             }
 
             if (selectedCode == SeismicCodeOption.SBC_301) {
@@ -435,7 +432,7 @@ fun SeismicScreen(
 
             item {
                 AppText(
-                    "ASCE 7-16 / ACI is unavailable: it needs SDS and SD1 from site data (Ss, S1, site class), and no sourced input form exists yet. No result is shown instead of an invented one. غير متاح: يلزم SDS و SD1 من بيانات الموقع.",
+                    "This page applies SBC 301-CR-2018 seismic.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
