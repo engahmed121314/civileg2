@@ -239,7 +239,7 @@ class PileFoundationViewModel @Inject constructor(
                     "Group Efficiency" to "${"%.2f".format(group.efficiencyFactor)}",
                     "Group Capacity" to "${"%.1f".format(group.groupCapacity)} kN",
                     "Settlement" to "${"%.2f".format(settlement.totalSettlement)} mm",
-                    "Lateral Capacity" to "${"%.1f".format(res.lateralCapacity)} kN",
+                    "Lateral Capacity (per pile)" to "${"%.1f".format(res.lateralCapacity)} kN",
                     "Cap Size" to "${cap.capWidth.toInt()}×${cap.capLength.toInt()}×${cap.capThickness.toInt()} mm",
                     "Cap Concrete" to "${"%.2f".format(cap.concreteVolume)} m³",
                     "Cap Steel" to "${"%.1f".format(cap.steelWeight)} kg",
