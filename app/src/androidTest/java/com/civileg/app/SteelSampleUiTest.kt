@@ -2,6 +2,8 @@ package com.civileg.app
 
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
@@ -10,6 +12,11 @@ import java.io.File
 
 /**
  * Steel page sample cases for the closure audit: the member, the bolted connection and the welded connection.
+ *
+ * Every label is read from its own string resource in the device's own locale, never typed in English. The emulator runs
+ * the app in Arabic, and SampleKit's English-to-Arabic map cannot carry these labels: it keeps one Arabic value per
+ * English text, and "Connections", "Axial Pu (kN)", "Shear Vu (kN)" and "Length (m)" each exist as several resources
+ * with different Arabic wording, so the map answers with another resource's translation and the lookup finds nothing.
  *
  * Lane: the ECP steel selection (SteelCodeEdition.of(ECP) reads "ECP 205"; DesignCode.kt claims no verified edition for
  * any code, so none is claimed here either). The section properties are computed from the geometry the library holds,
@@ -46,13 +53,16 @@ class SteelSampleUiTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
     private val k by lazy { SampleKit(rule, "steel") }
 
+    /** A string resource in the device's own locale, which is what the page draws. */
+    private fun s(name: String): String = k.context.getString(k.res(name))
+
     /**
      * Brings a tab of the scrollable tab row into view first: the row scrolls horizontally and a tab can sit off screen,
      * where a click lands outside the window and nothing happens.
      */
-    private fun tab(label: String) {
-        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(k.L(label)) }
-        k.tapClickable(k.L(label))
+    private fun tab(name: String) {
+        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(k.L(s(name))) }
+        k.tapClickable(k.L(s(name)))
     }
 
     /**
@@ -66,7 +76,51 @@ class SteelSampleUiTest {
             if (k.exists(k.L(text))) return
             android.os.SystemClock.sleep(150)
         }
-        throw AssertionError("no '$text' on screen after " + (timeoutMs / 1000) + " s")
+        throw AssertionError("no '" + text + "' on screen after " + (timeoutMs / 1000) + " s")
+    }
+
+    /**
+     * Sets the field that carries a label, named by its string resource. The label is resolved in the device locale,
+     * and the field is then picked by position rather than by the label sitting inside it: the label sits on the field it
+     * belongs to, inside the field while it is empty and on its top edge once it holds text, so the nearest editable
+     * node is that field. That keeps a second set of the same field working after the first one filled it.
+     */
+    private fun setField(resName: String, value: String) {
+        val label = s(resName)
+        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(label)) }
+        rule.waitForIdle()
+        val labels = rule.onAllNodes(hasText(label), useUnmergedTree = true).fetchSemanticsNodes()
+        if (labels.isEmpty()) { k.failures += "FIELD LABEL NOT FOUND: $resName -> $label"; return }
+        val fields = rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes()
+        if (fields.isEmpty()) { k.failures += "NO EDITABLE FIELD ON SCREEN for $resName"; return }
+        var pick = -1
+        var nearest = Float.MAX_VALUE
+        for (ln in labels) for ((i, fn) in fields.withIndex()) {
+            val gap = gapBetween(ln.boundsInRoot, fn.boundsInRoot)
+            if (gap < nearest) { nearest = gap; pick = i }
+        }
+        if (pick < 0) { k.failures += "FIELD NOT FOUND: $resName -> $label"; return }
+        rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true)[pick].performTextReplacement(value)
+        rule.waitForIdle()
+    }
+
+    /** Distance between two boxes, zero when they touch or overlap. */
+    private fun gapBetween(a: Rect, b: Rect): Float {
+        val dx = maxOf(0f, maxOf(a.left - b.right, b.left - a.right))
+        val dy = maxOf(0f, maxOf(a.top - b.bottom, b.top - a.bottom))
+        return dx * dx + dy * dy
+    }
+
+    /**
+     * Reports a disabled button by name. The analyze button stays disabled while no profile is picked or a load does not
+     * parse, and a disabled button takes no click, so saying so here beats a timeout on the result that follows.
+     */
+    private fun requireEnabled(name: String) {
+        val nodes = rule.onAllNodes(k.L(s(name))).fetchSemanticsNodes()
+        when {
+            nodes.isEmpty() -> k.failures += "NOT FOUND: " + s(name)
+            nodes.any { it.config.contains(SemanticsProperties.Disabled) } -> k.failures += "DISABLED: " + s(name)
+        }
     }
 
     /**
@@ -105,56 +159,63 @@ class SteelSampleUiTest {
     @Test fun steelOwnerCases() {
         k.open("home_steel")
         k.step("1-bolted-connection") {
-            // Tabs are switched before any result exists, so the tab label is the only exact "Connections" on the page.
-            tab("Connections")
-            k.setField("Dia (mm)", "20"); k.setField("No. of bolts", "4")
-            k.setField("Spacing (mm)", "75"); k.setField("Edge dist. (mm)", "40")
-            k.setField("Plate thickness (mm)", "10"); k.setField("Plate tensile strength (MPa)", "400")
-            k.setField("Shear Vu (kN)", "100")
-            k.tapClickable(k.L("Design Connection"))
-            k.waitVisible(k.L("Bolted Connection Results"), 60000)
+            // Tabs are switched before any result exists, so the tab label is the only "Connections" text on the page.
+            tab("steel_connections_tab")
+            // The tab opens on Bolted (Shear); the chip is clicked anyway so the case does not rest on that default.
+            k.tapClickable(k.L(s("steel_conn_bolted_shear")))
+            setField("steel_bolt_dia_hint", "20"); setField("steel_bolt_count_hint", "4")
+            setField("steel_bolt_spacing_hint", "75"); setField("steel_edge_dist_hint", "40")
+            setField("steel_plate_thickness_hint", "10"); setField("steel_fu_plate_hint", "400")
+            setField("steel_shear_vu", "100")
+            k.tapClickable(k.L(s("steel_design_connection")))
+            k.waitVisible(k.L(s("steel_bolted_results")), 60000)
             awaitText("84.8 kN")
             k.toTop(); k.shot("1-bolted"); k.dump("1-bolted")
-            k.expect("1-bolted", "84.8 kN", "104.4", "141.4", "29%", "Check passes")
-            exportFromCache("1-bolted-connection", k.L("PDF Report"))
+            k.expect("1-bolted", "84.8 kN", "104.4", "141.4", "29%", s("steel_status_safe"))
+            exportFromCache("1-bolted-connection", k.L(s("pdf_report")))
         }
         k.step("2-welded-connection") {
             // Combined Conn. designs the weld only, so the card below carries one PDF button and no bolt result.
-            k.tapClickable(k.L("Combined Conn."))
-            k.setField("Weld Size s (mm)", "6"); k.setField("Weld Length L (mm)", "200")
-            k.setField("Factored Force (kN)", "100")
-            k.tapClickable(k.L("Design Connection"))
-            k.waitVisible(k.L("Welded Connection Results"), 60000)
+            k.tapClickable(k.L(s("steel_conn_combined")))
+            setField("steel_weld_size_hint", "6"); setField("steel_weld_length_hint", "200")
+            setField("steel_applied_force_hint", "100")
+            k.tapClickable(k.L(s("steel_design_connection")))
+            k.waitVisible(k.L(s("steel_welded_results")), 60000)
             awaitText("184.0 kN")
             k.toTop(); k.shot("2-welded"); k.dump("2-welded")
-            k.expect("2-welded", "184.0 kN", "848.4", "54%", "Check passes")
-            k.expectAbsent("2-welded", "Bolted Connection Results")
-            exportFromCache("2-welded-connection", k.L("PDF Report"))
+            k.expect("2-welded", "184.0 kN", "848.4", "54%", s("steel_status_safe"))
+            k.expectAbsent("2-welded", s("steel_bolted_results"))
+            exportFromCache("2-welded-connection", k.L(s("pdf_report")))
         }
         k.step("3-member-ecp") {
-            tab("Member Design")
-            k.tapClickable(k.L("Egyptian Code"))
+            tab("steel_sections_tab")
+            k.tapClickable(k.L(s("design_code_ecp")))
             // Picking the category auto-selects that category's first profile, so the profile dropdown never has to be
-            // scrolled to reach HEB 100.
+            // scrolled to reach HEB 100. The section dropdown then shows the profile, which is what enables Analyze
+            // Member: the button is disabled while no profile is picked, and the section drawing card renders for any
+            // picked profile, so the profile name is the check that reads.
             k.tapClickable(k.L("IPE (European I-Beams)"))
             k.tapClickable(k.L("HEB (European Wide Flange)"))
-            k.setField("Axial Pu (kN)", "150"); k.setField("Moment Mu (kN.m)", "10")
-            k.setField("Shear Vu (kN)", "20"); k.setField("Length (m)", "3.0")
-            k.tapClickable(k.L("Analyze Member"))
-            k.waitVisible(k.L("Detailed Design Results"), 90000)
+            k.waitVisible(k.L("HEB 100"), 30000)
+            setField("steel_axial_pu_kn", "150"); setField("steel_moment_mu_knm", "10")
+            setField("steel_shear_vu_kn", "20"); setField("steel_length_m_label", "3.0")
+            requireEnabled("steel_analyze_section")
+            k.tapClickable(k.L(s("steel_analyze_section")))
+            k.waitVisible(k.L(s("steel_detailed_design_results")), 90000)
             awaitText("62%")
             k.toTop(); k.shot("3-member"); k.dump("3-member")
             k.expect("3-member", "HEB 100", "24.8 cm²", "19.5 kg/m",
-                "241.0 kN", "18.7 kN.m", "62.2 kN", "62%", "Member is Safe")
-            k.export("3-member-ecp", k.L("PDF Report"))
+                "241.0 kN", "18.7 kN.m", "62.2 kN", "62%", s("steel_section_safe"))
+            k.export("3-member-ecp", k.L(s("pdf_report")))
         }
         k.step("4-member-input-change") {
-            k.setField("Axial Pu (kN)", "300")
-            k.tapClickable(k.L("Analyze Member"))
+            setField("steel_axial_pu_kn", "300")
+            requireEnabled("steel_analyze_section")
+            k.tapClickable(k.L(s("steel_analyze_section")))
             awaitText("124%")
             k.toTop(); k.shot("4-member-input-change"); k.dump("4-member-input-change")
-            k.expect("4-member-input-change", "241.0 kN", "18.7 kN.m", "62.2 kN", "124%", "Section Inadequate")
-            k.expectAbsent("4-member-input-change", "62%", "Member is Safe")
+            k.expect("4-member-input-change", "241.0 kN", "18.7 kN.m", "62.2 kN", "124%", s("steel_section_unsafe"))
+            k.expectAbsent("4-member-input-change", "62%", s("steel_section_safe"))
         }
         k.finish()
     }
