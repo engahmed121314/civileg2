@@ -2,6 +2,7 @@ package com.civileg.app.domain.calculations.pilegroup
 
 import com.civileg.app.domain.PileInput
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
+import com.civileg.app.domain.entities.DesignCode
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,9 +30,11 @@ import org.junit.Test
  */
 class PileStepSheetLateralLineTest {
 
+    private val engine = CalculatorEngine(io.mockk.mockk(relaxed = true))
+
     @Test
     fun theStepSheetPrintsPerPileDemandAgainstPerPileAllowable() {
-        val result = CalculatorEngine.designPileFoundation(PileInput())
+        val result = engine.designPileFoundation(PileInput(), DesignCode.ECP)
         val step = result.calculationSteps.first { it.stepNumber == 5 }
         val line = step.formulaWithValues
         assertTrue("demand must be the total over the pile count: $line", line.contains("Hu = 25.0 kN per pile"))
@@ -41,7 +44,7 @@ class PileStepSheetLateralLineTest {
 
     @Test
     fun theTitleSaysTheRowIsPerPile() {
-        val result = CalculatorEngine.designPileFoundation(PileInput())
+        val result = engine.designPileFoundation(PileInput(), DesignCode.ECP)
         val step = result.calculationSteps.first { it.stepNumber == 5 }
         assertTrue(step.title.contains("per pile"))
     }
