@@ -260,7 +260,7 @@ class SteelDesignEngine {
         if (lambdaWeb > lambdaRw) {
             codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6)")
         } else if (localBucklingCheck.classification.startsWith("Noncompact") || localBucklingCheck.classification.startsWith("Slender")) {
-            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2 printed pp.16.1-49/16.1-50")
+            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2")
         }
 
         return BeamDesignResult(
