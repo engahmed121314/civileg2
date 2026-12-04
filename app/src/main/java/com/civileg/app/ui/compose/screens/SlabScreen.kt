@@ -703,26 +703,29 @@ fun SlabScreen(
                                             )
                                         }
                                     }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            if (res.engineeringAcceptance) Icons.Default.CheckCircle else Icons.Default.Error,
-                                            contentDescription = null,
-                                            tint = if (res.engineeringAcceptance) Color(0xFF2E7D32) else Color.Red,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        AppText(stringResource(R.string.slab_engineering_acceptance), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                        AppText(
-                                            if (res.engineeringAcceptance) stringResource(R.string.slab_status_accepted) else stringResource(R.string.slab_status_not_accepted),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (res.engineeringAcceptance) Color(0xFF2E7D32) else Color.Red
-                                        )
+                                    // Listed only when the acceptance exists; otherwise the row is left out entirely.
+                                    if (res.engineeringAcceptance) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = Color(0xFF2E7D32),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            AppText(stringResource(R.string.slab_engineering_acceptance), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                            AppText(
+                                                stringResource(R.string.slab_status_accepted),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF2E7D32)
+                                            )
+                                        }
                                     }
                                 }
                                 // Only computed checks are listed: a check with an incomplete basis has no row here.
@@ -1114,20 +1117,17 @@ private fun SlabResultCard(res: CalculatorEngine.SlabResult) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    // One verdict. Hollow block keeps its own rule; every other type: a failing check is FAIL and outranks INCOMPLETE; SAFE only when serviceability is assessed too.
+                    // One verdict, and only where the result supports one: a failing check is FAIL; SAFE only when the
+                    // deflection check has run too. A hollow-block result carries no verdict word at all.
                     val hollow = res.type == CalculatorEngine.SlabType.HOLLOW_BLOCK
-                    // First line: Arabic status word (resource). Second line: the exact English engineering detail, unchanged.
-                    // No verdict line while the deflection check has not run: the page states results, not what it left out.
                     val verdictText: String? = when {
-                        hollow && !res.engineeringAcceptance -> stringResource(R.string.slab_verdict_incomplete)
-                        hollow -> stringResource(R.string.slab_verdict_preliminary)
+                        hollow -> null
                         !res.isSafe -> stringResource(R.string.slab_unsafe)
                         !res.serviceabilityAssessed -> null
                         else -> stringResource(R.string.slab_verdict_safe)
                     }
                     val verdictDetail: String? = when {
-                        hollow && !res.engineeringAcceptance -> "INCOMPLETE - not accepted"
-                        hollow -> "PRELIMINARY - computed checks pass, not a full safety verdict"
+                        hollow -> null
                         !res.isSafe -> null
                         !res.serviceabilityAssessed -> null
                         else -> "SAFE - all checks pass (simply supported edges)"

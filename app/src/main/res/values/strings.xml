@@ -3163,10 +3163,7 @@
     <string name="slab_status_declared">declared</string>
     <string name="slab_status_assessed">assessed</string>
     <string name="slab_status_accepted">ACCEPTED</string>
-    <string name="slab_status_not_accepted">NO - qualification incomplete</string>
     <string name="slab_view_detail">Detail</string>
-    <string name="slab_verdict_incomplete">INCOMPLETE</string>
-    <string name="slab_verdict_preliminary">PRELIMINARY</string>
     <string name="slab_verdict_safe">SAFE</string>
     <string name="slab_fcu_cleared">fcu %1$s was cleared: the selected code uses f\'c (cylinder). No cube to cylinder conversion is applied, enter f\'c.</string>
     <string name="slab_fc_cleared">f\'c %1$s was cleared: the selected code uses fcu (cube). No cylinder to cube conversion is applied, enter fcu.</string>

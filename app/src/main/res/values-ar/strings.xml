@@ -3166,10 +3166,7 @@
     <string name="slab_status_declared">مُعلَن</string>
     <string name="slab_status_assessed">تم التقييم</string>
     <string name="slab_status_accepted">مقبول</string>
-    <string name="slab_status_not_accepted">لا - التأهيل غير مكتمل</string>
     <string name="slab_view_detail">تفصيل</string>
-    <string name="slab_verdict_incomplete">غير مكتمل</string>
-    <string name="slab_verdict_preliminary">مبدئي</string>
     <string name="slab_verdict_safe">آمن</string>
     <string name="slab_fcu_cleared">تم مسح fcu %1$s لأن الكود المختار يستخدم f\'c (أسطوانة). لا يوجد تحويل بين المكعب والأسطوانة، أدخل f\'c.</string>
     <string name="slab_fc_cleared">تم مسح f\'c %1$s لأن الكود المختار يستخدم fcu (مكعب). لا يوجد تحويل بين الأسطوانة والمكعب، أدخل fcu.</string>
