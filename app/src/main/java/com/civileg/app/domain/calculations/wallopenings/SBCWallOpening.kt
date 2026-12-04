@@ -4,7 +4,7 @@ import com.civileg.app.domain.calculations.base.WallOpeningDesign
 
 /**
  * Wall opening lintel per SBC 304-CR-2018. All math lives in
- * [AciSbcWallOpeningCore]; this class only binds the SBC printed pages.
+ * [AciSbcWallOpeningCore]; this class only binds the SBC clause references.
  *
  * Shear follows the Saudi text: Vc from the detailed Table 22.5.5.1
  * with the row (c) cap; SBC 22.5.5.1 is quoted as

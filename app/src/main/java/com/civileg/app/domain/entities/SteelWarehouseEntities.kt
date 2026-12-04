@@ -161,10 +161,10 @@ data class BracingPreliminary(
     val lateralLoadPerPanelKn: Double? = null,
     val braceForceKn: Double? = null,
     val stressMpa: Double? = null,
-    /** Result of the AISC 360-10 D2 tension check: "PASS", "FAIL" or null when NOT ASSESSED. */
+    /** Result of the AISC 360-16 D2 tension check: "PASS", "FAIL" or null when NOT ASSESSED. */
     val tensionCheck: String? = null,
     val tensionUtilisation: Double? = null,
-    /** ECP 205 LRFD 2008 Table 2.3 slenderness limit result (ECP selection only), else null. */
+    /** ECP 205 Table 2.3 slenderness limit result (ECP selection only), else null. */
     val slendernessCheck: String? = null,
     val lines: List<String> = emptyList()
 ) : Parcelable

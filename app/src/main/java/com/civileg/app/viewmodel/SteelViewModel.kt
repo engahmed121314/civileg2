@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
+import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.domain.entities.*
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
@@ -323,11 +324,8 @@ class SteelViewModel @Inject constructor(
 
                 // Language fix (2026-08-04): ProfessionalEnglishPdfReporter uses Helvetica (English-only).
                 // Always pass English keys — Arabic keys would appear garbled.
-                val codeName = when (stored.code) {
-                    DesignCode.ACI -> "AISC 360-16"
-                    DesignCode.SBC -> "SBC 306"
-                    else -> "ECP 205-2007"
-                }
+                // One edition string for every steel report, from the code the engine actually ran on.
+                val codeName = SteelCodeEdition.of(stored.code)
 
                 val inputsMap = mapOf(
                     "Section Type" to stored.section.displayName,
@@ -470,7 +468,7 @@ class SteelViewModel @Inject constructor(
                     "Weld Size" to "${size} mm",
                     "Weld Length" to "${length} mm",
                     "Electrode" to electrode.displayName,
-                    "Design Code" to code.name
+                    "Design Code" to SteelCodeEdition.of(code)
                 )
                 val resultsMap = mapOf(
                     "Total Capacity" to "${String.format("%.1f", capacity)} kN",
@@ -481,7 +479,7 @@ class SteelViewModel @Inject constructor(
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة ملحومة",
                     titleEn = "Welded Connection Design Report",
-                    subtitle = "Code: ${code.name}  •  Electrode: ${electrode.displayName}",
+                    subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Electrode: ${electrode.displayName}",
                     designType = "Welded Connection",
                     inputs = inputsMap,
                     results = resultsMap,
@@ -511,7 +509,7 @@ class SteelViewModel @Inject constructor(
                     "Bolt Diameter" to "${dia} mm",
                     "Bolt Grade" to grade.displayName,
                     "Number of Bolts" to "$count",
-                    "Design Code" to code.name
+                    "Design Code" to SteelCodeEdition.of(code)
                 )
                 val resultsMap = mapOf(
                     "Total Capacity" to "${String.format("%.1f", capacity)} kN",
@@ -522,7 +520,7 @@ class SteelViewModel @Inject constructor(
                 val exported = com.civileg.app.utils.ExportManager(context).exportReportAndDxf(
                     titleAr = "تقرير تصميم وصلة مسمارية",
                     titleEn = "Bolted Connection Design Report",
-                    subtitle = "Code: ${code.name}  •  Grade: ${grade.displayName}",
+                    subtitle = "Code: ${SteelCodeEdition.of(code)}  •  Grade: ${grade.displayName}",
                     designType = "Bolted Connection",
                     inputs = inputsMap,
                     results = resultsMap,

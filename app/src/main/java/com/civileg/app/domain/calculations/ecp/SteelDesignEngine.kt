@@ -14,8 +14,8 @@ import kotlin.math.*
 class SteelDesignEngine {
 
     companion object {
-        // معاملات المقاومة حسب ECP 205-LRFD (2008): انحناء 0.85، ضغط 0.80، شد خضوع 0.85 / تمزق 0.70
-        // (وليست قيم AISC 0.90) - المرجع: Khaled/Mahmoud/Salem, Al-Azhar CERM, جدول (5) ص 254
+        // معاملات المقاومة المستخدمة في هذا المحرك: انحناء 0.85، ضغط 0.80، شد خضوع 0.85 / تمزق 0.70
+        // (وليست قيم AISC 0.90). لا نسخة من ECP 205 متاحة للتحقق منها، فهي مثبتة كما هي في هذا الملف
         private const val PHI_BENDING = 0.85      // معامل المقاومة للانحناء - ECP 205-LRFD
         private const val PHI_COMPRESSION = 0.80  // معامل المقاومة للضغط - ECP 205-LRFD
         private const val PHI_SHEAR = 0.9         // معامل المقاومة للقص - لم يرد في المصادر المفتوحة لـ ECP 205؛ محتفظ بقيمة AISC
@@ -129,9 +129,10 @@ class SteelDesignEngine {
         return SteelCheckResult(
             utilizationRatio = ratio,
             isSafe = ratio <= 1.0,
+            // Band words only. "Economic"/"Adequate" were judgements with no source behind them.
             classification = when {
-                ratio < 0.5 -> "Economic"
-                ratio < 0.85 -> "Adequate"
+                ratio < 0.5 -> "Utilisation under 0.50"
+                ratio < 0.85 -> "Utilisation 0.50 to 0.85"
                 ratio <= 1.0 -> "Near Limit"
                 else -> "Unsafe"
             },
@@ -172,7 +173,7 @@ class SteelDesignEngine {
         return SteelCheckResult(
             utilizationRatio = ratio,
             isSafe = ratio <= 1.0,
-            classification = if (ratio < 0.7) "Economic" else "Adequate",
+            classification = if (ratio <= 1.0) "Within limit" else "Exceeds limit",
             details = "φVn = ${"%.1f".format(phiVn)} kN, Aw = ${"%.0f".format(Aw)} mm², h/tw = ${"%.1f".format(hOverTw)}, Cv = ${"%.3f".format(Cv)}"
         )
     }
@@ -180,12 +181,14 @@ class SteelDesignEngine {
     /**
      * فحص الانحراف (الحمولة الحية فقط)
      * δ = 5×w×L⁴ / (384×E×I)
+     * الحد الافتراضي L/360 قيمة افتراضية للتطبيق وليست بنداً من كود: تُعرض بجوار الرقم في التفاصيل،
+     * ويجب تمرير حد الكود عند توفره. لا نسخة كود متاحة لتثبيت حد الانحراف هنا.
      */
     fun checkBeamDeflection(
         w_LL: Double,         // kN/m - الحمل الحي
         span: Double,         // mm - البحر
         section: SectionProperties,
-        maxDeflection: Double = span / 360.0 // mm
+        maxDeflection: Double = span / 360.0 // mm - افتراضي التطبيق L/360، وليس من كود
     ): SteelCheckResult {
         // ── InputGuard (ADR-010) — ECP 205 ──
         InputGuard.positive("span", span)
@@ -199,8 +202,8 @@ class SteelDesignEngine {
         return SteelCheckResult(
             utilizationRatio = ratio,
             isSafe = ratio <= 1.0,
-            classification = if (ratio < 0.7) "Economic" else "Adequate",
-            details = "δ = ${"%.1f".format(delta)} mm, δ_allow = ${"%.1f".format(maxDeflection)} mm"
+            classification = if (ratio <= 1.0) "Within limit" else "Exceeds limit",
+            details = "δ = ${"%.1f".format(delta)} mm, δ_allow = ${"%.1f".format(maxDeflection)} mm (L/360 app default, not a code value)"
         )
     }
 
@@ -266,7 +269,7 @@ class SteelDesignEngine {
         if (lambdaWeb > lambdaRw) {
             codeNotes.add("Slender web: AISC 360-16 F5 adopted basis (ECP 205 text not available) — Mn = Rpg×Fcr×Sx, Rpg=${"%.3f".format(webRpg(section, grade))} (F5-6)")
         } else if (localBucklingCheck.classification.startsWith("Noncompact") || localBucklingCheck.classification.startsWith("Slender")) {
-            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2 printed pp.16.1-49/16.1-50")
+            codeNotes.add("Flexural capacity includes flange local-buckling reduction — AISC 360-16, adopted basis (ECP 205 text not available), F3-1/F3-2")
         }
 
         return BeamDesignResult(
@@ -323,8 +326,8 @@ class SteelDesignEngine {
             utilizationRatio = axialRatio,
             isSafe = axialRatio <= 1.0,
             classification = when {
-                axialRatio < 0.5 -> "Economic"
-                axialRatio < 0.85 -> "Adequate"
+                axialRatio < 0.5 -> "Utilisation under 0.50"
+                axialRatio < 0.85 -> "Utilisation 0.50 to 0.85"
                 axialRatio <= 1.0 -> "Near Limit"
                 else -> "Unsafe"
             },
@@ -397,8 +400,8 @@ class SteelDesignEngine {
             utilizationRatio = interaction,
             isSafe = interaction <= 1.0,
             classification = when {
-                interaction < 0.5 -> "Economic"
-                interaction < 0.85 -> "Adequate"
+                interaction < 0.5 -> "Utilisation under 0.50"
+                interaction < 0.85 -> "Utilisation 0.50 to 0.85"
                 interaction <= 1.0 -> "Near Limit"
                 else -> "Unsafe"
             },
@@ -506,12 +509,12 @@ class SteelDesignEngine {
      * Nominal flexural capacity with local buckling (C-65) and slender-web F5 (C-71).
      * AISC 360-16, adopted basis (ECP 205 text not available; ECP 205 is AISC-based):
      *  Web not slender (λw ≤ 5.70√(E/Fy)):
-     *   compact (Table B4.1b, flange case 10 λp = 0.38√(E/Fy) p.16.1-18, web case 15
-     *    λp = 3.76√(E/Fy) p.16.1-19): Mn = Mp = Fy·Zx (F2-1).
+     *   compact (Table B4.1b, flange case 10 λp = 0.38√(E/Fy), web case 15
+     *    λp = 3.76√(E/Fy)): Mn = Mp = Fy·Zx (F2-1).
      *   noncompact flange (λp < λf ≤ λr = 1.0√(E/Fy)): Mn = Mp − (Mp − 0.7Fy·Sx)·
      *    (λf − λpf)/(λrf − λpf) — F3-1
      *   slender flange: Mn = 0.9·E·kc·Sx/λf², kc = 4/sqrt(h/tw) limited 0.35..0.76 —
-     *    F3-2, printed pp.16.1-49/16.1-50.
+     *    F3-2.
      *  Slender web (λw > 5.70√(E/Fy)): Chapter F5 with Rpg (F5-6):
      *   compact flange: Mn = Rpg·Fy·Sx (F5-1);
      *   noncompact flange: Mn = Rpg·[Fy − 0.3Fy·(λf−λpf)/(λrf−λpf)]·Sx (F5-7/F5-8);
@@ -637,7 +640,7 @@ class SteelDesignEngine {
         return SteelCheckResult(
             utilizationRatio = ratio,
             isSafe = ratio <= 1.0,
-            classification = if (ratio < 0.8) "Economic" else "Optimized",
+            classification = if (ratio <= 1.0) "Within limit" else "Exceeds limit",
             details = "φMn = ${"%.1f".format(designCapacity)} kN.m"
         )
     }
