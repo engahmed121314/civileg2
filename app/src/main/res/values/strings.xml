@@ -2923,6 +2923,7 @@
     <string name="plan2d_pick_new_name">Project name</string>
     <string name="plan2d_pick_create">Create and open</string>
     <string name="plan2d_load_failed">This project\'s saved plan could not be read. Nothing will be saved over it.</string>
+    <string name="plan2d_save_failed">This change could not be saved. The last saved plan is unchanged.</string>
     <string name="plan2d_chip_column">%1$s %2$sx%3$s</string>
     <string name="plan2d_chip_footing">%1$s P=%2$s</string>
     <string name="plan2d_f_b">b mm</string>

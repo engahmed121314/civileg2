@@ -24,7 +24,13 @@ interface Plan2DDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlan(row: Plan2DEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /**
+     * Inserts the element rows of one save. Deliberately not REPLACE: the unique index on
+     * (projectId, kind, markNumber) has to refuse a repeated mark, not let the second row delete the first,
+     * which would reload the plan one element short of what the user placed. [save] is one transaction, so a
+     * refusal rolls back to the plan that was stored before it.
+     */
+    @Insert
     suspend fun insertElements(rows: List<Plan2DElementEntity>)
 
     @Query("DELETE FROM plan_2d_elements WHERE projectId = :projectId")

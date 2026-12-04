@@ -6,6 +6,7 @@ import com.civileg.app.db.Plan2DRepository
 import com.civileg.app.domain.calculations.utils.CalculatorEngine
 import com.civileg.app.domain.plan2d.*
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,10 @@ class Plan2DViewModel @Inject constructor(
     private val _loadError = MutableStateFlow<String?>(null)
     val loadError: StateFlow<String?> = _loadError.asStateFlow()
 
+    /** Set when the last change could not be written; the plan stored before it is still the saved one. */
+    private val _saveError = MutableStateFlow<String?>(null)
+    val saveError: StateFlow<String?> = _saveError.asStateFlow()
+
     private var projectId: Long? = null
     private var writable = false
     private val saveRequests = Channel<PlanState>(Channel.CONFLATED)
@@ -54,7 +59,16 @@ class Plan2DViewModel @Inject constructor(
         viewModelScope.launch {
             for (pending in saveRequests) {
                 val id = projectId ?: continue
-                repository.save(id, pending)
+                try {
+                    repository.save(id, pending)
+                    _saveError.value = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The write was refused and rolled back, so the plan stored before it is untouched.
+                    // Report it instead of crashing, and do not pretend the change was saved.
+                    _saveError.value = e.message ?: e.javaClass.simpleName
+                }
             }
         }
     }

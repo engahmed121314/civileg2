@@ -111,6 +111,27 @@ class Plan2DDaoTest {
     }
 
     @Test
+    fun aRefusedSaveLeavesThePlanStoredBeforeIt() = runBlocking {
+        val projectId = newProject()
+        dao.save(header(projectId), listOf(element(projectId, 1, "COLUMN", 1)))
+
+        var refused = false
+        try {
+            dao.save(
+                header(projectId, nextElementId = 9),
+                listOf(element(projectId, 2, "COLUMN", 1), element(projectId, 3, "COLUMN", 1))
+            )
+        } catch (e: Exception) {
+            refused = true
+        }
+        assertTrue("a save carrying a repeated mark must be refused", refused)
+
+        val stored = dao.load(projectId)!!
+        assertEquals("the refused save must not delete the element already stored", listOf(1), stored.elements.map { it.elementId })
+        assertEquals("the refused save must not leave its header behind", 3, stored.plan.nextElementId)
+    }
+
+    @Test
     fun deletingTheProject_deletesItsPlan() = runBlocking {
         val projectId = newProject()
         dao.save(header(projectId), listOf(element(projectId, 1, "COLUMN", 1)))
