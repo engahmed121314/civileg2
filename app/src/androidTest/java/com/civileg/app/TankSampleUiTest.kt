@@ -55,7 +55,7 @@ class TankSampleUiTest {
             design("1")
             k.expect("1", "Not assessed: outside the sourced scope",
                 "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "10Ø10/m'",
-                "Wall Shear Capacity", "70.32 / 228.26", "0.23 / 0.21",
+                "Wall Shear", "70.32 / 228.26", "0.23 / 0.21",
                 "Tank calculation steps", "23.275 m³", "2793.0 kg")
             k.export("1-ecp-ground", k.L("PDF Report"))
             exportDxf("1-ecp-ground")
@@ -82,13 +82,13 @@ class TankSampleUiTest {
             k.expect("3", "Not assessed: outside the sourced scope",
                 "300 mm", "450 mm", "31.4 kN/m²", "9Ø14",
                 "Base One-Way Shear", "78.38 / 280.49")
-            k.expectAbsent("3", "Wall Shear Capacity")
+            k.expectAbsent("3", "Wall Shear")
         }
         k.step("4-ecp-underground") {
             k.tapClickable(k.L("Underground Tank"))
             design("4")
             k.expect("4", "Not assessed: outside the sourced scope",
-                "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "Wall Shear Capacity")
+                "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "Wall Shear")
             k.expectAbsent("4", "Uplift Safety Factor")
         }
         k.step("5-stale-clear") {
