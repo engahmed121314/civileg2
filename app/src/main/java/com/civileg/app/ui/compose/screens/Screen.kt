@@ -70,4 +70,14 @@ sealed class AppScreen(val route: String, val titleResId: Int, val iconRes: Int)
     // Structural Analysis — Wall Openings & Soil-Structure
     object WallOpening : AppScreen("wall_opening", R.string.home_wall_opening, R.drawable.ic_wall_opening)
     object SoilStructure : AppScreen("soil_structure", R.string.home_soil_structure, R.drawable.ic_footing)
+
+    // Site calculators, reached from the Toolbox hub
+    object RebarSubstitution : AppScreen("rebar_substitution", R.string.qt_tool_rebar_substitution_title, R.drawable.ic_calculator)
+    object ConcreteBatch : AppScreen("concrete_batch", R.string.qt_tool_concrete_batch_title, R.drawable.ic_calculator)
+    object PreDimension : AppScreen("pre_dimension", R.string.qt_tool_pre_dimension_title, R.drawable.ic_calculator)
+    object SlopeLevel : AppScreen("slope_level", R.string.qt_tool_slope_level_title, R.drawable.ic_tools)
+    object Earthwork : AppScreen("earthwork", R.string.qt_tool_earthwork_title, R.drawable.ic_tools)
+    object Formwork : AppScreen("formwork", R.string.qt_tool_formwork_title, R.drawable.ic_tools)
+    object Masonry : AppScreen("masonry", R.string.qt_tool_masonry_title, R.drawable.ic_tools)
+    object PlasterPaint : AppScreen("plaster_paint", R.string.qt_tool_plaster_paint_title, R.drawable.ic_tools)
 }

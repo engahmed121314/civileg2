@@ -3553,4 +3553,22 @@
     <string name="site_n_fill">الأرض أقل من منسوب التأسيس في جزء من المساحة: %1$s م٣ ردم لا يُحسب ضمن الردم.</string>
     <!-- The footing sheet needs the inputs the design was calculated from; a design opened from storage carries none. -->
     <string name="footing_drawing_needs_solved_inputs">لم يُرسم الشكل: يحتاج الرسم إلى المدخلات التي حُسب عليها التصميم، وهذا التصميم مفتوح بدونها. أعد الحساب ليُرسم.</string>
+    <string name="qt_tool_rebar_substitution_title">استبدال الحديد</string>
+    <string name="qt_tool_rebar_substitution_sub">عدد الأسياخ المكافئ لقطر جديد</string>
+    <string name="qt_tool_concrete_batch_title">خلطة الخرسانة</string>
+    <string name="qt_tool_concrete_batch_sub">أسمنت ورمل وزلط ومياه لحجم الصب</string>
+    <string name="qt_tool_pre_dimension_title">الأبعاد المبدئية</string>
+    <string name="qt_tool_pre_dimension_sub">تقدير أولي لأبعاد العناصر</string>
+    <string name="qt_tool_slope_level_title">الميول والمناسيب</string>
+    <string name="qt_tool_slope_level_sub">الميل والانحدار والمناسيب</string>
+    <string name="qt_tool_earthwork_title">الحفر والردم</string>
+    <string name="qt_tool_earthwork_sub">كميات الحفر والردم</string>
+    <string name="qt_tool_formwork_title">الشدات</string>
+    <string name="qt_tool_formwork_sub">مساحات وكميات الشدات</string>
+    <string name="qt_tool_masonry_title">المباني</string>
+    <string name="qt_tool_masonry_sub">كميات الطوب والمونة للحائط</string>
+    <string name="qt_tool_plaster_paint_title">المحارة والدهان</string>
+    <string name="qt_tool_plaster_paint_sub">كميات المحارة والدهان</string>
+    <string name="qt_group_design_title">حاسبات التصميم السريع</string>
+    <string name="qt_group_site_title">حاسبات الموقع والكميات</string>
 </resources>
