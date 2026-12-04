@@ -57,11 +57,12 @@ data class EarthworksResult(
 
 enum class FailCode {
     FOOTPRINT_NOT_POSITIVE, WORKING_SPACE_NEGATIVE, SLOPE_NEGATIVE, CELL_NOT_POSITIVE, SWELL_NEGATIVE,
-    RATIO_BELOW_ONE, STRUCTURE_NEGATIVE, TOO_MANY_CELLS, GROUND_UNKNOWN_AT, GROUND_UNKNOWN_EDGES, GROUND_UNKNOWN_CORNERS
+    RATIO_BELOW_ONE, STRUCTURE_NEGATIVE, TOO_MANY_CELLS, GROUND_UNKNOWN_AT, GROUND_UNKNOWN_EDGES, GROUND_UNKNOWN_CORNERS,
+    DEPTH_NOT_POSITIVE, POLYGON_NOT_CONVEX
 }
 
 /** A note about how the result was reached. Text lives in string resources, not here. */
-enum class NoteCode { CELLS, SLOPE_METHOD, FILL_BELOW_FORMATION }
+enum class NoteCode { CELLS, SLOPE_METHOD, FILL_BELOW_FORMATION, POLYGON_METHOD }
 data class EarthworksNote(val code: NoteCode, val a: Double = 0.0, val b: Double = 0.0, val c: Double = 0.0)
 
 sealed class EarthworksOutcome {
@@ -188,6 +189,66 @@ object EarthworksEngine {
                 backfillLooseM3 = backfillLoose,
                 surplusLooseM3 = surplus,
                 notes = notes
+            )
+        )
+    }
+
+    /**
+     * Level ground, any CONVEX land polygon (a traced boundary). The excavation bottom is the polygon grown by the working
+     * space r with mitred corners; the side slope m (horizontal per 1 vertical) rises from that bottom to ground over depth d.
+     * Closed form for a convex polygon of area A, perimeter P and exterior turning angles t_i, with S = sum tan(t_i / 2):
+     *   bottom area  = A + P r + r^2 S
+     *   bottom perim = P + 2 r S
+     *   cut          = bottom area * d
+     *   slope wedges = 0.5 m d^2 * bottom perim + S m^2 d^3 / 3
+     * For a rectangle (S = 4) this is exactly the frustum formula the grid method gives. A concave polygon is refused,
+     * because the mitred offset formula does not hold there.
+     */
+    fun computeFlatConvex(
+        land: LandModel, depth: Double, workingSpace: Double, sideSlopeHPerV: Double,
+        swellFraction: Double?, looseToCompactedRatio: Double?, structureInExcavationM3: Double?
+    ): EarthworksOutcome {
+        if (!(depth > 0.0)) return EarthworksOutcome.Failed(FailCode.DEPTH_NOT_POSITIVE)
+        if (!(workingSpace >= 0.0)) return EarthworksOutcome.Failed(FailCode.WORKING_SPACE_NEGATIVE)
+        if (!(sideSlopeHPerV >= 0.0)) return EarthworksOutcome.Failed(FailCode.SLOPE_NEGATIVE)
+        if (swellFraction != null && !(swellFraction >= 0.0)) return EarthworksOutcome.Failed(FailCode.SWELL_NEGATIVE)
+        if (looseToCompactedRatio != null && !(looseToCompactedRatio >= 1.0)) return EarthworksOutcome.Failed(FailCode.RATIO_BELOW_ONE)
+        if (structureInExcavationM3 != null && !(structureInExcavationM3 >= 0.0)) return EarthworksOutcome.Failed(FailCode.STRUCTURE_NEGATIVE)
+        val pts = land.boundary
+        if (pts.size < 3 || !(land.areaM2 > 0.0)) return EarthworksOutcome.Failed(FailCode.FOOTPRINT_NOT_POSITIVE)
+        var signed = 0.0
+        for (i in pts.indices) { val a = pts[i]; val b = pts[(i + 1) % pts.size]; signed += a.x * b.y - b.x * a.y }
+        val orient = if (signed > 0) 1.0 else -1.0
+        var s = 0.0
+        for (i in pts.indices) {
+            val a = pts[(i + pts.size - 1) % pts.size]; val b = pts[i]; val c = pts[(i + 1) % pts.size]
+            val ux = b.x - a.x; val uy = b.y - a.y; val vx = c.x - b.x; val vy = c.y - b.y
+            val cross = ux * vy - uy * vx
+            val dot = ux * vx + uy * vy
+            if (cross * orient < -1e-9 * (Math.hypot(ux, uy) * Math.hypot(vx, vy) + 1e-12)) {
+                return EarthworksOutcome.Failed(FailCode.POLYGON_NOT_CONVEX)
+            }
+            s += Math.tan(Math.atan2(Math.abs(cross), dot) / 2.0)
+        }
+        val r = workingSpace; val m = sideSlopeHPerV; val d = depth
+        val bottomArea = land.areaM2 + land.perimeterM * r + r * r * s
+        val bottomPerimeter = land.perimeterM + 2 * r * s
+        val cut = bottomArea * d
+        val wedges = 0.5 * m * d * d * bottomPerimeter + s * m * m * d * d * d / 3.0
+        val total = cut + wedges
+        val loose = if (swellFraction != null) total * (1 + swellFraction) else null
+        val backfillCompacted = if (structureInExcavationM3 != null) max(0.0, total - structureInExcavationM3) else null
+        val backfillLoose = if (backfillCompacted != null && looseToCompactedRatio != null) backfillCompacted * looseToCompactedRatio else null
+        val surplus = if (loose != null && backfillLoose != null) loose - backfillLoose else null
+        val notes = ArrayList<EarthworksNote>()
+        notes.add(EarthworksNote(NoteCode.POLYGON_METHOD))
+        if (m > 0.0) notes.add(EarthworksNote(NoteCode.SLOPE_METHOD))
+        return EarthworksOutcome.Ok(
+            EarthworksResult(
+                excavationPlanAreaM2 = bottomArea, cutUnderFormationPlanM3 = cut, sideSlopeWedgesM3 = wedges,
+                totalExcavationBankM3 = total, fillToFormationM3 = 0.0, minDepthM = d, maxDepthM = d, averageDepthM = d,
+                cellCount = 0, looseExcavationM3 = loose, backfillCompactedM3 = backfillCompacted,
+                backfillLooseM3 = backfillLoose, surplusLooseM3 = surplus, notes = notes
             )
         )
     }
