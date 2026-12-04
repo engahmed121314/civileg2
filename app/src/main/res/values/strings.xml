@@ -2679,7 +2679,6 @@
     <string name="note_col_rho_min_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (a): ρmin = 0.80% of the required area, not below 0.60% of the actual area (applied to the gross area)</string>
     <string name="note_col_rho_max_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (b): ρmax = 4% middle, 5% edge, 6% corner columns (8% only at laps)</string>
     <string name="note_col_ties_ref" formatted="false">ECP 203-2025 Sec. 6-4-7 (g, h): tie spacing ≤ min(15 x smallest bar dia, 200 mm); tie dia ≥ max(8 mm, 1/4 largest bar dia)</string>
-    <string name="note_col_cover_ref">ECP 203: Section 4-1-4 (Cover ≥ 40mm) (clause not verified)</string>
     <string name="bx_steel_rough" formatted="false">Reinforcement steel (rough estimate, not for procurement: no hooks, anchorage, laps or bends; uniform stirrups; full-span top steel)</string>
     <string name="bx_steel" formatted="false">Reinforcement steel</string>
     <string name="bx_blinding" formatted="false">Blinding concrete</string>

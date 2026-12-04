@@ -30,7 +30,6 @@ private val noteRules: List<NoteRule> = listOf(
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(a\), p\.6-55: .*$"""), R.string.note_col_rho_min_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(b\), p\.6-55: .*$"""), R.string.note_col_rho_max_ref),
     NoteRule(Regex("""^ECP 203-2025 Sec\. 6-4-7 \(g, h\), p\.6-55: .*$"""), R.string.note_col_ties_ref),
-    NoteRule(Regex("""^ECP 203: Section 4-1-4 \(Cover ≥ 40mm\) \(clause not verified\)$"""), R.string.note_col_cover_ref)
 )
 
 /**
