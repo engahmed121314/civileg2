@@ -130,15 +130,11 @@ class SBCShearWall : ShearWallDesign {
             vertRebar.providedArea, vertRebar.requiredArea
         ))
 
-        // ── 4. Shear design (SBC with φ = 0.75) ────────────────────
-        val (VcNominal, Vs) = calculateShearStrength(input)
-        val phiVn = PHI_SHEAR * (VcNominal + Vs)
-        val shearOk = input.shearForce <= phiVn
-        val shearUtilRatio = if (phiVn > 0) input.shearForce / phiVn else 2.0
-        codeNotes.add(String.format(
-            "Vc = %.1f kN, Vs = %.1f kN, φVn = %.1f kN (Vu = %.1f kN)",
-            VcNominal, Vs, phiVn, input.shearForce
-        ))
+        // ── 4. Shear design ────────────────────────────────────────
+        // No kN shear capacity is reported from this helper. It applies the ch.22 member shear equation
+        // to a wall, whose in-plane rule is 11.5.4 with Table 11.5.4.6; the reported fields are therefore
+        // not assessed. The sourced in-plane path is sbcWallShear below, and its row is what the page shows.
+        val (VcNominal, _) = calculateShearStrength(input)
 
         // Horizontal reinforcement
         // Sourced in-plane shear (SBC 304-CR-18 11.5.4 / 18.10.4). Replaces the former Shear row.
@@ -185,8 +181,9 @@ class SBCShearWall : ShearWallDesign {
 
         // Coupling beam and slenderness H/t: no SBC 304 source implemented, rows removed (see unassessed).
         val couplingResult: CouplingBeamResult? = null
-        val slenderOk = true
-        val slendernessRatio = 0.0
+        // No slenderness is assessed here, so no pass is claimed and no ratio is reported.
+        val slenderOk = false
+        val slendernessRatio = Double.NaN
 
         // ── 8. Quantities per story ────────────────────────────────
         val concreteVolPerStory = Lw * bw * input.wallHeight / 1e9
@@ -207,8 +204,9 @@ class SBCShearWall : ShearWallDesign {
             flexuralOk = flexOk, momentCapacity = phiMn, axialCapacity = phiPn,
             compressionDepth = a, neutralAxisDepth = c, verticalReinforcement = vertRebar,
             boundaryElementType = BoundaryElementType.NONE, boundaryElementReinforcement = null,
-            shearOk = shearOk, shearCapacity = phiVn,
-            concreteShearCapacity = PHI_SHEAR * VcNominal, steelShearCapacity = PHI_SHEAR * Vs,
+            shearOk = sbcShear?.check?.isSafe ?: false,
+            shearCapacity = Double.NaN,
+            concreteShearCapacity = Double.NaN, steelShearCapacity = Double.NaN,
             horizontalReinforcement = horzRebar,
             slendernessOk = slenderOk, slendernessRatio = slendernessRatio,
             couplingBeamResult = couplingResult,
@@ -491,7 +489,7 @@ class SBCShearWall : ShearWallDesign {
         val Mn = (AsProvided * fsDesign * leverArm + PuN * (d - Lw / 2.0)) / 1e6
 
         // Nominal axial capacity Pn (before φ)
-        // Eq 22.4.2.2 (printed pp.172-173): Po = 0.85.f'c.(Ag - Ast) + fy.Ast - the 0.85 belongs
+        // Eq 22.4.2.2: Po = 0.85.f'c.(Ag - Ast) + fy.Ast - the 0.85 belongs
         // to the concrete term only and f'c is the cylinder strength; fcDesign = 0.85.f'c above.
         val totalAs = AsProvided + AsCompProvided + distAsPerMeter * Lw / 1000.0
         val AstCapped = totalAs.coerceAtMost(Ag * 0.08)
@@ -545,7 +543,7 @@ class SBCShearWall : ShearWallDesign {
         // Steel shear required (against nominal, φ applied separately)
         val VcFactored = PHI_SHEAR * Vc
         val VsRequired = max(0.0, Vu - VcFactored)
-        // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1، ص 167-168)
+        // SBC 304 لا يستخدم معاملات تخفيض للمواد (γc/γs)؛ معامل المقاومة φ وحده (جدول 21.2.1)
         val fyvDesign = fyv
 
         // Select horizontal reinforcement

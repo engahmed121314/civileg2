@@ -10,8 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Hand calcs (ECP 203-2025): ductile 6-8-3-3-1/2 printed (0.25 %, bars >= 10, s <= 200);
- * ordinary Table 6-14 printed (fy >= 350: 0.45 %), 6-5-2-2-1 (s <= 250), 6-5-2-2-2 (horizontal).
+ * Hand calcs (ECP 203-2025): ductile 6-8-3-3-1/2 (0.25 %, bars >= 10, s <= 200);
+ * ordinary Table 6-14 (fy >= 350: 0.45 %), 6-5-2-2-1 (s <= 250), 6-5-2-2-2 (horizontal).
  */
 class ShearWallLayoutTest {
     private val engine = ECPShearWall()

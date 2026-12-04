@@ -57,7 +57,8 @@ class SBCShearWallTest {
         assertNotNull(result)
         assertTrue("Moment capacity > 0", result.momentCapacity > 0)
         assertTrue("Axial capacity > 0", result.axialCapacity > 0)
-        assertTrue("Shear capacity > 0", result.shearCapacity > 0)
+        // The reported kN capacity is not assessed; the sourced row comes from 11.5.4 (see sbcWallShear).
+        assertTrue("Shear capacity is not assessed", result.shearCapacity.isNaN())
     }
 
     @Test

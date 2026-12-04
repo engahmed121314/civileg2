@@ -7,7 +7,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Unit tests for ECPShearWall — ECP 203-2020 / ECP 201 shear wall design engine.
+ * Unit tests for ECPShearWall — ECP 203-2025 shear wall design engine.
  * Covers flexural design, shear design, boundary elements, slenderness,
  * InputGuard validation, and edge cases.
  */
@@ -68,9 +68,12 @@ class ECPShearWallTest {
     }
 
     @Test
-    fun `designWall_shearCapacityIsPositive`() {
+    fun `designWall_shearCapacityIsNotAssessed`() {
         val result = wall.designWall(defaultInput())
-        assertTrue("Shear capacity > 0", result.shearCapacity > 0)
+        // No sourced kN wall-shear rule exists: the fields are reported as not assessed, not as a value.
+        assertTrue("kN shear capacity is not claimed", result.shearCapacity.isNaN())
+        assertTrue("Concrete shear capacity is not claimed", result.concreteShearCapacity.isNaN())
+        assertTrue("Steel shear capacity is not claimed", result.steelShearCapacity.isNaN())
     }
 
     @Test
@@ -109,10 +112,12 @@ class ECPShearWallTest {
 
     @Test
     fun `designWall_slendernessRatioIsPositive`() {
-        // hu/bw = 3000/300 = 10.0; without hu the ratio is 0.0 by design (not assessed)
+        // hu/bw = 3000/300 = 10.0; without hu nothing is assessed, so the ratio is NaN and no pass is claimed
         val result = wall.designWall(defaultInput(clearHeight = 3000.0))
         assertEquals(10.0, result.slendernessRatio, 1e-9)
-        assertEquals(0.0, wall.designWall(defaultInput()).slendernessRatio, 0.0)
+        val noHu = wall.designWall(defaultInput())
+        assertTrue("Missing clear height reports no ratio", noHu.slendernessRatio.isNaN())
+        assertFalse("Missing clear height is not a pass", noHu.slendernessOk)
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -224,20 +229,6 @@ class ECPShearWallTest {
         val result = wall.designCouplingBeam(defaultInput())
         // No coupling beam dimensions set → should return null
         assertNull(result)
-    }
-
-    @Test
-    fun `designCouplingBeam_withDimensions_producesResult`() {
-        val input = defaultInput(wallType = WallType.COUPLED).copy(
-            couplingBeamLength = 2000.0,
-            couplingBeamHeight = 600.0,
-            couplingBeamClearSpan = 1500.0
-        )
-        val result = wall.designCouplingBeam(input)
-        // May or may not return a result depending on internal logic
-        if (result != null) {
-            assertTrue("Coupling beam bars should be positive if present", result.diagonalBars >= 0)
-        }
     }
 
     // ═══════════════════════════════════════════════════════════════

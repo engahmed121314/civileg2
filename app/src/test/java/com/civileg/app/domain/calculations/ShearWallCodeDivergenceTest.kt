@@ -56,9 +56,12 @@ class ShearWallCodeDivergenceTest {
         assertTrue("ACI moment capacity > 0", aciRes.momentCapacity > 0)
         assertTrue("SBC moment capacity > 0", sbcRes.momentCapacity > 0)
 
-        assertTrue("ECP shear capacity > 0", ecpRes.shearCapacity > 0)
-        assertTrue("ACI shear capacity > 0", aciRes.shearCapacity > 0)
-        assertTrue("SBC shear capacity > 0", sbcRes.shearCapacity > 0)
+        // No code reports a kN wall-shear capacity: ECP has no sourced kN rule (Eq 6-65 is a stress
+        // check), and ACI holds no text of its own. The shear rows each page shows come from the
+        // clauses their engines cite, not from these fields.
+        assertTrue("ECP shear capacity is not assessed", ecpRes.shearCapacity.isNaN())
+        assertTrue("ACI shear capacity is not assessed", aciRes.shearCapacity.isNaN())
+        assertTrue("SBC shear capacity is not assessed", sbcRes.shearCapacity.isNaN())
     }
 
     @Test
@@ -68,11 +71,11 @@ class ShearWallCodeDivergenceTest {
         val aciRes = aciWall.designWall(input)
         val sbcRes = sbcWall.designWall(input)
 
-        // All shear capacities should be positive and order of magnitude consistent
-        val maxCap = maxOf(ecpRes.shearCapacity, aciRes.shearCapacity, sbcRes.shearCapacity)
-        val minCap = minOf(ecpRes.shearCapacity, aciRes.shearCapacity, sbcRes.shearCapacity)
-
-        assertTrue("Shear capacity ratio should be reasonable (< 2.5x)", maxCap / minCap < 2.5)
+        // No code reports an assessed kN capacity, so the count of assessed values must be zero.
+        // If an engine starts reporting one, this fails rather than silently changing the comparison.
+        val assessed = listOf(ecpRes.shearCapacity, aciRes.shearCapacity, sbcRes.shearCapacity)
+            .filter { it.isFinite() }
+        assertEquals("No code reports an assessed kN shear capacity", 0, assessed.size)
     }
 
     @Test
