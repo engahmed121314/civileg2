@@ -51,7 +51,15 @@ data class PileDesignResult(
     val utilizationRatio: Double,
     val warnings: List<String> = emptyList(),
     val codeNotes: List<String> = emptyList(),
-    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList()
+    val calculationSteps: List<com.civileg.app.domain.entities.CalculationStep> = emptyList(),
+    /** True: the BOQ steel weight is the sum of the designed pile longitudinal bars and designed cap bars, not a ratio estimate. */
+    val steelIsDesigned: Boolean = false,
+    // MS-1: the pile the elastic distribution governs on - named so the reader can see the edge
+    // pile is the one being checked. upliftPileLoadKn is 0 when no pile is in tension.
+    val governingPileLabel: String = "",
+    val governingPileLoadKn: Double = 0.0,
+    val governingPileUtilisation: Double = 0.0,
+    val upliftPileLoadKn: Double = 0.0
 )
 // PILE-02: the PRELIMINARY/NOT ASSESSED qualification model is removed. Every listed check has a cited
 // method (concrete code, the design reference, FHWA GEC-9/10/12, the open foundation text); a missing

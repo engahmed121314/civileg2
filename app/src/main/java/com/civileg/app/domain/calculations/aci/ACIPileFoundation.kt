@@ -149,8 +149,22 @@ class ACIPileFoundation : PileFoundationDesign {
             ))
         }
 
+        // MS-1: the elastic distribution feeds every pile-level check, not only the cap. Service
+        // loads (the axial check compares to the ALLOWABLE capacity), moment and eccentricity included:
+        // R = P/n + Mx.y/Sum(y^2) + My.x/Sum(x^2), the same expression the cap uses at factored loads.
+        val pileLayout = PileCapStatics.layout(input.numberOfPiles, input.pileDiameter * input.spacing, input.pileGroupPattern)
+        val serviceMx = input.momentLoad + input.axialLoad * input.eccentricityY
+        val serviceMy = input.axialLoad * input.eccentricityX
+        val pileLoads = PileCapStatics.pileLoads(pileLayout, input.axialLoad, serviceMx, serviceMy)
+        val govPile = pileLoads.maxIndex
+        val govPileLoad = pileLoads.maxLoad
+        val minPileLoad = pileLoads.minLoad
+        val loadPerPileDisplay = input.axialLoad / input.numberOfPiles  // display only; never the verdict number
+
         // ── 6. Pile structural reinforcement ──────────────────────
-        val pileReinf = designPileReinforcement(input, input.axialLoad, input.momentLoad)
+        // MS-1: the shaft steel is designed for the governing pile (edge load + dragload, per-pile
+        // moment), not the group total the old call passed.
+        val pileReinf = designPileReinforcement(input, govPileLoad + negSkinFriction, input.momentLoad / input.numberOfPiles)
         codeNotes.add(String.format("Pile reinforcement (ACI 10.6): %s", pileReinf.barString))
         if (!pileReinf.isSafe) {
             warnings.add("Pile structural capacity insufficient — increase diameter or reinforcement")
@@ -188,12 +202,19 @@ class ACIPileFoundation : PileFoundationDesign {
         // so a cap that was 2x or 20x overstressed both read 200%. Every ratio below is demand/capacity for
         // one pile, the dragload is added to the per-pile load, and the utilisation is the largest named
         // ratio with no clamp.
-        val loadPerPile = input.axialLoad / input.numberOfPiles
+        val loadPerPile = loadPerPileDisplay
         // PILE-02: the allowable per pile is the group capacity over the pile count, so the block-failure
         // limit (inside groupResult.groupCapacity) governs the axial check when it is the smaller value.
         val allowablePerPile = groupResult.groupCapacity / input.numberOfPiles
-        val axialDemandPerPile = loadPerPile + negSkinFriction
+        val axialDemandPerPile = govPileLoad + negSkinFriction
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        // MS-1: a pile the distribution puts in tension is checked against the shaft-only allowable
+        // (no end bearing in tension; the same shaft model the compression capacity uses).
+        val allowableUpliftPerPile = capacity.shaftResistance / input.effectiveSafetyFactor
+        val upliftUtil = if (minPileLoad < 0.0 && allowableUpliftPerPile > 0.0) -minPileLoad / allowableUpliftPerPile else 0.0
+        if (minPileLoad < 0.0) warnings.add(
+            "Pile ${pileLoads.minIndex + 1} is in tension under the applied moment: uplift demand %.1f kN against the shaft-only allowable %.1f kN (no end bearing in tension)".format(-minPileLoad, allowableUpliftPerPile)
+        )
         // PILE-CONC-1: the design reference, Qall(pile) = A_pile x F_co, F_co 4.0 N/mm2 (lower bound of 4.0 to 5.0)
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val axialOk = axialUtil <= 1.0
@@ -216,7 +237,8 @@ class ACIPileFoundation : PileFoundationDesign {
             capResult.beamShearStress / capResult.beamShearCapacity
         val steelUtil = if (pileReinf.isSafe) 0.0 else 1.0
         val governingCheck = listOf(
-            "axial capacity (load + dragload)" to axialUtil,
+            "axial capacity (governing pile + dragload)" to axialUtil,
+            "pile uplift (tension)" to upliftUtil,
             "settlement" to settlementUtil,
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
@@ -224,7 +246,12 @@ class ACIPileFoundation : PileFoundationDesign {
             "pile longitudinal steel" to steelUtil,
             "pile concrete working stress" to concreteUtil
         ).maxByOrNull { it.second }?.first ?: "none"
-        val maxUtil = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
+        val maxUtil = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtilRatio, steelUtil, concreteUtil)
+        codeNotes.add(
+            "Governing pile (MS-1): pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m carries %.1f kN under the elastic distribution at service loads (moment and eccentricity included); the axial check, the concrete working-stress check and the shaft steel use this pile, not the average %.1f kN".format(
+                pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0, govPileLoad, loadPerPile
+            )
+        )
         // ACI 318-14 22.6.5 (punching) and 22.5.5 (one-way): cap checks are checks like the rest.
         // PILE-02: spacing below the printed minimum keeps the page out of SAFE (the warning text stays).
         val overallSafe = axialOk && lateralOk && (!settlement.computed || settlement.isOk) && pileReinf.isSafe &&
@@ -240,8 +267,8 @@ class ACIPileFoundation : PileFoundationDesign {
             axialDemandPerPile, loadPerPile, negSkinFriction, allowablePerPile
         ))
         codeNotes.add(String.format(java.util.Locale.US,
-            "Utilisation %.3f (demand/capacity, one pile): governing check %s; design axial %.1f kN = load %.1f + dragload %.1f kN per pile",
-            maxUtil, governingCheck, axialDemandPerPile, loadPerPile, negSkinFriction))
+            "Utilisation %.3f (demand/capacity, one pile): governing check %s; design axial %.1f kN = governing pile load %.1f + dragload %.1f kN per pile (average %.1f kN shown for reference)",
+            maxUtil, governingCheck, axialDemandPerPile, govPileLoad, negSkinFriction, loadPerPile))
         if (settlement.computed && !settlement.isOk) warnings.add("Settlement exceeds the entered allowable settlement")
 
         return PileDesignResult(
@@ -266,6 +293,10 @@ class ACIPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinf,
             isSafe = overallSafe,
             utilizationRatio = maxUtil,
+            governingPileLabel = "pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m".format(pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0),
+            governingPileLoadKn = govPileLoad,
+            governingPileUtilisation = axialUtil,
+            upliftPileLoadKn = if (minPileLoad < 0.0) minPileLoad else 0.0,
             warnings = warnings,
             codeNotes = codeNotes
         )

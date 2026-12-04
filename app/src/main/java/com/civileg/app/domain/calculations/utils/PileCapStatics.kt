@@ -157,6 +157,25 @@ object PileCapStatics {
 
     fun hasUplift(r: List<Double>) = r.any { it < -1e-9 }
 
+    /**
+     * MS-1: the elastic per-pile load distribution at SERVICE loads, R = P/n + Mx.y/Sum(y^2) +
+     * My.x/Sum(x^2) (the same expression the cap uses at factored loads), with the governing
+     * compression pile and the most-tension pile named by index into the layout order.
+     */
+    data class PileLoads(val loads: List<Double>, val maxIndex: Int, val minIndex: Int) {
+        val maxLoad: Double get() = loads[maxIndex]
+        val minLoad: Double get() = loads[minIndex]
+    }
+
+    fun pileLoads(l: Layout, p: Double, mx: Double, my: Double): PileLoads {
+        val r = reactions(l, p, mx, my)
+        return PileLoads(
+            r,
+            r.indices.maxByOrNull { r[it] } ?: 0,
+            r.indices.minByOrNull { r[it] } ?: 0
+        )
+    }
+
     /** Governing punching check of a pile through the cap (the pile pushes up through the cap, reaction = Vu). */
     data class PilePunch(
         val pileIndex: Int, val sidesCut: Int, val perimeterMm: Double,

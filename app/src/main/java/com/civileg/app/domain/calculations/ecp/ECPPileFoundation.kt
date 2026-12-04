@@ -146,9 +146,24 @@ class ECPPileFoundation : PileFoundationDesign {
         // PILE-UTIL-1: calculateNegativeSkinFriction returns the dragload of ONE pile, so it is added per pile.
         // The old (axialLoad + negFriction) / numberOfPiles added a per-pile force to the group total and then
         // divided by n, understating the design axial force by (n - 1) x negFriction.
-        val loadPerPile = input.axialLoad / input.numberOfPiles
-        val maxAxialOnPile = loadPerPile + negFriction
+        // MS-1: the elastic distribution feeds every pile-level check, not only the cap. Service loads
+        // (the axial check compares to the ALLOWABLE capacity), moment and eccentricity included:
+        // R = P/n + Mx.y/Sum(y^2) + My.x/Sum(x^2), the same expression the cap uses at factored loads.
+        val pileLayout = PileCapStatics.layout(input.numberOfPiles, input.pileDiameter * input.spacing, input.pileGroupPattern)
+        val serviceMx = input.momentLoad + input.axialLoad * input.eccentricityY
+        val serviceMy = input.axialLoad * input.eccentricityX
+        val pileLoads = PileCapStatics.pileLoads(pileLayout, input.axialLoad, serviceMx, serviceMy)
+        val govPile = pileLoads.maxIndex
+        val govPileLoad = pileLoads.maxLoad
+        val minPileLoad = pileLoads.minLoad
+        val loadPerPile = input.axialLoad / input.numberOfPiles  // display only; never the verdict number
+        val maxAxialOnPile = govPileLoad + negFriction
         val pileReinforcement = designPileReinforcement(input, maxAxialOnPile, maxMomentOnPile)
+        codeNotes.add(
+            "Governing pile (MS-1): pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m carries %.1f kN under the elastic distribution at service loads (moment and eccentricity included); the axial check, the concrete working-stress check and the shaft steel use this pile, not the average %.1f kN".format(
+                pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0, govPileLoad, loadPerPile
+            )
+        )
         // The 0.5% floor is an app value (no ECP 203-2025 clause; the design-reference value is not
         // in the scan): when it governs, the page says so instead of reading like a code minimum.
         if (pileReinforcement.minRatioApplied) codeNotes.add(
@@ -191,8 +206,15 @@ class ECPPileFoundation : PileFoundationDesign {
         // PILE-02: the allowable per pile is the group capacity over the pile count, so the block-failure
         // limit (inside groupResult.groupCapacity) governs the axial check when it is the smaller value.
         val allowablePerPile = groupResult.groupCapacity / input.numberOfPiles
-        val axialDemandPerPile = loadPerPile + negFriction
+        val axialDemandPerPile = maxAxialOnPile
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        // MS-1: a pile the distribution puts in tension is checked against the shaft-only allowable
+        // (no end bearing in tension; the same shaft model the compression capacity uses).
+        val allowableUpliftPerPile = capacityResult.shaftResistance / input.effectiveSafetyFactor
+        val upliftUtil = if (minPileLoad < 0.0 && allowableUpliftPerPile > 0.0) -minPileLoad / allowableUpliftPerPile else 0.0
+        if (minPileLoad < 0.0) warnings.add(
+            "Pile ${pileLoads.minIndex + 1} is in tension under the applied moment: uplift demand %.1f kN against the shaft-only allowable %.1f kN (no end bearing in tension)".format(-minPileLoad, allowableUpliftPerPile)
+        )
         // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
         val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
         warnings.addAll(inputPrompts)
@@ -221,9 +243,9 @@ class ECPPileFoundation : PileFoundationDesign {
             "Pile longitudinal steel: the demand is %.0f mm2 (%.2f%% of the gross section) against the maximum ratio of %.1f%%; the pile cannot be reinforced within the limit, increase the pile diameter or the concrete strength".format(
                 pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0)
         )
-        codeNotes.add("Pile longitudinal ratio limits: 0.6%% minimum and 4.0%% maximum of the gross section are the app's rules borrowed from the column limits (ECP 203-2025 6-4-7 (a), (b)); the code gives no pile percentage. The shaft is designed for the bending moment of %.1f kN.m, taken as the larger of the entered moment per pile and the maximum bending moment of the lateral-capacity model at its ULTIMATE lateral capacity (not the entered lateral load)".format(maxMomentOnPile))
+        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m, taken as the larger of the entered moment per pile and the maximum bending moment of the lateral-capacity model at its ULTIMATE lateral capacity (not the entered lateral load)".format(maxMomentOnPile))
 
-        val utilizationRatio = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
+        val utilizationRatio = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
         // printed minimum (pileSpacingBlocksSafety) for SAFE; anything else is NOT SAFE.
         val isSafe = utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
@@ -232,7 +254,8 @@ class ECPPileFoundation : PileFoundationDesign {
         if (capResult.flexureOverReinforced && !capModelNA) warnings.add(
             "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.")
         val governingCheck = listOf(
-            "axial capacity (load + dragload)" to axialUtil,
+            "axial capacity (governing pile + dragload)" to axialUtil,
+            "pile uplift (tension)" to upliftUtil,
             "settlement" to settlementUtil,
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
@@ -254,9 +277,10 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add(
             "Utilisation " + String.format(java.util.Locale.US, "%.3f", utilizationRatio) +
                 " (demand/capacity, one pile): governing check " + governingCheck +
-                "; design axial " + String.format(java.util.Locale.US, "%.1f", axialDemandPerPile) + " kN = load " +
-                String.format(java.util.Locale.US, "%.1f", loadPerPile) + " + dragload " +
-                String.format(java.util.Locale.US, "%.1f", negFriction) + " kN per pile"
+                "; design axial " + String.format(java.util.Locale.US, "%.1f", axialDemandPerPile) + " kN = governing pile load " +
+                String.format(java.util.Locale.US, "%.1f", govPileLoad) + " + dragload " +
+                String.format(java.util.Locale.US, "%.1f", negFriction) + " kN per pile (average " +
+                String.format(java.util.Locale.US, "%.1f", loadPerPile) + " kN shown for reference)"
         )
         codeNotes.add("Pile: ${input.pileType.displayName}, Ø${input.pileDiameter.toInt()}mm x ${input.pileLength}m")
         codeNotes.add("Soil: ${input.soilType.displayName}, FS=${input.effectiveSafetyFactor} (${input.loadCase})")
@@ -292,6 +316,10 @@ class ECPPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinforcement,
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
+            governingPileLabel = "pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m".format(pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0),
+            governingPileLoadKn = govPileLoad,
+            governingPileUtilisation = axialUtil,
+            upliftPileLoadKn = if (minPileLoad < 0.0) minPileLoad else 0.0,
             warnings = warnings,
             codeNotes = codeNotes
         )
