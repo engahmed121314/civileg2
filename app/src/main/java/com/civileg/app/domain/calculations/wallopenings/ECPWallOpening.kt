@@ -200,6 +200,15 @@ class ECPWallOpening : WallOpeningDesign {
                     st = WallOpeningDesign.Status.NOT_ASSESSED
                     warnings.add("الفحوص الإنشائية ناجحة، لكن الحكم بالأمان معلّق: أكّد أن الحمل المدخل نهائي (مُعامَل) وشامل الوزن الذاتي. علّم المربع أعلاه بعد التأكد من ذلك.")
                 }
+                // Anchorage of the lintel bars into the piers: clause 4-2-5-1 item (ج) gives the minimum bond length
+                // of deformed bars as max(40 db, 300 mm). The bars are straight (this page designs no hooks), so the
+                // narrowest pier is the most length that can be provided. Short of the minimum the design does not comply.
+                val anchorageRequired = max(40.0 * tr.barDia, 300.0)
+                val narrowestPier = min(pierLeft, pierRight)
+                if (narrowestPier < anchorageRequired) {
+                    st = WallOpeningDesign.Status.FAIL
+                    warnings.add(0, "تثبيت أسياخ العتب غير كافٍ: أضيق قطاع حائط بجوار الفتحة ${fmt(narrowestPier)} مم، وهو أقل من الحد الأدنى لطول التماسك ${fmt(anchorageRequired)} مم (40Φ أو 300 مم أيهما أكبر، بند 4-2-5-1 ج). صغّر قطر الأسياخ أو زد عرض القطاع أو استخدم تثبيتاً بكوع (غير مصمم هنا).")
+                }
                 st
             }
         }
@@ -223,6 +232,10 @@ class ECPWallOpening : WallOpeningDesign {
 
         codeNotes.add("ECP 203-2025: تصميم العتب فوق الفتحة بالانحناء والقص على البحر الفعال (بند 6-3-1-2)، وتسليح الحائط الأدنى (جدول 6-14)")
         codeNotes.add("الحمل المدخل يُعامل كحمل خطي نهائي شاملاً الوزن الذاتي، ويُشترط تأكيد ذلك صراحة قبل الحكم بالأمان")
+        // Only the minimum of 4-2-5-1 (ج) is checked, not the computed bond length of Eq.(4-66): say so, a PASS must not imply more.
+        if (mode == "DEEP" || mode == "BEAM") {
+            codeNotes.add("تثبيت أسياخ العتب في القطاعين مفحوص مقابل الحد الأدنى فقط (بند 4-2-5-1 ج)، والنجاح لا يعني إثبات طول التماسك المحسوب")
+        }
         codeNotes.add("الغطاء ${fmt(cover)} مم من جدول (2-21). عدد/قطر الأسياخ الأسفل (حتى ${MAX_BARS_ONE_LAYER} أسياخ بصف واحد، كانات لا تقل عن 100 مم) اختيار تفصيلي وليس شرطاً كودياً")
 
         val designed = mode == "DEEP" || mode == "BEAM"

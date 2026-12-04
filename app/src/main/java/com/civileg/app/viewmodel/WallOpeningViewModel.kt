@@ -135,7 +135,8 @@ class WallOpeningViewModel @Inject constructor(
                     spanToDepth = res.lintel?.spanToDepth ?: 0.0,
                     codeLabel = code.version,
                     // The input is f'cu on ECP and f'c (cylinder) on ACI/SBC; label it honestly.
-                    fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c"
+                    fcLabel = if (code == DesignCode.ECP) "f'cu" else "f'c",
+                    anchorageAssessed = code == DesignCode.ECP
                 )
 
                 val inputsMap = mapOf(

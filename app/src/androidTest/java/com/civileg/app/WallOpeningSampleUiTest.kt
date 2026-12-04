@@ -9,8 +9,8 @@ import org.junit.Test
  * Wall opening owner spec. Fills the form, runs the calculation, dumps the result text and exports the PDF.
  * CASE1 ECP defaults (wall 5000 long, opening 1000 centred, piers 2000 each), load basis confirmed.
  * CASE2 ECP narrow piers: wall length 1800 with the same 1000 opening centres it, so each pier is 400 mm.
- *   That is below the clause 4-2-5-1 minimum max(40 db, 300) for any bar of 12 mm or more, so the exported PDF
- *   schedule must carry the anchorage WARNING row (read it on the PDF: the drawing text is not in the screen dump).
+ *   That is below the clause 4-2-5-1 minimum max(40 db, 300) for any bar of 12 mm or more, so the verdict is FAIL
+ *   and the exported PDF schedule must carry the two-row anchorage WARNING (read it on the PDF: the drawing text is not in the screen dump).
  * CASE3 ECP with the load-basis box cleared: the verdict must read NOT ASSESSED, never a pass.
  * CASE4 ACI and CASE5 SBC with the box confirmed (f'c label, PDF for ACI).
  * Frames and dumps per case; PDFs for CASE1, CASE2, CASE4. Needs the design-hub wall openings card to open the page.

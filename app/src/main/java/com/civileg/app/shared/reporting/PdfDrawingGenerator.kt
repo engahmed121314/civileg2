@@ -3592,7 +3592,9 @@ object PdfDrawingGenerator {
         spanToDepth: Double = 0.0,
         codeLabel: String = "ECP 203-2025",
         /** Strength label for the schedule: "f'cu" on ECP, "f'c" on ACI/SBC. */
-        fcLabel: String = "f'cu"
+        fcLabel: String = "f'cu",
+        /** True only where the engine checks the lintel bar anchorage into the piers (ECP). */
+        anchorageAssessed: Boolean = true
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3660,12 +3662,11 @@ object PdfDrawingGenerator {
 
         // Dimensions: two rows below the wall (offset, then overall length); sizes inside/right so nothing overprints
         if (oL - wL > 60f) canvas.drawHDim(wL, oL, wT + wH, "${offset.toInt()}", 18f)
-        canvas.drawHDim(wL, wL + wW, wT + wH, "L = ${wallLength.toInt()} mm", 70f)
         canvas.drawVDim(wT, wT + wH, wL + wW, "H = ${wallHeight.toInt()} mm", 30f)
         if (oW > 120f && oH > 40f) {
             canvas.drawText("${openingWidth.toInt()} x ${openingHeight.toInt()}", oL + 8f, oT + oH / 2f, textP)
         }
-        canvas.drawText("View 1: Wall Elevation (opening offset ${offset.toInt()} mm from left end)", 60f, 96f, titleP)
+        canvas.drawText("View 1: Wall Elevation (L = ${wallLength.toInt()} mm, opening offset ${offset.toInt()} mm from left end)", 60f, 96f, titleP)
 
         // ── View 2: lintel section to scale ───────────────────────────────
         val secL = 70f; val secT = 480f; val secBoxW = 260f; val secBoxH = 230f
@@ -3710,10 +3711,18 @@ object PdfDrawingGenerator {
         if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
-        if (anchorageMm > 0.0) row("Lintel bars anchored ${anchorageMm.toInt()} mm into each pier")
-        // Clause 4-2-5-1 minimum development length is max(40*db, 300 mm); the pier width can cap the drawn extension below it.
-        if (anchorageMm > 0.0 && anchorageMm < maxOf(40.0 * lintelBarDia, 300.0))
-            row("WARNING: pier width limits anchorage below the ${maxOf(40.0 * lintelBarDia, 300.0).toInt()} mm minimum (ECP 203-2025 4-2-5-1)")
+        if (anchorageMm > 0.0 && anchorageAssessed) {
+            row("Lintel bars anchored ${anchorageMm.toInt()} mm into each pier")
+            // The ECP minimum bond length is max(40*db, 300 mm) (clause 4-2-5-1 item ج); the pier width can cap the drawn extension below it.
+            // The schedule panel is about 50 characters wide at this size, so the sentence is split over two rows and carries no clause number.
+            if (anchorageMm < maxOf(40.0 * lintelBarDia, 300.0)) {
+                row("WARNING: pier width limits anchorage")
+                row("below the minimum bar length")
+            }
+        } else if (anchorageMm > 0.0) {
+            row("Lintel bars extend ${anchorageMm.toInt()} mm into each pier")
+            row("Anchorage not assessed on this code")
+        }
         if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
         if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
         if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
