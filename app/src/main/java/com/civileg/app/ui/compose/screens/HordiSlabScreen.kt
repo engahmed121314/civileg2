@@ -549,11 +549,12 @@ fun HordiSlabScreen(
                     item {
                         ResultDataCard(
                             stringResource(R.string.hordi_card_shear),
-                            listOf(
-                                stringResource(R.string.hordi_row_shear_capacity) to (if (res.shearCapacity.isFinite()) String.format("%.1f kN", res.shearCapacity) else stringResource(R.string.hordi_val_not_assessed)),
+                            // A row is listed only when its quantity exists: no row stands in for a check that has not run.
+                            listOfNotNull(
+                                if (res.shearCapacity.isFinite()) (stringResource(R.string.hordi_row_shear_capacity) to String.format("%.1f kN", res.shearCapacity)) else null,
                                 stringResource(R.string.hordi_row_min_thickness) to String.format("%.0f mm", res.minThickness),
-                                stringResource(R.string.hordi_row_utilization) to (if (!res.shearCapacity.isFinite()) stringResource(R.string.hordi_val_util_not_assessed) else (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: (stringResource(R.string.hordi_val_util_check_failed) + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res)?.let { ": \u2066" + it + "\u2069" } ?: "")))),
-                                stringResource(R.string.hordi_row_serviceability) to if (res.serviceabilityAssessed) stringResource(R.string.hordi_val_assessed) else stringResource(R.string.hordi_val_deflection_not_computed)
+                                if (res.shearCapacity.isFinite()) (stringResource(R.string.hordi_row_utilization) to (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.displayRatio(res)?.let { com.civileg.app.utils.DesignNumberFormat.percent(it, 1) } ?: (stringResource(R.string.hordi_val_util_check_failed) + (com.civileg.app.domain.calculations.utils.HordiUtilizationDisplay.markerCheckName(res)?.let { ": \u2066" + it + "\u2069" } ?: "")))) else null,
+                                if (res.serviceabilityAssessed) (stringResource(R.string.hordi_row_serviceability) to stringResource(R.string.hordi_val_assessed)) else null
                             ),
                             icon = Icons.Default.Shield,
                             accentColor = Color(0xFFE53935)

@@ -3180,13 +3180,13 @@
     <string name="hordi_bond_plain">Plain (smooth) bars</string>
     <string name="hordi_bond_unknown">Unknown - estimate only</string>
     <string name="hordi_support_label">Support condition (deflection check)</string>
-    <string name="hordi_support_unspecified">Not specified - deflection not assessed</string>
+    <string name="hordi_support_unspecified">Not specified</string>
     <string name="hordi_support_simple">Simply supported</string>
     <string name="hordi_support_one_end">Continuous at one end</string>
     <string name="hordi_support_both_ends">Continuous at both ends</string>
     <string name="hordi_support_cantilever">Cantilever</string>
     <string name="hordi_loading_label">Loads / supported elements (deflection check)</string>
-    <string name="hordi_loading_undeclared">Not declared - deflection not assessed</string>
+    <string name="hordi_loading_undeclared">Not declared</string>
     <string name="hordi_loading_ordinary">Ordinary loads, normalweight concrete, no damage-sensitive elements</string>
     <string name="hordi_loading_sensitive">Sensitive or irregular elements - detailed deflection calculation required</string>
     <string name="hordi_load_combination_label">Load combination</string>
@@ -3206,10 +3206,7 @@
     <string name="hordi_row_utilization">Utilization</string>
     <string name="hordi_row_serviceability">Serviceability (deflection)</string>
     <string name="hordi_val_assessed">assessed</string>
-    <string name="hordi_val_deflection_not_computed">not computed (no sourced deflection check)</string>
-    <string name="hordi_val_not_assessed">NOT ASSESSED</string>
     <string name="hordi_val_util_check_failed">n/a (a check failed)</string>
-    <string name="hordi_val_util_not_assessed">NOT ASSESSED (shear capacity has no sourced formula for the selected code)</string>
     <string name="hordi_val_not_resolved">Not resolved</string>
     <string name="hordi_row_reason">Reason</string>
     <string name="hordi_row_limitations">Limitations</string>

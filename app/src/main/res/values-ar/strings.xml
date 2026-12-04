@@ -3183,13 +3183,13 @@
     <string name="hordi_bond_plain">حديد أملس</string>
     <string name="hordi_bond_unknown">غير محدد - تقدير فقط</string>
     <string name="hordi_support_label">حالة الارتكاز (فحص الترخيم)</string>
-    <string name="hordi_support_unspecified">غير محدد - لم يتم تقييم الترخيم</string>
+    <string name="hordi_support_unspecified">غير محدد</string>
     <string name="hordi_support_simple">بسيط الارتكاز</string>
     <string name="hordi_support_one_end">مستمر من طرف واحد</string>
     <string name="hordi_support_both_ends">مستمر من الطرفين</string>
     <string name="hordi_support_cantilever">كابولي</string>
     <string name="hordi_loading_label">الأحمال / العناصر المحمولة (فحص الترخيم)</string>
-    <string name="hordi_loading_undeclared">غير مُعلن - لم يتم تقييم الترخيم</string>
+    <string name="hordi_loading_undeclared">غير مُعلن</string>
     <string name="hordi_loading_ordinary">أحمال عادية، خرسانة طبيعية الوزن، بدون عناصر حساسة للتلف</string>
     <string name="hordi_loading_sensitive">عناصر حساسة أو غير منتظمة - يلزم حساب ترخيم تفصيلي</string>
     <string name="hordi_load_combination_label">توليفة الأحمال</string>
@@ -3209,10 +3209,7 @@
     <string name="hordi_row_utilization">نسبة الاستغلال</string>
     <string name="hordi_row_serviceability">حالات حد التشغيل (الترخيم)</string>
     <string name="hordi_val_assessed">تم التقييم</string>
-    <string name="hordi_val_deflection_not_computed">لم يُحسب (لا يوجد فحص ترخيم موثق المصدر)</string>
-    <string name="hordi_val_not_assessed">غير مُقيَّم / NOT ASSESSED</string>
     <string name="hordi_val_util_check_failed">غير متاح (فحص غير مستوفى)</string>
-    <string name="hordi_val_util_not_assessed">غير مُقيَّم (لا توجد معادلة مصدرية لقدرة القص في الكود المختار)</string>
     <string name="hordi_val_not_resolved">غير محسوم</string>
     <string name="hordi_row_reason">السبب</string>
     <string name="hordi_row_limitations">القيود</string>
