@@ -3545,120 +3545,79 @@ class CalculatorEngine @Inject constructor(
         return res.copy(calculationSteps = pileSteps(input, res, code))
     }
 
-    /**
-     * PILE-STEP-SET-1: why the settlement step has no number. The engine computes no settlement for a rock
-     * socket (the influence chart is for friction piles in soil) and none when Es or the allowable
-     * settlement is missing; in both cases the row used to print a zero comparison and a red fail.
-     */
-    private fun settlementStepReason(input: PileInput): String {
-        if (input.soilType == com.civileg.app.domain.SoilType.ROCK) {
-            return "No settlement row for a rock socket: this app has no settlement model for rock, so settlement is not checked here"
-        }
-        val missing = buildList {
-            if (input.soilModulusEsMpa <= 0.0) add("the soil modulus Es (MPa)")
-            if (input.allowableSettlementMm <= 0.0) add("the allowable settlement (mm)")
-        }
-        return if (missing.isNotEmpty()) {
-            "No settlement row: enter " + missing.joinToString(" and ") +
-                " for the settlement check, so settlement is not checked here"
-        } else {
-            "No settlement computed for these inputs, so settlement is not checked here"
-        }
-    }
-
     private fun pileSteps(
         input: PileInput,
         res: PileDesignResult,
         code: DesignCode
     ): List<CalculationStep> {
         val ref = codeNoteRef(code)
-        return listOf(
-            CalculationStep(
-                stepNumber = 1, title = "Single Pile Capacity",
+        // PILE-STEP-OMIT-1: a check the engine did not make is not printed on this sheet at all - no
+        // NOT ASSESSED row and no INFO row; the page warning already says why. The step numbers are taken
+        // from the list order at the end, so an omitted step leaves no gap and no renumbering by hand.
+        val steps = buildList {
+            add(CalculationStep(
+                stepNumber = 0, title = "Single Pile Capacity",
                 formula = "Qu = Qs + Qb; Qall = Qu / FS",
                 formulaWithValues = "Qu = ${"%.1f".format(res.capacityResult.ultimateCapacity)} kN, Qall = ${"%.1f".format(res.capacityResult.allowableCapacity)} kN",
                 result = "${"%.1f".format(res.capacityResult.allowableCapacity)} kN", unit = "kN",
                 codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 2, title = "Group Efficiency",
+            ))
+            add(CalculationStep(
+                stepNumber = 0, title = "Group Efficiency",
                 formula = "η = Qgroup / (n·Qsingle)",
                 formulaWithValues = "η = ${"%.2f".format(res.groupResult.efficiencyFactor)}, n = ${res.groupResult.numberOfPiles} (${res.groupResult.pattern})",
                 result = "Qgroup = ${"%.1f".format(res.groupResult.groupCapacity)} kN", unit = "kN",
                 codeReference = ref
-            ),
-            CalculationStep(
-                stepNumber = 3, title = "Settlement",
-                // PILE-STEP-SET-1: a disclosure must not render as a red failure. When the settlement
-                // result is not computed - Es or allowable settlement empty (the default page), or a rock
-                // socket - this step printed "0.0 mm vs 0.0 mm", "Exceeds allowable", CHECK_FAIL: a
-                // failed check that was never made. It now says why and carries no verdict.
-                formula = "δtotal ≤ δallow",
-                formulaWithValues = if (res.settlementResult.computed)
-                    "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm"
-                else
-                    settlementStepReason(input),
-                result = when {
-                    !res.settlementResult.computed -> "NOT ASSESSED"
-                    res.settlementResult.isOk -> "OK"
-                    else -> "Exceeds allowable"
-                },
-                unit = "mm",
-                codeReference = ref,
-                isPass = res.settlementResult.computed && res.settlementResult.isOk,
-                status = when {
-                    !res.settlementResult.computed -> StepStatus.INFO
-                    res.settlementResult.isOk -> StepStatus.CHECK_PASS
-                    else -> StepStatus.CHECK_FAIL
-                }
-            ),
-            CalculationStep(
-                stepNumber = 4, title = "Pile Reinforcement",
+            ))
+            // PILE-STEP-OMIT-1: no settlement row when the engine computed none - Es or the allowable
+            // settlement missing (the default page), or a rock socket. The computed row keeps its verdict.
+            if (res.settlementResult.computed) {
+                add(CalculationStep(
+                    stepNumber = 0, title = "Settlement",
+                    formula = "δtotal ≤ δallow",
+                    formulaWithValues = "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm",
+                    result = if (res.settlementResult.isOk) "OK" else "Exceeds allowable",
+                    unit = "mm",
+                    codeReference = ref,
+                    isPass = res.settlementResult.isOk,
+                    status = if (res.settlementResult.isOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ))
+            }
+            add(CalculationStep(
+                stepNumber = 0, title = "Pile Reinforcement",
                 formula = "As = ρ·Ac",
                 formulaWithValues = "As,req = ${"%.0f".format(res.pileReinforcement.requiredLongitudinalArea)} mm² → ${res.pileReinforcement.barString}",
                 result = res.pileReinforcement.barString, unit = "mm²",
                 codeReference = ref, isPass = res.pileReinforcement.isSafe,
                 status = if (res.pileReinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            ),
-            CalculationStep(
-                stepNumber = 5, title = "Lateral Capacity (per pile)",
-                // PILE-STEP-LAT-2: the applied demand is H, not Hu. Hu is the ultimate lateral capacity
-                // everywhere else on this page, so calling the demand Hu made the row read as if the
-                // applied load were a capacity.
-                formula = "H ≤ Hallowable (FHWA GEC-9 6.5, free head)",
-                // A rock socket has no lateral row, and neither does a pile whose head moment alone needs
-                // more than its length. Both used to print "Hallow = 0.0" with a CHECK_PASS: a pass on a
-                // check that was never made. They now say so and carry no pass status.
-                formulaWithValues = when {
-                    res.lateralCapacity > 0.0 ->
-                        "H = ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile applied vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN per pile"
-                    input.soilType == com.civileg.app.domain.SoilType.ROCK ->
-                        "No lateral row for a rock socket: this app has no FHWA GEC-9 6.5 lateral capacity for rock, so the ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile entered is not checked here"
-                    else ->
-                        "No lateral capacity for these inputs: the head moment alone needs more than the pile length, so the ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile entered is not checked here"
-                },
-                result = when {
-                    res.lateralCapacity > 0.0 -> if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity"
-                    else -> "NOT ASSESSED"
-                },
-                unit = "kN",
-                codeReference = ref,
-                isPass = res.lateralCapacity > 0.0 && res.lateralUtilizationRatio <= 1.0,
-                status = when {
-                    res.lateralCapacity <= 0.0 -> StepStatus.INFO
-                    res.lateralUtilizationRatio <= 1.0 -> StepStatus.CHECK_PASS
-                    else -> StepStatus.CHECK_FAIL
-                }
-            ),
-            CalculationStep(
-                stepNumber = 6, title = "Overall Safety",
+            ))
+            // PILE-STEP-OMIT-1: no lateral row when the engine has no lateral capacity - a rock socket, or
+            // a head moment that alone needs more than the pile length. A zero allowable is never printed.
+            if (res.lateralCapacity > 0.0) {
+                add(CalculationStep(
+                    stepNumber = 0, title = "Lateral Capacity (per pile)",
+                    // PILE-STEP-LAT-2: the applied demand is H, not Hu. Hu is the ultimate lateral capacity
+                    // everywhere else on this page, so calling the demand Hu made the row read as if the
+                    // applied load were a capacity.
+                    formula = "H ≤ Hallowable (FHWA GEC-9 6.5, free head)",
+                    formulaWithValues = "H = ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile applied vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN per pile",
+                    result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity",
+                    unit = "kN",
+                    codeReference = ref,
+                    isPass = res.lateralUtilizationRatio <= 1.0,
+                    status = if (res.lateralUtilizationRatio <= 1.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                ))
+            }
+            add(CalculationStep(
+                stepNumber = 0, title = "Overall Safety",
                 formula = "Capacity · settlement · structural",
                 formulaWithValues = "utilization = ${"%.2f".format(res.utilizationRatio)}",
                 result = if (res.isSafe) "SAFE" else "UNSAFE", unit = "",
                 codeReference = ref, isPass = res.isSafe,
                 status = if (res.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
-            )
-        )
+            ))
+        }
+        return steps.mapIndexed { index, step -> step.copy(stepNumber = index + 1) }
     }
 
     /**
