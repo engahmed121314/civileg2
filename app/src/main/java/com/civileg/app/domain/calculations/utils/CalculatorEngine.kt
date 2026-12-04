@@ -2901,7 +2901,7 @@ class CalculatorEngine @Inject constructor(
                     "Complete stair detailing acceptance is not implemented" +
                     (if (manualMainDia != null && code != DesignCode.ECP) listOf("Entered bars were NOT applied: manual steel is implemented for ECP only, auto bars shown") else emptyList()) +
                     ("Waist thickness ${"%.0f".format(defaultThickness)} mm is a calculated design choice by the app, not a user input: " +
-                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203 minimum slab thickness table, solid slab, simply supported (edition and table number not verified against the supplied 2025 text)" else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
+                        "smallest 10 mm multiple meeting the deemed-to-satisfy span/thickness table (${if (code == DesignCode.ECP) "ECP 203 Table 4-10, solid slab, simply supported" else "ACI 318M-14 / SBC 304-CR-18 Table 7.3.1.1, simply supported"}; slab analogy, preliminary), " +
                         "not below the lane minimum ${"%.0f".format(laneMinWaistMm)} mm, which is a practical assumption and not a code check") +
                     if (type == StairType.CANTILEVER) listOf("Cantilever model is not implemented; single-flight fallback is not valid for this case") else emptyList()
             )
