@@ -45,6 +45,7 @@ fun Plan2DScreen(
     LaunchedEffect(projectId) { viewModel.load(projectId) }
     val state by viewModel.state.collectAsState()
     val loadError by viewModel.loadError.collectAsState()
+    val saveError by viewModel.saveError.collectAsState()
     val table by viewModel.table.collectAsState()
     val kind by viewModel.selectedKind.collectAsState()
     val selectedId by viewModel.selectedTypeId.collectAsState()
@@ -73,6 +74,14 @@ fun Plan2DScreen(
             loadError?.let {
                 Text(
                     stringResource(R.string.plan2d_load_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            saveError?.let {
+                Text(
+                    stringResource(R.string.plan2d_save_failed),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
