@@ -100,9 +100,16 @@ object ElementDxfDrawings {
         /** Stirrup legs from the design (2 = one closed stirrup; more adds straight internal legs in the section). */
         stirrupLegs: Int = 2,
         /** The design code the page selected ("ECP", "SBC" or "ACI"). Only ECP engages the cube-fcu lap path here; anything else keeps the unchanged no-lap output. */
-        code: String = "SBC"
+        code: String = "SBC",
+        /** True when this sheet is not a finished design; the schedule TOTAL row then says PRELIMINARY. Defaults to true. */
+        preliminary: Boolean = true
     ): DxfDrawable = DxfDrawable { ex ->
         require(widthMm > 0 && depthMm > 0 && spanMm > 0 && bottomCount > 0 && bottomDiaMm > 0)
+        // ECP needs both strengths. A caller that omits them would otherwise drop silently to the no-lap schedule and the
+        // SBC stirrup rule, so this refuses instead of switching lanes.
+        require(code != "ECP" || (fyMpa > 0.0 && fcuMpa > 0.0)) {
+            "beamSheet: code ECP needs fy and fcu; got fy=$fyMpa, fcu=$fcuMpa"
+        }
         val showElev = part == BeamSheetPart.ALL || part == BeamSheetPart.ELEVATION
         val showSec = part == BeamSheetPart.ALL || part == BeamSheetPart.SECTION
         val r = (depthMm / 9.0).coerceIn(50.0, 110.0)
@@ -276,10 +283,18 @@ object ElementDxfDrawings {
         val panelW = maxOf(1800.0, spanMm * 0.3)
         val panelLeft = if (part == BeamSheetPart.REBAR) 0.0 else spanMm + 500.0
         val sheetH = allElevY + depthMm + 300.0
-        if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES")
+        if (part == BeamSheetPart.ALL || part == BeamSheetPart.REBAR) barShapesPanel(ex, panelLeft, sheetH, panelW, sheetH, shapes, "BAR SHAPES", preliminary)
         val termNotes = ArrayList<String>()
         termNotes += "Bar termination: all ${bottomCount} bottom bars run the full length into the supports, more than the one third (simple support) or one fourth (other support) of the positive bars that must enter the support at least 150 mm, SBC 304-CR-2018 9.7.3.8.1-2: OK"
-        termNotes += "Anchorage at the support face: required development length NOT COMPUTED on this sheet (the design code is not known here and the concrete input is cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + "); the support must provide the code development length"
+        termNotes += "Anchorage at the support face: " + (if (ecpLaps) {
+            val ldBottom = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcuMpa, fyMpa, bottomDiaMm, false).length
+            val ldTop = if (topCount > 0 && topDiaMm > 0.0) com.civileg.app.domain.calculations.beam.RcDevelopmentLength.ecpTension(fcuMpa, fyMpa, topDiaMm, topBarsEta).length else 0.0
+            "required development length ${fmt(ldBottom)} mm for the dia ${fmt(bottomDiaMm)} bottom bar (ECP Eq. 4-66, straight end alpha 1.0, deformed beta 0.75, eta 1.0 for not more than 300 mm of concrete below)" +
+                (if (ldTop > 0.0) " and ${fmt(ldTop)} mm for the dia ${fmt(topDiaMm)} top bar (eta " + (if (topBarsEta) "1.3 for more than 300 mm" else "1.0 for not more than 300 mm") + " of concrete below)" else "") +
+                ". That is the length each bar needs where it enters the support, not the lap length where bars are spliced, which the bar schedule line gives separately. The available anchorage length is not known because no support width is entered on this page, so anchorage is not assessed here; the support must provide the required length"
+        } else {
+            "required development length NOT COMPUTED on this sheet (SBC and ACI take fc', and only the cube strength fcu" + (if (fcuMpa > 0.0) " = ${fmt(fcuMpa)} MPa" else "") + " is entered on this page); the support must provide the code development length"
+        })
         if (ecpLaps) {
             val lap1 = Detailing.lapEcp(bottomDiaMm, fyMpa, fcuMpa, false)
             termNotes += "Bar schedule (ECP 203-2025 4-2-5-4-4-1): lap = 1.3 x lb, bottom dia ${fmt(bottomDiaMm)} = ${fmt(lap1)} mm" +
@@ -290,6 +305,12 @@ object ElementDxfDrawings {
             termNotes += "Bar schedule: lap length not included, cut lengths are the drawn bar length (lap splices NOT COMPUTED)"
         }
         if (topCount > 0) termNotes += "Top bars are drawn full length with no cut-off, so the extension past the cut-off of the greater of d and 12 db (9.7.3.3) does not arise; curtailment over the supports is not drawn, the calc gives one top area (conservative)"
+        // Mark 3 is drawn to the clear opening (the outside of the stirrup) and cut on the bar centreline. Both bases are
+        // named in the note so a reader never has to work out which one a callout is on.
+        val stirrupOutsideW = widthMm - 2.0 * coverMm
+        val stirrupOutsideH = depthMm - 2.0 * coverMm
+        val stirrupBasis = "perimeter to the bar axes ${fmt(stirrupOutsideW - stirrupDiaMm)} x ${fmt(stirrupOutsideH - stirrupDiaMm)}, the shape drawn to the outside ${fmt(stirrupOutsideW)} x ${fmt(stirrupOutsideH)}"
+        termNotes += "Mark 3 cut length (app rule, the stirrup text gives the hook and the bend, not a cut-length formula): $stirrupBasis, less 4 corner arcs plus 2 hooks with the 135 degree hook, extension greater of 6 db and 75 mm, at bend diameter D = ${fmt(Detailing.stirrupBendDia(stirrupDiaMm))} mm (SBC 304-CR-2018 Table 25.3.2). The cut length includes hooks and bends."
         if (stirrupLegs > 2) termNotes += "Mark 3 is the outer closed stirrup of a $stirrupLegs-leg stirrup. Mark 4 is the ${stirrupLegs - 2} internal leg(s) of each stirrup, scheduled as straight bars of clear height h - 2 x cover, $internalLegCount in total (${stirrupLegs - 2} x ${nSup + nMid} stirrups); no hooks or bends are included in mark 4, the detailer adds them"
         val frameW = when (part) {
             BeamSheetPart.ALL -> panelLeft + panelW
@@ -3018,7 +3039,11 @@ object ElementDxfDrawings {
      * length of each straight segment and its mark number. Under the cells a bar schedule table gives mark, diameter,
      * developed length, spacing and count. Explanatory notes belong in the drawing's review notes, not in the panel.
      */
-    fun barShapesPanel(ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String) {
+    fun barShapesPanel(
+        ex: DxfExporter, left: Double, top: Double, width: Double, height: Double, shapes: List<BarShape>, heading: String,
+        /** True when the sheet this panel belongs to is not a finished design; the TOTAL row then says PRELIMINARY. Defaults to true. */
+        preliminary: Boolean = true
+    ) {
         if (shapes.isEmpty()) return
         val th = (width / 28.0).coerceIn(22.0, 150.0)
         ex.addText(left, top - th * 1.2, heading, th, "TEXT")
@@ -3085,7 +3110,8 @@ object ElementDxfDrawings {
         val chars = DoubleArray(6) { c -> (rowsText.map { it[c].length } + heads[c].length + (if (c == 5) totalText.length else 0)).max() + 1.6 }
         // The TOTAL label runs across the first five columns, so they must be at least as wide as it.
         val firstFive = chars.take(5).sum()
-        val labelChars = "TOTAL (PRELIMINARY)".length + 2.0
+        val totalLabel = if (preliminary) "TOTAL (PRELIMINARY)" else "TOTAL"
+        val labelChars = totalLabel.length + 2.0
         if (firstFive < labelChars) for (c in 0 until 5) chars[c] *= labelChars / firstFive
         val sumChars = chars.sum()
         // Monospace text is drawn about 0.72 of its height per character; shrink the text if the table is narrower than that.
@@ -3100,7 +3126,7 @@ object ElementDxfDrawings {
             ex.addLine2D(left, y - rowH, left + width, y - rowH, "DIMENSIONS")
         }
         val yTot = tTop - rowH * (shapes.size + 1)
-        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, "TOTAL (PRELIMINARY)", tsz, "TEXT")
+        ex.addText(colX[0] + tsz * 0.4, yTot - rowH * 0.7, totalLabel, tsz, "TEXT")
         ex.addText(colX[5] + tsz * 0.4, yTot - rowH * 0.7, totalText, tsz, "TEXT")
         ex.addLine2D(left, yTot - rowH, left + width, yTot - rowH, "DIMENSIONS")
         for (c in 1 until colX.size) ex.addLine2D(colX[c], tTop, colX[c], tTop - rowH * (shapes.size + 1), "DIMENSIONS")

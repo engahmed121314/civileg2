@@ -215,6 +215,8 @@ class BeamViewModel @Inject constructor(
             supportType = res.supportType,
             stirrupLegs = res.stirrups.numLegs,
             code = res.code.name,
+            // The schedule TOTAL row follows this sheet's own status: safe, code review complete, no unresolved shear items.
+            preliminary = !res.isSafe || !res.codeAcceptanceComplete || !(res.shearCodeReview?.unresolved ?: emptyList()).isEmpty(),
             reviewNotes = listOf(
                 "REVIEW ONLY - NOT A FABRICATION DETAIL",
                 *(if (res.isSafe) emptyArray<String>() else arrayOf(

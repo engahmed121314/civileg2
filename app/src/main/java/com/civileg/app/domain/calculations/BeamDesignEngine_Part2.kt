@@ -460,7 +460,7 @@ object BeamDesignEnginePart2 {
         val f0 = { v: Double -> String.format("%.0f", v) }
         val step = if (r != null) CalculationStep(
             1, "Development & Lap Length (tension, straight bottom bar; available anchorage not evaluated)",
-            codeReference = "ECP 203-2020 section 4-2-5-1 Eq. 4-66/4-67, Tables 4-7/4-8; lap 4-2-5-4-1",
+            codeReference = "ECP 203-2020 section 4-2-5-1 Eq. 4-66/4-67, Tables 4-7/4-8; lap 4-2-5-4-4-1",
             formula = r.basis,
             formulaWithValues = "Ld,formula = ${f0(r.formulaLength)} mm; minimum ${f0(r.minimum)} mm; Ld = ${f0(LdMin)} mm\n" +
                 "Lap = ${f0(lapLength)} mm (1.3 Ld case: area ratio and lapped fraction not known)",
