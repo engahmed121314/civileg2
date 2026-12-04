@@ -56,7 +56,7 @@ class ECPShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     override fun designWall(input: ShearWallInput): ShearWallResult {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
+        // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fy", input.fy)
@@ -405,7 +405,7 @@ class ECPShearWall : ShearWallDesign {
      * @return Pair<Vc_kN, Vs_kN>
      */
     override fun calculateShearStrength(input: ShearWallInput): Pair<Double, Double> {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
+        // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("fcu", input.fcu)
         InputGuard.positive("fyv", input.fyv)
@@ -537,21 +537,21 @@ class ECPShearWall : ShearWallDesign {
     // ══════════════════════════════════════════════════════════════════
 
     /**
-     * Check wall slenderness: H_total / thickness.
-     * ECP 203: walls with H/t > 25 require second-order analysis.
-     * For braced structures: limit may be relaxed to H/t ≤ 30.
+     * Wall slenderness as the thickness rule of ECP 203-2025 6-8-3-2: bw >= hu/10, hu the clear storey
+     * height. No second-order H/t rule is implemented: no text stating one is held, so none is claimed
+     * here and the unassessed list carries that statement for the page.
      *
-     * @return Pair<isOk, ratio>
+     * @return Pair(isOk, ratio); (false, NaN) when hu is not entered, because a missing input is not a pass.
      */
     override fun checkSlenderness(input: ShearWallInput): Pair<Boolean, Double> {
-        // ── InputGuard (ADR-010) — ECP 203/201 ──
+        // ── InputGuard (ADR-010) — ECP 203-2025 ──
         InputGuard.notNull("input", input)
         InputGuard.positive("wallLength", input.wallLength)
         InputGuard.positive("wallThickness", input.wallThickness)
         InputGuard.positive("wallHeight", input.wallHeight)
 
         // ECP 203-2025 6-8-3-2: wall thickness >= hu/10, hu = clear storey height.
-        // hu is a user input. Not entered => not assessed (ratio 0.0, reported in ShearWallResult.unassessed).
+        // hu is a user input. Not entered => not assessed: (false, NaN), reported in ShearWallResult.unassessed.
         val hu = input.clearHeight
         // Missing input is not a pass: no ratio exists, so the pair reports not-assessed (false, NaN).
         if (hu == null || hu <= 0.0) return Pair(false, Double.NaN)
