@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -93,13 +95,18 @@ class SteelSampleUiTest {
         return rule.onAllNodes(hasScrollAction())[pick]
     }
 
+    /**
+     * Swipes the page from its left gutter rather than through its middle. A drag that starts inside a text field is
+     * taken by the field's own selection handling and the list never moves, which is where a walk of this page stopped:
+     * at the last field of the weld card, with the design button and every card below it still uncomposed.
+     */
     private fun swipeUpPage() {
-        runCatching { page().performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } }
+        runCatching { page().performTouchInput { swipe(Offset(width * 0.03f, height * 0.9f), Offset(width * 0.03f, height * 0.1f), 250) } }
         rule.waitForIdle()
     }
 
     private fun swipeDownPage() {
-        runCatching { page().performTouchInput { swipeDown(startY = height * 0.35f, endY = height * 0.65f, durationMillis = 250) } }
+        runCatching { page().performTouchInput { swipe(Offset(width * 0.03f, height * 0.1f), Offset(width * 0.03f, height * 0.9f), 250) } }
         rule.waitForIdle()
     }
 
@@ -120,15 +127,29 @@ class SteelSampleUiTest {
         }
     }
 
-    /** Brings a node into view by scrolling the page, then, if that did not compose it, by swiping to the end. */
+    /** Jumps the list to its last item through its own scroll action: no gesture, so no field can swallow it. */
+    private fun toEndPage() {
+        runCatching { page().performSemanticsAction(SemanticsActions.ScrollToIndex) { it(5000) } }
+        rule.waitForIdle()
+    }
+
+    /**
+     * Brings a node into view: the list's own scroll action first, then edge swipes, then a jump to the last item. Every
+     * scrollable is tried, not only the page, because performScrollToNode needs the scroller that owns the item.
+     */
     private fun scrollToAll(matcher: SemanticsMatcher, timeoutMs: Long = 20000) {
-        runCatching { page().performScrollToNode(matcher) }
         if (k.exists(matcher)) { rule.waitForIdle(); return }
+        val scrollers = runCatching { rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size }.getOrDefault(0)
+        for (i in 0 until scrollers) {
+            runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(matcher) }
+            if (k.exists(matcher)) { rule.waitForIdle(); return }
+        }
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (k.exists(matcher)) { rule.waitForIdle(); return }
             swipeUpPage()
         }
+        toEndPage()
     }
 
     /**
@@ -150,6 +171,12 @@ class SteelSampleUiTest {
     private fun dumpPage(name: String) {
         val seen = LinkedHashSet<String>()
         toTopPage()
+        // Both ends are read through the list's scroll action before the walk: a walk that stalls on a gesture still
+        // leaves a dump that covers the first and the last item of the page.
+        seen.addAll(texts())
+        toEndPage()
+        seen.addAll(texts())
+        toTopPage()
         var quiet = 0
         for (pass in 0 until 220) {
             val before = seen.size
@@ -158,13 +185,23 @@ class SteelSampleUiTest {
             if (quiet >= 8) break
             swipeUpPage()
         }
-        runCatching { page().performSemanticsAction(SemanticsActions.ScrollToIndex) { it(5000) } }
-        rule.waitForIdle()
+        toEndPage()
         seen.addAll(texts())
         toTopPage()
         k.lastDump = seen.joinToString("\n")
         File(k.out, name + ".txt").writeText(k.lastDump)
     }
+
+    /**
+     * The app's own log, filtered to what a silent failure leaves behind: the PDF reporter logs every failure it
+     * catches and the export path logs its own, so a failure that reached no file still reaches the report.
+     */
+    private fun logcat(tail: Int = 80): String = runCatching {
+        val pfd = k.instrumentation.uiAutomation.executeShellCommand("logcat -d -t 1500 -v brief")
+        val text = ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+        val keys = listOf("EnglishPdfReporter", "ExportManager", "AndroidRuntime", "System.err", "FATAL", "civileg")
+        text.lineSequence().filter { line -> keys.any { line.contains(it, true) } }.takeLast(tail).joinToString("\n")
+    }.getOrDefault("(logcat unavailable)")
 
     /**
      * Brings a tab of the scrollable tab row into view first: the row scrolls horizontally and a tab can sit off screen,
@@ -259,9 +296,17 @@ class SteelSampleUiTest {
             }
             if (f == null) {
                 // Hits say whether the app tried to open a PDF at all: no hit and no file means the export produced
-                // nothing, a hit without a file means it wrote somewhere these directories do not cover.
+                // nothing, a hit without a file means it wrote somewhere these directories do not cover. The directory
+                // contents rule out a report written elsewhere, and the log says why a report that reached no file
+                // stopped: every failure on that path is caught and logged, and none of them is shown on the screen.
+                val listing = dirs.joinToString(" | ") { d ->
+                    d.absolutePath + " -> " + (d.listFiles()?.joinToString(",") { it.name } ?: "?")
+                }
+                val log = logcat()
+                File(k.out, name + "-state.txt").writeText("dirs: " + listing + "\n\n" + log)
                 k.failures += "EXPORT " + name + ": no .pdf appeared in cache, files, Documents or Downloads within 60 s" +
-                    " (PDF open intents seen: " + viewer.hits + ")"
+                    " (PDF open intents seen: " + viewer.hits + ")\n  dirs: " + listing +
+                    "\n  log tail:\n    " + log.lines().takeLast(25).joinToString("\n    ")
                 return
             }
             android.os.SystemClock.sleep(1500)
@@ -295,11 +340,29 @@ class SteelSampleUiTest {
             k.tapClickable(m("steel_conn_combined"))
             setField("steel_weld_size_hint", "6"); setField("steel_weld_length_hint", "200")
             setField("steel_applied_force_hint", "100")
+            // The type chip drops both earlier results, so the bolted card from the first case cannot stand in for a
+            // weld result here, and the absence of a bolt card below is a reading of this case only.
             k.tapClickable(m("steel_design_connection") and hasClickAction())
             // What the page shows just after the press is the evidence for a missing result: a demand error, a result
             // card, or nothing at all. Recorded before the wait, so a red run says which of the three it is.
             android.os.SystemClock.sleep(2000)
             dumpPage("2-welded-after-design"); k.shot("2-welded-after-design")
+            // What the page holds after the press, read at both ends of the list. The design button is an unconditional
+            // item, and the only path that yields no result also sets a demand error in the same item, so the three
+            // readings together say whether the page lost an item, refused the input, or drew a card below the fold.
+            toEndPage()
+            val state = buildString {
+                append("design button in tree: ").append(k.exists(m("steel_design_connection") and hasClickAction())).append('\n')
+                append("welded results in tree: ").append(k.exists(m("steel_welded_results"))).append('\n')
+                append("bolted results in tree: ").append(k.exists(m("steel_bolted_results"))).append('\n')
+                append("demand error in tree: ").append(
+                    listOf("steel_err_weld_force", "steel_err_weld_size", "steel_err_weld_length", "steel_err_plate_thickness")
+                        .any { n -> k.exists(m(n)) }
+                ).append('\n')
+                append("page texts at the end:\n").append(texts().joinToString("\n")).append("\n\n")
+                append(logcat())
+            }
+            File(k.out, "2-welded-after-design-state.txt").writeText(state)
             waitOnScreen(m("steel_welded_results"), 60000)
             waitOnScreen(hasText("184.0 kN"), 60000)
             k.shot("2-welded"); dumpPage("2-welded")
