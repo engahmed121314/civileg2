@@ -456,7 +456,10 @@ fun BeamScreen(
                             }
                         }
                         AppText(
-                            stringResource(R.string.beam_cut_same_bars),
+                            stringResource(
+                                if (res.bentUp?.status == com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED) R.string.beam_cut_bent_bars
+                                else R.string.beam_cut_same_bars
+                            ),
                             fontSize = AppFontSize.Tiny,
                             color = androidx.compose.ui.graphics.Color(0xAAFFFFFF),
                             modifier = Modifier.padding(horizontal = 16.dp)
@@ -660,6 +663,7 @@ private fun BeamResultCard(result: CalculatorEngine.BeamResult) {
             Spacer(modifier = Modifier.height(8.dp))
             ResultRow(stringResource(R.string.beam_bottom_reinforcement), result.reinforcementBottom.barString)
             ResultRow(stringResource(R.string.beam_top_reinforcement), result.reinforcementTop.barString)
+            BentUpRows(result.bentUp)
             
             if (result.stirrups.zones.isNotEmpty()) {
                 AppText(stringResource(R.string.stirrups_distribution), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
@@ -750,6 +754,28 @@ private fun BeamInputField(value: String, label: String, onValueChange: (String)
         modifier = modifier,
         shape = RoundedCornerShape(12.dp)
     )
+}
+
+@Composable
+private fun BentUpRows(bent: com.civileg.app.domain.calculations.beam.BeamBentUpBars.Result?) {
+    if (bent == null) return
+    AppText(stringResource(R.string.beam_bent_title), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+    when (bent.status) {
+        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.DESIGNED -> {
+            ResultRow(stringResource(R.string.beam_bent_title), stringResource(R.string.beam_bent_bars_format, bent.bentBars.size, bent.barDiaMm.toInt(), bent.angleDeg.toInt()))
+            bent.bentBars.forEach { bar ->
+                AppText(stringResource(R.string.beam_bent_crossing_format, "%.0f".format(Locale.US, bar.midDepthMm)), fontSize = AppFontSize.Small)
+            }
+            ResultRow(stringResource(R.string.beam_bent_shear_label), stringResource(R.string.beam_bent_shear_format, bent.shearKn))
+            if (bent.capGoverned) AppText(stringResource(R.string.beam_bent_cap_note), fontSize = AppFontSize.Tiny)
+            ResultRow(stringResource(R.string.beam_bent_anchorage_label), stringResource(R.string.beam_bent_anchorage_format, Math.ceil(bent.anchorageBeyondAxisMm).toInt()))
+            AppText(stringResource(R.string.beam_bent_stirrups_note), fontSize = AppFontSize.Tiny)
+        }
+        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NONE_POSSIBLE ->
+            AppText(stringResource(R.string.beam_bent_none), fontSize = AppFontSize.Small)
+        com.civileg.app.domain.calculations.beam.BeamBentUpBars.Status.NOT_APPLICABLE ->
+            AppText(stringResource(R.string.beam_bent_not_applicable), fontSize = AppFontSize.Small)
+    }
 }
 
 @Composable
