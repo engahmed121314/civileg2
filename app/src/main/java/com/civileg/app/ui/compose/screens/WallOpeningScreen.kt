@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -264,10 +267,13 @@ fun WallOpeningScreen(
                     isError = validation.errors.containsKey(Field.LOAD_ABOVE),
                     supportingText = validation.errors[Field.LOAD_ABOVE]
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = loadBasisConfirmed, role = Role.Checkbox, onValueChange = { loadBasisConfirmed = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Checkbox(
                         checked = loadBasisConfirmed,
-                        onCheckedChange = { loadBasisConfirmed = it }
+                        onCheckedChange = null
                     )
                     AppText(
                         text = stringResource(R.string.wo_load_basis_confirm),

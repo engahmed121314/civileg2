@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import android.content.Context
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -203,8 +206,13 @@ fun SmartEstimatorProContent(viewModel: BOQViewModel) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(value = floors, onValueChange = { floors = it }, label = { AppText(stringResource(R.string.seismic_num_floors)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(16.dp))
-                                Switch(checked = hasBasement, onCheckedChange = { hasBasement = it })
-                                AppText(stringResource(R.string.boq_basement), modifier = Modifier.padding(start = 8.dp))
+                                Row(
+                                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = hasBasement, role = Role.Switch, onValueChange = { hasBasement = it }),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Switch(checked = hasBasement, onCheckedChange = null)
+                                    AppText(stringResource(R.string.boq_basement), modifier = Modifier.padding(start = 8.dp))
+                                }
                             }
                         }
                     } else if (category == EstimationEngine.ProjectCategory.APARTMENT_FINISHING) {

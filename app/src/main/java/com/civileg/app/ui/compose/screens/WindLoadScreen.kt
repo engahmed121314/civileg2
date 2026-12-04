@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -246,13 +249,19 @@ fun WindLoadScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = hasOpenings, onCheckedChange = { hasOpenings = it; syncToVm() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = hasOpenings, role = Role.Switch, onValueChange = { hasOpenings = it; syncToVm() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Switch(checked = hasOpenings, onCheckedChange = null)
                         Spacer(Modifier.width(6.dp))
                         AppText(stringResource(R.string.wind_windward_openings), style = MaterialTheme.typography.bodySmall)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(checked = isFlexible, onCheckedChange = { isFlexible = it; syncToVm() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isFlexible, role = Role.Switch, onValueChange = { isFlexible = it; syncToVm() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Switch(checked = isFlexible, onCheckedChange = null)
                         Spacer(Modifier.width(6.dp))
                         AppText(stringResource(R.string.wind_flexible), style = MaterialTheme.typography.bodySmall)
                     }

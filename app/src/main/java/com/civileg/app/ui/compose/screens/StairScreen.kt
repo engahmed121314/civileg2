@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import com.civileg.app.ui.compose.components.localizedCheckName
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import com.civileg.app.ui.responsive.dimens
 
 import com.civileg.app.domain.entities.DesignCode
@@ -256,8 +259,11 @@ fun StairScreen(
                             }) }
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = landingDeclared, onCheckedChange = { landingDeclared = it; viewModel.clearResult() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = landingDeclared, role = Role.Checkbox, onValueChange = { landingDeclared = it; viewModel.clearResult() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = landingDeclared, onCheckedChange = null)
                         AppText(stringResource(R.string.st_declare_landing))
                     }
                     if (landingDeclared) {
@@ -265,8 +271,11 @@ fun StairScreen(
                         ValidatedNumberField(form, "landingWidth", landingWidth, stringResource(R.string.st_landing_w), { landingWidth = it; touch("landingWidth") })
                         ValidatedNumberField(form, "landingThickness", landingThickness, stringResource(R.string.st_landing_t), { landingThickness = it; touch("landingThickness") })
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = manualSteel, onCheckedChange = { manualSteel = it; viewModel.clearResult() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = manualSteel, role = Role.Checkbox, onValueChange = { manualSteel = it; viewModel.clearResult() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = manualSteel, onCheckedChange = null)
                         AppText(stringResource(if (manualSteel) R.string.st_steel_manual else R.string.st_steel_auto))
                     }
                     if (manualSteel) {
@@ -275,8 +284,11 @@ fun StairScreen(
                         ValidatedNumberField(form, "topDia", topDia, stringResource(R.string.st_top_dia), { topDia = it; touch("topDia") })
                         ValidatedNumberField(form, "topSp", topSp, stringResource(R.string.st_top_sp), { topSp = it; touch("topSp") })
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = beamSupported, onCheckedChange = { beamSupported = it; viewModel.clearResult() })
+                    Row(
+                        modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = beamSupported, role = Role.Checkbox, onValueChange = { beamSupported = it; viewModel.clearResult() }),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = beamSupported, onCheckedChange = null)
                         AppText(stringResource(R.string.st_beam_supported))
                     }
                     if (beamSupported) {

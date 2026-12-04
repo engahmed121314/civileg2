@@ -1,6 +1,9 @@
 package com.civileg.app.ui.compose.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -320,14 +323,14 @@ fun ConcreteMixScreen(
             // ── 6. Admixtures Toggle ──
             SectionCard(title = stringResource(R.string.mix_admixtures)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().toggleable(value = hasAdmixture, role = Role.Switch, onValueChange = { hasAdmixture = it }),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppText(stringResource(R.string.mix_use_admix), style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = hasAdmixture,
-                        onCheckedChange = { hasAdmixture = it }
+                        onCheckedChange = null
                     )
                 }
                 if (hasAdmixture) {

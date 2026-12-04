@@ -2,6 +2,9 @@ package com.civileg.app.ui.compose.screens
 
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -310,12 +313,18 @@ private fun DevelopmentLengthTab(viewModel: RebarToolViewModel) {
                 InputField(stringResource(R.string.rebar_fcu_label), fcu, { fcu = it })
                 InputField(stringResource(R.string.rebar_excess_ratio), excessRatio, { excessRatio = it })
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isTopBar, onCheckedChange = { isTopBar = it })
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isTopBar, role = Role.Checkbox, onValueChange = { isTopBar = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = isTopBar, onCheckedChange = null)
                     AppText(stringResource(R.string.rebar_top_bar))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isConfined, onCheckedChange = { isConfined = it })
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isConfined, role = Role.Checkbox, onValueChange = { isConfined = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = isConfined, onCheckedChange = null)
                     AppText(stringResource(R.string.rebar_confined))
                 }
 
@@ -439,12 +448,18 @@ private fun LapSpliceTab(viewModel: RebarToolViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isTopBar, onCheckedChange = { isTopBar = it })
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isTopBar, role = Role.Checkbox, onValueChange = { isTopBar = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = isTopBar, onCheckedChange = null)
                     AppText(stringResource(R.string.rebar_top_bar))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isConfined, onCheckedChange = { isConfined = it })
+                Row(
+                    modifier = Modifier.minimumInteractiveComponentSize().toggleable(value = isConfined, role = Role.Checkbox, onValueChange = { isConfined = it }),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = isConfined, onCheckedChange = null)
                     AppText(stringResource(R.string.rebar_confined))
                 }
 
