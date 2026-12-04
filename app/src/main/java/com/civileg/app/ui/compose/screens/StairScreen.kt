@@ -79,6 +79,7 @@ import com.civileg.app.ui.theme.onColorFor
 fun StairScreen(
     viewModel: StairViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -104,7 +105,7 @@ fun StairScreen(
     val drawingSheetHeightPx = (screenWidthPx * 1.05f).toInt()
 
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val defaultStairName = stringResource(R.string.stair_default_name)
     var designName by remember { mutableStateOf(defaultStairName) }
     
@@ -787,8 +788,9 @@ fun StairScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         result?.let { viewModel.saveStair(pId, designName, it) }
                         showSaveDialog = false
                     }

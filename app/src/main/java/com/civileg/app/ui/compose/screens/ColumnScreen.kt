@@ -78,6 +78,7 @@ import kotlinx.coroutines.launch
 fun ColumnScreen(
     viewModel: ColumnViewModel = hiltViewModel(),
     projectViewModel: ProjectViewModel = hiltViewModel(),
+    projectId: Long = -1L,
     onNavigateBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -122,7 +123,7 @@ fun ColumnScreen(
         } else form.clearAll()
     }
     var showSaveDialog by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableLongStateOf(-1L) }
+    var selectedProjectId by remember { mutableLongStateOf(projectId) }
     val columnDefaultName = stringResource(R.string.column_default_name)
     var designName by remember { mutableStateOf(columnDefaultName) }
 
@@ -675,8 +676,9 @@ fun ColumnScreen(
                 AppButton(
                     label = stringResource(R.string.save),
                     fillMaxWidth = false,
+                    enabled = projects.any { it.id == selectedProjectId },
                     onClick = {
-                        val pId = if (selectedProjectId == -1L) 1L else selectedProjectId
+                        val pId = selectedProjectId
                         uiState.result?.let { viewModel.saveColumn(pId, designName, it) }
                         showSaveDialog = false
                     }
