@@ -333,7 +333,7 @@ fun BeamScreen(
                                         AppText(
                                             if (!res.isSafe) stringResource(R.string.beam_section_unsafe)
                                             else if (!res.codeAcceptanceComplete) "نتيجة أولية: مراجعة اشتراطات الكود غير مكتملة"
-                                            else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
+                                            else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (res.utilizationRatio > 0.4) stringResource(R.string.beam_section_ideal)
                                             else stringResource(R.string.beam_section_large),
                                             fontWeight = FontWeight.Bold,

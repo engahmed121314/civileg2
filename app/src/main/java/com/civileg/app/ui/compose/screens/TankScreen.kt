@@ -363,7 +363,7 @@ fun TankScreen(
                                         if (tankFailed || res.codeAcceptanceComplete) {
                                             AppText(
                                                 if (tankFailed) stringResource(R.string.tank_design_unsafe)
-                                                else if (res.utilizationRatio > 0.9) stringResource(R.string.design_caution)
+                                                else if (res.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                                 else if (res.utilizationRatio > 0.4) stringResource(R.string.tank_design_ideal)
                                                 else stringResource(R.string.tank_section_large),
                                                 fontWeight = FontWeight.Bold,

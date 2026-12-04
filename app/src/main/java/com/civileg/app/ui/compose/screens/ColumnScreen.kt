@@ -304,7 +304,7 @@ fun ColumnScreen(
                                         Spacer(Modifier.width(8.dp))
                                         AppText(
                                             if (result.utilizationRatio > 1.0) stringResource(R.string.column_section_unsafe)
-                                            else if (result.utilizationRatio > 0.9) stringResource(R.string.design_caution)
+                                            else if (result.utilizationRatio > 0.9) stringResource(R.string.section_high_utilization)
                                             else if (result.utilizationRatio > 0.4) stringResource(R.string.column_section_ideal)
                                             else stringResource(R.string.column_section_large),
                                             fontWeight = FontWeight.Bold,
