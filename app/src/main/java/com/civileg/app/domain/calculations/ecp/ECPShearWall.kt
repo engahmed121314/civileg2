@@ -200,7 +200,7 @@ class ECPShearWall : ShearWallDesign {
             if (input.fyv != 240.0 && input.fyv < 350.0) {
                 unassessed.add("Horizontal steel minimum: fyv = %.0f MPa is not a grade in 6-5-2-2-2 (240 or >= 350); layout ratio is not code-verified".format(input.fyv))
             }
-            unassessed.add("Vertical steel: Table 6-14 stress-state row not assessed, the largest row (envelope) is drawn")
+            unassessed.add("Vertical steel (Table 6-14): the envelope row of the stress-state table is drawn")
         }
 
         // ── Cross ties: 6-8-3-3-2 ج (ductile) / 6-5-2-2-2 (ordinary) ──
@@ -213,10 +213,10 @@ class ECPShearWall : ShearWallDesign {
         val allCompUnknown = input.wallType == WallType.ORDINARY && (flex == null || c.isNaN())
         if (rhoTrigger || (!allCompUnknown && input.wallType == WallType.ORDINARY && c >= input.wallLength)) {
             // A limitation, not a failed design: the code requires the ties, this app does not schedule them.
-            unassessed.add("Cross ties ($crossTieClause): required at this vertical steel ratio (%.2f %% of the section); this app does not schedule cross ties, so they are not assessed".format(rhoVProv * 100.0))
+            unassessed.add("Cross ties ($crossTieClause): required where the distributed vertical steel exceeds 1%% of the section or the whole section is in compression (%.2f %% provided); cross ties are not part of this page's output".format(rhoVProv * 100.0))
         } else if (allCompUnknown) {
-            unassessed.add("Cross ties ($crossTieClause): not scheduled by this app; distributed vertical <= 1% " +
-                "but the all-compression trigger needs flexure, which is not assessed")
+            unassessed.add("Cross ties ($crossTieClause): required where the whole section is in compression (c >= Lw); " +
+                "flexure did not run, and cross ties are not part of this page's output")
         } else {
             safetyChecks.add(ShearWallSafetyCheck(
                 "Cross ties not required ($crossTieClause)",
