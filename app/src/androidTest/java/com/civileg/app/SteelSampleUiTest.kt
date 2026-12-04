@@ -231,8 +231,16 @@ class SteelSampleUiTest {
      * the screen away from the next case.
      */
     private fun exportFromCache(name: String, button: SemanticsMatcher) {
-        val dir = k.context.cacheDir
-        val existing = dir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        // Every directory this app writes a report to: the connection reports go to the cache, the member report to
+        // Documents, and a report that lands somewhere else must still be found rather than reported as missing.
+        val dirs = listOfNotNull(
+            k.context.cacheDir,
+            k.context.filesDir,
+            k.context.getExternalFilesDir(null),
+            k.context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS),
+            k.context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
+        )
+        val existing = dirs.flatMap { it.listFiles()?.map { f -> f.absolutePath } ?: emptyList() }.toSet()
         val viewer = k.instrumentation.addMonitor(
             IntentFilter(Intent.ACTION_VIEW).apply { addDataType("application/pdf") }, null, true
         )
@@ -243,13 +251,17 @@ class SteelSampleUiTest {
             val deadline = System.currentTimeMillis() + 60000
             var f: File? = null
             while (System.currentTimeMillis() < deadline) {
-                f = dir.listFiles()?.filter { it.extension == "pdf" && it.name !in existing && it.length() > 100 }
-                    ?.maxByOrNull { it.lastModified() }
+                f = dirs.flatMap { it.listFiles()?.toList() ?: emptyList() }
+                    .filter { it.extension == "pdf" && it.absolutePath !in existing && it.length() > 100 }
+                    .maxByOrNull { it.lastModified() }
                 if (f != null) break
                 android.os.SystemClock.sleep(1000)
             }
             if (f == null) {
-                k.failures += "EXPORT " + name + ": no .pdf file appeared in the app cache within 60 s"
+                // Hits say whether the app tried to open a PDF at all: no hit and no file means the export produced
+                // nothing, a hit without a file means it wrote somewhere these directories do not cover.
+                k.failures += "EXPORT " + name + ": no .pdf appeared in cache, files, Documents or Downloads within 60 s" +
+                    " (PDF open intents seen: " + viewer.hits + ")"
                 return
             }
             android.os.SystemClock.sleep(1500)
@@ -269,10 +281,11 @@ class SteelSampleUiTest {
             setField("steel_bolt_spacing_hint", "75"); setField("steel_edge_dist_hint", "40")
             setField("steel_plate_thickness_hint", "10"); setField("steel_fu_plate_hint", "400")
             setField("steel_shear_vu", "100")
-            k.tapClickable(m("steel_design_connection"))
+            // The section header carries the same Arabic text as the button, so the press is scoped to a clickable node.
+            k.tapClickable(m("steel_design_connection") and hasClickAction())
             waitOnScreen(m("steel_bolted_results"), 60000)
             waitOnScreen(hasText("84.8 kN"), 60000)
-            dumpPage("1-bolted"); k.shot("1-bolted")
+            k.shot("1-bolted"); dumpPage("1-bolted")
             k.expect("1-bolted", "84.8 kN", "104.4", "141.4", "29%", onScreen("steel_status_safe"))
             scrollToAll(m("pdf_report"))
             exportFromCache("1-bolted-connection", m("pdf_report"))
@@ -282,10 +295,14 @@ class SteelSampleUiTest {
             k.tapClickable(m("steel_conn_combined"))
             setField("steel_weld_size_hint", "6"); setField("steel_weld_length_hint", "200")
             setField("steel_applied_force_hint", "100")
-            k.tapClickable(m("steel_design_connection"))
+            k.tapClickable(m("steel_design_connection") and hasClickAction())
+            // What the page shows just after the press is the evidence for a missing result: a demand error, a result
+            // card, or nothing at all. Recorded before the wait, so a red run says which of the three it is.
+            android.os.SystemClock.sleep(2000)
+            dumpPage("2-welded-after-design"); k.shot("2-welded-after-design")
             waitOnScreen(m("steel_welded_results"), 60000)
             waitOnScreen(hasText("184.0 kN"), 60000)
-            dumpPage("2-welded"); k.shot("2-welded")
+            k.shot("2-welded"); dumpPage("2-welded")
             k.expect("2-welded", "184.0 kN", "848.4", "54%", onScreen("steel_status_safe"))
             k.expectAbsent("2-welded", *wordings("steel_bolted_results").toTypedArray())
             scrollToAll(m("pdf_report"))
@@ -304,10 +321,10 @@ class SteelSampleUiTest {
             setField("steel_axial_pu_kn", "150"); setField("steel_moment_mu_knm", "10")
             setField("steel_shear_vu_kn", "20"); setField("steel_length_m_label", "3.0")
             requireEnabled("steel_analyze_section")
-            k.tapClickable(m("steel_analyze_section"))
+            k.tapClickable(m("steel_analyze_section") and hasClickAction())
             waitOnScreen(m("steel_detailed_design_results"), 90000)
             waitOnScreen(hasText("62%"), 60000)
-            dumpPage("3-member"); k.shot("3-member")
+            k.shot("3-member"); dumpPage("3-member")
             k.expect("3-member", "HEB 100", "24.8 cm²", "19.5 kg/m",
                 "241.0 kN", "18.7 kN.m", "62.2 kN", "62%", onScreen("steel_section_safe"))
             scrollToAll(m("pdf_report"))
@@ -316,9 +333,10 @@ class SteelSampleUiTest {
         k.step("4-member-input-change") {
             setField("steel_axial_pu_kn", "300")
             requireEnabled("steel_analyze_section")
-            k.tapClickable(m("steel_analyze_section"))
+            k.tapClickable(m("steel_analyze_section") and hasClickAction())
             waitOnScreen(hasText("124%"), 90000)
-            dumpPage("4-member-input-change"); k.shot("4-member-input-change")
+            // Shot taken while the result is on screen: the frame has to show the changed state, not the top of the page.
+            k.shot("4-member-input-change"); dumpPage("4-member-input-change")
             k.expect("4-member-input-change", "241.0 kN", "18.7 kN.m", "62.2 kN", "124%", onScreen("steel_section_unsafe"))
             k.expectAbsent("4-member-input-change", "62%", *wordings("steel_section_safe").toTypedArray())
         }
