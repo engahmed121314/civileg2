@@ -3545,6 +3545,27 @@ class CalculatorEngine @Inject constructor(
         return res.copy(calculationSteps = pileSteps(input, res, code))
     }
 
+    /**
+     * PILE-STEP-SET-1: why the settlement step has no number. The engine computes no settlement for a rock
+     * socket (the influence chart is for friction piles in soil) and none when Es or the allowable
+     * settlement is missing; in both cases the row used to print a zero comparison and a red fail.
+     */
+    private fun settlementStepReason(input: PileInput): String {
+        if (input.soilType == com.civileg.app.domain.SoilType.ROCK) {
+            return "No settlement row for a rock socket: this app has no settlement model for rock, so settlement is not checked here"
+        }
+        val missing = buildList {
+            if (input.soilModulusEsMpa <= 0.0) add("the soil modulus Es (MPa)")
+            if (input.allowableSettlementMm <= 0.0) add("the allowable settlement (mm)")
+        }
+        return if (missing.isNotEmpty()) {
+            "No settlement row: enter " + missing.joinToString(" and ") +
+                " for the settlement check, so settlement is not checked here"
+        } else {
+            "No settlement computed for these inputs, so settlement is not checked here"
+        }
+    }
+
     private fun pileSteps(
         input: PileInput,
         res: PileDesignResult,
@@ -3568,11 +3589,28 @@ class CalculatorEngine @Inject constructor(
             ),
             CalculationStep(
                 stepNumber = 3, title = "Settlement",
+                // PILE-STEP-SET-1: a disclosure must not render as a red failure. When the settlement
+                // result is not computed - Es or allowable settlement empty (the default page), or a rock
+                // socket - this step printed "0.0 mm vs 0.0 mm", "Exceeds allowable", CHECK_FAIL: a
+                // failed check that was never made. It now says why and carries no verdict.
                 formula = "δtotal ≤ δallow",
-                formulaWithValues = "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm",
-                result = if (res.settlementResult.isOk) "OK" else "Exceeds allowable", unit = "mm",
-                codeReference = ref, isPass = res.settlementResult.isOk,
-                status = if (res.settlementResult.isOk) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
+                formulaWithValues = if (res.settlementResult.computed)
+                    "δ = ${"%.1f".format(res.settlementResult.totalSettlement)} mm vs ${"%.1f".format(res.settlementResult.allowableSettlement)} mm"
+                else
+                    settlementStepReason(input),
+                result = when {
+                    !res.settlementResult.computed -> "NOT ASSESSED"
+                    res.settlementResult.isOk -> "OK"
+                    else -> "Exceeds allowable"
+                },
+                unit = "mm",
+                codeReference = ref,
+                isPass = res.settlementResult.computed && res.settlementResult.isOk,
+                status = when {
+                    !res.settlementResult.computed -> StepStatus.INFO
+                    res.settlementResult.isOk -> StepStatus.CHECK_PASS
+                    else -> StepStatus.CHECK_FAIL
+                }
             ),
             CalculationStep(
                 stepNumber = 4, title = "Pile Reinforcement",

@@ -64,6 +64,32 @@ class PileStepSheetLateralLineTest {
     }
 
     /**
+     * PILE-STEP-LAT-3, second branch: a pile whose head moment alone needs more than its length has no
+     * lateral capacity either - lateralClay returns 0 the moment requiredLength(0) exceeds L - and that case
+     * printed the same false pass as rock. Hand-derived threshold and case:
+     *   requiredLength at Pt = 0 is 1.5 Bb + sqrt(Mt / (2.25 su Bb)) = 0.9 + sqrt(Mt / 67.5)
+     *   it must be <= L = 15 m for any Pt to exist, so Mt <= 67.5 x (15 - 0.9)^2 = 67.5 x 198.81
+     *     = 13,419.7 kN.m, i.e. 53,678.7 kN.m total over 4 piles
+     *   momentLoad 80000 kN.m gives Mt = 20000: sqrt(20000 / 67.5) = 17.213, and 0.9 + 17.213 = 18.113 m
+     *     > 15 m, so there is no Pt and Hu = 0.
+     */
+    @Test
+    fun headMomentAloneExceedingTheLengthCarriesNoPassStatus() {
+        val result = engine.designPileFoundation(PileInput(momentLoad = 80000.0), DesignCode.ECP)
+        assertEquals("no lateral capacity exists for this head moment", 0.0, result.lateralCapacity, 0.0)
+        val step = result.calculationSteps.first { it.stepNumber == 5 }
+        assertEquals("NOT ASSESSED", step.result)
+        assertFalse(step.isPass)
+        assertEquals(StepStatus.INFO, step.status)
+        assertTrue("the row must say why: ${step.formulaWithValues}",
+            step.formulaWithValues.contains("head moment alone needs more than the pile length"))
+        assertTrue("the entered demand must still be visible: ${step.formulaWithValues}",
+            step.formulaWithValues.contains("25.0 kN per pile"))
+        assertTrue("no zero capacity may be printed as an allowable: ${step.formulaWithValues}",
+            !step.formulaWithValues.contains("Hallow = 0.0"))
+    }
+
+    /**
      * Rock socket, 100 kN lateral over the default 4 piles. Hand-derived: the engine has no FHWA GEC-9 6.5
      * capacity for rock, so the lateral capacity is 0.0 kN and there is nothing to compare 100 / 4 = 25.0 kN
      * against. The row must therefore carry no verdict: NOT ASSESSED, isPass false, status INFO.
