@@ -3583,9 +3583,9 @@ class CalculatorEngine @Inject constructor(
                 status = if (res.pileReinforcement.isSafe) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
             ),
             CalculationStep(
-                stepNumber = 5, title = "Lateral Capacity",
+                stepNumber = 5, title = "Lateral Capacity (per pile)",
                 formula = "Hu ≤ Hallowable (FHWA GEC-9 6.5, free head)",
-                formulaWithValues = "Hu = ${"%.1f".format(input.lateralLoad)} kN vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN",
+                formulaWithValues = "Hu = ${"%.1f".format(input.lateralLoad / maxOf(res.numberOfPiles, 1))} kN per pile vs Hallow = ${"%.1f".format(res.lateralCapacity)} kN per pile",
                 result = if (res.lateralUtilizationRatio <= 1.0) "OK" else "Exceeds capacity", unit = "kN",
                 codeReference = ref, isPass = res.lateralUtilizationRatio <= 1.0,
                 status = if (res.lateralUtilizationRatio <= 1.0) StepStatus.CHECK_PASS else StepStatus.CHECK_FAIL
