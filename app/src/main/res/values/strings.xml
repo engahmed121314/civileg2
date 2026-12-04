@@ -3504,4 +3504,19 @@
     <string name="frame_governing_axial">Axial force governed by: %1$s</string>
     <string name="frame_governing_differ">Moment and shear are governed by different load combinations.</string>
     <string name="frame_combo_special_check">(requires an approved special check)</string>
+    <plurals name="project_page_designs">
+        <item quantity="one">%d saved design</item>
+        <item quantity="other">%d saved designs</item>
+    </plurals>
+    <string name="project_page_count_line">%1$s, last saved %2$s</string>
+    <string name="project_page_no_designs">No saved designs in this project yet</string>
+    <string name="project_page_saved_designs">Saved designs</string>
+    <string name="project_page_pages">Project pages</string>
+    <string name="stored_result_note">This is the stored result, as saved. It is not recomputed.</string>
+    <string name="stored_result_unreadable">The stored result could not be read.</string>
+    <string name="project_page_status_safe">Safe</string>
+    <string name="project_page_status_incomplete">Incomplete</string>
+    <string name="project_page_status_failed">Failed</string>
+    <string name="project_page_status_not_assessed">Not assessed</string>
+    <string name="project_page_type_combined_footing">Combined footing</string>
 </resources>
