@@ -3524,7 +3524,6 @@
     <string name="project_page_status_safe">Safe</string>
     <string name="project_page_status_incomplete">Incomplete</string>
     <string name="project_page_status_failed">Failed</string>
-    <string name="project_page_status_not_assessed">Not assessed</string>
     <string name="project_page_type_combined_footing">Combined footing</string>
     <string name="project_page_flag_set">Saved safe flag: set (a stored flag, not an assessment)</string>
     <string name="project_page_flag_not_set">Saved safe flag: not set (a stored flag, not an assessment)</string>

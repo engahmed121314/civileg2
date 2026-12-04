@@ -60,17 +60,15 @@ internal fun designTypeLabel(design: Design): String = stringResource(
 
 /**
  * Three-way status from the app's own stored-assessment reader (db/DesignAssessment.kt), so an incomplete
- * design is never shown as failed. Types the app does not track an assessment for read "not assessed".
+ * design is never shown as failed. Types the app does not track an assessment for have no status text.
  */
 @Composable
-internal fun designStatusLabel(design: Design): String = stringResource(
-    when (design.assessment()) {
-        DesignAssessment.PASS -> R.string.project_page_status_safe
-        DesignAssessment.INCOMPLETE -> R.string.project_page_status_incomplete
-        DesignAssessment.FAIL -> R.string.project_page_status_failed
-        DesignAssessment.NOT_TRACKED -> R.string.project_page_status_not_assessed
-    }
-)
+internal fun designStatusLabel(design: Design): String? = when (design.assessment()) {
+    DesignAssessment.PASS -> stringResource(R.string.project_page_status_safe)
+    DesignAssessment.INCOMPLETE -> stringResource(R.string.project_page_status_incomplete)
+    DesignAssessment.FAIL -> stringResource(R.string.project_page_status_failed)
+    DesignAssessment.NOT_TRACKED -> null   // no tracked assessment: print no status text at all
+}
 
 /** For types with no tracked assessment: what the saved safe flag says, labelled as a flag, never as an assessment. */
 @Composable
@@ -158,7 +156,7 @@ fun ProjectWorkspaceScreen(
                                 AppText(design.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 AppText(designTypeLabel(design), style = MaterialTheme.typography.bodySmall)
                                 AppText(
-                                    designStatusLabel(design) + "  |  " + dateFormat.format(design.createdAt),
+                                    listOfNotNull(designStatusLabel(design), dateFormat.format(design.createdAt)).joinToString("  |  "),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
@@ -269,7 +267,7 @@ fun StoredDesignScreen(design: Design?, onNavigateBack: () -> Unit) {
             if (design != null) {
                 item {
                     AppText(
-                        designStatusLabel(design) + "  |  " + design.codeUsed,
+                        listOfNotNull(designStatusLabel(design), design.codeUsed).joinToString("  |  "),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )

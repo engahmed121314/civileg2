@@ -3531,7 +3531,6 @@
     <string name="project_page_status_safe">آمن</string>
     <string name="project_page_status_incomplete">غير مكتمل التقييم</string>
     <string name="project_page_status_failed">لم يجتز</string>
-    <string name="project_page_status_not_assessed">لم يتم التقييم</string>
     <string name="project_page_type_combined_footing">قاعدة مشتركة</string>
     <string name="project_page_flag_set">علامة الأمان المحفوظة: مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
     <string name="project_page_flag_not_set">علامة الأمان المحفوظة: غير مفعّلة (علامة مخزّنة وليست تقييمًا)</string>
