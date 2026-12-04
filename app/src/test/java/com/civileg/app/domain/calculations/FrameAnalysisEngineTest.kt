@@ -856,7 +856,9 @@ class FrameAnalysisEngineTest {
         assertNotNull("Props must be computed for a valid member (C11)", props)
         assertEquals("E = 4700·√fcu·10³ kN/m² (C11)", 2.35e7, props!!.E, 1.0)
         assertEquals("A = b·h m² (C11)", 0.15, props.A, 1e-9)
-        assertEquals("I cracked = 0.35·Ig (C11)", 0.35 * 3.125e-3, props.I, 1e-9)
+        // ECP 203 clause 1-6 gives beams 0.50 Ig (columns 0.70 Ig without cracks, 0.50 Ig with cracks); ACI 318
+        // gives 0.35 Ig. These default settings select ECP, so the beam takes 0.50 x 3.125e-3 = 1.5625e-3 m4.
+        assertEquals("I effective = 0.50·Ig (ECP clause 1-6)", 0.50 * 3.125e-3, props.I, 1e-9)
         assertEquals("Ig gross (C11)", 3.125e-3, props.Ig, 1e-9)
         assertEquals("L = 6 m (C11)", 6.0, props.L, 1e-12)
     }
