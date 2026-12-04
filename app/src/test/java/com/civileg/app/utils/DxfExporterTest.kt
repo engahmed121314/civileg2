@@ -38,7 +38,8 @@ class DxfExporterTest {
         assertTrue(custom.contains("SPACING 150 MM"))
         assertTrue(!custom.contains("NOT DEFINED"))
         val withDia = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0, stepCageDiaMm = 8.0, stepCageSpacingMm = 150.0))
-        assertTrue(withDia.contains("110 x 285.4 MM | Ø8 | SPACING 150 MM"))
+        // DxfExporter writes the diameter sign as the AutoCAD code %%c.
+        assertTrue(withDia.contains("110 x 285.4 MM | %%c8 | SPACING 150 MM"))
         val off = DxfExporter().renderToString(ElementDxfDrawings.stairSection("STAIR", 3900.0, 150.0, 14, 160.0, 25.0, 12.0, 150.0, treadCount = 13, distBarDiaMm = 10.0, distBarSpacingMm = 200.0, stairWidthMm = 1200.0, stepCage = false))
         assertTrue(!off.contains("STIRRUP CAGE PER STEP"))
     }
