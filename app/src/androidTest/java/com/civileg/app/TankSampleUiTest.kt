@@ -47,7 +47,10 @@ class TankSampleUiTest {
     @Test fun tankOwnerCases() {
         k.open("home_tank")
         k.step("1-ecp-ground-default") {
-            k.tapClickable(hasText("ECP 203"))
+            // The tank screen renders the code row from R.string.design_code_ecp, so the chip reads "Egyptian Code"
+            // in English and "الكود المصري" in Arabic - never "ECP 203". k.L matches either locale, as the raft and
+            // strip samples already do.
+            k.tapClickable(k.L("Egyptian Code"))
             design("1")
             k.expect("1", "Not assessed: outside the sourced scope",
                 "350 mm", "250 mm", "31.4 kN/m²", "8Ø12", "10Ø10/m'",
