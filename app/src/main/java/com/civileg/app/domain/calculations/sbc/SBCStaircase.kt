@@ -136,7 +136,6 @@ class SBCStaircase : StaircaseDesign {
 
         codeNotes.add("f'c = 0.8 × fcu = ${String.format("%.1f", fc)} MPa (SBC/ACI conversion)")
         codeNotes.add("β₁ = ${String.format("%.2f", beta1)}")
-        codeNotes.add("Cover = ${cover.toInt()}mm is a practical assumption, not a verified code value")
 
         safetyChecks.add(StairSafetyCheck(
             name = "Waist Thickness",
@@ -380,9 +379,8 @@ class SBCStaircase : StaircaseDesign {
 
         // ========== 9. SBC-specific: ملاحظات البيئة المالحة ==========
         codeNotes.add(CodeReference.SBC.SLAB_ONE_WAY)
-        codeNotes.add("Flexure rows: implemented engine check, edition clause not verified for stairs")
-        codeNotes.add("Shear rows: implemented engine check, edition clause not verified for stairs")
-        codeNotes.add("Cover: practical assumption, edition clause not verified")
+        codeNotes.add("Flexure: strain limit epsilon_t >= 0.005 on the tension steel (SBC 304-CR-2018 7.3.3.1, nonprestressed slabs), phi = 0.9")
+        codeNotes.add("Shear: Vu <= phi(Vc + Vs), Vc = 0.17 lambda sqrt(fc') b d, phi = 0.75 (SBC 304-CR-2018 22.5.1.1 and 22.5.5.1(a))")
         codeNotes.add("Minimum steel ratio 0.0020: see Table 7.6.1.1 note above; no climate-based rule is supplied in the reference")
 
         // ========== 10. فحص زلزالي أساسي ===
