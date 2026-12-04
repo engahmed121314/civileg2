@@ -1327,7 +1327,7 @@ object FrameAnalysisEngine {
         member: FrameMember,
         settings: FrameAnalysisSettings
     ): Pair<Double, Double> {
-        // Returns (A in m², I in m⁴) with cracked inertia per ACI 318 §6.6 / ECP 203
+        // Returns (A in m², I in m⁴) with cracked inertia factors from ACI 318 §6.6.3.1.1 (app rule under every code; no ECP 203 clause is cited for them)
         return when (member.materialType) {
             FrameMaterialType.Concrete -> {
                 val cs = member.concreteSection ?: ConcreteSectionProps(250.0, 500.0)

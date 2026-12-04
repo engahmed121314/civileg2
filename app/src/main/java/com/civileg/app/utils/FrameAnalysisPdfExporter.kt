@@ -233,6 +233,19 @@ object FrameAnalysisPdfExporter {
             }
             document.add(forcesTable)
 
+            // Analysis basis: what the forces behind the design results do and do not include
+            if (result.concreteDesignResults.isNotEmpty() || result.steelDesignResults.isNotEmpty()) {
+                document.add(AreaBreak())
+                document.add(styledEnglishParagraph("Analysis basis", arabicBold, 14f, bold = true))
+                for (line in listOfNotNull(
+                    "Linear elastic first-order analysis. Second-order (P-delta) effects are not analysed.",
+                    "Bending and axial deformation only: no shear deformation, and member centrelines meet at the nodes with no rigid joint zones.",
+                    "Concrete stiffness uses Ec = 4700 sqrt(fcu) and I = 0.35 Ig for beams, 0.70 Ig for columns, 0.50 Ig for other members. These are app rules. The 0.35 and 0.70 follow ACI 318 6.6.3.1.1. They are not taken from ECP 203, and no ECP clause is cited for them or for Ec.".takeIf { result.concreteDesignResults.isNotEmpty() },
+                    "Wind acts in the direction entered. The opposite direction is not analysed. To analyse it, a reversed wind load set must be entered.",
+                    "Design moment, shear and axial force are the extremes over the load combinations. They may come from different combinations and may not act together."
+                )) document.add(styledEnglishParagraph(line, arabicFont, 9f))
+            }
+
             // Concrete Design Results
             if (result.concreteDesignResults.isNotEmpty()) {
                 document.add(AreaBreak())

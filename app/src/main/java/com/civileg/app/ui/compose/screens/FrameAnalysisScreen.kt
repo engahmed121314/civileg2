@@ -1569,6 +1569,30 @@ private fun ResultsTab(
             }
         }
 
+        // === Analysis basis: shown above the design results it applies to ===
+        if ((activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) ||
+            (activeSubTab == steelTabIndex && steelResults.isNotEmpty())) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        AppText(stringResource(R.string.frame_basis_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.height(4.dp))
+                        // The stiffness line is about concrete, so it is shown on the concrete tab only.
+                        for (id in listOfNotNull(
+                            R.string.frame_basis_linear,
+                            R.string.frame_basis_members,
+                            R.string.frame_basis_stiffness.takeIf { activeSubTab == concreteTabIndex },
+                            R.string.frame_basis_wind,
+                            R.string.frame_basis_envelope
+                        )) {
+                            AppText(stringResource(id), fontSize = 11.sp, color = Color.DarkGray)
+                            Spacer(Modifier.height(2.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         // === Concrete Design Results ===
         if (activeSubTab == concreteTabIndex && concreteResults.isNotEmpty()) {
             items(concreteResults) { cr ->
