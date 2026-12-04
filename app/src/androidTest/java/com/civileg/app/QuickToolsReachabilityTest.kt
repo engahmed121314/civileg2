@@ -14,8 +14,8 @@ import java.util.Locale
 
 /**
  * Sweep cases for the eight site calculators wired into the Toolbox hub. Real MainActivity, Arabic UI.
- * Per tool: open the Toolbox, scroll to the card, open it, require the page title and a Calculate control,
- * take a screenshot, press the back arrow, require the hub again. One case per tool, failures collected
+ * Per tool: open the Toolbox, scroll to the card, open it, require a displayed Calculate button, screenshot,
+ * press Calculate, require a displayed results card, screenshot, press the back arrow, require the hub again. One case per tool, failures collected
  * and asserted together. Output: filesDir/drawing-samples/quicktools (one png per tool, report.txt).
  */
 class QuickToolsReachabilityTest {
@@ -38,6 +38,12 @@ class QuickToolsReachabilityTest {
         R.string.qt_tool_masonry_title to "masonry",
         R.string.qt_tool_plaster_paint_title to "plaster_paint"
     )
+
+    private fun shot(dir: File, name: String) {
+        val bmp = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot for $name" }
+        File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+    }
 
     @Test fun eightQuickToolsAreReachableFromToolbox() {
         rule.waitForIdle()
@@ -62,9 +68,24 @@ class QuickToolsReachabilityTest {
                 // Page is open when the title shows and the hub card subtitle (hub only) is gone.
                 rule.waitUntil(20000) { rule.onAllNodesWithText(sub).fetchSemanticsNodes().isEmpty() }
                 rule.onNodeWithText(title).assertIsDisplayed()
-                val bmp = checkNotNull(instrumentation.uiAutomation.takeScreenshot()) { "no screenshot for $name" }
-                File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                bmp.recycle()
+                val calc = ar(R.string.qt_calculate)
+                val results = ar(R.string.qt_results)
+                // The page must show its selector as a normal field and a Calculate button, and nothing may be a result yet.
+                rule.waitUntil(20000) {
+                    runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(calc) and hasClickAction()) }
+                    rule.onAllNodes(hasText(calc) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+                }
+                rule.onAllNodes(hasText(calc) and hasClickAction())[0].assertIsDisplayed()
+                shot(out, "${name}_before")
+                // Sample values are pre-filled by the tool itself; press Calculate and require a results card.
+                rule.onAllNodes(hasText(calc) and hasClickAction())[0].performClick()
+                rule.waitForIdle()
+                rule.waitUntil(20000) {
+                    runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(results)) }
+                    rule.onAllNodesWithText(results).fetchSemanticsNodes().isNotEmpty()
+                }
+                rule.onAllNodesWithText(results)[0].assertIsDisplayed()
+                shot(out, "${name}_result")
                 rule.onNodeWithContentDescription(ar(R.string.back)).performClick()
                 rule.waitForIdle()
                 // Back at the hub: the scrolling grid is there again and the card can be found.
