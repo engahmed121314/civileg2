@@ -32,7 +32,10 @@ class WallOpeningTest {
     // Le = min(2500, 1000+861, 1.05*1000) = 1050 mm; Le/d = 1.22 <= 1.25 -> deep beam.
     // Mu = 50*1.05^2/8 = 6.89 kN.m; yα = min(0.86*1050, 0.87*861) = 749.1 mm (Eq. 6-30a).
     // As = 6.89e6/(360/1.15*749.1) = 29.4 mm2; Eq. 4-9: 0.225*5/360 = 0.003125 -> As,min = 538 mm2 > 1.3*29.4,
-    // so As = min(538, 38.2) = 38.2 (clause 4-2-1-2-ح (1): +30%) -> 2 bars minimum -> 2 phi 12 = 226 mm2.
+    // so As = min(538, 38.2) = 38.2 (clause 4-2-1-2-ح (1): +30%).
+    // Absolute floor, same clause item 1: high-strength ribbed steel at fcu 25 <= 30 -> 0.15% of the actual concrete area
+    // Ac = b x h = 200 x 900 = 180000 mm2 -> 270 mm2. 270 > 38.2, so As = 270 mm2.
+    // 2 phi 12 = 226.2 mm2 is 43.8 mm2 short of 270; 3 phi 12 = 339.3 mm2 clears it (margin 69.3) -> 3 bars.
     @Test
     fun ecpDeepLintelHandCalc() {
         val res = ECPWallOpening().design(baseInputs)
@@ -45,7 +48,7 @@ class WallOpeningTest {
         assertEquals(6.89, l.designMomentKNm, 0.01)
         assertEquals(WallOpeningDesign.Status.PASS, res.status)
         assertTrue(res.isSafe)
-        assertEquals(2, res.headerBeamReinforcement.numberOfBars)
+        assertEquals(3, res.headerBeamReinforcement.numberOfBars)   // 270 mm2 floor, see the hand calculation above
         // Table 6-14: vertical 0.40% of 200x1000 = 800 mm2/m total, 400 per face -> phi10 @ 195
         assertEquals(195.0, l.verticalMeshSpacingMm, 1e-9)
     }
