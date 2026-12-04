@@ -1,0 +1,109 @@
+package com.civileg.app.domain.calculations.ecp
+
+import com.civileg.app.domain.calculations.ecp.SteelDesignEngine.SectionProperties
+import com.civileg.app.domain.calculations.ecp.SteelDesignEngine.SteelGrade
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The ECP steel page's labels carry a basis, and the numbers behind them are hand-derivable.
+ *
+ * Hand case, IPE 300, ST 37 (Fy = 240 MPa, E = 200000 MPa), section values as the other steel tests use them:
+ *   Zx = 628000 mm3, Ix = 8.356e7 mm4, h = 300 mm, tw = 7.1 mm, tf = 10.7 mm.
+ *
+ * 1. Shear:  hw = 300 - 2 x 10.7 = 278.6 mm, Aw = 278.6 x 7.1 = 1978.06 mm2, h/tw = 39.24.
+ *    sqrt(E/Fy) = 28.8675; 1.10 sqrt(5.34 E/Fy) = 1.10 x 66.7079 = 73.38 > 39.24, so Cv = 1.
+ *    Vn = 0.6 x 240 x 1978.06 / 1000 = 284.84 kN; phiVn = 0.9 x 284.84 = 256.36 kN.
+ *    Vu = 200 -> 200 / 256.36 = 0.7802. Vu = 300 -> 1.1703.
+ *
+ * 2. Moment: compact flange and compact web, so Mn = Fy Zx = 240 x 628000 / 1e6 = 150.72 kN.m;
+ *    phiMn = 0.85 x 150.72 = 128.11 kN.m. Mu = 50 -> 0.3903; 80 -> 0.6244; 140 -> 1.0928.
+ *
+ * 3. Deflection (live load only): delta = 5 w L^4 / (384 E I), w = 10 kN/m, L = 6 m,
+ *    I = 8.356e7 mm4 = 8.356e-5 m4, E = 2e8 kN/m2.
+ *    delta = 5 x 10 x 1296 / (384 x 2e8 x 8.356e-5) = 64800 / 6417408 = 0.0100975 m = 10.0975 mm.
+ *    The default allowance is the app's L/360 = 6000 / 360 = 16.667 mm, so the ratio is 0.6059.
+ *    An explicit allowance of 10 mm gives 10.0975 / 10 = 1.0098, which pins delta without the default.
+ */
+class SteelDesignLabelBasisTest {
+    private val engine = SteelDesignEngine()
+
+    private val ipe300 = SectionProperties(
+        name = "IPE300", h = 300.0, b = 150.0, tw = 7.1, tf = 10.7,
+        Ix = 8.356e7, Iy = 6.038e6, Zx = 628.0e3, Zy = 125.0e3,
+        Sx = 557.0e3, Sy = 80.5e3, rx = 124.0, ry = 33.5,
+        A = 5381.0, J = 20.1e4
+    )
+
+    @Test
+    fun `shear ratio and label follow the hand capacity`() {
+        val passing = engine.checkBeamShear(200.0, ipe300, SteelGrade.ST37)
+        assertEquals(0.7802, passing.utilizationRatio, 0.0005)
+        assertEquals("Within limit", passing.classification)
+        assertTrue(passing.isSafe)
+
+        val failing = engine.checkBeamShear(300.0, ipe300, SteelGrade.ST37)
+        assertEquals(1.1703, failing.utilizationRatio, 0.0005)
+        assertEquals("Exceeds limit", failing.classification)
+        assertFalse(failing.isSafe)
+    }
+
+    @Test
+    fun `moment bands are stated as utilisation bands, not judgements`() {
+        val low = engine.checkBeamMoment(50.0, ipe300, SteelGrade.ST37)
+        assertEquals(0.3903, low.utilizationRatio, 0.0005)
+        assertEquals("Utilisation under 0.50", low.classification)
+
+        val mid = engine.checkBeamMoment(80.0, ipe300, SteelGrade.ST37)
+        assertEquals(0.6244, mid.utilizationRatio, 0.0005)
+        assertEquals("Utilisation 0.50 to 0.85", mid.classification)
+
+        val over = engine.checkBeamMoment(140.0, ipe300, SteelGrade.ST37)
+        assertEquals(1.0928, over.utilizationRatio, 0.0005)
+        assertEquals("Unsafe", over.classification)
+        assertFalse(over.isSafe)
+    }
+
+    @Test
+    fun `deflection allowance is labelled as the app default and the ratio follows the hand value`() {
+        val onDefault = engine.checkBeamDeflection(10.0, 6000.0, ipe300)
+        assertEquals(0.6059, onDefault.utilizationRatio, 0.0005)
+        assertEquals("Within limit", onDefault.classification)
+        assertTrue(onDefault.isSafe)
+        assertTrue(
+            "the default allowance must name its basis where the number is shown",
+            onDefault.details.contains("L/360 app default, not a code value")
+        )
+    }
+
+    @Test
+    fun `an explicit allowance pins the computed deflection`() {
+        val strict = engine.checkBeamDeflection(10.0, 6000.0, ipe300, maxDeflection = 10.0)
+        assertEquals(1.0098, strict.utilizationRatio, 0.0005)
+        assertEquals("Exceeds limit", strict.classification)
+        assertFalse(strict.isSafe)
+    }
+
+    @Test
+    fun `a doubled live load doubles the deflection ratio`() {
+        val doubled = engine.checkBeamDeflection(20.0, 6000.0, ipe300)
+        assertEquals(1.2117, doubled.utilizationRatio, 0.0005)
+        assertEquals("Exceeds limit", doubled.classification)
+    }
+
+    @Test
+    fun `no steel label calls a member economic or adequate`() {
+        val labels = listOf(
+            engine.checkBeamShear(200.0, ipe300, SteelGrade.ST37).classification,
+            engine.checkBeamMoment(80.0, ipe300, SteelGrade.ST37).classification,
+            engine.checkBeamDeflection(10.0, 6000.0, ipe300).classification
+        )
+        labels.forEach { label ->
+            assertFalse(label, label.contains("Economic", ignoreCase = true))
+            assertFalse(label, label.contains("Adequate", ignoreCase = true))
+            assertFalse(label, label.contains("Optimized", ignoreCase = true))
+        }
+    }
+}
