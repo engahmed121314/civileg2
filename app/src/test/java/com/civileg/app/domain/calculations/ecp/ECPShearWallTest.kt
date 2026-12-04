@@ -68,9 +68,12 @@ class ECPShearWallTest {
     }
 
     @Test
-    fun `designWall_shearCapacityIsPositive`() {
+    fun `designWall_shearCapacityIsNotAssessed`() {
         val result = wall.designWall(defaultInput())
-        assertTrue("Shear capacity > 0", result.shearCapacity > 0)
+        // No sourced kN wall-shear rule exists: the fields are reported as not assessed, not as a value.
+        assertTrue("kN shear capacity is not claimed", result.shearCapacity.isNaN())
+        assertTrue("Concrete shear capacity is not claimed", result.concreteShearCapacity.isNaN())
+        assertTrue("Steel shear capacity is not claimed", result.steelShearCapacity.isNaN())
     }
 
     @Test

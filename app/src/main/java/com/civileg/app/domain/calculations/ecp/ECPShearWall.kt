@@ -130,19 +130,20 @@ class ECPShearWall : ShearWallDesign {
             vertRebar.providedArea, vertRebar.requiredArea))
 
         // ── 4. Shear design ────────────────────────────────────────
-        val (Vc, Vs) = calculateShearStrength(input)
-        val VnMax = maxWallShearKn(input)  // Eq 6-65 cap
-        val Vn = min(Vc + Vs, VnMax)
-        val shearOk = input.shearForce <= Vn
-        val shearUtilRatio = if (Vn > 0) input.shearForce / Vn else 2.0
-        // Shear is NOT assessed: Eq 6-65 is a stress limit whose d, hw and mu_st inputs the app does not
-        // define from a source (d = 0.8 Lw is unsourced), and the ordinary-wall Vc is unverified. Row removed.
+        // No kN shear capacity is reported. The only sourced wall-shear evaluation is the Eq 6-65 stress
+        // check (6-8-3-5), which needs the effective depth the user enters and runs further down. The
+        // former Vc/Vs/Vn rested on d = 0.8 Lw, which the code does not define for walls, and for ordinary
+        // walls on a ch.4 beam rule whose applicability here is unverified. Those numbers were saved with
+        // the design, so they are reported as not assessed rather than kept as a value.
+        val Vc = Double.NaN
+        val Vs = Double.NaN
+        val Vn = Double.NaN
 
         // ── Wall shear, ductile walls: ECP 203-2025 Eq 6-65 ──
         val ws = wallShearEval(input)
 
         // Horizontal reinforcement (sized for shear when the Eq 6-65 row runs and qu is within the 0.55 sqrt cap)
-        val horzRebar = designHorizontalReinforcement(input, Vc, d, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
+        val horzRebar = designHorizontalReinforcement(input, ws?.let { if (it.qu <= it.cap) it.muReq else 0.0 } ?: 0.0)
         ws?.let {
             it.muProv = horzRebar.providedArea / (bw * 1000.0)   // mu_st = Ast/(b s), Eq 4-34
             // qu above 0.55 sqrt(fcu/gc): no steel can raise qumax past the Eq 6-65 cap, so the cap is the limit shown
@@ -150,6 +151,8 @@ class ECPShearWall : ShearWallDesign {
             it.qumax = if (it.qu > it.cap) it.cap
                 else ECP2025WallShear.wallQumax(it.qc, it.muProv, input.fyv, GAMMA_S, input.fcu, GAMMA_C)
         }
+        // shearOk follows the assessed check only: Eq 6-65 with the entered effective depth. No row ran, no pass.
+        val shearOk = ws != null && ws.qu <= ws.qumax + 1e-9
         codeNotes.add(String.format("Horizontal: %dΦ%d @ %d mm c/c (As = %.0f mm², req = %.0f mm²)",
             horzRebar.bars, horzRebar.diameter, horzRebar.spacing,
             horzRebar.providedArea, horzRebar.requiredArea))
@@ -757,7 +760,7 @@ class ECPShearWall : ShearWallDesign {
     }
 
     private fun designHorizontalReinforcement(
-        input: ShearWallInput, Vc: Double, d: Double, shearRatio: Double = 0.0
+        input: ShearWallInput, shearRatio: Double = 0.0
     ): RebarResult {
         val bw = input.wallThickness
         val vert = designVerticalReinforcement(input, 0.0, 0.0, 0.0)

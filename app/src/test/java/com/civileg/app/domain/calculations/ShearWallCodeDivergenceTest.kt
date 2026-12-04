@@ -56,7 +56,8 @@ class ShearWallCodeDivergenceTest {
         assertTrue("ACI moment capacity > 0", aciRes.momentCapacity > 0)
         assertTrue("SBC moment capacity > 0", sbcRes.momentCapacity > 0)
 
-        assertTrue("ECP shear capacity > 0", ecpRes.shearCapacity > 0)
+        // ECP reports no kN wall-shear capacity: no sourced rule produces one (Eq 6-65 is a stress check).
+        assertTrue("ECP shear capacity is not assessed", ecpRes.shearCapacity.isNaN())
         assertTrue("ACI shear capacity > 0", aciRes.shearCapacity > 0)
         assertTrue("SBC shear capacity > 0", sbcRes.shearCapacity > 0)
     }
@@ -68,9 +69,13 @@ class ShearWallCodeDivergenceTest {
         val aciRes = aciWall.designWall(input)
         val sbcRes = sbcWall.designWall(input)
 
-        // All shear capacities should be positive and order of magnitude consistent
-        val maxCap = maxOf(ecpRes.shearCapacity, aciRes.shearCapacity, sbcRes.shearCapacity)
-        val minCap = minOf(ecpRes.shearCapacity, aciRes.shearCapacity, sbcRes.shearCapacity)
+        // Compare only the codes that report an assessed capacity: ECP reports none (NaN).
+        val assessed = listOf(ecpRes.shearCapacity, aciRes.shearCapacity, sbcRes.shearCapacity)
+            .filter { it.isFinite() }
+        assertEquals("ECP reports no assessed shear capacity, ACI and SBC do", 2, assessed.size)
+
+        val maxCap = assessed.maxOf { it }
+        val minCap = assessed.minOf { it }
 
         assertTrue("Shear capacity ratio should be reasonable (< 2.5x)", maxCap / minCap < 2.5)
     }
