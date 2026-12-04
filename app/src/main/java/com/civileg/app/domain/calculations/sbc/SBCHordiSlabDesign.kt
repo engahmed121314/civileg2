@@ -1,5 +1,7 @@
 package com.civileg.app.domain.calculations.sbc
 
+import com.civileg.app.domain.calculations.Warn
+
 import com.civileg.app.domain.calculations.InputGuard
 import com.civileg.app.domain.entities.BarBondClass
 import com.civileg.app.domain.calculations.base.HordiSlabDesign
@@ -82,32 +84,32 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         InputGuard.nonNegative("designShear", designShear)
         InputGuard.notNull("loadCombination", loadCombination)
 
-        val warnings = mutableListOf<String>()
+        val warnList = mutableListOf<Warn>()
         val codeNotes = mutableListOf<String>()
 
         // ══════════════════════════════════════════════════════════════════
         // 1. SBC 304-specific checks
         // ══════════════════════════════════════════════════════════════════
         if (ribWidth < MIN_RIB_WIDTH) {
-            warnings.add("SBC 304-CR-2018 9.8.1.2: عرض الضلع ${ltr("%.0f mm".format(ribWidth))} < ${ltr("%.0f mm".format(MIN_RIB_WIDTH))} (الحد الأدنى)")
+            warnList += Warn("SBC 304-CR-2018 9.8.1.2: عرض الضلع ${ltr("%.0f mm".format(ribWidth))} < ${ltr("%.0f mm".format(MIN_RIB_WIDTH))} (الحد الأدنى)", "SBC 304-CR-2018 9.8.1.2: rib width ${"%.0f mm".format(ribWidth)} < ${"%.0f mm".format(MIN_RIB_WIDTH)} (minimum)")
         }
         // 9.8.1.4: the limit is on the CLEAR spacing between ribs, not the center-to-center pitch.
         val clearRibSpacing = ribSpacing - ribWidth
         if (clearRibSpacing > MAX_CLEAR_RIB_SPACING) {
-            warnings.add("SBC 304-CR-2018 9.8.1.4: صافي التباعد بين الضلوع ${ltr("%.0f mm".format(clearRibSpacing))} > ${ltr("%.0f mm".format(MAX_CLEAR_RIB_SPACING))} (الحد الأقصى) — المقطع خارج حدود 9.8.1 ويُعامل كبلاطات وجسور وفق 9.8.1.8")
+            warnList += Warn("SBC 304-CR-2018 9.8.1.4: صافي التباعد بين الضلوع ${ltr("%.0f mm".format(clearRibSpacing))} > ${ltr("%.0f mm".format(MAX_CLEAR_RIB_SPACING))} (الحد الأقصى) — المقطع خارج حدود 9.8.1 ويُعامل كبلاطات وجسور وفق 9.8.1.8", "SBC 304-CR-2018 9.8.1.4: clear rib spacing ${"%.0f mm".format(clearRibSpacing)} > ${"%.0f mm".format(MAX_CLEAR_RIB_SPACING)} (maximum) - the section is outside the 9.8.1 limits and is treated as slabs and beams per 9.8.1.8")
         }
         // 9.8.3.1/9.8.2.1.1: topping at least the greater of one-twelfth the clear rib
         // distance and 50 mm (other fillers/removable forms) or 40 mm (structural burned-clay/concrete
         // fillers). There is no filler-type input, so the removable-forms 50 mm governs.
         val minTopping = maxOf(50.0, clearRibSpacing / 12.0)
         if (toppingThickness < minTopping) {
-            warnings.add("SBC 304-CR-2018 9.8.3.1: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < الحد الأدنى ${ltr("%.1f mm".format(minTopping))} (الأكبر من 50 mm وصافي التباعد/12؛ 40 mm فقط مع قوالب بلوك إنشائية وفق 9.8.2.1.1)")
+            warnList += Warn("SBC 304-CR-2018 9.8.3.1: سماكة الـ topping ${ltr("%.0f mm".format(toppingThickness))} < الحد الأدنى ${ltr("%.1f mm".format(minTopping))} (الأكبر من 50 mm وصافي التباعد/12؛ 40 mm فقط مع قوالب بلوك إنشائية وفق 9.8.2.1.1)", "SBC 304-CR-2018 9.8.3.1: topping thickness ${"%.0f mm".format(toppingThickness)} < minimum ${"%.1f mm".format(minTopping)} (the greater of 50 mm and clear spacing/12; 40 mm only with structural block forms per 9.8.2.1.1)")
         }
         // SBC 304-CR-2018 9.8.1.3: rib overall depth <= 3.5 x minimum rib width; 9.8.1.8 routes
         // construction outside 9.8.1.1-4 to slab-and-beam design, so this stays a warning and the
         // Table 9.3.1.1 deemed l/h check below still governs as beams.
         if (totalThickness - toppingThickness > 3.5 * ribWidth) {
-            warnings.add("SBC 304 9.8.1.3: عمق الضلع (${ltr("%.0f mm".format(totalThickness - toppingThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8")
+            warnList += Warn("SBC 304 9.8.1.3: عمق الضلع (${ltr("%.0f mm".format(totalThickness - toppingThickness))}) > ${ltr("3.5 × %.0f mm".format(ribWidth))} (3.5 × عرض الضلع) — يُعامل كبلاطات وجسور وفق 9.8.1.8", "SBC 304 9.8.1.3: rib depth (${"%.0f mm".format(totalThickness - toppingThickness)}) > ${"3.5 x %.0f mm".format(ribWidth)} (3.5 x rib width) - treated as slabs and beams per 9.8.1.8")
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -121,7 +123,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // seismic-keyed 50 mm were the previous SBC edition's numbering; the 2018 text has no
         // seismic-specific cover.)
         if (coverMm < COVER_MIN_JOIST) {
-            warnings.add("Supplied cover ${coverMm.toInt()} mm is below the SBC 304-CR-2018 Table 20.6.1.3.1 minimum ${COVER_MIN_JOIST.toInt()} mm for joists not exposed to weather — geometry uses the supplied cover; increase cover")
+            warnLtr(warnList, "Supplied cover ${coverMm.toInt()} mm is below the SBC 304-CR-2018 Table 20.6.1.3.1 minimum ${COVER_MIN_JOIST.toInt()} mm for joists not exposed to weather — geometry uses the supplied cover; increase cover")
         }
 
         // Effective depth from the caller-supplied cover and main-bar diameter
@@ -152,7 +154,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val rho = if (discriminant > 0) {
             (0.85 * fc / fy) * (1.0 - sqrt(discriminant))
         } else {
-            warnings.add("SBC 304: Compression failure — increase depth or width")
+            warnLtr(warnList, "SBC 304: Compression failure — increase depth or width")
             rhoBal * 0.9  // fallback to near-balanced
         }
 
@@ -186,7 +188,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val ribLayout = com.civileg.app.domain.calculations.beam.BeamBarLayout.layout(
             com.civileg.app.domain.calculations.beam.BeamBarLayout.Code.SBC_ACI, ribWidth, barDiameter.toInt(), numBars, coverMm, linkDiaMm)
         var ribLayoutOk = ribLayout.ok
-        if (!ribLayout.ok) warnings.add(ribLayout.problem ?: "Bars do not fit the rib")
+        if (!ribLayout.ok) warnLtr(warnList, ribLayout.problem ?: "Bars do not fit the rib")
 
         // ══════════════════════════════════════════════════════════════════
         // 5. Shear Design per SBC 304 §4.3
@@ -199,7 +201,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         val phiVc = PHI_SHEAR * Vc
         val isShearSafe = designShear <= phiVc
         if (!isShearSafe) {
-            warnings.add("Shear: design shear ${ltr(String.format("%.1f kN", designShear))} exceeds phi*Vc = ${ltr(String.format("%.1f kN", phiVc))} (22.5.6.1 with Nu = 0, 9.8.1.5); shear reinforcement design is outside this page, enlarge the rib")
+            warnLtr(warnList, "Shear: design shear ${ltr(String.format("%.1f kN", designShear))} exceeds phi*Vc = ${ltr(String.format("%.1f kN", phiVc))} (22.5.6.1 with Nu = 0, 9.8.1.5); shear reinforcement design is outside this page, enlarge the rib")
         }
 
         // ══════════════════════════════════════════════════════════════════
@@ -223,9 +225,9 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         // ── Serviceability — Table 9.3.1.1 deemed-to-satisfy l/h (joist per §9.8.1) ──
         val serv = HordiDeemedToSatisfy.sbc(span, totalThickness, fy, supportCondition, loadingApplicability)
         if (!serv.evaluated) {
-            warnings.add("Enter the inputs for the deflection check: ${serv.summary}")
+            warnLtr(warnList, "Enter the inputs for the deflection check: ${serv.summary}")
         } else if (!serv.safe) {
-            warnings.add("Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
+            warnLtr(warnList, "Deflection deemed-to-satisfy FAILED: ${serv.summary} — increase depth or satisfy the calculated deflection limits of SBC 304 9.3.2")
         } else {
             codeNotes.add("Deflection deemed-to-satisfy PASS: ${serv.summary}")
         }
@@ -249,7 +251,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             shearCapacity = phiVc,
             isSafe = isShearSafe && ribLayoutOk && discriminant > 0 && rhoFinal <= rhoBal * 1.5 && serv.assessed && serv.safe && bondAssessed,
             utilizationRatio = if (RnBal > 0) Rn / RnBal else 2.0,
-            warnings = warnings,
+            warnings = warnList.map { it.display }, warningsEn = warnList.map { it.en },
             codeNotes = codeNotes,
             bondClassAssessed = bondAssessed,
             barBondClass = barBondClass, // caller selection carried for traceability
@@ -260,3 +262,6 @@ class SBCHordiSlabDesign : HordiSlabDesign {
         )
     }
 }
+
+/** An English warning; the invisible direction marks that keep numbers left-to-right on the screen are dropped from the English twin. */
+private fun warnLtr(list: MutableList<Warn>, text: String) { list += Warn(text, text.replace("\u2066", "").replace("\u2069", "")) }

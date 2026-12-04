@@ -167,7 +167,9 @@ data class SlabDesignResult(
      * (two-way strips: both directions are main steel) or not implemented. */
     val secondaryReinforcement: Double = 0.0,
     val secondaryBarDiameter: Double = 0.0,
-    val secondaryBarSpacing: Double = 0.0
+    val secondaryBarSpacing: Double = 0.0,
+    /** English twin of [warnings], index-parallel; empty when the engine is not migrated (the sheet then prints [warnings]). */
+    val warningsEn: List<String> = emptyList()
 ) : Parcelable {
     /** Engineering acceptance: the numeric aggregate AND every qualification
      * dimension. Derived, never stored — it cannot drift from its components
