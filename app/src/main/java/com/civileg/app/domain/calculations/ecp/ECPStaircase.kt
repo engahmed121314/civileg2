@@ -198,7 +198,7 @@ class ECPStaircase : StaircaseDesign {
                     // wL²/8 numbers are conservative, not a verified model of the
                     // declared support.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
-                    codeNotes.add("Case model: single flight analyzed simply supported (M = wL²/8); declared support ${input.supportCondition} is not modeled — conservative result, restraint unverified")
+                    codeNotes.add("Case model: single flight analyzed simply supported (M = wL²/8); declared support ${input.supportCondition} is not used in the analysis")
                 }
             }
             StairType.DOG_LEG -> {
@@ -212,9 +212,9 @@ class ECPStaircase : StaircaseDesign {
                     // conservative simply-supported per-flight model.
                     analysisStatus = StairAnalysisStatus.CONSERVATIVE_FALLBACK_RESTRAINT_UNVERIFIED
                     if (continuityDeclared) {
-                        codeNotes.add("Declared CONTINUOUS_OVER_LANDING with landing dimensions is NOT credited: no grounded restraint coefficient or L/d for this case; per-flight M = wL²/8 and L/d 20 used as an unverified preliminary model. The landing slab itself is not designed")
+                        codeNotes.add("Declared CONTINUOUS_OVER_LANDING with landing dimensions is not used in the analysis: per-flight M = wL²/8 and L/d 20 are used")
                     } else if (input.supportCondition == StairSupportCondition.CONTINUOUS_OVER_LANDING) {
-                        codeNotes.add("WARNING: CONTINUOUS_OVER_LANDING declared but landing dimensions are missing or not finite-positive (L/W/t) — restraint NOT verified; per-flight M = wL²/8 used as an unverified preliminary model")
+                        codeNotes.add("WARNING: CONTINUOUS_OVER_LANDING declared but landing dimensions are missing or not finite-positive (L/W/t); per-flight M = wL²/8 is used")
                     } else {
                         codeNotes.add("Case model: double flight with UNSPECIFIED support/landing — no restraint assumed; conservative simply-supported per-flight M = wL²/8.")
                     }
@@ -227,7 +227,7 @@ class ECPStaircase : StaircaseDesign {
                 // unverified design as if it covered the named case — refuse.
                 caseSupported = false
                 analysisStatus = StairAnalysisStatus.UNSUPPORTED_CASE
-                codeNotes.add("WARNING: no implemented analysis model for ${input.stairType} (three-flight/open-well/radial-torsion not implemented). Numbers below follow a single-flight wL²/8 fallback and are NOT a verified design for this case")
+                codeNotes.add("WARNING: no analysis model is implemented for ${input.stairType} (three-flight/open-well/radial-torsion). Numbers below follow a single-flight wL²/8 strip")
             }
         }
         safetyChecks.add(StairSafetyCheck(
@@ -235,7 +235,7 @@ class ECPStaircase : StaircaseDesign {
             value = if (caseSupported) 1.0 else 0.0, limit = 1.0, unit = "",
             isSafe = analysisStatus == StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
             notAssessed = analysisStatus != StairAnalysisStatus.CASE_MODEL_IMPLEMENTED,
-            description = if (caseSupported) "Implemented analysis model for this stair case" else "No implemented analysis model for ${input.stairType} — result is not a verified design for this case"
+            description = if (caseSupported) "Implemented analysis model for this stair case" else "No analysis model is implemented for ${input.stairType}"
         ))
         val momentCoefficient = if (continuousOverLanding) 1.0 / 10.0 else 1.0 / 8.0
         val adjustedMoment = horizontalLoad * span * span * momentCoefficient
@@ -357,7 +357,7 @@ class ECPStaircase : StaircaseDesign {
 
         codeNotes.add("Main reinforcement: $mainRebar (${String.format("%.0f", mainRebarArea)} mm²/m)")
         codeNotes.add("Distribution: $distributionRebar (${String.format("%.0f", distributionRebarArea)} mm²/m) — ≥ 20% of main and ≥ 4 bars/m (§6-2-1-3-2 item 7, printed 6-6)")
-        codeNotes.add("Deflection check is not computed; this result is not a full verification")
+        codeNotes.add("Deflection is not computed")
         codeNotes.add("Detailing per §6-2-1-3-2 (printed 6-6): bottom bars extended into the supports ≥ 1/3 of the midspan bottom steel (item 5); max main-bar spacing in moment zones 200 mm (item 4) — extension lengths not computed")
 
         // ========== 5ب. حديد علوي عند الركائز ==========
@@ -481,7 +481,7 @@ class ECPStaircase : StaircaseDesign {
         val fyFactor = 0.40 + input.fy / 700.0
         val allowableRatio = table410SimplySupportedSolid / fyFactor
         val actualRatio = (span * 1000) / waistThickness
-        val spanWithinTable = span <= 6.0
+        val spanWithinTable = span <= 6.0 && input.fy <= 500.0 // Table 4-10 note b: above 500 N/mm2 a computed deflection is required
         val deflectionOk = spanWithinTable && actualRatio <= allowableRatio
         val minThicknessMm = span * 1000 / allowableRatio
         val calculatedDeflection = 0.0     // not computed in this version
@@ -492,7 +492,7 @@ class ECPStaircase : StaircaseDesign {
             value = actualRatio, limit = allowableRatio, unit = "",
             isSafe = deflectionOk,
             description = if (!spanWithinTable) {
-                "ECP 203-2025 Table 4-10 applies to spans up to 6 m; this span is outside it, so a computed deflection (ECP 4-3) is required"
+                "ECP 203-2025 Table 4-10 applies to spans up to 6 m and fy up to 500 N/mm2; this case is outside it, so a computed deflection (ECP 4-3) is required"
             } else if (deflectionOk) {
                 "ECP 203-2025 Table 4-10: Ln/t = ${"%.1f".format(actualRatio)} <= ${"%.1f".format(allowableRatio)} (solid slab, simply supported 25 / (0.40+fy/700), Eq. 4-81 note b); deflection computation may be omitted"
             } else {
