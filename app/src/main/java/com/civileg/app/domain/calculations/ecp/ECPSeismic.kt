@@ -36,7 +36,14 @@ class ECPSeismic(
      * 2 storeys (secondary source: 17WCEE paper 2b-0064, sec 4.2, describing ECP 2011;
      * ECP 201-2012 shows only the period test). null = unknown: lambda = 1.00 (conservative).
      */
-    private val storeys: Int? = null
+    private val storeys: Int? = null,
+    /**
+     * Whether the frame meets the limited-ductility detailing of ECP 203-2025 clause 2-8-6-2. Where it does
+     * not, clause 2-8-6-1 requires the seismic loads to be computed with 85% of the R value for
+     * limited-ductility frames from ECP 201. false is the conservative default: the reduction applies unless
+     * the detailing is confirmed.
+     */
+    private val meetsLimitedDuctilityDetailing: Boolean = false
 ) : SeismicDesign {
 
     /**
@@ -105,8 +112,18 @@ class ECPSeismic(
         // T1 = Ct × H^0.75 — المذكرة (Ct حسب النظام الإنشائي الممرر من الشاشة)
         val period = ct * h.pow(0.75)
 
+        // ECP 203-2025 clause 2-8-6-1: where the limited-ductility detailing of 2-8-6-2 is not met, the
+        // seismic loads are computed with 85% of the R value for limited-ductility frames from ECP 201.
+        val rDesign = if (meetsLimitedDuctilityDetailing) responseModificationFactor else 0.85 * responseModificationFactor
+        if (!meetsLimitedDuctilityDetailing) {
+            warnings.add(
+                "R reduced to 85% of the typed value (${"%.2f".format(responseModificationFactor)} -> " +
+                    "${"%.2f".format(rDesign)}): the limited-ductility detailing of ECP 203-2025 clause 2-8-6-2 is not confirmed"
+            )
+        }
+
         // Sd(T1) بوحدات g — Eq. 8-13
-        val sdValue = calculateSd(period, ag, importanceFactor, params, responseModificationFactor)
+        val sdValue = calculateSd(period, ag, importanceFactor, params, rDesign)
 
         // معامل التصحيح λ — المذكرة: T1 < 2TC → 0.85، وإلا 1.00
         val lambda = if (period < 2.0 * params.tc && (storeys ?: 0) > 2) 0.85 else 1.00
@@ -138,7 +155,7 @@ class ECPSeismic(
             zoneFactor = ag,
             soilFactor = params.s,
             importanceFactor = importanceFactor,
-            responseModification = responseModificationFactor,
+            responseModification = rDesign,
             calculationFormula = "V = Sd(T1) × λ × W  (λ = ${"%.2f".format(lambda)}${lambdaNote}, T1 = ${"%.3f".format(period)} s, Ct = ${"%.3f".format(ct)})",
             codeReference = CodeReference.ECP.SEISMIC_BASE_SHEAR,
             warnings = warnings,
