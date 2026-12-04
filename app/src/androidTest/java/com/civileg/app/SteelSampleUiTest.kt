@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -22,6 +23,11 @@ import java.util.Locale
  * emulator: reading a label from the target context returned "Axial Pu (kN)" while the page drew "قوة محورية Pu (kN)".
  * The English text is never used as a key either, because two resources share one English value ("Analyze Member" is
  * both steel_analyze_section and steel_calculate_button, with different Arabic wording).
+ *
+ * Scrolling is done here rather than through the kit's small-step swipe: this page puts the tab row above the content,
+ * and the tab row is itself scrollable, so the first scrollable in the tree is the horizontal one and swiping it moves
+ * the page nowhere. Every card below the fold then stays uncomposed, and a wait that only swipes reports the text as
+ * missing on a page that shows it. The helpers below pick the vertical scroller and scroll that.
  *
  * Lane: the ECP steel selection (SteelCodeEdition.of(ECP) reads "ECP 205"; DesignCode.kt claims no verified edition for
  * any code, so none is claimed here either). The section properties are computed from the geometry the library holds,
@@ -78,6 +84,86 @@ class SteelSampleUiTest {
     private fun onScreen(name: String): String =
         wordings(name).firstOrNull { k.exists(hasText(it)) } ?: wordings(name).first()
 
+    /** The page's own scroller: the vertical one, not the horizontal tab row that comes first in the tree. */
+    private fun page(): SemanticsNodeInteraction {
+        val nodes = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+        val vertical = nodes.indexOfFirst { it.config.contains(SemanticsProperties.VerticalScrollAxisRange) }
+        return rule.onAllNodes(hasScrollAction())[if (vertical >= 0) vertical else 0]
+    }
+
+    private fun swipeUpPage() {
+        runCatching { page().performTouchInput { swipeUp(startY = height * 0.65f, endY = height * 0.35f, durationMillis = 250) } }
+        rule.waitForIdle()
+    }
+
+    private fun swipeDownPage() {
+        runCatching { page().performTouchInput { swipeDown(startY = height * 0.35f, endY = height * 0.65f, durationMillis = 250) } }
+        rule.waitForIdle()
+    }
+
+    /** Every text composed right now. */
+    private fun texts(): Set<String> =
+        rule.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes().flatMap { n ->
+            (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) +
+                (n.config.getOrNull(SemanticsProperties.EditableText)?.let { listOf(it.text) } ?: emptyList())
+        }.filter { it.isNotBlank() }.toSet()
+
+    private fun toTopPage() {
+        var last: Set<String>? = null
+        for (i in 0 until 60) {
+            swipeDownPage()
+            val now = texts()
+            if (now == last) break
+            last = now
+        }
+    }
+
+    /** Brings a node into view by scrolling the page, then, if that did not compose it, by swiping to the end. */
+    private fun scrollToAll(matcher: SemanticsMatcher, timeoutMs: Long = 20000) {
+        runCatching { page().performScrollToNode(matcher) }
+        if (k.exists(matcher)) { rule.waitForIdle(); return }
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (k.exists(matcher)) { rule.waitForIdle(); return }
+            swipeUpPage()
+        }
+    }
+
+    /**
+     * Waits until a node is on screen, scrolling the page while waiting. The previous version waited without scrolling,
+     * and every card below the fold stayed uncomposed: the wait then reported a value missing on a page that showed it.
+     */
+    private fun waitOnScreen(matcher: SemanticsMatcher, timeoutMs: Long = 30000) {
+        if (k.exists(matcher)) return
+        scrollToAll(matcher, timeoutMs)
+        if (k.exists(matcher)) return
+        throw AssertionError("not on screen after " + (timeoutMs / 1000) + " s: " + matcher.description)
+    }
+
+    /**
+     * Walks the page top to bottom and writes every distinct text seen to <name>.txt, then leaves it at the top. Same
+     * shape as the kit's dump, with the page's own scroller, and it fills the kit's last dump so the kit's assertions
+     * read the whole page.
+     */
+    private fun dumpPage(name: String) {
+        val seen = LinkedHashSet<String>()
+        toTopPage()
+        var quiet = 0
+        for (pass in 0 until 220) {
+            val before = seen.size
+            seen.addAll(texts())
+            quiet = if (seen.size == before) quiet + 1 else 0
+            if (quiet >= 8) break
+            swipeUpPage()
+        }
+        runCatching { page().performSemanticsAction(SemanticsActions.ScrollToIndex) { it(5000) } }
+        rule.waitForIdle()
+        seen.addAll(texts())
+        toTopPage()
+        k.lastDump = seen.joinToString("\n")
+        File(k.out, name + ".txt").writeText(k.lastDump)
+    }
+
     /**
      * Brings a tab of the scrollable tab row into view first: the row scrolls horizontally and a tab can sit off screen,
      * where a click lands outside the window and nothing happens.
@@ -88,20 +174,6 @@ class SteelSampleUiTest {
     }
 
     /**
-     * Waits until the screen carries [text]. The engines run in a coroutine and the previous result stays composed
-     * until the new one lands, so waiting on a result header alone can return against the old result.
-     */
-    private fun awaitText(text: String, timeoutMs: Long = 90000) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            rule.waitForIdle()
-            if (k.exists(hasText(text))) return
-            android.os.SystemClock.sleep(150)
-        }
-        throw AssertionError("no '" + text + "' on screen after " + (timeoutMs / 1000) + " s")
-    }
-
-    /**
      * Sets the field that carries a label, named by its string resource. The field is picked by position rather than by
      * the label sitting inside it: the label sits on the field it belongs to, inside the field while it is empty and on
      * its top edge once it holds text, so the nearest editable node is that field. That keeps a second set of the same
@@ -109,8 +181,7 @@ class SteelSampleUiTest {
      */
     private fun setField(resName: String, value: String) {
         val label = m(resName)
-        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(label) }
-        rule.waitForIdle()
+        scrollToAll(label)
         val labels = rule.onAllNodes(label, useUnmergedTree = true).fetchSemanticsNodes()
         if (labels.isEmpty()) {
             k.failures += "FIELD LABEL NOT FOUND: " + resName + " -> " + wordings(resName).joinToString(" | ")
@@ -141,7 +212,9 @@ class SteelSampleUiTest {
      * parse, and a disabled button takes no click, so saying so here beats a timeout on the result that follows.
      */
     private fun requireEnabled(name: String) {
-        val nodes = rule.onAllNodes(m(name)).fetchSemanticsNodes()
+        val matcher = m(name)
+        scrollToAll(matcher)
+        val nodes = rule.onAllNodes(matcher).fetchSemanticsNodes()
         when {
             nodes.isEmpty() -> k.failures += "NOT FOUND: " + wordings(name).joinToString(" | ")
             nodes.any { it.config.contains(SemanticsProperties.Disabled) } ->
@@ -163,6 +236,7 @@ class SteelSampleUiTest {
         )
         try {
             k.settleForeground()
+            scrollToAll(button)
             k.tapClickable(button)
             val deadline = System.currentTimeMillis() + 60000
             var f: File? = null
@@ -194,10 +268,11 @@ class SteelSampleUiTest {
             setField("steel_plate_thickness_hint", "10"); setField("steel_fu_plate_hint", "400")
             setField("steel_shear_vu", "100")
             k.tapClickable(m("steel_design_connection"))
-            k.waitVisible(m("steel_bolted_results"), 60000)
-            awaitText("84.8 kN")
-            k.toTop(); k.shot("1-bolted"); k.dump("1-bolted")
+            waitOnScreen(m("steel_bolted_results"), 60000)
+            waitOnScreen(hasText("84.8 kN"), 60000)
+            dumpPage("1-bolted"); k.shot("1-bolted")
             k.expect("1-bolted", "84.8 kN", "104.4", "141.4", "29%", onScreen("steel_status_safe"))
+            scrollToAll(m("pdf_report"))
             exportFromCache("1-bolted-connection", m("pdf_report"))
         }
         k.step("2-welded-connection") {
@@ -206,11 +281,12 @@ class SteelSampleUiTest {
             setField("steel_weld_size_hint", "6"); setField("steel_weld_length_hint", "200")
             setField("steel_applied_force_hint", "100")
             k.tapClickable(m("steel_design_connection"))
-            k.waitVisible(m("steel_welded_results"), 60000)
-            awaitText("184.0 kN")
-            k.toTop(); k.shot("2-welded"); k.dump("2-welded")
+            waitOnScreen(m("steel_welded_results"), 60000)
+            waitOnScreen(hasText("184.0 kN"), 60000)
+            dumpPage("2-welded"); k.shot("2-welded")
             k.expect("2-welded", "184.0 kN", "848.4", "54%", onScreen("steel_status_safe"))
             k.expectAbsent("2-welded", *wordings("steel_bolted_results").toTypedArray())
+            scrollToAll(m("pdf_report"))
             exportFromCache("2-welded-connection", m("pdf_report"))
         }
         k.step("3-member-ecp") {
@@ -222,24 +298,25 @@ class SteelSampleUiTest {
             // picked profile, so the profile name is the check that reads.
             k.tapClickable(k.L("IPE (European I-Beams)"))
             k.tapClickable(k.L("HEB (European Wide Flange)"))
-            k.waitVisible(k.L("HEB 100"), 30000)
+            waitOnScreen(k.L("HEB 100"), 30000)
             setField("steel_axial_pu_kn", "150"); setField("steel_moment_mu_knm", "10")
             setField("steel_shear_vu_kn", "20"); setField("steel_length_m_label", "3.0")
             requireEnabled("steel_analyze_section")
             k.tapClickable(m("steel_analyze_section"))
-            k.waitVisible(m("steel_detailed_design_results"), 90000)
-            awaitText("62%")
-            k.toTop(); k.shot("3-member"); k.dump("3-member")
+            waitOnScreen(m("steel_detailed_design_results"), 90000)
+            waitOnScreen(hasText("62%"), 60000)
+            dumpPage("3-member"); k.shot("3-member")
             k.expect("3-member", "HEB 100", "24.8 cm²", "19.5 kg/m",
                 "241.0 kN", "18.7 kN.m", "62.2 kN", "62%", onScreen("steel_section_safe"))
+            scrollToAll(m("pdf_report"))
             k.export("3-member-ecp", m("pdf_report"))
         }
         k.step("4-member-input-change") {
             setField("steel_axial_pu_kn", "300")
             requireEnabled("steel_analyze_section")
             k.tapClickable(m("steel_analyze_section"))
-            awaitText("124%")
-            k.toTop(); k.shot("4-member-input-change"); k.dump("4-member-input-change")
+            waitOnScreen(hasText("124%"), 90000)
+            dumpPage("4-member-input-change"); k.shot("4-member-input-change")
             k.expect("4-member-input-change", "241.0 kN", "18.7 kN.m", "62.2 kN", "124%", onScreen("steel_section_unsafe"))
             k.expectAbsent("4-member-input-change", "62%", *wordings("steel_section_safe").toTypedArray())
         }
