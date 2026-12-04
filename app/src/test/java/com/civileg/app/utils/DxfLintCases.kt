@@ -97,9 +97,9 @@ object DxfLintCases {
             ElementDxfDrawings.raftSheet(
                 "RAFT", 6000.0, 3000.0, 600.0, 50.0,
                 listOf(Triple(1000.0, 1500.0, Pair(400.0, 400.0)), Triple(5000.0, 1500.0, Pair(400.0, 400.0))),
-                listOf(ElementDxfDrawings.RaftBand("X1", true, 0.0, 3000.0, "D16 @ 150 mm/m", "D12 @ 200 mm/m")),
-                listOf("note one"),
-                section = ElementDxfDrawings.RaftSection("X1", listOf(1000.0, 5000.0), listOf(400.0, 400.0), "D16 @ 150 mm/m", "D12 @ 200 mm/m")
+                listOf(ElementDxfDrawings.RaftBand("X1", true, 0.0, 3000.0,
+                    ElementDxfDrawings.SheetBar(16.0, 21, 150.0), ElementDxfDrawings.SheetBar(12.0, 16, 200.0))),
+                listOf("note one")
             )
         },
         LintCase("strip 6.0 m two columns") {

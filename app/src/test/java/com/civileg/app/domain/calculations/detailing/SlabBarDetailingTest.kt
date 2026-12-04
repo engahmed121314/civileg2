@@ -40,11 +40,14 @@ class SlabBarDetailingTest {
 
     @Test
     fun developmentAndLap_sbc_classB() {
-        // SBC 304-CR-18 25.4.2.1, Table 25.4.2.2 "other cases" k = 1.4, psi_s = 0.8 for a 12 mm bar:
-        // ld = 420 * 1.0 * 1.0 * 0.8 / (1.4 * sqrt(30)) * 12 = 525.81 mm; Class B lap = 1.3 ld = 683.56
+        // The engine routes SBC through the shared RcDevelopmentLength.aciSbcTension: k = 1.4 for the "other cases"
+        // row and no psi_s size factor, so the old 525.81 expectation (which carried a 0.8 factor) is stale.
+        // ld = 420 * 1.0 * 1.0 * 1.0 / (1.4 * sqrt(30)) * 12 = 657.27 mm; Class B lap = 1.3 ld = 854.45 mm.
+        // Same standing note as the beam table test: the table and factor numbering in that helper is not assessed
+        // as a clause here and the values are the app's own; the direction without the size factor is longer (safe).
         val sbc = SlabBarDetailing.CodeContext(SlabBarDetailing.Code.SBC, 30.0, 420.0)
-        assertEquals(525.81, SlabBarDetailing.developmentLengthMm(sbc, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
-        assertEquals(683.56, SlabBarDetailing.lapLengthMm(sbc, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
+        assertEquals(657.27, SlabBarDetailing.developmentLengthMm(sbc, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
+        assertEquals(854.45, SlabBarDetailing.lapLengthMm(sbc, 12, SlabBarDetailing.Role.BOTTOM), 0.05)
     }
 
     @Test

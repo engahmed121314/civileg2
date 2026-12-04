@@ -73,8 +73,14 @@ class PlanDxfBuilderTest {
         )
         assertTrue(dxf.contains("F2 DESIGN FAILED"))
         assertTrue(dxf.contains("FAILED"))
-        // The failed footing adds no rectangle: still three closed polylines.
-        assertEquals(3, Regex("LWPOLYLINE").findAll(dxf).count())
+        // The failed footing adds no rectangle: the element layers still carry exactly three polylines
+        // (2 columns + FT1). The v3 cross marker (commit 6f92a1b5) is two LINE entities on the FAILED
+        // layer, not polylines; the raw LWPOLYLINE count of 5 is 3 elements + the SHEET border + the
+        // TITLE block. The old count-3 expectation forgot the frame and was born red in v3.
+        val layers = Regex("LWPOLYLINE\\n(?:[0-9]+\\n[^\\n]*\\n)*?8\\n(\\w+)").findAll(dxf).map { it.groupValues[1] }.toList()
+        assertEquals(3, layers.count { it == "COLUMNS" || it == "FOOTINGS" })
+        assertEquals(5, Regex("LWPOLYLINE").findAll(dxf).count())
+        assertEquals(2, Regex("0\nLINE\n(?:[0-9]+\n[^\n]*\n)*?8\nFAILED").findAll(dxf).count())
         // The legend names the failed type without inventing a size.
         assertTrue(dxf.contains("FT2 (F2): DESIGN FAILED, 1 OFF"))
     }

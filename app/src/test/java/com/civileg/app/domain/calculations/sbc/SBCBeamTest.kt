@@ -509,31 +509,41 @@ class SBCBeamTest {
     }
 }
 
-/** SBC 304-CR-2018 Table 25.4.2.2 (printed p.212) and Table 25.4.2.4 (printed p.213), hand values. */
+/**
+ * SBC 304-CR-2018 25.4.2.1 (printed p.202): ld = greater of the Table 25.4.2.2 value (with the Table 25.4.2.4 factors) and 300 mm.
+ * Table 25.4.2.2 (printed p.212): ld = fy psi_t psi_e / (divisor lambda sqrt(f'c)) x db; divisor 2.1 (Dia 20 and smaller) or 1.7 (Dia 22 and
+ * larger) when clear spacing/cover/stirrup conditions are met, 1.4 or 1.1 for "Other cases". Table 25.4.2.4 (printed p.213): psi_t 1.3 top bars
+ * (more than 300 mm of fresh concrete below), psi_e epoxy 1.5 (cover < 3db or spacing < 6db) else 1.2, galvanized 1.0 like uncoated, psi_t x psi_e <= 1.7.
+ * App choices, not clauses: (1) the engine passes no spacing or cover, so it takes the conservative "Other cases" column (commit 4c408625);
+ * the old test encoded the first column. (2) f'c = 0.8 x fcu: SBC Chapter 25 gives no cube conversion. (3) psi_e = 1.5 for epoxy because there
+ * is no layout to test the cover and spacing conditions. (4) The 25.4.10.1 As,required/As,provided reduction is deliberately not applied.
+ * Common inputs: fcu 25 -> f'c = 20, sqrt = 4.47214 (<= 8.3 MPa, 25.4.1.4); fy 420; result rounded up to the next 25 mm by the engine.
+ */
 class SBCBeamDevelopmentLengthTableTest {
     private val engine = SBCBeam()
     private fun ld(db: Double, loc: BarLocation, coat: CoatingType) =
         engine.calculateDevelopmentLength(db, 420.0, 25.0, loc, coat)
 
-    // fcu 25 -> f'c = 20, sqrt = 4.4721; rounded up to 25 mm by the engine
-    @Test fun `Dia 20 uses the 2_1 divisor`() {
-        // 420 / (2.1 x 4.4721) x 20 = 894.4 -> 900 (before: 1104.9 -> 1125)
-        assertEquals(900.0, ld(20.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
+    @Test fun `Dia 20 uses the 1_4 divisor`() {
+        // Table 25.4.2.2, Dia 20, Other cases: 420 / (1.4 x 4.47214) x 20 = 1341.6 -> 1350 (the old first-row test value was 420 / (2.1 x 4.47214) x 20 = 894.4 -> 900)
+        assertEquals(1350.0, ld(20.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
     }
-    @Test fun `Dia 25 uses the 1_7 divisor and no size reduction`() {
-        // 420 / (1.7 x 4.4721) x 25 = 1381.1 -> 1400 (before: psi_s 0.8 gave 1104.9 -> 1125)
-        assertEquals(1400.0, ld(25.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
+    @Test fun `Dia 25 uses the 1_1 divisor (Dia 22 and larger)`() {
+        // Table 25.4.2.2, Dia 22 and larger, Other cases (Dia 25 here; the boundary is 20/22): 420 / (1.1 x 4.47214) x 25 = 2134.6 -> 2150 (the old first-row test value was 420 / (1.7 x 4.47214) x 25 = 1381.1 -> 1400)
+        assertEquals(2150.0, ld(25.0, BarLocation.BOTTOM, CoatingType.UNCOATED), 1e-9)
     }
-    @Test fun `top bar psi_t 1_3 and epoxy psi_e 1_2`() {
-        assertEquals(1175.0, ld(20.0, BarLocation.TOP, CoatingType.UNCOATED), 1e-9)       // 894.4 x 1.3 = 1162.7
-        assertEquals(1075.0, ld(20.0, BarLocation.BOTTOM, CoatingType.EPOXY_COATED), 1e-9) // 894.4 x 1.2 = 1073.3
+    @Test fun `top bar psi_t 1_3 and epoxy psi_e 1_5`() {
+        // Table 25.4.2.4: psi_t 1.3 (top); psi_e 1.5 (epoxy, layout unknown so the cover/spacing condition is assumed to apply)
+        assertEquals(1750.0, ld(20.0, BarLocation.TOP, CoatingType.UNCOATED), 1e-9)       // 1341.6 x 1.3 = 1744.1
+        assertEquals(2025.0, ld(20.0, BarLocation.BOTTOM, CoatingType.EPOXY_COATED), 1e-9) // 1341.6 x 1.5 = 2012.4
     }
     @Test fun `galvanized is treated as uncoated with no extra factor`() {
-        assertEquals(900.0, ld(20.0, BarLocation.BOTTOM, CoatingType.GALVANIZED), 1e-9)
+        // Table 25.4.2.4: zinc-coated (galvanized) psi_e = 1.0, same as uncoated
+        assertEquals(1350.0, ld(20.0, BarLocation.BOTTOM, CoatingType.GALVANIZED), 1e-9)
     }
     @Test fun `psi_t x psi_e product is capped at 1_7`() {
-        // 1.3 x 1.2 = 1.56 < 1.7, so no cap here: 894.4 x 1.56 = 1395.3 -> 1400
-        assertEquals(1400.0, ld(20.0, BarLocation.TOP, CoatingType.EPOXY_COATED), 1e-9)
+        // Table 25.4.2.4: 1.3 x 1.5 = 1.95 > 1.7, so the cap binds: 420 x 1.7 / (1.4 x 4.47214) x 20 = 2280.7 -> 2300 (uncapped it would be 2613)
+        assertEquals(2300.0, ld(20.0, BarLocation.TOP, CoatingType.EPOXY_COATED), 1e-9)
     }
 
     @Test
