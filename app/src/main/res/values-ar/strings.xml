@@ -676,6 +676,7 @@
     <string name="pile_soil_params_section">بارامترات التربة</string>
     <string name="pile_cu">Cu - مقاومة القص غير المصرفة (kPa)</string>
     <string name="pile_qu_rock">qu - مقاومة الصخر السليم (kPa)</string>
+    <string name="pile_settling_layer">عمق الطبقة الهاطلة (م)</string>
     <string name="pile_soil_modulus_es">معامل مرونة التربة Es (MPa)</string>
     <string name="pile_allowable_settlement">الهبوط المسموح به (مم)</string>
     <string name="pile_phi">Phi - زاوية الاحتكاك (°)</string>
@@ -718,7 +719,7 @@
     <string name="pile_status">الحالة</string>
     <string name="pile_ok">✓ مقبول</string>
     <string name="pile_exceeds">✗ يتجاوز الحد</string>
-    <string name="pile_lateral_cap_card">السعة الجانبية (Broms)</string>
+    <string name="pile_lateral_cap_card">السعة الجانبية (FHWA GEC-9، رأس حر)</string>
     <string name="pile_allow_lateral">الجانبية المسموحة</string>
     <string name="pile_applied_lateral">الجانبية المؤثرة</string>
     <string name="pile_neg_friction">الاحتياك السالب</string>
@@ -729,6 +730,7 @@
     <string name="pile_beam_shear">قص الكمرة</string>
     <string name="pile_reinforcement">التسليح</string>
     <string name="pile_flexural">انحناء</string>
+    <string name="pile_cap_over_reinforced">لم يُصدر: هامة الخوازيق غير قابلة للتسليح عند حد السماكة 2500 مم؛ زد سماكة الهامة أو مقاومة الخرسانة</string>
     <string name="pile_pile_punching_shear">قص الاختراق بالخوازيق</string>
     <string name="pile_flexural_x">انحناء، اتجاه X</string>
     <string name="pile_flexural_y">انحناء، اتجاه Y</string>

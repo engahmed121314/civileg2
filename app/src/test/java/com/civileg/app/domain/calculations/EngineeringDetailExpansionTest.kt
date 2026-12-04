@@ -618,8 +618,20 @@ class EngineeringDetailExpansionTest {
 
     @Test
     fun `pile result exposes calculation steps`() {
+        // PILE-STEP-OMIT-1: the default page has no settlement row (Es and the allowable settlement are
+        // blank) and does have a lateral row (100 kN on clay), so the sheet is five steps in this order.
         val r = engine.designPileFoundation(PileInput(), DesignCode.ECP)
-        assertEquals("six traceable steps expected", 6, r.calculationSteps.size)
+        assertEquals("five traceable steps expected on the default input", 5, r.calculationSteps.size)
+        assertEquals(
+            listOf(
+                "Single Pile Capacity",
+                "Group Efficiency",
+                "Pile Reinforcement",
+                "Lateral Capacity (per pile)",
+                "Overall Safety"
+            ),
+            r.calculationSteps.map { it.title }
+        )
         assertTrue("steps must carry code references", r.calculationSteps.all { it.codeReference.isNotBlank() })
         assertTrue("capacity step must exist", r.calculationSteps.any { it.title == "Single Pile Capacity" })
     }

@@ -28,7 +28,8 @@ import kotlin.math.*
 class ECPPileFoundation : PileFoundationDesign {
 
     companion object {
-        // Material partial safety factors (ECP 203)
+        // Material partial safety factors (ECP 203) - the flat values; the shaft design scales them by
+        // the eccentricity brace of 3-2-1-2 case (ب) inside designPileReinforcement.
         private const val GAMMA_C = 1.5
         private const val GAMMA_S = 1.15
         private const val GAMMA_CONCRETE = 25.0       // kN/m³
@@ -136,18 +137,85 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 5. Lateral capacity (FHWA GEC-9 6.5)
         val lateralResult = calculateLateralCapacity(input) as com.civileg.app.domain.calculations.base.LateralLoadResult
+        // PILE-LAT-1: the method's conditions and where this page leaves them, printed with the result
+        if (lateralResult.computed) warnings.add(com.civileg.app.domain.PILE_LATERAL_GEC9_METHOD_LIMITS)
 
-        // 6. Negative skin friction
-        val negFriction = calculateNegativeSkinFriction(input)
+        // 6. Negative skin friction (PILE-NSF-3: the design uses the same basis object the page prints)
+        val dragload = dragloadBasis(input)
+        val negFriction = dragload?.totalKN ?: 0.0
 
         // 7. Structural pile reinforcement design
-        val maxMomentOnPile = kotlin.math.max(input.momentLoad / input.numberOfPiles, lateralResult.maxBendingMoment)
+        // The design moment is the entered head moment per pile, or the bending moment at the APPLIED
+        // lateral load when that is larger. It used to be lateralResult.maxBendingMoment, the moment at
+        // the ULTIMATE lateral capacity - a failure-state quantity used as a service demand, and on a
+        // default pile 143 times the applied-load moment. The applied-load form is the same limit-
+        // equilibrium expression evaluated at Pt = H (see lateralClayMomentAtLoad / lateralSandMomentAtLoad).
+        val headMomentPerPile = input.momentLoad / input.numberOfPiles
+        val lateralDemandPerPileForMoment = input.lateralLoad / input.numberOfPiles
+        val momentAtAppliedLateral = when (input.soilType) {
+            SoilType.CLAY -> com.civileg.app.domain.PileGeotechSourced.lateralClayMomentAtLoad(
+                input.pileDiameter / 1000.0, input.cu, headMomentPerPile, lateralDemandPerPileForMoment
+            )
+            SoilType.ROCK -> headMomentPerPile
+            else -> com.civileg.app.domain.PileGeotechSourced.lateralSandMomentAtLoad(
+                input.pileDiameter / 1000.0,
+                com.civileg.app.domain.PileGeotechSourced.effectiveGamma(input.gammaSoil, input.waterTableDepth, input.pileLength),
+                input.phi, headMomentPerPile, lateralDemandPerPileForMoment
+            )
+        }
+        val maxMomentOnPile = kotlin.math.max(headMomentPerPile, momentAtAppliedLateral)
         // PILE-UTIL-1: calculateNegativeSkinFriction returns the dragload of ONE pile, so it is added per pile.
         // The old (axialLoad + negFriction) / numberOfPiles added a per-pile force to the group total and then
         // divided by n, understating the design axial force by (n - 1) x negFriction.
-        val loadPerPile = input.axialLoad / input.numberOfPiles
-        val maxAxialOnPile = loadPerPile + negFriction
+        // MS-1: the elastic distribution feeds every pile-level check, not only the cap. Service loads
+        // (the axial check compares to the ALLOWABLE capacity), moment and eccentricity included:
+        // R = P/n + Mx.y/Sum(y^2) + My.x/Sum(x^2), the same expression the cap uses at factored loads.
+        val pileLayout = PileCapStatics.layout(input.numberOfPiles, input.pileDiameter * input.spacing, input.pileGroupPattern)
+        val serviceMx = input.momentLoad + input.axialLoad * input.eccentricityY
+        val serviceMy = input.axialLoad * input.eccentricityX
+        val pileLoads = PileCapStatics.pileLoads(pileLayout, input.axialLoad, serviceMx, serviceMy)
+        val govPile = pileLoads.maxIndex
+        val govPileLoad = pileLoads.maxLoad
+        val minPileLoad = pileLoads.minLoad
+        val loadPerPile = input.axialLoad / input.numberOfPiles  // display only; never the verdict number
+        val maxAxialOnPile = govPileLoad + negFriction
         val pileReinforcement = designPileReinforcement(input, maxAxialOnPile, maxMomentOnPile)
+        codeNotes.add(
+            "Governing pile (MS-1): pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m carries %.1f kN under the elastic distribution at service loads (moment and eccentricity included); the axial check, the concrete working-stress check and the shaft steel use this pile, not the average %.1f kN".format(
+                pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0, govPileLoad, loadPerPile
+            )
+        )
+        // The 0.5% floor is an app value (no ECP 203-2025 clause; the design-reference value is not
+        // in the scan): when it governs, the page says so instead of reading like a code minimum.
+        if (pileReinforcement.minRatioApplied) codeNotes.add(
+            "Pile longitudinal minimum 0.5% of the gross section applied: an app value, not an ECP 203-2025 clause"
+        )
+        // Seismic tie densification is not applied anywhere on this page; the exclusion is
+        // stated where the user reads it, not only here.
+        codeNotes.add(
+            "Ties are uniform at the shown spacing; the seismic tie densification over five pile diameters (at least 2 m) below the cap underside is not applied on this page"
+        )
+        // The shaft material factors carry the 3-2-1-2 case (ب) eccentricity brace; the page says what
+        // was applied and what it costs, as a code-required quantity increase, not a defect.
+        if (pileReinforcement.gammaBrace > 1.0) {
+            val costText = when {
+                pileReinforcement.steelDemandIncreasePct != null ->
+                    "That is +%.1f%% more shaft steel demand on this pile than the flat factors: a quantity and cost increase the code requires, not a defect.".format(pileReinforcement.steelDemandIncreasePct)
+                pileReinforcement.minRatioApplied ->
+                    "The minimum steel already governs this pile, so the provided bars do not move."
+                else ->
+                    "The shaft now needs steel above the minimum where the flat factors needed none."
+            }
+            codeNotes.add(
+                "Shaft material factors raised for the low eccentricity: gamma_c = %.3f, gamma_s = %.3f (1.5 and 1.15 x the brace %.4f of ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b); the demand eccentricity is floored at e/t = 0.05 with t the pile diameter, and the shear factors stay flat. %s".format(
+                    1.5 * pileReinforcement.gammaBrace, 1.15 * pileReinforcement.gammaBrace, pileReinforcement.gammaBrace, costText
+                )
+            )
+        } else {
+            codeNotes.add(
+                "Shaft material factors flat at gamma_c = 1.5, gamma_s = 1.15: the eccentricity brace of ECP 203-2025 3-2-1-2 case (ب) (Eq 3-16-a/b) is 1.0 for this pile (e/t at least 0.5, or no axial load); the shear factors stay flat"
+            )
+        }
 
         // 8. Overall checks and utilisation (PILE-UTIL-1).
         // Every ratio below is demand / capacity for ONE pile. The old utilisation was
@@ -159,8 +227,15 @@ class ECPPileFoundation : PileFoundationDesign {
         // PILE-02: the allowable per pile is the group capacity over the pile count, so the block-failure
         // limit (inside groupResult.groupCapacity) governs the axial check when it is the smaller value.
         val allowablePerPile = groupResult.groupCapacity / input.numberOfPiles
-        val axialDemandPerPile = loadPerPile + negFriction
+        val axialDemandPerPile = maxAxialOnPile
         val axialUtil = if (allowablePerPile > 0.0) axialDemandPerPile / allowablePerPile else 2.0
+        // MS-1: a pile the distribution puts in tension is checked against the shaft-only allowable
+        // (no end bearing in tension; the same shaft model the compression capacity uses).
+        val allowableUpliftPerPile = capacityResult.shaftResistance / input.effectiveSafetyFactor
+        val upliftUtil = if (minPileLoad < 0.0 && allowableUpliftPerPile > 0.0) -minPileLoad / allowableUpliftPerPile else 0.0
+        if (minPileLoad < 0.0) warnings.add(
+            "Pile ${pileLoads.minIndex + 1} is in tension under the applied moment: uplift demand %.1f kN against the shaft-only allowable %.1f kN (no end bearing in tension)".format(-minPileLoad, allowableUpliftPerPile)
+        )
         // PILE-02: missing inputs are plain prompts and keep the page out of SAFE (no label, no fake number).
         val inputPrompts = com.civileg.app.domain.pileInputPrompts(input)
         warnings.addAll(inputPrompts)
@@ -168,11 +243,15 @@ class ECPPileFoundation : PileFoundationDesign {
         val concreteUtil = com.civileg.app.domain.pileConcreteWorkingUtil(input.pileDiameter, axialDemandPerPile)
         val settlementUtil = if (settlementResult.computed && settlementResult.allowableSettlement > 0.0)
             settlementResult.totalSettlement / settlementResult.allowableSettlement else 0.0
-        // PILE-C2 (pile-02 form): at spacing <= 3D the cap works as a deep beam; strut-and-tie is not
-        // implemented, so the cap ratios leave the utilisation, the cap rows are omitted downstream,
-        // and SAFE stays out of reach. The plain note says why.
+        // PILE-C2 (pile-02 form): the app's own rule, with no ECP cite. At spacing <= 3D this page treats
+        // the cap as a stocky element; strut-and-tie is not implemented, so the cap ratios leave the
+        // utilisation, the cap rows are omitted downstream, and SAFE stays out of reach. The plain note
+        // says why, and says the threshold is the app's.
         val capModelNA = com.civileg.app.domain.pileCapNeedsStrutTie(input)
-        if (capModelNA) warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+        if (capModelNA) {
+            warnings.add(com.civileg.app.domain.PILE_CAP_STRUT_TIE_NOTE)
+            warnings.add(com.civileg.app.domain.PILE_CAP_APP_RULE_NOTE)
+        }
         val punchingUtil = if (capModelNA || capResult.punchingShearCapacity <= 0.0) 0.0 else
             capResult.punchingShearStress / capResult.punchingShearCapacity
         val beamShearUtil = if (capModelNA || capResult.beamShearCapacity <= 0.0) 0.0 else
@@ -182,15 +261,26 @@ class ECPPileFoundation : PileFoundationDesign {
             lateralDemandPerPile / lateralResult.allowableLateralCapacity else 0.0
         // A failed bar check has no continuous demand/capacity ratio (the provided area is always >= the
         // required one); it reports 100% so a steel failure can never sit under a passing utilisation figure.
-        val steelUtil = if (pileReinforcement.isSafe) 0.0 else 1.0
+        // The pile steel check has a real ratio when the demand exceeds the maximum: demand / maximum area.
+        val steelUtil = if (pileReinforcement.isSafe) 0.0 else
+            maxOf(1.0, pileReinforcement.requiredLongitudinalArea / (MAX_LONGITUDINAL_RATIO * Math.PI * input.pileDiameter * input.pileDiameter / 4.0))
+        if (!pileReinforcement.isSafe) warnings.add(
+            "Pile longitudinal steel: the demand is %.0f mm2 (%.2f%% of the gross section) against the maximum ratio of %.1f%%; the pile cannot be reinforced within the limit, increase the pile diameter or the concrete strength".format(
+                pileReinforcement.requiredLongitudinalArea, 100.0 * pileReinforcement.requiredLongitudinalArea / (Math.PI * input.pileDiameter * input.pileDiameter / 4.0), MAX_LONGITUDINAL_RATIO * 100.0)
+        )
+        codeNotes.add("Pile longitudinal ratio limits: 0.5%% minimum and 4.0%% maximum of the gross section, both app values - the code gives no pile percentage. The minimum carries no located ECP 203-2025 clause; the maximum is the app's rule borrowed from the column maximum (6-4-7 (b)). The shaft is designed for the bending moment of %.1f kN.m per pile".format(maxMomentOnPile))
 
-        val utilizationRatio = maxOf(axialUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
+        val utilizationRatio = maxOf(axialUtil, upliftUtil, settlementUtil, punchingUtil, beamShearUtil, lateralUtil, steelUtil, concreteUtil)
         // PILE-02: every listed check must pass, no input prompt may be open, and the spacing must meet the
         // printed minimum (pileSpacingBlocksSafety) for SAFE; anything else is NOT SAFE.
         val isSafe = utilizationRatio <= 1.0 && inputPrompts.isEmpty() && !capModelNA &&
+            pileReinforcement.isSafe && !capResult.flexureOverReinforced &&
             !com.civileg.app.domain.pileSpacingBlocksSafety(input)
+        if (capResult.flexureOverReinforced && !capModelNA) warnings.add(
+            "Cap flexure: still over-reinforced at the 2500 mm thickness limit; the section cannot be reinforced within the singly-reinforced limit. No cap steel is issued - increase the cap thickness or the concrete strength.")
         val governingCheck = listOf(
-            "axial capacity (load + dragload)" to axialUtil,
+            "axial capacity (governing pile + dragload)" to axialUtil,
+            "pile uplift (tension)" to upliftUtil,
             "settlement" to settlementUtil,
             "cap punching shear" to punchingUtil,
             "cap one-way shear" to beamShearUtil,
@@ -206,15 +296,17 @@ class ECPPileFoundation : PileFoundationDesign {
         // coefficient is 1.28; Eq [3-5] (earthquake) is 1.12 D + a L + S with a <= 1.0, whose largest
         // coefficient is 1.12; both are also floored at Eq [3-1]. The wind and seismic load cases therefore
         // keep the same cap checks, conservatively (wind and earthquake are never combined, per the clause).
+        codeNotes.add("Lateral bending moment from the limit-equilibrium equations of a short, rigid, free-head pile in uniform soil, evaluated at the applied lateral load (%.1f kN.m per pile); not verified for slender piles".format(momentAtAppliedLateral))
         codeNotes.add("Wind/seismic: W/E/S effects are entered inside the service loads; ECP 203-2025 Eq [3-4] (max coefficient 1.28) and Eq [3-5] (max 1.12) stay below the 1.6 upper bound used here, so the cap checks are conservative for those load cases (clause 3-3-1-1, printed)")
         codeNotes.add(CodeReference.ECP.PILE_CAPACITY)
         codeNotes.add("ECP 203: Pile Foundation Design")
         codeNotes.add(
             "Utilisation " + String.format(java.util.Locale.US, "%.3f", utilizationRatio) +
                 " (demand/capacity, one pile): governing check " + governingCheck +
-                "; design axial " + String.format(java.util.Locale.US, "%.1f", axialDemandPerPile) + " kN = load " +
-                String.format(java.util.Locale.US, "%.1f", loadPerPile) + " + dragload " +
-                String.format(java.util.Locale.US, "%.1f", negFriction) + " kN per pile"
+                "; design axial " + String.format(java.util.Locale.US, "%.1f", axialDemandPerPile) + " kN = governing pile load " +
+                String.format(java.util.Locale.US, "%.1f", govPileLoad) + " + dragload " +
+                String.format(java.util.Locale.US, "%.1f", negFriction) + " kN per pile (average " +
+                String.format(java.util.Locale.US, "%.1f", loadPerPile) + " kN shown for reference)"
         )
         codeNotes.add("Pile: ${input.pileType.displayName}, Ø${input.pileDiameter.toInt()}mm x ${input.pileLength}m")
         codeNotes.add("Soil: ${input.soilType.displayName}, FS=${input.effectiveSafetyFactor} (${input.loadCase})")
@@ -225,7 +317,15 @@ class ECPPileFoundation : PileFoundationDesign {
         codeNotes.add("Geotechnical rows and their sources (PILE-02): single-pile capacity in clay and sand from the design reference; group efficiency and block failure FHWA GEC-12 (NHI-16-009) section 7.2.2; lateral capacity FHWA GEC-9 (HIF-18-031) section 6.5 (short pile, free head, uniform soil); rock socket FHWA GEC-10 (NHI-18-024) section 10.3.5.3; settlement from the open foundation-engineering text (Eq 6.92 with the Fig 6.66 influence factor, group factor Eq 6.96). Pile-shaft cover 75 mm and 0.5% minimum longitudinal steel: app values (SBC 304-CR-18 Table 20.6.1.3.1; no ECP 203-2025 pile clause located)")
         if (negFriction > 0) {
             codeNotes.add("Negative skin friction: ${"%.1f".format(negFriction)} kN")
-            warnings.add("Negative skin friction (dragload) ${"%.1f".format(negFriction)} kN per pile is added to the design load")
+            // PILE-NSF-3: the page printed the dragload as a bare number, so a reader could not reproduce it.
+            // The warning now carries the product and the basis of each factor. It is the only surface that
+            // does: no drawing renderer prints DrawingResultSummary.codeNotes, so the sheet shows the dragload
+            // only inside its axial row.
+            dragload?.let { warnings.add(it.describe("Negative skin friction (dragload)")) }
+        } else {
+            // PILE-NSF-6: a zero dragload that was decided is said out loud; a missing depth is a prompt.
+            // One list only: the sheet prints warnings + codeNotes, so adding it to both would print it twice.
+            settlingLayerDecisionNote(input)?.let { warnings.add(it) }
         }
 
         return PileDesignResult(
@@ -250,6 +350,10 @@ class ECPPileFoundation : PileFoundationDesign {
             pileReinforcement = pileReinforcement,
             isSafe = isSafe,
             utilizationRatio = utilizationRatio,
+            governingPileLabel = "pile ${govPile + 1} of ${input.numberOfPiles} at (%.2f, %.2f) m".format(pileLayout.piles[govPile].x / 1000.0, pileLayout.piles[govPile].y / 1000.0),
+            governingPileLoadKn = govPileLoad,
+            governingPileUtilisation = axialUtil,
+            upliftPileLoadKn = if (minPileLoad < 0.0) minPileLoad else 0.0,
             warnings = warnings,
             codeNotes = codeNotes
         )
@@ -379,9 +483,14 @@ class ECPPileFoundation : PileFoundationDesign {
         val capWidth = ceil((layout.extentX + Dp + 2 * edgeDist) / 50.0) * 50.0
         val capLength = ceil((layout.extentY + Dp + 2 * edgeDist) / 50.0) * 50.0
 
-        // 2. Cap thickness (CAP-THICK-1): start at max(spacing/3, 400 mm), an app starting value, and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear (Eq 4-29)
-        // pass; capped at 2500 mm, where the checks stay false and the result fails honestly.
-        val minThickness = kotlin.math.max(spacing / 3.0, 400.0)
+        // 2. Cap thickness (CAP-THICK-1): start at max(spacing/3, 400 mm, the smaller column dimension)
+        // and iterate +50 mm until punching (Eq 4-44/4-46) and one-way shear (Eq 4-29) pass; capped at
+        // 2500 mm, where the checks stay false and the result fails honestly. The 400 mm floor and the
+        // smaller-column-dimension tail are ECP 203-2025 6-7-1 item 5: 300 mm for
+        // footings, 400 mm for caps, and not less than the smaller column dimension in both cases,
+        // and so as to satisfy the one-way and punching shear requirements of 4-2-2-1 and 4-2-2-3.
+        // spacing/3 above that floor stays an app starting value.
+        val minThickness = maxOf(spacing / 3.0, 400.0, minOf(colW, colL))
         val startThickness = ceil(minThickness / 50.0) * 50.0
 
         // 3. Pile reactions with eccentricity: R = P/n + Mx*y/Sum(y^2) + My*x/Sum(x^2), from the pile coordinates.
@@ -397,12 +506,11 @@ class ECPPileFoundation : PileFoundationDesign {
         if (PileCapStatics.hasUplift(reactions)) warnings.add("A pile reaction is negative (uplift); it is left out of the section moments and shears")
         val notes = mutableListOf<String>()
         notes.add("Loads are service loads factored by $lf, the upper bound of 1.4D + 1.6L (no dead/live split is input)")
-        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-7-4 states strut-and-tie as the pile-cap model; the beam model is allowed when the pile-centre spacing exceeds 3 pile diameters (6-7-2-7-2-4)" +
-            (if (spacing > 3.0 * Dp) ": here the spacing is %.1f diameters, so the beam-shear and flexure checks below apply".format(spacing / Dp)
-             else ": here the spacing is %.1f diameters, so the beam model below does not apply and strut-and-tie is required".format(spacing / Dp)) +
-            "; main tension steel is spread over 1.5 pile diameters (6-7-2-7-1-4)")
+        notes.add("Deep-beam (strut-and-tie) model: ECP 203-2025 6-7-2-4 permits a pile cap to be designed by a strut-and-tie (space-truss) model (6-7-2-4-1, 6-7-2-4-3); where pile centres are more than 3 pile diameters apart the main tie steel is spread over 1.5 pile diameters about each pile axis (6-7-2-4-2). This page does not implement strut-and-tie, so it applies an app rule of its own, with no ECP cite: " +
+            (if (spacing > 3.0 * Dp) "the spacing here is %.1f diameters, above 3, so the beam-shear and flexure checks below apply".format(spacing / Dp)
+             else "the spacing here is %.1f diameters, 3 or less, so the cap rows are left out of the verdict and this page does not design the cap in that case".format(spacing / Dp)))
         notes.add("Column punching assumes an interior column; pile punching uses the equivalent square of each pile and the cap outline")
-        notes.add("Beam shear uses the printed SBC 304-CR-18 13.4.2.5 pile-fraction rule as a labelled literature method; no ECP 203-2025 pile-cap shear clause was located")
+        notes.add("One-way (beam) shear is taken at d/2 from the column face (ECP 203-2025 6-7-2-3-2 and Fig 6-33-a) with the pile reaction rule of 6-7-2-3-4 (Fig 6-34): a pile counts in full at half a diameter or more outside the section, not at all at half a diameter or more inside, linear between; the punching deduction applies the same fringe rule; capacity from the one-way family 4-27 to 4-30 (Eq 4-29)")
 
         // ECP 203-2025 Eq 4-29 (printed 4-19): qcu = 0.16 sqrt(fcu/gc) (thickness-independent)
         val qcu = ECP2025ConcreteShear.oneWayQcu(input.fcu, GAMMA_C)  // MPa
@@ -419,23 +527,31 @@ class ECPPileFoundation : PileFoundationDesign {
         var beamShearStress = 0.0
         var beamShearOk = false
         var pilePunch: PileCapStatics.PilePunch? = null
+        var flexOver = false
+        var capFlexKx = 0.0
+        var capFlexKy = 0.0
         while (true) {
             d = capThickness - input.cover - 10.0  // effective depth
 
             // 4. Punching shear check (ECP 203-2025 Eq 4-44, critical perimeter d/2 from the column face)
-            // Net force = column load minus the reactions of the piles whose centres lie inside the critical perimeter.
+            // Net force = column load minus the reactions of the piles whose centres lie inside the critical
+            // perimeter, with the half-diameter fringe rule of 6-7-2-3-4 (Fig 6-34) applied
+            // per axis and linearly, the same rule the one-way section uses - not a binary in/out.
             bo = 2.0 * (colW + colL) + 4.0 * d  // mm
-            val inside = PileCapStatics.reactionInside(layout, reactions, colW / 2.0 + d / 2.0, colL / 2.0 + d / 2.0)
+            val inside = PileCapStatics.reactionInsideFringed(layout, reactions, colW / 2.0 + d / 2.0, colL / 2.0 + d / 2.0, Dp)
             Vpunch = (pu - inside).coerceAtLeast(0.0)  // kN
             punchingStress = (Vpunch * 1000.0) / (bo * d)  // MPa
             // ECP 203-2025 Eq 4-46 a/b/c (PDF); interior column assumed
             punchingCapacity = ECP2025ConcreteShear.punchingQcup(input.fcu, d, bo, colW, colL)  // MPa
             punchingOk = punchingStress <= punchingCapacity
 
-            // 5. Beam shear at d from each column face with the pile-fraction rule (SBC 304-CR-18 13.4.2.5, printed).
-            // Section across the full cap length for shear along x, across the full cap width for shear along y.
-            val vuX = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.X, colW / 2.0 + d, Dp)
-            val vuY = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0 + d, Dp)
+            // 5. One-way (beam) shear at d/2 from each column face: ECP 203-2025 6-7-2-3-2 and Fig 6-33-a
+            //  put the pile-cap one-way section at d/2; the pile reaction rule of 6-7-2-3-4
+            // (Fig 6-34) counts a pile in full at half a diameter or more outside the section,
+            // not at all at half a diameter or more inside, linear between. Section across the full cap
+            // length for shear along x, across the full cap width for shear along y.
+            val vuX = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.X, colW / 2.0 + d / 2.0, Dp)
+            val vuY = PileCapStatics.sectionShear(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0 + d / 2.0, Dp)
             beamShearStress = kotlin.math.max(vuX * 1000.0 / (capLength * d), vuY * 1000.0 / (capWidth * d))
             beamShearOk = beamShearStress <= qcu
 
@@ -449,9 +565,21 @@ class ECPPileFoundation : PileFoundationDesign {
             }
             val pileOk = pilePunch?.ok ?: true
 
-            if ((punchingOk && beamShearOk && pileOk) || capThickness >= maxCapThickness) break
+            // Flexure limit (Eq 4-4 / Table 4-1): a section over the singly-reinforced limit needs more depth.
+            val muXk = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.X, colW / 2.0)
+            val muYk = PileCapStatics.faceMoment(layout, reactions, PileCapStatics.Axis.Y, colL / 2.0)
+            val xLower = muXk >= muYk
+            val dXk = if (xLower) d else d - LAYER_OFFSET
+            val dYk = if (xLower) d - LAYER_OFFSET else d
+            val kBal = ECP2025Flexure.kLimit(input.fy)
+            capFlexKx = muXk * 1e6 / (input.fcu * capLength * dXk * dXk)
+            capFlexKy = muYk * 1e6 / (input.fcu * capWidth * dYk * dYk)
+            flexOver = capFlexKx > kBal || capFlexKy > kBal
+
+            if ((punchingOk && beamShearOk && pileOk && !flexOver) || capThickness >= maxCapThickness) break
             capThickness += 50.0
         }
+        notes.add("Cap thickness satisfies ECP 203-2025 6-7-1 item 5: not less than 400 mm and not less than the smaller column dimension (%.0f mm)".format(minOf(colW, colL)))
 
         if (!punchingOk) {
             warnings.add("Punching shear ${"%.2f".format(punchingStress)} > ${"%.2f".format(punchingCapacity)} MPa")
@@ -470,8 +598,22 @@ class ECPPileFoundation : PileFoundationDesign {
         val dX = if (xIsLower) d else d - LAYER_OFFSET
         val dY = if (xIsLower) d - LAYER_OFFSET else d
         notes.add("Second reinforcement layer assumed ${LAYER_OFFSET.toInt()} mm above the first (bar diameter not known before selection)")
-        val reinfX = designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, warnings, "X")
-        val reinfY = designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, warnings, "Y")
+        // Over the limit at the thickness cap: no steel number (a clamped lever arm would print a design
+        // that does not exist); the warning gives the K values and the verdict fails.
+        val noSteel = RebarDetail(bars = 0, diameter = 0, spacing = 0, area = 0.0, requiredArea = 0.0, ratio = 0.0)
+        val reinfX = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_x, capLength, dX, capThickness, warnings, "X")
+        val reinfY = if (flexOver) noSteel else designCapReinforcement(input.fcu, input.fy, Mu_y, capWidth, dY, capThickness, warnings, "Y")
+
+        // 6b. Top mat (5b): ECP 203-2025 requires top shrinkage and temperature steel in every isolated
+        // pile cap (6-7-2-2-6) and points to 6-7-4 for the amount: at least 0.15% of the actual concrete
+        // section for high-strength steel, 0.25% for ordinary steel, and at least five 10 mm bars per metre
+        // each way, bars at most 200 mm apart. At the 400 mm minimum thickness the ratio arm is 0.6 mm2/mm
+        // against the floor's 0.3927, so the floor is dormant for any cap this page can design; it stays in
+        // the code because it is the clause minimum, and a future thinner member would bind on it.
+        val topReinfX = designCapTopSteel(capLength, capThickness, input.fy)
+        val topReinfY = designCapTopSteel(capWidth, capThickness, input.fy)
+        notes.add("Top shrinkage and temperature steel: ECP 203-2025 6-7-2-2-6 requires it in isolated pile caps and points to 6-7-4, whose minimum is 0.15% of the actual concrete section for high-strength steel (0.25% for ordinary steel) and at least five 10 mm bars per metre each way; the bars here are not more than 200 mm apart")
+        if (flexOver) warnings.add("Cap flexure: K = %.3f / %.3f (x / y) exceeds K_bal = %.3f at the 2500 mm limit; the section cannot be reinforced within the singly-reinforced limit".format(capFlexKx, capFlexKy, ECP2025Flexure.kLimit(input.fy)))
 
         // Use the larger reinforcement as flexural
         val flexuralReinf = if (reinfX.requiredArea >= reinfY.requiredArea) reinfX else reinfY
@@ -479,7 +621,13 @@ class ECPPileFoundation : PileFoundationDesign {
         // 7. Punching shear reinforcement (if needed)
         val punchingReinf = if (!punchingOk) {
             val vpExcess = (punchingStress - punchingCapacity) * bo * d / 1000.0  // kN
-            val asvRequired = vpExcess * 1000.0 / (input.fy / GAMMA_S * d)  // mm²
+            // ECP 203-2025 4-2-2-1-6 item (هـ): the stirrup yield stress is not taken above 420 N/mm2, so the
+            // link area uses min(fy, 420). The flexural steel keeps the entered fy (this cap is for links only).
+            val fyLinks = kotlin.math.min(input.fy, 420.0)
+            val asvRequired = vpExcess * 1000.0 / (fyLinks / GAMMA_S * d)  // mm²
+            if (input.fy > 420.0) notes.add(
+                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203-2025 4-2-2-1-6 item (هـ)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
+            )
             val linksDia = selectLinksDiameter(asvRequired)
             val linksArea = PI * linksDia * linksDia / 4.0
             val nLinks = kotlin.math.max(4, ceil(asvRequired / linksArea).toInt())
@@ -496,9 +644,12 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // 8. Quantities
         val concreteVolume = capWidth * capLength * capThickness / 1e9  // m³
+        val topX = topReinfX
+        val topY = topReinfY
         val totalRebarLength = (reinfX.bars * capWidth + reinfY.bars * capLength +
-                (reinfX.bars + reinfY.bars) * 50 * 2) / 1000.0  // m approx
-        val rebarDia = kotlin.math.max(reinfX.diameter, reinfY.diameter)
+                topX.bars * capWidth + topY.bars * capLength +
+                (reinfX.bars + reinfY.bars + topX.bars + topY.bars) * 50 * 2) / 1000.0  // m approx
+        val rebarDia = kotlin.math.max(kotlin.math.max(reinfX.diameter, reinfY.diameter), kotlin.math.max(topX.diameter, topY.diameter))
         val rebarAreaM = PI * (rebarDia.toDouble() / 1000.0).pow(2) / 4.0
         val steelWeight = totalRebarLength * rebarAreaM * STEEL_DENSITY
 
@@ -521,16 +672,50 @@ class ECPPileFoundation : PileFoundationDesign {
             notes = notes,
             pilePunchingOk = pilePunch?.ok ?: true,
             pilePunchingStress = pilePunch?.stressMpa ?: 0.0,
-            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0
+            pilePunchingCapacity = pilePunch?.capacityMpa ?: 0.0,
+            flexureOverReinforced = flexOver,
+            topReinforcementAlongX = topReinfX,
+            topReinforcementAlongY = topReinfY
         )
     }
 
     /**
-     * Design reinforcement for pile cap using ECP 203 K-method.
+     * 5b top mat: the 6-7-4 minimum of 0.15% of the actual concrete section for high-strength steel
+     * (0.25% for ordinary steel) and at least five 10 mm bars per metre each way, bars at most 200 mm
+     * apart; required in isolated pile caps by ECP 203-2025 6-7-2-2-6, which points to 6-7-4.
      */
+    private fun designCapTopSteel(width: Double, t: Double, fy: Double): RebarDetail {
+        // 6-7-4-4: 0.15% of the actual concrete section for high-strength deformed steel, 0.25% for ordinary
+        // mild steel, and at least five 10 mm bars per metre each way (392.70 mm2/m). At the 400 mm minimum
+        // thickness the ratio arm is 0.6 mm2/mm against the floor's 0.3927, so the floor is dormant for any
+        // cap the page can design; it stays in the code because it is the clause minimum, and a future
+        // thinner member would bind on it.
+        val ratio = if (fy <= 240.0) 0.0025 else 0.0015
+        val asReq = maxOf(ratio * width * t, 5.0 * PI * 100.0 / 4.0 * width / 1000.0)
+        var barDia = 25.0
+        for (cand in listOf(12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0)) {
+            val a1 = PI * cand * cand / 4.0
+            val nb = ceil(asReq / a1).toInt().coerceAtLeast(2)
+            if (width / nb >= 100.0) { barDia = cand; break }
+        }
+        val barArea = PI * barDia * barDia / 4.0
+        val nBars = ceil(asReq / barArea).toInt().coerceAtLeast(2)
+        val spacing = floor(width / nBars).toInt().coerceAtMost(200)
+        val actualBars = kotlin.math.max(nBars, ceil(width / spacing.coerceAtLeast(1)).toInt())
+        val asProvided = actualBars * barArea
+        return RebarDetail(
+            bars = actualBars,
+            diameter = barDia.toInt(),
+            spacing = spacing,
+            area = asProvided,
+            requiredArea = asReq,
+            ratio = asProvided / max(asReq, 1.0)
+        )
+    }
+
     private fun designCapReinforcement(
         fcu: Double, fy: Double,
-        moment: Double, width: Double, d: Double,
+        moment: Double, width: Double, d: Double, t: Double,
         warnings: MutableList<String>, label: String
     ): RebarDetail {
         val Mu = moment * 1e6  // N.mm, total over the section width
@@ -548,7 +733,11 @@ class ECPPileFoundation : PileFoundationDesign {
 
         // As = Mu / (fy/gamma_s * z)
         val asRequired = Mu / (fy / GAMMA_S * z)
-        val asMin = 0.0015 * b * d  // 0.15% minimum: app value
+        // 5a: minimum tension steel per ECP 203-2025 6-7-1 item 2, on the full section b*t: 0.25% mild
+        // (fy <= 240), 0.15% high-grade at fcu <= 30, 0.18% at fcu >= 40 (linear between), and at least
+        // 5 x 12 mm bars per metre (ECP2025FootingRules.minSteelMm2). 6-7-4 gives similar ratios for
+        // slabs on grade; it is not where this comes from. Was 0.15% of b*d, an app value.
+        val asMin = ECP2025FootingRules.minSteelMm2(fcu, fy, b, t)
         val asFinal = kotlin.math.max(asRequired, asMin)
 
         // Smallest diameter that fits at >= 100 mm spacing across the width; spacing capped at 250 mm
@@ -769,52 +958,59 @@ class ECPPileFoundation : PileFoundationDesign {
         InputGuard.notNull("input", input)
         InputGuard.positive("pileDiameter", input.pileDiameter)
         InputGuard.positive("pileLength", input.pileLength)
+        return dragloadBasis(input)?.totalKN ?: 0.0
+    }
 
-        // Negative skin friction occurs when soil settles more than the pile
-        // This typically happens in compressible soil layers (clay, fill)
-        // Only applies if there is a compressible layer above the bearing stratum
+    /**
+     * PILE-NSF-3: the dragload of one pile and the sentence that explains it come from the same three
+     * factors, so the page cannot print a product its own calculation does not use.
+     *
+     * Depth: the shaft above the tip, pile length less the embedment into the bearing layer. That is an app
+     * assumption and not a soil property: the page has no settling-layer input, so the whole shaft above the
+     * tip is taken as settling soil, and the printed note says so.
+     * Unit friction: clay uses the same adhesion factor and the same cap as the positive shaft resistance;
+     * sand uses 0.3 K_HC sigma' (the design reference).
+     */
+    private fun dragloadBasis(input: PileInput): DragloadBasis? {
+        if (input.soilType == SoilType.ROCK) return null
 
-        if (input.soilType == SoilType.ROCK) return 0.0
+        // PILE-NSF-5: the depth is entered on the page. It is not assumed here, and an empty field is not a
+        // depth of zero: with no depth there is no dragload, and pileInputPrompts asks for it in words.
+        val depthM = dragloadDepthM(input) ?: return null
+        if (depthM <= 0.0) return null
 
         val D = input.pileDiameter / 1000.0
         val perimeter = PI * D
 
-        // Compressible layer depth (from ground surface to top of bearing layer)
-        val compressibleDepth = kotlin.math.max(input.pileLength - input.embedmentDepth, 0.0)
-        if (compressibleDepth <= 0) return 0.0
-
-        // Average effective vertical stress in compressible layer
-        val gammaSub = input.gammaSoil - 9.81  // submerged unit weight
-        val wtDepth = input.waterTableDepth
-        val midDepth = compressibleDepth / 2.0
-
-        val sigmaV = if (midDepth <= wtDepth) {
-            input.gammaSoil * midDepth
-        } else {
-            input.gammaSoil * wtDepth + gammaSub * (midDepth - wtDepth)
-        }
-
-        // Negative skin friction per ECP 203 (clause unverified)
-        // K * sigma_v' * tan(delta)
-        // K = 0.5 to 1.0 (use 0.7 typical for bored, 1.0 for driven)
+        val sigmaV = dragloadMidDepthEffectiveStress(input, depthM)
 
         // Unit negative skin friction (kN/m2).
         // PILE-NSF-1: clay used K * sigmaV * 0.5 under the comment "delta = 0.5 * cu approach". That 0.5 is not
         // an angle and not an adhesion: it is a multiplier on the effective stress, and for the default cu = 50 kPa
         // it gave 36.5 kPa of negative unit friction against the pile's own POSITIVE unit shaft resistance of
         // alpha * cu = 25 kPa. The same soil-pile interface cannot carry more load in reverse than forward.
-        // Clay (and the clay half of a mixed profile) now uses adhesion alpha * cu with the same adhesion factor
-        // as the positive shaft resistance; sand keeps the beta method K * sigmaV' * tan(2/3 phi).
+        // Clay uses adhesion alpha * cu with the same adhesion factor as the positive shaft resistance; sand
+        // keeps the beta method, 0.3 K_HC sigma' (PILE-NSF-2). PILE-NSF-3 carries the basis to the page.
         val nsfStress = when (input.soilType) {
-            com.civileg.app.domain.SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
-            com.civileg.app.domain.SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV  // PILE-NSF-2: the design reference Fs = 0.3 K_HC sigma'
-            com.civileg.app.domain.SoilType.ROCK -> 0.0
+            SoilType.CLAY -> clayUnitAdhesion(input.pileType, input.cu)
+            SoilType.SAND -> 0.3 * input.pileType.kHc * sigmaV
+            SoilType.ROCK -> 0.0
         }
 
-        // Total negative skin friction force
-        val negativeFriction = nsfStress * perimeter * compressibleDepth  // kN
+        val unitBasis = if (input.soilType == SoilType.CLAY) {
+            clayDragloadUnitFrictionBasis(input.pileType, input.cu)
+        } else {
+            sandDragloadUnitFrictionBasis(input, depthM, sigmaV)
+        }
 
-        return negativeFriction
+        return DragloadBasis(
+            unitFrictionKPa = nsfStress,
+            perimeterM = perimeter,
+            depthM = depthM,
+            unitFrictionBasis = unitBasis,
+            depthBasis = dragloadDepthBasis(input, depthM),
+            methodBasis = "No ECP 203-2025 clause for negative skin friction is cited in this app; the unit friction follows the design reference."
+        )
     }
 
     // ══════════════════════════════════════════════════════════
@@ -845,8 +1041,21 @@ class ECPPileFoundation : PileFoundationDesign {
         val Nu = axialLoad * 1000.0 * lf  // factored axial load, N
         val Mu = moment * 1e6 * lf         // factored moment, N.mm
 
-        // Eccentricity
-        val e = if (Nu > 0) abs(Mu) / Nu else 0.0  // mm
+        // ECP 203-2025 3-2-1-2 case (ب), Eq 3-16-a/b: under axial load with bending the material
+        // factors grow as the eccentricity shrinks (a compression-dominated section is governed by
+        // the concrete, so the factors rise toward the pure-axial values):
+        //   gamma_c = 1.5  x max(7/6 - (e/t)/3, 1)
+        //   gamma_s = 1.15 x max(7/6 - (e/t)/3, 1)
+        // The demand eccentricity e = max(Mu, Pu x e_min)/Pu is used as entered: the demand moment is
+        // the conservative choice. e/t is floored at 0.05 (the minimum eccentricity), Pu = 0 keeps the
+        // flat factors, and t is the bending-direction dimension (the pile diameter here). The shear
+        // factors are left flat.
+        val gammaBrace = if (Nu > 0) {
+            val eOverT = maxOf(abs(Mu) / Nu / D, 0.05)
+            maxOf(7.0 / 6.0 - eOverT / 3.0, 1.0)
+        } else 1.0
+        val gammaC = GAMMA_C * gammaBrace
+        val gammaS = GAMMA_S * gammaBrace
 
         // Check if the section is compression-controlled or tension-controlled
         // Using simplified interaction approach per ECP 203
@@ -858,21 +1067,29 @@ class ECPPileFoundation : PileFoundationDesign {
         val dPrime = PILE_COVER + 10.0  // mm
 
         // Concrete contribution
-        val concreteCapacity = 0.45 * fcu * Ag / GAMMA_C  // N
+        val concreteCapacity = 0.45 * fcu * Ag / gammaC  // N
 
         // Required steel area
         val leverArm = (d - dPrime).coerceAtLeast(50.0)  // mm
         val steelDemand = (abs(Mu) - concreteCapacity * leverArm / 2.0).coerceAtLeast(0.0)
-        val asRequired = steelDemand / (fy / GAMMA_S * leverArm)
+        val asRequired = steelDemand / (fy / gammaS * leverArm)
+
+        // The same demand under the flat factors, so the page can say what the brace costs in steel.
+        val steelDemandFlat = (abs(Mu) - 0.45 * fcu * Ag / GAMMA_C * leverArm / 2.0).coerceAtLeast(0.0)
+        val asRequiredFlat = steelDemandFlat / (fy / GAMMA_S * leverArm)
+        val steelDemandIncreasePct = if (gammaBrace > 1.0 && asRequiredFlat > 0.0)
+            (asRequired - asRequiredFlat) / asRequiredFlat * 100.0 else null
 
         // Minimum reinforcement: app value 0.5% Ag (not a located ECP clause)
         val asMin = MIN_LONGITUDINAL_RATIO * Ag
 
-        // Maximum reinforcement
+        // Maximum reinforcement: 4% of the gross section, the app's rule borrowed from the column maximum (6-4-7 (b))
         val asMax = MAX_LONGITUDINAL_RATIO * Ag
 
         // Final area
-        val asFinal = asRequired.coerceIn(asMin, asMax)
+        // The required area is the demand (floored at the minimum), never clamped to the maximum: a pile that
+        // needs more than the maximum ratio reports its demand and fails.
+        val asFinal = maxOf(asRequired, asMin)
 
         // Select longitudinal bars (minimum 6 for piles per ECP 203)
         val barDia = selectPileBarDiameter(asFinal, D)
@@ -891,7 +1108,7 @@ class ECPPileFoundation : PileFoundationDesign {
         ).coerceAtLeast(100)
 
         val ratio = asProvided / Ag
-        val isSafe = asProvided >= asMin && ratio <= MAX_LONGITUDINAL_RATIO
+        val isSafe = asProvided >= asMin && asFinal <= asMax && ratio <= MAX_LONGITUDINAL_RATIO
 
         return PileReinforcementResult(
             longitudinalBars = nBars,
@@ -901,7 +1118,10 @@ class ECPPileFoundation : PileFoundationDesign {
             tiesDiameter = tiesDia,
             tiesSpacing = tiesSpacing,
             isSafe = isSafe,
-            ratio = ratio
+            ratio = ratio,
+            minRatioApplied = asRequired < asMin,
+            gammaBrace = gammaBrace,
+            steelDemandIncreasePct = steelDemandIncreasePct
         )
     }
 
