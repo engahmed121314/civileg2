@@ -161,7 +161,7 @@ class SteelConnectionDesign {
         // Fn = إجهاد القص الاسمي - يعتمد على درجة المسمار وحالة السطح
         // للحساب: φ * Fn * Ab (قص بسيط) أو φ * Fn * Ab * 2 (قص مزدوج)
         // ===================== إجهاد القص الاسمي للمسمار Fnv (MPa) =====================
-        // C-72: AISC 360-16 Table J3.2 (printed pp.16.1-129/130), adopted basis
+        // C-72: AISC 360-16 Table J3.2, adopted basis
         // (ECP 205 text not available). Metric values: Group A (A325) threads NOT
         // excluded Fnv = 372, excluded 469; Group B (A490) not excluded 469 (was
         // 457 — wrong), excluded 579. ISO metric grades adopted at the Group A
@@ -177,7 +177,7 @@ class SteelConnectionDesign {
         }
 
         // ===================== إجهاد الشد الاسمي للمسمار Fnt (MPa) =====================
-        // C-72: AISC 360-16 Table J3.2 (printed pp.16.1-129/130), adopted basis
+        // C-72: AISC 360-16 Table J3.2, adopted basis
         // (ECP 205 text not available). Group A (A325) Fnt = 620, Group B (A490)
         // Fnt = 780 — both were already correct. ISO metric grades adopted at the
         // code ratio Fnt = 0.75×Fu (620/830 ≈ 0.75, 780/1040 = 0.75).

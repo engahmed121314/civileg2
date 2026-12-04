@@ -64,6 +64,7 @@ import com.civileg.app.domain.calculations.ecp.BoltDesignResult
 import com.civileg.app.domain.calculations.ecp.BlockShearResult
 import com.civileg.app.domain.calculations.ecp.SteelConnectionDesign
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
+import com.civileg.app.domain.calculations.steel.SteelCodeEdition
 import com.civileg.app.domain.calculations.ecp.WeldDesignResult
 import com.civileg.app.domain.entities.*
 import com.civileg.app.ui.compose.components.PremiumDesignSystem
@@ -495,7 +496,8 @@ fun WarehouseResultSummary(res: SteelWarehouseAnalysisResult) {
             }
             res.bracing?.let { br ->
                 if (br.issued) {
-                    AppText(if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: AISC 360-10 (14th ed. Manual), Section D2 tension yielding/rupture only (p.16.1-26). Everything else is outside this preliminary sheet." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ECP 205 LRFD 2008, tension yielding/fracture (3.1.1, p.3-1) and slenderness limit (Table 2.3, p.2-8) only. Everything else is outside this preliminary sheet." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only.", fontSize = AppFontSize.Caption)
+                    // The steel reference is the edition the bracing engine actually ran on, read from the one shared string.
+                    AppText(if (res.resultsByCode == DesignCode.ACI.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ACI)}, tension yielding/rupture (D2) only. Everything else on this sheet is geometry and statics." else if (res.resultsByCode == DesignCode.ECP.displayName) "Selected design code: ${res.resultsByCode}. Steel reference: ${SteelCodeEdition.of(DesignCode.ECP)}, tension yielding/fracture (3.1.1) and slenderness limit (Table 2.3) only. Everything else on this sheet is geometry and statics." else "Selected design code: ${res.resultsByCode}. No sourced steel code text is available for this code: geometry and statics only.", fontSize = AppFontSize.Caption)
                     ResultRow("X-bracing B1 (bays ${br.bracedBays.joinToString(",")}${if (br.usedDefaultBays) ", default" else ""})", "${br.sectionName}, ${br.braceCount} diagonals")
                     ResultRow("Brace length / angle", "${String.format("%.2f", br.lengthM)} m / ${String.format("%.1f", br.angleDeg)} deg")
                     ResultRow("Bracing weight (geometry only)", "${String.format("%.0f", br.totalWeightKg)} kg")
