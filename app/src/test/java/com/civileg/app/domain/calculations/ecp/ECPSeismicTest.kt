@@ -19,7 +19,10 @@ class ECPSeismicTest {
 
     @Before
     fun setup() {
-        seismic = ECPSeismic()
+        // The reference example behind the golden vectors is a frame that meets the limited-ductility
+        // detailing of ECP 203-2025 clause 2-8-6-2, so its R stands; the 85% reduction of clause 2-8-6-1
+        // is exercised in Ecp2025ResponseModificationTest.
+        seismic = ECPSeismic(meetsLimitedDuctilityDetailing = true)
     }
 
     // ═══════════════════════════════════════════════════════════════
