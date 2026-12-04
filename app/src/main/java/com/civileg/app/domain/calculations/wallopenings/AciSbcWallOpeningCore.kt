@@ -279,7 +279,7 @@ internal class AciSbcWallOpeningCore(private val lane: Lane) {
 
         codeNotes.add("${lane.codeName}: the strength input on this page is the cylinder strength fc' (MPa); no cube-to-cylinder conversion is applied on this lane.")
         codeNotes.add("Analysis model (not a code provision): simply supported lintel strip over the opening, span L = min(pier c/c, Ln + d), uniform factored load; the user confirms the factored load basis on screen.")
-        codeNotes.add("lambda = 1.0 (normalweight concrete), Table 19.2.4.2, ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, Table 21.2.1, ${lane.pPhi}.")
+        codeNotes.add("lambda = 1.0 (normalweight concrete), ${lane.pLambda}. phi = 0.90 flexure / 0.75 shear, ${lane.pPhi}.")
         if (lane.sbcShear) {
             codeNotes.add("SBC 22.5.5.1 as printed: \"Vu <= phi(Vc + 0.66*sqrt(fc')*bw*d)\"; the 0.17*sqrt(fc') equation is not printed in SBC 304-CR-18 and is not used. Vc here is computed by the detailed Table 22.5.5.1, least of rows (a)-(c).")
         }
