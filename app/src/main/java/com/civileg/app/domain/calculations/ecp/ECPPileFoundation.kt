@@ -484,7 +484,13 @@ class ECPPileFoundation : PileFoundationDesign {
         // 7. Punching shear reinforcement (if needed)
         val punchingReinf = if (!punchingOk) {
             val vpExcess = (punchingStress - punchingCapacity) * bo * d / 1000.0  // kN
-            val asvRequired = vpExcess * 1000.0 / (input.fy / GAMMA_S * d)  // mm²
+            // ECP 203-2025 4-2-2-1-6 item (هـ): the stirrup yield stress is not taken above 420 N/mm2, so the
+            // link area uses min(fy, 420). The flexural steel keeps the entered fy (this cap is for links only).
+            val fyLinks = kotlin.math.min(input.fy, 420.0)
+            val asvRequired = vpExcess * 1000.0 / (fyLinks / GAMMA_S * d)  // mm²
+            if (input.fy > 420.0) notes.add(
+                "Punching links: the stirrup yield stress is capped at 420 N/mm2 (ECP 203-2025 4-2-2-1-6 item (هـ)); the entered fy = %.0f N/mm2 still sizes the flexural steel".format(input.fy)
+            )
             val linksDia = selectLinksDiameter(asvRequired)
             val linksArea = PI * linksDia * linksDia / 4.0
             val nLinks = kotlin.math.max(4, ceil(asvRequired / linksArea).toInt())
