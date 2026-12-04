@@ -287,15 +287,17 @@ class ACIBeam : BeamDesign {
         InputGuard.positive("fy", fy)
         InputGuard.positive("fcu", fcu)
         // ACI 318M-14 Table 25.4.2.2 via RcDevelopmentLength.aciSbcTension: Ld = fy*psi_t*psi_e/(k*lambda*sqrt(f'c)) * db,
-        // k = 1.4 (db <= 19) or 1.1 ("other cases", spacing/cover/ties not shown to meet the first row), psi_t 1.3 top, psi_e 1.2 epoxy,
+        // k = 1.4 (db <= 19) or 1.1 ("other cases", spacing/cover/ties not shown to meet the first row), psi_t 1.3 top, psi_e 1.5 epoxy,
         // psi_t*psi_e <= 1.7, minimum 300 mm (25.4.2.1). No separate psi_s: the size effect is in k. Removing the old psi_s
         // is pending confirmation against the ACI 318 text (not held); the change only lengthens Ld.
+        // psi_e = 1.5 for epoxy: an app choice made on the SBC 304-CR-2018 Table 25.4.2.4 read (SBC chapter 25 mirrors ACI 318M-14); no printed ACI text is held.
+        // The layout is unknown, so the cover/spacing condition is assumed to apply (1.5 does not understate Ld). Same choice as SBCBeam.
         // f'c = 0.8*fcu (the entered value is cube strength; the engines convert, as in ACITank).
         var Ld = com.civileg.app.domain.calculations.beam.RcDevelopmentLength.aciSbcTension(
             fcPrimeMpa = 0.8 * fcu, fyMpa = fy, dbMm = barDiameter, smallBarLimitMm = 19.0,
             spacingAndCoverMet = false,
             topBarWithMoreThan300mmBelow = (barLocation == BarLocation.TOP),
-            epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.2 else 1.0
+            epoxyFactor = if (coating == CoatingType.EPOXY_COATED) 1.5 else 1.0
         ).length
         Ld = max(Ld, ACI_MIN_DEVELOPMENT_LENGTH)
         return ceil(Ld / 25) * 25

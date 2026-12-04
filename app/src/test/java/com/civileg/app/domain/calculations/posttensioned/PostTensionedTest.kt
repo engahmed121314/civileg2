@@ -281,12 +281,16 @@ class PostTensionedTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    fun `full ECP design returns a safe and complete result`() {
+    fun `full ECP design returns a complete result that is not safe while shear is not assessed`() {
+        // Commit cb4625e5 withholds the ECP shear design (ECP 5-3-5-3 Eq 5-25 inputs are not available), so shear utilization is NaN,
+        // isShearSafe false, ultimate.overallSafe false and the design is never reported safe. Everything else still has to pass.
         val result = ecp.designPostTensioned(beamInput())
-        assertTrue(result.isSafe)
+        assertFalse(result.isSafe)
+        assertTrue(result.ultimateStrength.isFlexureSafe)
+        assertFalse(result.ultimateStrength.isShearSafe)
         assertTrue(result.prestressDesign.requiredForce > 0.0)
         assertTrue(result.losses.total > 0.0)
-        assertTrue(result.ultimateStrength.overallSafe)
+        assertFalse(result.ultimateStrength.overallSafe)
         assertTrue(result.deflection.isSafe)
         assertTrue(result.quantity.concreteVolume > 0.0)
         assertTrue(result.quantity.ptTendonWeight > 0.0)
@@ -303,8 +307,11 @@ class PostTensionedTest {
             assertTrue(r.losses.effectiveForce.isFinite())
             assertTrue(r.ultimateStrength.flexuralCapacity.isFinite())
             assertTrue(r.deflection.totalDeflection.isFinite())
-            assertTrue(r.isSafe)
         }
+        // ACI and SBC still design the stirrups and report safe; ECP withholds shear (commit cb4625e5), so it is not safe by design.
+        assertTrue(aciResult.isSafe)
+        assertTrue(sbcResult.isSafe)
+        assertFalse(ecpResult.isSafe)
         // ACI/SBC use 1.2D while ECP uses 1.4D → different required moments
         assertTrue(abs(ecpResult.ultimateStrength.requiredMoment -
             aciResult.ultimateStrength.requiredMoment) > 1.0)
