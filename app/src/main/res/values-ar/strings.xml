@@ -824,6 +824,7 @@
     <string name="wo_error_calc_failed">فشل الحساب</string>
     <string name="wo_error_fix_inputs">صحّح الحقول المظللة قبل الحساب</string>
     <string name="wo_load_basis_confirm">أؤكد أن الحمل المدخل هو الحمل الخطي النهائي (المُعامَل) شاملاً الوزن الذاتي</string>
+    <string name="wo_load_basis_hint">يُدخل الحمل الخطي النهائي (المُعامَل) بوحدة kN/m شاملاً الوزن الذاتي، ولا تُطبَّق عليه معاملات الأحمال مرة أخرى.</string>
     <string name="wo_status_fail">غير آمن (فشل): فشل أحد فحوص التصميم؛ راجع التحذيرات أدناه</string>
     <string name="input_invalid_numbers">أدخل رقمًا صحيحًا في كل حقل، ويجب أن تكون الأبعاد أكبر من صفر</string>
 

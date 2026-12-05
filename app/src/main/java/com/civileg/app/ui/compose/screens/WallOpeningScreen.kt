@@ -280,6 +280,11 @@ fun WallOpeningScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                AppText(
+                    text = stringResource(R.string.wo_load_basis_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             item {
@@ -417,21 +422,30 @@ fun WallOpeningScreen(
                     }
                 }
 
-                res.warnings.forEach { warningText ->
+                // Each warning is coloured by the kind the engine gave it: only FAILURE is red. No label text is added:
+                // the owner's rule keeps assessment-status wording off the page, the warning text states the fact.
+                res.warnings.forEachIndexed { i, warningText ->
+                    val kind = res.warningKindAt(i)
+                    val failedKind = kind == WallOpeningDesign.WarningKind.FAILURE
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                                containerColor = if (failedKind)
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                                else
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
-                            AppText(
-                                text = warningText,
-                                modifier = Modifier.padding(12.dp),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                AppText(
+                                    text = warningText,
+                                    color = if (failedKind) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onTertiaryContainer,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
                 }
@@ -721,9 +735,11 @@ internal data class WallOpeningInputSnapshot(
  * A displayed result is valid only for the exact inputs it was calculated from.
  * Any later edit (dimensions, materials, load, offset, cover, code, load-basis
  * confirmation) must clear it so a stale verdict never survives an input change.
+ * A result with no recorded snapshot (the snapshot is not saved across an Activity recreation such as a locale or
+ * dark-mode change, while the ViewModel keeps its result) cannot be shown to match the inputs, so it is cleared too.
  */
 internal fun shouldInvalidateWallOpeningResult(
     hasResult: Boolean,
     calculatedInputs: WallOpeningInputSnapshot?,
     currentInputs: WallOpeningInputSnapshot
-): Boolean = hasResult && calculatedInputs != null && calculatedInputs != currentInputs
+): Boolean = hasResult && (calculatedInputs == null || calculatedInputs != currentInputs)

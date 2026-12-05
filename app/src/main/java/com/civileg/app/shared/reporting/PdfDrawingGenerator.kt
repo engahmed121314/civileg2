@@ -3561,6 +3561,38 @@ object PdfDrawingGenerator {
         return bitmap
     }
 
+    /** Elevation layout of the wall-opening drawing, in bitmap pixels. */
+    internal data class WallOpeningLayout(
+        val sc: Float, val wL: Float, val wT: Float, val wW: Float, val wH: Float,
+        val oL: Float, val oW: Float, val oT: Float, val oH: Float
+    )
+
+    internal fun wallOpeningElevationLayout(
+        wallLength: Double, wallHeight: Double, openingWidth: Double, openingHeight: Double,
+        openingFromBase: Double, offset: Double
+    ): WallOpeningLayout {
+        val boxL = 60f; val boxT = 112f; val boxW = 560f; val boxH = 238f
+        val sc = minOf(boxW / wallLength, boxH / wallHeight).toFloat()
+        val wW = (wallLength * sc).toFloat(); val wH = (wallHeight * sc).toFloat()
+        val wL = boxL + (boxW - wW) / 2f; val wT = boxT
+        val oL = wL + (offset * sc).toFloat()
+        val oW = (openingWidth * sc).toFloat()
+        val oH = (openingHeight * sc).toFloat()
+        val oT = wT + wH - ((openingFromBase + openingHeight) * sc).toFloat()
+        return WallOpeningLayout(sc, wL, wT, wW, wH, oL, oW, oT, oH)
+    }
+
+    /** End points (x, px) and labels of the two horizontal dimensions under the elevation. */
+    internal data class WallOpeningDimSpans(
+        val offsetX1: Float, val offsetX2: Float, val offsetLabel: String,
+        val lengthX1: Float, val lengthX2: Float, val lengthLabel: String
+    )
+
+    internal fun wallOpeningDimSpans(lay: WallOpeningLayout, offsetMm: Double, wallLengthMm: Double) = WallOpeningDimSpans(
+        offsetX1 = lay.wL, offsetX2 = lay.oL, offsetLabel = "${offsetMm.toInt()} mm",
+        lengthX1 = lay.wL, lengthX2 = lay.wL + lay.wW, lengthLabel = "L = ${wallLengthMm.toInt()} mm"
+    )
+
     // ========== GENERATE WALL OPENING DRAWING ==========
     // Every element is driven by the calc result: opening position (offset input), lintel depth, bottom bars,
     // stirrups and wall mesh. A row is drawn only when the engine supplied it (value > 0); nothing is invented.
@@ -3592,7 +3624,9 @@ object PdfDrawingGenerator {
         spanToDepth: Double = 0.0,
         codeLabel: String = "ECP 203-2025",
         /** Strength label for the schedule: "f'cu" on ECP, "f'c" on ACI/SBC. */
-        fcLabel: String = "f'cu"
+        fcLabel: String = "f'cu",
+        /** True only where the engine checks the lintel bar anchorage into the piers (ECP). */
+        anchorageAssessed: Boolean = true
     ): Bitmap {
         val W = 800; val H = 800
         val (bitmap, canvas) = createCanvas(W, H)
@@ -3616,22 +3650,29 @@ object PdfDrawingGenerator {
         canvas.drawText(verdict, 40f, 62f, verdictP)
 
         // ── View 1: elevation to scale ─────────────────────────────────────
-        val boxL = 60f; val boxT = 112f; val boxW = 560f; val boxH = 238f
-        val sc = minOf(boxW / wallLength, boxH / wallHeight).toFloat()
-        val wW = (wallLength * sc).toFloat(); val wH = (wallHeight * sc).toFloat()
-        val wL = boxL + (boxW - wW) / 2f; val wT = boxT
-        canvas.drawRect(wL, wT, wL + wW, wT + wH, fillConc)
         val offset = openingOffsetLeft ?: ((wallLength - openingWidth) / 2.0)
-        val oL = wL + (offset * sc).toFloat()
-        val oW = (openingWidth * sc).toFloat()
-        val oH = (openingHeight * sc).toFloat()
-        val oT = wT + wH - ((openingFromBase + openingHeight) * sc).toFloat()
+        val lay = wallOpeningElevationLayout(wallLength, wallHeight, openingWidth, openingHeight, openingFromBase, offset)
+        val sc = lay.sc
+        val wL = lay.wL; val wT = lay.wT; val wW = lay.wW; val wH = lay.wH
+        val oL = lay.oL; val oW = lay.oW; val oH = lay.oH; val oT = lay.oT
+        canvas.drawRect(wL, wT, wL + wW, wT + wH, fillConc)
         canvas.drawRect(oL, oT, oL + oW, oT + oH, fillPaint(BG_COLOR))
         canvas.drawRect(oL, oT, oL + oW, oT + oH, createPaint(Color.YELLOW, 2f))
         canvas.drawRect(wL, wT, wL + wW, wT + wH, outlineP)
 
         // Lintel zone: the wall strip above the opening, from the opening head to the wall top
         val lintelH = if (lintelDepth > 0.0) lintelDepth else (wallHeight - openingFromBase - openingHeight)
+        // Lintel bars are anchored into the piers either side of the opening, not stopped at the reveal.
+        // 40*db is the minimum development length of ECP 203-2025 section 4-2-5-1 item (c) (max(40*db, 300 mm));
+        // the 300 mm leg cannot apply here because the extension is capped by the available pier width.
+        // Each pier gives pier width less cover (the bar stops a cover short of the wall face); one shared
+        // helper with the engine check and the PDF anchorage row. The page does not check Ld against it.
+        val anchorageMm = if (lintelBarCount > 0 && lintelBarDia > 0.0)
+            minOf(
+                com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.providedAnchorageMm(offset.coerceAtLeast(0.0), cover),
+                com.civileg.app.domain.calculations.wallopenings.ECPWallOpening.providedAnchorageMm((wallLength - offset - openingWidth).coerceAtLeast(0.0), cover),
+                40.0 * lintelBarDia
+            ) else 0.0
         if (lintelBarCount > 0 && lintelBarDia > 0.0) {
             val barY = oT - ((cover + maxOf(stirrupDia, 0.0) + lintelBarDia / 2.0) * sc).toFloat().coerceAtLeast(0f)
             // stirrups at the engine spacing over the opening width
@@ -3644,17 +3685,89 @@ object PdfDrawingGenerator {
                     x += step
                 }
             }
-            canvas.drawLine(oL, barY, oL + oW, barY, rebarP)
+            val anch = (anchorageMm * sc).toFloat()
+            canvas.drawLine(oL - anch, barY, oL + oW + anch, barY, rebarP)
         }
 
-        // Dimensions: two rows below the wall (offset, then overall length); sizes inside/right so nothing overprints
-        if (oL - wL > 60f) canvas.drawHDim(wL, oL, wT + wH, "${offset.toInt()}", 18f)
-        canvas.drawHDim(wL, wL + wW, wT + wH, "L = ${wallLength.toInt()} mm", 70f)
-        canvas.drawVDim(wT, wT + wH, wL + wW, "H = ${wallHeight.toInt()} mm", 30f)
+        // Dimensions below the wall. The opening-offset dimension carries its label in a gap on the
+        // dimension line itself: drawn drawHDim-style (label below the line) it floated free of its
+        // short line and read as a stray number. drawHDim itself is shared and stays untouched.
+        fun drawLabelledHDim(x1: Float, x2: Float, label: String, dimY: Float) {
+            val arrowSize = 5f
+            val extLen = 8f
+            val dimP = createPaint(DIM_TEXT, 1f)
+            val tp = textPaint(DIM_TEXT, 18f).apply { textAlign = Paint.Align.CENTER }
+            val gap = tp.measureText(label) + 12f
+            if (x2 - x1 > gap + 4 * arrowSize) {
+                val mid = (x1 + x2) / 2f
+                canvas.drawLine(x1, wT + wH + 2f, x1, dimY + extLen, dimP)
+                canvas.drawLine(x2, wT + wH + 2f, x2, dimY + extLen, dimP)
+                canvas.drawLine(x1 + arrowSize, dimY, mid - gap / 2f, dimY, dimP)
+                canvas.drawLine(mid + gap / 2f, dimY, x2 - arrowSize, dimY, dimP)
+                canvas.drawPath(Path().apply {
+                    moveTo(x1, dimY); lineTo(x1 + arrowSize * 2, dimY - arrowSize); lineTo(x1 + arrowSize * 2, dimY + arrowSize); close()
+                }, dimP)
+                canvas.drawPath(Path().apply {
+                    moveTo(x2, dimY); lineTo(x2 - arrowSize * 2, dimY - arrowSize); lineTo(x2 - arrowSize * 2, dimY + arrowSize); close()
+                }, dimP)
+                canvas.drawText(label, mid, dimY - (tp.ascent() + tp.descent()) / 2f, tp)
+            } else {
+                // The label does not fit between the extension lines (narrow pier, or the opening flush with the
+                // wall end): the offset dimension is ALWAYS drawn, with its line, arrows and extension lines, and
+                // the value (0 when flush) is written right of the dimension. Span >= 4 arrows: arrows inside.
+                // Smaller span (including 0): arrows outside, pointing in, and the text moves out past them.
+                val span = (x2 - x1).coerceAtLeast(0f)
+                val inside = span >= 4f * arrowSize
+                val ar = arrowSize
+                canvas.drawLine(x1, wT + wH + 2f, x1, dimY + extLen, dimP)
+                canvas.drawLine(x2, wT + wH + 2f, x2, dimY + extLen, dimP)
+                if (inside) {
+                    canvas.drawLine(x1, dimY, x2, dimY, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(x1, dimY); lineTo(x1 + ar * 2, dimY - ar); lineTo(x1 + ar * 2, dimY + ar); close()
+                    }, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(x2, dimY); lineTo(x2 - ar * 2, dimY - ar); lineTo(x2 - ar * 2, dimY + ar); close()
+                    }, dimP)
+                } else {
+                    canvas.drawLine(x1 - ar * 2, dimY, x2 + ar * 2, dimY, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(x1, dimY); lineTo(x1 - ar * 2, dimY - ar); lineTo(x1 - ar * 2, dimY + ar); close()
+                    }, dimP)
+                    canvas.drawPath(Path().apply {
+                        moveTo(x2, dimY); lineTo(x2 + ar * 2, dimY - ar); lineTo(x2 + ar * 2, dimY + ar); close()
+                    }, dimP)
+                }
+                val textX = (if (inside) x2 else x2 + ar * 2) + 8f
+                canvas.drawText(label, textX, dimY - (tp.ascent() + tp.descent()) / 2f,
+                    tp.apply { textAlign = Paint.Align.LEFT })
+            }
+        }
+        // End points come from wallOpeningDimSpans (tested numerically): offset = wall left to opening left,
+        // length = wall left to wall right. Each has its own extension lines and its label on its own line.
+        val spans = wallOpeningDimSpans(lay, offset, wallLength)
+        drawLabelledHDim(spans.offsetX1, spans.offsetX2, spans.offsetLabel, wT + wH + 18f)
+        drawLabelledHDim(spans.lengthX1, spans.lengthX2, spans.lengthLabel, wT + wH + 44f)
+        // Height dimension, drawn here instead of through the shared drawVDim so its label can be clamped:
+        // the label is MEASURED and the dimension line is pulled left if needed, so x + measured width never
+        // passes the bitmap width less a 12 px margin (a fixed estimate could clip it to "H = 3000 m").
+        run {
+            val hText = "H = ${wallHeight.toInt()} mm"
+            val hp = createPaint(DIM_TEXT, 1f)
+            val htp = textPaint(DIM_TEXT, 18f)
+            val tw = htp.measureText(hText)
+            val hExt = 8f
+            val dimX = (wL + wW + 30f).coerceAtMost(W - 12f - tw - hExt - 4f).coerceAtLeast(wL + wW + 10f)
+            val textX = minOf(dimX + hExt + 4f, W - 12f - tw)
+            canvas.drawLine(wL + wW + 2f, wT, dimX + hExt, wT, hp)
+            canvas.drawLine(wL + wW + 2f, wT + wH, dimX + hExt, wT + wH, hp)
+            canvas.drawLine(dimX, wT + 5f, dimX, wT + wH - 5f, hp)
+            canvas.drawText(hText, textX, wT + wH / 2f + 6f, htp)
+        }
         if (oW > 120f && oH > 40f) {
             canvas.drawText("${openingWidth.toInt()} x ${openingHeight.toInt()}", oL + 8f, oT + oH / 2f, textP)
         }
-        canvas.drawText("View 1: Wall Elevation (opening offset ${offset.toInt()} mm from left end)", 60f, 96f, titleP)
+        canvas.drawText("View 1: Wall Elevation (L = ${wallLength.toInt()} mm, opening offset ${offset.toInt()} mm from left end)", 60f, 96f, titleP)
 
         // ── View 2: lintel section to scale ───────────────────────────────
         val secL = 70f; val secT = 480f; val secBoxW = 260f; val secBoxH = 230f
@@ -3666,7 +3779,17 @@ object PdfDrawingGenerator {
         canvas.drawRect(bx, secT, bx + bW2, secT + hH2, outlineP)
         val cv = (cover * sc2).toFloat()
         if (stirrupDia > 0.0) {
-            canvas.drawRect(bx + cv, secT + cv, bx + bW2 - cv, secT + hH2 - cv, createPaint(STIRRUP, 2f))
+            val sx0 = bx + cv; val sx1 = bx + bW2 - cv
+            val sy0 = secT + cv; val sy1 = secT + hH2 - cv
+            canvas.drawRect(sx0, sy0, sx1, sy1, createPaint(STIRRUP, 2f))
+            // Inner legs: the engine designed stirrupLegs legs, so the section draws them.
+            if (stirrupLegs > 2 && sx1 > sx0) {
+                val legP = createPaint(STIRRUP, 1.5f)
+                for (i in 1 until (stirrupLegs - 1)) {
+                    val lx = sx0 + (sx1 - sx0) * i / (stirrupLegs - 1)
+                    canvas.drawLine(lx, sy0, lx, sy1, legP)
+                }
+            }
         }
         if (lintelBarCount > 0 && lintelBarDia > 0.0) {
             val r = (lintelBarDia / 2.0 * sc2).toFloat().coerceAtLeast(3f)
@@ -3689,6 +3812,17 @@ object PdfDrawingGenerator {
         if (cover > 0.0) row("Clear cover = ${cover.toInt()} mm")
         if (spanToDepth > 0.0) row("L/d = ${"%.2f".format(spanToDepth)}")
         if (lintelBarCount > 0) row("Lintel bottom: ${lintelBarCount}T${lintelBarDia.toInt()}")
+        if (anchorageMm > 0.0 && anchorageAssessed) {
+            row("Lintel bars anchored ${anchorageMm.toInt()} mm into each pier")
+            // The ECP minimum bond length is max(40*db, 300 mm) (clause 4-2-5-1 item ج); the pier width can cap the drawn extension below it.
+            // The schedule panel is about 50 characters wide at this size, so the sentence is split over two rows and carries no clause number.
+            if (anchorageMm < maxOf(40.0 * lintelBarDia, 300.0)) {
+                row("WARNING: pier width limits anchorage")
+                row("below the minimum bar length")
+            }
+        } else if (anchorageMm > 0.0) {
+            row("Lintel bars extend ${anchorageMm.toInt()} mm into each pier")
+        }
         if (stirrupDia > 0.0 && stirrupSpacing > 0.0) row("Stirrups: T${stirrupDia.toInt()} x $stirrupLegs legs @ ${stirrupSpacing.toInt()}")
         if (vMeshDia > 0.0) row("Wall vertical: T${vMeshDia.toInt()} @ ${vMeshSpacing.toInt()} each face")
         if (hMeshDia > 0.0) row("Wall horizontal: T${hMeshDia.toInt()} @ ${hMeshSpacing.toInt()} each face")
