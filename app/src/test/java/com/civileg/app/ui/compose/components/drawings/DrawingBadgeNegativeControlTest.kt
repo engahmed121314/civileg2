@@ -21,7 +21,7 @@ class DrawingBadgeNegativeControlTest {
             safetyChecks = listOf(pass("Flexure"), pass("Shear"), noResult("Required check without a method")),
             codeAcceptanceComplete = true
         )
-        assertEquals("UNVERIFIED", s.safetyLabel)
+        assertEquals("PRELIMINARY", s.safetyLabel)
         assertTrue(s.acceptanceIncomplete)
         assertEquals(1, s.notAssessedCheckCount)
         assertEquals(0, s.failedCheckCount)

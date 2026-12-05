@@ -44,7 +44,7 @@ data class DrawingResultSummary(
     val acceptanceIncomplete: Boolean get() = !codeAcceptanceComplete || safetyChecks.any { it.notAssessed }
 
     /** PASS/FAIL label for safety status */
-    val safetyLabel: String get() = if (listedChecksFailed) "FAIL" else if (acceptanceIncomplete) "UNVERIFIED" else if (isSafe) "PASS" else "FAIL"
+    val safetyLabel: String get() = if (listedChecksFailed) "FAIL" else if (acceptanceIncomplete) "PRELIMINARY" else if (isSafe) "PASS" else "FAIL"
 
     /** Number of failed safety checks */
     val failedCheckCount: Int get() = safetyChecks.count { !it.passed && !it.notAssessed && !it.informational }

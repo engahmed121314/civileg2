@@ -1464,7 +1464,7 @@ fun DrawScope.drawResultSummaryStrip(
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
     drawLine(borderColor, Offset(x, y + rowHeight), Offset(x + width, y + rowHeight), cfg.strokeDefault)
 
-    val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+    val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "PRELIMINARY" else if (summary.isSafe) "SAFE" else "UNSAFE"
     drawTextAnnotated("STATUS: $status", x + pad, y + small * 1.05f, statusColor, small, bold = true)
     drawTextAnnotated(
         summary.utilizationText ?: "UTIL: ${summary.utilizationPercent}",
@@ -1553,7 +1553,7 @@ private fun DrawScope.drawStackedResultSummaryStrip(
     drawRect(Color(0x22FFFFFF), Offset(x, y), Size(width, height))
     drawRect(borderColor, Offset(x, y), Size(width, height), style = Stroke(cfg.strokeTable))
 
-    val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+    val status = if (summary.listedChecksFailed) "UNSAFE" else if (!summary.codeAcceptanceComplete) "PRELIMINARY" else if (summary.isSafe) "SAFE" else "UNSAFE"
     // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.
     val total = summary.safetyChecks.size - summary.notAssessedCheckCount
     val passed = total - summary.failedCheckCount
@@ -1603,7 +1603,7 @@ fun DrawScope.drawMeasuredSheetBlock(
     val lines = mutableListOf<Pair<String, Boolean>>() // text, bold/status row
     var statusColor = color
     if (summary != null) {
-        val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "UNVERIFIED" else if (summary.isSafe) "SAFE" else "UNSAFE"
+        val status = if (summary.listedChecksFailed) "UNSAFE" else if (summary.acceptanceIncomplete) "PRELIMINARY" else if (summary.isSafe) "SAFE" else "UNSAFE"
         statusColor = if (summary.listedChecksFailed || !summary.codeAcceptanceComplete) DrawingColorDefaults.UnsafeRed
             else if (summary.isSafe) DrawingColorDefaults.SafeGreen else DrawingColorDefaults.UnsafeRed
         // Nov 29 rule: a check that is not computed is not counted or named on the sheet; the plain note carries it.

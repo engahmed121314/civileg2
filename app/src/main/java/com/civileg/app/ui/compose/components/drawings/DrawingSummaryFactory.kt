@@ -23,7 +23,7 @@ private fun List<CalculatorEngine.DesignSafetyCheck>.asDrawingChecks(): List<Gen
 fun beamDrawingSummary(result: CalculatorEngine.BeamResult): DrawingResultSummary =
     DrawingResultSummary(
         isSafe = result.isSafe && result.codeAcceptanceComplete,
-        // A pass with an incomplete assessment reads UNVERIFIED; only a failed listed check reads UNSAFE.
+        // A pass with an incomplete assessment reads PRELIMINARY; only a failed listed check reads UNSAFE.
         codeAcceptanceComplete = result.codeAcceptanceComplete,
         listedChecksFailed = result.safetyChecks.any { !it.isSafe && !it.notAssessed },
         utilizationRatio = result.utilizationRatio,
@@ -64,7 +64,7 @@ fun footingDrawingSummary(result: CalculatorEngine.FootingResult): DrawingResult
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = ecp2025Label(result.code),
         // The listed footing checks do not make a full assessment (service-load basis, punching demand model, minimum spacing and the
-        // BBS/BOQ scope are unverified), so a passing result reads UNVERIFIED on the drawing, as in the PDF. A failed check is carried separately and reads UNSAFE.
+        // BBS/BOQ scope are unverified), so a passing result reads PRELIMINARY on the drawing, as in the PDF. A failed check is carried separately and reads UNSAFE.
         codeAcceptanceComplete = false,
         listedChecksFailed = footingListedChecksFailed(result)
     )
@@ -77,9 +77,10 @@ fun slabDrawingSummary(result: CalculatorEngine.SlabResult): DrawingResultSummar
         steelWeight = result.steelWeight,
         safetyChecks = result.safetyChecks.asDrawingChecks(),
         designCodeLabel = result.code.version,
-        // A pass with checks that the notes mark unverified or not assessed reads UNVERIFIED, as on the footing drawing.
-        // Acceptance needs serviceability assessed (verdictComplete); a listed failure (isSafe false) still outranks it on the label.
-        codeAcceptanceComplete = result.verdictComplete && result.codeNotes.none { it.contains("NOT ASSESSED", ignoreCase = true) || it.contains("did not run", ignoreCase = true) || it.contains("unverified", ignoreCase = true) },
+        // The engine states its own assessment: COMPLETE exactly when isSafe && serviceabilityAssessed, so it already
+        // carries what verdictComplete carried. Reading the notes for a word made the label depend on a sentence, and a
+        // sentence is what changes first. A listed failure (isSafe false) still outranks the label separately.
+        codeAcceptanceComplete = result.assessment == CalculatorEngine.SlabAssessment.COMPLETE,
         listedChecksFailed = !result.isSafe
     )
 

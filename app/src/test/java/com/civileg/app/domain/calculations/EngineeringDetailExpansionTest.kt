@@ -387,7 +387,7 @@ class EngineeringDetailExpansionTest {
         val okSummary = com.civileg.app.ui.compose.components.drawings.footingDrawingSummary(ok)
         assertFalse(okSummary.codeAcceptanceComplete)
         assertFalse(okSummary.listedChecksFailed)
-        assertEquals("UNVERIFIED", okSummary.safetyLabel)
+        assertEquals("PRELIMINARY", okSummary.safetyLabel)
         val bad = ok.copy(isSafe = false)
         val badSummary = com.civileg.app.ui.compose.components.drawings.footingDrawingSummary(bad)
         assertFalse("incomplete stays incomplete when a check fails", badSummary.codeAcceptanceComplete)
