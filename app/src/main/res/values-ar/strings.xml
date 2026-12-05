@@ -2074,6 +2074,8 @@
     <string name="error_project_name_required">يرجى إدخال اسم المشروع</string>
     <string name="error_element_type_required">يرجى إدخال نوع العنصر</string>
     <string name="error_export_failed">فشل التصدير: %s</string>
+    <string name="steel_export_failed">فشل التصدير. التفاصيل في السجل.</string>
+    <string name="steel_export_report_not_written">تعذر كتابة التقرير.</string>
     <string name="btn_export_now">تصدير الآن</string>
     <string name="btn_open_file">فتح الملف</string>
     <string name="export_success">تم التصدير بنجاح</string>

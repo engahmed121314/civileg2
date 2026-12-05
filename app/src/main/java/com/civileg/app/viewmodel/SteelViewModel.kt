@@ -6,6 +6,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.civileg.app.R
 import com.civileg.app.db.DesignRepository
 import com.civileg.app.domain.calculations.ecp.SteelBasePlateDesign
 import com.civileg.app.domain.calculations.steel.SteelCodeEdition
@@ -212,7 +213,8 @@ class SteelViewModel @Inject constructor(
             } catch (e: Throwable) {
                 e.printStackTrace()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    _errorMessage.value = "Warehouse PDF export failed: ${e.message ?: "Unknown error"}"
+                    android.util.Log.e("SteelViewModel", "warehouse PDF export failed", e)
+                    _errorMessage.value = context.getString(R.string.steel_export_failed)
                     _isExporting.value = false
                     onComplete(null)
                 }
@@ -431,7 +433,8 @@ class SteelViewModel @Inject constructor(
             } catch (e: Throwable) {
                 e.printStackTrace()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    _errorMessage.value = "Steel PDF export failed: ${e.message ?: "Unknown error"}"
+                    android.util.Log.e("SteelViewModel", "steel PDF export failed", e)
+                    _errorMessage.value = context.getString(R.string.steel_export_failed)
                     _isExporting.value = false
                     onComplete(null)
                 }
@@ -507,12 +510,13 @@ class SteelViewModel @Inject constructor(
 
                 withContext(Dispatchers.Main) {
                     if (exported != null) ExportUtils.openPdf(context, exported)
-                    else _errorMessage.value = "Welded connection report could not be written"
+                    else _errorMessage.value = context.getString(R.string.steel_export_report_not_written)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = "Welded connection report failed: ${e.message ?: "Unknown error"}"
+                    android.util.Log.e("SteelViewModel", "exportWeldToPdf failed", e)
+                    _errorMessage.value = context.getString(R.string.steel_export_failed)
                 }
             }
         }
@@ -554,12 +558,13 @@ class SteelViewModel @Inject constructor(
 
                 withContext(Dispatchers.Main) {
                     if (exported != null) ExportUtils.openPdf(context, exported)
-                    else _errorMessage.value = "Bolted connection report could not be written"
+                    else _errorMessage.value = context.getString(R.string.steel_export_report_not_written)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = "Bolted connection report failed: ${e.message ?: "Unknown error"}"
+                    android.util.Log.e("SteelViewModel", "exportBoltToPdf failed", e)
+                    _errorMessage.value = context.getString(R.string.steel_export_failed)
                 }
             }
         }
@@ -624,14 +629,15 @@ class SteelViewModel @Inject constructor(
                     if (exported != null) {
                         ExportUtils.openPdf(context, exported)
                     } else {
-                        _errorMessage.value = "Base plate report could not be written"
+                        _errorMessage.value = context.getString(R.string.steel_export_report_not_written)
                     }
                     onComplete(exported)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
-                    _errorMessage.value = "Base plate report failed: ${e.message ?: "Unknown error"}"
+                    android.util.Log.e("SteelViewModel", "exportBasePlateToPdf failed", e)
+                    _errorMessage.value = context.getString(R.string.steel_export_failed)
                     onComplete(null)
                 }
             }
