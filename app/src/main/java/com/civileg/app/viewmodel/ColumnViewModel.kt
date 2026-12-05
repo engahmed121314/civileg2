@@ -205,9 +205,12 @@ class ColumnViewModel @Inject constructor(
         state: ColumnUiState
     ): CalculatorEngine.ColumnResult {
         if (state.designCode != DesignCode.ECP) return r
-        val reason = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
-            .missingReason(state.bracing, state.endCondition)
-        return r.copy(slendernessAssessed = reason == null, slendernessNotAssessedReason = reason)
+        val keys = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs
+            .missingKeys(state.bracing, state.endCondition)
+        return r.copy(
+            slendernessAssessed = keys.isEmpty(),
+            slendernessNotAssessedInputs = com.civileg.app.domain.calculations.column.ColumnSlendernessInputs.encode(keys)
+        )
     }
 
     fun updateDesignCode(code: DesignCode) {
