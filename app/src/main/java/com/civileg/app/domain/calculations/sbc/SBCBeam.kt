@@ -209,6 +209,7 @@ class SBCBeam : BeamDesign {
             if (width < requiredWidth) {
                 warnings.add("SBC 304-CR-18 18.6.2.1(b): عرض الكمرة ${String.format("%.0f", width)}mm أقل من ${String.format("%.0f", requiredWidth)}mm (الأقل من 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm و${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm)")
             }
+            codeNotes.add("SBC 304-CR-18 18.6.2.1(b): beam width ${String.format("%.0f", width)}mm against the limit ${String.format("%.0f", requiredWidth)}mm (lesser of 0.3h = ${String.format("%.0f", 0.3 * totalDepth)}mm and ${String.format("%.0f", SBC_MIN_WIDTH_SEISMIC)}mm): ${if (width < requiredWidth) "below the limit" else "satisfied"}")
 
             // 18.6.3.1: at any section the reinforcement shall be at least that required by 9.6.1.2, so the
             // ratio is max(0.25 sqrt(f'c)/fy, 1.4/fy), read from the same function as the design minimum.
@@ -218,12 +219,16 @@ class SBCBeam : BeamDesign {
             if (rhoActual < rhoMinSeismic) {
                 warnings.add("SBC 304-CR-18 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} < ρ_min=${String.format("%.4f", rhoMinSeismic)}")
             }
+            codeNotes.add("SBC 304-CR-18 18.6.3.1 with 9.6.1.2: seismic rho minimum = max(0.25 sqrt(f'c)/fy, 1.4/fy) = ${String.format("%.4f", rhoMinSeismic)}; provided rho = ${String.format("%.4f", rhoActual)}")
 
             // 18.6.3.1: أقصى نسبة تسليح في أي مقطع ρ ≤ 0.025 (والحد الأدنى هو 9.6.1.2 أعلاه)
             val rhoMaxSeismic = 0.025
             if (rhoActual > rhoMaxSeismic) {
                 warnings.add("SBC 304-CR-18 18.6.3.1: ρ_actual=${String.format("%.4f", rhoActual)} > ρ_max=${rhoMaxSeismic}")
             }
+            codeNotes.add("SBC 304-CR-18 18.6.3.1: rho maximum = $rhoMaxSeismic; provided rho = ${String.format("%.4f", rhoActual)}")
+            codeNotes.add("SBC 304-CR-18 18.6.3.2: positive moment strength at the joint face at least half the negative moment strength. Printed, not checked: the page has no joint-face moments to compare.")
+            codeNotes.add("SBC 304-CR-18 18.6.3.1: top and bottom reinforcement each at least the 9.6.1.2 amount at any section. Printed, not checked: the page designs the tension face.")
 
             codeNotes.add("SBC 304-CR-18 18.6.3.1: متطلبات تسليح كمرات الإطارات الخاصة مطبقة")
         }
