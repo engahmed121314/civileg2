@@ -95,6 +95,23 @@ class FootingViewModel @Inject constructor(
     val solvedInputs: LiveData<FootingSolvedInputs?> = _solvedInputs
 
     /**
+     * What the page's drawing is drawn with.
+     *
+     * A page that has just solved a design draws from the inputs it solved; a page opened on a saved design
+     * draws from the row it was opened from. Without this, an opened design drew its column as NOT DEFINED and
+     * left out the lap splice, because the drawing was reading a solved-inputs value the opened page never has.
+     */
+    data class DrawingInputs(
+        val fcuMpa: Double?,
+        val fyMpa: Double?,
+        val code: DesignCode?,
+        val column: com.civileg.app.utils.ColumnStarterData?
+    )
+
+    private val _drawingInputs = MutableLiveData<DrawingInputs?>()
+    val drawingInputs: LiveData<DrawingInputs?> = _drawingInputs
+
+    /**
      * Opens a saved footing design on this page.
      *
      * The stored result is read back into the engine's own result type and shown exactly as it was saved. It is
@@ -139,7 +156,24 @@ class FootingViewModel @Inject constructor(
                 ?.takeIf { it.isJsonObject }?.asJsonObject?.toString()
             _result.value = parsed
             _storedLabel.value = com.civileg.app.domain.plan2d.StoredDesignLabel(row.name, row.createdAt.time)
-            _storedInputs.value = com.civileg.app.db.FootingInputsReader.read(row)
+            val read = com.civileg.app.db.FootingInputsReader.read(row)
+            _storedInputs.value = read
+            // The drawing of an opened design reads the row, not the solved inputs this page never had.
+            val record = read.snapshot
+            _drawingInputs.value = DrawingInputs(
+                fcuMpa = record?.fcu ?: storedFcu,
+                fyMpa = record?.fy ?: storedFy,
+                code = record?.code?.let { name -> DesignCode.values().firstOrNull { it.name == name } },
+                column = record?.column?.let {
+                    com.civileg.app.utils.ColumnStarterData(
+                        barDiaMm = it.barDiaMm,
+                        barCount = it.barCount,
+                        tieDiaMm = it.tieDiaMm,
+                        tieSpacingMm = it.tieSpacingMm,
+                        columnHeightMm = it.columnHeightMm
+                    )
+                }
+            )
         }
     }
 
@@ -191,6 +225,7 @@ class FootingViewModel @Inject constructor(
         storedFy = null
         storedSolvedInputsJson = null
         _storedInputs.value = null
+        _drawingInputs.value = null
         _isLoading.value = true
             pendingDrawingBitmap = null  // Reset stale bitmap from previous calculation
             try {
@@ -225,6 +260,7 @@ class FootingViewModel @Inject constructor(
                     preferredDiameter, preferredSpacing, maxLeft, maxRight,
                     excavationDepthM, workingSpaceM, blindingThicknessM, combinedThickness, column
                 )
+                _drawingInputs.value = DrawingInputs(fcuMpa = fcu, fyMpa = fy, code = code, column = column)
                 _result.value = res
                 _error.value = null
             } catch (e: Exception) {
@@ -241,6 +277,7 @@ class FootingViewModel @Inject constructor(
         _validationReport.value = null
         _error.value = null
         _solvedInputs.value = null
+        _drawingInputs.value = null
         pendingDrawingBitmap = null
     }
 
@@ -279,11 +316,21 @@ class FootingViewModel @Inject constructor(
         }
     }
 
+    /** The code's name as the sheets print it. One mapping, so the label and the code cannot disagree. */
+    private fun codeName(code: DesignCode): String = when (code) {
+        DesignCode.ECP -> "ECP"
+        DesignCode.ACI -> "ACI"
+        DesignCode.SBC -> "SBC"
+        else -> code.name
+    }
+
     /** Standalone DXF sheet for the current footing design (null when no result). */
     fun buildDxfDrawing(): com.civileg.app.utils.DxfDrawable? {
         val res = _result.value ?: return null
         if (res.type == CalculatorEngine.FootingType.ISOLATED && res.length > 0.0 && res.reinforcementBottom.spacing > 0.0) {
-            val solved = _solvedInputs.value
+            // The grades, the code and the column data come from whatever this page is showing: its own solved
+            // inputs, or the record of the design it was opened on.
+            val drawing = _drawingInputs.value
             return com.civileg.app.utils.ElementDxfDrawings.footingSheet(
                 title = "FOOTING ${res.type.displayNameEn}",
                 widthMm = res.width,
@@ -294,12 +341,12 @@ class FootingViewModel @Inject constructor(
                 barSpacingMm = res.reinforcementBottom.spacing,
                 columnWidthMm = res.column1Size.first,
                 columnDepthMm = res.column1Size.second,
-                fyMpa = solved?.fy ?: 0.0,
-                fcuMpa = solved?.fcu ?: 0.0,
-                code = if (solved?.code == DesignCode.ECP) "ECP" else "SBC",
-                column = solved?.column,
+                fyMpa = drawing?.fyMpa ?: 0.0,
+                fcuMpa = drawing?.fcuMpa ?: 0.0,
+                code = codeName(drawing?.code ?: res.code),
+                column = drawing?.column,
                 soilPressureKpa = res.soilPressure,
-                codeLabel = when (solved?.code) { DesignCode.ECP -> "ECP"; DesignCode.ACI -> "ACI"; DesignCode.SBC -> "SBC"; else -> res.code.name },
+                codeLabel = codeName(drawing?.code ?: res.code),
                 reviewNotes = listOf(
                     "REVIEW ONLY - NOT A FABRICATION DETAIL",
                     "Cover ${res.coverMm.toInt()} mm from the calc",
