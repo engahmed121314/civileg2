@@ -112,9 +112,15 @@ class SBCHordiSlabFlexurePhiTest {
 
     @Test
     fun `shear stays the grounded 22_5_6_1 value with the flat joist factor`() {
-        // The flexure change must not move the shear row: 0.17*sqrt(24)*150*159/1000*1.1*0.75 = 16.387 kN
+        // The flexure change must not move the shear row. The value is derived here from the expression
+        // rather than pasted from the engine, so any term that moves fails the comparison:
+        //   0.17  the 22.5.6.1 coefficient, sqrt(24) f'c = 0.8 x 30, 150 the rib width, 159 the
+        //   effective depth, 1.1 the 9.8.1.5 joist factor, 0.75 the shear phi.
+        // A hand value of 16.386959 came from rounding sqrt(24) to 4.899 (that rounding gives 16.38697);
+        // the exact expression gives 16.386902667488755, which is what the engine computes.
         val r = design(designMoment = 10.0)
-        assertEquals(16.386959, r.shearCapacity, 1e-5)
+        val expected = 0.17 * kotlin.math.sqrt(24.0) * 150.0 * 159.0 / 1000.0 * 1.1 * 0.75
+        assertEquals(expected, r.shearCapacity, 1e-9)
         assertTrue(r.codeNotes.any { it.contains("22.5.6.1 with Nu = 0") })
     }
 }

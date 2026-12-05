@@ -15,19 +15,25 @@ import org.junit.Test
  * of 12 mm = 452.4 mm2 per rib, so a demand above that area leaves the section under-reinforced while
  * geometry, shear, ductility and deflection all pass.
  *
- * Hand case: fcu 30 -> fc' 24, fy 420, rib width 150, rib spacing 400, h 400, span 6000.
- *   d = 400 - 25 - 6 = 369 mm
- *   As,req ~ Mu / (0.9 fy 0.9 d) = 60e6 / (0.9 x 420 x 0.9 x 369) = 478 mm2 > 452.4, so the 4-bar cap binds
- *   As,min = max(0.25 sqrt(24)/365, 1.4/365) x 150 x 369 = 212 mm2, flexure governs
+ * Hand case (SBCJoistSlab reads span in metres): fcu 30 -> fc' 24, fy 420, rib width 150, rib spacing
+ * 400, h 400, span 6.0 m, Mu 65 kN.m.
+ *   d = 400 - 25 - 12/2 = 369 mm
+ *   beff = min(400, 3 x 6000/4 + 150) = 400 mm (Table 6.3.2.1)
+ *   Rn = 65e6 / (0.9 x 400 x 369^2) = 1.3260, m = 420 / (0.85 x 24) = 20.588,
+ *   rho = (1 - sqrt(1 - 2 x 20.588 x 1.3260 / 420)) / 20.588 = 0.003267, As,req = 482.2 mm2, which is
+ *   over the 452.4 cap, so the 4-bar cap binds. As,min = 0.0033333 x 150 x 369 = 184.5 mm2, so flexure
+ *   governs and the shortfall is steel, not minimum steel.
  *   rho = 452.4 / (150 x 369) = 0.0082 < rho,max ~ 0.021, ductility passes
- *   Vc = 0.17 sqrt(24) x 150 x 369 = 46.1 kN against Vu 20 kN, shear passes
+ *   Vc = 0.17 sqrt(24) x 150 x 369 / 1000 x 0.75 x 1.1 = 38.0 kN against Vu 20 kN, shear passes
  *   l/h = 6000/400 = 15 <= 16 for a simply supported rib at fy 420, deflection passes
  *   rib width 150 >= 100, h 400 <= 3.5 x 150 = 525, clear spacing 250 <= 750, geometry passes
+ * At Mu 60 the same rib needs only 443.9 mm2, which the cap covers, so the premise would not bind and
+ * the section would pass - the demand here has to clear the cap, not merely be large.
  */
 class HordiSbcJoistProvidedSteelVerdictTest {
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
 
-    private fun joist(mu: Double = 60.0) = SBCJoistSlab().designHordiSlab(
+    private fun joist(mu: Double = 65.0) = SBCJoistSlab().designHordiSlab(
         fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 400.0,
         totalThickness = 400.0, toppingThickness = 70.0, span = 6.0,
         designMoment = mu, designShear = 20.0, loadCombination = LoadCombination.DEAD_LIVE,

@@ -11,8 +11,9 @@ import org.junit.Test
 
 /**
  * 9.8.3.1: the slab over the ribs is at least the greater of 1/12 the clear distance between ribs and
- * 50 mm. It is a code minimum, so it gates the verdict. With rib width 100 and rib spacing 400 the
- * clear distance is 300, 1/12 of it 25, so 50 mm governs and 45 mm fails.
+ * 50 mm. It is a code minimum, so it gates the verdict. With rib width 150 and rib spacing 400 the
+ * clear distance is 250, 1/12 of it 20.8, so 50 mm governs and 45 mm fails. The rib is 150 mm so the
+ * section can hold two bars per row at 25 mm cover; a 100 mm rib cannot (HordiRibBarLayoutRuleTest).
  *
  * The rest of the section is unchanged between the two cases: fcu 30, fy 420, h 350, span 4000,
  * Mu 10 kN.m, Vu 5 kN, cover 25, link 8, main bar 25, deformed, simply supported, ordinary loading.
@@ -21,7 +22,7 @@ class HordiRibToppingVerdictTest {
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
 
     private fun sbc(topping: Double) = SBCHordiSlabDesign().designHordiSlab(
-        fcu = 30.0, fy = 420.0, ribWidth = 100.0, ribSpacing = 400.0,
+        fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 400.0,
         totalThickness = 350.0, toppingThickness = topping, span = 4000.0,
         designMoment = 10.0, designShear = 5.0, loadCombination = LoadCombination.DEAD_LIVE,
         coverMm = 25.0, linkDiaMm = 8.0, mainBarDiaMm = 25.0,
@@ -33,7 +34,8 @@ class HordiRibToppingVerdictTest {
     fun `a topping at the 9_8_3_1 minimum is safe`() {
         val r = sbc(50.0)
         assertTrue("Unexpected warnings: ${r.warnings}", r.warnings.none { it.contains("9.8.3.1") })
-        assertTrue(r.isSafe)
+        assertTrue("50 mm is the 9.8.3.1 minimum here and every other check passes, so the verdict must be " +
+            "safe; warnings: ${r.warnings}", r.isSafe)
         assertFalse(r.assessedFailure == true)
     }
 

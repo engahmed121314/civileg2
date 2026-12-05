@@ -16,13 +16,16 @@ import org.junit.Test
  * report as SAFE. Each out-of-limit case below also asserts that no flexure, shear, layout or
  * deflection warning is present, so a FALSE verdict can only come from the geometry.
  *
- * Section held fixed unless a test overrides it: fcu 30, fy 420, span 4000, Mu 10 kN.m, Vu 5 kN,
- * topping 70, cover 25, link 8, main bar 25, deformed, simply supported, ordinary loading.
+ * Section held fixed unless a test overrides it: fcu 30, fy 420, rib width 150, rib spacing 400,
+ * h 350, span 4000, Mu 10 kN.m, Vu 5 kN, topping 70, cover 25, link 8, main bar 25, deformed, simply
+ * supported, ordinary loading. The rib is 150 mm because a 100 mm rib cannot hold two bars per row at
+ * 20 mm cover and an 8 mm link, and BeamBarLayout refuses a single-bar row on every code
+ * (HordiRibBarLayoutRuleTest); at 150 mm the usable width is 84 mm and two bars fit a row.
  */
 class HordiRibGeometryVerdictTest {
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
 
-    private fun sbc(ribWidth: Double = 100.0, ribSpacing: Double = 400.0, h: Double = 350.0) =
+    private fun sbc(ribWidth: Double = 150.0, ribSpacing: Double = 400.0, h: Double = 350.0) =
         SBCHordiSlabDesign().designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = ribWidth, ribSpacing = ribSpacing,
             totalThickness = h, toppingThickness = 70.0, span = 4000.0,
@@ -32,7 +35,7 @@ class HordiRibGeometryVerdictTest {
             supportCondition = SlabSupportCondition.SIMPLY_SUPPORTED,
             loadingApplicability = ordinary)
 
-    private fun aci(ribWidth: Double = 100.0, ribSpacing: Double = 400.0, h: Double = 350.0) =
+    private fun aci(ribWidth: Double = 150.0, ribSpacing: Double = 400.0, h: Double = 350.0) =
         ACIJoistSlab().designHordiSlab(
             fcu = 30.0, fy = 420.0, ribWidth = ribWidth, ribSpacing = ribSpacing,
             totalThickness = h, toppingThickness = 70.0, span = 4000.0,
@@ -54,21 +57,22 @@ class HordiRibGeometryVerdictTest {
     fun `a rib inside all three limits is safe in both engines`() {
         val s = sbc()
         assertTrue("Unexpected warnings: ${s.warnings}", s.warnings.none { it.contains("9.8.1.") })
-        assertTrue(s.isSafe)
-        assertFalse(s.assessedFailure == true)
+        assertTrue("150 mm rib, 350 mm depth, 250 mm clear spacing: inside all three limits, so the SBC " +
+            "verdict must be safe; warnings: ${s.warnings}", s.isSafe)
+        assertFalse("no check failed, so assessedFailure must not be true", s.assessedFailure == true)
         val a = aci()
         assertTrue("Unexpected warnings: ${a.warnings}", a.warnings.none { it.contains("9.8.1.") })
-        assertTrue(a.isSafe)
+        assertTrue("the same section must read safe on the ACI rib; warnings: ${a.warnings}", a.isSafe)
     }
 
     @Test
     fun `overall depth above 3_5 times the rib width fails the verdict, not only the warning`() {
-        val r = sbc(h = 400.0) // 3.5 x 100 = 350, so 400 is outside 9.8.1.3
+        val r = sbc(h = 600.0) // 3.5 x 150 = 525, so 600 is outside 9.8.1.3
         assertTrue(r.warnings.any { it.contains("9.8.1.3") })
         assertOnlyGeometryWarns(r.warnings)
         assertFalse("depth outside 9.8.1.3 must not report SAFE", r.isSafe)
         assertTrue(r.assessedFailure == true)
-        assertFalse(aci(h = 400.0).isSafe) // the ACI rib already gates on the same limit
+        assertFalse("the ACI rib gates on the same limit", aci(h = 600.0).isSafe)
     }
 
     @Test
@@ -84,11 +88,11 @@ class HordiRibGeometryVerdictTest {
 
     @Test
     fun `clear spacing above 750 mm fails the verdict`() {
-        val r = sbc(ribSpacing = 900.0) // clear spacing 900 - 100 = 800 > 750
+        val r = sbc(ribSpacing = 950.0) // clear spacing 950 - 150 = 800 > 750
         assertTrue(r.warnings.any { it.contains("9.8.1.4") })
         assertOnlyGeometryWarns(r.warnings)
         assertFalse("clear spacing above 9.8.1.4 must not report SAFE", r.isSafe)
         assertTrue(r.assessedFailure == true)
-        assertFalse(aci(ribSpacing = 900.0).isSafe)
+        assertFalse("the ACI rib gates on the same limit", aci(ribSpacing = 950.0).isSafe)
     }
 }

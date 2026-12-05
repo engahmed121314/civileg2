@@ -14,18 +14,20 @@ import org.junit.Test
  * Hand checks for 9.8.1.3, "Overall depth of ribs shall not exceed 3.5 times the minimum width",
  * read as the full rib depth h and not as the stem below the topping.
  *
- * Section: fcu 30 -> f'c 24, fy 420, bw 100 so 3.5 x bw = 350, rib spacing 400 (clear 300 <= 750),
+ * Section: fcu 30 -> f'c 24, fy 420, bw 150 so 3.5 x bw = 525, rib spacing 400 (clear 250 <= 750),
  * topping 70, cover 25, link 8, main bar dia 25, span 5000, Mu 20 kN.m, Vu 15 kN.
- *   h 400 -> stem 330, which the stem reading passes, overall depth 400 > 350 -> outside 9.8.1.3
- *   h 350 -> overall depth 350 = 3.5 x 100, inside the limit; d 312.5, As 171.74 -> 1 phi 16 = 201.06,
- *            phi*Mn 23.36 >= 20, phi*Vc 21.471 >= 15, l/h 14.29 <= 16, so the rib is safe
+ *   h 600 -> stem 530, which the stem reading passes, overall depth 600 > 525 -> outside 9.8.1.3
+ *   h 525 -> overall depth 525 = 3.5 x 150, inside the limit; d 487.5, As,min 243.75 governs ->
+ *            3 phi 12 = 339.29, phi*Mn 61.4 >= 20, phi*Vc 50.2 >= 15, l/h 9.52 <= 16, so it is safe
+ * The rib is 150 mm because a 100 mm rib cannot hold two bars per row at 20 mm cover and an 8 mm link,
+ * and BeamBarLayout refuses a single-bar row on every code (HordiRibBarLayoutRuleTest).
  */
 class HordiRibDepthLimitTest {
 
     private val ordinary = DeflectionLoadingApplicability.ORDINARY_NO_SENSITIVE_ELEMENTS
 
     private fun aci(h: Double) = ACIJoistSlab().designHordiSlab(
-        fcu = 30.0, fy = 420.0, ribWidth = 100.0, ribSpacing = 400.0,
+        fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 400.0,
         totalThickness = h, toppingThickness = 70.0, span = 5000.0,
         designMoment = 20.0, designShear = 15.0, loadCombination = LoadCombination.DEAD_LIVE,
         coverMm = 25.0, linkDiaMm = 8.0, mainBarDiaMm = 25.0,
@@ -34,7 +36,7 @@ class HordiRibDepthLimitTest {
         loadingApplicability = ordinary)
 
     private fun sbc(h: Double) = SBCHordiSlabDesign().designHordiSlab(
-        fcu = 30.0, fy = 420.0, ribWidth = 100.0, ribSpacing = 400.0,
+        fcu = 30.0, fy = 420.0, ribWidth = 150.0, ribSpacing = 400.0,
         totalThickness = h, toppingThickness = 70.0, span = 5000.0,
         designMoment = 20.0, designShear = 15.0, loadCombination = LoadCombination.DEAD_LIVE,
         coverMm = 25.0, linkDiaMm = 8.0, mainBarDiaMm = 25.0,
@@ -43,23 +45,24 @@ class HordiRibDepthLimitTest {
         loadingApplicability = ordinary)
 
     @Test
-    fun `a 330 mm stem under a 70 mm topping still fails on the 400 mm overall depth`() {
-        val deep = aci(400.0)
+    fun `a 530 mm stem under a 70 mm topping still fails on the 600 mm overall depth`() {
+        val deep = aci(600.0)
         assertFalse(deep.isSafe)
         assertTrue(deep.warnings.any { it.contains("9.8.1.3") })
         assertTrue(deep.warnings.any { it.contains("9.8.1.8") })
     }
 
     @Test
-    fun `350 mm overall depth on a 100 mm rib sits exactly on the limit and passes`() {
-        val atLimit = aci(350.0)
+    fun `525 mm overall depth on a 150 mm rib sits exactly on the limit and passes`() {
+        val atLimit = aci(525.0)
         assertTrue("Unexpected warnings: ${atLimit.warnings}", atLimit.warnings.none { it.contains("9.8.1.3") })
-        assertTrue(atLimit.isSafe)
+        assertTrue("525 mm is exactly 3.5 x 150 and every other check passes, so the verdict must be safe; " +
+            "warnings: ${atLimit.warnings}", atLimit.isSafe)
     }
 
     @Test
     fun `the SBC path uses the same overall depth`() {
-        assertTrue(sbc(400.0).warnings.any { it.contains("9.8.1.3") })
-        assertTrue(sbc(350.0).warnings.none { it.contains("9.8.1.3") })
+        assertTrue(sbc(600.0).warnings.any { it.contains("9.8.1.3") })
+        assertTrue(sbc(525.0).warnings.none { it.contains("9.8.1.3") })
     }
 }

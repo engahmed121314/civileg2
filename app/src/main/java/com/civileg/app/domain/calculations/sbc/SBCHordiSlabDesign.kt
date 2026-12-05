@@ -291,7 +291,7 @@ class SBCHordiSlabDesign : HordiSlabDesign {
             if (!isGeometrySafe) add("Joist geometry outside the SBC 304-CR-2018 §9.8.1 limits (rib width, overall depth against 3.5 x width, clear spacing)")
             if (!coverOk) add("Cover below the SBC 304-CR-2018 Table 20.6.1.3.1 joist minimum")
             if (!toppingOk) add("Slab over the ribs below the SBC 304-CR-2018 §9.8.3.1 minimum")
-            if (!ribLayoutOk) add("Bars do not fit the rib width, SBC 304-CR-2018 25.2.1 and 25.2.2")
+            if (!ribLayoutOk) add(ribLayout.problem ?: "Bars do not fit the rib width")
             if (!(discriminant > 0)) add("No reinforcement ratio exists for this demand (Rn outside the singly reinforced range)")
             if (!isShearSafe) add("Shear capacity insufficient, SBC 304-CR-2018 22.5.6.1 with the 9.8.1.5 joist factor")
             if (!isFlexureSafe) add("Flexural capacity insufficient, SBC 304-CR-2018 21.2.2")
