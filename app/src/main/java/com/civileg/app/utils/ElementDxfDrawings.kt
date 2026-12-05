@@ -76,7 +76,7 @@ object ElementDxfDrawings {
      * Beam sheet driven by the calc result: elevation with bottom bars (mark 1), top bars (mark 2) and stirrups (mark 3)
      * in the support and mid-span zones, section A-A with the bars placed in layers and the closed stirrup, mark callouts,
      * bar shapes panel and schedule (the design reference beam detailing, same method as the stair sheet).
-     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (code page pending); bars are drawn straight, hooks and laps not issued.
+     * Support zone length L/4 and the stirrup tail 10 dia are DERIVED (no code clause located); bars are drawn straight, hooks and laps not issued.
      */
     fun beamSheet(
         title: String,
@@ -313,7 +313,7 @@ object ElementDxfDrawings {
      * at the calc spacing, section with the bars at the corners and along the faces (never a loose bar off the faces) and a closed tie
      * with 135 degree hooks, mark callouts (1 longitudinal, 2 tie), bar shapes panel and schedule.
      * Values: SBC 304-CR-2018 Table 25.3.1 (90 degree hook, 12 db extension), Table 25.3.2 (tie hook), 25.5.5.1(a) (compression lap).
-     * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code page).
+     * Tie zones, crossties and tie spacing limits are NOT drawn or assessed (no confirmed code clause).
      */
     fun columnSheet(
         title: String,
@@ -2029,7 +2029,7 @@ object ElementDxfDrawings {
         val y1 = totalRise + off * ny
         ex.addPolyline(listOf(x0 to (y0 + hook), x0 to y0, x1 to y1, x1 to (y1 + hook)), "0_REBAR_BOTTOM", closed = false)
         // Top bars at both supports (the design reference Sec 1-1: hooked top bar at the support and into the landing).
-        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, code page 4-2-5 pending.
+        // Size from the calc (ECP 203-2025 Eq. 6-2); extension = L/4 of the flight length is DERIVED, clause 4-2-5 not yet confirmed.
         if (topBarDiaMm > 0.0) {
             val ot = waistThicknessMm * ux - off
             val ext = (barLen / 4.0).coerceAtMost(barLen / 2.0)
@@ -2160,7 +2160,7 @@ object ElementDxfDrawings {
                     x += sp
                 }
             }
-            // Top bars at both supports, extension L/4 (derived, code page pending).
+            // Top bars at both supports, extension L/4 (derived, no code clause located).
             if (topBarDiaMm > 0.0 && topBarSpacingMm > 0.0) {
                 val ext = runMm / 4.0
                 val sp = topBarSpacingMm.coerceAtLeast(w / 40.0)
@@ -2924,7 +2924,7 @@ object ElementDxfDrawings {
             return sp.totalCutMm to sp.laps
         }
         fun kgPerM(db: Double) = db * db * 0.006165
-        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), printed pp.203-204 and 214; sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
+        /** Compression development length ldc, SBC 304-CR-2018 25.4.9.1 and 25.4.9.2 (psi_r = 1.0 as 25.4.9.3 permits, lambda = 1.0), sqrt(f'c) not above 8.3 MPa (25.4.1.4). */
         fun ldc(db: Double, fyMpa: Double, fcPrimeMpa: Double): Double =
             maxOf(0.24 * fyMpa * db / minOf(kotlin.math.sqrt(fcPrimeMpa), 8.3), 0.043 * fyMpa * db, 200.0)
         /** Compression lap splice ls, SBC 304-CR-2018 25.5.5.1(a), fy up to 420 MPa. */
